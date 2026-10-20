@@ -161,7 +161,7 @@ Si se borra el ícono de la app de la pantalla de inicio, o se pierde el teléfo
 | Capa | Carpeta | Responsabilidad | Depende de |
 |---|---|---|---|
 | Dominio | `src/domain/` | Tipos y reglas de la sección 6, parser y validador del CSV, exportación, formato del respaldo | nada |
-| Datos | `src/data/` | Interfaces de repositorio (rutinas, sesiones, historial, respaldo) y sus implementaciones: Dexie y una en memoria para pruebas | Dominio |
+| Datos | `src/data/` | Interfaces de repositorio (rutinas, sesiones, historial, respaldo) y su implementación con Dexie. Las pruebas usan una IndexedDB simulada (fake-indexeddb) | Dominio |
 | Pantallas | `src/app/` (rutas) y `src/components/` | Usan dominio y datos, nunca Dexie directo | Dominio, Datos |
 | IA (después) | `api/` | Funciones Python en Vercel; la app les envía el historial que necesitan | — |
 
