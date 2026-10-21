@@ -38,3 +38,11 @@ export function minutesSince(startedAt: string, now: Date): number {
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }
+
+/** "20 s", "3 min", "1 min 30 s". */
+export function formatRest(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
+}

@@ -1,0 +1,439 @@
+import { beforeEach, describe, expect, test } from 'vitest'
+import { screen, waitFor, within, fireEvent } from '@testing-library/react'
+import { Day } from './Day'
+import { repos, renderScreen, resetDb } from '../../test/renderScreen'
+import { db } from '../../data/db'
+import { swap, join } from '../../domain/overrides'
+import { formatShortDate } from '../../lib/format'
+import type { RoutineDraft, RoutineItem, RoutineTree, Session, SetLog } from '../../domain/types'
+
+const draft = (): RoutineDraft => ({
+  days: [
+    {
+      name: 'Lunes',
+      title: 'Gym A',
+      notice: 'Si preferís entrenar sin impacto, cambiá el salto por sprint en bici.',
+      items: [
+        { block: 'Activación', name: 'Movilidad de cadera', sets: 2, reps: '10', alternatives: [] },
+        { block: 'Fuerza', name: 'Back Squat', sets: 3, reps: '5', tempo: '3-1-X', targetLoad: 'Sem 1-2: 75 kg', restSeconds: 0, groupKey: 'A', notes: 'Profundidad completa', alternatives: [{ name: 'Front Squat' }] },
+        { block: 'Fuerza', name: 'Box Jump', sets: 3, reps: '3', restSeconds: 0, groupKey: 'A', alternatives: [] },
+        { block: 'Accesorios', name: 'Press Militar', sets: 3, reps: '8-10', restSeconds: 90, alternatives: [] },
+        { block: 'Accesorios', name: 'Plancha', sets: 2, reps: '30 seg', alternatives: [] },
+      ],
+    },
+    { name: 'Martes', items: [{ block: 'Pecho', name: 'Press Banca', sets: 4, reps: '6', alternatives: [] }] },
+  ],
+})
+
+let tree: RoutineTree
+let session: Session
+let squat: RoutineItem, jump: RoutineItem, mobility: RoutineItem, press: RoutineItem, plank: RoutineItem
+
+async function log(item: RoutineItem, setNumber: number, values: Partial<SetLog> = {}, forSession = session, name = item.name) {
+  return repos.sessions.logSet({
+    sessionId: forSession.id, itemId: item.id, exerciseName: name, setNumber, reps: 5,
+    doneAt: new Date().toISOString(), ...values,
+  })
+}
+
+/** Marca como hechas las `count` series de un ejercicio. */
+const finish = async (item: RoutineItem, count = item.sets) => {
+  for (let n = 1; n <= count; n++) await log(item, n)
+}
+
+/** Sesión terminada el 6 de octubre, para probar la precarga con historial. */
+async function earlierSession(): Promise<Session> {
+  const earlier: Session = {
+    ...session, id: crypto.randomUUID(), startedAt: '2026-10-06T10:00:00.000Z', finishedAt: '2026-10-06T11:00:00.000Z',
+    overrides: { swaps: {}, joins: [] },
+  }
+  await db.sessions.add(earlier)
+  return earlier
+}
+
+function renderDay(dayId = tree.days[0].id) {
+  return renderScreen(`/dia/${dayId}`, {
+    '/': <div>Inicio</div>,
+    '/dia/:dayId': <Day />,
+    '/descanso': <div>Pantalla de descanso</div>,
+    '/cierre': <div>Pantalla de cierre</div>,
+  })
+}
+
+const card = (name: string) => screen.findByRole('article', { name })
+
+beforeEach(async () => {
+  await resetDb()
+  const routine = await repos.routines.importDraft(draft(), 'Rutina de prueba')
+  tree = (await repos.routines.getTree(routine.id))!
+  ;[mobility, squat, jump, press, plank] = tree.days[0].items
+  session = await repos.sessions.start(routine.id, tree.days[0].id)
+})
+
+describe('encabezado y estructura', () => {
+  test('muestra el día, el aviso, el tiempo y cuántos ejercicios van hechos', async () => {
+    await db.sessions.update(session.id, { startedAt: new Date(Date.now() - 32 * 60000).toISOString() })
+    await finish(mobility)
+    renderDay()
+
+    expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('32 min · 1 de 5 ejercicios')).toBeInTheDocument()
+    expect(screen.getByText('Si preferís entrenar sin impacto, cambiá el salto por sprint en bici.')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', { name: 'Progreso de la sesión' })
+    expect(bar).toHaveAttribute('aria-valuenow', '1')
+    expect(bar).toHaveAttribute('aria-valuemax', '5')
+  })
+
+  test('un ejercicio cuenta como hecho solo cuando todas sus series están tildadas', async () => {
+    await finish(mobility, 1)
+    renderDay()
+    expect(await screen.findByText(/0 de 5 ejercicios/)).toBeInTheDocument()
+  })
+
+  test('un bloque con todas sus series hechas se muestra plegado', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+
+    const header = await screen.findByRole('button', { name: /Activación/ })
+    expect(header).toHaveTextContent('1 de 1')
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Movilidad de cadera')).not.toBeInTheDocument()
+
+    await user.click(header)
+    expect(await screen.findByText('Movilidad de cadera')).toBeInTheDocument()
+  })
+
+  test('la unidad que sigue está resaltada y las demás aparecen compactas hasta tocarlas', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+    const squatCard = await card('Back Squat')
+    expect(squatCard.parentElement?.parentElement).toHaveClass('border-accent')
+    expect(screen.getByText('PAR A · VUELTA 1 DE 3')).toBeInTheDocument()
+
+    expect(screen.queryByRole('article', { name: 'Press Militar' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Press Militar/ }))
+    expect(await card('Press Militar')).toBeInTheDocument()
+  })
+
+  test('el segundo ejercicio de un par del archivo se marca como transferencia explosiva', async () => {
+    await finish(mobility)
+    renderDay()
+    await card('Box Jump')
+    expect(screen.getAllByText('Transferencia · explosivo')).toHaveLength(1)
+    expect(within(await card('Box Jump')).getByText('Transferencia · explosivo')).toBeInTheDocument()
+    expect(within(await card('Back Squat')).getByText('A1')).toBeInTheDocument()
+    expect(within(await card('Box Jump')).getByText('A2')).toBeInTheDocument()
+  })
+
+  test('muestra tempo, carga objetivo y la nota del ejercicio al tocar Nota', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+    const squatCard = within(await card('Back Squat'))
+    expect(squatCard.getByText('Tempo 3-1-X · Objetivo Sem 1-2: 75 kg')).toBeInTheDocument()
+    expect(squatCard.queryByText('Profundidad completa')).not.toBeInTheDocument()
+    await user.click(squatCard.getByRole('button', { name: 'Nota' }))
+    expect(squatCard.getByText('Profundidad completa')).toBeInTheDocument()
+    expect(within(await card('Box Jump')).queryByRole('button', { name: 'Nota' })).not.toBeInTheDocument()
+  })
+
+  test('muestra "La vez anterior" con el peso y las repeticiones de cada serie', async () => {
+    const previous = await earlierSession()
+    for (const n of [1, 2, 3]) await log(squat, n, { weightKg: 72.5, reps: 5, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
+    await finish(mobility)
+    renderDay()
+    expect(await screen.findByText(`La vez anterior (${formatShortDate('2026-10-06T10:30:00.000Z')}): 72,5 kg × 5 · 5 · 5`)).toBeInTheDocument()
+  })
+})
+
+describe('registrar series', () => {
+  test('tocar la serie que sigue la registra con la precarga y resalta la siguiente del par (A2 serie 1)', async () => {
+    const previous = await earlierSession()
+    for (const n of [1, 2, 3]) await log(squat, n, { weightKg: 72.5, reps: 5, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
+    await finish(mobility)
+    const { user } = renderDay()
+
+    const squatCard = within(await card('Back Squat'))
+    await user.click(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 72,5 kg por 5' }))
+
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)).toHaveLength(1))
+    const saved = (await repos.sessions.logsForSession(session.id)).find((l) => l.itemId === squat.id)!
+    expect(saved).toMatchObject({ exerciseName: 'Back Squat', exerciseKey: 'back squat', setNumber: 1, weightKg: 72.5, reps: 5 })
+
+    expect(await squatCard.findByRole('button', { name: 'Serie 1 hecha: 72,5 kg por 5' })).toBeInTheDocument()
+    const jumpCard = within(await card('Box Jump'))
+    expect(await jumpCard.findByRole('button', { name: 'Serie 1, la que sigue: 3 repeticiones' })).toBeInTheDocument()
+    expect(squatCard.queryByRole('button', { name: /Serie 2, la que sigue/ })).not.toBeInTheDocument()
+    expect(screen.getByText('PAR A · VUELTA 1 DE 3')).toBeInTheDocument()
+  })
+
+  test('sin historial la precarga toma las repeticiones de "reps" y los ejercicios con tiempo registran la duración', async () => {
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    await finish(press)
+    const { user } = renderDay()
+    const plankCard = within(await card('Plancha'))
+    await user.click(plankCard.getByRole('button', { name: 'Serie 1, la que sigue: 30 segundos' }))
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === plank.id)).toHaveLength(1))
+    const saved = (await repos.sessions.logsForSession(session.id)).find((l) => l.itemId === plank.id)!
+    expect(saved.durationSeconds).toBe(30)
+    expect(saved.reps).toBeUndefined()
+    expect(saved.weightKg).toBeUndefined()
+  })
+
+  test('tocar dos veces seguidas la misma serie la registra una sola vez', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+    const button = await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })
+    await user.dblClick(button)
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id && l.setNumber === 1)).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('se puede tildar una serie fuera de orden y "lo que sigue" se recalcula', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+    const squatCard = within(await card('Back Squat'))
+    await user.click(await squatCard.findByRole('button', { name: 'Serie 3: 5 repeticiones' }))
+    expect(await squatCard.findByRole('button', { name: 'Serie 3 hecha: 5 repeticiones' })).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' })).toBeInTheDocument()
+  })
+
+  test('recargar la pantalla con la sesión abierta conserva las series tildadas', async () => {
+    await finish(mobility)
+    const first = renderDay()
+    await first.user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ }))
+    await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ })
+    first.unmount()
+
+    renderDay()
+    expect(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ })).toBeInTheDocument()
+    expect(await repos.sessions.logsForSession(session.id)).toHaveLength(mobility.sets + 1)
+  })
+
+  test('un ejercicio cambiado por una alternativa guarda con el nombre de la alternativa y precarga de su historial', async () => {
+    const earlier = await earlierSession()
+    await log(squat, 1, { weightKg: 60, reps: 6, doneAt: '2026-10-06T10:30:00.000Z' }, earlier, 'Front Squat')
+    await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Front Squat'))
+    await finish(mobility)
+    const { user } = renderDay()
+
+    const squatCard = within(await card('Front Squat'))
+    expect(squatCard.getByText('En lugar de Back Squat')).toBeInTheDocument()
+    await user.click(await squatCard.findByRole('button', { name: 'Serie 1, la que sigue: 60 kg por 6' }))
+
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)).toHaveLength(1))
+    const saved = (await repos.sessions.logsForSession(session.id)).find((l) => l.itemId === squat.id)!
+    expect(saved).toMatchObject({ itemId: squat.id, exerciseName: 'Front Squat', exerciseKey: 'front squat', weightKg: 60, reps: 6 })
+  })
+
+  test('una superserie armada en la sesión se alterna serie a serie y avisa que vale solo hoy', async () => {
+    await repos.sessions.setOverrides(session.id, join(session.overrides, [press.id, plank.id]))
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    const { user } = renderDay()
+
+    expect(await screen.findByText('Superserie de hoy · solo esta sesión')).toBeInTheDocument()
+    const pressCard = within(await card('Press Militar'))
+    await user.click(await pressCard.findByRole('button', { name: /Serie 1, la que sigue/ }))
+    expect(await within(await card('Plancha')).findByRole('button', { name: /Serie 1, la que sigue/ })).toBeInTheDocument()
+  })
+})
+
+describe('editar y destildar', () => {
+  test('editar el peso a "72,5" guarda 72.5 y lo muestra como "72,5 kg"', async () => {
+    await finish(mobility)
+    const done = await log(squat, 1, { weightKg: 70, reps: 5 })
+    const { user } = renderDay()
+
+    // la serie se hizo hace instantes: se espera a que pase la ventana contra toques dobles
+    await new Promise((r) => setTimeout(r, 700))
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1 hecha: 70 kg por 5' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Serie 1 · Back Squat' })
+    const weight = within(dialog).getByLabelText('Peso (kg)')
+    expect(weight).toHaveValue('70')
+    expect(weight).toHaveAttribute('inputmode', 'decimal')
+    await user.clear(weight)
+    await user.type(weight, '72,5')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1 hecha: 72,5 kg por 5' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const stored = (await repos.sessions.logsForSession(session.id)).find((l) => l.id === done.id)!
+    expect(stored.weightKg).toBe(72.5)
+    expect(stored.reps).toBe(5)
+  })
+
+  test('también acepta el peso con punto y vaciarlo deja la serie sin peso', async () => {
+    await finish(mobility)
+    const done = await log(squat, 1, { weightKg: 70, reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
+    const { user } = renderDay()
+    const open = async () => {
+      await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ }))
+      return screen.findByRole('dialog')
+    }
+    let dialog = await open()
+    await user.clear(within(dialog).getByLabelText('Peso (kg)'))
+    await user.type(within(dialog).getByLabelText('Peso (kg)'), '72.5')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    await waitFor(async () => expect((await db.setLogs.get(done.id))?.weightKg).toBe(72.5))
+
+    dialog = await open()
+    await user.clear(within(dialog).getByLabelText('Peso (kg)'))
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    await waitFor(async () => expect(await db.setLogs.get(done.id)).not.toHaveProperty('weightKg'))
+    expect(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1 hecha: 5 repeticiones' })).toBeInTheDocument()
+  })
+
+  test('un peso que no es un número no se guarda y avisa', async () => {
+    await finish(mobility)
+    const done = await log(squat, 1, { weightKg: 70, reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
+    const { user } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByLabelText('Peso (kg)'))
+    await user.type(within(dialog).getByLabelText('Peso (kg)'), 'pesado')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Escribí el peso con números, por ejemplo 72,5.')
+    expect((await db.setLogs.get(done.id))?.weightKg).toBe(70)
+  })
+
+  test('destildar borra la serie y vuelve a ser la que sigue', async () => {
+    await finish(mobility)
+    const done = await log(squat, 1, { weightKg: 70, reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
+    const { user } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1 hecha: 70 kg por 5' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Destildar' }))
+
+    await waitFor(async () => expect(await db.setLogs.get(done.id)).toBeUndefined())
+    expect(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('mantener presionada una serie pendiente abre el editor y guardar la tilda con esos valores', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+    const cell = await within(await card('Back Squat')).findByRole('button', { name: /Serie 2: 5 repeticiones/ })
+
+    fireEvent.pointerDown(cell)
+    const dialog = await screen.findByRole('dialog', { name: 'Serie 2 · Back Squat' }, { timeout: 1500 })
+    fireEvent.pointerUp(cell)
+    fireEvent.click(cell) // el toque que sigue al soltar no tilda la serie
+    expect(await repos.sessions.logsForSession(session.id)).toHaveLength(mobility.sets)
+
+    await user.type(within(dialog).getByLabelText('Peso (kg)'), '80')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)).toHaveLength(1))
+    const saved = (await repos.sessions.logsForSession(session.id)).find((l) => l.itemId === squat.id)!
+    expect(saved).toMatchObject({ setNumber: 2, weightKg: 80, reps: 5, exerciseName: 'Back Squat' })
+  })
+
+  test('soltar antes de los 500 ms es un toque común y no abre el editor', async () => {
+    await finish(mobility)
+    const { user } = renderDay()
+    const cell = await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })
+    await user.click(cell)
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)).toHaveLength(1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('descanso', () => {
+  test('al tildar una serie con descanso guarda restEndAt y navega a /descanso', async () => {
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    const { user, ubicacion } = renderDay()
+    const before = Date.now()
+    await user.click(await within(await card('Press Militar')).findByRole('button', { name: /Serie 1, la que sigue/ }))
+
+    expect(await screen.findByText('Pantalla de descanso')).toBeInTheDocument()
+    expect(ubicacion()).toBe('/descanso')
+    const end = Date.parse((await repos.meta.get('restEndAt'))!)
+    expect(end).toBeGreaterThanOrEqual(before + 90_000)
+    expect(end).toBeLessThan(Date.now() + 91_000)
+    expect(await repos.meta.get('restFor')).toBe('90')
+  })
+
+  test('sin descanso (vacío o 0) se queda en el día', async () => {
+    await finish(mobility)
+    const { user, ubicacion } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })) // restSeconds 0
+    await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ })
+    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(await repos.meta.get('restEndAt')).toBeUndefined()
+    expect(screen.queryByText('Pantalla de descanso')).not.toBeInTheDocument()
+  })
+
+  test('editar una serie ya hecha no dispara el descanso', async () => {
+    await finish(mobility)
+    await finish(press)
+    await log(squat, 1, { reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
+    const { user, ubicacion } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+  })
+})
+
+describe('navegación', () => {
+  test('Historial lleva al historial del ejercicio con el nombre que se está haciendo', async () => {
+    await finish(mobility)
+    await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Sentadilla frontal'))
+    const { user, ubicacion } = renderDay()
+    await user.click(within(await card('Sentadilla frontal')).getByRole('button', { name: 'Historial' }))
+    expect(ubicacion()).toBe('/historial/sentadilla%20frontal')
+  })
+
+  test('Terminar sesión lleva al cierre', async () => {
+    const { user, ubicacion } = renderDay()
+    await user.click(await screen.findByRole('link', { name: 'Terminar sesión' }))
+    expect(ubicacion()).toBe('/cierre')
+  })
+
+  test('el botón de volver lleva al inicio sin cerrar la sesión', async () => {
+    const { user, ubicacion } = renderDay()
+    await user.click(await screen.findByRole('link', { name: 'Volver al inicio' }))
+    expect(ubicacion()).toBe('/')
+    expect(await repos.sessions.getOpen()).toBeDefined()
+  })
+
+  test('sin sesión abierta vuelve al inicio', async () => {
+    await repos.sessions.finish(session.id, {})
+    const { ubicacion } = renderDay()
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+    expect(ubicacion()).toBe('/')
+  })
+
+  test('si la sesión abierta es de otro día, abre ese día', async () => {
+    const { ubicacion } = renderDay(tree.days[1].id)
+    await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
+    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+  })
+
+  test('mientras carga no muestra el inicio ni un mensaje de vacío', async () => {
+    renderDay()
+    expect(screen.queryByText('Inicio')).not.toBeInTheDocument()
+    expect(screen.getByText('Cargando…')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
+  })
+
+  test('Cambiar y Juntar con otro ejercicio ya están como botones (los implementa la Tarea 15)', async () => {
+    await finish(mobility)
+    renderDay()
+    expect(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
+    expect(within(await card('Back Squat')).queryByRole('button', { name: 'Juntar con otro ejercicio' })).not.toBeInTheDocument() // pertenece a un par del archivo
+  })
+
+  test('un ejercicio suelto sin series hechas ofrece Juntar con otro ejercicio', async () => {
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    renderDay()
+    expect(within(await card('Press Militar')).getByRole('button', { name: 'Juntar con otro ejercicio' })).toBeInTheDocument()
+  })
+})

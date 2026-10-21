@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import type { ExerciseCardProps, SetView } from '../../components/ExerciseCard'
+import type { SetValues } from '../../components/SetCell'
+import { SetEditor } from '../../components/SetEditor'
+import { UnitCard } from '../../components/UnitCard'
+import { useRepos } from '../../data/ReposProvider'
+import { useActiveTree, useOpenSession, useSessionLogs } from '../../data/hooks'
+import { effectiveName } from '../../domain/overrides'
+import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
+import { prefillFor } from '../../domain/prefill'
+import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
+import { restEndAt } from '../../domain/timer'
+import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
+import { formatRest, formatShortDate, minutesSince } from '../../lib/format'
+
+const DOUBLE_TAP_MS = 600
+
+const keyOf = (itemId: string, setNumber: number) => `${itemId}#${setNumber}`
+const unitKey = (unit: Unit) => unit.itemIds.join('+')
+const valuesOfLog = (l: SetLog): SetValues => ({
+  ...(l.weightKg !== undefined ? { weightKg: l.weightKg } : {}),
+  ...(l.reps !== undefined ? { reps: l.reps } : {}),
+  ...(l.durationSeconds !== undefined ? { durationSeconds: l.durationSeconds } : {}),
+})
+
+function useNow(everyMs: number): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), everyMs)
+    return () => window.clearInterval(id)
+  }, [everyMs])
+  return now
+}
+
+/** Series de la última sesión anterior de cada ejercicio (con el nombre que se está haciendo hoy). */
+function useLastLogs(items: RoutineItem[], overrides: SessionOverrides | undefined, sessionId: string | undefined) {
+  const { history } = useRepos()
+  const [loaded, setLoaded] = useState<Map<string, SetLog[]>>()
+  const signature = overrides ? items.map((i) => `${i.id}=${effectiveName(i, overrides)}`).join('\n') : ''
+
+  useEffect(() => {
+    if (!overrides || !sessionId) return
+    let cancelled = false
+    Promise.all(
+      items.map(async (i) => [i.id, await history.lastSessionLogs(exerciseKey(effectiveName(i, overrides)), sessionId)] as const),
+    ).then((entries) => { if (!cancelled) setLoaded(new Map(entries)) })
+    return () => { cancelled = true }
+    // `signature` resume los ejercicios y sus nombres; el resto de las entradas no cambia durante la sesión
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature, sessionId, history])
+
+  return loaded
+}
+
+/** "72,5 kg × 5 · 5 · 5": agrupa las series seguidas con el mismo peso. */
+function describeLastTime(logs: SetLog[]): string {
+  const sorted = [...logs].sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
+  const segments: Array<{ weight?: number; values: string[] }> = []
+  for (const log of sorted) {
+    const value = log.durationSeconds !== undefined ? `${log.durationSeconds} s` : log.reps !== undefined ? String(log.reps) : '–'
+    const last = segments[segments.length - 1]
+    if (last && last.weight === log.weightKg) last.values.push(value)
+    else segments.push({ weight: log.weightKg, values: [value] })
+  }
+  return segments
+    .map((s) => `${s.weight !== undefined ? `${formatWeight(s.weight)} kg × ` : ''}${s.values.join(' · ')}`)
+    .join('; ')
+}
+
+export function Day() {
+  const { dayId } = useParams()
+  const navigate = useNavigate()
+  const { sessions, meta, history } = useRepos()
+  const tree = useActiveTree()
+  const session = useOpenSession()
+  const logs = useSessionLogs(session?.id)
+  const now = useNow(30_000)
+
+  const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
+  const items = day?.items ?? []
+  const lastLogs = useLastLogs(items, session?.overrides, session?.id)
+
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const activeCard = useRef<HTMLElement | null>(null)
+  const [editing, setEditing] = useState<{ itemId: string; setNumber: number }>()
+  const [expandedUnits, setExpandedUnits] = useState<Set<string>>(() => new Set())
+  const [openBlocks, setOpenBlocks] = useState<Set<string>>(() => new Set())
+  const [saveFailed, setSaveFailed] = useState(false)
+
+  const itemsById = new Map(items.map((i) => [i.id, i]))
+  const units = session && day && logs ? buildUnits(items, session.overrides) : []
+  const next = logs ? nextSet(units, itemsById, logs) : null
+  const activeKey = next ? unitKey(units.find((u) => u.itemIds.includes(next.itemId))!) : undefined
+
+  // Al cambiar la unidad que sigue (y al volver a abrir la sesión) se la acerca al centro de la pantalla.
+  useEffect(() => {
+    activeCard.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [activeKey])
+
+  const loading = (
+    <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
+      <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+    </main>
+  )
+  if (tree === undefined || session === undefined) return loading
+  if (session === null || !day) return <Navigate to="/" replace />
+  if (dayId !== session.dayId) return <Navigate to={`/dia/${session.dayId}`} replace />
+  if (logs === undefined || lastLogs === undefined) return loading
+  const previousLogs = lastLogs
+
+  const doneByKey = new Map<string, SetLog>()
+  for (const l of logs) {
+    if (l.itemId !== undefined && !doneByKey.has(keyOf(l.itemId, l.setNumber))) doneByKey.set(keyOf(l.itemId, l.setNumber), l)
+  }
+  const isItemDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => doneByKey.has(keyOf(item.id, n)))
+  const doneItems = items.filter(isItemDone).length
+  const nameOf = (item: RoutineItem) => effectiveName(item, session.overrides)
+
+  const shownValues = (item: RoutineItem, setNumber: number): SetValues => {
+    const log = doneByKey.get(keyOf(item.id, setNumber))
+    return log ? valuesOfLog(log) : prefillFor(item.reps, setNumber, previousLogs.get(item.id) ?? [])
+  }
+
+  /** Todo lo que toca la base pasa por esta fila: una operación por vez, así un toque doble nunca duplica una serie. */
+  function run(operation: () => Promise<void>): Promise<void> {
+    const result = queue.current.then(operation)
+    queue.current = result.catch(() => undefined)
+    return result.catch(() => setSaveFailed(true))
+  }
+
+  function tick(item: RoutineItem, setNumber: number, chosen?: SetValues): Promise<void> {
+    const unit = units.find((u) => u.itemIds.includes(item.id))!
+    return run(async () => {
+      setSaveFailed(false)
+      const fresh = await sessions.logsForSession(session!.id)
+      if (fresh.some((l) => l.itemId === item.id && l.setNumber === setNumber)) return
+
+      const name = nameOf(item)
+      const values = chosen ?? prefillFor(item.reps, setNumber, await history.lastSessionLogs(exerciseKey(name), session!.id))
+      await sessions.logSet({ sessionId: session!.id, itemId: item.id, exerciseName: name, setNumber, ...values, doneAt: new Date().toISOString() })
+
+      const rest = restAfter({ itemId: item.id, setNumber }, unit, itemsById)
+      if (rest !== undefined && rest > 0) {
+        await Promise.all([meta.set('restEndAt', restEndAt(new Date(), rest)), meta.set('restFor', String(rest))])
+        navigate('/descanso')
+      }
+    })
+  }
+
+  function openEditor(item: RoutineItem, setNumber: number) {
+    setEditing({ itemId: item.id, setNumber })
+  }
+
+  function tapSet(item: RoutineItem, setNumber: number) {
+    const log = doneByKey.get(keyOf(item.id, setNumber))
+    if (!log) return void tick(item, setNumber)
+    // un segundo toque casi inmediato sobre la serie recién tildada no abre el editor
+    if (Date.now() - Date.parse(log.doneAt) < DOUBLE_TAP_MS) return
+    openEditor(item, setNumber)
+  }
+
+  function updateLog(log: SetLog, values: SetValues) {
+    const { weightKg: _w, reps: _r, durationSeconds: _d, ...rest } = log
+    return run(() => sessions.updateSet({ ...rest, ...values }))
+  }
+
+  const blocks: Array<{ name: string; units: Unit[] }> = []
+  for (const unit of units) {
+    const last = blocks[blocks.length - 1]
+    if (last && last.name === unit.block) last.units.push(unit)
+    else blocks.push({ name: unit.block, units: [unit] })
+  }
+
+  function membersOf(unit: Unit): ExerciseCardProps[] {
+    const list = unit.itemIds.map((id) => itemsById.get(id)).filter((i): i is RoutineItem => i !== undefined)
+    const groupKey = list[0]?.groupKey
+    return list.map((item, index) => {
+      const last = index === list.length - 1
+      const label =
+        unit.kind === 'fileGroup' ? `${groupKey ?? ''}${index + 1}` : unit.kind === 'sessionGroup' ? String(index + 1) : undefined
+
+      let restText: string | undefined
+      if (unit.kind === 'sessionGroup') {
+        const rests = list.flatMap((m) => (m.restSeconds ? [m.restSeconds] : []))
+        if (last && rests.length) restText = `${formatRest(Math.max(...rests))} de descanso al cerrar la vuelta`
+      } else if (item.restSeconds) {
+        restText = !last && unit.kind === 'fileGroup'
+          ? `${formatRest(item.restSeconds)} y pasás al ${`${groupKey ?? ''}${index + 2}`}`
+          : `${formatRest(item.restSeconds)} de descanso`
+      }
+
+      const previous = previousLogs.get(item.id) ?? []
+      const sets: SetView[] = Array.from({ length: item.sets }, (_, i) => {
+        const setNumber = i + 1
+        const done = doneByKey.has(keyOf(item.id, setNumber))
+        const isNext = next?.itemId === item.id && next.setNumber === setNumber
+        return { setNumber, state: done ? 'done' : isNext ? 'next' : 'pending', values: shownValues(item, setNumber) }
+      })
+
+      return {
+        item,
+        name: nameOf(item),
+        label,
+        power: unit.kind === 'fileGroup' && index === 1,
+        sets,
+        lastTimeText: previous.length
+          ? `La vez anterior (${formatShortDate(previous.reduce((min, l) => (l.doneAt < min ? l.doneAt : min), previous[0].doneAt))}): ${describeLastTime(previous)}`
+          : undefined,
+        restText,
+        canJoin: unit.kind === 'single' && !sets.some((s) => s.state === 'done'),
+        onTapSet: (n: number) => tapSet(item, n),
+        onLongPressSet: (n: number) => openEditor(item, n),
+        onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`),
+      }
+    })
+  }
+
+  const editingItem = editing ? itemsById.get(editing.itemId) : undefined
+  const editingLog = editing ? doneByKey.get(keyOf(editing.itemId, editing.setNumber)) : undefined
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col">
+      <header className="sticky top-0 z-10 flex flex-col gap-2.5 border-b border-line bg-bar px-4 pb-3 pt-4">
+        <div className="flex items-center gap-2.5">
+          <Link to="/" aria-label="Volver al inicio" className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-fg">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="m-0 line-clamp-2 font-display text-[24px] font-bold leading-[1.1]">{day.title ? `${day.name} · ${day.title}` : day.name}</h1>
+            <span className="text-sm text-muted">{minutesSince(session.startedAt, now)} min · {doneItems} de {items.length} ejercicios</span>
+          </div>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Progreso de la sesión"
+          aria-valuemin={0}
+          aria-valuemax={items.length}
+          aria-valuenow={doneItems}
+          className="h-1.5 overflow-hidden rounded-[3px] bg-line"
+        >
+          <div className="h-1.5 bg-accent" style={{ width: `${items.length ? (doneItems / items.length) * 100 : 0}%` }} />
+        </div>
+      </header>
+
+      <main className="flex flex-1 flex-col gap-4 px-4 py-4">
+        {day.notice && (
+          <p className="m-0 flex items-start gap-2.5 rounded-xl bg-warnbg px-3.5 py-3 text-[15px] font-medium text-warn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-px flex-none"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17h.01" /></svg>
+            {day.notice}
+          </p>
+        )}
+        {saveFailed && (
+          <p role="alert" className="m-0 rounded-xl bg-warnbg px-3.5 py-3 text-[15px] font-semibold text-warn">
+            No se pudo guardar la serie. Probá de nuevo.
+          </p>
+        )}
+
+        {blocks.map((block) => {
+          const blockItems = block.units.flatMap((u) => u.itemIds.map((id) => itemsById.get(id)).filter((i): i is RoutineItem => !!i))
+          const blockDone = blockItems.length > 0 && blockItems.every(isItemDone)
+          const isOpen = openBlocks.has(block.name)
+
+          return (
+            <section key={block.name} aria-label={block.name} className="flex flex-col gap-2.5">
+              {blockDone ? (
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenBlocks((prev) => { const s = new Set(prev); if (!s.delete(block.name)) s.add(block.name); return s })}
+                  className="flex min-h-12 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 text-left"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-donebg text-done">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </span>
+                  <span className="flex-1 font-semibold">{block.name}</span>
+                  <span className="text-sm text-muted">{blockItems.length} de {blockItems.length}</span>
+                </button>
+              ) : (
+                <h2 className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">{block.name}</h2>
+              )}
+
+              {(!blockDone || isOpen) &&
+                block.units.map((unit) => {
+                  const key = unitKey(unit)
+                  const planned = unitSetOrder(unit, itemsById)
+                  const doneSets = planned.filter((s) => doneByKey.has(keyOf(s.itemId, s.setNumber))).length
+                  const containsNext = key === activeKey
+                  const rounds = Math.max(0, ...unit.itemIds.map((id) => itemsById.get(id)?.sets ?? 0))
+                  const pending = planned.find((s) => !doneByKey.has(keyOf(s.itemId, s.setNumber)))
+                  return (
+                    <UnitCard
+                      key={key}
+                      unit={unit}
+                      members={membersOf(unit)}
+                      highlighted={containsNext}
+                      expanded={containsNext || (doneSets > 0 && doneSets < planned.length) || expandedUnits.has(key)}
+                      round={pending?.setNumber ?? rounds}
+                      rounds={rounds}
+                      doneSets={doneSets}
+                      totalSets={planned.length}
+                      onExpand={() => setExpandedUnits((prev) => new Set(prev).add(key))}
+                      anchorRef={containsNext ? (el) => { activeCard.current = el } : undefined}
+                    />
+                  )
+                })}
+            </section>
+          )
+        })}
+      </main>
+
+      <div className="sticky bottom-0 border-t border-line bg-bar px-4 pb-5 pt-3">
+        <Link to="/cierre" className="flex h-[52px] items-center justify-center rounded-xl border border-line2 text-base font-bold text-fg">
+          Terminar sesión
+        </Link>
+      </div>
+
+      {editing && editingItem && (
+        <SetEditor
+          key={`${editing.itemId}#${editing.setNumber}`}
+          title={`Serie ${editing.setNumber} · ${nameOf(editingItem)}`}
+          timed={parseReps(editingItem.reps).kind === 'time'}
+          initial={shownValues(editingItem, editing.setNumber)}
+          done={editingLog !== undefined}
+          onClose={() => setEditing(undefined)}
+          onRemove={() => {
+            setEditing(undefined)
+            if (editingLog) void run(() => sessions.removeSet(editingLog.id))
+          }}
+          onSave={(values) => {
+            setEditing(undefined)
+            if (editingLog) void updateLog(editingLog, values)
+            else void tick(editingItem, editing.setNumber, values)
+          }}
+        />
+      )}
+    </div>
+  )
+}

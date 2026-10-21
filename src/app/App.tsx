@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { Day } from './routes/Day'
 import { Home } from './routes/Home'
 import { Routines } from './routes/Routines'
 
@@ -16,7 +17,7 @@ export function App() {
     <>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/dia/:dayId" element={<Placeholder title="Día" />} />
+        <Route path="/dia/:dayId" element={<Day />} />
         <Route path="/descanso" element={<Placeholder title="Descanso" />} />
         <Route path="/cierre" element={<Placeholder title="Cierre de sesión" />} />
         <Route path="/historial/:exerciseKey" element={<Placeholder title="Historial" />} />

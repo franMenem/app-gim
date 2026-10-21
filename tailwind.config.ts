@@ -26,6 +26,7 @@ export default {
         powerline: '#4A3A1E',
         powerdash: '#6B5530',
         powersoft: '#E3CBA6',
+        powermuted: '#D9B27A',
       },
       fontFamily: {
         sans: ['Barlow', 'system-ui', 'sans-serif'],

@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import type { RoutineItem } from '../domain/types'
+import { SetCell, type SetState, type SetValues } from './SetCell'
+
+export type SetView = { setNumber: number; state: SetState; values: SetValues }
+
+export type ExerciseCardProps = {
+  item: RoutineItem
+  /** Nombre que se ve y con el que se guardan las series (el de la alternativa si se cambió). */
+  name: string
+  /** "A1", "B2"… cuando el ejercicio forma parte de un grupo. */
+  label?: string
+  /** Estilo de transferencia explosiva (segundo ejercicio de un grupo del archivo). */
+  power?: boolean
+  sets: SetView[]
+  lastTimeText?: string
+  restText?: string
+  canJoin: boolean
+  onTapSet: (setNumber: number) => void
+  onLongPressSet: (setNumber: number) => void
+  onHistory: () => void
+  onSwap?: () => void
+  onJoin?: () => void
+}
+
+const actionClass =
+  'flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-line bg-transparent text-sm font-semibold text-fg'
+
+const icon = (path: string) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={path} />
+  </svg>
+)
+
+export function ExerciseCard(props: ExerciseCardProps) {
+  const { item, name, label, power, sets, lastTimeText, restText, canJoin } = props
+  const [noteOpen, setNoteOpen] = useState(false)
+  const swapped = name !== item.name
+
+  const meta = [item.tempo && `Tempo ${item.tempo}`, item.targetLoad && `Objetivo ${item.targetLoad}`, restText].filter(Boolean).join(' · ')
+
+  return (
+    <article aria-label={name} className={`flex flex-col gap-2.5 p-3.5 ${power ? 'bg-powerbg' : ''}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="m-0 text-[19px] font-bold">
+          {label && <span className={`mr-1.5 font-display text-[15px] ${power ? 'text-powermuted' : 'text-muted'}`}>{label}</span>}
+          {name}
+        </h3>
+        <span className={`font-display text-2xl font-bold ${power ? 'text-power' : 'text-accent'}`}>
+          {item.sets} × {item.reps}
+        </span>
+      </div>
+
+      {power && (
+        <span className="self-start rounded border border-power px-1.5 py-0.5 font-display text-[13px] font-semibold uppercase tracking-[0.07em] text-power">
+          Transferencia · explosivo
+        </span>
+      )}
+      {swapped && <span className="text-sm text-muted">En lugar de {item.name}</span>}
+      {meta && <span className={`text-sm ${power ? 'text-powersoft' : 'text-muted'}`}>{meta}</span>}
+      {lastTimeText && <span className="text-sm text-soft">{lastTimeText}</span>}
+
+      <div className="grid grid-cols-4 gap-2">
+        {sets.map((set) => (
+          <SetCell
+            key={set.setNumber}
+            setNumber={set.setNumber}
+            state={set.state}
+            values={set.values}
+            onTap={() => props.onTapSet(set.setNumber)}
+            onLongPress={() => props.onLongPressSet(set.setNumber)}
+          />
+        ))}
+      </div>
+
+      {noteOpen && item.notes && <p className="m-0 rounded-[10px] bg-surface2 px-3 py-2.5 text-sm text-soft">{item.notes}</p>}
+
+      <div className="flex gap-2">
+        <button type="button" onClick={props.onSwap} className={actionClass}>
+          {icon('M7 7h11l-3-3M17 17H6l3 3')}
+          Cambiar
+        </button>
+        <button type="button" onClick={props.onHistory} className={actionClass}>
+          {icon('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2')}
+          Historial
+        </button>
+        {item.notes && (
+          <button type="button" aria-expanded={noteOpen} onClick={() => setNoteOpen((v) => !v)} className={actionClass}>
+            {icon('M6 4h9l3 3v13H6zM9 11h6M9 15h6')}
+            Nota
+          </button>
+        )}
+        {canJoin && (
+          <button
+            type="button"
+            aria-label="Juntar con otro ejercicio"
+            onClick={props.onJoin}
+            className="flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-line text-muted"
+          >
+            {icon('M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1')}
+          </button>
+        )}
+      </div>
+    </article>
+  )
+}

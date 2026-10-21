@@ -1,4 +1,4 @@
-import { daysSince, formatDaysAgo, formatShortDate, formatWeekday, minutesSince, plural } from './format'
+import { daysSince, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural } from './format'
 
 test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
   expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
@@ -28,4 +28,11 @@ test('minutesSince y plural', () => {
   expect(minutesSince('2026-10-21T10:00:00.000Z', new Date('2026-10-21T09:00:00.000Z'))).toBe(0)
   expect(plural(1, 'ejercicio', 'ejercicios')).toBe('1 ejercicio')
   expect(plural(24, 'ejercicio', 'ejercicios')).toBe('24 ejercicios')
+})
+
+test('formatRest escribe segundos o minutos', () => {
+  expect(formatRest(20)).toBe('20 s')
+  expect(formatRest(60)).toBe('1 min')
+  expect(formatRest(180)).toBe('3 min')
+  expect(formatRest(90)).toBe('1 min 30 s')
 })
