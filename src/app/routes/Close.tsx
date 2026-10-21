@@ -1,0 +1,126 @@
+import { useRef, useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Stepper } from '../../components/Stepper'
+import { useRepos } from '../../data/ReposProvider'
+import { useActiveTree, useOpenSession, useSessionLogs } from '../../data/hooks'
+import type { RoutineItem } from '../../domain/types'
+import { minutesSince, plural } from '../../lib/format'
+
+const MAX_LISTED = 3
+
+function listNames(names: string[]): string {
+  if (names.length <= MAX_LISTED) return names.join(', ')
+  return `${names.slice(0, MAX_LISTED).join(', ')} y ${names.length - MAX_LISTED} más`
+}
+
+export function Close() {
+  const { sessions, meta } = useRepos()
+  const navigate = useNavigate()
+  const tree = useActiveTree()
+  const session = useOpenSession()
+  const logs = useSessionLogs(session?.id)
+  const finishing = useRef(false)
+  const [heel, setHeel] = useState<number>()
+  const [knee, setKnee] = useState<number>()
+  const [notes, setNotes] = useState('')
+  const [failed, setFailed] = useState(false)
+
+  if (tree === undefined || session === undefined || logs === undefined) {
+    return (
+      <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
+        <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+      </main>
+    )
+  }
+  const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
+  if (session === null || !day) return <Navigate to="/" replace />
+
+  const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))
+  const isDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => done.has(`${item.id}#${n}`))
+  const pending = day.items.filter((i) => !isDone(i))
+  const swaps = day.items.flatMap((i) => (session.overrides.swaps[i.id] ? [{ from: i.name, to: session.overrides.swaps[i.id] }] : []))
+
+  const summary = [
+    swaps.length > 0 && `Cambiaste ${swaps.map((s) => `${s.from} por ${s.to}`).join(' y ')}.`,
+    pending.length > 0 ? `Quedó sin hacer: ${listNames(pending.map((i) => i.name))}.` : 'Hiciste todos los ejercicios.',
+  ].filter(Boolean).join(' ')
+
+  async function finish(closing: { heelPain?: number; kneePain?: number; notes?: string }) {
+    if (finishing.current) return
+    finishing.current = true
+    setFailed(false)
+    try {
+      await sessions.finish(session!.id, closing)
+      await meta.set('restEndAt', undefined)
+      await meta.set('restFor', undefined)
+      navigate('/', { replace: true })
+    } catch {
+      finishing.current = false
+      setFailed(true)
+    }
+  }
+
+  const stat = 'flex flex-col gap-0.5 rounded-[14px] border border-line bg-surface p-3'
+  const statValue = 'font-display text-[28px] font-bold tabular-nums'
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-5 px-4 py-6">
+      <div className="flex items-start gap-2">
+        <Link to={`/dia/${session.dayId}`} aria-label="Volver al día" className="-ml-2 flex h-11 w-11 flex-none items-center justify-center rounded-xl text-fg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        </Link>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="font-display text-sm font-semibold uppercase tracking-[0.08em] text-done">Sesión terminada</span>
+          <h1 className="m-0 line-clamp-2 font-display text-[34px] font-bold leading-[1.05]">{day.title ? `${day.name} · ${day.title}` : day.name}</h1>
+        </div>
+      </div>
+
+      <ul aria-label="Resumen de la sesión" className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+        <li className={stat}><span className={statValue}>{minutesSince(session.startedAt, new Date())}</span><span className="text-[13px] text-muted">minutos</span></li>
+        <li className={stat}><span className={statValue}>{day.items.length - pending.length}/{day.items.length}</span><span className="text-[13px] text-muted">ejercicios</span></li>
+        <li className={stat}>
+          <span className={statValue}>{swaps.length}</span>
+          <span className="text-[13px] text-muted">{plural(swaps.length, 'cambio', 'cambios').replace(/^\d+ /, '')}</span>
+        </li>
+      </ul>
+      <p className="m-0 -mt-2 text-sm text-muted">{summary}</p>
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="m-0 text-lg font-bold">¿Cómo quedaron las lesiones?</h2>
+          <span className="text-sm text-muted">Opcional. 0 es nada, 10 es el peor dolor.</span>
+        </div>
+        <Stepper label="Talón" value={heel} onChange={setHeel} />
+        <div className="border-t border-line pt-4">
+          <Stepper label="Rodilla" value={knee} onChange={setKnee} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="nota-sesion" className="text-[15px] font-semibold">Nota de la sesión</label>
+          <textarea
+            id="nota-sesion"
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Algo que quieras recordar para la próxima"
+            className="w-full resize-none rounded-xl border border-line bg-ground p-3 text-[15px] text-fg"
+          />
+        </div>
+      </section>
+
+      {failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo cerrar la sesión. Probá de nuevo.</p>}
+
+      <div className="mt-auto flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => finish({ ...(heel !== undefined ? { heelPain: heel } : {}), ...(knee !== undefined ? { kneePain: knee } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })}
+          className="h-14 rounded-xl bg-accent text-[17px] font-bold text-onaccent"
+        >
+          Guardar y terminar
+        </button>
+        <button type="button" onClick={() => finish({})} className="h-12 font-semibold text-soft">
+          Terminar sin responder
+        </button>
+      </div>
+    </main>
+  )
+}

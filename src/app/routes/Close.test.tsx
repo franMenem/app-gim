@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, test } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { Close } from './Close'
+import { repos, renderScreen, resetDb } from '../../test/renderScreen'
+import { db } from '../../data/db'
+import { swap } from '../../domain/overrides'
+import type { RoutineDraft, RoutineItem, RoutineTree, Session } from '../../domain/types'
+
+const draft = (): RoutineDraft => ({
+  days: [
+    {
+      name: 'Lunes',
+      title: 'Gym A',
+      items: [
+        { block: 'Fuerza', name: 'Back Squat', sets: 2, reps: '5', alternatives: [] },
+        { block: 'Fuerza', name: 'Box Jump', sets: 2, reps: '3', alternatives: [{ name: 'Sprint en bici' }] },
+        { block: 'Core', name: 'Ab Wheel', sets: 2, reps: '8', alternatives: [] },
+      ],
+    },
+  ],
+})
+
+let tree: RoutineTree
+let session: Session
+let squat: RoutineItem, jump: RoutineItem
+
+const logAll = async (item: RoutineItem, name = item.name) => {
+  for (let n = 1; n <= item.sets; n++) {
+    await repos.sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: name, setNumber: n, reps: 5, doneAt: new Date().toISOString() })
+  }
+}
+
+function renderClose() {
+  return renderScreen('/cierre', {
+    '/cierre': <Close />,
+    '/': <div>Inicio</div>,
+    '/dia/:dayId': <div>Pantalla del día</div>,
+  })
+}
+
+beforeEach(async () => {
+  await resetDb()
+  const routine = await repos.routines.importDraft(draft(), 'Rutina')
+  tree = (await repos.routines.getTree(routine.id))!
+  ;[squat, jump] = tree.days[0].items
+  session = await repos.sessions.start(routine.id, tree.days[0].id)
+})
+
+describe('resumen', () => {
+  test('muestra minutos, ejercicios hechos, cambios y lo que quedó sin hacer', async () => {
+    await db.sessions.update(session.id, { startedAt: new Date(Date.now() - 86 * 60000).toISOString() })
+    await repos.sessions.setOverrides(session.id, swap(session.overrides, jump.id, 'Sprint en bici'))
+    await logAll(squat)
+    await logAll(jump, 'Sprint en bici')
+    renderClose()
+
+    expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
+    const stats = screen.getByRole('list', { name: 'Resumen de la sesión' })
+    expect(within(stats).getByText('86')).toBeInTheDocument()
+    expect(within(stats).getByText('minutos')).toBeInTheDocument()
+    expect(within(stats).getByText('2/3')).toBeInTheDocument()
+    expect(within(stats).getByText('ejercicios')).toBeInTheDocument()
+    expect(within(stats).getByText('1')).toBeInTheDocument()
+    expect(within(stats).getByText('cambio')).toBeInTheDocument()
+    expect(screen.getByText('Cambiaste Box Jump por Sprint en bici. Quedó sin hacer: Ab Wheel.')).toBeInTheDocument()
+  })
+
+  test('si se hizo todo y no hubo cambios lo dice', async () => {
+    for (const item of tree.days[0].items) await logAll(item)
+    renderClose()
+    expect(await screen.findByText('Hiciste todos los ejercicios.')).toBeInTheDocument()
+    expect(screen.getByText('3/3')).toBeInTheDocument()
+    expect(screen.getByText('cambios')).toBeInTheDocument()
+  })
+
+  test('un ejercicio con series a medias cuenta como sin hacer', async () => {
+    await repos.sessions.logSet({ sessionId: session.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+    renderClose()
+    expect(await screen.findByText('Quedó sin hacer: Back Squat, Box Jump, Ab Wheel.')).toBeInTheDocument()
+    expect(screen.getByText('0/3')).toBeInTheDocument()
+  })
+})
+
+describe('cerrar la sesión', () => {
+  test('guardar y terminar cierra la sesión con talón 3 y rodilla 1', async () => {
+    const { user, ubicacion } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
+    await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
+    await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
+    await user.click(screen.getByRole('button', { name: 'Subir dolor de rodilla' }))
+    await user.type(screen.getByLabelText('Nota de la sesión'), 'Costó la última serie')
+    await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
+
+    await screen.findByText('Inicio')
+    expect(ubicacion()).toBe('/')
+    const saved = (await db.sessions.get(session.id))!
+    expect(saved.finishedAt).toBeDefined()
+    expect(saved).toMatchObject({ heelPain: 3, kneePain: 1, notes: 'Costó la última serie' })
+    expect(await repos.sessions.getOpen()).toBeUndefined()
+  })
+
+  test('terminar sin responder cierra la sesión sin dolor ni nota', async () => {
+    const { user } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
+    await user.type(screen.getByLabelText('Nota de la sesión'), 'esto no se guarda')
+    await user.click(screen.getByRole('button', { name: 'Terminar sin responder' }))
+
+    await screen.findByText('Inicio')
+    const saved = (await db.sessions.get(session.id))!
+    expect(saved.finishedAt).toBeDefined()
+    expect(saved).not.toHaveProperty('heelPain')
+    expect(saved).not.toHaveProperty('kneePain')
+    expect(saved).not.toHaveProperty('notes')
+  })
+
+  test('guardar solo uno de los dolores deja el otro sin valor', async () => {
+    const { user } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Bajar dolor de rodilla' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
+    await screen.findByText('Inicio')
+    const saved = (await db.sessions.get(session.id))!
+    expect(saved.kneePain).toBe(0)
+    expect(saved).not.toHaveProperty('heelPain')
+  })
+
+  test('tocar dos veces seguidas cierra la sesión una sola vez', async () => {
+    const { user } = renderClose()
+    const button = await screen.findByRole('button', { name: 'Terminar sin responder' })
+    await user.dblClick(button)
+    await screen.findByText('Inicio')
+    expect((await db.sessions.toArray()).filter((s) => s.finishedAt)).toHaveLength(1)
+  })
+
+  test('al terminar se borra un descanso que haya quedado guardado', async () => {
+    await repos.meta.set('restEndAt', new Date(Date.now() + 60000).toISOString())
+    const { user } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Terminar sin responder' }))
+    await screen.findByText('Inicio')
+    expect(await repos.meta.get('restEndAt')).toBeUndefined()
+  })
+
+  test('cerrar con series pendientes no borra ninguna serie hecha', async () => {
+    await logAll(squat)
+    const { user } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Terminar sin responder' }))
+    await screen.findByText('Inicio')
+    expect(await repos.sessions.logsForSession(session.id)).toHaveLength(squat.sets)
+  })
+
+  test('sin sesión abierta vuelve al inicio y mientras carga no muestra el resumen', async () => {
+    await repos.sessions.finish(session.id, {})
+    renderClose()
+    expect(screen.queryByText('Inicio')).not.toBeInTheDocument()
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+  })
+
+  test('el botón de volver lleva al día', async () => {
+    const { user, ubicacion } = renderClose()
+    await user.click(await screen.findByRole('link', { name: 'Volver al día' }))
+    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(await repos.sessions.getOpen()).toBeDefined()
+  })
+})
+
+describe('dolor de talón y de rodilla', () => {
+  test('empieza vacío con "—" y se llena al tocar; las etiquetas siguen la escala', async () => {
+    const { user } = renderClose()
+    const heel = within(await screen.findByRole('group', { name: 'Talón' }))
+    expect(heel.getByText('—')).toBeInTheDocument()
+    expect(heel.getByText('Sin responder')).toBeInTheDocument()
+
+    const up = heel.getByRole('button', { name: 'Subir dolor de talón' })
+    const labels = ['Casi nada', 'Casi nada', 'Molestia leve', 'Molestia leve', 'Molestia moderada', 'Molestia moderada', 'Dolor fuerte', 'Dolor fuerte', 'Dolor muy fuerte', 'Dolor muy fuerte']
+    for (let n = 1; n <= 10; n++) {
+      await user.click(up)
+      expect(heel.getByText(String(n))).toBeInTheDocument()
+      expect(heel.getByText(labels[n - 1])).toBeInTheDocument()
+    }
+    await user.click(heel.getByRole('button', { name: 'Bajar dolor de talón' }))
+    await user.click(heel.getByRole('button', { name: 'Bajar dolor de talón' }))
+    expect(heel.getByText('8')).toBeInTheDocument()
+  })
+
+  test('el stepper no baja de 0 ni sube de 10', async () => {
+    const { user } = renderClose()
+    const knee = within(await screen.findByRole('group', { name: 'Rodilla' }))
+    const down = knee.getByRole('button', { name: 'Bajar dolor de rodilla' })
+    const up = knee.getByRole('button', { name: 'Subir dolor de rodilla' })
+
+    await user.click(down)
+    await user.click(down)
+    await user.click(down)
+    expect(knee.getByText('0')).toBeInTheDocument()
+    expect(knee.getByText('Nada')).toBeInTheDocument()
+    expect(down).toBeDisabled()
+
+    for (let i = 0; i < 14; i++) await user.click(up)
+    expect(knee.getByText('10')).toBeInTheDocument()
+    expect(up).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
+    await waitFor(async () => expect((await db.sessions.get(session.id))?.kneePain).toBe(10))
+  })
+})
