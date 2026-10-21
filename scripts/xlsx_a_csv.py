@@ -28,7 +28,7 @@ DIAS = [
     ("VIERNES", "Gym C · Piernas (posterior + potencia) + pecho/espalda + brazos"),
 ]
 
-SIGLAS = {"V", "VMO", "TKE"}
+SIGLAS = {"V", "VMO", "TKE"}  # siglas y nombres propios: conservan esta mayúscula
 
 # Ejercicios sin prefijo que forman grupo igual: (día, nombre limpio) -> grupo
 GRUPOS_EXTRA = {
@@ -62,7 +62,8 @@ def bloque(texto):
     limpio = sin_emojis(texto).lower()
     limpio = limpio[:1].upper() + limpio[1:]
     partes = re.split(r"(\W+)", limpio)
-    return "".join(p.upper() if p.upper() in SIGLAS else p for p in partes)
+    canonicas = {sigla.upper(): sigla for sigla in SIGLAS}
+    return "".join(canonicas.get(p.upper(), p) for p in partes)
 
 
 def nombre_ejercicio(texto):
