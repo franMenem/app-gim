@@ -1,0 +1,89 @@
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { db } from './db'
+import { createRepos } from './createRepos'
+import { ReposProvider, useRepos } from './ReposProvider'
+import { useActiveTree, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs } from './hooks'
+import { sampleDraft } from './testFixtures'
+import type { Routine, Session } from '../domain/types'
+
+const repos = createRepos()
+const wrapper = ({ children }: { children: ReactNode }) => <ReposProvider repos={repos}>{children}</ReposProvider>
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('ReposProvider', () => {
+  test('sin repos usa los de la base real y entrega los cuatro repositorios', () => {
+    const { result } = renderHook(() => useRepos(), { wrapper: ({ children }) => <ReposProvider>{children}</ReposProvider> })
+    expect(Object.keys(result.current).sort()).toEqual(['history', 'meta', 'routines', 'sessions'])
+  })
+
+  test('con repos propios entrega esos mismos', () => {
+    const { result } = renderHook(() => useRepos(), { wrapper })
+    expect(result.current).toBe(repos)
+  })
+
+  test('useRepos fuera del provider avisa con un error claro', () => {
+    const silence = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(() => renderHook(() => useRepos())).toThrow('useRepos tiene que usarse dentro de ReposProvider')
+    silence.mockRestore()
+  })
+})
+
+describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
+  test('useActiveTree: undefined mientras carga, null sin rutina, y se actualiza solo al importar una', async () => {
+    const { result } = renderHook(() => useActiveTree(), { wrapper })
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current).toBeNull())
+
+    const routine = await repos.routines.importDraft(sampleDraft(), 'Rutina 5 días')
+    await waitFor(() => expect(result.current?.routine.id).toBe(routine.id))
+    expect(result.current?.days.map(d => d.name)).toEqual(['Lunes', 'Martes'])
+
+    const item = result.current!.days[0].items[0]
+    await repos.routines.updateItem({ ...item, name: 'Sentadilla' })
+    await waitFor(() => expect(result.current?.days[0].items[0].name).toBe('Sentadilla'))
+  })
+
+  test('useOpenSession y useSessionLogs reaccionan a start, logSet y finish', async () => {
+    const routine = await repos.routines.importDraft(sampleDraft(), 'Rutina')
+    const tree = (await repos.routines.getTree(routine.id))!
+    const open = renderHook(() => useOpenSession(), { wrapper })
+    const finished = renderHook(() => useFinishedSessions(), { wrapper })
+    await waitFor(() => expect(open.result.current).toBeNull())
+    await waitFor(() => expect(finished.result.current).toEqual([]))
+
+    let s!: Session
+    await act(async () => { s = await repos.sessions.start(routine.id, tree.days[0].id) })
+    await waitFor(() => expect(open.result.current?.id).toBe(s.id))
+
+    const logs = renderHook(() => useSessionLogs(s.id), { wrapper })
+    await waitFor(() => expect(logs.result.current).toEqual([]))
+    await act(async () => {
+      await repos.sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 75, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
+    })
+    await waitFor(() => expect(logs.result.current).toHaveLength(1))
+
+    await act(async () => { await repos.sessions.finish(s.id, {}) })
+    await waitFor(() => expect(open.result.current).toBeNull())
+    await waitFor(() => expect(finished.result.current?.map(x => x.id)).toEqual([s.id]))
+  })
+
+  test('useRoutines lista las rutinas y se actualiza al activar otra', async () => {
+    const { result } = renderHook(() => useRoutines(), { wrapper })
+    await waitFor(() => expect(result.current).toEqual([]))
+    let a!: Routine, b!: Routine
+    await act(async () => {
+      a = await repos.routines.importDraft(sampleDraft(), 'A')
+      b = await repos.routines.importDraft(sampleDraft(), 'B')
+    })
+    await waitFor(() => expect(result.current).toHaveLength(2))
+    expect(result.current?.find(r => r.isActive)?.id).toBe(b.id)
+    await act(async () => { await repos.routines.activate(a.id) })
+    await waitFor(() => expect(result.current?.find(r => r.isActive)?.id).toBe(a.id))
+  })
+})

@@ -1,0 +1,168 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { db } from '../db'
+import { createRepos } from '../createRepos'
+import { sampleDraft } from '../testFixtures'
+import type { Routine, RoutineTree } from '../../domain/types'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const { routines, sessions } = createRepos()
+let routine: Routine
+let tree: RoutineTree
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  routine = await routines.importDraft(sampleDraft(), 'Rutina')
+  tree = (await routines.getTree(routine.id))!
+})
+afterEach(() => vi.useRealTimers())
+
+function freezeAt(iso: string) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(iso))
+}
+
+describe('SessionRepo', () => {
+  test('start crea la sesión abierta con overrides vacíos y getOpen la devuelve', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    expect(s).toEqual({
+      id: s.id, routineId: routine.id, dayId: tree.days[0].id, startedAt: '2026-10-20T10:00:00.000Z',
+      createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z', overrides: { swaps: {}, joins: [] },
+    })
+    expect(s.id).toMatch(UUID)
+    expect(await sessions.getOpen()).toEqual(s)
+  })
+
+  test('getOpen es undefined sin sesiones', async () => {
+    expect(await sessions.getOpen()).toBeUndefined()
+  })
+
+  test('start falla si ya hay una sesión abierta', async () => {
+    await sessions.start(routine.id, tree.days[0].id)
+    await expect(sessions.start(routine.id, tree.days[1].id)).rejects.toThrow('Ya hay una sesión abierta')
+    expect(await db.sessions.count()).toBe(1)
+  })
+
+  test('dos start simultáneos no dejan dos sesiones abiertas', async () => {
+    const results = await Promise.allSettled([
+      sessions.start(routine.id, tree.days[0].id),
+      sessions.start(routine.id, tree.days[1].id),
+    ])
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+    expect(await db.sessions.count()).toBe(1)
+  })
+
+  test('setOverrides guarda los cambios de la sesión y actualiza updatedAt', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    freezeAt('2026-10-20T10:30:00.000Z')
+    const overrides = { swaps: { [tree.days[0].items[0].id]: 'Front Squat' }, joins: [[tree.days[0].items[1].id, tree.days[0].items[2].id]] }
+    await sessions.setOverrides(s.id, overrides)
+    expect(await sessions.getOpen()).toMatchObject({ overrides, updatedAt: '2026-10-20T10:30:00.000Z', createdAt: '2026-10-20T10:00:00.000Z' })
+  })
+
+  test('finish cierra la sesión con fecha, dolor y nota, y permite abrir otra', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    freezeAt('2026-10-20T11:05:00.000Z')
+    await sessions.finish(s.id, { heelPain: 3, kneePain: 0, notes: 'Buen día' })
+
+    expect(await sessions.getOpen()).toBeUndefined()
+    const [finished] = await sessions.listFinished()
+    expect(finished).toMatchObject({ id: s.id, finishedAt: '2026-10-20T11:05:00.000Z', heelPain: 3, kneePain: 0, notes: 'Buen día', updatedAt: '2026-10-20T11:05:00.000Z' })
+
+    const next = await sessions.start(routine.id, tree.days[1].id)
+    expect(next.id).not.toBe(s.id)
+  })
+
+  test('finish sin respuestas no guarda dolor ni nota', async () => {
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.finish(s.id, {})
+    const [finished] = await sessions.listFinished()
+    expect(finished.finishedAt).toBeDefined()
+    expect('heelPain' in finished).toBe(false)
+    expect('kneePain' in finished).toBe(false)
+    expect('notes' in finished).toBe(false)
+  })
+
+  test('finish sobre una sesión ya terminada no la modifica; sobre una inexistente falla', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    freezeAt('2026-10-20T11:00:00.000Z')
+    await sessions.finish(s.id, { heelPain: 2 })
+    freezeAt('2026-10-20T12:00:00.000Z')
+    await sessions.finish(s.id, { heelPain: 9 })
+    expect((await sessions.listFinished())[0]).toMatchObject({ finishedAt: '2026-10-20T11:00:00.000Z', heelPain: 2 })
+    await expect(sessions.finish('no-existe', {})).rejects.toThrow('La sesión no existe')
+  })
+
+  test('listFinished devuelve solo las terminadas, la más reciente primero, y filtra por rutina', async () => {
+    const other = await routines.importDraft(sampleDraft(), 'Otra')
+    const otherTree = (await routines.getTree(other.id))!
+
+    freezeAt('2026-10-18T10:00:00.000Z')
+    const s1 = await sessions.start(routine.id, tree.days[0].id)
+    freezeAt('2026-10-18T11:00:00.000Z')
+    await sessions.finish(s1.id, {})
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s2 = await sessions.start(routine.id, tree.days[1].id)
+    freezeAt('2026-10-20T11:00:00.000Z')
+    await sessions.finish(s2.id, {})
+    freezeAt('2026-10-19T10:00:00.000Z')
+    const s3 = await sessions.start(other.id, otherTree.days[0].id)
+    freezeAt('2026-10-19T11:00:00.000Z')
+    await sessions.finish(s3.id, {})
+    await sessions.start(routine.id, tree.days[0].id) // abierta: no aparece
+
+    expect((await sessions.listFinished()).map(s => s.id)).toEqual([s2.id, s3.id, s1.id])
+    expect((await sessions.listFinished(routine.id)).map(s => s.id)).toEqual([s2.id, s1.id])
+    expect((await sessions.listFinished(other.id)).map(s => s.id)).toEqual([s3.id])
+  })
+
+  test('logSet calcula exerciseKey desde exerciseName y completa id y fechas', async () => {
+    freezeAt('2026-10-20T10:05:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    const log = await sessions.logSet({
+      sessionId: s.id, itemId: tree.days[0].items[0].id, exerciseName: 'Extensión  de Tríceps', setNumber: 1,
+      weightKg: 72.5, reps: 8, doneAt: '2026-10-20T10:05:00.000Z',
+    })
+    expect(log).toMatchObject({
+      sessionId: s.id, exerciseName: 'Extensión  de Tríceps', exerciseKey: 'extension de triceps', setNumber: 1, weightKg: 72.5, reps: 8,
+      doneAt: '2026-10-20T10:05:00.000Z', createdAt: '2026-10-20T10:05:00.000Z', updatedAt: '2026-10-20T10:05:00.000Z',
+    })
+    expect(log.id).toMatch(UUID)
+    expect(await db.setLogs.get(log.id)).toEqual(log)
+  })
+
+  test('updateSet cambia los valores, recalcula la clave y conserva createdAt', async () => {
+    freezeAt('2026-10-20T10:05:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    const log = await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 75, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
+    freezeAt('2026-10-20T10:20:00.000Z')
+    await sessions.updateSet({ ...log, weightKg: 77.5, exerciseName: 'Front Squat' })
+    expect((await sessions.logsForSession(s.id))[0]).toMatchObject({
+      id: log.id, weightKg: 77.5, exerciseName: 'Front Squat', exerciseKey: 'front squat',
+      createdAt: '2026-10-20T10:05:00.000Z', updatedAt: '2026-10-20T10:20:00.000Z',
+    })
+    await expect(sessions.updateSet({ ...log, id: 'fantasma' })).rejects.toThrow('La serie no existe')
+  })
+
+  test('removeSet borra el registro (destildar)', async () => {
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    const log = await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
+    await sessions.removeSet(log.id)
+    expect(await sessions.logsForSession(s.id)).toEqual([])
+  })
+
+  test('logsForSession devuelve solo las de esa sesión, en orden de hora', async () => {
+    const s1 = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.finish(s1.id, {})
+    const s2 = await sessions.start(routine.id, tree.days[1].id)
+    await sessions.logSet({ sessionId: s2.id, exerciseName: 'Plancha', setNumber: 2, durationSeconds: 30, doneAt: '2026-10-20T10:09:00.000Z' })
+    await sessions.logSet({ sessionId: s2.id, exerciseName: 'Plancha', setNumber: 1, durationSeconds: 30, doneAt: '2026-10-20T10:06:00.000Z' })
+    await sessions.logSet({ sessionId: s1.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-19T10:00:00.000Z' })
+    expect((await sessions.logsForSession(s2.id)).map(l => [l.exerciseName, l.setNumber])).toEqual([['Plancha', 1], ['Plancha', 2]])
+    expect(await sessions.logsForSession('no-existe')).toEqual([])
+  })
+})

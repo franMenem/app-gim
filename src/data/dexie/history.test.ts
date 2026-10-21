@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, test } from 'vitest'
+import { db } from '../db'
+import { createRepos } from '../createRepos'
+import { sampleDraft } from '../testFixtures'
+import type { Routine, RoutineTree, Session, SetLog } from '../../domain/types'
+
+const { routines, sessions, history } = createRepos()
+let routine: Routine
+let tree: RoutineTree
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  routine = await routines.importDraft(sampleDraft(), 'Rutina')
+  tree = (await routines.getTree(routine.id))!
+})
+
+async function log(s: Session, exerciseName: string, setNumber: number, doneAt: string, weightKg?: number, reps?: number): Promise<SetLog> {
+  return sessions.logSet({ sessionId: s.id, exerciseName, setNumber, weightKg, reps, doneAt })
+}
+
+async function finishedSession(dayIndex = 0): Promise<Session> {
+  const s = await sessions.start(routine.id, tree.days[dayIndex].id)
+  await sessions.finish(s.id, {})
+  return s
+}
+
+describe('HistoryRepo', () => {
+  test('logsForExercise junta series de cualquier sesión, abierta o terminada, por clave y en orden de hora', async () => {
+    const old = await finishedSession()
+    const current = await sessions.start(routine.id, tree.days[0].id)
+    await log(current, 'back squat', 1, '2026-10-20T10:00:00.000Z', 80, 5)
+    await log(old, 'Back Squat', 2, '2026-10-13T10:09:00.000Z', 77.5, 5)
+    await log(old, 'Back  Squat', 1, '2026-10-13T10:05:00.000Z', 75, 5)
+    await log(old, 'Box Jump', 1, '2026-10-13T10:06:00.000Z')
+
+    const logs = await history.logsForExercise('back squat')
+    expect(logs.map(l => [l.sessionId === old.id ? 'old' : 'current', l.setNumber, l.weightKg])).toEqual([
+      ['old', 1, 75], ['old', 2, 77.5], ['current', 1, 80],
+    ])
+    expect(await history.logsForExercise('no hecho')).toEqual([])
+  })
+
+  test('lastSessionLogs devuelve las series de la sesión más reciente de ese ejercicio, excluyendo la actual', async () => {
+    const older = await finishedSession()
+    const recent = await finishedSession()
+    const other = await finishedSession(1) // otra sesión reciente pero sin ese ejercicio
+    const current = await sessions.start(routine.id, tree.days[0].id)
+
+    await log(older, 'Back Squat', 1, '2026-10-06T10:00:00.000Z', 70, 5)
+    // se graban fuera de orden de serie para comprobar el ordenamiento por setNumber
+    await log(recent, 'Back Squat', 2, '2026-10-13T10:09:00.000Z', 77.5, 5)
+    await log(recent, 'Back Squat', 1, '2026-10-13T10:05:00.000Z', 75, 5)
+    await log(other, 'Press Banca', 1, '2026-10-17T10:00:00.000Z', 60, 6)
+    await log(current, 'Back Squat', 1, '2026-10-20T10:00:00.000Z', 80, 5)
+
+    const last = await history.lastSessionLogs('back squat', current.id)
+    expect(last.map(l => [l.sessionId === recent.id, l.setNumber, l.weightKg])).toEqual([[true, 1, 75], [true, 2, 77.5]])
+
+    // sin excluir, la más reciente es la actual (abierta)
+    const any = await history.lastSessionLogs('back squat')
+    expect(any.map(l => [l.sessionId === current.id, l.setNumber])).toEqual([[true, 1]])
+
+    expect(await history.lastSessionLogs('back squat', recent.id).then(ls => ls.map(l => l.sessionId === current.id))).toEqual([true])
+    expect(await history.lastSessionLogs('nunca hecho', current.id)).toEqual([])
+  })
+
+  test('lastSessionLogs elige la sesión por hora de la serie y no por orden de creación', async () => {
+    const a = await finishedSession()
+    const b = await finishedSession()
+    await log(b, 'Back Squat', 1, '2026-10-06T10:00:00.000Z', 70, 5) // creada después pero hecha antes
+    await log(a, 'Back Squat', 1, '2026-10-13T10:00:00.000Z', 75, 5)
+    const last = await history.lastSessionLogs('back squat')
+    expect(last.map(l => l.sessionId)).toEqual([a.id])
+  })
+
+  test('doneInstead cuenta las alternativas usadas en lugar de un ejercicio con ese nombre', async () => {
+    const squat = tree.days[0].items[0]
+    const jump = tree.days[0].items[1]
+    const s1 = await finishedSession()
+    const s2 = await finishedSession()
+    const s3 = await finishedSession()
+    const s4 = await sessions.start(routine.id, tree.days[0].id) // abierta: también cuenta
+
+    await sessions.setOverrides(s1.id, { swaps: { [squat.id]: 'Front Squat' }, joins: [] })
+    await sessions.setOverrides(s2.id, { swaps: { [squat.id]: 'Front Squat', [jump.id]: 'Step up al cajón' }, joins: [] })
+    await sessions.setOverrides(s3.id, { swaps: { [squat.id]: 'Goblet Squat' }, joins: [] })
+    await sessions.setOverrides(s4.id, { swaps: { [squat.id]: 'Front Squat' }, joins: [] })
+
+    // el mismo ejercicio en otra rutina también cuenta (se compara por clave, no por id)
+    const other = await routines.importDraft(sampleDraft(), 'Otra')
+    const otherSquat = (await routines.getTree(other.id))!.days[0].items[0]
+    const so = await sessions.start(other.id, otherSquat.dayId).catch(() => undefined)
+    expect(so).toBeUndefined() // ya hay una abierta (s4): cerramos y repetimos
+    await sessions.finish(s4.id, {})
+    const s5 = await sessions.start(other.id, otherSquat.dayId)
+    await sessions.setOverrides(s5.id, { swaps: { [otherSquat.id]: 'Goblet Squat' }, joins: [] })
+
+    expect(await history.doneInstead('Back Squat')).toEqual([
+      { name: 'Front Squat', count: 3 },
+      { name: 'Goblet Squat', count: 2 },
+    ])
+    expect(await history.doneInstead('  back  SQUAT ')).toEqual([
+      { name: 'Front Squat', count: 3 },
+      { name: 'Goblet Squat', count: 2 },
+    ])
+    expect(await history.doneInstead('Box Jump')).toEqual([{ name: 'Step up al cajón', count: 1 }])
+    expect(await history.doneInstead('Press Banca')).toEqual([])
+  })
+
+  test('doneInstead ignora los cambios de ejercicios que ya no existen', async () => {
+    const squat = tree.days[0].items[0]
+    const s1 = await finishedSession()
+    await sessions.setOverrides(s1.id, { swaps: { [squat.id]: 'Front Squat', 'item-borrado': 'Front Squat' }, joins: [] })
+    await routines.removeItem(squat.id)
+    expect(await history.doneInstead('Back Squat')).toEqual([])
+  })
+})
