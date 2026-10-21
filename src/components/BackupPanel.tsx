@@ -1,0 +1,124 @@
+import { useRef, useState, type ChangeEvent } from 'react'
+import { makeBackup } from '../data/backupActions'
+import { importBackup } from '../data/backupService'
+import { useMetaValue } from '../data/hooks'
+import { validateBackupText, type BackupV1 } from '../domain/backup'
+import { daysSince, formatDaysAgo, plural } from '../lib/format'
+
+type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
+type Message = { kind: 'ok' | 'error'; text: string }
+
+export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
+  const lastBackupAt = useMetaValue('lastBackupAt')
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [pending, setPending] = useState<Pending>()
+  const [message, setMessage] = useState<Message>()
+  const [busy, setBusy] = useState(false)
+
+  async function doBackup() {
+    if (busy) return
+    setBusy(true)
+    setMessage(undefined)
+    try {
+      await makeBackup()
+    } catch {
+      setMessage({ kind: 'error', text: 'No se pudo hacer el respaldo. Probá de nuevo.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    setMessage(undefined)
+    setPending(undefined)
+    try {
+      const result = validateBackupText(await file.text())
+      if (result.ok) setPending({ backup: result.backup, counts: result.counts })
+      else setMessage({ kind: 'error', text: result.message })
+    } catch {
+      setMessage({ kind: 'error', text: 'No se pudo leer el archivo.' })
+    } finally {
+      input.value = ''
+    }
+  }
+
+  async function restore(backup: BackupV1) {
+    if (busy || blocked) return
+    setBusy(true)
+    try {
+      await importBackup(backup)
+      setPending(undefined)
+      setMessage({ kind: 'ok', text: 'Listo: se restauraron tus datos.' })
+    } catch {
+      setMessage({ kind: 'error', text: 'No se pudo restaurar el respaldo. No se cambió nada.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const status =
+    lastBackupAt === undefined
+      ? ' '
+      : lastBackupAt === null
+        ? 'Nunca hiciste un respaldo'
+        : `Último respaldo: ${formatDaysAgo(daysSince(lastBackupAt, new Date()))}`
+
+  return (
+    <section aria-labelledby="respaldo-titulo" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
+      <h2 id="respaldo-titulo" className="m-0 text-[17px] font-bold">Respaldo</h2>
+      <p className="m-0 text-sm text-muted">
+        Guardá una copia de todo (rutinas, sesiones y series) por si cambiás de teléfono o se borra la app.
+      </p>
+      <p className="m-0 text-sm font-semibold text-soft">{status}</p>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={busy} onClick={doBackup} className="h-11 rounded-[10px] bg-accent text-sm font-bold text-onaccent disabled:opacity-40">
+          Hacer respaldo
+        </button>
+        <button
+          type="button"
+          disabled={blocked || busy}
+          aria-describedby={blocked ? blockedNoteId : undefined}
+          onClick={() => fileInput.current?.click()}
+          className="h-11 rounded-[10px] border border-line text-sm font-semibold disabled:opacity-40"
+        >
+          Restaurar respaldo
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Archivo de respaldo"
+          disabled={blocked}
+          onChange={onFile}
+          className="hidden"
+          tabIndex={-1}
+        />
+      </div>
+
+      {message && (
+        <p role={message.kind === 'error' ? 'alert' : 'status'} className={`m-0 rounded-xl px-3.5 py-3 text-sm font-semibold ${message.kind === 'ok' ? 'bg-donebg text-done' : 'bg-warnbg text-warn'}`}>
+          {message.text}
+        </p>
+      )}
+
+      {pending && (
+        <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
+          <p className="m-0 text-sm font-semibold text-warn">
+            El respaldo tiene {plural(pending.counts.routines, 'rutina', 'rutinas')}, {plural(pending.counts.sessions, 'sesión', 'sesiones')} y {plural(pending.counts.sets, 'serie', 'series')}.
+          </p>
+          <p className="m-0 text-[13px] text-warn/80">Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. No se mezclan.</p>
+          <button type="button" disabled={busy || blocked} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
+            Reemplazar todos mis datos
+          </button>
+          <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">
+            Cancelar
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

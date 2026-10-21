@@ -1,0 +1,31 @@
+import { daysSince, formatDaysAgo, formatShortDate, formatWeekday, minutesSince, plural } from './format'
+
+test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
+  expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
+  expect(formatShortDate(new Date(2026, 8, 1, 12))).toBe('mar 1 sept')
+})
+
+test('el día de la semana sale completo', () => {
+  expect(formatWeekday(new Date(2026, 9, 16, 12))).toBe('viernes')
+})
+
+test('daysSince cuenta días calendario en hora local', () => {
+  const now = new Date(2026, 9, 21, 8, 0)
+  expect(daysSince(new Date(2026, 9, 21, 0, 5).toISOString(), now)).toBe(0)
+  expect(daysSince(new Date(2026, 9, 20, 23, 55).toISOString(), now)).toBe(1)
+  expect(daysSince(new Date(2026, 9, 14, 12).toISOString(), now)).toBe(7)
+  expect(daysSince(new Date(2026, 9, 22, 12).toISOString(), now)).toBe(0)
+})
+
+test('formatDaysAgo', () => {
+  expect(formatDaysAgo(0)).toBe('hoy')
+  expect(formatDaysAgo(1)).toBe('ayer')
+  expect(formatDaysAgo(9)).toBe('hace 9 días')
+})
+
+test('minutesSince y plural', () => {
+  expect(minutesSince('2026-10-21T10:00:00.000Z', new Date('2026-10-21T10:32:59.000Z'))).toBe(32)
+  expect(minutesSince('2026-10-21T10:00:00.000Z', new Date('2026-10-21T09:00:00.000Z'))).toBe(0)
+  expect(plural(1, 'ejercicio', 'ejercicios')).toBe('1 ejercicio')
+  expect(plural(24, 'ejercicio', 'ejercicios')).toBe('24 ejercicios')
+})

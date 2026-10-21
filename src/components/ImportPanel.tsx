@@ -1,0 +1,215 @@
+import { useRef, useState, type ChangeEvent } from 'react'
+import { useRepos } from '../data/ReposProvider'
+import { parseRoutineCsv, type CsvError } from '../domain/csv/parse'
+import type { RoutineDraft } from '../domain/types'
+import { plural } from '../lib/format'
+
+type Chosen =
+  | { fileName: string; errors: CsvError[] }
+  | { fileName: string; draft: RoutineDraft; warnings: string[] }
+
+const DURATION_ERROR = 'La duración tiene que ser un número entero de semanas, 1 o más.'
+
+const withoutExtension = (fileName: string) => fileName.replace(/\.[^./\\]+$/, '')
+
+/** Duración en semanas: vacío = sin duración; si no es un entero ≥ 1, `invalid`. */
+function parseWeeks(text: string): { weeks?: number; invalid?: boolean } {
+  const trimmed = text.trim()
+  if (trimmed === '') return {}
+  if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) return { invalid: true }
+  return { weeks: Number(trimmed) }
+}
+
+export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
+  const { routines } = useRepos()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [chosen, setChosen] = useState<Chosen>()
+  const [name, setName] = useState('')
+  const [weeksText, setWeeksText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string }>()
+
+  async function onFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    setMessage(undefined)
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setChosen({ fileName: file.name, errors: [{ message: 'No se pudo leer el archivo.' }] })
+      return
+    } finally {
+      input.value = '' // permite volver a elegir el mismo archivo después de corregirlo
+    }
+    const result = parseRoutineCsv(text)
+    if (result.ok) {
+      setChosen({ fileName: file.name, draft: result.draft, warnings: result.warnings })
+      setName(withoutExtension(file.name))
+      setWeeksText('')
+    } else {
+      setChosen({ fileName: file.name, errors: result.errors })
+    }
+  }
+
+  async function save(draft: RoutineDraft, weeks: number | undefined) {
+    if (saving || blocked) return
+    setSaving(true)
+    try {
+      await routines.importDraft(draft, name.trim(), weeks)
+      setChosen(undefined)
+      setMessage({ kind: 'ok', text: 'Rutina guardada. Ahora es tu rutina activa.' })
+    } catch {
+      setMessage({ kind: 'error', text: 'No se pudo guardar la rutina. Probá de nuevo.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const parsedWeeks = parseWeeks(weeksText)
+
+  return (
+    <section className="flex flex-col gap-2.5" aria-labelledby="importar-titulo">
+      <h2 id="importar-titulo" className="font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">
+        Importar una rutina
+      </h2>
+
+      <div className="flex flex-col items-center gap-2.5 rounded-2xl border-2 border-dashed border-line2 px-4 py-5 text-center">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9AA8B6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+        </svg>
+        <span className="font-semibold">Elegí un archivo .csv</span>
+        <span className="text-sm text-muted">Una fila por ejercicio. Te muestro cómo queda antes de guardarla.</span>
+        <button
+          type="button"
+          disabled={blocked}
+          aria-describedby={blocked ? blockedNoteId : undefined}
+          onClick={() => fileInput.current?.click()}
+          className="flex h-12 items-center rounded-xl bg-accent px-5 font-bold text-onaccent disabled:opacity-40"
+        >
+          Elegir archivo
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".csv,text/csv"
+          aria-label="Archivo CSV de la rutina"
+          disabled={blocked}
+          onChange={onFile}
+          className="hidden"
+          tabIndex={-1}
+        />
+      </div>
+
+      {message && (
+        <p role="status" className={`rounded-xl px-3.5 py-3 text-sm font-semibold ${message.kind === 'ok' ? 'bg-donebg text-done' : 'bg-warnbg text-warn'}`}>
+          {message.text}
+        </p>
+      )}
+
+      {chosen && 'errors' in chosen && (
+        <div role="alert" className="flex flex-col gap-2 rounded-2xl bg-warnbg p-3.5">
+          <span className="flex items-center gap-2 font-bold text-warn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 4l9 16H3z" />
+              <path d="M12 10v4M12 17h.01" />
+            </svg>
+            {chosen.fileName} tiene {plural(chosen.errors.length, 'error', 'errores')}
+          </span>
+          {chosen.errors.map((error, i) => (
+            <span key={i} className="text-sm text-warn/90">{error.message}</span>
+          ))}
+          <span className="text-[13px] text-warn/70">Corregí el archivo y volvé a elegirlo. No se guardó nada.</span>
+        </div>
+      )}
+
+      {chosen && 'draft' in chosen && (
+        <Preview
+          chosen={chosen}
+          name={name}
+          onName={setName}
+          weeksText={weeksText}
+          onWeeks={setWeeksText}
+          weeksInvalid={parsedWeeks.invalid === true}
+          canSave={!blocked && !saving && name.trim() !== '' && !parsedWeeks.invalid}
+          onSave={() => save(chosen.draft, parsedWeeks.weeks)}
+          onDiscard={() => setChosen(undefined)}
+        />
+      )}
+    </section>
+  )
+}
+
+function Preview(props: {
+  chosen: { fileName: string; draft: RoutineDraft; warnings: string[] }
+  name: string; onName: (v: string) => void
+  weeksText: string; onWeeks: (v: string) => void; weeksInvalid: boolean
+  canSave: boolean; onSave: () => void; onDiscard: () => void
+}) {
+  const { draft, warnings } = props.chosen
+  const blocksOf = (items: Array<{ block: string }>) => new Set(items.map((i) => i.block)).size
+  const totalBlocks = draft.days.reduce((sum, d) => sum + blocksOf(d.items), 0)
+  const totalItems = draft.days.reduce((sum, d) => sum + d.items.length, 0)
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+      <div className="flex flex-col gap-0.5">
+        <span className="font-display text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Vista previa</span>
+        <span className="text-lg font-bold">
+          {plural(draft.days.length, 'día', 'días')} · {plural(totalBlocks, 'bloque', 'bloques')} · {plural(totalItems, 'ejercicio', 'ejercicios')}
+        </span>
+      </div>
+
+      <ul className="flex flex-col text-sm">
+        {draft.days.map((day, i) => (
+          <li key={i} className={`flex justify-between gap-3 py-1.5 ${i > 0 ? 'border-t border-line' : ''}`}>
+            <span className="min-w-0 font-semibold">{day.title ? `${day.name} · ${day.title}` : day.name}</span>
+            <span className="shrink-0 text-muted">{plural(day.items.length, 'ejercicio', 'ejercicios')}</span>
+          </li>
+        ))}
+      </ul>
+
+      {warnings.map((warning) => (
+        <p key={warning} className="m-0 text-[13px] text-muted">{warning}</p>
+      ))}
+
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold">
+        Nombre de la rutina
+        <input
+          value={props.name}
+          onChange={(e) => props.onName(e.target.value)}
+          className="h-12 rounded-xl border border-line bg-ground px-3 font-normal text-fg"
+        />
+      </label>
+
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold">
+        Duración en semanas (opcional)
+        <input
+          value={props.weeksText}
+          onChange={(e) => props.onWeeks(e.target.value)}
+          inputMode="numeric"
+          placeholder="Sin duración"
+          aria-invalid={props.weeksInvalid}
+          className="h-12 rounded-xl border border-line bg-ground px-3 font-normal text-fg"
+        />
+      </label>
+      {props.weeksInvalid && <p className="m-0 text-sm text-warn">{DURATION_ERROR}</p>}
+
+      <p className="m-0 text-[13px] text-muted">Al guardarla queda como tu rutina activa.</p>
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          disabled={!props.canSave}
+          onClick={props.onSave}
+          className="h-14 rounded-xl bg-accent text-[17px] font-bold text-onaccent disabled:opacity-40"
+        >
+          Guardar rutina
+        </button>
+        <button type="button" onClick={props.onDiscard} className="h-12 font-semibold text-soft">
+          Descartar
+        </button>
+      </div>
+    </div>
+  )
+}

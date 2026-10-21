@@ -19,6 +19,13 @@ export default {
         donebg: '#13281F',
         warn: '#FFB4A8',
         warnbg: '#33191A',
+        // tonos de apoyo que usan las pantallas aprobadas además de los tokens base
+        bar: '#121A22',
+        line2: '#3A4858',
+        soft: '#C9D3DD',
+        powerline: '#4A3A1E',
+        powerdash: '#6B5530',
+        powersoft: '#E3CBA6',
       },
       fontFamily: {
         sans: ['Barlow', 'system-ui', 'sans-serif'],

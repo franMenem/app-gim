@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import { backupReminderDue } from './backupService'
 import { useRepos } from './ReposProvider'
 
 /*
@@ -30,4 +31,23 @@ export function useFinishedSessions(routineId?: string): Session[] | undefined {
 export function useRoutines(): Routine[] | undefined {
   const { routines } = useRepos()
   return useLiveQuery(() => routines.list(), [routines])
+}
+
+/** Valor guardado en `meta` bajo `key`: `undefined` mientras carga, `null` si no hay nada. */
+export function useMetaValue(key: string): string | null | undefined {
+  const { meta } = useRepos()
+  return useLiveQuery(async () => (await meta.get(key)) ?? null, [meta, key])
+}
+
+/**
+ * `undefined` mientras carga; `null` si no hace falta recordar el respaldo; si hace falta,
+ * la fecha del último respaldo (`lastBackupAt` ausente = nunca hubo uno).
+ */
+export function useBackupReminder(): { lastBackupAt?: string } | null | undefined {
+  const { meta } = useRepos()
+  return useLiveQuery(async () => {
+    if (!(await backupReminderDue(new Date()))) return null
+    const lastBackupAt = await meta.get('lastBackupAt')
+    return lastBackupAt === undefined ? {} : { lastBackupAt }
+  }, [meta])
 }
