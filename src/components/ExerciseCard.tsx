@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { RoutineItem } from '../domain/types'
+import { formatDose } from '../lib/format'
 import { SetCell, type SetState, type SetValues } from './SetCell'
 
 export type SetView = { setNumber: number; state: SetState; values: SetValues }
@@ -47,7 +48,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
           {name}
         </h3>
         <span className={`font-display text-2xl font-bold ${power ? 'text-power' : 'text-accent'}`}>
-          {item.sets} × {item.reps}
+          {formatDose(item.sets, item.reps)}
         </span>
       </div>
 

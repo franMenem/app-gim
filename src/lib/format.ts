@@ -46,3 +46,22 @@ export function formatRest(seconds: number): string {
   const rest = seconds % 60
   return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
 }
+
+/** "4 × 5"; con una sola serie solo las repeticiones ("60 seg c/zona"). */
+export function formatDose(sets: number, reps: string): string {
+  return sets === 1 ? reps : `${sets} × ${reps}`
+}
+
+/** Parte el título del día en el primer " · ": "Gym A · Piernas…" → { head: "Gym A", rest: "Piernas…" }. */
+export function splitDayTitle(title: string | undefined): { head?: string; rest?: string } {
+  if (title === undefined) return {}
+  const at = title.indexOf(' · ')
+  if (at === -1) return { head: title }
+  return { head: title.slice(0, at), rest: title.slice(at + 3) }
+}
+
+/** Nombre propuesto al importar: sin extensión, `-` y `_` como espacios y primera letra en mayúscula. */
+export function defaultRoutineName(fileName: string): string {
+  const spaced = fileName.replace(/\.[^./\\]+$/, '').replace(/[-_]+/g, ' ').trim()
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}

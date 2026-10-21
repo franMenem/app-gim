@@ -47,7 +47,7 @@ describe('importar una rutina', () => {
     await choose(user, 'Archivo CSV de la rutina', csvFile(VALID_CSV))
 
     expect(await screen.findByText('2 días · 3 bloques · 3 ejercicios')).toBeInTheDocument()
-    expect(screen.getByLabelText('Nombre de la rutina')).toHaveValue('rutina-noviembre')
+    expect(screen.getByLabelText('Nombre de la rutina')).toHaveValue('Rutina noviembre')
     expect(await repos.routines.list()).toHaveLength(0)
 
     await user.clear(screen.getByLabelText('Nombre de la rutina'))

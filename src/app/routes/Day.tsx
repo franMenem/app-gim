@@ -12,7 +12,7 @@ import { prefillFor } from '../../domain/prefill'
 import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
 import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
-import { formatRest, formatShortDate, minutesSince } from '../../lib/format'
+import { formatRest, formatShortDate, minutesSince, splitDayTitle } from '../../lib/format'
 
 const DOUBLE_TAP_MS = 600
 
@@ -216,6 +216,7 @@ export function Day() {
     })
   }
 
+  const headTitle = day.title ? splitDayTitle(day.title) : undefined
   const editingItem = editing ? itemsById.get(editing.itemId) : undefined
   const editingLog = editing ? doneByKey.get(keyOf(editing.itemId, editing.setNumber)) : undefined
 
@@ -227,7 +228,8 @@ export function Day() {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
           </Link>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="m-0 line-clamp-2 font-display text-[24px] font-bold leading-[1.1]">{day.title ? `${day.name} · ${day.title}` : day.name}</h1>
+            <h1 className="m-0 line-clamp-2 font-display text-[24px] font-bold leading-[1.1]">{headTitle ? `${day.name} · ${headTitle.head}` : day.name}</h1>
+            {headTitle?.rest && <span className="truncate text-[13px] text-muted">{headTitle.rest}</span>}
             <span className="text-sm text-muted">{minutesSince(session.startedAt, now)} min · {doneItems} de {items.length} ejercicios</span>
           </div>
         </div>

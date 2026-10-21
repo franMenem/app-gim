@@ -2,15 +2,13 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { useRepos } from '../data/ReposProvider'
 import { parseRoutineCsv, type CsvError } from '../domain/csv/parse'
 import type { RoutineDraft } from '../domain/types'
-import { plural } from '../lib/format'
+import { defaultRoutineName, plural } from '../lib/format'
 
 type Chosen =
   | { fileName: string; errors: CsvError[] }
   | { fileName: string; draft: RoutineDraft; warnings: string[] }
 
 const DURATION_ERROR = 'La duración tiene que ser un número entero de semanas, 1 o más.'
-
-const withoutExtension = (fileName: string) => fileName.replace(/\.[^./\\]+$/, '')
 
 /** Duración en semanas: vacío = sin duración; si no es un entero ≥ 1, `invalid`. */
 function parseWeeks(text: string): { weeks?: number; invalid?: boolean } {
@@ -46,7 +44,7 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     const result = parseRoutineCsv(text)
     if (result.ok) {
       setChosen({ fileName: file.name, draft: result.draft, warnings: result.warnings })
-      setName(withoutExtension(file.name))
+      setName(defaultRoutineName(file.name))
       setWeeksText('')
     } else {
       setChosen({ fileName: file.name, errors: result.errors })

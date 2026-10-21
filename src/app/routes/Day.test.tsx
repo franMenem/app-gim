@@ -84,6 +84,37 @@ describe('encabezado y estructura', () => {
     expect(bar).toHaveAttribute('aria-valuemax', '5')
   })
 
+  test('el título largo del día va debajo del encabezado, en una línea chica', async () => {
+    await db.routineDays.update(tree.days[0].id, { title: 'Gym A · Piernas (cuádriceps) + pecho + tríceps + core' })
+    renderDay()
+
+    const heading = await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
+    expect(heading).not.toHaveTextContent('Piernas')
+    const subtitle = screen.getByText('Piernas (cuádriceps) + pecho + tríceps + core')
+    expect(subtitle).toHaveClass('truncate', 'text-muted')
+    expect(screen.getByText(/ejercicios$/)).toBeInTheDocument()
+  })
+
+  test('un título sin " · " queda entero en el encabezado y no agrega la línea chica', async () => {
+    renderDay()
+    await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
+    expect(screen.getByRole('banner').querySelectorAll('span.truncate')).toHaveLength(0)
+  })
+
+  test('una serie sola muestra solo las repeticiones, en la tarjeta abierta y en la compacta', async () => {
+    await db.routineItems.update(mobility.id, { sets: 1, reps: '60 seg c/zona' })
+    await db.routineItems.update(plank.id, { sets: 1, reps: '60 seg c/zona' })
+    renderDay()
+
+    const open = within(await card('Movilidad de cadera'))
+    expect(open.getByText('60 seg c/zona')).toBeInTheDocument()
+    expect(open.queryByText(/1 ×/)).not.toBeInTheDocument()
+    const compact = screen.getByRole('button', { name: /Plancha/ })
+    expect(compact).toHaveTextContent('60 seg c/zona')
+    expect(compact).not.toHaveTextContent('1 ×')
+    expect(screen.getByRole('button', { name: /Press Militar/ })).toHaveTextContent('3 × 8-10')
+  })
+
   test('un ejercicio cuenta como hecho solo cuando todas sus series están tildadas', async () => {
     await finish(mobility, 1)
     renderDay()

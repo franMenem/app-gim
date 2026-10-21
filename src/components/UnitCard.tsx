@@ -1,4 +1,5 @@
 import type { Unit } from '../domain/plan'
+import { formatDose } from '../lib/format'
 import { ExerciseCard, type ExerciseCardProps } from './ExerciseCard'
 
 type Props = {
@@ -46,7 +47,7 @@ export function UnitCard({ unit, members, highlighted, expanded, round, rounds, 
               {m.name}
             </span>
             <span className={`shrink-0 font-display text-[19px] font-bold ${m.power ? 'text-power' : ''}`}>
-              {m.item.sets} × {m.item.reps}
+              {formatDose(m.item.sets, m.item.reps)}
               {i === 0 && complete && <span className="ml-2 text-done" aria-label="Hecho">✓</span>}
             </span>
           </span>

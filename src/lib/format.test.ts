@@ -1,4 +1,4 @@
-import { daysSince, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural } from './format'
+import { daysSince, defaultRoutineName, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
 
 test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
   expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
@@ -35,4 +35,25 @@ test('formatRest escribe segundos o minutos', () => {
   expect(formatRest(60)).toBe('1 min')
   expect(formatRest(180)).toBe('3 min')
   expect(formatRest(90)).toBe('1 min 30 s')
+})
+
+test('la dosis de una sola serie muestra solo las repeticiones', () => {
+  expect(formatDose(1, '60 seg c/zona')).toBe('60 seg c/zona')
+  expect(formatDose(4, '5')).toBe('4 × 5')
+  expect(formatDose(2, '8-10')).toBe('2 × 8-10')
+})
+
+test('el título del día se parte en el primer " · "', () => {
+  expect(splitDayTitle('Gym A · Piernas (cuádriceps) + pecho')).toEqual({ head: 'Gym A', rest: 'Piernas (cuádriceps) + pecho' })
+  expect(splitDayTitle('Movilidad 1 · Pie · cadera')).toEqual({ head: 'Movilidad 1', rest: 'Pie · cadera' })
+  expect(splitDayTitle('Gym A')).toEqual({ head: 'Gym A' })
+  expect(splitDayTitle(undefined)).toEqual({})
+})
+
+test('el nombre propuesto para una rutina sale del archivo, con espacios y mayúscula inicial', () => {
+  expect(defaultRoutineName('rutina-demo.csv')).toBe('Rutina demo')
+  expect(defaultRoutineName('mi_rutina_nueva.csv')).toBe('Mi rutina nueva')
+  expect(defaultRoutineName('rutina-noviembre.csv')).toBe('Rutina noviembre')
+  expect(defaultRoutineName('Rutina Fran.csv')).toBe('Rutina Fran')
+  expect(defaultRoutineName('--rutina__x.csv')).toBe('Rutina x')
 })
