@@ -1,4 +1,4 @@
-import { daysSince, defaultRoutineName, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
+import { daysSince, defaultRoutineName, formatClock, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
 
 test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
   expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
@@ -56,4 +56,12 @@ test('el nombre propuesto para una rutina sale del archivo, con espacios y mayú
   expect(defaultRoutineName('rutina-noviembre.csv')).toBe('Rutina noviembre')
   expect(defaultRoutineName('Rutina Fran.csv')).toBe('Rutina Fran')
   expect(defaultRoutineName('--rutina__x.csv')).toBe('Rutina x')
+})
+
+test('el reloj del descanso se escribe como m:ss', () => {
+  expect(formatClock(107)).toBe('1:47')
+  expect(formatClock(5)).toBe('0:05')
+  expect(formatClock(180)).toBe('3:00')
+  expect(formatClock(0)).toBe('0:00')
+  expect(formatClock(-3)).toBe('0:00')
 })

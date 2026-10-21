@@ -12,6 +12,7 @@ import { prefillFor } from '../../domain/prefill'
 import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
 import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
+import { useWakeLock } from '../../lib/wakeLock'
 import { formatRest, formatShortDate, minutesSince, splitDayTitle } from '../../lib/format'
 
 const DOUBLE_TAP_MS = 600
@@ -76,6 +77,8 @@ export function Day() {
   const session = useOpenSession()
   const logs = useSessionLogs(session?.id)
   const now = useNow(30_000)
+
+  useWakeLock(session != null)
 
   const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
   const items = day?.items ?? []

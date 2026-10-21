@@ -3,6 +3,7 @@ import { BottomNav } from '../components/BottomNav'
 import { Close } from './routes/Close'
 import { Day } from './routes/Day'
 import { Home } from './routes/Home'
+import { Rest } from './routes/Rest'
 import { Routines } from './routes/Routines'
 
 function Placeholder({ title }: { title: string }) {
@@ -19,7 +20,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/dia/:dayId" element={<Day />} />
-        <Route path="/descanso" element={<Placeholder title="Descanso" />} />
+        <Route path="/descanso" element={<Rest />} />
         <Route path="/cierre" element={<Close />} />
         <Route path="/historial/:exerciseKey" element={<Placeholder title="Historial" />} />
         <Route path="/rutina" element={<Placeholder title="Rutina completa" />} />

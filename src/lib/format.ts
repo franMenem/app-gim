@@ -65,3 +65,9 @@ export function defaultRoutineName(fileName: string): string {
   const spaced = fileName.replace(/\.[^./\\]+$/, '').replace(/[-_]+/g, ' ').trim()
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
+
+/** "1:47", "0:05", "12:00": minutos y segundos con dos cifras para los segundos. */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}

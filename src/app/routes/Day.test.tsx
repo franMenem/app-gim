@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import { Day } from './Day'
 import { repos, renderScreen, resetDb } from '../../test/renderScreen'
@@ -408,6 +408,21 @@ describe('descanso', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+  })
+})
+
+describe('pantalla encendida', () => {
+  afterEach(() => { Reflect.deleteProperty(navigator, 'wakeLock') })
+
+  test('mientras la sesión está abierta pide que la pantalla no se apague', async () => {
+    const release = vi.fn(async () => undefined)
+    const request = vi.fn(async () => ({ released: false, release }))
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } })
+    const view = renderDay()
+    await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
+    await waitFor(() => expect(request).toHaveBeenCalledWith('screen'))
+    view.unmount()
+    await waitFor(() => expect(release).toHaveBeenCalled())
   })
 })
 
