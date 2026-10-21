@@ -1,0 +1,78 @@
+import type { ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+
+const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/']
+
+const iconProps = {
+  width: 24,
+  height: 24,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+}
+
+const tabs: Array<{ to: string; label: string; end?: boolean; icon: ReactNode }> = [
+  {
+    to: '/',
+    label: 'Hoy',
+    end: true,
+    icon: (
+      <svg {...iconProps}>
+        <path d="M3 11.5 12 4l9 7.5" />
+        <path d="M5.5 10v10h13V10" />
+      </svg>
+    ),
+  },
+  {
+    to: '/rutina',
+    label: 'Rutina',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M8 6h12M8 12h12M8 18h12" />
+        <path d="M4 6h.01M4 12h.01M4 18h.01" />
+      </svg>
+    ),
+  },
+  {
+    to: '/rutinas',
+    label: 'Mis rutinas',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M4 7h16M4 12h16M4 17h10" />
+      </svg>
+    ),
+  },
+]
+
+export function BottomNav() {
+  const { pathname } = useLocation()
+  if (HIDDEN_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p))) {
+    return null
+  }
+  return (
+    <nav
+      aria-label="Secciones"
+      className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+    >
+      {tabs.map((tab) => (
+        <NavLink
+          key={tab.to}
+          to={tab.to}
+          end={tab.end}
+          className={({ isActive }) =>
+            `flex min-h-[56px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${
+              isActive ? 'text-accent' : 'text-muted'
+            }`
+          }
+        >
+          {tab.icon}
+          <span>{tab.label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  )
+}

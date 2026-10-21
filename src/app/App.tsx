@@ -1,0 +1,29 @@
+import { Route, Routes } from 'react-router-dom'
+import { BottomNav } from '../components/BottomNav'
+
+function Placeholder({ title }: { title: string }) {
+  return (
+    <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
+      <h1 className="font-display text-3xl font-bold">{title}</h1>
+    </main>
+  )
+}
+
+export function App() {
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Placeholder title="Hoy" />} />
+        <Route path="/dia/:dayId" element={<Placeholder title="Día" />} />
+        <Route path="/descanso" element={<Placeholder title="Descanso" />} />
+        <Route path="/cierre" element={<Placeholder title="Cierre de sesión" />} />
+        <Route path="/historial/:exerciseKey" element={<Placeholder title="Historial" />} />
+        <Route path="/rutina" element={<Placeholder title="Rutina completa" />} />
+        <Route path="/rutinas" element={<Placeholder title="Mis rutinas" />} />
+        <Route path="/editar/:itemId" element={<Placeholder title="Editar ejercicio" />} />
+        <Route path="*" element={<Placeholder title="No encontrado" />} />
+      </Routes>
+      <BottomNav />
+    </>
+  )
+}
