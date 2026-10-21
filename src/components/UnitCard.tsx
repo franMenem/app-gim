@@ -15,6 +15,8 @@ type Props = {
   doneSets: number
   totalSets: number
   onExpand: () => void
+  /** Solo para superseries armadas en la sesión: las deshace. */
+  onSeparate?: () => void
   anchorRef?: (el: HTMLElement | null) => void
 }
 
@@ -25,7 +27,7 @@ export function groupTitle(unit: Unit, groupKey: string | undefined, count: numb
   return `${count === 2 ? 'PAR' : 'SUPERSERIE'} ${groupKey ?? ''}`.trim()
 }
 
-export function UnitCard({ unit, members, highlighted, expanded, round, rounds, doneSets, totalSets, onExpand, anchorRef }: Props) {
+export function UnitCard({ unit, members, highlighted, expanded, round, rounds, doneSets, totalSets, onExpand, onSeparate, anchorRef }: Props) {
   const isGroup = unit.kind !== 'single'
   const title = isGroup ? groupTitle(unit, members[0]?.item.groupKey, members.length) : undefined
   const complete = totalSets > 0 && doneSets === totalSets
@@ -65,7 +67,14 @@ export function UnitCard({ unit, members, highlighted, expanded, round, rounds, 
   if (unit.kind === 'sessionGroup') {
     return (
       <div ref={anchorRef} className={`flex flex-col gap-2 rounded-[14px] border border-dashed p-2.5 ${highlighted ? 'border-2 border-accent' : 'border-accent'}`}>
-        <span className="text-[13px] font-semibold text-accent">Superserie de hoy · solo esta sesión</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] font-semibold text-accent">Superserie de hoy · solo esta sesión</span>
+          {onSeparate && (
+            <button type="button" onClick={onSeparate} className="flex h-11 items-center rounded-lg bg-surface2 px-3 text-[13px] font-semibold">
+              Separar
+            </button>
+          )}
+        </div>
         <div className={OUTER}>
           <div className="flex items-center justify-between bg-surface2 px-3.5 py-2.5">
             <span className="font-display text-[17px] font-bold tracking-[0.04em]">{title} · VUELTA {round} DE {rounds}</span>

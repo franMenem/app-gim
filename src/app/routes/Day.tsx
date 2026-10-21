@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import type { ExerciseCardProps, SetView } from '../../components/ExerciseCard'
 import type { SetValues } from '../../components/SetCell'
+import { JoinSheet } from '../../components/JoinSheet'
 import { SetEditor } from '../../components/SetEditor'
+import { SwapSheet } from '../../components/SwapSheet'
 import { UnitCard } from '../../components/UnitCard'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useOpenSession, useSessionLogs } from '../../data/hooks'
-import { effectiveName } from '../../domain/overrides'
+import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../../domain/overrides'
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor } from '../../domain/prefill'
 import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
@@ -90,6 +92,7 @@ export function Day() {
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(() => new Set())
   const [openBlocks, setOpenBlocks] = useState<Set<string>>(() => new Set())
   const [saveFailed, setSaveFailed] = useState(false)
+  const [sheet, setSheet] = useState<{ kind: 'swap' | 'join'; itemId: string }>()
 
   const itemsById = new Map(items.map((i) => [i.id, i]))
   const units = session && day && logs ? buildUnits(items, session.overrides) : []
@@ -148,6 +151,15 @@ export function Day() {
         await Promise.all([meta.set('restEndAt', restEndAt(new Date(), rest)), meta.set('restFor', String(rest))])
         navigate('/descanso')
       }
+    })
+  }
+
+  /** Cambia los `overrides` de la sesión partiendo de lo último guardado, no de lo que se ve en pantalla. */
+  function changeOverrides(change: (o: SessionOverrides) => SessionOverrides) {
+    return run(async () => {
+      setSaveFailed(false)
+      const fresh = await sessions.getOpen()
+      if (fresh) await sessions.setOverrides(fresh.id, change(fresh.overrides))
     })
   }
 
@@ -214,12 +226,16 @@ export function Day() {
         canJoin: unit.kind === 'single' && !sets.some((s) => s.state === 'done'),
         onTapSet: (n: number) => tapSet(item, n),
         onLongPressSet: (n: number) => openEditor(item, n),
+        onSwap: () => setSheet({ kind: 'swap', itemId: item.id }),
+        onJoin: () => setSheet({ kind: 'join', itemId: item.id }),
+        onUnswap: () => void changeOverrides((o) => unswap(o, item.id)),
         onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`),
       }
     })
   }
 
   const headTitle = day.title ? splitDayTitle(day.title) : undefined
+  const sheetItem = sheet ? itemsById.get(sheet.itemId) : undefined
   const editingItem = editing ? itemsById.get(editing.itemId) : undefined
   const editingLog = editing ? doneByKey.get(keyOf(editing.itemId, editing.setNumber)) : undefined
 
@@ -305,6 +321,7 @@ export function Day() {
                       doneSets={doneSets}
                       totalSets={planned.length}
                       onExpand={() => setExpandedUnits((prev) => new Set(prev).add(key))}
+                      onSeparate={unit.kind === 'sessionGroup' ? () => void changeOverrides((o) => unit.itemIds.reduce(separate, o)) : undefined}
                       anchorRef={containsNext ? (el) => { activeCard.current = el } : undefined}
                     />
                   )
@@ -336,6 +353,30 @@ export function Day() {
             setEditing(undefined)
             if (editingLog) void updateLog(editingLog, values)
             else void tick(editingItem, editing.setNumber, values)
+          }}
+        />
+      )}
+
+      {sheet?.kind === 'swap' && sheetItem && (
+        <SwapSheet
+          item={sheetItem}
+          currentName={nameOf(sheetItem)}
+          onClose={() => setSheet(undefined)}
+          onChoose={(name) => {
+            setSheet(undefined)
+            void changeOverrides((o) => (name === sheetItem.name ? unswap(o, sheetItem.id) : swap(o, sheetItem.id, name)))
+          }}
+        />
+      )}
+      {sheet?.kind === 'join' && sheetItem && (
+        <JoinSheet
+          baseName={nameOf(sheetItem)}
+          candidates={joinCandidates(sheetItem, items, session.overrides, logs)}
+          nameOf={nameOf}
+          onClose={() => setSheet(undefined)}
+          onJoin={(ids) => {
+            setSheet(undefined)
+            void changeOverrides((o) => join(o, [sheetItem.id, ...ids]))
           }}
         />
       )}

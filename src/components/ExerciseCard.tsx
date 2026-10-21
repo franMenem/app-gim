@@ -22,6 +22,8 @@ export type ExerciseCardProps = {
   onHistory: () => void
   onSwap?: () => void
   onJoin?: () => void
+  /** Deshace el cambio de hoy y vuelve al ejercicio de la rutina. */
+  onUnswap?: () => void
 }
 
 const actionClass =
@@ -57,7 +59,21 @@ export function ExerciseCard(props: ExerciseCardProps) {
           Transferencia · explosivo
         </span>
       )}
-      {swapped && <span className="text-sm text-muted">En lugar de {item.name}</span>}
+      {swapped && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm text-muted">En lugar de {item.name}</span>
+          {props.onUnswap && (
+            <button
+              type="button"
+              aria-label={`Volver a ${item.name}`}
+              onClick={props.onUnswap}
+              className="flex h-11 items-center rounded-[10px] px-3 text-sm font-semibold text-accent"
+            >
+              Volver
+            </button>
+          )}
+        </div>
+      )}
       {meta && <span className={`text-sm ${power ? 'text-powersoft' : 'text-muted'}`}>{meta}</span>}
       {lastTimeText && <span className="text-sm text-soft">{lastTimeText}</span>}
 

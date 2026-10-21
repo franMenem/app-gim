@@ -1,0 +1,44 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+
+type Props = {
+  /** Nombre accesible del diálogo. */
+  label: string
+  title: string
+  description?: string
+  children: ReactNode
+  /** Botones de abajo: quedan fijos mientras la lista se desplaza. */
+  footer: ReactNode
+  onClose: () => void
+}
+
+/** Hoja inferior con fondo atenuado. Se cierra con Escape o tocando afuera. */
+export function Sheet({ label, title, description, children, footer, onClose }: Props) {
+  const dialog = useRef<HTMLDivElement>(null)
+  useEffect(() => dialog.current?.focus(), [])
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === 'Escape' && onClose()}
+        className="mx-auto flex max-h-[88dvh] w-full max-w-[480px] flex-col gap-4 rounded-t-[20px] border-t border-line bg-surface px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 outline-none"
+      >
+        <div className="h-[5px] w-10 flex-none self-center rounded-[3px] bg-line2" />
+        <div className="flex flex-none flex-col gap-1">
+          <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{title}</h2>
+          {description && <p className="m-0 text-[15px] text-muted">{description}</p>}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">{children}</div>
+        <div className="flex flex-none flex-col gap-2">{footer}</div>
+      </div>
+    </div>
+  )
+}
+
+export const primaryButton = 'flex h-14 items-center justify-center rounded-xl bg-accent text-[17px] font-bold text-onaccent disabled:opacity-40'
+export const cancelButton = 'flex h-12 items-center justify-center font-semibold text-soft'
