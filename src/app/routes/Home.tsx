@@ -1,0 +1,157 @@
+import { useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { BackupReminder } from '../../components/BackupReminder'
+import { useRepos } from '../../data/ReposProvider'
+import { useActiveTree, useFinishedSessions, useOpenSession } from '../../data/hooks'
+import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
+import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
+
+const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
+
+/** "ayer", "el viernes" (dentro de la última semana) o "el vie 3 oct". */
+function lastWorkoutText(finishedAt: string, now: Date): string {
+  const days = daysSince(finishedAt, now)
+  if (days === 0) return 'hoy'
+  if (days === 1) return 'ayer'
+  return days <= 6 ? `el ${formatWeekday(finishedAt)}` : `el ${formatShortDate(finishedAt)}`
+}
+
+export function Home() {
+  const { sessions } = useRepos()
+  const navigate = useNavigate()
+  const tree = useActiveTree()
+  const open = useOpenSession()
+  const finished = useFinishedSessions(tree?.routine.id)
+  const starting = useRef(false)
+  const [startError, setStartError] = useState(false)
+
+  if (tree === undefined || open === undefined || finished === undefined) {
+    return (
+      <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
+        <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+      </main>
+    )
+  }
+
+  if (tree === null) {
+    return (
+      <main className="mx-auto flex max-w-[480px] flex-col gap-4 px-4 pb-24 pt-6">
+        <h1 className="m-0 font-display text-3xl font-bold leading-[1.05]">Todavía no tenés una rutina</h1>
+        <p className="m-0 text-muted">Importá un archivo CSV con tus ejercicios y la app te guía serie por serie.</p>
+        <Link to="/rutinas" className="flex h-14 items-center justify-center rounded-xl bg-accent text-lg font-bold text-onaccent">
+          Importar una rutina
+        </Link>
+      </main>
+    )
+  }
+
+  const { routine, days } = tree
+  const week = planWeek(routine, new Date())
+  const lastDone = lastDoneByDay(finished)
+  const lastFinishedAt = finished.reduce<string | undefined>((max, s) => (s.finishedAt && (!max || s.finishedAt > max) ? s.finishedAt : max), undefined)
+  const suggestedId = suggestedDayId(days, finished)
+  const openDay = open ? days.find((d) => d.id === open.dayId) : undefined
+  const featured = open ? openDay : days.find((d) => d.id === suggestedId)
+
+  async function startDay(dayId: string) {
+    if (starting.current) return
+    starting.current = true
+    setStartError(false)
+    try {
+      const session = await sessions.start(routine.id, dayId)
+      navigate(`/dia/${session.dayId}`)
+    } catch {
+      // otra pestaña o un toque doble pudo abrir la sesión primero: se retoma esa
+      const existing = await sessions.getOpen()
+      if (existing) navigate(`/dia/${existing.dayId}`)
+      else setStartError(true)
+    } finally {
+      starting.current = false
+    }
+  }
+
+  return (
+    <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="font-display text-sm font-semibold uppercase tracking-[0.08em] text-accent">
+            {week ? `Rutina activa · Semana ${week.week} de ${week.of}` : 'Rutina activa'}
+          </span>
+          <h1 className="m-0 font-display text-[30px] font-bold leading-[1.05]">{routine.name}</h1>
+        </div>
+        <Link
+          to="/rutinas"
+          aria-label="Cambiar de rutina"
+          className="flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-line bg-surface text-fg"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 7h6l2 2h10v10H3z" />
+          </svg>
+        </Link>
+      </header>
+
+      <BackupReminder />
+
+      {featured && (
+        <section className="flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-[18px]">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm text-muted">{open ? 'Sesión en curso' : 'Te toca'}</span>
+            <h2 className="m-0 font-display text-[40px] font-bold leading-none">{featured.name}</h2>
+            {featured.title && <span className="font-semibold">{featured.title}</span>}
+            <span className="text-sm text-muted">
+              {plural(featured.items.length, 'ejercicio', 'ejercicios')}
+              {!open && lastFinishedAt && ` · el último fue ${lastWorkoutText(lastFinishedAt, new Date())}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => (open ? navigate(`/dia/${open.dayId}`) : startDay(featured.id))}
+            className="flex h-14 items-center justify-center gap-2.5 rounded-xl bg-accent text-lg font-bold text-onaccent"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+            {open ? 'Seguir' : 'Empezar'} {featured.name.toLowerCase()}
+          </button>
+          {startError && <p role="alert" className="m-0 text-sm text-warn">No se pudo abrir la sesión. Probá de nuevo.</p>}
+        </section>
+      )}
+
+      {open && !openDay && (
+        <Link to={`/dia/${open.dayId}`} className="flex h-14 items-center justify-center rounded-xl bg-accent text-lg font-bold text-onaccent">
+          Seguir la sesión en curso
+        </Link>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h2 className={sectionTitle}>O elegí otro día</h2>
+        {open && <p className="m-0 text-sm text-muted">Terminá la sesión en curso para elegir otro día.</p>}
+        <ul aria-label="Días de la rutina" className="m-0 flex list-none flex-col rounded-2xl border border-line bg-surface p-0">
+          {days.map((day, i) => {
+            const done = lastDone[day.id]
+            const isSuggested = !open && day.id === suggestedId
+            return (
+              <li key={day.id} className={i > 0 ? 'border-t border-line' : ''}>
+                <button
+                  type="button"
+                  disabled={open !== null && day.id !== open.dayId}
+                  onClick={() => (open ? navigate(`/dia/${open.dayId}`) : startDay(day.id))}
+                  className="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left disabled:opacity-40"
+                >
+                  <span className="w-11 font-display text-xl font-bold">{day.name.slice(0, 3)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-semibold">{day.title ?? day.name}</span>
+                    <span className="text-sm text-muted">{plural(day.items.length, 'ejercicio', 'ejercicios')}</span>
+                  </span>
+                  {isSuggested ? (
+                    <span className="text-[13px] font-semibold text-accent">Sugerido</span>
+                  ) : (
+                    <span className="text-[13px] text-muted">{done ? formatShortDate(done) : 'Sin hacer'}</span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </main>
+  )
+}
