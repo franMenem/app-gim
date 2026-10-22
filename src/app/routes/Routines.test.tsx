@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routines } from './Routines'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
@@ -140,6 +140,26 @@ describe('importar una rutina', () => {
 })
 
 describe('rutina activa y anteriores', () => {
+  test('Exportar CSV comparte dentro del toque, sin esperar nada', async () => {
+    await seedRoutine()
+    share.mockResolvedValue('shared')
+    renderRoutines()
+    fireEvent.click(await screen.findByRole('button', { name: 'Exportar CSV' }))
+    expect(share).toHaveBeenCalledTimes(1)
+  })
+
+  test('Bajar ejemplo comparte el CSV de ejemplo dentro del toque (ya no es un enlace de descarga)', async () => {
+    share.mockResolvedValue('downloaded')
+    renderRoutines()
+    fireEvent.click(await screen.findByRole('button', { name: 'Bajar ejemplo' }))
+    expect(share).toHaveBeenCalledTimes(1)
+    const file = share.mock.calls[0][0]
+    expect(file.name).toBe('ejemplo-rutina.csv')
+    const parsed = parseRoutineCsv(await file.text())
+    expect(parsed.ok).toBe(true)
+    expect(await screen.findByText('Se descargó ejemplo-rutina.csv')).toBeInTheDocument()
+  })
+
   test('Exportar CSV comparte un archivo que vuelve a importarse igual', async () => {
     await seedRoutine()
     share.mockResolvedValue('shared')
@@ -222,9 +242,9 @@ describe('rutina activa y anteriores', () => {
     expect((await repos.routines.getTree(routine.id))?.routine.durationWeeks).toBeUndefined()
   })
 
-  test('muestra el formato del archivo con el enlace al ejemplo', async () => {
+  test('muestra el formato del archivo con el botón del ejemplo', async () => {
     const { user } = renderRoutines()
-    expect(await screen.findByRole('link', { name: 'Bajar ejemplo' })).toHaveAttribute('href', '/ejemplo-rutina.csv')
+    expect(await screen.findByRole('button', { name: 'Bajar ejemplo' })).toBeInTheDocument()
     expect(screen.queryByText('tempo')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ver las 13 columnas' }))
     expect(screen.getByText('tempo')).toBeInTheDocument()
@@ -245,7 +265,7 @@ describe('con una sesión abierta', () => {
     expect(screen.getByRole('button', { name: 'Activar' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Restaurar respaldo' })).toBeDisabled()
     expect(screen.getByLabelText('Archivo de respaldo')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Hacer respaldo' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Hacer respaldo' })).toBeEnabled()
   })
 })
 
@@ -317,18 +337,59 @@ describe('respaldo', () => {
     const { user } = renderRoutines()
     expect(await screen.findByText('Nunca hiciste un respaldo')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Hacer respaldo' }))
+    await user.click(await screen.findByRole('button', { name: 'Hacer respaldo' }))
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
     expect(screen.getByText('Nunca hiciste un respaldo')).toBeInTheDocument()
     expect(await repos.meta.get('lastBackupAt')).toBeUndefined()
 
-    await user.click(screen.getByRole('button', { name: 'Hacer respaldo' }))
+    await user.click(await screen.findByRole('button', { name: 'Hacer respaldo' }))
     expect(await screen.findByText('Último respaldo: hoy')).toBeInTheDocument()
     const file = share.mock.calls[1][0]
     expect(file.name).toMatch(/^respaldo-gimnasio-\d{4}-\d{2}-\d{2}\.json$/)
     const saved = JSON.parse(await file.text())
     expect(saved.app).toBe('app-gimnasio')
     expect(saved.routines).toHaveLength(1)
+    expect(await repos.meta.get('lastBackupAt')).toBeDefined()
+  })
+
+  test('mientras se arma el archivo el botón dice "Preparando…" y está deshabilitado', async () => {
+    await seedRoutine()
+    renderRoutines()
+    const preparing = await screen.findByRole('button', { name: 'Preparando…' })
+    expect(preparing).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Hacer respaldo' })).toBeEnabled()
+  })
+
+  test('el respaldo se comparte dentro del toque: share se llama sin esperar nada', async () => {
+    await seedRoutine()
+    share.mockResolvedValue('shared')
+    renderRoutines()
+    const button = await screen.findByRole('button', { name: 'Hacer respaldo' })
+    fireEvent.click(button)
+    expect(share).toHaveBeenCalledTimes(1) // inmediato, en el mismo turno del toque
+    await screen.findByText('Último respaldo: hoy')
+  })
+
+  test('el archivo preparado se actualiza cuando cambian los datos', async () => {
+    await seedRoutine()
+    share.mockResolvedValue('cancelled')
+    renderRoutines()
+    await screen.findByRole('button', { name: 'Hacer respaldo' })
+    await repos.routines.importDraft(sampleDraft(), 'Rutina agregada después')
+    await waitFor(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Hacer respaldo' }))
+      await waitFor(() => expect(share).toHaveBeenCalled())
+      const saved = JSON.parse(await share.mock.calls[share.mock.calls.length - 1][0].text())
+      expect(saved.routines).toHaveLength(2)
+    })
+  })
+
+  test('si el respaldo solo se pudo descargar, lo dice y igual anota el respaldo', async () => {
+    await seedRoutine()
+    share.mockResolvedValue('downloaded')
+    const { user } = renderRoutines()
+    await user.click(await screen.findByRole('button', { name: 'Hacer respaldo' }))
+    expect(await screen.findByText('Se descargó el respaldo. Guardalo en un lugar seguro.')).toBeInTheDocument()
     expect(await repos.meta.get('lastBackupAt')).toBeDefined()
   })
 

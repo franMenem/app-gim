@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Home } from './Home'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
 import { db } from '../../data/db'
@@ -222,11 +222,28 @@ describe('recordatorio de respaldo', () => {
     const { user } = renderHome()
 
     expect(await screen.findByText('Hace 9 días que no hacés un respaldo')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Hacer respaldo' }))
+    await user.click(await screen.findByRole('button', { name: 'Hacer respaldo' }))
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByText(/que no hacés un respaldo/)).not.toBeInTheDocument())
     expect(await repos.meta.get('lastBackupAt')).toBeDefined()
+  })
+
+  test('el aviso comparte el respaldo dentro del toque, sin esperar nada', async () => {
+    await finishedSession(routine, tree.days[0].id, 1)
+    share.mockResolvedValue('cancelled')
+    renderHome()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hacer respaldo' }))
+    expect(share).toHaveBeenCalledTimes(1)
+  })
+
+  test('si el respaldo solo se pudo descargar, el aviso se reemplaza por qué hacer con el archivo', async () => {
+    await finishedSession(routine, tree.days[0].id, 1)
+    share.mockResolvedValue('downloaded')
+    const { user } = renderHome()
+    await user.click(await screen.findByRole('button', { name: 'Hacer respaldo' }))
+    expect(await screen.findByText('Se descargó el respaldo. Guardalo en un lugar seguro.')).toBeInTheDocument()
+    expect(screen.queryByText('Todavía no hiciste ningún respaldo')).not.toBeInTheDocument()
   })
 
   test('si nunca hubo respaldo y ya hay sesiones lo dice', async () => {

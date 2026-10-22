@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { makeBackup } from '../data/backupActions'
+import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../data/backupActions'
 import { importBackup } from '../data/backupService'
-import { useDataCounts, useMetaValue } from '../data/hooks'
+import { useBackupFile, useDataCounts, useMetaValue } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
 
@@ -11,22 +11,23 @@ type Message = { kind: 'ok' | 'error'; text: string }
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
   const lastBackupAt = useMetaValue('lastBackupAt')
   const current = useDataCounts()
+  const backupFile = useBackupFile()
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
   const [message, setMessage] = useState<Message>()
   const [busy, setBusy] = useState(false)
 
-  async function doBackup() {
-    if (busy) return
+  /** Va directo desde el toque: el archivo ya está armado y `shareBackup` abre la hoja de compartir sin esperar nada. */
+  function doBackup() {
+    if (busy || !backupFile) return
     setBusy(true)
     setMessage(undefined)
-    try {
-      await makeBackup()
-    } catch {
-      setMessage({ kind: 'error', text: 'No se pudo hacer el respaldo. Probá de nuevo.' })
-    } finally {
-      setBusy(false)
-    }
+    shareBackup(backupFile)
+      .then((outcome) => {
+        if (outcome === 'downloaded') setMessage({ kind: 'ok', text: BACKUP_DOWNLOADED_TEXT })
+      })
+      .catch(() => setMessage({ kind: 'error', text: 'No se pudo hacer el respaldo. Probá de nuevo.' }))
+      .finally(() => setBusy(false))
   }
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -76,8 +77,8 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       <p className="m-0 text-sm font-semibold text-soft">{status}</p>
 
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={busy} onClick={doBackup} className="h-11 rounded-[10px] bg-accent text-sm font-bold text-onaccent disabled:opacity-40">
-          Hacer respaldo
+        <button type="button" disabled={busy || !backupFile} onClick={doBackup} className="h-11 rounded-[10px] bg-accent text-sm font-bold text-onaccent disabled:opacity-40">
+          {backupFile === undefined ? 'Preparando…' : 'Hacer respaldo'}
         </button>
         <button
           type="button"
@@ -99,6 +100,8 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           tabIndex={-1}
         />
       </div>
+
+      {backupFile === null && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo preparar el respaldo. Cerrá y volvé a abrir la app.</p>}
 
       {message && (
         <p role={message.kind === 'error' ? 'alert' : 'status'} className={`m-0 rounded-xl px-3.5 py-3 text-sm font-semibold ${message.kind === 'ok' ? 'bg-donebg text-done' : 'bg-warnbg text-warn'}`}>

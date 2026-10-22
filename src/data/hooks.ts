@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
 import { useRepos } from './ReposProvider'
 
@@ -68,4 +69,18 @@ export function useDoneInstead(name: string | undefined): Array<{ name: string; 
 /** Cantidad de rutinas, sesiones y series que hay hoy en el teléfono. `undefined` mientras carga. */
 export function useDataCounts(): { routines: number; sessions: number; sets: number } | undefined {
   return useLiveQuery(() => countData(), [])
+}
+
+/**
+ * El archivo del respaldo, armado de antemano y vuelto a armar cada vez que cambian los datos, para poder
+ * compartirlo en el mismo toque. `undefined` mientras se prepara; `null` si no se pudo armar.
+ */
+export function useBackupFile(): File | null | undefined {
+  return useLiveQuery(async () => {
+    try {
+      return await prepareBackup()
+    } catch {
+      return null
+    }
+  }, [])
 }

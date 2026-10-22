@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { BackupPanel } from '../../components/BackupPanel'
 import { ImportPanel } from '../../components/ImportPanel'
@@ -10,6 +10,7 @@ import { exportRoutineCsv } from '../../domain/csv/export'
 import type { Routine, RoutineTree, Session } from '../../domain/types'
 import { formatShortDate, plural } from '../../lib/format'
 import { shareOrDownload } from '../../lib/share'
+import exampleCsv from '../../../public/ejemplo-rutina.csv?raw'
 
 const BLOCKED_NOTE_ID = 'bloqueo-sesion'
 
@@ -71,15 +72,22 @@ function ActiveCard({ tree }: { tree: RoutineTree }) {
   const items = tree.days.reduce((sum, d) => sum + d.items.length, 0)
   const [status, setStatus] = useState<string>()
 
-  async function exportCsv() {
-    setStatus(undefined)
+  // El archivo se arma antes del toque: Safari solo abre la hoja de compartir si se la pide dentro del toque.
+  const file = useMemo(() => {
     try {
-      const file = new File([exportRoutineCsv(tree)], `${safeFileName(routine.name)}.csv`, { type: 'text/csv' })
-      const outcome = await shareOrDownload(file)
-      if (outcome === 'downloaded') setStatus(`Se descargó ${file.name}`)
+      return new File([exportRoutineCsv(tree)], `${safeFileName(routine.name)}.csv`, { type: 'text/csv' })
     } catch {
-      setStatus('No se pudo exportar la rutina. Probá de nuevo.')
+      return undefined
     }
+  }, [tree, routine.name])
+
+  function exportCsv() {
+    setStatus(undefined)
+    if (!file) return setStatus('No se pudo exportar la rutina. Probá de nuevo.')
+    shareOrDownload(file).then(
+      (outcome) => { if (outcome === 'downloaded') setStatus(`Se descargó ${file.name}`) },
+      () => setStatus('No se pudo exportar la rutina. Probá de nuevo.'),
+    )
   }
 
   return (
@@ -188,18 +196,32 @@ function PreviousRow({ routine, sessions, blocked, first, onError }: { routine: 
   )
 }
 
+const EXAMPLE_FILE_NAME = 'ejemplo-rutina.csv'
+
 function FormatCard() {
   const [all, setAll] = useState(false)
+  const [exampleStatus, setExampleStatus] = useState<string>()
+  // El ejemplo ya viene dentro de la app (sin pedirlo por red) y el archivo se arma antes del toque.
+  const exampleFile = useMemo(() => new File([exampleCsv], EXAMPLE_FILE_NAME, { type: 'text/csv' }), [])
+
+  function downloadExample() {
+    setExampleStatus(undefined)
+    shareOrDownload(exampleFile).then(
+      (outcome) => { if (outcome === 'downloaded') setExampleStatus(`Se descargó ${EXAMPLE_FILE_NAME}`) },
+      () => setExampleStatus('No se pudo bajar el ejemplo. Probá de nuevo.'),
+    )
+  }
   const shown = all ? CSV_COLUMNS : CSV_COLUMNS.filter((c) => c.required || c.name === 'grupo' || c.name === 'alternativas')
 
   return (
     <section aria-labelledby="formato-titulo" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
       <div className="flex items-center justify-between gap-3">
         <h2 id="formato-titulo" className="m-0 text-[17px] font-bold">Formato del archivo</h2>
-        <a href="/ejemplo-rutina.csv" download className="flex h-11 items-center rounded-[10px] border border-line px-3 text-sm font-semibold text-fg">
+        <button type="button" onClick={downloadExample} className="flex h-11 items-center rounded-[10px] border border-line px-3 text-sm font-semibold text-fg">
           Bajar ejemplo
-        </a>
+        </button>
       </div>
+      {exampleStatus && <p role="status" className="m-0 text-sm text-muted">{exampleStatus}</p>}
       <ul className="m-0 flex list-none flex-col p-0 text-sm">
         {shown.map((column, i) => (
           <li key={column.name} className={`flex flex-col gap-0.5 py-2 ${i > 0 ? 'border-t border-line' : ''}`}>
