@@ -96,18 +96,6 @@ export function Routine() {
     })
   }
 
-  function addExercise(day: RoutineDay & { items: RoutineItem[] }) {
-    const last = day.items.reduce<RoutineItem | undefined>((max, i) => (!max || i.position > max.position ? i : max), undefined)
-    return run(async () => {
-      const created = await routines.addItem(
-        day.id,
-        { block: last?.block ?? 'Ejercicios', name: 'Nuevo ejercicio', sets: 3, reps: '10', alternatives: [] },
-        day.items.length,
-      )
-      navigate(`/editar/${created.id}`, { state: { created: true } })
-    })
-  }
-
   return (
     <div className="mx-auto max-w-[480px] pb-24">
       <header className="sticky top-0 z-10 flex flex-col gap-3 border-b border-line bg-bar px-4 pb-3 pt-6">
@@ -211,7 +199,7 @@ export function Routine() {
               {editMode && (
                 <button
                   type="button"
-                  onClick={() => void addExercise(day)}
+                  onClick={() => navigate(`/editar/nuevo?dia=${day.id}`)}
                   className="flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-line2 font-semibold text-accent"
                 >
                   <svg {...icon} width={18} height={18} strokeWidth={2.5}><path d="M12 5v14M5 12h14" /></svg>

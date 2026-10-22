@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useOpenSession } from '../../data/hooks'
@@ -7,6 +7,8 @@ import { groupOptions, regroup, REST_PRESETS, type GroupChoice, type Regroup } f
 import type { Alternative, RoutineDay, RoutineItem } from '../../domain/types'
 
 const MAX_SETS = 99
+/** Valor de `:itemId` cuando el editor se abre para agregar un ejercicio; no se guarda nada hasta "Guardar cambios". */
+const NEW_ITEM = 'nuevo'
 
 /** "20 s", "90 s", "2 min": los botones rápidos usan segundos hasta 90 y minutos desde 2. */
 const presetLabel = (seconds: number) => (seconds < 120 ? `${seconds} s` : `${seconds / 60} min`)
@@ -24,6 +26,7 @@ function Page({ children }: { children: ReactNode }) {
 
 export function EditItem() {
   const { itemId } = useParams()
+  const [search] = useSearchParams()
   const tree = useActiveTree()
   const open = useOpenSession()
 
@@ -40,6 +43,20 @@ export function EditItem() {
     )
   }
 
+  if (itemId === NEW_ITEM) {
+    const newDay = tree?.days.find((d) => d.id === search.get('dia'))
+    if (!newDay) {
+      return (
+        <Page>
+          <h1 className="m-0 font-display text-3xl font-bold leading-[1.05]">No encontramos ese día</h1>
+          <p className="m-0 text-muted">Puede que ya no esté en la rutina.</p>
+          <Link to="/rutina" className="flex h-14 items-center justify-center rounded-xl bg-accent text-lg font-bold text-onaccent">Volver a la rutina</Link>
+        </Page>
+      )
+    }
+    return <EditForm key={`nuevo-${newDay.id}`} item={blankItem(newDay)} day={newDay} isNew />
+  }
+
   const day = tree?.days.find((d) => d.items.some((i) => i.id === itemId))
   const item = day?.items.find((i) => i.id === itemId)
   if (!day || !item) {
@@ -52,6 +69,16 @@ export function EditItem() {
     )
   }
   return <EditForm key={item.id} item={item} day={day} />
+}
+
+/** Ejercicio en blanco para el modo "nuevo": va al final del día, en el último bloque. Todavía no existe en la base. */
+function blankItem(day: RoutineDay & { items: RoutineItem[] }): RoutineItem {
+  const last = day.items.reduce<RoutineItem | undefined>((max, i) => (!max || i.position > max.position ? i : max), undefined)
+  const stamp = new Date().toISOString()
+  return {
+    id: NEW_ITEM, dayId: day.id, position: day.items.length, block: last?.block ?? 'Ejercicios', name: '', sets: 3, reps: '10',
+    alternatives: [], createdAt: stamp, updatedAt: stamp,
+  }
 }
 
 function initialRest(restSeconds: number | undefined): { mode: RestMode; text: string } {
@@ -72,10 +99,9 @@ function restHelp(item: RoutineItem, dayItems: RoutineItem[]): string | undefine
   return undefined
 }
 
-function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items: RoutineItem[] } }) {
+function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: RoutineDay & { items: RoutineItem[] }; isNew?: boolean }) {
   const { routines } = useRepos()
   const navigate = useNavigate()
-  const created = (useLocation().state as { created?: boolean } | null)?.created === true
   const saving = useRef(false)
 
   const [name, setName] = useState(item.name)
@@ -92,7 +118,9 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
   const [saveFailed, setSaveFailed] = useState(false)
   const [confirmingRemoval, setConfirmingRemoval] = useState(false)
 
-  const options = groupOptions(day.items, item.id)
+  // en modo nuevo el ejercicio todavía no está entre los del día: se lo suma al final para razonar sobre los grupos
+  const dayItems = isNew ? [...day.items, item] : day.items
+  const options = groupOptions(dayItems, item.id)
   // un grupo que el ejercicio ya tiene pero que dejó de existir en el día no puede quedar sin opción
   const hasOption = options.some((o) => o.value === group)
 
@@ -117,10 +145,6 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
     setDraft(undefined)
   }
 
-  async function discardAndLeave() {
-    if (created) await routines.removeItem(item.id).catch(() => undefined)
-  }
-
   async function save(event: FormEvent) {
     event.preventDefault()
     if (saving.current) return
@@ -141,10 +165,10 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
     try {
       const choice: GroupChoice = group === 'loose' ? { kind: 'loose' } : group === 'new' ? { kind: 'new' } : { kind: 'group', key: group.slice('group:'.length) }
       const unchanged = group === (item.groupKey ? `group:${item.groupKey}` : 'loose')
-      const placement: Regroup = unchanged ? { groupKey: item.groupKey, block: item.block } : regroup(day.items, item.id, choice)
+      const placement: Regroup = unchanged ? { groupKey: item.groupKey, block: item.block } : regroup(dayItems, item.id, choice)
 
       const { tempo: _t, targetLoad: _l, restSeconds: _r, groupKey: _g, notes: _n, ...base } = item
-      await routines.updateItem({
+      const fields = {
         ...base,
         name: name.trim(),
         sets,
@@ -156,8 +180,14 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
         ...(restSeconds !== undefined ? { restSeconds } : {}),
         ...(placement.groupKey ? { groupKey: placement.groupKey } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
-      })
-      if (placement.toPosition !== undefined) await routines.moveItem(item.id, placement.toPosition)
+      }
+      if (isNew) {
+        const { id: _id, dayId: _day, position: _position, createdAt: _c, updatedAt: _u, ...draft } = fields
+        await routines.addItem(day.id, draft, placement.toPosition ?? day.items.length)
+      } else {
+        await routines.updateItem(fields)
+        if (placement.toPosition !== undefined) await routines.moveItem(item.id, placement.toPosition)
+      }
       navigate('/rutina', { replace: true })
     } catch {
       setSaveFailed(true)
@@ -176,7 +206,7 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
     }
   }
 
-  const help = rest.mode === 'none' || (rest.mode === 'other' && rest.text.trim() === '') ? 'Sin cronómetro' : restHelp(item, day.items)
+  const help = rest.mode === 'none' || (rest.mode === 'other' && rest.text.trim() === '') ? 'Sin cronómetro' : restHelp(item, dayItems)
 
   return (
     <form onSubmit={save} noValidate className="mx-auto flex min-h-dvh max-w-[480px] flex-col">
@@ -185,13 +215,12 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
           to="/rutina"
           replace
           aria-label="Volver sin guardar"
-          onClick={() => void discardAndLeave()}
           className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-fg"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </Link>
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="m-0 font-display text-2xl font-bold leading-[1.1]">Editar ejercicio</h1>
+          <h1 className="m-0 font-display text-2xl font-bold leading-[1.1]">{isNew ? 'Nuevo ejercicio' : 'Editar ejercicio'}</h1>
           <span className="truncate text-sm text-muted">{day.name} · {item.block}</span>
         </div>
       </header>
@@ -202,6 +231,7 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
           <input
             id="ed-nombre"
             value={name}
+            placeholder={isNew ? 'Nombre del ejercicio' : undefined}
             onChange={(e) => { setName(e.target.value); clearError('name') }}
             aria-invalid={errors.name !== undefined}
             aria-describedby={errors.name ? 'ed-nombre-error' : undefined}
@@ -366,7 +396,7 @@ function EditForm({ item, day }: { item: RoutineItem; day: RoutineDay & { items:
           </ul>
         </section>
 
-        {confirmingRemoval ? (
+        {isNew ? null : confirmingRemoval ? (
           <div role="alertdialog" aria-label="Confirmar que se quita el ejercicio" className="flex flex-col gap-3 rounded-2xl bg-warnbg p-4">
             <p className="m-0 font-semibold text-warn">¿Quitar "{item.name}" de la rutina?</p>
             <p className="m-0 text-sm text-warn/80">Las series que ya registraste con este ejercicio se conservan en el historial.</p>

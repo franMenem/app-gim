@@ -143,16 +143,14 @@ describe('modo edición', () => {
     expect((await repos.routines.getItem(loose.id))?.groupKey).toBeUndefined()
   })
 
-  test('"Agregar ejercicio" crea uno al final del día, en el último bloque, y abre el editor', async () => {
+  test('"Agregar ejercicio" abre el editor en modo nuevo del día y no guarda nada todavía', async () => {
     const { user, ubicacion } = renderRoutine()
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
 
-    await waitFor(() => expect(ubicacion()).toMatch(/^\/editar\//))
-    const items = (await repos.routines.getTree(tree.routine.id))!.days[1].items
-    expect(items.map((i) => i.name)).toEqual(['Press Banca', 'Plancha', 'Nuevo ejercicio'])
-    expect(items[2]).toMatchObject({ block: 'Pecho', sets: 3, reps: '10', position: 2, alternatives: [] })
-    expect(ubicacion()).toBe(`/editar/${items[2].id}`)
+    await waitFor(() => expect(ubicacion()).toBe('/editar/nuevo'))
+    const items = (await repos.routines.getTree(tree.routine.id))!.days.map((d) => d.items.map((i) => i.name))
+    expect(items).toEqual([['Back Squat', 'Box Jump', 'Press Militar'], ['Press Banca', 'Plancha']])
   })
 
   test('con una sesión abierta no se puede entrar al modo edición y lo dice', async () => {

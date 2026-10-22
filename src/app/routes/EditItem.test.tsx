@@ -321,18 +321,94 @@ describe('sesión abierta y casos raros', () => {
   })
 })
 
-describe('ejercicio recién agregado', () => {
-  test('cerrar sin guardar un ejercicio recién agregado lo descarta', async () => {
-    const { user, ubicacion } = renderScreen('/rutina', { '/rutina': <Routine />, '/editar/:itemId': <EditItem /> })
-    await user.click(await screen.findByRole('button', { name: 'Editar' }))
-    await user.click(screen.getAllByRole('button', { name: 'Agregar ejercicio' })[0])
+describe('ejercicio nuevo', () => {
+  const dayItems = async (index: number) => (await repos.routines.getTree(tree.routine.id))!.days[index].items
 
-    await waitFor(() => expect(ubicacion()).toMatch(/^\/editar\//))
-    expect(await screen.findByLabelText('Nombre')).toHaveValue('Nuevo ejercicio')
-    expect((await repos.routines.getTree(tree.routine.id))!.days[0].items).toHaveLength(4)
+  function renderNew(path = `/editar/nuevo?dia=${tree.days[1].id}`) {
+    return renderScreen(path, { '/editar/:itemId': <EditItem />, '/rutina': <div>Pantalla de la rutina</div> })
+  }
 
+  test('abre el formulario vacío, sin guardar nada', async () => {
+    renderNew()
+    expect(await screen.findByRole('heading', { name: 'Nuevo ejercicio' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('')
+    expect(screen.getByLabelText('Repeticiones')).toHaveValue('10')
+    expect(within(screen.getByRole('group', { name: 'Series' })).getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('Martes · Pecho')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Quitar este ejercicio de la rutina' })).not.toBeInTheDocument()
+    expect((await dayItems(1)).map((i) => i.name)).toEqual(['Press Banca', 'Plancha'])
+  })
+
+  test('salir sin guardar, con la cruz, no deja rastro', async () => {
+    const { user, ubicacion } = renderNew()
+    await user.type(await screen.findByLabelText('Nombre'), 'Remo con mancuerna')
     await user.click(screen.getByRole('link', { name: 'Volver sin guardar' }))
     await waitFor(() => expect(ubicacion()).toBe('/rutina'))
-    await waitFor(async () => expect((await repos.routines.getTree(tree.routine.id))!.days[0].items).toHaveLength(3))
+    expect((await dayItems(1)).map((i) => i.name)).toEqual(['Press Banca', 'Plancha'])
+    expect((await dayItems(0)).map((i) => i.name)).toEqual(['Back Squat', 'Box Jump', 'Press Militar'])
+  })
+
+  test('Guardar cambios lo agrega al final del día, en el último bloque', async () => {
+    const { user, ubicacion } = renderNew()
+    await user.type(await screen.findByLabelText('Nombre'), '  Remo con mancuerna ')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    const items = await dayItems(1)
+    expect(items.map((i) => i.name)).toEqual(['Press Banca', 'Plancha', 'Remo con mancuerna'])
+    expect(items[2]).toMatchObject({ block: 'Pecho', sets: 3, reps: '10', position: 2, alternatives: [] })
+    expect('groupKey' in items[2]).toBe(false)
+  })
+
+  test('sin nombre no se guarda y lo pide', async () => {
+    const { user, ubicacion } = renderNew()
+    await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('Poné un nombre')).toBeInTheDocument()
+    expect(ubicacion()).toBe('/editar/nuevo')
+    expect(await dayItems(1)).toHaveLength(2)
+  })
+
+  test('puede entrar a un par existente: queda pegado al grupo y toma su bloque', async () => {
+    const { user } = renderNew(`/editar/nuevo?dia=${tree.days[0].id}`)
+    await user.type(await screen.findByLabelText('Nombre'), 'Salto lateral')
+    await user.selectOptions(screen.getByLabelText('Superserie'), 'group:A')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect(await dayItems(0)).toHaveLength(4))
+    const items = await dayItems(0)
+    expect(items.map((i) => i.name)).toEqual(['Back Squat', 'Box Jump', 'Salto lateral', 'Press Militar'])
+    expect(items[2]).toMatchObject({ groupKey: 'A', block: 'Fuerza' })
+  })
+
+  test('un día que no existe lo dice y ofrece volver', async () => {
+    renderNew('/editar/nuevo?dia=fantasma')
+    expect(await screen.findByText('No encontramos ese día')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a la rutina' })).toBeInTheDocument()
+  })
+
+  test('si no se puede guardar avisa y no agrega nada', async () => {
+    vi.spyOn(repos.routines, 'addItem').mockRejectedValue(new Error('falla'))
+    const { user, ubicacion } = renderNew()
+    await user.type(await screen.findByLabelText('Nombre'), 'Remo')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('No se pudo guardar. Probá de nuevo.')).toBeInTheDocument()
+    expect(ubicacion()).toBe('/editar/nuevo')
+    vi.restoreAllMocks()
+    expect(await dayItems(1)).toHaveLength(2)
+  })
+
+  test('desde Rutina completa: Agregar ejercicio + Guardar suma el ejercicio al día elegido, y salir no deja nada', async () => {
+    const { user, ubicacion } = renderScreen('/rutina', { '/rutina': <Routine />, '/editar/:itemId': <EditItem /> })
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
+    await user.click(await screen.findByRole('link', { name: 'Volver sin guardar' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect(await dayItems(1)).toHaveLength(2)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
+    await user.type(await screen.findByLabelText('Nombre'), 'Fondos')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await dayItems(1)).map((i) => i.name)).toEqual(['Press Banca', 'Plancha', 'Fondos'])
+    expect(await dayItems(0)).toHaveLength(3)
   })
 })
