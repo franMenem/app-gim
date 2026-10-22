@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { resolve } from 'node:path'
 
-// Hasta tener la rutina de demostración (Tarea 20) se usa el archivo de ejemplo de la app.
-const ROUTINE_CSV = resolve('public/ejemplo-rutina.csv')
+// La rutina de demostración: 5 días, el primero es el lunes.
+const ROUTINE_CSV = resolve('data/rutina-demo.csv')
 
 /*
  * Este recorrido necesita cortar la conexión de verdad. `context.setOffline` en WebKit también bloquea lo que
@@ -87,7 +87,8 @@ test('una sesión completa sobrevive a perder la conexión', async ({ page }) =>
 
   // la sesión terminada también queda guardada sin conexión
   await expect(page.getByText('Te toca')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Empezar/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Martes' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Empezar martes' })).toBeVisible()
 
   // cualquier ruta abre sin conexión, no solo la que estaba abierta
   await page.goto(`${ORIGIN}/rutinas`)
