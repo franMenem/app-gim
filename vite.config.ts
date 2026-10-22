@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { NAVIGATE_FALLBACK_DENYLIST } from './pwa-fallback'
 
 const BACKGROUND = '#0E141A'
 
@@ -33,9 +34,9 @@ export default defineConfig({
       workbox: {
         // Todo se guarda al instalar: la app, las fuentes (solo woff2, que es lo que usa Safari) y el CSV de ejemplo.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,csv,webmanifest}'],
-        // Cualquier ruta de la app abre sin conexión; los archivos con extensión (CSV, íconos) no caen en index.html.
+        // Cualquier ruta de la app abre sin conexión (también las que llevan un punto, como un ejercicio "press 30.5"); solo los archivos estáticos no caen en index.html.
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\.[a-z0-9]+$/i],
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         cleanupOutdatedCaches: true,
       },
     }),
