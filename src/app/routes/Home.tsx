@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BackupReminder } from '../../components/BackupReminder'
+import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession } from '../../data/hooks'
@@ -45,7 +46,7 @@ export function Home() {
   }
 
   if (tree === null) {
-    return open ? <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6"><StrandedSession sessionId={open.id} /></main> : <NoRoutine />
+    return open ? <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6"><StrandedSession sessionId={open.id} /></main> : <NoRoutine top={<InstallNotice />} />
   }
 
   const { routine, days } = tree
@@ -93,6 +94,7 @@ export function Home() {
         </Link>
       </header>
 
+      <InstallNotice />
       <BackupReminder />
 
       {featured && (

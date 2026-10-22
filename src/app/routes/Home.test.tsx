@@ -214,6 +214,28 @@ describe('Inicio', () => {
   })
 })
 
+describe('aviso de instalación', () => {
+  afterEach(() => { Reflect.deleteProperty(navigator, 'standalone'); localStorage.clear() })
+
+  test('en Safari de iPhone sin instalar aparece en Inicio, con o sin rutina', async () => {
+    Object.assign(navigator, { standalone: false })
+    const first = renderHome()
+    expect(await screen.findByText(/Para no perder tus datos, instalá la app/)).toBeInTheDocument()
+    first.unmount()
+
+    await resetDb()
+    renderHome()
+    expect(await screen.findByText(/Todavía no tenés una rutina/)).toBeInTheDocument()
+    expect(screen.getByText(/Para no perder tus datos, instalá la app/)).toBeInTheDocument()
+  })
+
+  test('en la app instalada o fuera de iPhone no aparece', async () => {
+    renderHome()
+    await screen.findByText('Te toca')
+    expect(screen.queryByText(/Para no perder tus datos/)).not.toBeInTheDocument()
+  })
+})
+
 describe('recordatorio de respaldo', () => {
   test('con sesiones nuevas y un respaldo de hace 9 días avisa y Hacer respaldo lo resuelve', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
