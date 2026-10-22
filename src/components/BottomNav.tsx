@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
-const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/']
+const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/']
 
 const iconProps = {
   width: 24,

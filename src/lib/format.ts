@@ -71,3 +71,14 @@ export function formatClock(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
+
+/** "8 sep": día y mes cortos es-AR, sin día de la semana. */
+export function formatDayMonth(value: string | Date): string {
+  return formatShortDate(value).split(' ').slice(1).join(' ')
+}
+
+/** "8/9": día y número de mes, para los ejes de los gráficos. */
+export function formatDayMonthNumeric(value: string | Date): string {
+  const d = typeof value === 'string' ? new Date(value) : value
+  return `${d.getDate()}/${d.getMonth() + 1}`
+}

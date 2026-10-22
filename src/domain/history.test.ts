@@ -1,4 +1,4 @@
-import { summarizeHistory } from './history'
+import { axisTicks, summarizeHistory } from './history'
 import type { SetLog } from './types'
 
 const now = new Date('2026-10-20T12:00:00.000Z')
@@ -87,4 +87,43 @@ test('sin peso ni repeticiones, points usa segundos', () => {
 test('con peso en algunas sesiones, el gráfico queda en kg y omite las sesiones sin peso', () => {
   const logs = [log('a', 1, ago(14), { reps: 8 }), log('b', 1, ago(7), { weightKg: 20, reps: 8 })]
   expect(summarizeHistory(logs, now).points).toEqual([{ date: ago(7), value: 20, unit: 'kg' }])
+})
+
+describe('axisTicks', () => {
+  const NICE = [1, 2, 2.5, 5]
+  const isNiceStep = (step: number) => NICE.some((m) => [0.1, 1, 10, 100].some((k) => Math.abs(step - m * k) < 1e-9))
+
+  test('devuelve 4 marcas redondas, parejas, que contienen todos los valores', () => {
+    const cases = [[70, 70, 72, 72, 75], [5, 6, 8], [72.5, 75], [100], [0, 0], [40, 42.5, 45, 47.5], [8, 10, 12, 10, 9], [180, 182.5, 185]]
+    for (const values of cases) {
+      const ticks = axisTicks(values)
+      expect(ticks).toHaveLength(4)
+      const step = ticks[1] - ticks[0]
+      expect(isNiceStep(step)).toBe(true)
+      expect(ticks[2] - ticks[1]).toBeCloseTo(step, 9)
+      expect(ticks[3] - ticks[2]).toBeCloseTo(step, 9)
+      expect(ticks[0]).toBeLessThanOrEqual(Math.min(...values))
+      expect(ticks[3]).toBeGreaterThanOrEqual(Math.max(...values))
+      expect(ticks[0] / step).toBeCloseTo(Math.round(ticks[0] / step), 9) // la primera marca es múltiplo del paso
+    }
+  })
+
+  test('con los pesos del mockup da 65, 70, 75 y 80', () => {
+    expect(axisTicks([70, 70, 72, 72, 75])).toEqual([65, 70, 75, 80])
+  })
+
+  test('los valores no negativos no generan marcas negativas', () => {
+    expect(axisTicks([1, 1])[0]).toBeGreaterThanOrEqual(0)
+    expect(axisTicks([0])[0]).toBeGreaterThanOrEqual(0)
+  })
+
+  test('un solo valor o todos iguales dejan el valor dentro del eje', () => {
+    const ticks = axisTicks([70])
+    expect(ticks[0]).toBeLessThan(70)
+    expect(ticks[3]).toBeGreaterThan(70)
+  })
+
+  test('los decimales no arrastran errores de coma flotante', () => {
+    for (const tick of axisTicks([72.5, 75, 77.5])) expect(tick).toBe(Math.round(tick * 1000) / 1000)
+  })
 })

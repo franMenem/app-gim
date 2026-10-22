@@ -43,3 +43,28 @@ export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
 
   return { last: sessions[0], monthAgo, sessions, points }
 }
+
+/** Pasos "redondos" para el eje: 1, 2, 2,5 y 5 por cada potencia de 10. */
+function* niceSteps(): Generator<number> {
+  for (let exp = -1; exp <= 6; exp++) for (const m of [1, 2, 2.5, 5]) yield Math.round(m * 10 ** exp * 1000) / 1000
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000
+
+/**
+ * Cuatro marcas redondas y parejas para el eje Y que contienen todos los valores, con un margen
+ * para que los extremos no queden pegados al borde. Los valores no negativos no generan marcas negativas.
+ */
+export function axisTicks(values: number[]): number[] {
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const pad = max > min ? (max - min) * 0.1 : Math.max(1, Math.abs(max) * 0.1)
+  const low = min >= 0 ? Math.max(0, min - pad) : min - pad
+  const high = max + pad
+
+  for (const step of niceSteps()) {
+    const start = low >= 0 ? Math.max(0, Math.floor(low / step) * step) : Math.floor(low / step) * step
+    if (start + 3 * step >= high) return [0, 1, 2, 3].map((i) => round3(start + i * step))
+  }
+  return [low, low + (high - low) / 3, low + (2 * (high - low)) / 3, high].map(round3)
+}

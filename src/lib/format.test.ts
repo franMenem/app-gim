@@ -1,4 +1,4 @@
-import { daysSince, defaultRoutineName, formatClock, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
+import { daysSince, defaultRoutineName, formatClock, formatDayMonth, formatDayMonthNumeric, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
 
 test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
   expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
@@ -64,4 +64,11 @@ test('el reloj del descanso se escribe como m:ss', () => {
   expect(formatClock(180)).toBe('3:00')
   expect(formatClock(0)).toBe('0:00')
   expect(formatClock(-3)).toBe('0:00')
+})
+
+test('día y mes cortos para gráficos', () => {
+  expect(formatDayMonth(new Date(2026, 8, 8, 12))).toBe('8 sept')
+  expect(formatDayMonth(new Date(2026, 9, 6, 12))).toBe('6 oct')
+  expect(formatDayMonthNumeric(new Date(2026, 8, 8, 12))).toBe('8/9')
+  expect(formatDayMonthNumeric(new Date(2026, 9, 6, 12))).toBe('6/10')
 })

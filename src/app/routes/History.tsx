@@ -1,0 +1,132 @@
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { HistoryChart } from '../../components/HistoryChart'
+import { useDoneInstead, useExerciseLogs } from '../../data/hooks'
+import { summarizeHistory, type SessionSummary } from '../../domain/history'
+import { exerciseKey, formatWeight } from '../../domain/text'
+import type { SetLog } from '../../domain/types'
+import { formatShortDate } from '../../lib/format'
+
+const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
+
+const amountOf = (l: SetLog): string | undefined =>
+  l.durationSeconds !== undefined ? `${l.durationSeconds} s` : l.reps !== undefined ? String(l.reps) : undefined
+
+/** "72,5 kg × 5" con el peso más alto de la sesión y las repeticiones más altas hechas con ese peso. */
+function headline(session: SessionSummary): string {
+  const top = session.topWeightKg
+  const pool = top === undefined ? session.sets : session.sets.filter((s) => s.weightKg === top)
+  const best = (pick: (l: SetLog) => number | undefined) => {
+    const values = pool.flatMap((l) => (pick(l) === undefined ? [] : [pick(l)!]))
+    return values.length ? Math.max(...values) : undefined
+  }
+  const reps = best((l) => l.reps)
+  const seconds = best((l) => l.durationSeconds)
+  const amount = reps !== undefined ? `${reps}` : seconds !== undefined ? `${seconds} s` : undefined
+  if (top === undefined) return amount === undefined ? '–' : reps !== undefined ? `${amount} reps` : amount
+  return amount === undefined ? `${formatWeight(top)} kg` : `${formatWeight(top)} kg × ${amount}`
+}
+
+/** "75 kg · 5 5 5 5"; si cambió el peso entre series: "72,5 kg · 5 5; 70 kg · 6". */
+function describeSets(sets: SetLog[]): string {
+  const segments: Array<{ weight?: number; amounts: string[] }> = []
+  for (const set of sets) {
+    const last = segments[segments.length - 1]
+    const amount = amountOf(set) ?? '–'
+    if (last && last.weight === set.weightKg) last.amounts.push(amount)
+    else segments.push({ weight: set.weightKg, amounts: [amount] })
+  }
+  return segments
+    .map((s) => `${s.weight !== undefined ? `${formatWeight(s.weight)} kg · ` : ''}${s.amounts.join(s.amounts.some((a) => a.endsWith(' s')) ? ' · ' : ' ')}`)
+    .join('; ')
+}
+
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+export function History() {
+  const { exerciseKey: key = '' } = useParams() // el router ya decodifica el segmento de la ruta
+  const location = useLocation()
+  const navigate = useNavigate()
+  const logs = useExerciseLogs(key)
+
+  const latest = logs?.reduce<SetLog | undefined>((a, l) => (!a || l.doneAt >= a.doneAt ? l : a), undefined)
+  const fromState = (location.state as { name?: unknown } | null)?.name
+  const name = latest?.exerciseName ?? (typeof fromState === 'string' && fromState !== '' ? fromState : capitalized(key))
+  const instead = useDoneInstead(logs === undefined ? undefined : name)
+
+  if (logs === undefined) {
+    return (
+      <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
+        <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+      </main>
+    )
+  }
+
+  const summary = summarizeHistory(logs, new Date())
+  const count = summary.sessions.length
+  const monthAgo = summary.monthAgo && summary.monthAgo.sessionId !== summary.last?.sessionId ? summary.monthAgo : undefined
+  const back = () => (location.key !== 'default' ? navigate(-1) : navigate('/'))
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col">
+      <header className="flex items-center gap-2.5 border-b border-line bg-bar px-4 py-4">
+        <button type="button" aria-label="Volver" onClick={back} className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-fg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="m-0 line-clamp-2 font-display text-[26px] font-bold leading-[1.1]">{name}</h1>
+          <span className="text-sm text-muted">Historial · {count} {count === 1 ? 'sesión' : 'sesiones'}</span>
+        </div>
+      </header>
+
+      <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
+        {count === 0 ? (
+          <p className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">Todavía no registraste este ejercicio.</p>
+        ) : (
+          <>
+            <div className={`grid gap-2 ${monthAgo ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {summary.last && (
+                <div className="flex flex-col gap-0.5 rounded-[14px] border border-line bg-surface p-3">
+                  <span className="text-[13px] text-muted">Última vez · {formatShortDate(summary.last.date)}</span>
+                  <span className="font-display text-[26px] font-bold tabular-nums">{headline(summary.last)}</span>
+                </div>
+              )}
+              {monthAgo && (
+                <div className="flex flex-col gap-0.5 rounded-[14px] border border-line bg-surface p-3">
+                  <span className="text-[13px] text-muted">Hace un mes · {formatShortDate(monthAgo.date)}</span>
+                  <span className="font-display text-[26px] font-bold tabular-nums">{headline(monthAgo)}</span>
+                </div>
+              )}
+            </div>
+
+            {summary.points.length > 0 && <HistoryChart points={summary.points} />}
+
+            <section className="flex flex-col gap-2">
+              <h2 className={sectionTitle}>Sesiones</h2>
+              <ul aria-label="Sesiones" className="m-0 flex list-none flex-col rounded-[14px] border border-line bg-surface p-0 text-[15px]">
+                {summary.sessions.map((session, i) => (
+                  <li key={session.sessionId} className={`flex justify-between gap-3 px-3.5 py-[11px] ${i > 0 ? 'border-t border-line' : ''}`}>
+                    <span className="shrink-0 text-soft">{formatShortDate(session.date)}</span>
+                    <span className="text-right font-semibold tabular-nums">{describeSets(session.sets)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+
+        {(instead ?? []).map((alt) => (
+          <button
+            key={alt.name}
+            type="button"
+            onClick={() => navigate(`/historial/${encodeURIComponent(exerciseKey(alt.name))}`, { state: { name: alt.name } })}
+            className="flex min-h-12 items-center gap-2.5 rounded-xl border border-line px-3.5 text-left"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" /></svg>
+            <span className="flex-1 text-sm font-semibold">En su lugar hiciste {alt.name} {alt.count} {alt.count === 1 ? 'vez' : 'veces'}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA8B6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        ))}
+      </main>
+    </div>
+  )
+}

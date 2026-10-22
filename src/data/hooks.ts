@@ -51,3 +51,15 @@ export function useBackupReminder(): { lastBackupAt?: string } | null | undefine
     return lastBackupAt === undefined ? {} : { lastBackupAt }
   }, [meta])
 }
+
+/** Todas las series registradas de un ejercicio (por su clave), en cualquier sesión. */
+export function useExerciseLogs(key: string): SetLog[] | undefined {
+  const { history } = useRepos()
+  return useLiveQuery(() => history.logsForExercise(key), [history, key])
+}
+
+/** Alternativas que se hicieron en lugar del ejercicio `name`, con cuántas veces. */
+export function useDoneInstead(name: string | undefined): Array<{ name: string; count: number }> | undefined {
+  const { history } = useRepos()
+  return useLiveQuery(async () => (name === undefined ? [] : history.doneInstead(name)), [history, name])
+}

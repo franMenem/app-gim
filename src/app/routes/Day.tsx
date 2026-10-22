@@ -229,7 +229,7 @@ export function Day() {
         onSwap: () => setSheet({ kind: 'swap', itemId: item.id }),
         onJoin: () => setSheet({ kind: 'join', itemId: item.id }),
         onUnswap: () => void changeOverrides((o) => unswap(o, item.id)),
-        onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`),
+        onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`, { state: { name: nameOf(item) } }),
       }
     })
   }
