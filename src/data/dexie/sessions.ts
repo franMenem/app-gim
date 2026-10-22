@@ -4,6 +4,8 @@ import type { SessionRepo } from '../repositories'
 import { exerciseKey } from '../../domain/text'
 
 const now = () => new Date().toISOString()
+/** Pasado este tiempo desde la última serie, se considera que la sesión quedó olvidada abierta. */
+const FORGOTTEN_AFTER_MS = 3 * 60 * 60 * 1000
 
 export function createSessionRepo(db: GymDb): SessionRepo {
   return {
@@ -28,13 +30,16 @@ export function createSessionRepo(db: GymDb): SessionRepo {
     },
 
     async finish(sessionId, closing) {
-      await db.transaction('rw', db.sessions, async () => {
+      await db.transaction('rw', db.sessions, db.setLogs, async () => {
         const session = await db.sessions.get(sessionId)
         if (!session) throw new Error('La sesión no existe')
         if (session.finishedAt) return
         const stamp = now()
+        const lastDoneAt = (await db.setLogs.where('sessionId').equals(sessionId).toArray())
+          .reduce<string | undefined>((max, l) => (max === undefined || l.doneAt > max ? l.doneAt : max), undefined)
+        const forgotten = lastDoneAt !== undefined && Date.parse(stamp) - Date.parse(lastDoneAt) > FORGOTTEN_AFTER_MS
         await db.sessions.put({
-          ...session, finishedAt: stamp, updatedAt: stamp,
+          ...session, finishedAt: forgotten ? lastDoneAt : stamp, updatedAt: stamp,
           ...(closing.heelPain !== undefined ? { heelPain: closing.heelPain } : {}),
           ...(closing.kneePain !== undefined ? { kneePain: closing.kneePain } : {}),
           ...(closing.notes ? { notes: closing.notes } : {}),
@@ -42,8 +47,17 @@ export function createSessionRepo(db: GymDb): SessionRepo {
       })
     },
 
+    async discard(sessionId) {
+      await db.transaction('rw', db.sessions, db.setLogs, async () => {
+        if (!(await db.sessions.get(sessionId))) throw new Error('La sesión no existe')
+        if ((await db.setLogs.where('sessionId').equals(sessionId).count()) > 0) throw new Error('La sesión tiene series')
+        await db.sessions.delete(sessionId)
+      })
+    },
+
     async listFinished(routineId) {
-      const finished = await db.sessions.where('finishedAt').aboveOrEqual('').reverse().toArray()
+      const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
+      const finished = (await db.sessions.where('finishedAt').aboveOrEqual('').reverse().toArray()).filter(s => withSets.has(s.id))
       return routineId === undefined ? finished : finished.filter(s => s.routineId === routineId)
     },
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Close } from './Close'
 import { repos, renderScreen, resetDb } from '../../test/renderScreen'
@@ -83,6 +83,7 @@ describe('resumen', () => {
 
 describe('cerrar la sesión', () => {
   test('guardar y terminar cierra la sesión con talón 3 y rodilla 1', async () => {
+    await logAll(squat)
     const { user, ubicacion } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
     await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
@@ -100,6 +101,7 @@ describe('cerrar la sesión', () => {
   })
 
   test('terminar sin responder cierra la sesión sin dolor ni nota', async () => {
+    await logAll(squat)
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
     await user.type(screen.getByLabelText('Nota de la sesión'), 'esto no se guarda')
@@ -114,6 +116,7 @@ describe('cerrar la sesión', () => {
   })
 
   test('guardar solo uno de los dolores deja el otro sin valor', async () => {
+    await logAll(squat)
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Bajar dolor de rodilla' }))
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
@@ -124,6 +127,7 @@ describe('cerrar la sesión', () => {
   })
 
   test('tocar dos veces seguidas cierra la sesión una sola vez', async () => {
+    await logAll(squat)
     const { user } = renderClose()
     const button = await screen.findByRole('button', { name: 'Terminar sin responder' })
     await user.dblClick(button)
@@ -132,6 +136,7 @@ describe('cerrar la sesión', () => {
   })
 
   test('al terminar se borra un descanso que haya quedado guardado', async () => {
+    await logAll(squat)
     await repos.meta.set('restEndAt', new Date(Date.now() + 60000).toISOString())
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Terminar sin responder' }))
@@ -164,6 +169,7 @@ describe('cerrar la sesión', () => {
 
 describe('dolor de talón y de rodilla', () => {
   test('empieza vacío con "—" y se llena al tocar; las etiquetas siguen la escala', async () => {
+    await logAll(squat)
     const { user } = renderClose()
     const heel = within(await screen.findByRole('group', { name: 'Talón' }))
     expect(heel.getByText('—')).toBeInTheDocument()
@@ -182,6 +188,7 @@ describe('dolor de talón y de rodilla', () => {
   })
 
   test('el stepper no baja de 0 ni sube de 10', async () => {
+    await logAll(squat)
     const { user } = renderClose()
     const knee = within(await screen.findByRole('group', { name: 'Rodilla' }))
     const down = knee.getByRole('button', { name: 'Bajar dolor de rodilla' })
@@ -200,5 +207,39 @@ describe('dolor de talón y de rodilla', () => {
 
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
     await waitFor(async () => expect((await db.sessions.get(session.id))?.kneePain).toBe(10))
+  })
+})
+
+describe('sesión sin ninguna serie', () => {
+  test('en lugar de terminar ofrece descartarla', async () => {
+    renderClose()
+    expect(await screen.findByText('No registraste ninguna serie')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Descartar sesión' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar y terminar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Terminar sin responder' })).not.toBeInTheDocument()
+  })
+
+  test('Descartar sesión la borra y vuelve al inicio', async () => {
+    const { user, ubicacion } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect(await repos.sessions.getOpen()).toBeUndefined()
+    expect(await db.sessions.count()).toBe(0)
+  })
+
+  test('con al menos una serie se puede terminar como siempre', async () => {
+    await logAll(squat)
+    renderClose()
+    expect(await screen.findByRole('button', { name: 'Guardar y terminar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Descartar sesión' })).not.toBeInTheDocument()
+  })
+
+  test('si no se puede descartar, lo avisa y la sesión sigue', async () => {
+    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('falla'))
+    const { user } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
+    expect(await screen.findByText('No se pudo descartar la sesión. Probá de nuevo.')).toBeInTheDocument()
+    expect(await repos.sessions.getOpen()).toBeDefined()
+    vi.restoreAllMocks()
   })
 })

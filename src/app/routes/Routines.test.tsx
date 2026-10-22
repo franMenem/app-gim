@@ -190,6 +190,7 @@ describe('rutina activa y anteriores', () => {
   test('las anteriores cuentan sus sesiones terminadas y dicen hasta cuándo se usaron', async () => {
     const { routine, tree } = await seedRoutine()
     const s = await repos.sessions.start(routine.id, tree.days[0].id)
+    await repos.sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     await repos.sessions.finish(s.id, {})
     await repos.routines.importDraft(sampleDraft(), 'Rutina nueva')
     renderRoutines()

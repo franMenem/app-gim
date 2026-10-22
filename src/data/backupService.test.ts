@@ -141,6 +141,7 @@ describe('recordatorio de respaldo', () => {
     const routine = (await routines.getActiveTree())?.routine ?? (await routines.importDraft(sampleDraft(), 'R'))
     const tree = (await routines.getTree(routine.id))!
     const s = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: finishedAtIso })
     await sessions.finish(s.id, {})
   }
 
@@ -189,6 +190,13 @@ describe('recordatorio de respaldo', () => {
     await finishedSessionAt('2026-10-19T11:00:00.000Z')
     expect(await backupReminderDue(now)).toBe(false)
     expect(await backupReminderDue(new Date(now.getTime() + 1000))).toBe(true)
+  })
+
+  test('una sesión terminada sin ninguna serie no cuenta como sesión nueva', async () => {
+    const routine = await routines.importDraft(sampleDraft(), 'R')
+    const s = await sessions.start(routine.id, (await routines.getTree(routine.id))!.days[0].id)
+    await sessions.finish(s.id, {})
+    expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(false)
   })
 
   test('markBackupDone guarda lastBackupAt', async () => {

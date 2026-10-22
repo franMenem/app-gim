@@ -23,6 +23,7 @@ const SAVE_FAILED = 'No se pudo guardar la serie. Probá de nuevo.'
 const SWAP_FAILED = 'No se pudo cambiar el ejercicio'
 const JOIN_FAILED = 'No se pudieron juntar los ejercicios'
 const SEPARATE_FAILED = 'No se pudo separar la superserie'
+const DISCARD_FAILED = 'No se pudo descartar la sesión'
 
 const keyOf = (itemId: string, setNumber: number) => `${itemId}#${setNumber}`
 const unitKey = (unit: Unit) => unit.itemIds.join('+')
@@ -169,6 +170,14 @@ export function Day() {
       const fresh = await sessions.getOpen()
       if (fresh) await sessions.setOverrides(fresh.id, change(fresh.overrides))
     }, failure)
+  }
+
+  function discardSession() {
+    return run(async () => {
+      await sessions.discard(session!.id)
+      await Promise.all([meta.set('restEndAt', undefined), meta.set('restFor', undefined)])
+      navigate('/', { replace: true })
+    }, DISCARD_FAILED)
   }
 
   function openEditor(item: RoutineItem, setNumber: number) {
@@ -343,6 +352,11 @@ export function Day() {
         <Link to="/cierre" className="flex h-[52px] items-center justify-center rounded-xl border border-line2 text-base font-bold text-fg">
           Terminar sesión
         </Link>
+        {logs.length === 0 && (
+          <button type="button" onClick={() => void discardSession()} className="mt-1 flex h-11 w-full items-center justify-center text-sm text-muted underline">
+            Descartar sesión
+          </button>
+        )}
       </div>
 
       {editing && editingItem && (

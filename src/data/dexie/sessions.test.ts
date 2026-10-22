@@ -17,6 +17,9 @@ beforeEach(async () => {
 })
 afterEach(() => vi.useRealTimers())
 
+const aSet = (sessionId: string) =>
+  sessions.logSet({ sessionId, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+
 function freezeAt(iso: string) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(iso))
@@ -79,6 +82,7 @@ describe('SessionRepo', () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     freezeAt('2026-10-20T11:05:00.000Z')
+    await aSet(s.id)
     await sessions.finish(s.id, { heelPain: 3, kneePain: 0, notes: 'Buen día' })
 
     expect(await sessions.getOpen()).toBeUndefined()
@@ -89,8 +93,52 @@ describe('SessionRepo', () => {
     expect(next.id).not.toBe(s.id)
   })
 
+  test('finish de una sesión olvidada: si la última serie fue hace más de 3 horas, termina a la hora de esa serie', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:20:00.000Z' })
+    await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 2, reps: 5, doneAt: '2026-10-20T10:40:00.000Z' })
+    freezeAt('2026-10-20T20:00:00.000Z')
+    await sessions.finish(s.id, {})
+    expect((await sessions.listFinished())[0].finishedAt).toBe('2026-10-20T10:40:00.000Z')
+  })
+
+  test('finish: con la última serie hace 3 horas justas o menos, termina ahora', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:40:00.000Z' })
+    freezeAt('2026-10-20T13:40:00.000Z')
+    await sessions.finish(s.id, {})
+    expect((await sessions.listFinished())[0].finishedAt).toBe('2026-10-20T13:40:00.000Z')
+  })
+
+  test('discard borra una sesión sin series', async () => {
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.discard(s.id)
+    expect(await sessions.getOpen()).toBeUndefined()
+    expect(await db.sessions.count()).toBe(0)
+  })
+
+  test('discard no borra una sesión que tiene series y lanza un error', async () => {
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
+    await expect(sessions.discard(s.id)).rejects.toThrow('La sesión tiene series')
+    expect(await db.sessions.count()).toBe(1)
+    await expect(sessions.discard('no-existe')).rejects.toThrow('La sesión no existe')
+  })
+
+  test('listFinished no incluye las sesiones terminadas sin ninguna serie', async () => {
+    const empty = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.finish(empty.id, {})
+    const real = await sessions.start(routine.id, tree.days[1].id)
+    await sessions.logSet({ sessionId: real.id, exerciseName: 'Plancha', setNumber: 1, durationSeconds: 30, doneAt: new Date().toISOString() })
+    await sessions.finish(real.id, {})
+    expect((await sessions.listFinished()).map(s => s.id)).toEqual([real.id])
+  })
+
   test('finish sin respuestas no guarda dolor ni nota', async () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
+    await aSet(s.id)
     await sessions.finish(s.id, {})
     const [finished] = await sessions.listFinished()
     expect(finished.finishedAt).toBeDefined()
@@ -103,6 +151,7 @@ describe('SessionRepo', () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     freezeAt('2026-10-20T11:00:00.000Z')
+    await aSet(s.id)
     await sessions.finish(s.id, { heelPain: 2 })
     freezeAt('2026-10-20T12:00:00.000Z')
     await sessions.finish(s.id, { heelPain: 9 })
@@ -117,14 +166,17 @@ describe('SessionRepo', () => {
     freezeAt('2026-10-18T10:00:00.000Z')
     const s1 = await sessions.start(routine.id, tree.days[0].id)
     freezeAt('2026-10-18T11:00:00.000Z')
+    await aSet(s1.id)
     await sessions.finish(s1.id, {})
     freezeAt('2026-10-20T10:00:00.000Z')
     const s2 = await sessions.start(routine.id, tree.days[1].id)
     freezeAt('2026-10-20T11:00:00.000Z')
+    await aSet(s2.id)
     await sessions.finish(s2.id, {})
     freezeAt('2026-10-19T10:00:00.000Z')
     const s3 = await sessions.start(other.id, otherTree.days[0].id)
     freezeAt('2026-10-19T11:00:00.000Z')
+    await aSet(s3.id)
     await sessions.finish(s3.id, {})
     await sessions.start(routine.id, tree.days[0].id) // abierta: no aparece
 

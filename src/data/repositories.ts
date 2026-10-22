@@ -19,7 +19,17 @@ export interface SessionRepo {
   getOpen(): Promise<Session | undefined>
   start(routineId: string, dayId: string): Promise<Session>              // falla si ya hay una abierta
   setOverrides(sessionId: string, o: SessionOverrides): Promise<void>
+  /**
+   * Termina la sesión. Si la última serie se registró hace más de 3 horas (sesión olvidada abierta),
+   * `finishedAt` es la hora de esa serie y no la actual.
+   */
   finish(sessionId: string, closing: { heelPain?: number; kneePain?: number; notes?: string }): Promise<void>
+  /** Borra una sesión que no tiene ninguna serie. Si tiene series, lanza un error y no borra nada. */
+  discard(sessionId: string): Promise<void>
+  /**
+   * Sesiones terminadas, la más reciente primero. Excluye las que terminaron sin ninguna serie:
+   * no cuentan para el día sugerido, la última vez de cada día ni el recordatorio de respaldo.
+   */
   listFinished(routineId?: string): Promise<Session[]>
   logSet(log: Omit<SetLog, 'id' | 'createdAt' | 'updatedAt' | 'exerciseKey'>): Promise<SetLog>
   updateSet(log: SetLog): Promise<void>

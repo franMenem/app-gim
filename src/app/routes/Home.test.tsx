@@ -26,6 +26,7 @@ async function finishedSession(routine: Routine, dayId: string, daysAgo: number)
     const session = await repos.sessions.start(routine.id, dayId)
     const finishedAt = at + 60 * 60 * 1000
     vi.setSystemTime(finishedAt)
+    await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date(finishedAt).toISOString() })
     await repos.sessions.finish(session.id, {})
     return { ...session, finishedAt: new Date(finishedAt).toISOString() }
   } finally {

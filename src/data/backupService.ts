@@ -45,6 +45,8 @@ export async function backupReminderDue(now: Date): Promise<boolean> {
   const lastBackupAt = await meta.get('lastBackupAt')
   const last = lastBackupAt === undefined ? undefined : new Date(lastBackupAt)
   if (last !== undefined && now.getTime() - last.getTime() < WEEK_MS) return false
+  // las sesiones terminadas sin ninguna serie no cuentan: no hay nada que respaldar
+  const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
   const finished = await db.sessions.where('finishedAt').aboveOrEqual('').toArray()
-  return finished.some(s => last === undefined || new Date(s.finishedAt!) > last)
+  return finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))
 }

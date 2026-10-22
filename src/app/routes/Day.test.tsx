@@ -560,3 +560,28 @@ describe('cuando algo falla', () => {
     expect(await screen.findByText('No se pudo guardar la serie. Probá de nuevo.')).toBeInTheDocument()
   })
 })
+
+describe('descartar la sesión', () => {
+  test('mientras no hay ninguna serie ofrece Descartar sesión y al tocarlo borra la sesión y vuelve al inicio', async () => {
+    const { user, ubicacion } = renderDay()
+    await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect(await repos.sessions.getOpen()).toBeUndefined()
+    expect(await db.sessions.count()).toBe(0)
+  })
+
+  test('con una serie registrada ya no se ofrece', async () => {
+    await log(mobility, 1)
+    renderDay()
+    await card('Movilidad de cadera')
+    expect(screen.queryByRole('button', { name: 'Descartar sesión' })).not.toBeInTheDocument()
+  })
+
+  test('si no se puede descartar, lo avisa', async () => {
+    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('falla'))
+    const { user } = renderDay()
+    await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
+    expect(await screen.findByText('No se pudo descartar la sesión')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+})

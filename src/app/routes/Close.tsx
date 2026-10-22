@@ -24,6 +24,7 @@ export function Close() {
   const [knee, setKnee] = useState<number>()
   const [notes, setNotes] = useState('')
   const [failed, setFailed] = useState(false)
+  const [discardFailed, setDiscardFailed] = useState(false)
 
   const loading = (
     <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
@@ -44,6 +45,23 @@ export function Close() {
     swaps.length > 0 && `Cambiaste ${swaps.map((s) => `${s.from} por ${s.to}`).join(' y ')}.`,
     pending.length > 0 ? `Quedó sin hacer: ${listNames(pending.map((i) => i.name))}.` : 'Hiciste todos los ejercicios.',
   ].filter(Boolean).join(' ')
+
+  const empty = logs.length === 0
+
+  async function discard() {
+    if (finishing.current) return
+    finishing.current = true
+    setDiscardFailed(false)
+    try {
+      await sessions.discard(session!.id)
+      await meta.set('restEndAt', undefined)
+      await meta.set('restFor', undefined)
+      navigate('/', { replace: true })
+    } catch {
+      finishing.current = false
+      setDiscardFailed(true)
+    }
+  }
 
   async function finish(closing: { heelPain?: number; kneePain?: number; notes?: string }) {
     if (finishing.current) return
@@ -85,41 +103,57 @@ export function Close() {
       </ul>
       <p className="m-0 -mt-2 text-sm text-muted">{summary}</p>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="m-0 text-lg font-bold">¿Cómo quedaron las lesiones?</h2>
-          <span className="text-sm text-muted">Opcional. 0 es nada, 10 es el peor dolor.</span>
-        </div>
-        <Stepper label="Talón" value={heel} onChange={setHeel} />
-        <div className="border-t border-line pt-4">
-          <Stepper label="Rodilla" value={knee} onChange={setKnee} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="nota-sesion" className="text-[15px] font-semibold">Nota de la sesión</label>
-          <textarea
-            id="nota-sesion"
-            rows={2}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Algo que quieras recordar para la próxima"
-            className="w-full resize-none rounded-xl border border-line bg-ground p-3 text-[15px] text-fg"
-          />
-        </div>
-      </section>
+      {empty ? (
+        <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+          <h2 className="m-0 text-lg font-bold">No registraste ninguna serie</h2>
+          <span className="text-sm text-muted">Una sesión sin series no se guarda. Podés descartarla o volver al día.</span>
+        </section>
+      ) : (
+        <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="m-0 text-lg font-bold">¿Cómo quedaron las lesiones?</h2>
+            <span className="text-sm text-muted">Opcional. 0 es nada, 10 es el peor dolor.</span>
+          </div>
+          <Stepper label="Talón" value={heel} onChange={setHeel} />
+          <div className="border-t border-line pt-4">
+            <Stepper label="Rodilla" value={knee} onChange={setKnee} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="nota-sesion" className="text-[15px] font-semibold">Nota de la sesión</label>
+            <textarea
+              id="nota-sesion"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Algo que quieras recordar para la próxima"
+              className="w-full resize-none rounded-xl border border-line bg-ground p-3 text-[15px] text-fg"
+            />
+          </div>
+        </section>
+      )}
 
       {failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo cerrar la sesión. Probá de nuevo.</p>}
+      {discardFailed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo descartar la sesión. Probá de nuevo.</p>}
 
       <div className="mt-auto flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => finish({ ...(heel !== undefined ? { heelPain: heel } : {}), ...(knee !== undefined ? { kneePain: knee } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })}
-          className="h-14 rounded-xl bg-accent text-[17px] font-bold text-onaccent"
-        >
-          Guardar y terminar
-        </button>
-        <button type="button" onClick={() => finish({})} className="h-12 font-semibold text-soft">
-          Terminar sin responder
-        </button>
+        {empty ? (
+          <button type="button" onClick={() => void discard()} className="h-14 rounded-xl bg-accent text-[17px] font-bold text-onaccent">
+            Descartar sesión
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => finish({ ...(heel !== undefined ? { heelPain: heel } : {}), ...(knee !== undefined ? { kneePain: knee } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })}
+              className="h-14 rounded-xl bg-accent text-[17px] font-bold text-onaccent"
+            >
+              Guardar y terminar
+            </button>
+            <button type="button" onClick={() => finish({})} className="h-12 font-semibold text-soft">
+              Terminar sin responder
+            </button>
+          </>
+        )}
       </div>
     </main>
   )
