@@ -10,7 +10,7 @@ import { exportRoutineCsv } from '../../domain/csv/export'
 import type { Routine, RoutineTree, Session } from '../../domain/types'
 import { formatShortDate, plural } from '../../lib/format'
 import { shareOrDownload } from '../../lib/share'
-import exampleCsv from '../../../public/ejemplo-rutina.csv?raw'
+import exampleCsv from '../../assets/ejemplo-rutina.csv?raw'
 
 const BLOCKED_NOTE_ID = 'bloqueo-sesion'
 
