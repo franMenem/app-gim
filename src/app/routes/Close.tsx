@@ -126,7 +126,7 @@ export function Close() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Algo que quieras recordar para la próxima"
-              className="w-full resize-none rounded-xl border border-line bg-ground p-3 text-[15px] text-fg"
+              className="w-full resize-none rounded-xl border border-line bg-ground p-3 text-base text-fg"
             />
           </div>
         </section>

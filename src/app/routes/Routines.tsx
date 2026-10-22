@@ -142,7 +142,7 @@ function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: 
             inputMode="numeric"
             placeholder="Sin duración"
             aria-invalid={error}
-            className="h-11 w-28 rounded-[10px] border border-line bg-ground px-3 text-right text-fg"
+            className="h-11 w-28 rounded-[10px] border border-line bg-ground px-3 text-right text-base text-fg"
           />
           <span className="w-14 text-muted">{text.trim() === '1' ? 'semana' : 'semanas'}</span>
         </span>

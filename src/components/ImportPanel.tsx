@@ -179,7 +179,7 @@ function Preview(props: {
         <input
           value={props.name}
           onChange={(e) => props.onName(e.target.value)}
-          className="h-12 rounded-xl border border-line bg-ground px-3 font-normal text-fg"
+          className="h-12 rounded-xl border border-line bg-ground px-3 text-base font-normal text-fg"
         />
       </label>
 
@@ -191,7 +191,7 @@ function Preview(props: {
           inputMode="numeric"
           placeholder="Sin duración"
           aria-invalid={props.weeksInvalid}
-          className="h-12 rounded-xl border border-line bg-ground px-3 font-normal text-fg"
+          className="h-12 rounded-xl border border-line bg-ground px-3 text-base font-normal text-fg"
         />
       </label>
       {props.weeksInvalid && <p className="m-0 text-sm text-warn">{DURATION_ERROR}</p>}
