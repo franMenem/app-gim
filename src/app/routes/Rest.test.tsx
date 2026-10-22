@@ -241,7 +241,7 @@ describe('contexto y lo que sigue', () => {
     expect(await screen.findByText('Par A · vuelta 1 de 4')).toBeInTheDocument()
     const next = screen.getByRole('region', { name: 'Lo que sigue' })
     expect(within(next).getByText('A2 Box Jump · serie 1')).toBeInTheDocument()
-    expect(await within(next).findByText('3')).toBeInTheDocument() // repeticiones de "reps" sin historial
+    expect(await within(next).findByText('× 3')).toBeInTheDocument() // repeticiones de "reps" sin historial, sin peso
   })
 
   test('un ejercicio suelto dice qué serie hizo, y un ejercicio con tiempo muestra segundos', async () => {
@@ -253,7 +253,7 @@ describe('contexto y lo que sigue', () => {
     expect(await screen.findByText('Press Militar · serie 1 de 3 hecha')).toBeInTheDocument()
     const next = screen.getByRole('region', { name: 'Lo que sigue' })
     expect(within(next).getByText('Press Militar · serie 2')).toBeInTheDocument()
-    expect(await within(next).findByText('8')).toBeInTheDocument()
+    expect(await within(next).findByText('× 8')).toBeInTheDocument()
   })
 
   test('muestra el nombre de la alternativa cuando el ejercicio fue cambiado', async () => {
@@ -268,6 +268,19 @@ describe('contexto y lo que sigue', () => {
     const next = screen.getByRole('region', { name: 'Lo que sigue' })
     expect(within(next).getByText('Plancha lateral · serie 2')).toBeInTheDocument()
     expect(await within(next).findByText('30 s')).toBeInTheDocument()
+  })
+
+  test('si no hay precarga (repeticiones sin número y sin historial) no muestra ningún valor', async () => {
+    await repos.routines.updateItem({ ...plank, reps: 'al fallo' })
+    for (const n of [1, 2, 3, 4]) { await logSet(squat, n); await logSet(jump, n) }
+    for (const n of [1, 2, 3]) await logSet(press, n)
+    await startRest(30, 30)
+    renderRest()
+
+    const next = await screen.findByRole('region', { name: 'Lo que sigue' })
+    expect(await within(next).findByText('Plancha · serie 1')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50)) // la precarga se resuelve de forma asíncrona
+    expect(next.textContent).toBe('Lo que siguePlancha · serie 1')
   })
 
   test('si ya no queda nada por hacer lo dice', async () => {

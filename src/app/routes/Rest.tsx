@@ -28,10 +28,13 @@ function useNow(everyMs: number): Date {
   return now
 }
 
-/** "72,5 kg × 5", "30 s", "8"; undefined si no hay nada que mostrar. */
+/** "72,5 kg × 5", "× 15" (sin peso), "60 s" (por tiempo); undefined si no hay precarga. */
 function describePrefill({ weightKg, reps, durationSeconds }: Prefill): string | undefined {
   const amount = durationSeconds !== undefined ? `${durationSeconds} s` : reps !== undefined ? String(reps) : undefined
-  if (weightKg === undefined) return amount
+  if (weightKg === undefined) {
+    if (amount === undefined) return undefined
+    return durationSeconds !== undefined ? amount : `× ${amount}`
+  }
   return amount === undefined ? `${formatWeight(weightKg)} kg` : `${formatWeight(weightKg)} kg × ${amount}`
 }
 
