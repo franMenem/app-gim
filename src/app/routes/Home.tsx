@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BackupReminder } from '../../components/BackupReminder'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useFinishedSessions, useOpenSession } from '../../data/hooks'
+import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession } from '../../data/hooks'
 import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
+import { applyPendingUpdate, PENDING_UPDATE_KEY } from '../../lib/pwa'
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 
@@ -17,13 +18,22 @@ function lastWorkoutText(finishedAt: string, now: Date): string {
 }
 
 export function Home() {
-  const { sessions } = useRepos()
+  const { sessions, meta } = useRepos()
   const navigate = useNavigate()
   const tree = useActiveTree()
   const open = useOpenSession()
   const finished = useFinishedSessions(tree?.routine.id)
+  const pendingUpdate = useMetaValue(PENDING_UPDATE_KEY)
   const starting = useRef(false)
+  const updateChecked = useRef(false)
   const [startError, setStartError] = useState(false)
+
+  // Una versión nueva de la app se aplica al abrir Inicio, y solo si no hay una sesión abierta.
+  useEffect(() => {
+    if (updateChecked.current || pendingUpdate === undefined || open === undefined) return
+    updateChecked.current = true
+    if (pendingUpdate !== null && open === null) void applyPendingUpdate(meta)
+  }, [pendingUpdate, open, meta])
 
   if (tree === undefined || open === undefined || finished === undefined) {
     return (

@@ -1,8 +1,45 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+
+const BACKGROUND = '#0E141A'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      // La versión nueva espera: se aplica desde Inicio y solo si no hay una sesión abierta.
+      registerType: 'prompt',
+      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icono.svg', 'ejemplo-rutina.csv'],
+      manifest: {
+        id: '/',
+        name: 'Gimnasio',
+        short_name: 'Gimnasio',
+        description: 'Tu rutina de gimnasio, serie por serie, sin conexión.',
+        display: 'standalone',
+        orientation: 'portrait',
+        start_url: '/',
+        scope: '/',
+        background_color: BACKGROUND,
+        theme_color: BACKGROUND,
+        lang: 'es-AR',
+        icons: [
+          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Todo se guarda al instalar: la app, las fuentes (solo woff2, que es lo que usa Safari) y el CSV de ejemplo.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,csv,webmanifest}'],
+        // Cualquier ruta de la app abre sin conexión; los archivos con extensión (CSV, íconos) no caen en index.html.
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\.[a-z0-9]+$/i],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   test: {
     environment: 'jsdom',
     globals: true,
