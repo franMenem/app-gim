@@ -1,4 +1,5 @@
 import type { GymDb } from '../db'
+import { newId } from '../../lib/id'
 import type { SessionRepo } from '../repositories'
 import { exerciseKey } from '../../domain/text'
 
@@ -13,7 +14,7 @@ export function createSessionRepo(db: GymDb): SessionRepo {
         if (await db.sessions.filter(s => !s.finishedAt).first()) throw new Error('Ya hay una sesión abierta')
         const stamp = now()
         const session = {
-          id: crypto.randomUUID(), routineId, dayId, startedAt: stamp, createdAt: stamp, updatedAt: stamp,
+          id: newId(), routineId, dayId, startedAt: stamp, createdAt: stamp, updatedAt: stamp,
           overrides: { swaps: {}, joins: [] },
         }
         await db.sessions.add(session)
@@ -48,7 +49,7 @@ export function createSessionRepo(db: GymDb): SessionRepo {
 
     async logSet(log) {
       const stamp = now()
-      const row = { ...log, id: crypto.randomUUID(), exerciseKey: exerciseKey(log.exerciseName), createdAt: stamp, updatedAt: stamp }
+      const row = { ...log, id: newId(), exerciseKey: exerciseKey(log.exerciseName), createdAt: stamp, updatedAt: stamp }
       await db.setLogs.add(row)
       return row
     },

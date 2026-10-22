@@ -1,4 +1,5 @@
 import type { GymDb } from '../db'
+import { newId } from '../../lib/id'
 import type { RoutineRepo } from '../repositories'
 import type { RoutineDay, RoutineItem, RoutineTree } from '../../domain/types'
 
@@ -32,20 +33,20 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
     async importDraft(draft, name, durationWeeks) {
       const stamp = now()
       const routine = {
-        id: crypto.randomUUID(), name, formatVersion: 1 as const, isActive: true, activatedAt: stamp, createdAt: stamp, updatedAt: stamp,
+        id: newId(), name, formatVersion: 1 as const, isActive: true, activatedAt: stamp, createdAt: stamp, updatedAt: stamp,
         ...(durationWeeks !== undefined ? { durationWeeks } : {}),
       }
       const days: RoutineDay[] = []
       const items: RoutineItem[] = []
       draft.days.forEach((d, dayPosition) => {
         const day: RoutineDay = {
-          id: crypto.randomUUID(), routineId: routine.id, position: dayPosition, name: d.name, createdAt: stamp, updatedAt: stamp,
+          id: newId(), routineId: routine.id, position: dayPosition, name: d.name, createdAt: stamp, updatedAt: stamp,
           ...(d.title !== undefined ? { title: d.title } : {}),
           ...(d.notice !== undefined ? { notice: d.notice } : {}),
         }
         days.push(day)
         d.items.forEach((item, position) => {
-          items.push({ ...item, id: crypto.randomUUID(), dayId: day.id, position, createdAt: stamp, updatedAt: stamp })
+          items.push({ ...item, id: newId(), dayId: day.id, position, createdAt: stamp, updatedAt: stamp })
         })
       })
       await db.transaction('rw', db.routines, db.routineDays, db.routineItems, async () => {
@@ -115,7 +116,7 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
         const stamp = now()
         const existing = await dayItems(dayId)
         const at = clamp(position, 0, existing.length)
-        const item: RoutineItem = { ...draft, id: crypto.randomUUID(), dayId, position: at, createdAt: stamp, updatedAt: stamp }
+        const item: RoutineItem = { ...draft, id: newId(), dayId, position: at, createdAt: stamp, updatedAt: stamp }
         await db.routineItems.add(item)
         const ordered = [...existing.slice(0, at), item, ...existing.slice(at)]
         await renumber(ordered, stamp)

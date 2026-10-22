@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
+    "dev:red": "vite --host",
     "icons": "pwa-assets-generator"
   },
   "devDependencies": {

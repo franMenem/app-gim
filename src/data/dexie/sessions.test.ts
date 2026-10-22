@@ -34,6 +34,19 @@ describe('SessionRepo', () => {
     expect(await sessions.getOpen()).toEqual(s)
   })
 
+  test('guarda sesiones y series aunque no exista crypto.randomUUID (http en la red local, iOS viejo)', async () => {
+    const real = globalThis.crypto
+    vi.stubGlobal('crypto', { getRandomValues: real.getRandomValues.bind(real) })
+    try {
+      const s = await sessions.start(routine.id, tree.days[0].id)
+      const log = await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 70, reps: 5, doneAt: new Date().toISOString() })
+      expect(s.id).toMatch(UUID)
+      expect(log.id).toMatch(UUID)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('getOpen es undefined sin sesiones', async () => {
     expect(await sessions.getOpen()).toBeUndefined()
   })
