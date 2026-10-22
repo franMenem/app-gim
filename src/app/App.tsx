@@ -5,6 +5,7 @@ import { Day } from './routes/Day'
 import { History } from './routes/History'
 import { Home } from './routes/Home'
 import { Rest } from './routes/Rest'
+import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
 
 function Placeholder({ title }: { title: string }) {
@@ -24,7 +25,7 @@ export function App() {
         <Route path="/descanso" element={<Rest />} />
         <Route path="/cierre" element={<Close />} />
         <Route path="/historial/:exerciseKey" element={<History />} />
-        <Route path="/rutina" element={<Placeholder title="Rutina completa" />} />
+        <Route path="/rutina" element={<Routine />} />
         <Route path="/rutinas" element={<Routines />} />
         <Route path="/editar/:itemId" element={<Placeholder title="Editar ejercicio" />} />
         <Route path="*" element={<Placeholder title="No encontrado" />} />
