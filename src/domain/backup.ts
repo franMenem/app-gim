@@ -19,6 +19,8 @@ type Check = (value: unknown) => boolean
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str: Check = v => typeof v === 'string'
 const num: Check = v => typeof v === 'number' && Number.isFinite(v)
+/** Texto con una fecha que `Date.parse` entiende (las fechas se guardan en ISO 8601). */
+const date: Check = v => typeof v === 'string' && !Number.isNaN(Date.parse(v))
 const bool: Check = v => typeof v === 'boolean'
 const arrayOf = (item: Check): Check => v => Array.isArray(v) && v.every(item)
 const objectOf = (item: Check): Check => v => isObject(v) && Object.values(v).every(item)
@@ -29,21 +31,21 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
   return Object.entries(optional).every(([key, check]) => !(key in v) || check(v[key]))
 }
 
-const STAMP = { id: str, createdAt: str, updatedAt: str }
+const STAMP = { id: str, createdAt: date, updatedAt: date }
 
 const ROW_CHECKS = {
-  routines: shape({ ...STAMP, name: str, formatVersion: num, isActive: bool }, { durationWeeks: num, activatedAt: str }),
+  routines: shape({ ...STAMP, name: str, formatVersion: num, isActive: bool }, { durationWeeks: num, activatedAt: date }),
   routineDays: shape({ ...STAMP, routineId: str, position: num, name: str }, { title: str, notice: str }),
   routineItems: shape(
     { ...STAMP, dayId: str, position: num, block: str, name: str, sets: num, reps: str, alternatives: arrayOf(shape({ name: str }, { note: str })) },
     { tempo: str, targetLoad: str, restSeconds: num, groupKey: str, notes: str },
   ),
   sessions: shape(
-    { ...STAMP, routineId: str, dayId: str, startedAt: str, overrides: shape({ swaps: objectOf(str), joins: arrayOf(arrayOf(str)) }) },
-    { finishedAt: str, heelPain: num, kneePain: num, notes: str },
+    { ...STAMP, routineId: str, dayId: str, startedAt: date, overrides: shape({ swaps: objectOf(str), joins: arrayOf(arrayOf(str)) }) },
+    { finishedAt: date, heelPain: num, kneePain: num, notes: str },
   ),
   setLogs: shape(
-    { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: num, doneAt: str },
+    { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: num, doneAt: date },
     { itemId: str, weightKg: num, reps: num, durationSeconds: num },
   ),
 } satisfies Record<string, Check>
@@ -53,7 +55,7 @@ const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }
   if (typeof json.version === 'number' && json.version > 1) return { ok: false, message: NEWER_VERSION }
-  if (json.version !== 1 || !str(json.exportedAt)) return { ok: false, message: DAMAGED }
+  if (json.version !== 1 || !date(json.exportedAt)) return { ok: false, message: DAMAGED }
 
   for (const table of TABLES) {
     const rows = json[table]
@@ -65,6 +67,15 @@ export function validateBackup(json: unknown): BackupValidation {
   const openSessions = backup.sessions.filter(s => s.finishedAt === undefined).length
   const activeRoutines = backup.routines.filter(r => r.isActive).length
   if (openSessions > 1 || activeRoutines > 1) return { ok: false, message: DAMAGED }
+
+  // la sesión abierta (si hay) tiene que poder retomarse: su rutina y su día tienen que estar en el mismo respaldo
+  const open = backup.sessions.find(s => s.finishedAt === undefined)
+  if (open) {
+    const day = backup.routineDays.find(d => d.id === open.dayId)
+    if (!backup.routines.some(r => r.id === open.routineId) || !day || day.routineId !== open.routineId) {
+      return { ok: false, message: DAMAGED }
+    }
+  }
 
   return { ok: true, backup, counts: { routines: backup.routines.length, sessions: backup.sessions.length, sets: backup.setLogs.length } }
 }

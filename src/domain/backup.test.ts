@@ -43,6 +43,12 @@ describe('validateBackup', () => {
     expect(result).toEqual({ ok: true, backup: validBackup(), counts: { routines: 1, sessions: 2, sets: 2 } })
   })
 
+  test('una sesión terminada puede apuntar a una rutina que ya no existe (se conservan al borrar rutinas)', () => {
+    const backup = validBackup()
+    backup.sessions[0] = { ...backup.sessions[0], routineId: 'borrada', dayId: 'borrado' }
+    expect(validateBackup(JSON.parse(JSON.stringify(backup))).ok).toBe(true)
+  })
+
   test('acepta un respaldo vacío', () => {
     const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [] }
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
@@ -74,6 +80,22 @@ describe('validateBackup', () => {
     ['rutina con isActive en texto', mutate(b => { b.routines[0].isActive = 'si' }), DAMAGED],
     ['ids repetidos en una tabla', mutate(b => { b.setLogs[1].id = 'l1' }), DAMAGED],
     ['dos sesiones abiertas', mutate(b => { delete b.sessions[0].finishedAt }), DAMAGED],
+    ['exportedAt con una fecha que no existe', mutate(b => { b.exportedAt = 'ayer' }), DAMAGED],
+    ['rutina con createdAt inválido', mutate(b => { b.routines[0].createdAt = 'nunca' }), DAMAGED],
+    ['rutina con activatedAt inválido', mutate(b => { b.routines[0].activatedAt = '31/02/2026' }), DAMAGED],
+    ['día con updatedAt inválido', mutate(b => { b.routineDays[0].updatedAt = '' }), DAMAGED],
+    ['ejercicio con createdAt inválido', mutate(b => { b.routineItems[0].createdAt = 'xx' }), DAMAGED],
+    ['sesión con startedAt inválido', mutate(b => { b.sessions[0].startedAt = 'xx' }), DAMAGED],
+    ['sesión con finishedAt inválido', mutate(b => { b.sessions[0].finishedAt = 'xx' }), DAMAGED],
+    ['serie con doneAt inválido', mutate(b => { b.setLogs[0].doneAt = 'xx' }), DAMAGED],
+    ['serie con createdAt inválido', mutate(b => { b.setLogs[1].createdAt = 'xx' }), DAMAGED],
+    ['sesión abierta de una rutina que no está en el respaldo', mutate(b => { b.sessions[1].routineId = 'otra' }), DAMAGED],
+    ['sesión abierta de un día que no está en el respaldo', mutate(b => { b.sessions[1].dayId = 'otro' }), DAMAGED],
+    ['sesión abierta con un día de otra rutina', mutate(b => {
+      b.routines.push({ ...b.routines[0], id: 'r2', isActive: false })
+      b.routineDays.push({ ...b.routineDays[0], id: 'd2', routineId: 'r2' })
+      b.sessions[1].dayId = 'd2'
+    }), DAMAGED],
     ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
   ])('rechaza %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })

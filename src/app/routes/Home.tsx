@@ -44,7 +44,9 @@ export function Home() {
     )
   }
 
-  if (tree === null) return <NoRoutine />
+  if (tree === null) {
+    return open ? <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6"><StrandedSession sessionId={open.id} /></main> : <NoRoutine />
+  }
 
   const { routine, days } = tree
   const week = planWeek(routine, new Date())
@@ -116,11 +118,7 @@ export function Home() {
         </section>
       )}
 
-      {open && !openDay && (
-        <Link to={`/dia/${open.dayId}`} className="flex h-14 items-center justify-center rounded-xl bg-accent text-lg font-bold text-onaccent">
-          Seguir la sesión en curso
-        </Link>
-      )}
+      {open && !openDay && <StrandedSession sessionId={open.id} />}
 
       <section className="flex flex-col gap-2">
         <h2 className={sectionTitle}>O elegí otro día</h2>
@@ -154,5 +152,36 @@ export function Home() {
         </ul>
       </section>
     </main>
+  )
+}
+
+/** La sesión abierta apunta a un día que ya no está en la rutina: no hay a dónde "Seguir", así que se ofrece cerrarla. */
+function StrandedSession({ sessionId }: { sessionId: string }) {
+  const { sessions, meta } = useRepos()
+  const [failed, setFailed] = useState(false)
+  const closing = useRef(false)
+
+  async function close() {
+    if (closing.current) return
+    closing.current = true
+    setFailed(false)
+    try {
+      await sessions.finish(sessionId, {})
+      await Promise.all([meta.set('restEndAt', undefined), meta.set('restFor', undefined)])
+    } catch {
+      setFailed(true)
+    } finally {
+      closing.current = false
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-powerbg p-4">
+      <p className="m-0 font-semibold text-power">La sesión abierta ya no tiene su día en la rutina</p>
+      <button type="button" onClick={() => void close()} className="flex h-14 items-center justify-center rounded-xl bg-accent text-lg font-bold text-onaccent">
+        Cerrar esta sesión
+      </button>
+      {failed && <p role="alert" className="m-0 text-sm text-warn">No se pudo cerrar la sesión. Probá de nuevo.</p>}
+    </section>
   )
 }

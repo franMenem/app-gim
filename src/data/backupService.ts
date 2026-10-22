@@ -50,3 +50,12 @@ export async function backupReminderDue(now: Date): Promise<boolean> {
   const finished = await db.sessions.where('finishedAt').aboveOrEqual('').toArray()
   return finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))
 }
+
+/** Cuántas rutinas, sesiones y series hay hoy en el teléfono (para avisar qué reemplazaría una restauración). */
+export async function countData(): Promise<{ routines: number; sessions: number; sets: number }> {
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs], async () => ({
+    routines: await db.routines.count(),
+    sessions: await db.sessions.count(),
+    sets: await db.setLogs.count(),
+  }))
+}

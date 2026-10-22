@@ -288,6 +288,7 @@ describe('respaldo', () => {
     await choose(user, 'Archivo de respaldo', jsonFile(backupText))
 
     expect(await screen.findByText('El respaldo tiene 1 rutina, 1 sesión y 1 serie.')).toBeInTheDocument()
+    expect(await screen.findByText('Hoy tenés en el teléfono 2 rutinas, 0 sesiones y 0 series.')).toBeInTheDocument()
     expect(await repos.routines.list()).toHaveLength(2)
 
     await user.click(screen.getByRole('button', { name: 'Reemplazar todos mis datos' }))

@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { makeBackup } from '../data/backupActions'
 import { importBackup } from '../data/backupService'
-import { useMetaValue } from '../data/hooks'
+import { useDataCounts, useMetaValue } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
 
@@ -10,6 +10,7 @@ type Message = { kind: 'ok' | 'error'; text: string }
 
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
   const lastBackupAt = useMetaValue('lastBackupAt')
+  const current = useDataCounts()
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
   const [message, setMessage] = useState<Message>()
@@ -110,8 +111,13 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           <p className="m-0 text-sm font-semibold text-warn">
             El respaldo tiene {plural(pending.counts.routines, 'rutina', 'rutinas')}, {plural(pending.counts.sessions, 'sesión', 'sesiones')} y {plural(pending.counts.sets, 'serie', 'series')}.
           </p>
+          {current && (
+            <p className="m-0 text-sm font-semibold text-warn">
+              Hoy tenés en el teléfono {plural(current.routines, 'rutina', 'rutinas')}, {plural(current.sessions, 'sesión', 'sesiones')} y {plural(current.sets, 'serie', 'series')}.
+            </p>
+          )}
           <p className="m-0 text-[13px] text-warn/80">Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. No se mezclan.</p>
-          <button type="button" disabled={busy || blocked} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
+          <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
             Reemplazar todos mis datos
           </button>
           <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">

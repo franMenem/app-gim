@@ -43,6 +43,46 @@ beforeEach(async () => {
   ;({ routine, tree } = await seedRoutine())
 })
 
+describe('sesión abierta sin su día', () => {
+  async function openSessionWithDeletedDay() {
+    const session = await repos.sessions.start(routine.id, tree.days[0].id)
+    await db.routineItems.where('dayId').equals(tree.days[0].id).delete()
+    await db.routineDays.delete(tree.days[0].id)
+    return session
+  }
+
+  test('avisa que la sesión ya no tiene su día y ofrece cerrarla, sin ofrecer Seguir', async () => {
+    await openSessionWithDeletedDay()
+    renderHome()
+    expect(await screen.findByText('La sesión abierta ya no tiene su día en la rutina')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cerrar esta sesión' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Seguir/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Seguir/ })).not.toBeInTheDocument()
+  })
+
+  test('Cerrar esta sesión la termina sin dolor ni nota y Inicio vuelve a la normalidad', async () => {
+    const session = await openSessionWithDeletedDay()
+    const { user } = renderHome()
+    await user.click(await screen.findByRole('button', { name: 'Cerrar esta sesión' }))
+    await screen.findByRole('button', { name: /^Empezar/ })
+    expect(screen.queryByText('La sesión abierta ya no tiene su día en la rutina')).not.toBeInTheDocument()
+    expect(await repos.sessions.getOpen()).toBeUndefined()
+    const closed = await db.sessions.get(session.id)
+    expect(closed?.finishedAt).toBeDefined()
+    expect(closed && 'heelPain' in closed).toBe(false)
+    expect(closed && 'notes' in closed).toBe(false)
+  })
+
+  test('si no se puede cerrar, lo avisa', async () => {
+    await openSessionWithDeletedDay()
+    vi.spyOn(repos.sessions, 'finish').mockRejectedValue(new Error('falla'))
+    const { user } = renderHome()
+    await user.click(await screen.findByRole('button', { name: 'Cerrar esta sesión' }))
+    expect(await screen.findByText('No se pudo cerrar la sesión. Probá de nuevo.')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+})
+
 describe('Inicio', () => {
   test('sugiere el día siguiente al último terminado y Empezar abre la sesión de ese día', async () => {
     await finishedSession(routine, tree.days[0].id, 2)

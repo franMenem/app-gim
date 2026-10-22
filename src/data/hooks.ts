@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
-import { backupReminderDue } from './backupService'
+import { backupReminderDue, countData } from './backupService'
 import { useRepos } from './ReposProvider'
 
 /*
@@ -63,4 +63,9 @@ export function useExerciseLogs(key: string): SetLog[] | undefined {
 export function useDoneInstead(name: string | undefined): Array<{ name: string; count: number }> | undefined {
   const { history } = useRepos()
   return useLiveQuery(async () => (name === undefined ? [] : history.doneInstead(name)), [history, name])
+}
+
+/** Cantidad de rutinas, sesiones y series que hay hoy en el teléfono. `undefined` mientras carga. */
+export function useDataCounts(): { routines: number; sessions: number; sets: number } | undefined {
+  return useLiveQuery(() => countData(), [])
 }
