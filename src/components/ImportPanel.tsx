@@ -3,6 +3,7 @@ import { useRepos } from '../data/ReposProvider'
 import { parseRoutineCsv, type CsvError } from '../domain/csv/parse'
 import type { RoutineDraft } from '../domain/types'
 import { defaultRoutineName, plural } from '../lib/format'
+import { BROKEN_ACCENTS_MESSAGE, readCsvFile } from '../lib/readCsvFile'
 
 type Chosen =
   | { fileName: string; errors: CsvError[] }
@@ -34,9 +35,10 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     setMessage(undefined)
     let text: string
     try {
-      text = await file.text()
-    } catch {
-      setChosen({ fileName: file.name, errors: [{ message: 'No se pudo leer el archivo.' }] })
+      text = await readCsvFile(file)
+    } catch (error) {
+      const message = error instanceof Error && error.message === BROKEN_ACCENTS_MESSAGE ? BROKEN_ACCENTS_MESSAGE : 'No se pudo leer el archivo.'
+      setChosen({ fileName: file.name, errors: [{ message }] })
       return
     } finally {
       input.value = '' // permite volver a elegir el mismo archivo después de corregirlo

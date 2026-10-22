@@ -97,6 +97,38 @@ describe('importar una rutina', () => {
     expect(await screen.findByText('Se ignoró la columna "comentarios".')).toBeInTheDocument()
   })
 
+  test('un CSV guardado en Windows-1252 con ";" (Excel en español) se lee con sus tildes', async () => {
+    const csv = [
+      'dia;bloque;ejercicio;series;reps',
+      'Lunes;Fuerza;Sentadilla búlgara;3;8',
+    ].join('\r\n')
+    const { user } = renderRoutines()
+    await choose(user, 'Archivo CSV de la rutina', new File([Buffer.from(csv, 'latin1')], 'excel.csv', { type: 'text/csv' }))
+    await user.click(await screen.findByRole('button', { name: 'Guardar rutina' }))
+    await screen.findByText('Rutina guardada. Ahora es tu rutina activa.')
+    const tree = await repos.routines.getActiveTree()
+    expect(tree?.days[0].items[0].name).toBe('Sentadilla búlgara')
+  })
+
+  test('un CSV UTF-8 con BOM se lee igual', async () => {
+    const csv = '\ufeffdia,bloque,ejercicio,series,reps\nLunes,Fuerza,Sentadilla búlgara,3,8'
+    const { user } = renderRoutines()
+    await choose(user, 'Archivo CSV de la rutina', new File([Buffer.from(csv, 'utf8')], 'bom.csv', { type: 'text/csv' }))
+    await user.click(await screen.findByRole('button', { name: 'Guardar rutina' }))
+    await screen.findByText('Rutina guardada. Ahora es tu rutina activa.')
+    expect((await repos.routines.getActiveTree())?.days[0].items[0].name).toBe('Sentadilla búlgara')
+  })
+
+  test('si el texto sigue con caracteres rotos, se rechaza con un mensaje claro y no se guarda nada', async () => {
+    const csv = 'dia,bloque,ejercicio,series,reps\nLunes,Fuerza,Sentadilla b\ufffdlgara,3,8'
+    const { user } = renderRoutines()
+    await choose(user, 'Archivo CSV de la rutina', new File([Buffer.from(csv, 'utf8')], 'roto.csv', { type: 'text/csv' }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('No pude leer las tildes del archivo. Guardalo como CSV UTF-8 y volvé a elegirlo.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar rutina' })).not.toBeInTheDocument()
+    expect(await repos.routines.list()).toHaveLength(0)
+  })
+
   test('una duración que no es un número entero de semanas impide guardar', async () => {
     const { user } = renderRoutines()
     await choose(user, 'Archivo CSV de la rutina', csvFile(VALID_CSV))
