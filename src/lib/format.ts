@@ -2,21 +2,29 @@ const SHORT_DATE = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'nu
 const WEEKDAY = new Intl.DateTimeFormat('es-AR', { weekday: 'long' })
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** "lun 6 oct": fecha corta es-AR, en hora local y sin puntos. */
+const NO_DATE = '—'
+const toDate = (value: string | Date): Date => (typeof value === 'string' ? new Date(value) : value)
+const isValid = (date: Date) => !Number.isNaN(date.getTime())
+
+/** "lun 6 oct": fecha corta es-AR, en hora local y sin puntos. Una fecha inválida se escribe "—". */
 export function formatShortDate(value: string | Date): string {
-  const parts = SHORT_DATE.formatToParts(typeof value === 'string' ? new Date(value) : value)
+  const date = toDate(value)
+  if (!isValid(date)) return NO_DATE
+  const parts = SHORT_DATE.formatToParts(date)
   const pick = (type: string) => (parts.find((p) => p.type === type)?.value ?? '').replace(/\./g, '')
   return `${pick('weekday')} ${pick('day')} ${pick('month')}`
 }
 
 /** "viernes": día de la semana completo en es-AR. */
 export function formatWeekday(value: string | Date): string {
-  return WEEKDAY.format(typeof value === 'string' ? new Date(value) : value)
+  const date = toDate(value)
+  return isValid(date) ? WEEKDAY.format(date) : NO_DATE
 }
 
 /** Días calendario completos entre `iso` y `now` (hora local); nunca negativo. */
 export function daysSince(iso: string, now: Date): number {
   const start = new Date(iso)
+  if (!isValid(start)) return 0
   const a = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime()
   const b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   return Math.max(0, Math.round((b - a) / DAY_MS))
@@ -31,7 +39,8 @@ export function formatDaysAgo(days: number): string {
 
 /** Minutos enteros transcurridos desde `startedAt`; nunca negativo. */
 export function minutesSince(startedAt: string, now: Date): number {
-  return Math.max(0, Math.floor((now.getTime() - Date.parse(startedAt)) / 60000))
+  const minutes = Math.floor((now.getTime() - Date.parse(startedAt)) / 60000)
+  return Number.isNaN(minutes) ? 0 : Math.max(0, minutes)
 }
 
 /** "1 ejercicio" / "24 ejercicios". */
@@ -74,11 +83,13 @@ export function formatClock(seconds: number): string {
 
 /** "8 sep": día y mes cortos es-AR, sin día de la semana. */
 export function formatDayMonth(value: string | Date): string {
-  return formatShortDate(value).split(' ').slice(1).join(' ')
+  const short = formatShortDate(value)
+  return short === NO_DATE ? NO_DATE : short.split(' ').slice(1).join(' ')
 }
 
 /** "8/9": día y número de mes, para los ejes de los gráficos. */
 export function formatDayMonthNumeric(value: string | Date): string {
-  const d = typeof value === 'string' ? new Date(value) : value
+  const d = toDate(value)
+  if (!isValid(d)) return NO_DATE
   return `${d.getDate()}/${d.getMonth() + 1}`
 }

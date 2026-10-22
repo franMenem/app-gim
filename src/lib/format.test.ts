@@ -72,3 +72,16 @@ test('día y mes cortos para gráficos', () => {
   expect(formatDayMonthNumeric(new Date(2026, 8, 8, 12))).toBe('8/9')
   expect(formatDayMonthNumeric(new Date(2026, 9, 6, 12))).toBe('6/10')
 })
+
+test('una fecha inválida se escribe "—" en lugar de romper', () => {
+  expect(formatShortDate('no es una fecha')).toBe('—')
+  expect(formatShortDate(new Date(NaN))).toBe('—')
+  expect(formatWeekday('')).toBe('—')
+  expect(formatDayMonth('xx')).toBe('—')
+  expect(formatDayMonthNumeric('xx')).toBe('—')
+})
+
+test('daysSince y minutesSince con fecha inválida dan 0', () => {
+  expect(daysSince('xx', new Date(2026, 9, 21))).toBe(0)
+  expect(minutesSince('xx', new Date(2026, 9, 21))).toBe(0)
+})

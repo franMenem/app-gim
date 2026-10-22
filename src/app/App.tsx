@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
+import { RouteErrorBoundary } from '../components/ErrorBoundary'
 import { Close } from './routes/Close'
 import { Day } from './routes/Day'
 import { EditItem } from './routes/EditItem'
@@ -20,17 +21,19 @@ function Placeholder({ title }: { title: string }) {
 export function App() {
   return (
     <>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/dia/:dayId" element={<Day />} />
-        <Route path="/descanso" element={<Rest />} />
-        <Route path="/cierre" element={<Close />} />
-        <Route path="/historial/:exerciseKey" element={<History />} />
-        <Route path="/rutina" element={<Routine />} />
-        <Route path="/rutinas" element={<Routines />} />
-        <Route path="/editar/:itemId" element={<EditItem />} />
-        <Route path="*" element={<Placeholder title="No encontrado" />} />
-      </Routes>
+      <RouteErrorBoundary>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/dia/:dayId" element={<Day />} />
+          <Route path="/descanso" element={<Rest />} />
+          <Route path="/cierre" element={<Close />} />
+          <Route path="/historial/:exerciseKey" element={<History />} />
+          <Route path="/rutina" element={<Routine />} />
+          <Route path="/rutinas" element={<Routines />} />
+          <Route path="/editar/:itemId" element={<EditItem />} />
+          <Route path="*" element={<Placeholder title="No encontrado" />} />
+        </Routes>
+      </RouteErrorBoundary>
       <BottomNav />
     </>
   )
