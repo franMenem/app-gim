@@ -137,8 +137,9 @@ export function Rest() {
       <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
     </main>
   )
-  if (endAt === undefined || restFor === undefined || session === undefined || tree === undefined || logs === undefined) return loading
+  if (endAt === undefined || restFor === undefined || session === undefined || tree === undefined) return loading
   if (session === null || !day) return <Navigate to="/" replace />
+  if (logs === undefined) return loading
   if (endAt === null) return <Navigate to={dayPath} replace />
 
   const total = Math.max(Number(restFor) || 0, remaining, 1)

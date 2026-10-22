@@ -25,15 +25,15 @@ export function Close() {
   const [notes, setNotes] = useState('')
   const [failed, setFailed] = useState(false)
 
-  if (tree === undefined || session === undefined || logs === undefined) {
-    return (
-      <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
-        <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
-      </main>
-    )
-  }
+  const loading = (
+    <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
+      <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+    </main>
+  )
+  if (tree === undefined || session === undefined) return loading
   const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
   if (session === null || !day) return <Navigate to="/" replace />
+  if (logs === undefined) return loading
 
   const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))
   const isDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => done.has(`${item.id}#${n}`))

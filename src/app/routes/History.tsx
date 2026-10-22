@@ -44,6 +44,11 @@ const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(
 
 export function History() {
   const { exerciseKey: key = '' } = useParams() // el router ya decodifica el segmento de la ruta
+  // con `key` cada ejercicio arranca de cero: no se ven los datos del anterior mientras carga el nuevo
+  return <HistoryOf key={key} exerciseKey={key} />
+}
+
+function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const location = useLocation()
   const navigate = useNavigate()
   const logs = useExerciseLogs(key)

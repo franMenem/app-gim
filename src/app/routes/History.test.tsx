@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -56,6 +56,7 @@ beforeEach(async () => {
   await resetDb()
   counter = 0
 })
+afterEach(() => vi.restoreAllMocks())
 
 describe('con historial', () => {
   beforeEach(async () => {
@@ -237,6 +238,35 @@ describe('en su lugar', () => {
     const button = await screen.findByRole('button', { name: /En su lugar hiciste Prensa a una pierna 1 vez/ })
     await user.click(button)
     await waitFor(() => expect(ubicacion()).toBe(`/historial/prensa%20a%20una%20pierna|${JSON.stringify({ name: 'Prensa a una pierna' })}`))
+  })
+
+  test('al pasar a otro ejercicio no se ven los datos del anterior mientras carga', async () => {
+    const routine = await repos.routines.importDraft({
+      days: [{ name: 'Lunes', items: [{ block: 'Fuerza', name: 'Back Squat', sets: 3, reps: '5', alternatives: [{ name: 'Prensa a una pierna' }] }] }],
+    }, 'Rutina')
+    const tree = (await repos.routines.getTree(routine.id))!
+    const item = tree.days[0].items[0]
+    const session = await repos.sessions.start(routine.id, tree.days[0].id)
+    await repos.sessions.setOverrides(session.id, swap(session.overrides, item.id, 'Prensa a una pierna'))
+    await repos.sessions.finish(session.id, {})
+    await addSession('Back Squat', 's1', 7, [[72, 5]])
+
+    const real = repos.history.logsForExercise.bind(repos.history)
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    vi.spyOn(repos.history, 'logsForExercise').mockImplementation(async (key) => {
+      if (key === 'prensa a una pierna') await gate
+      return real(key)
+    })
+
+    const { user } = renderHistory('back squat')
+    await screen.findByRole('heading', { name: 'Back Squat', level: 1 })
+    await user.click(await screen.findByRole('button', { name: /En su lugar hiciste Prensa a una pierna 1 vez/ }))
+
+    expect(await screen.findByText('Cargando…')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Back Squat', level: 1 })).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('heading', { name: 'Prensa a una pierna', level: 1 })).toBeInTheDocument()
   })
 
   test('varias veces se dice en plural y sin cambios no aparece el botón', async () => {

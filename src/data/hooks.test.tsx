@@ -73,6 +73,12 @@ describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
     await waitFor(() => expect(finished.result.current?.map(x => x.id)).toEqual([s.id]))
   })
 
+  test('useSessionLogs sin sesión devuelve undefined (cargando), no una lista vacía', async () => {
+    const { result } = renderHook(() => useSessionLogs(undefined), { wrapper })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(result.current).toBeUndefined()
+  })
+
   test('useRoutines lista las rutinas y se actualiza al activar otra', async () => {
     const { result } = renderHook(() => useRoutines(), { wrapper })
     await waitFor(() => expect(result.current).toEqual([]))

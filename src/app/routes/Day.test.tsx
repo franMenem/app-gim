@@ -483,3 +483,80 @@ describe('navegación', () => {
     expect(within(await card('Press Militar')).getByRole('button', { name: 'Juntar con otro ejercicio' })).toBeInTheDocument()
   })
 })
+
+describe('cuando algo falla', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  test('si falla la precarga del historial, el día igual se abre y precarga desde "reps"', async () => {
+    vi.spyOn(repos.history, 'lastSessionLogs').mockRejectedValue(new Error('sin historial'))
+    await finish(mobility)
+    renderDay()
+    expect(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' })).toBeInTheDocument()
+    expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
+  })
+
+  test('cambiar un ejercicio que no se puede guardar muestra su propio mensaje', async () => {
+    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    await finish(mobility)
+    const { user } = renderDay()
+    await user.click(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' }))
+    await user.click(await screen.findByRole('button', { name: 'Front Squat' }))
+    await user.click(screen.getByRole('button', { name: 'Cambiar por Front Squat' }))
+    expect(await screen.findByText('No se pudo cambiar el ejercicio')).toBeInTheDocument()
+    expect(screen.queryByText(/No se pudo guardar la serie/)).not.toBeInTheDocument()
+  })
+
+  test('juntar ejercicios que no se puede guardar muestra su propio mensaje', async () => {
+    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    const { user } = renderDay()
+    await user.click(within(await card('Press Militar')).getByRole('button', { name: 'Juntar con otro ejercicio' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Juntar con otro ejercicio' }))
+    await user.click(dialog.getByRole('button', { name: /Plancha/ }))
+    await user.click(dialog.getByRole('button', { name: /Juntar los 2 ejercicios/ }))
+    expect(await screen.findByText('No se pudieron juntar los ejercicios')).toBeInTheDocument()
+  })
+
+  test('separar una superserie que no se puede guardar muestra su propio mensaje', async () => {
+    await repos.sessions.setOverrides(session.id, join(session.overrides, [press.id, plank.id]))
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    const { user } = renderDay()
+    await screen.findByText('Superserie de hoy · solo esta sesión')
+    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    await user.click(screen.getByRole('button', { name: 'Separar' }))
+    expect(await screen.findByText('No se pudo separar la superserie')).toBeInTheDocument()
+  })
+
+  test('el aviso no se borra al empezar otra operación, sino cuando esa termina bien', async () => {
+    const failing = vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    await finish(mobility)
+    const { user } = renderDay()
+    await user.click(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' }))
+    await user.click(await screen.findByRole('button', { name: 'Front Squat' }))
+    await user.click(screen.getByRole('button', { name: 'Cambiar por Front Squat' }))
+    expect(await screen.findByText('No se pudo cambiar el ejercicio')).toBeInTheDocument()
+    failing.mockRestore()
+
+    const realLogSet = repos.sessions.logSet.bind(repos.sessions)
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    vi.spyOn(repos.sessions, 'logSet').mockImplementation(async (log) => { await gate; return realLogSet(log) })
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ }))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByText('No se pudo cambiar el ejercicio')).toBeInTheDocument()
+    release()
+    await waitFor(() => expect(screen.queryByText('No se pudo cambiar el ejercicio')).not.toBeInTheDocument())
+  })
+
+  test('si no se puede guardar una serie, el aviso sigue siendo el de la serie', async () => {
+    await finish(mobility)
+    vi.spyOn(repos.sessions, 'logSet').mockRejectedValue(new Error('falla'))
+    const { user } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ }))
+    expect(await screen.findByText('No se pudo guardar la serie. Probá de nuevo.')).toBeInTheDocument()
+  })
+})

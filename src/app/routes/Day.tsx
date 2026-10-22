@@ -19,6 +19,11 @@ import { formatRest, formatShortDate, minutesSince, splitDayTitle } from '../../
 
 const DOUBLE_TAP_MS = 600
 
+const SAVE_FAILED = 'No se pudo guardar la serie. Probá de nuevo.'
+const SWAP_FAILED = 'No se pudo cambiar el ejercicio'
+const JOIN_FAILED = 'No se pudieron juntar los ejercicios'
+const SEPARATE_FAILED = 'No se pudo separar la superserie'
+
 const keyOf = (itemId: string, setNumber: number) => `${itemId}#${setNumber}`
 const unitKey = (unit: Unit) => unit.itemIds.join('+')
 const valuesOfLog = (l: SetLog): SetValues => ({
@@ -37,17 +42,21 @@ function useNow(everyMs: number): Date {
 }
 
 /** Series de la última sesión anterior de cada ejercicio (con el nombre que se está haciendo hoy). */
-function useLastLogs(items: RoutineItem[], overrides: SessionOverrides | undefined, sessionId: string | undefined) {
+function useLastLogs(items: RoutineItem[] | undefined, overrides: SessionOverrides | undefined, sessionId: string | undefined) {
   const { history } = useRepos()
   const [loaded, setLoaded] = useState<Map<string, SetLog[]>>()
-  const signature = overrides ? items.map((i) => `${i.id}=${effectiveName(i, overrides)}`).join('\n') : ''
+  const signature = overrides && items ? items.map((i) => `${i.id}=${effectiveName(i, overrides)}`).join('\n') : ''
 
   useEffect(() => {
-    if (!overrides || !sessionId) return
+    if (!overrides || !sessionId || !items) return
     let cancelled = false
     Promise.all(
       items.map(async (i) => [i.id, await history.lastSessionLogs(exerciseKey(effectiveName(i, overrides)), sessionId)] as const),
-    ).then((entries) => { if (!cancelled) setLoaded(new Map(entries)) })
+    )
+      .then((entries) => new Map(entries))
+      // si el historial no se puede leer, el día se abre igual y precarga desde `reps`
+      .catch(() => new Map<string, SetLog[]>())
+      .then((result) => { if (!cancelled) setLoaded(result) })
     return () => { cancelled = true }
     // `signature` resume los ejercicios y sus nombres; el resto de las entradas no cambia durante la sesión
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,14 +93,14 @@ export function Day() {
 
   const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
   const items = day?.items ?? []
-  const lastLogs = useLastLogs(items, session?.overrides, session?.id)
+  const lastLogs = useLastLogs(day?.items, session?.overrides, session?.id)
 
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const activeCard = useRef<HTMLElement | null>(null)
   const [editing, setEditing] = useState<{ itemId: string; setNumber: number }>()
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(() => new Set())
   const [openBlocks, setOpenBlocks] = useState<Set<string>>(() => new Set())
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [problem, setProblem] = useState<string>()
   const [sheet, setSheet] = useState<{ kind: 'swap' | 'join'; itemId: string }>()
 
   const itemsById = new Map(items.map((i) => [i.id, i]))
@@ -129,16 +138,16 @@ export function Day() {
   }
 
   /** Todo lo que toca la base pasa por esta fila: una operación por vez, así un toque doble nunca duplica una serie. */
-  function run(operation: () => Promise<void>): Promise<void> {
+  function run(operation: () => Promise<void>, failure = SAVE_FAILED): Promise<void> {
     const result = queue.current.then(operation)
     queue.current = result.catch(() => undefined)
-    return result.catch(() => setSaveFailed(true))
+    // el aviso anterior se mantiene mientras corre la operación y se limpia solo si esta termina bien
+    return result.then(() => setProblem(undefined), () => setProblem(failure))
   }
 
   function tick(item: RoutineItem, setNumber: number, chosen?: SetValues): Promise<void> {
     const unit = units.find((u) => u.itemIds.includes(item.id))!
     return run(async () => {
-      setSaveFailed(false)
       const fresh = await sessions.logsForSession(session!.id)
       if (fresh.some((l) => l.itemId === item.id && l.setNumber === setNumber)) return
 
@@ -155,12 +164,11 @@ export function Day() {
   }
 
   /** Cambia los `overrides` de la sesión partiendo de lo último guardado, no de lo que se ve en pantalla. */
-  function changeOverrides(change: (o: SessionOverrides) => SessionOverrides) {
+  function changeOverrides(change: (o: SessionOverrides) => SessionOverrides, failure: string) {
     return run(async () => {
-      setSaveFailed(false)
       const fresh = await sessions.getOpen()
       if (fresh) await sessions.setOverrides(fresh.id, change(fresh.overrides))
-    })
+    }, failure)
   }
 
   function openEditor(item: RoutineItem, setNumber: number) {
@@ -228,7 +236,7 @@ export function Day() {
         onLongPressSet: (n: number) => openEditor(item, n),
         onSwap: () => setSheet({ kind: 'swap', itemId: item.id }),
         onJoin: () => setSheet({ kind: 'join', itemId: item.id }),
-        onUnswap: () => void changeOverrides((o) => unswap(o, item.id)),
+        onUnswap: () => void changeOverrides((o) => unswap(o, item.id), SWAP_FAILED),
         onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`, { state: { name: nameOf(item) } }),
       }
     })
@@ -271,9 +279,9 @@ export function Day() {
             {day.notice}
           </p>
         )}
-        {saveFailed && (
+        {problem && (
           <p role="alert" className="m-0 rounded-xl bg-warnbg px-3.5 py-3 text-[15px] font-semibold text-warn">
-            No se pudo guardar la serie. Probá de nuevo.
+            {problem}
           </p>
         )}
 
@@ -321,7 +329,7 @@ export function Day() {
                       doneSets={doneSets}
                       totalSets={planned.length}
                       onExpand={() => setExpandedUnits((prev) => new Set(prev).add(key))}
-                      onSeparate={unit.kind === 'sessionGroup' ? () => void changeOverrides((o) => unit.itemIds.reduce(separate, o)) : undefined}
+                      onSeparate={unit.kind === 'sessionGroup' ? () => void changeOverrides((o) => unit.itemIds.reduce(separate, o), SEPARATE_FAILED) : undefined}
                       anchorRef={containsNext ? (el) => { activeCard.current = el } : undefined}
                     />
                   )
@@ -364,7 +372,7 @@ export function Day() {
           onClose={() => setSheet(undefined)}
           onChoose={(name) => {
             setSheet(undefined)
-            void changeOverrides((o) => (name === sheetItem.name ? unswap(o, sheetItem.id) : swap(o, sheetItem.id, name)))
+            void changeOverrides((o) => (name === sheetItem.name ? unswap(o, sheetItem.id) : swap(o, sheetItem.id, name)), SWAP_FAILED)
           }}
         />
       )}
@@ -376,7 +384,7 @@ export function Day() {
           onClose={() => setSheet(undefined)}
           onJoin={(ids) => {
             setSheet(undefined)
-            void changeOverrides((o) => join(o, [sheetItem.id, ...ids]))
+            void changeOverrides((o) => join(o, [sheetItem.id, ...ids]), JOIN_FAILED)
           }}
         />
       )}

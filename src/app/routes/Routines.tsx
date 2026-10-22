@@ -31,6 +31,7 @@ export function Routines() {
   const list = routines ?? []
   const previous = list.filter((r) => !r.isActive)
   const active = tree?.routine.isActive ? tree : undefined
+  const [activateError, setActivateError] = useState<string>()
 
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
@@ -50,9 +51,10 @@ export function Routines() {
           <h2 id="anteriores-titulo" className={`m-0 ${sectionTitle}`}>Anteriores</h2>
           <ul className="m-0 flex list-none flex-col rounded-[14px] border border-line bg-surface p-0">
             {previous.map((routine, i) => (
-              <PreviousRow key={routine.id} routine={routine} sessions={finished} blocked={blocked} first={i === 0} />
+              <PreviousRow key={routine.id} routine={routine} sessions={finished} blocked={blocked} first={i === 0} onError={setActivateError} />
             ))}
           </ul>
+          {activateError && <p role="alert" className="m-0 text-sm font-semibold text-warn">{activateError}</p>}
         </section>
       )}
 
@@ -110,6 +112,7 @@ function ActiveCard({ tree }: { tree: RoutineTree }) {
 function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: number | undefined) => Promise<void> }) {
   const [text, setText] = useState(routine.durationWeeks === undefined ? '' : String(routine.durationWeeks))
   const [error, setError] = useState(false)
+  const [saveError, setSaveError] = useState(false)
 
   async function commit(event?: FormEvent) {
     event?.preventDefault()
@@ -117,7 +120,13 @@ function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: 
     if (trimmed !== '' && (!/^\d+$/.test(trimmed) || Number(trimmed) < 1)) return setError(true)
     setError(false)
     const weeks = trimmed === '' ? undefined : Number(trimmed)
-    if (weeks !== routine.durationWeeks) await onSave(weeks)
+    if (weeks === routine.durationWeeks) return
+    try {
+      await onSave(weeks)
+      setSaveError(false)
+    } catch {
+      setSaveError(true)
+    }
   }
 
   return (
@@ -139,14 +148,24 @@ function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: 
         </span>
       </label>
       {error && <p className="m-0 text-right text-sm text-warn">Poné un número entero de semanas, 1 o más.</p>}
+      {saveError && <p role="alert" className="m-0 text-right text-sm text-warn">No se pudo guardar la duración</p>}
     </form>
   )
 }
 
-function PreviousRow({ routine, sessions, blocked, first }: { routine: Routine; sessions: Session[] | undefined; blocked: boolean; first: boolean }) {
+function PreviousRow({ routine, sessions, blocked, first, onError }: { routine: Routine; sessions: Session[] | undefined; blocked: boolean; first: boolean; onError: (message: string | undefined) => void }) {
   const { routines } = useRepos()
   const mine = (sessions ?? []).filter((s) => s.routineId === routine.id && s.finishedAt)
   const lastUse = mine.reduce<string | undefined>((max, s) => (max === undefined || s.finishedAt! > max ? s.finishedAt : max), undefined)
+
+  async function activate() {
+    try {
+      await routines.activate(routine.id)
+      onError(undefined)
+    } catch {
+      onError('No se pudo activar la rutina')
+    }
+  }
 
   return (
     <li className={`flex items-center gap-2.5 py-3 pl-3.5 pr-2.5 ${first ? '' : 'border-t border-line'}`}>
@@ -160,7 +179,7 @@ function PreviousRow({ routine, sessions, blocked, first }: { routine: Routine; 
         type="button"
         disabled={blocked}
         aria-describedby={blocked ? BLOCKED_NOTE_ID : undefined}
-        onClick={() => routines.activate(routine.id)}
+        onClick={() => void activate()}
         className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold disabled:opacity-40"
       >
         Activar

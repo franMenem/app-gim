@@ -18,9 +18,10 @@ export function useOpenSession(): Session | null | undefined {
   return useLiveQuery(async () => (await sessions.getOpen()) ?? null, [sessions])
 }
 
+/** Series de una sesión. Sin `sessionId` (todavía no se sabe cuál es) devuelve `undefined`, igual que mientras carga. */
 export function useSessionLogs(sessionId: string | undefined): SetLog[] | undefined {
   const { sessions } = useRepos()
-  return useLiveQuery(async () => (sessionId ? sessions.logsForSession(sessionId) : []), [sessions, sessionId])
+  return useLiveQuery(async () => (sessionId ? sessions.logsForSession(sessionId) : undefined), [sessions, sessionId])
 }
 
 export function useFinishedSessions(routineId?: string): Session[] | undefined {

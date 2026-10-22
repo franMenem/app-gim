@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routines } from './Routines'
@@ -37,6 +37,7 @@ beforeEach(async () => {
   await resetDb()
   share.mockReset()
 })
+afterEach(() => vi.restoreAllMocks())
 
 describe('importar una rutina', () => {
   test('importar un CSV válido muestra la vista previa y al guardar queda como rutina activa', async () => {
@@ -165,6 +166,25 @@ describe('rutina activa y anteriores', () => {
     await user.click(within(anterior).getByRole('button', { name: 'Activar' }))
     await waitFor(async () => expect((await repos.routines.getActiveTree())?.routine.id).toBe(first.id))
     expect(await screen.findByText('Rutina 5 días', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  test('si no se puede activar una rutina, lo avisa', async () => {
+    await repos.routines.importDraft(sampleDraft(), 'Rutina vieja')
+    await seedRoutine()
+    vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('falla'))
+    const { user } = renderRoutines()
+    await screen.findByText(/Importada el/)
+    await user.click(within(screen.getByText('Rutina vieja').closest('li')!).getByRole('button', { name: 'Activar' }))
+    expect(await screen.findByText('No se pudo activar la rutina')).toBeInTheDocument()
+  })
+
+  test('si no se puede guardar la duración, lo avisa', async () => {
+    await seedRoutine()
+    vi.spyOn(repos.routines, 'setDuration').mockRejectedValue(new Error('falla'))
+    const { user } = renderRoutines()
+    await user.type(await screen.findByLabelText('Duración en semanas'), '8')
+    await user.tab()
+    expect(await screen.findByText('No se pudo guardar la duración')).toBeInTheDocument()
   })
 
   test('las anteriores cuentan sus sesiones terminadas y dicen hasta cuándo se usaron', async () => {
