@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { BackupPanel } from '../../components/BackupPanel'
 import { ImportPanel } from '../../components/ImportPanel'
+import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useFinishedSessions, useOpenSession, useRoutines } from '../../data/hooks'
 import { CSV_COLUMNS } from '../../domain/csv/columns'
@@ -11,7 +12,6 @@ import { formatShortDate, plural } from '../../lib/format'
 import { shareOrDownload } from '../../lib/share'
 
 const BLOCKED_NOTE_ID = 'bloqueo-sesion'
-const BLOCKED_TEXT = 'Terminá la sesión abierta para hacer esto'
 
 const sectionTitle = 'font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 const outlineButton =
@@ -36,12 +36,7 @@ export function Routines() {
     <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
       <h1 className="m-0 font-display text-3xl font-bold leading-[1.05]">Mis rutinas</h1>
 
-      {open && (
-        <p id={BLOCKED_NOTE_ID} className="m-0 flex flex-col gap-1 rounded-xl bg-powerbg px-3.5 py-3 text-sm text-power">
-          <span className="font-semibold">{BLOCKED_TEXT}</span>
-          <Link to={`/dia/${open.dayId}`} className="font-semibold text-accent underline">Volver a la sesión</Link>
-        </p>
-      )}
+      {open && <OpenSessionNote dayId={open.dayId} id={BLOCKED_NOTE_ID} />}
 
       {routines === undefined && <p className="m-0 text-sm text-muted">Cargando…</p>}
       {routines !== undefined && list.length === 0 && (

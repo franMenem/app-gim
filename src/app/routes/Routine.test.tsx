@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { Routine } from './Routine'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
 import type { RoutineTree } from '../../domain/types'
@@ -8,7 +8,11 @@ let tree: RoutineTree
 const scrolled: string[] = []
 
 function renderRoutine() {
-  return renderScreen('/rutina', { '/rutina': <Routine />, '/rutinas': <div>Pantalla de rutinas</div> })
+  return renderScreen('/rutina', {
+    '/rutina': <Routine />,
+    '/rutinas': <div>Pantalla de rutinas</div>,
+    '/editar/:itemId': <div>Pantalla del editor</div>,
+  })
 }
 
 beforeEach(async () => {
@@ -82,5 +86,95 @@ describe('rutina completa', () => {
     renderRoutine()
     expect(screen.getByText('Cargando…')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Todavía no tenés una rutina' })).not.toBeInTheDocument()
+  })
+})
+
+const orderOf = async (dayIndex: number) => (await repos.routines.getTree(tree.routine.id))!.days[dayIndex].items.map((i) => i.name)
+
+describe('modo edición', () => {
+  test('Editar agrega a cada fila subir, bajar y editar, y a cada día "Agregar ejercicio"; Listo vuelve a la lectura', async () => {
+    const { user } = renderRoutine()
+    const monday = await screen.findByRole('region', { name: 'Lunes · Gym A' })
+    expect(within(monday).queryByRole('button', { name: 'Subir Box Jump' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar ejercicio' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(within(monday).getByRole('button', { name: 'Subir Box Jump' })).toBeInTheDocument()
+    expect(within(monday).getByRole('button', { name: 'Bajar Back Squat' })).toBeInTheDocument()
+    expect(within(monday).getByRole('link', { name: 'Editar Box Jump' })).toHaveAttribute('href', `/editar/${tree.days[0].items[1].id}`)
+    expect(screen.getAllByRole('button', { name: 'Agregar ejercicio' })).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(within(monday).queryByRole('button', { name: 'Subir Box Jump' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+  })
+
+  test('subir y bajar reordena dentro del día', async () => {
+    const { user } = renderRoutine()
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    const monday = screen.getByRole('region', { name: 'Lunes · Gym A' })
+
+    await user.click(within(monday).getByRole('button', { name: 'Subir Box Jump' }))
+    await waitFor(async () => expect(await orderOf(0)).toEqual(['Box Jump', 'Back Squat', 'Press Militar']))
+    expect(within(monday).getAllByRole('listitem').map((li) => li.textContent)[0]).toContain('Box Jump')
+
+    await user.click(within(monday).getByRole('button', { name: 'Bajar Box Jump' }))
+    await waitFor(async () => expect(await orderOf(0)).toEqual(['Back Squat', 'Box Jump', 'Press Militar']))
+    expect(await orderOf(1)).toEqual(['Press Banca', 'Plancha']) // el otro día no cambia
+  })
+
+  test('en el borde de un bloque subir o bajar está deshabilitado', async () => {
+    const { user } = renderRoutine()
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    const monday = screen.getByRole('region', { name: 'Lunes · Gym A' })
+    expect(within(monday).getByRole('button', { name: 'Subir Back Squat' })).toBeDisabled()
+    expect(within(monday).getByRole('button', { name: 'Bajar Box Jump' })).toBeDisabled() // el siguiente es de otro bloque
+    expect(within(monday).getByRole('button', { name: 'Subir Press Militar' })).toBeDisabled()
+    expect(within(monday).getByRole('button', { name: 'Bajar Press Militar' })).toBeDisabled()
+  })
+
+  test('un ejercicio suelto que baja junto a un par salta el par entero', async () => {
+    const [monday] = tree.days
+    const loose = await repos.routines.addItem(monday.id, { block: 'Fuerza', name: 'Remo', sets: 3, reps: '8', alternatives: [] }, 0)
+    const { user } = renderRoutine()
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(within(screen.getByRole('region', { name: 'Lunes · Gym A' })).getByRole('button', { name: 'Bajar Remo' }))
+    await waitFor(async () => expect(await orderOf(0)).toEqual(['Back Squat', 'Box Jump', 'Remo', 'Press Militar']))
+    expect((await repos.routines.getItem(loose.id))?.groupKey).toBeUndefined()
+  })
+
+  test('"Agregar ejercicio" crea uno al final del día, en el último bloque, y abre el editor', async () => {
+    const { user, ubicacion } = renderRoutine()
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
+
+    await waitFor(() => expect(ubicacion()).toMatch(/^\/editar\//))
+    const items = (await repos.routines.getTree(tree.routine.id))!.days[1].items
+    expect(items.map((i) => i.name)).toEqual(['Press Banca', 'Plancha', 'Nuevo ejercicio'])
+    expect(items[2]).toMatchObject({ block: 'Pecho', sets: 3, reps: '10', position: 2, alternatives: [] })
+    expect(ubicacion()).toBe(`/editar/${items[2].id}`)
+  })
+
+  test('con una sesión abierta no se puede entrar al modo edición y lo dice', async () => {
+    await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    const { user } = renderRoutine()
+    expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a la sesión' })).toHaveAttribute('href', `/dia/${tree.days[0].id}`)
+
+    const edit = screen.getByRole('button', { name: 'Editar' })
+    expect(edit).toBeDisabled()
+    await user.click(edit)
+    expect(screen.queryByRole('button', { name: 'Subir Box Jump' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar ejercicio' })).not.toBeInTheDocument()
+  })
+
+  test('si se abre una sesión con el modo edición activo, los controles desaparecen', async () => {
+    const { user } = renderRoutine()
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    expect(screen.getByRole('button', { name: 'Subir Box Jump' })).toBeInTheDocument()
+
+    await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Subir Box Jump' })).not.toBeInTheDocument()
   })
 })

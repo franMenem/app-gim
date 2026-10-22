@@ -1,0 +1,338 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { EditItem } from './EditItem'
+import { Routine } from './Routine'
+import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
+import type { RoutineItem, RoutineTree } from '../../domain/types'
+
+let tree: RoutineTree
+let squat: RoutineItem, jump: RoutineItem, press: RoutineItem
+
+const stored = async (id: string) => (await repos.routines.getItem(id))!
+
+function renderEditor(itemId: string) {
+  return renderScreen(`/editar/${itemId}`, {
+    '/editar/:itemId': <EditItem />,
+    '/rutina': <div>Pantalla de la rutina</div>,
+    '/dia/:dayId': <div>Pantalla del día</div>,
+  })
+}
+
+beforeEach(async () => {
+  await resetDb()
+  ;({ tree } = await seedRoutine())
+  ;[squat, jump, press] = tree.days[0].items
+})
+
+describe('editar un ejercicio', () => {
+  test('muestra los datos actuales del ejercicio', async () => {
+    renderEditor(squat.id)
+    expect(await screen.findByRole('heading', { name: 'Editar ejercicio' })).toBeInTheDocument()
+    expect(screen.getByText('Lunes · Fuerza')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Back Squat')
+    expect(within(screen.getByRole('group', { name: 'Series' })).getByText('4')).toBeInTheDocument()
+    expect(screen.getByLabelText('Repeticiones')).toHaveValue('5')
+    expect(screen.getByLabelText('Tempo')).toHaveValue('30X0')
+    expect(screen.getByLabelText('Carga objetivo')).toHaveValue('75 kg')
+    expect(screen.getByLabelText('Nota técnica')).toHaveValue('Profundidad completa')
+    expect(screen.getByRole('button', { name: '20 s' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '45 s' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Es el primero del par: este descanso es el paso al Box Jump.')).toBeInTheDocument()
+    expect(screen.getByText('Front Squat')).toBeInTheDocument()
+    expect(screen.getByText('si la espalda molesta')).toBeInTheDocument()
+  })
+
+  test('editar series y descanso y guardar actualiza el ejercicio', async () => {
+    const { user, ubicacion } = renderEditor(press.id)
+    await screen.findByLabelText('Nombre')
+
+    await user.click(screen.getByRole('button', { name: 'Una serie más' }))
+    await user.click(screen.getByRole('button', { name: 'Una serie más' }))
+    expect(within(screen.getByRole('group', { name: 'Series' })).getByText('5')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Una serie menos' }))
+    await user.click(screen.getByRole('button', { name: '90 s' }))
+    expect(screen.getByRole('button', { name: '90 s' })).toHaveAttribute('aria-pressed', 'true')
+    await user.clear(screen.getByLabelText('Repeticiones'))
+    await user.type(screen.getByLabelText('Repeticiones'), '6-8')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    const saved = await stored(press.id)
+    expect(saved).toMatchObject({ name: 'Press Militar', sets: 4, reps: '6-8', restSeconds: 90, position: press.position, dayId: press.dayId })
+    expect(saved.createdAt).toBe(press.createdAt)
+    expect(saved.updatedAt >= press.updatedAt).toBe(true)
+  })
+
+  test('las series no bajan de 1', async () => {
+    await repos.routines.updateItem({ ...press, sets: 2 })
+    const { user } = renderEditor(press.id)
+    await screen.findByLabelText('Nombre')
+    await user.click(screen.getByRole('button', { name: 'Una serie menos' }))
+    expect(screen.getByRole('button', { name: 'Una serie menos' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(press.id)).sets).toBe(1))
+  })
+
+  test('nombre vacío no deja guardar y muestra "Poné un nombre"', async () => {
+    const { user, ubicacion } = renderEditor(press.id)
+    await user.clear(await screen.findByLabelText('Nombre'))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(screen.getByText('Poné un nombre')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true')
+    expect(ubicacion()).toBe(`/editar/${press.id}`)
+    expect((await stored(press.id)).name).toBe('Press Militar')
+
+    await user.type(screen.getByLabelText('Nombre'), 'Press militar de pie')
+    expect(screen.queryByText('Poné un nombre')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await stored(press.id)).name).toBe('Press militar de pie')
+  })
+
+  test('repeticiones vacías no dejan guardar: el CSV las exige', async () => {
+    const { user } = renderEditor(press.id)
+    await user.clear(await screen.findByLabelText('Repeticiones'))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(screen.getByText('Poné las repeticiones')).toBeInTheDocument()
+    expect((await stored(press.id)).reps).toBe('8-10')
+  })
+
+  test('los campos opcionales vacíos se guardan como ausentes', async () => {
+    const { user } = renderEditor(squat.id)
+    await user.clear(await screen.findByLabelText('Tempo'))
+    await user.clear(screen.getByLabelText('Carga objetivo'))
+    await user.clear(screen.getByLabelText('Nota técnica'))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(squat.id)).tempo).toBeUndefined())
+    const saved = await stored(squat.id)
+    expect('tempo' in saved || 'targetLoad' in saved || 'notes' in saved).toBe(false)
+  })
+})
+
+describe('descanso', () => {
+  test('"Otro" permite escribir los segundos y volver a tocar el elegido quita el cronómetro', async () => {
+    const { user } = renderEditor(press.id)
+    await screen.findByLabelText('Nombre')
+    expect(screen.getByText('Sin cronómetro')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Otro' }))
+    await user.type(screen.getByLabelText('Descanso en segundos'), '75')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(press.id)).restSeconds).toBe(75))
+  })
+
+  test('un descanso que no es de los rápidos abre "Otro" con su valor', async () => {
+    await repos.routines.updateItem({ ...press, restSeconds: 75 })
+    renderEditor(press.id)
+    expect(await screen.findByLabelText('Descanso en segundos')).toHaveValue('75')
+    expect(screen.getByRole('button', { name: 'Otro' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('tocar de nuevo el descanso elegido lo quita', async () => {
+    const { user } = renderEditor(squat.id)
+    await user.click(await screen.findByRole('button', { name: '20 s' }))
+    expect(screen.getByRole('button', { name: '20 s' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(squat.id)).restSeconds).toBeUndefined())
+  })
+
+  test('segundos que no son un número entero no dejan guardar', async () => {
+    const { user } = renderEditor(press.id)
+    await user.click(await screen.findByRole('button', { name: 'Otro' }))
+    await user.type(screen.getByLabelText('Descanso en segundos'), '1,5')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(screen.getByText('Poné los segundos como un número entero')).toBeInTheDocument()
+    expect((await stored(press.id)).restSeconds).toBeUndefined()
+  })
+
+  test('en el último ejercicio del par dice que es el descanso de la vuelta', async () => {
+    renderEditor(jump.id)
+    expect(await screen.findByText('Es el último del par: este descanso es el de la vuelta.')).toBeInTheDocument()
+  })
+})
+
+describe('alternativas', () => {
+  test('agregar una alternativa con nota la guarda como { name, note } y sin nota solo con el nombre', async () => {
+    const { user } = renderEditor(press.id)
+    await screen.findByLabelText('Nombre')
+
+    await user.click(screen.getByRole('button', { name: 'Agregar alternativa' }))
+    await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Press con mancuernas')
+    await user.type(screen.getByLabelText('Nota de la alternativa (opcional)'), 'si el hombro molesta')
+    await user.click(screen.getByRole('button', { name: 'Agregar' }))
+    expect(screen.getByText('Press con mancuernas')).toBeInTheDocument()
+    expect(screen.getByText('si el hombro molesta')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Agregar alternativa' }))
+    await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Landmine press')
+    await user.click(screen.getByRole('button', { name: 'Agregar' }))
+
+    // todavía no se guardó nada
+    expect((await stored(press.id)).alternatives).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () =>
+      expect((await stored(press.id)).alternatives).toEqual([{ name: 'Press con mancuernas', note: 'si el hombro molesta' }, { name: 'Landmine press' }]),
+    )
+  })
+
+  test('quitar una alternativa la saca de la lista al guardar', async () => {
+    const { user } = renderEditor(squat.id)
+    await user.click(await screen.findByRole('button', { name: 'Quitar Front Squat' }))
+    expect(screen.queryByText('Front Squat')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(squat.id)).alternatives).toEqual([{ name: 'Goblet Squat' }]))
+  })
+
+  test('el nombre de la alternativa es obligatorio y no admite "|" ni "::" porque rompen el CSV', async () => {
+    const { user } = renderEditor(press.id)
+    await user.click(await screen.findByRole('button', { name: 'Agregar alternativa' }))
+    await user.click(screen.getByRole('button', { name: 'Agregar' }))
+    expect(screen.getByText('Poné el nombre de la alternativa')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Press | mancuernas')
+    await user.click(screen.getByRole('button', { name: 'Agregar' }))
+    expect(screen.getByText('El nombre no puede llevar "|" ni "::"')).toBeInTheDocument()
+    expect(screen.queryByText('Press | mancuernas')).not.toBeInTheDocument()
+  })
+
+  test('cancelar descarta lo escrito en la alternativa', async () => {
+    const { user } = renderEditor(press.id)
+    await user.click(await screen.findByRole('button', { name: 'Agregar alternativa' }))
+    await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Algo')
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByLabelText('Nombre de la alternativa')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agregar alternativa' })).toBeInTheDocument()
+  })
+})
+
+describe('superserie', () => {
+  test('ofrece suelto, los grupos del día y un grupo nuevo', async () => {
+    renderEditor(press.id)
+    const select = await screen.findByLabelText('Superserie')
+    expect(select).toHaveValue('loose')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Suelto',
+      'Superserie A (con Back Squat y Box Jump)',
+      'Nuevo grupo',
+    ])
+  })
+
+  test('pasar a un grupo existente toma el grupo y su bloque y deja la fila pegada al grupo', async () => {
+    const { user } = renderEditor(press.id)
+    await user.selectOptions(await screen.findByLabelText('Superserie'), 'group:A')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(press.id)).groupKey).toBe('A'))
+    expect(await stored(press.id)).toMatchObject({ block: 'Fuerza', position: 2 })
+  })
+
+  test('pasar a suelto desde el medio de un grupo no parte el grupo', async () => {
+    const third = await repos.routines.addItem(tree.days[0].id, { block: 'Fuerza', name: 'Remo', sets: 3, reps: '8', groupKey: 'A', alternatives: [] }, 1)
+    // orden: Back Squat (A), Remo (A), Box Jump (A), Press Militar
+    const { user } = renderEditor(third.id)
+    await user.selectOptions(await screen.findByLabelText('Superserie'), 'loose')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect('groupKey' in (await stored(third.id))).toBe(false))
+    const order = (await repos.routines.getTree(tree.routine.id))!.days[0].items.map((i) => `${i.name}:${i.groupKey ?? '-'}`)
+    expect(order).toEqual(['Back Squat:A', 'Box Jump:A', 'Remo:-', 'Press Militar:-'])
+  })
+
+  test('un grupo nuevo usa la primera letra libre', async () => {
+    const { user } = renderEditor(press.id)
+    await user.selectOptions(await screen.findByLabelText('Superserie'), 'new')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(press.id)).groupKey).toBe('B'))
+  })
+})
+
+describe('quitar el ejercicio', () => {
+  test('pide confirmar dentro de la pantalla y recién entonces lo quita de la rutina', async () => {
+    const { user, ubicacion } = renderEditor(press.id)
+    await user.click(await screen.findByRole('button', { name: 'Quitar este ejercicio de la rutina' }))
+
+    expect(screen.getByText('¿Quitar "Press Militar" de la rutina?')).toBeInTheDocument()
+    expect(await repos.routines.getItem(press.id)).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'No, dejarlo' }))
+    expect(screen.queryByText('¿Quitar "Press Militar" de la rutina?')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Quitar este ejercicio de la rutina' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect(await repos.routines.getItem(press.id)).toBeUndefined()
+    expect((await repos.routines.getTree(tree.routine.id))!.days[0].items.map((i) => i.name)).toEqual(['Back Squat', 'Box Jump'])
+  })
+
+  test('el botón de cerrar vuelve a la rutina sin guardar nada', async () => {
+    const { user, ubicacion } = renderEditor(press.id)
+    await user.type(await screen.findByLabelText('Nombre'), ' con barra')
+    await user.click(screen.getByRole('link', { name: 'Volver sin guardar' }))
+    expect(ubicacion()).toBe('/rutina')
+    expect((await stored(press.id)).name).toBe('Press Militar')
+  })
+})
+
+describe('sesión abierta y casos raros', () => {
+  test('con una sesión abierta no se puede editar y lo dice', async () => {
+    await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    renderEditor(press.id)
+    expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a la sesión' })).toHaveAttribute('href', `/dia/${tree.days[0].id}`)
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument()
+  })
+
+  test('si se abre una sesión mientras se edita, guardar no modifica nada', async () => {
+    const { user } = renderEditor(press.id)
+    await user.type(await screen.findByLabelText('Nombre'), ' con barra')
+    await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
+    expect((await stored(press.id)).name).toBe('Press Militar')
+  })
+
+  test('un ejercicio que no existe lo dice y ofrece volver a la rutina', async () => {
+    renderEditor('no-existe')
+    expect(await screen.findByText('No encontramos ese ejercicio')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a la rutina' })).toHaveAttribute('href', '/rutina')
+  })
+
+  test('mientras carga no muestra el formulario ni el error', () => {
+    renderEditor(press.id)
+    expect(screen.getByText('Cargando…')).toBeInTheDocument()
+    expect(screen.queryByText('No encontramos ese ejercicio')).not.toBeInTheDocument()
+  })
+
+  test('si el ejercicio desaparece mientras se edita (otra pestaña) lo dice', async () => {
+    renderEditor(press.id)
+    await screen.findByLabelText('Nombre')
+    await repos.routines.removeItem(press.id)
+    expect(await screen.findByText('No encontramos ese ejercicio')).toBeInTheDocument()
+  })
+
+  test('si no se puede guardar avisa y no navega', async () => {
+    const failing = vi.spyOn(repos.routines, 'updateItem').mockRejectedValueOnce(new Error('disco lleno'))
+    const { user, ubicacion } = renderEditor(press.id)
+    await screen.findByLabelText('Nombre')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
+    expect(ubicacion()).toBe(`/editar/${press.id}`)
+    failing.mockRestore()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+  })
+})
+
+describe('ejercicio recién agregado', () => {
+  test('cerrar sin guardar un ejercicio recién agregado lo descarta', async () => {
+    const { user, ubicacion } = renderScreen('/rutina', { '/rutina': <Routine />, '/editar/:itemId': <EditItem /> })
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(screen.getAllByRole('button', { name: 'Agregar ejercicio' })[0])
+
+    await waitFor(() => expect(ubicacion()).toMatch(/^\/editar\//))
+    expect(await screen.findByLabelText('Nombre')).toHaveValue('Nuevo ejercicio')
+    expect((await repos.routines.getTree(tree.routine.id))!.days[0].items).toHaveLength(4)
+
+    await user.click(screen.getByRole('link', { name: 'Volver sin guardar' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(async () => expect((await repos.routines.getTree(tree.routine.id))!.days[0].items).toHaveLength(3))
+  })
+})
