@@ -29,31 +29,40 @@ export class OpenSessionError extends Error {
 
 /**
  * Reemplaza todos los datos (y `meta`, menos las claves de la nube) por los del respaldo, en una sola transacción:
- * si algo falla, no queda nada a medias. Restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y
- * lo que desaparece se anota como borrado, así llega a los demás dispositivos. Lo pendiente de subir y las copias de
- * seguridad no se vacían. Después de importar, el último respaldo pasa a ser el momento de la importación.
- * Espera un respaldo ya validado con `validateBackup`.
+ * si algo falla, no queda nada a medias. Las copias de seguridad no se vacían. Después de importar, el último respaldo
+ * pasa a ser el momento de la importación. Espera un respaldo ya validado con `validateBackup`.
+ *
+ * Con la nube conectada, restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y lo que desaparece
+ * se anota como borrado, así llega a los demás dispositivos.
+ *
+ * Sin conectar solo cambia este dispositivo: cada fila conserva la fecha del archivo y nada se anota como borrado. Al
+ * conectar se mezcla con la nube (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
  */
 export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void> {
   const cloudKeys: readonly string[] = CLOUD_META_KEYS
   await db.transaction('rw', db.tables, async () => {
     // se comprueba acá adentro: la sincronización pudo traer una mientras se confirmaba
     if (await db.sessions.filter(s => !s.finishedAt).first()) throw new OpenSessionError()
+    const connected = (await db.meta.get('cloudConnectedAt')) !== undefined
     const metaKeys = (await db.meta.toCollection().primaryKeys()) as string[]
     await db.meta.bulkDelete(metaKeys.filter(key => !cloudKeys.includes(key)))
-    // las fechas del archivo también son fechas vistas: la nueva tiene que quedar por encima
+    // las fechas del archivo también son fechas vistas: los cambios siguientes tienen que quedar por encima
     for (const table of SYNCED_TABLES) for (const row of b[table]) await sawStamp(db, row.updatedAt)
-    const stamp = await nextStamp(db)
+    const stamp = connected ? await nextStamp(db) : undefined
+    const restored = new Set<string>()
     for (const table of SYNCED_TABLES) {
       const store = db.table<{ id: string; updatedAt: string }, string>(table)
-      const rows = b[table].map(row => ({ ...row, updatedAt: stamp }))
+      const rows: Array<{ id: string; updatedAt: string }> = stamp === undefined ? b[table] : b[table].map(row => ({ ...row, updatedAt: stamp }))
       const kept = new Set(rows.map(row => row.id))
       const gone = (await store.toCollection().primaryKeys()).filter(id => !kept.has(id))
       await store.clear()
       await store.bulkAdd(rows)
-      await trackDelete(db, table, gone.map(id => ({ id, updatedAt: stamp })))
+      if (stamp !== undefined) await trackDelete(db, table, gone.map(id => ({ id, updatedAt: stamp })))
       await trackPut(db, table, rows)
+      for (const id of kept) restored.add(`${table}:${id}`)
     }
+    // sin conectar, lo anotado de una fila que ya no está viajaría como borrado: se descarta
+    if (!connected) await db.outbox.bulkDelete((await db.outbox.toCollection().primaryKeys()).filter(key => !restored.has(key)))
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })
   })
 }

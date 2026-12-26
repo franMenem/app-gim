@@ -3,6 +3,7 @@ import { db, GymDb } from './db'
 import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1 } from '../domain/backup'
+import { SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
 const { routines, sessions, meta } = createRepos()
@@ -170,8 +171,9 @@ describe('restaurar como cambio nuevo', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('lo que desaparece queda anotado como borrado y lo que entra como put, con una fecha posterior a todo', async () => {
+  test('conectado: lo que desaparece queda anotado como borrado y lo que entra como put, con una fecha posterior a todo', async () => {
     const { routine } = await seed()
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await finishOpen()
     const snapshot = await exportBackup()
     freezeAt('2026-10-23T10:00:00.000Z')
@@ -191,13 +193,38 @@ describe('restaurar como cambio nuevo', () => {
     expect((await db.routines.get(routine.id))!.updatedAt).toBe(outbox[0].updatedAt)
   })
 
-  test('las fechas del archivo cuentan como vistas: la restauración queda por encima', async () => {
+  test('conectado: las fechas del archivo cuentan como vistas y la restauración queda por encima', async () => {
     await seed()
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await finishOpen()
     const snapshot = await exportBackup()
     snapshot.routines[0].updatedAt = '2030-01-01T00:00:00.000Z'
     await importBackup(snapshot)
     expect((await db.routines.get(snapshot.routines[0].id))!.updatedAt > '2030-01-01T00:00:00.000Z').toBe(true)
+  })
+
+  test('sin conectar: cada fila conserva su fecha y se anota como put con ella; nada se anota como borrado', async () => {
+    const { routine } = await seed()
+    await finishOpen()
+    const snapshot = await exportBackup()
+    freezeAt('2026-10-23T10:00:00.000Z')
+    const extra = await routines.importDraft(sampleDraft(), 'Rutina nueva')
+    const gone = (await db.setLogs.toCollection().first())!
+    await sessions.removeSet(gone.id) // queda un borrado anotado de una fila que el respaldo trae
+    const seen = (await db.meta.get('lastStamp'))!.value
+    // un borrado pendiente de una fila que no está en el respaldo: tampoco tiene que viajar
+    await db.outbox.put({ key: 'sessions:ya-borrada', table: 'sessions', id: 'ya-borrada', op: 'delete', updatedAt: seen, queuedAt: seen, token: 't' })
+
+    await importBackup(snapshot)
+
+    const rows = SYNCED_TABLES.flatMap(table => snapshot[table].map(row => ({ table, row })))
+    for (const { table, row } of rows) expect((await db.table(table).get(row.id)).updatedAt, table).toBe(row.updatedAt)
+    const outbox = await db.outbox.toArray()
+    expect(outbox.map(o => [o.key, o.op, o.updatedAt]).sort()).toEqual(rows.map(({ table, row }) => [`${table}:${row.id}`, 'put', row.updatedAt]).sort())
+    expect(outbox.map(o => o.id)).not.toContain(extra.id)
+    expect((await db.routines.get(routine.id))?.isActive).toBe(true)
+    // lo que se escriba después sigue quedando por encima de todo lo visto
+    expect((await db.meta.get('lastStamp'))!.value >= seen).toBe(true)
   })
 
   test('no vacía lo pendiente ni las copias, y conserva las claves de la nube', async () => {
@@ -211,7 +238,7 @@ describe('restaurar como cambio nuevo', () => {
     await meta.set('lastSyncAt', '2026-10-22T12:00:00.000Z')
     await meta.set('syncProblem', 'offline')
 
-    await importBackup(snapshot)
+    await importBackup(snapshot) // conectado: lo pendiente de filas que ya no están sigue para subir
 
     expect(await db.outbox.get('sessions:ya-borrada')).toBeDefined()
     expect(await db.snapshots.count()).toBe(1)
