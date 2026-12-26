@@ -148,6 +148,14 @@ describe('catálogo', () => {
     expect(main.filter((name) => !findFigure(name))).toEqual(Object.keys(EXCEPTIONS))
   })
 
+  test('toda figura dibujada a mano dice desde dónde se mira', () => {
+    const sketches = FIGURES.filter((f) => f.view === 'sketch')
+    expect(sketches.length).toBeGreaterThan(0)
+    for (const figure of sketches) expect([figure.name, figure.viewLabel]).toEqual([figure.name, expect.stringMatching(/^(Visto desde arriba|Primer plano del pie)$/)])
+    expect(findFigure('90/90 transitions')).toMatchObject({ viewLabel: 'Visto desde arriba' })
+    expect(findFigure('CARs de tobillo')).toMatchObject({ viewLabel: 'Primer plano del pie' })
+  })
+
   test('los primeros planos tienen las mismas piezas en todas las poses', () => {
     for (const figure of FIGURES) {
       if (figure.view !== 'sketch') continue

@@ -2,6 +2,7 @@
 import type { BodyFigure, Figure, Gear, Pose, Pt, Shape, SketchFigure } from '../types'
 import { BASE } from './base'
 import { anchoredBand, feet, legThrough, lower, pulley, reps, variant } from './comun'
+import { FROM_ABOVE } from './primerplano'
 
 const base = (name: string) => BASE.find((f) => f.name.startsWith(name))!
 const line = (...points: Pt[]): Gear => ({ kind: 'path', points, width: 3 })
@@ -189,8 +190,9 @@ function pallof(name: string, oneFoot: boolean, cable: number, cues: string[], a
     name,
     aliases,
     view: 'sketch',
+    viewLabel: FROM_ABOVE,
     poses: [fromAbove(0, oneFoot, cable), fromAbove(1, oneFoot, cable)],
-    phases: reps(2, 3, 2, ['Estirá los brazos', 'Visto de arriba: no gires', 'Volvé al pecho']),
+    phases: reps(2, 3, 2, ['Estirá los brazos', 'No gires', 'Volvé al pecho']),
     still: 1,
     cues,
   }

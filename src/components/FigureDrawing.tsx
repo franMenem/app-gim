@@ -23,14 +23,19 @@ function draw(shape: Shape, key: number) {
 
 export function FigureDrawing({ figure, frame }: { figure: Figure; frame: Frame }) {
   const box = useMemo(() => frameBox(figure), [figure])
+  const viewLabel = figure.view === 'sketch' ? figure.viewLabel : undefined
   return (
-    <svg
-      role="img"
-      aria-label={`Dibujo de ${figure.name}`}
-      viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
-      className="h-[25dvh] w-full flex-none rounded-[14px] bg-surface"
-    >
-      {scene(figure, frame).map(draw)}
-    </svg>
+    // la etiqueta va dentro del alto del dibujo: no empuja los cuidados
+    <div className="flex h-[25dvh] w-full flex-none flex-col rounded-[14px] bg-surface">
+      {viewLabel && <p className="m-0 flex-none px-3 pt-1 text-xs text-muted">{viewLabel}</p>}
+      <svg
+        role="img"
+        aria-label={`Dibujo de ${figure.name}`}
+        viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+        className="min-h-0 w-full flex-1"
+      >
+        {scene(figure, frame).map(draw)}
+      </svg>
+    </div>
   )
 }

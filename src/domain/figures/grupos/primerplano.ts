@@ -5,6 +5,9 @@
 import type { Phase, Pt, Shape, SketchFigure, Tone } from '../types'
 import { reps } from './comun'
 
+export const FROM_ABOVE = 'Visto desde arriba'
+const FOOT_CLOSEUP = 'Primer plano del pie'
+
 export const stroke = (tone: Tone, width: number, ...points: Pt[]): Shape => ({ type: 'line', points, tone, width })
 export const ring = (tone: Tone, width: number, center: Pt, r: number, fill?: 'surface' | 'tone', dash?: string): Shape =>
   ({ type: 'circle', center, r, tone, width, fill, dash })
@@ -37,8 +40,8 @@ export function foot({ arch = 9, heel = 0, lift = 0 }: Sole = {}): Shape {
 /** Los cinco dedos juntos, desde la planta delantera hasta `tip`. */
 export const toes = (tip: Pt, mid: Pt, lift = 0): Shape => stroke('body', 8, [166, 159 - lift], mid, tip)
 
-function closeup(name: string, poses: Shape[][], phases: Phase[], cues: string[], aliases: string[] = []): SketchFigure {
-  return { name, aliases, view: 'sketch', poses, phases, still: 1, cues }
+function closeup(name: string, poses: Shape[][], phases: Phase[], cues: string[], aliases: string[] = [], viewLabel = FOOT_CLOSEUP): SketchFigure {
+  return { name, aliases, view: 'sketch', viewLabel, poses, phases, still: 1, cues }
 }
 
 /* ── pie intrínseco ── */
@@ -157,6 +160,7 @@ const ankleCars: SketchFigure = {
   name: 'CARs de tobillo',
   aliases: ['Círculos de tobillo sentado con la pierna estirada'],
   view: 'sketch',
+  viewLabel: FOOT_CLOSEUP,
   poses: ([[166, 76], [202, 112], [166, 148], [134, 112]] as Pt[]).map(ankleAt),
   phases: [1, 2, 3, 0].map((to, i) => ({ to, seconds: 1.5, text: circleSteps[i], linear: true })),
   still: 0,
@@ -181,9 +185,10 @@ function frogPose(back: number): Shape[] {
 const frog = closeup(
   'Frog stretch con balanceo',
   [frogPose(0), frogPose(34)],
-  reps(2, 1, 2, ['Visto de arriba: cadera atrás', 'Sentí los aductores', 'Volvé adelante']),
+  reps(2, 1, 2, ['Cadera atrás', 'Sentí los aductores', 'Volvé adelante']),
   ['Rodillas anchas, sobre algo blando.', 'Mecete despacio, sin forzar.', 'Espalda neutra.'],
   ['Frog stretch'],
+  FROM_ABOVE,
 )
 
 /** Panqueque: piernas abiertas; el tronco va hacia adelante (hacia arriba en el dibujo). */
@@ -203,9 +208,10 @@ function pancakePose(out: number): Shape[] {
 const pancake = closeup(
   'Pancake con soporte (sentado, piernas abiertas)',
   [pancakePose(0), pancakePose(1)],
-  reps(4, 4, 3, ['Visto de arriba: pecho adelante', 'Respirá y sostené', 'Volvé despacio']),
+  reps(4, 4, 3, ['Pecho adelante', 'Respirá y sostené', 'Volvé despacio']),
   ['Inclinate con la columna larga.', 'Sentate sobre un soporte si la espalda se redondea.', 'Rodillas apuntando al techo.'],
   ['Pancake sentado sobre un almohadón', 'Pancake'],
+  FROM_ABOVE,
 )
 
 /* ── 90/90 visto desde arriba: las dos piernas forman un molinete que pasa de un lado al otro ── */
@@ -239,9 +245,10 @@ function transitions(name: string, handsBack: boolean, cues: string[], aliases: 
     name,
     aliases,
     view: 'sketch',
+    viewLabel: FROM_ABOVE,
     poses: [RIGHT_FRONT, KNEES_UP, LEFT_FRONT].map(([right, left]) => from9090(right, left, handsBack)),
     phases: [
-      { to: 1, seconds: 1.5, text: 'Visto de arriba: subí las rodillas', linear: true },
+      { to: 1, seconds: 1.5, text: 'Subí las rodillas', linear: true },
       { to: 2, seconds: 1.5, text: 'Dejalas caer al otro lado', linear: true },
       { to: 2, seconds: 1, text: 'Sentado alto' },
       { to: 1, seconds: 1.5, text: 'Subí las rodillas', linear: true },

@@ -23,6 +23,19 @@ describe('HowToSheet', () => {
     expect(dialog.getByText('Excéntrico 3 seg')).toBeInTheDocument()
   })
 
+  test.each([
+    ['Frog stretch', 'Visto desde arriba'],
+    ['CARs de tobillo', 'Primer plano del pie'],
+  ])('%s dice desde dónde se mira', (name, label) => {
+    render(<HowToSheet name={name} onClose={vi.fn()} />)
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
+  test('una vista de costado no lleva etiqueta', () => {
+    render(<HowToSheet name="Back Squat" onClose={vi.fn()} />)
+    expect(screen.queryByText(/Visto desde|Primer plano/)).not.toBeInTheDocument()
+  })
+
   test('se puede pausar y volver a ver', async () => {
     const user = userEvent.setup()
     render(<HowToSheet name="Back Squat" onClose={vi.fn()} />)

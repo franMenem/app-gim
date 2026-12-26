@@ -117,6 +117,8 @@ export type Shape =
 /** Primer plano (el pie) o vista desde arriba: cada pose es el dibujo entero, con las mismas piezas en el mismo orden. */
 export type SketchFigure = Info & {
   view: 'sketch'
+  /** Desde dónde se mira, para rotular el dibujo (las vistas de costado y de frente no lo necesitan). */
+  viewLabel?: string
   poses: Shape[][]
 }
 
