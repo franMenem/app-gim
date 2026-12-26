@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup } from '../backupService'
 import { sampleDraft } from '../testFixtures'
 import { validateBackup } from '../../domain/backup'
-import { connectCloud } from './cloud'
+import { connectCloud, disconnectCloud } from './cloud'
 import { createSyncApi } from './client'
 import { syncNow } from './engine'
 import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
@@ -526,6 +526,38 @@ describe('syncNow entre dos dispositivos', () => {
     await iphone.routines.setDuration(first.id, 8)
     const real8 = (await iphone.db.routines.get(first.id))!
     expect(Date.parse(real8.updatedAt) - Date.parse(row.updatedAt)).toBeGreaterThan(1)
+  })
+})
+
+describe('desconectar, restaurar y reconectar', () => {
+  test('un respaldo viejo no borra ni pisa nada en ningún dispositivo', async () => {
+    const { tree, session, routine } = await startWorkout(iphone)
+    const [squat, jump] = tree.days[0].items
+    const first = await tick(iphone, session.id, squat.id, 1, { weightKg: 60 })
+    await iphone.sessions.finish(session.id, {})
+    await settle()
+    const old = await exportBackup(compu.db)
+
+    // después del respaldo: otra rutina, otra sesión, una serie corregida y un ejercicio renombrado
+    later()
+    const newer = await startWorkout(iphone, 'Después del respaldo')
+    await tick(iphone, newer.session.id, newer.tree.days[0].items[0].id, 1)
+    await iphone.sessions.finish(newer.session.id, {})
+    await iphone.sessions.updateSet({ ...first, weightKg: 75 })
+    await iphone.routines.updateItem({ ...jump, name: 'Salto' })
+    await settle()
+    const before = await snapshot(iphone)
+
+    later()
+    await disconnectCloud(compu.db, compu.api)
+    await importBackup(old, compu.db)
+    later()
+    expect(await connectCloud(compu.db, compu.api, FAKE_CODE)).toBe('connected')
+    await settle()
+    await expectSame()
+    expect(await snapshot(iphone)).toEqual(before)
+    expect((await compu.db.setLogs.get(first.id))?.weightKg).toBe(75)
+    expect((await compu.routines.getActiveTree())?.routine.id).not.toBe(routine.id)
   })
 })
 

@@ -439,6 +439,29 @@ describe('respaldo', () => {
   })
 })
 
+describe('el aviso al restaurar sin conectar', () => {
+  const ADDS = 'Cuando vuelvas a conectar la nube, se suman los datos que haya ahí.'
+  async function chooseBackup() {
+    await seedRoutine()
+    const backup = await exportBackup()
+    const { user } = renderRoutines()
+    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
+    await screen.findByRole('button', { name: 'Reemplazar todos mis datos' })
+  }
+
+  test('si el dispositivo nunca estuvo conectado dice que no se mezclan', async () => {
+    await chooseBackup()
+    expect(screen.getByText('Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. No se mezclan.')).toBeInTheDocument()
+    expect(screen.queryByText(ADDS, { exact: false })).not.toBeInTheDocument()
+  })
+
+  test('si ya estuvo conectado aclara que al reconectar se suman los de la nube', async () => {
+    await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-12-26T12:00:00.000Z', json: '{}' })
+    await chooseBackup()
+    expect(await screen.findByText(`Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. ${ADDS}`)).toBeInTheDocument()
+  })
+})
+
 describe('restaurar con la nube conectada', () => {
   let server: FakeServer
   let api: FakeApi
