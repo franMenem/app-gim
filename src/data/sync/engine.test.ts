@@ -741,6 +741,32 @@ test('descartar una sesión sin haber visto sus series no las deja sin sesión, 
   expect(await iphone.db.setLogs.count()).toBe(1)
 })
 
+test('una subida partida y cortada nunca deja en la nube una rutina sin días ni series sin sesión', async () => {
+  const { routine, session, tree } = await startWorkout(iphone, 'Partida')
+  await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+  expect(await sync(iphone)).toBe('ok')
+  // la base se vacía y la rutina cambia antes de enterarse: queda anotada antes que sus días
+  server.wipe()
+  later()
+  await iphone.routines.setDuration(routine.id, 8)
+  later()
+  const handle = server.handle
+  const seen: number[] = []
+  server.handle = request => {
+    const response = handle(request)
+    const days = server.live('routineDays') as unknown as Array<{ routineId: string }>
+    expect(server.live('routines').filter(r => !days.some(d => d.routineId === r.id))).toEqual([])
+    const sessionIds = new Set(server.live('sessions').map(s => s.id))
+    expect((server.live('setLogs') as unknown as Array<{ sessionId: string }>).filter(l => !sessionIds.has(l.sessionId))).toEqual([])
+    seen.push(server.live('routines').length)
+    return response
+  }
+  later()
+  expect(await syncNow(iphone.db, iphone.api, { batchSize: 1 })).toBe('ok')
+  expect(seen.length).toBeGreaterThan(3)
+  expect(server.live('routines')).toHaveLength(1)
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)

@@ -3,7 +3,7 @@ import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
 import type { Change, Row, SyncOutcome } from './protocol'
-import { SYNCED_TABLES, trackPut, type OutboxRow } from './track'
+import { SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
 
 export type { SyncOutcome } from './protocol'
 
@@ -12,10 +12,13 @@ const BATCH_SIZE = 200
 type Pending = { key: string; token: string; change: Change }
 
 /**
- * Primero los borrados de series: así ningún dispositivo ve borrada una sesión antes que sus series. Después los de
- * rutinas: así, si un borrado sale en varios envíos, nadie ve una rutina sin sus días y se pone a recuperarlos.
+ * Un envío partido puede cortarse por la mitad, así que el orden cuida que el servidor nunca quede con algo a medias:
+ * - primero los borrados de series: ningún dispositivo ve borrada una sesión antes que sus series;
+ * - después los de rutinas: nadie ve una rutina sin sus días y se pone a recuperarlos;
+ * - en las altas, los hijos antes que la rutina (nunca llega una rutina sin días) y la sesión antes que sus series.
  */
-const rank = (o: OutboxRow) => (o.op !== 'delete' ? 2 : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
+const PUT_ORDER: Record<SyncedTable, number> = { routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7 }
+const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 
 /** Lo anotado que todavía no viajó en esta corrida (ni está apartado), armado con la fila como está ahora. */
 async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]> {
