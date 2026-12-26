@@ -16,4 +16,10 @@ describe('fallback sin conexión (index.html)', () => {
     '/ejemplo-rutina.csv', '/icono.svg', '/pwa-192x192.png', '/favicon.ico', '/manifest.webmanifest', '/sw.js',
     '/assets/index-abc123.js', '/assets/index-abc123.css', '/assets/barlow-latin-400-normal.woff2', '/datos.json', '/LEEME.TXT',
   ])('%s es un archivo: no cae en index.html', (path) => expect(denied(path)).toBe(true))
+
+  // /api es del servidor: sin señal tiene que fallar, nunca responder con la app
+  test.each(['/api/health', '/api/login', '/api/sync', '/api/figures/usage'])(
+    '%s es del servidor: no cae en index.html', (path) => expect(denied(path)).toBe(true))
+
+  test('una ruta de la app que solo empieza parecido sigue abriendo la app', () => expect(denied('/apis')).toBe(false))
 })

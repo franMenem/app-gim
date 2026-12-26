@@ -6,6 +6,11 @@ import { NAVIGATE_FALLBACK_DENYLIST } from './pwa-fallback'
 const BACKGROUND = '#0E141A'
 
 export default defineConfig({
+  // En local, /api va al servidor en Python (`npm run api`). `vite preview` hereda este proxy.
+  server: {
+    proxy: { '/api': 'http://localhost:8000' },
+    watch: { ignored: ['**/.venv/**', '**/__pycache__/**', '**/.pytest_cache/**'] },
+  },
   plugins: [
     react(),
     VitePWA({

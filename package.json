@@ -10,6 +10,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "dev:red": "vite --host",
+    "api": "uv run uvicorn server.app:app --reload --reload-dir server --port 8000 --env-file .env.local",
+    "test:api": "uv run pytest",
     "icons": "pwa-assets-generator"
   },
   "devDependencies": {
