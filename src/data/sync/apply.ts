@@ -2,7 +2,7 @@
 import type { GymDb } from '../db'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
 import type { Change, Row } from './protocol'
-import { nextStamp, sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
+import { sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
 
 /** Una anotación que viajó en esta corrida. */
 export type Flight = {
@@ -72,7 +72,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
       if (change.table === 'sessions') {
         if (change.op === 'delete') {
           const local = await db.sessions.get(change.id)
-          if (local) deletedSessions.set(change.id, local)
+          if (local) deletedSessions.set(change.id, { ...local, updatedAt: change.updatedAt })
         } else deletedSessions.delete(change.row.id)
       } else if (change.table !== 'setLogs' && change.op === 'delete') {
         const local = await table.get(change.id)
@@ -109,9 +109,7 @@ async function openSessionIds(db: GymDb): Promise<string> {
 async function reviveSessionsWithSets(db: GymDb, deleted: Map<string, Session>): Promise<void> {
   for (const session of deleted.values()) {
     if ((await db.setLogs.where('sessionId').equals(session.id).count()) === 0) continue
-    const revived = { ...session, updatedAt: await nextStamp(db) }
-    await db.sessions.put(revived)
-    await trackPut(db, 'sessions', [revived])
+    await restore(db, 'sessions', [session])
   }
 }
 
@@ -120,7 +118,7 @@ async function reviveSessionsWithSets(db: GymDb, deleted: Map<string, Session>):
  * - si la rutina sigue acá (tenía un cambio más nuevo que el borrado, propio o de otro) y el lote le borró días, esos
  *   días y sus ejercicios se quedan;
  * - la rutina de la sesión abierta se queda entera, aunque haya llegado borrada.
- * Lo que se queda se anota con fecha nueva, así reaparece en los demás. Los días solo se borran junto con su rutina;
+ * Lo que se queda se anota apenas después de su borrado, así reaparece en los demás. Los días solo se borran junto con su rutina;
  * de los ejercicios vuelven los borrados en la misma operación (misma fecha): el que se había borrado suelto antes
  * sigue borrado.
  */
@@ -143,19 +141,17 @@ async function keepRoutinesInUse(db: GymDb, removed: Removed): Promise<void> {
   }
 }
 
+/*
+ * Todo lo que sigue son arreglos automáticos: su fecha es apenas posterior a la de la fila (o del borrado) que
+ * corrigen, así cualquier cambio real hecho en otro dispositivo (y todavía sin subir) les gana.
+ */
+
+/** `updatedAt` de cada fila es la fecha del borrado que se deshace. */
 async function restore(db: GymDb, table: SyncedTable, rows: Row[]): Promise<void> {
-  if (rows.length === 0) return
-  const updatedAt = await nextStamp(db)
-  const restored = rows.map(row => ({ ...row, updatedAt }))
-  await db.table<Row, string>(table).bulkPut(restored)
-  await trackPut(db, table, restored)
+  for (const row of rows) await fix(db, table, row, {})
 }
 
-/*
- * Los dos arreglos que siguen son automáticos: su fecha es apenas posterior a la de la fila que corrigen, así
- * cualquier cambio real hecho en otro dispositivo (y todavía sin subir) les gana.
- */
-async function fix<T extends Routine | Session>(db: GymDb, table: 'routines' | 'sessions', row: T, changes: Partial<T>): Promise<void> {
+async function fix<T extends Row>(db: GymDb, table: SyncedTable, row: T, changes: Partial<T>): Promise<void> {
   const fixed = { ...row, ...changes, updatedAt: new Date(time(row.updatedAt) + 1).toISOString() }
   await db.table<T, string>(table).put(fixed)
   await sawStamp(db, fixed.updatedAt)

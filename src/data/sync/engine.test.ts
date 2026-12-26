@@ -780,6 +780,27 @@ test('desconectar con un pedido en camino corta la corrida: no sale nada más, n
   expect(server.live('routines')).toEqual([])
 })
 
+test('recuperar los días de una rutina en uso no le gana a un cambio real posterior al borrado', async () => {
+  const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+  await settle()
+  const before = await exportBackup(compu.db)
+  const item = (await iphone.routines.getTree(routine.id))!.days[0].items[0]
+  later()
+  await iphone.routines.updateItem({ ...item, name: 'Viejo' }) // sin subir: el borrado, posterior, lo pisa
+  later()
+  await compu.routines.remove(routine.id)
+  expect(await sync(compu)).toBe('ok')
+  later()
+  await importBackup(before, compu.db) // cambio real posterior al borrado, todavía sin subir
+  later()
+  await iphone.routines.importDraft(sampleDraft(), 'Otra')
+  await iphone.routines.activate((await iphone.routines.list()).find(r => r.name === 'Otra')!.id)
+  expect(await sync(iphone)).toBe('ok')
+  await settle()
+  await expectSame()
+  expect((await iphone.db.routineItems.get(item.id))!.name).toBe(item.name)
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)
