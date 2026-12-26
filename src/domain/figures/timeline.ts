@@ -12,6 +12,8 @@ function mixLimb(a: Limb, b: Limb, t: number): Limb {
   throw new Error('Las dos poses definen un miembro de formas distintas')
 }
 
+const FULL: [number, number] = [1, 1]
+
 /** Interpola ángulos (no posiciones de las articulaciones): así los segmentos no cambian de largo. */
 export function mixPose(a: Pose, b: Pose, t: number): Pose {
   return {
@@ -24,11 +26,17 @@ export function mixPose(a: Pose, b: Pose, t: number): Pose {
     farArm: mixLimb(a.farArm ?? a.arm, b.farArm ?? b.arm, t),
     foot: mix(a.foot ?? 90, b.foot ?? 90, t),
     farFoot: mix(a.farFoot ?? a.foot ?? 90, b.farFoot ?? b.foot ?? 90, t),
+    legShort: mixPt(a.legShort ?? FULL, b.legShort ?? FULL, t),
+    farLegShort: mixPt(a.farLegShort ?? a.legShort ?? FULL, b.farLegShort ?? b.legShort ?? FULL, t),
+    armShort: mixPt(a.armShort ?? FULL, b.armShort ?? FULL, t),
+    farArmShort: mixPt(a.farArmShort ?? a.armShort ?? FULL, b.farArmShort ?? b.armShort ?? FULL, t),
+    curve: mix(a.curve ?? 0, b.curve ?? 0, t),
   }
 }
 
 export type Frame = {
-  pose: Pose
+  /** Solo en las figuras de cuerpo entero. */
+  pose?: Pose
   text: string
   /** Avance del balón entre sus dos posiciones, para dibujarlo suelto. */
   from: number
@@ -49,7 +57,8 @@ export function frameAt(figure: Figure, seconds: number): Frame {
   let from = 0
   for (const phase of figure.phases) {
     if (left < phase.seconds) {
-      const t = ease(left / phase.seconds)
+      const t = phase.linear ? left / phase.seconds : ease(left / phase.seconds)
+      if (figure.view === 'sketch') return { text: phase.text, from, to: phase.to, t }
       const pose = mixPose(figure.poses[from], figure.poses[phase.to], t)
       if (phase.lift) pose.anchor = [pose.anchor[0], pose.anchor[1] - phase.lift * Math.sin(Math.PI * t)]
       return { pose, text: phase.text, from, to: phase.to, t }
@@ -63,5 +72,5 @@ export function frameAt(figure: Figure, seconds: number): Frame {
 /** Una pose quieta, por índice. */
 export function stillFrame(figure: Figure, index: number, text?: string): Frame {
   const phase = figure.phases.find((p) => p.to === index && p.seconds > 0) ?? figure.phases[0]
-  return { pose: figure.poses[index], text: text ?? phase.text, from: index, to: index, t: 0 }
+  return { pose: figure.view === 'sketch' ? undefined : figure.poses[index], text: text ?? phase.text, from: index, to: index, t: 0 }
 }

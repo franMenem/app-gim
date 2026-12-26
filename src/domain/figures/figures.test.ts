@@ -5,9 +5,9 @@ import { parseRoutineCsv } from '../csv/parse'
 import { FIGURES } from './catalog'
 import { findFigure } from './find'
 import { LENGTHS, solve } from './kinematics'
-import { FLOOR_Y, scene, VIEWBOX } from './scene'
+import { FLOOR_Y, frameBox, scene, VIEWBOX } from './scene'
 import { cycleSeconds, frameAt, stillFrame, type Frame } from './timeline'
-import type { Figure, Pt, Skeleton } from './types'
+import type { BodyFigure, Figure, Pose, Pt, Skeleton } from './types'
 
 const FIRST_BATCH = [
   'Back Squat', 'Box Jump al cajón', 'Press banca con barra', 'Lanzamiento de balón medicinal de pecho contra pared',
@@ -30,44 +30,66 @@ function frames(figure: Figure): Frame[] {
 
 const distance = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-function segments(s: Skeleton): Array<[number, number]> {
-  return (['near', 'far'] as const).flatMap((side): Array<[number, number]> => [
-    [distance(s[`${side}Hip`], s[`${side}Knee`]), LENGTHS.thigh],
-    [distance(s[`${side}Knee`], s[`${side}Ankle`]), LENGTHS.shin],
-    [distance(s[`${side}Ankle`], s[`${side}Toe`]), LENGTHS.foot],
-    [distance(s[`${side}Shoulder`], s[`${side}Elbow`]), LENGTHS.upperArm],
-    [distance(s[`${side}Elbow`], s[`${side}Hand`]), LENGTHS.forearm],
-  ]).concat([[distance(s.hip, s.shoulder), LENGTHS.torso], [distance(s.shoulder, s.head), LENGTHS.neck]])
+/** Distancia de un punto a un segmento. */
+function toSegment(p: Pt, a: Pt, b: Pt): number {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+  return distance(p, [a[0] + dx * t, a[1] + dy * t])
 }
 
-describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
+/** Cada miembro con el largo que le toca: el suyo, acortado solo por el escorzo que declare la pose. */
+function segments(s: Skeleton, pose: Pose): Array<[number, number]> {
+  return (['near', 'far'] as const).flatMap((side): Array<[number, number]> => {
+    const near = side === 'near'
+    const leg = (near ? pose.legShort : pose.farLegShort ?? pose.legShort) ?? [1, 1]
+    const arm = (near ? pose.armShort : pose.farArmShort ?? pose.armShort) ?? [1, 1]
+    for (const k of [...leg, ...arm]) expect(k).toBeLessThanOrEqual(1.0001)
+    return [
+      [distance(s[`${side}Hip`], s[`${side}Knee`]), LENGTHS.thigh * leg[1]],
+      [distance(s[`${side}Knee`], s[`${side}Ankle`]), LENGTHS.shin * leg[0]],
+      [distance(s[`${side}Ankle`], s[`${side}Toe`]), LENGTHS.foot],
+      [distance(s[`${side}Shoulder`], s[`${side}Elbow`]), LENGTHS.upperArm * arm[0]],
+      [distance(s[`${side}Elbow`], s[`${side}Hand`]), LENGTHS.forearm * arm[1]],
+    ]
+  }).concat([[distance(s.hip, s.shoulder), LENGTHS.torso], [distance(s.shoulder, s.head), LENGTHS.neck]])
+}
+
+const BODIES = FIGURES.filter((f): f is BodyFigure => f.view !== 'sketch')
+const body = (name: string) => findFigure(name) as BodyFigure
+const skeletons = (figure: BodyFigure) => frames(figure).map((f) => solve(figure, f.pose!))
+
+describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
   test('los miembros conservan su largo durante todo el movimiento', () => {
     for (const frame of frames(figure)) {
-      for (const [actual, expected] of segments(solve(figure, frame.pose))) expect(actual).toBeCloseTo(expected * (figure.scale ?? 1), 4)
+      for (const [actual, expected] of segments(solve(figure, frame.pose!), frame.pose!)) expect(actual).toBeCloseTo(expected * (figure.scale ?? 1), 4)
     }
   })
 
   test('el anclaje y los apoyos no se mueven', () => {
     const start = solve(figure, figure.poses[0])
     for (const frame of frames(figure)) {
-      const now = solve(figure, frame.pose)
-      expect(distance(now[figure.anchor], frame.pose.anchor)).toBeLessThan(0.001)
+      const now = solve(figure, frame.pose!)
+      expect(distance(now[figure.anchor], frame.pose!.anchor)).toBeLessThan(0.001)
       for (const joint of figure.fixed) expect([joint, distance(now[joint], start[joint]) < 0.5]).toEqual([joint, true])
     }
   })
 
   test('manos y pies llegan a sus puntos de contacto', () => {
     for (const frame of frames(figure)) {
-      const s = solve(figure, frame.pose)
+      const pose = frame.pose!
+      const s = solve(figure, pose)
       const limbs = [
-        [frame.pose.leg, s.nearAnkle], [frame.pose.farLeg, s.farAnkle],
-        [frame.pose.arm, s.nearHand], [frame.pose.farArm, s.farHand],
+        ['leg', pose.leg, s.nearAnkle], ['farLeg', pose.farLeg, s.farAnkle],
+        ['arm', pose.arm, s.nearHand], ['farArm', pose.farArm, s.farHand],
       ] as const
-      for (const [spec, end] of limbs) if (spec && !Array.isArray(spec) && 'to' in spec) expect(distance(end, spec.to)).toBeLessThan(0.5)
+      for (const [name, spec, end] of limbs) if (spec && !Array.isArray(spec) && 'to' in spec) expect([name, distance(end, spec.to) < 0.5]).toEqual([name, true])
     }
   })
+})
 
-  test('nada sale del viewBox ni atraviesa el piso', () => {
+describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
+  test('nada sale del viewBox ni atraviesa el piso, y el encuadre lo contiene', () => {
+    const box = frameBox(figure)
     for (const frame of frames(figure)) {
       for (const shape of scene(figure, frame)) {
         const points = shape.type === 'line' ? shape.points : [shape.center]
@@ -75,8 +97,15 @@ describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
         for (const [x, y] of points) {
           const inside = x - margin >= 0 && x + margin <= VIEWBOX.width && y - margin >= 0
           // la zona a cuidar es una marca, no un objeto: puede asomar bajo el piso
-          const aboveFloor = shape.tone === 'care' ? y + margin <= VIEWBOX.height : y + margin <= FLOOR_Y + 3
+          const aboveFloor = shape.tone === 'care' || figure.view === 'sketch' ? y + margin <= VIEWBOX.height : y + margin <= FLOOR_Y + 3
           expect([inside && aboveFloor, shape.tone, Math.round(x), Math.round(y)]).toEqual([true, shape.tone, Math.round(x), Math.round(y)])
+          if (shape.tone !== 'floor') {
+            // margen de 2: el encuadre se calcula con menos instantes que esta prueba
+            expect(x).toBeGreaterThanOrEqual(box.x - 2)
+            expect(x).toBeLessThanOrEqual(box.x + box.width + 2)
+            expect(y).toBeGreaterThanOrEqual(box.y - 2)
+            expect(y).toBeLessThanOrEqual(box.y + box.height + 2)
+          }
         }
       }
     }
@@ -120,10 +149,44 @@ describe('catálogo', () => {
     expect(findFigure('Peso muerto convencional')?.cues.join(' ')).toMatch(/si la espalda se redondea, la serie termina/i)
   })
 
+  test('en los fondos el hombro llega a la altura del codo y no más abajo', () => {
+    const dips = body('Fondos en paralelas')
+    for (const s of skeletons(dips)) {
+      expect(s.nearShoulder[1]).toBeLessThanOrEqual(s.nearElbow[1] + 0.3)
+      expect(s.farShoulder[1]).toBeLessThanOrEqual(s.farElbow[1] + 0.3)
+    }
+    const bottom = solve(dips, dips.poses[1])
+    expect(bottom.nearShoulder[1]).toBeCloseTo(bottom.nearElbow[1], 0)
+  })
+
+  test.each(['Peso muerto convencional', 'Peso muerto rumano (RDL)'])('en %s la barra va pegada a las piernas, por delante', (name) => {
+    for (const s of skeletons(body(name))) {
+      const bar = s.nearHand
+      const gap = Math.min(toSegment(bar, s.nearHip, s.nearKnee), toSegment(bar, s.nearKnee, s.nearAnkle))
+      expect(gap).toBeLessThanOrEqual(6)
+      const [a, b] = bar[1] < s.nearKnee[1] ? [s.nearHip, s.nearKnee] : [s.nearKnee, s.nearAnkle]
+      const legX = a[0] + ((b[0] - a[0]) * (bar[1] - a[1])) / (b[1] - a[1])
+      expect(bar[0]).toBeGreaterThan(legX)
+    }
+  })
+
+  test('en el peso muerto rumano la barra baja apenas debajo de la rodilla', () => {
+    const rdl = body('Peso muerto rumano (RDL)')
+    const bottom = solve(rdl, rdl.poses[rdl.still])
+    expect(bottom.nearHand[1] - bottom.nearKnee[1]).toBeGreaterThan(0)
+    expect(bottom.nearHand[1] - bottom.nearKnee[1]).toBeLessThan(10)
+  })
+
+  test('en el press militar la barra no tapa la cara', () => {
+    const press = body('Press militar')
+    const bar = press.gear.find((g) => g.kind === 'bar')!
+    for (const s of skeletons(press)) expect(distance(s.head, s.nearHand)).toBeGreaterThan(10 * press.scale! + bar.radius + 1)
+  })
+
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
-    const squat = findFigure('Back Squat')!
+    const squat = body('Back Squat')
     for (const frame of frames(squat)) {
-      const s = solve(squat, frame.pose)
+      const s = solve(squat, frame.pose!)
       expect(s.hip[1]).toBeLessThanOrEqual(s.nearKnee[1] + 0.001)
     }
     const bottom = solve(squat, squat.poses[1])

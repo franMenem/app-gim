@@ -1,19 +1,19 @@
 /*
  * Lámina para revisar a ojo los croquis: cada ejercicio en pose inicial, intermedia y final.
  *
- *   node scripts/lamina-croquis.mjs salida.png [texto para filtrar por nombre]
+ *   node scripts/lamina-croquis.mjs salida.png [texto|texto para filtrar por nombre] [columnas]
  *
  * Necesita Playwright (`@playwright/test` del proyecto). Se puede indicar otro navegador con CHROMIUM_PATH.
  */
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
-const [output = 'lamina-croquis.png', filter = ''] = process.argv.slice(2)
+const [output = 'lamina-croquis.png', filter = '', columns = '2'] = process.argv.slice(2)
 
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' })
 const load = (path) => vite.ssrLoadModule(path)
 const { FIGURES } = await load('/src/domain/figures/catalog.ts')
-const { scene, VIEWBOX } = await load('/src/domain/figures/scene.ts')
+const { frameBox, scene } = await load('/src/domain/figures/scene.ts')
 const { frameAt, stillFrame } = await load('/src/domain/figures/timeline.ts')
 await vite.close()
 
@@ -23,8 +23,10 @@ const draw = (s) =>
   s.type === 'line'
     ? `<polyline points="${s.points.map((p) => p.join(',')).join(' ')}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${attrs(s)}/>`
     : `<circle cx="${s.center[0]}" cy="${s.center[1]}" r="${s.r}" fill="${s.fill === 'surface' ? '#16202A' : s.fill ? COLORS[s.tone] : 'none'}" ${attrs(s)}/>`
-const svg = (figure, frame) =>
-  `<svg width="320" height="267" viewBox="0 0 ${VIEWBOX.width} ${VIEWBOX.height}">${scene(figure, frame).map(draw).join('')}</svg>`
+const svg = (figure, frame) => {
+  const box = frameBox(figure)
+  return `<svg width="260" height="200" style="background:#121A22" viewBox="${box.x} ${box.y} ${box.width} ${box.height}">${scene(figure, frame).map(draw).join('')}</svg>`
+}
 
 /** Inicio, mitad del primer tramo y la pose que se muestra quieta. */
 function cells(figure) {
@@ -34,9 +36,11 @@ function cells(figure) {
   return [stillFrame(figure, 0), middle, stillFrame(figure, figure.still)].map((frame) => svg(figure, frame))
 }
 
-const list = FIGURES.filter((f) => f.name.toLowerCase().includes(filter.toLowerCase()))
+// El filtro es parte del nombre; con varios, separados por `|`.
+const wanted = filter.toLowerCase().split('|')
+const list = FIGURES.filter((f) => wanted.some((w) => f.name.toLowerCase().includes(w)))
 const html = `<body style="margin:0;padding:12px;background:#0E141A;color:#E9EEF3;font:600 18px sans-serif;width:max-content">
-<div style="display:grid;grid-template-columns:repeat(2,auto);gap:12px">${list
+<div style="display:grid;grid-template-columns:repeat(${columns},auto);gap:12px">${list
   .map((f) => `<section style="background:#16202A;border-radius:10px;padding:8px"><div>${f.name}</div><div style="display:flex;gap:4px">${cells(f).join('')}</div></section>`)
   .join('')}</div></body>`
 

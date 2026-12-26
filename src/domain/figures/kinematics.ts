@@ -1,4 +1,4 @@
-import type { Figure, Limb, Pose, Pt, Skeleton } from './types'
+import type { BodyFigure, Limb, Pose, Pt, Skeleton } from './types'
 
 export const LENGTHS = { shin: 42, thigh: 42, torso: 46, neck: 19, upperArm: 27, forearm: 27, foot: 14 }
 /** Ancho de hombros y caderas en la vista de frente. */
@@ -26,10 +26,10 @@ function reach(root: Pt, target: Pt, first: number, second: number, bend: 1 | -1
 }
 
 /** [articulación del medio, punta] de una pierna (desde la cadera) o un brazo (desde el hombro). */
-function limb(kind: 'leg' | 'arm', root: Pt, spec: Limb, scale: number): [Pt, Pt] {
+function limb(kind: 'leg' | 'arm', root: Pt, spec: Limb, scale: number, short: [number, number] = [1, 1]): [Pt, Pt] {
   const [first, second] = kind === 'leg'
-    ? [LENGTHS.thigh * scale, LENGTHS.shin * scale]
-    : [LENGTHS.upperArm * scale, LENGTHS.forearm * scale]
+    ? [LENGTHS.thigh * scale * short[1], LENGTHS.shin * scale * short[0]]
+    : [LENGTHS.upperArm * scale * short[0], LENGTHS.forearm * scale * short[1]]
   if (Array.isArray(spec)) {
     if (kind === 'leg') {
       // la pierna se define de abajo hacia arriba: se la recorre al revés desde la cadera
@@ -43,7 +43,7 @@ function limb(kind: 'leg' | 'arm', root: Pt, spec: Limb, scale: number): [Pt, Pt
   return reach(root, target, first, second, spec.bend)
 }
 
-export function solve(figure: Figure, pose: Pose): Skeleton {
+export function solve(figure: BodyFigure, pose: Pose): Skeleton {
   const scale = figure.scale ?? 1
   const front = figure.view === 'front'
   const hipHalf = front ? (WIDTHS.hip * scale) / 2 : 0
@@ -57,8 +57,9 @@ export function solve(figure: Figure, pose: Pose): Skeleton {
       const sign = which === 'near' ? 1 : -1
       const hipSide: Pt = [hip[0] + sign * hipHalf, hip[1]]
       const shoulderSide: Pt = [shoulder[0] + sign * shoulderHalf, shoulder[1]]
-      const [knee, ankle] = limb('leg', hipSide, which === 'near' ? pose.leg : pose.farLeg ?? pose.leg, scale)
-      const [elbow, hand] = limb('arm', shoulderSide, which === 'near' ? pose.arm : pose.farArm ?? pose.arm, scale)
+      const near = which === 'near'
+      const [knee, ankle] = limb('leg', hipSide, near ? pose.leg : pose.farLeg ?? pose.leg, scale, near ? pose.legShort : pose.farLegShort ?? pose.legShort)
+      const [elbow, hand] = limb('arm', shoulderSide, near ? pose.arm : pose.farArm ?? pose.arm, scale, near ? pose.armShort : pose.farArmShort ?? pose.armShort)
       const footAngle = (which === 'near' ? pose.foot : pose.farFoot ?? pose.foot) ?? 90
       return { hip: hipSide, shoulder: shoulderSide, knee, ankle, elbow, hand, toe: add(ankle, polar(footAngle, LENGTHS.foot * scale)) }
     }

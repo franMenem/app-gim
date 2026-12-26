@@ -1,16 +1,13 @@
 import { solve } from './kinematics'
-import type { Frame } from './timeline'
-import type { Figure, Gear, Pt, Skeleton } from './types'
+import { cycleSeconds, frameAt, stillFrame, type Frame } from './timeline'
+import type { BodyFigure, Figure, Gear, Pt, Shape, SketchFigure, Skeleton, Spot, Tone } from './types'
+
+export type { Shape, Tone }
 
 export const VIEWBOX = { width: 240, height: 200 }
 export const FLOOR_Y = 180
 
-/** Colores por función: persona, lado lejano, implemento, zona a cuidar y piso. */
-export type Tone = 'body' | 'far' | 'gear' | 'care' | 'floor'
-export type Shape =
-  | { type: 'line'; points: Pt[]; tone: Tone; width: number; dash?: string }
-  | { type: 'circle'; center: Pt; r: number; tone: Tone; width: number; dash?: string; fill?: 'surface' | 'tone' }
-
+/* Colores por función (`Tone`): persona, lado lejano, implemento, zona a cuidar y piso. */
 const line = (tone: Tone, width: number, ...points: Pt[]): Shape => ({ type: 'line', points, tone, width })
 const circle = (tone: Tone, width: number, center: Pt, r: number, extra: { dash?: string; fill?: 'surface' | 'tone' } = {}): Shape =>
   ({ type: 'circle', center, r, tone, width, ...extra })
@@ -19,9 +16,31 @@ const rect = (tone: Tone, width: number, x: number, y: number, w: number, h: num
 const move = (p: Pt, dx: number, dy: number): Pt => [p[0] + dx, p[1] + dy]
 const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
+function spot(where: Spot, body: Skeleton): Pt {
+  if (Array.isArray(where)) return where
+  if (typeof where === 'string') return body[where]
+  return move(body[where.at], where.dx ?? 0, where.dy ?? 0)
+}
+
+/** Las piezas libres (`path` y `disc`), delante o detrás de la persona. */
+function free(gear: Gear, body: Skeleton, front: boolean): Shape[] {
+  if ((gear.kind !== 'path' && gear.kind !== 'disc') || Boolean(gear.front) !== front) return []
+  const tone = gear.tone ?? 'gear'
+  if (gear.kind === 'path') return [{ ...line(tone, gear.width ?? 3, ...gear.points.map((p) => spot(p, body))), dash: gear.dash }]
+  return [circle(tone, gear.width ?? 3, spot(gear.at, body), gear.r, { dash: gear.dash, fill: gear.solid ? 'tone' : undefined })]
+}
+
 /** Lo que va detrás de la persona: el entorno. */
 function scenery(gear: Gear, body: Skeleton): Shape[] {
   switch (gear.kind) {
+    case 'path':
+    case 'disc':
+      return free(gear, body, false)
+    case 'dipbars':
+      return gear.xs.flatMap((x) => [
+        line('gear', 4, [x, gear.y], [x, FLOOR_Y - 2]),
+        line('gear', 3, [x - 9, FLOOR_Y - 2], [x + 9, FLOOR_Y - 2]),
+      ])
     case 'bench': {
       const posts = [lerp(gear.from, gear.to, 0.15), lerp(gear.from, gear.to, 0.85)]
       if (gear.bare) return [line('gear', 7, gear.from, gear.to)]
@@ -73,6 +92,11 @@ function scenery(gear: Gear, body: Skeleton): Shape[] {
 /** Lo que la persona carga: se dibuja encima. */
 function held(gear: Gear, body: Skeleton, ball: Pt | undefined, scale: number): Shape[] {
   switch (gear.kind) {
+    case 'path':
+    case 'disc':
+      return free(gear, body, true)
+    case 'dipbars':
+      return gear.xs.map((x) => circle('gear', 3, [x, gear.y], 5, { fill: 'tone' }))
     case 'bar': {
       const base = gear.at === 'hands' ? body.nearHand : gear.at === 'shoulders' ? body.shoulder : body.hip
       const center = move(base, gear.offset?.[0] ?? 0, gear.offset?.[1] ?? 0)
@@ -109,7 +133,7 @@ function held(gear: Gear, body: Skeleton, ball: Pt | undefined, scale: number): 
 }
 
 /** El balón suelto viaja entre sus posiciones; en las manos sigue a la mano. */
-function ballPosition(figure: Figure, frame: Frame): Pt | undefined {
+function ballPosition(figure: BodyFigure, frame: Frame): Pt | undefined {
   const gear = figure.gear.find((g) => g.kind === 'ball')
   if (gear?.kind !== 'ball') return undefined
   const at = (index: number): Pt => {
@@ -120,9 +144,30 @@ function ballPosition(figure: Figure, frame: Frame): Pt | undefined {
   return lerp(at(frame.from), at(frame.to), frame.t)
 }
 
+/** El primer plano: cada punto viaja de una pose a la otra. */
+function sketch(figure: SketchFigure, frame: Frame): Shape[] {
+  return figure.poses[frame.from].map((a, i): Shape => {
+    const b = figure.poses[frame.to][i]
+    if (a.type === 'line' && b.type === 'line') return { ...a, points: a.points.map((p, j) => lerp(p, b.points[j], frame.t)) }
+    if (a.type === 'circle' && b.type === 'circle') return { ...a, center: lerp(a.center, b.center, frame.t), r: a.r + (b.r - a.r) * frame.t }
+    throw new Error('Las dos poses del primer plano no tienen las mismas piezas')
+  })
+}
+
+/** Cadera→hombro, con el arqueo del tronco si lo hay. */
+function spine(body: Skeleton, curve: number): Pt[] {
+  if (!curve) return [body.hip, body.shoulder]
+  const dx = body.shoulder[0] - body.hip[0]
+  const dy = body.shoulder[1] - body.hip[1]
+  const d = Math.hypot(dx, dy) || 1
+  return [0, 0.25, 0.5, 0.75, 1].map((u) => move(lerp(body.hip, body.shoulder, u), (-dy / d) * curve * 4 * u * (1 - u), (dx / d) * curve * 4 * u * (1 - u)))
+}
+
 /** Todo lo que se dibuja en un cuadro, de atrás hacia adelante. */
 export function scene(figure: Figure, frame: Frame): Shape[] {
-  const body = solve(figure, frame.pose)
+  if (figure.view === 'sketch') return sketch(figure, frame)
+  const pose = frame.pose!
+  const body = solve(figure, pose)
   const scale = figure.scale ?? 1
   const front = figure.view === 'front'
   const farTone: Tone = front ? 'body' : 'far'
@@ -137,7 +182,7 @@ export function scene(figure: Figure, frame: Frame): Shape[] {
     ...figure.gear.flatMap((g) => scenery(g, body)),
     leg('far', farTone),
     arm('far', farTone),
-    line('body', 5, body.hip, body.shoulder),
+    line('body', 5, ...spine(body, pose.curve ?? 0)),
     ...(front ? [line('body', 5, body.farHip, body.nearHip), line('body', 5, body.farShoulder, body.nearShoulder)] : []),
     circle('body', 4, body.head, 10 * scale, { fill: 'surface' }),
     leg('near', 'body'),
@@ -145,4 +190,33 @@ export function scene(figure: Figure, frame: Frame): Shape[] {
     ...figure.gear.flatMap((g) => held(g, body, ballPosition(figure, frame), scale)),
     circle('care', 2, zone, 13, { dash: '4 4' }),
   ]
+}
+
+export type Box = { x: number; y: number; width: number; height: number }
+const MIN_BOX = { width: 130, height: 110 }
+
+/** El encuadre de una figura: lo que ocupa en todo su movimiento, así no cambia mientras se anima. */
+export function frameBox(figure: Figure): Box {
+  const total = cycleSeconds(figure)
+  const frames = [
+    ...figure.poses.map((_, i) => stillFrame(figure, i)),
+    ...Array.from({ length: 48 }, (_, i) => frameAt(figure, (i / 48) * total)),
+  ]
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const shape of frames.flatMap((f) => scene(figure, f))) {
+    const margin = (shape.type === 'circle' ? shape.r : 0) + shape.width / 2
+    for (const [x, y] of shape.type === 'line' ? shape.points : [shape.center]) {
+      // el piso cruza todo el dibujo: cuenta para el alto, no para el ancho
+      if (shape.tone !== 'floor' || shape.type === 'circle') {
+        left = Math.min(left, x - margin)
+        right = Math.max(right, x + margin)
+      }
+      top = Math.min(top, y - margin)
+      bottom = Math.max(bottom, y + margin)
+    }
+  }
+  const pad = 5
+  const width = Math.max(right - left + pad * 2, MIN_BOX.width)
+  const height = Math.max(bottom - top + pad * 2, MIN_BOX.height)
+  return { x: (left + right - width) / 2, y: bottom + pad - height, width, height }
 }
