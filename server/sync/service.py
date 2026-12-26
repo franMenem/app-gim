@@ -136,6 +136,22 @@ def _upsert(conn: psycopg.Connection, table: Table, records: list[dict]) -> None
     )
 
 
+def _keep_sessions_with_sets(conn: psycopg.Connection, owner_id: str) -> dict[Key, dict]:
+    """Ninguna serie viva queda sin sesión: la que está borrada vuelve con sus datos (el borrado solo la marca).
+
+    Se mira con el pedido ya mezclado entero, así borrar juntas la sesión y sus series no la revive. Su fecha es la
+    del borrado + 1 ms: le gana a ese borrado y pierde contra cualquier cambio real posterior.
+    """
+    rows = conn.execute(
+        "update sessions s set updated_at = s.deleted_at + interval '1 millisecond', deleted_at = null, "
+        "rev = nextval('sync_rev') where s.owner_id = %s and s.deleted_at is not null and exists "
+        "(select 1 from set_logs l where l.owner_id = s.owner_id and l.session_id = s.id and l.deleted_at is null) "
+        "returning to_jsonb(s)",
+        [owner_id],
+    )
+    return {("sessions", record["id"]): record for (record,) in rows}
+
+
 def _news(conn: psycopg.Connection, owner_id: str, cursor: int) -> list[tuple[str, int, dict]]:
     """Filas de todas las tablas con `rev` mayor al cursor, en orden. Una de más avisa que sigue."""
     queries, params = [], []
@@ -190,6 +206,8 @@ def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list, se
         state = _load(conn, owner_id, incoming)
         changed, stale = _merge(state, incoming)
         _save(conn, owner_id, state, changed)
+        if changed:
+            state.update(_keep_sessions_with_sets(conn, owner_id))
         found = _news(conn, owner_id, cursor)
 
     page = found[:PAGE_SIZE]

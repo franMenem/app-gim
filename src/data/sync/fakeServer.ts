@@ -101,6 +101,15 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
         changed.add(key)
       }
       for (const key of changed) rows.get(key)!.rev = ++rev
+      // ninguna serie viva queda sin sesión: se mira con el pedido ya mezclado entero
+      if (changed.size > 0) {
+        const used = new Set([...rows.values()].filter(s => s.table === 'setLogs' && !s.deleted).map(s => (s.row as Row & { sessionId: string }).sessionId))
+        for (const s of rows.values()) {
+          if (s.table !== 'sessions' || !s.deleted || !used.has(s.row.id)) continue
+          const updatedAt = s.updatedAt + 1
+          Object.assign(s, { deleted: false, updatedAt, rev: ++rev, row: { ...s.row, updatedAt: new Date(updatedAt).toISOString() } })
+        }
+      }
 
       const found = [...rows.entries()].filter(([, s]) => s.rev > request.cursor).sort((a, b) => a[1].rev - b[1].rev)
       const page = found.slice(0, pageSize)

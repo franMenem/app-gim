@@ -716,6 +716,31 @@ describe('rutinas que siguen en uso aunque otro las haya borrado', () => {
   })
 })
 
+test('descartar una sesión sin haber visto sus series no las deja sin sesión, aunque su dueño ya no las tenga', async () => {
+  const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+  await settle()
+  const before = await exportBackup(compu.db)
+  later()
+  const tree = (await compu.routines.getTree(routine.id))!
+  const session = await compu.sessions.start(routine.id, tree.days[0].id)
+  await settle()
+  later()
+  await tick(compu, session.id, tree.days[0].items[0].id, 1)
+  await compu.sessions.finish(session.id, {})
+  expect(await sync(compu)).toBe('ok')
+  await disconnectCloud(compu.db, compu.api)
+  await importBackup(before, compu.db) // la compu se queda sin la sesión ni la serie
+
+  later()
+  await iphone.sessions.discard(session.id) // para el iPhone no tiene series
+  expect(await sync(iphone)).toBe('ok')
+  expect(await connectCloud(compu.db, compu.api, FAKE_CODE)).toBe('connected')
+  await settle()
+  await expectSame()
+  expect(await iphone.db.sessions.get(session.id)).toBeDefined()
+  expect(await iphone.db.setLogs.count()).toBe(1)
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)

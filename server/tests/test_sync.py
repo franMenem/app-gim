@@ -524,3 +524,25 @@ def test_una_base_nueva_tiene_otro_identificador(empty_pg, api, env):
     migrate(empty_pg)
     env.setenv("DATABASE_URL", empty_pg)
     assert server_id(api) != first
+
+
+def test_una_sesion_con_series_nunca_queda_borrada(api):
+    """El que la borra no habia visto las series: la sesion vuelve, con una fecha apenas posterior."""
+    cursor = sync(api, 0, [put("sessions", session(updated=stamp(1))), put("setLogs", set_log(updated=stamp(2)))])["cursor"]
+    body = sync(api, cursor, [delete("sessions", "s1", stamp(10))])
+    assert [(c["op"], c["row"]["updatedAt"]) for c in body["changes"]] == [("put", stamp(10, 1))]
+    assert everything(api)["sessions", "s1"]
+
+
+def test_una_serie_que_llega_despues_del_borrado_revive_la_sesion(api):
+    cursor = sync(api, 0, [put("sessions", session(updated=stamp(1))), delete("sessions", "s1", stamp(5))])["cursor"]
+    sync(api, cursor, [put("setLogs", set_log(updated=stamp(3)))])
+    rows = everything(api)
+    assert rows["sessions", "s1"]["updatedAt"] == stamp(5, 1)
+    assert rows["setLogs", "l1"]
+
+
+def test_borrar_la_sesion_y_sus_series_en_cualquier_orden_del_mismo_pedido_no_la_revive(api):
+    sync(api, 0, [put("sessions", session(updated=stamp(1))), put("setLogs", set_log(updated=stamp(1)))])
+    sync(api, 0, [delete("sessions", "s1", stamp(5)), delete("setLogs", "l1", stamp(5))])
+    assert everything(api) == {}
