@@ -1,0 +1,541 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { exportBackup, importBackup } from '../backupService'
+import { sampleDraft } from '../testFixtures'
+import { validateBackup } from '../../domain/backup'
+import { connectCloud } from './cloud'
+import { createSyncApi } from './client'
+import { syncNow } from './engine'
+import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
+import { clearDevice, createDevice, snapshot, startWorkout, tick, type Device } from './testDevices'
+import { SYNCED_TABLES } from './track'
+
+let server: FakeServer
+let iphone: Device
+let compu: Device
+
+const T0 = Date.parse('2026-12-26T12:00:00.000Z')
+const MIN = 60_000
+/** Cada dispositivo puede tener el reloj corrido; el tiempo real avanza con `later`. */
+let real = T0
+const at = (skew = 0) => vi.setSystemTime(new Date(real + skew))
+const later = (ms = MIN) => {
+  real += ms
+  at()
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  real = T0
+  at()
+  server = createFakeServer()
+  iphone = createDevice('iphone', server)
+  compu = createDevice('compu', server)
+  await clearDevice(iphone)
+  await clearDevice(compu)
+  expect(await connectCloud(iphone.db, iphone.api, FAKE_CODE)).toBe('connected')
+  expect(await connectCloud(compu.db, compu.api, FAKE_CODE)).toBe('connected')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+const sync = async (device: Device) => {
+  later(1000)
+  return syncNow(device.db, device.api)
+}
+
+/** Sincroniza alternando hasta que ninguno tenga nada pendiente. */
+async function settle(): Promise<void> {
+  for (let round = 0; round < 6; round++) {
+    expect(await sync(iphone)).toBe('ok')
+    expect(await sync(compu)).toBe('ok')
+    if ((await iphone.db.outbox.count()) + (await compu.db.outbox.count()) === 0) {
+      expect(await sync(iphone)).toBe('ok')
+      return
+    }
+  }
+  throw new Error('no se estabiliza')
+}
+
+async function expectSame(): Promise<void> {
+  const [a, b] = [await snapshot(iphone), await snapshot(compu)]
+  expect(a).toEqual(b)
+  for (const table of SYNCED_TABLES) expect(a[table]).toEqual(server.live(table))
+}
+
+const sets = async (device: Device) => (await device.db.setLogs.toArray()).sort((a, b) => a.setNumber - b.setNumber)
+
+describe('syncNow entre dos dispositivos', () => {
+  test('lo hecho en uno aparece en el otro: rutina, sesión, series, cambios y cierre', async () => {
+    const { tree, session, routine } = await startWorkout(iphone)
+    const [squat, jump, press] = tree.days[0].items
+    await tick(iphone, session.id, squat.id, 1, { weightKg: 72.5 })
+    await tick(iphone, session.id, jump.id, 1)
+    await iphone.sessions.setOverrides(session.id, { swaps: { [squat.id]: 'Front Squat' }, joins: [[jump.id, press.id]] })
+    await settle()
+    await expectSame()
+    expect((await compu.sessions.getOpen())?.id).toBe(session.id)
+    expect((await compu.routines.getActiveTree())?.routine.id).toBe(routine.id)
+
+    later()
+    await compu.sessions.finish(session.id, { heelPain: 2, kneePain: 0, notes: 'Bien' })
+    await compu.routines.updateItem({ ...squat, name: 'Sentadilla' })
+    await compu.routines.removeItem(press.id)
+    await settle()
+    await expectSame()
+    expect(await iphone.sessions.getOpen()).toBeUndefined()
+    expect((await iphone.db.sessions.get(session.id))?.notes).toBe('Bien')
+    expect((await iphone.routines.getItem(squat.id))?.name).toBe('Sentadilla')
+    expect(await iphone.routines.getItem(press.id)).toBeUndefined()
+    expect(await iphone.db.setLogs.count()).toBe(2)
+  })
+
+  test('si se pierde la respuesta después de guardar, el reintento deja todo igual y sin duplicados', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+    iphone.api.faults = ['after']
+    const before = await snapshot(iphone)
+    expect(await sync(iphone)).toBe('offline')
+    expect(await snapshot(iphone)).toEqual(before)
+    expect(await iphone.db.outbox.count()).toBeGreaterThan(0)
+
+    await settle()
+    await expectSame()
+    expect(await compu.db.setLogs.count()).toBe(1)
+    expect(await compu.db.sessions.count()).toBe(1)
+    expect(await compu.db.routines.count()).toBe(1)
+  })
+
+  test('una edición hecha durante el envío sigue pendiente y no la pisa la respuesta', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    const log = await tick(iphone, session.id, tree.days[0].items[0].id, 1, { weightKg: 60 })
+    let edited = false
+    iphone.api.afterServer = async () => {
+      if (edited) return
+      edited = true
+      iphone.api.faults = ['before'] // y el pedido siguiente de la misma corrida no sale
+      later(1000)
+      await iphone.sessions.updateSet({ ...log, weightKg: 80 })
+    }
+    expect(await sync(iphone)).toBe('offline')
+    expect((await sets(iphone))[0].weightKg).toBe(80)
+    expect(await iphone.db.outbox.get(`setLogs:${log.id}`)).toBeDefined()
+
+    iphone.api.afterServer = undefined
+    await settle()
+    await expectSame()
+    expect((await sets(compu))[0].weightKg).toBe(80)
+  })
+
+  test('con el reloj del iPhone 10 minutos atrasado, editar ahí un dato que vino de la compu queda en los dos', async () => {
+    at(0)
+    const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    later(1000)
+    at(-10 * MIN)
+    await iphone.routines.setDuration(routine.id, 8)
+    await settle()
+    await expectSame()
+    expect((await compu.db.routines.get(routine.id))?.durationWeeks).toBe(8)
+  })
+
+  test('la misma serie tildada en los dos queda una sola vez, con el valor más nuevo', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    const item = tree.days[0].items[0]
+    await settle()
+    await tick(iphone, session.id, item.id, 1, { weightKg: 60 })
+    later()
+    await tick(compu, session.id, item.id, 1, { weightKg: 65 })
+    await settle()
+    await expectSame()
+    expect((await sets(iphone)).map(s => s.weightKg)).toEqual([65])
+  })
+
+  test('dos sesiones abiertas: queda la más nueva y la otra se cierra conservando sus series', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    later()
+    const older = await iphone.sessions.start(routine.id, tree.days[0].id)
+    later()
+    const set = await tick(iphone, older.id, tree.days[0].items[0].id, 1)
+    later()
+    const newer = await compu.sessions.start(routine.id, tree.days[1].id)
+    await iphone.meta.set('restEndAt', 'x')
+    await iphone.meta.set('restFor', '60')
+    await settle()
+    await expectSame()
+    for (const device of [iphone, compu]) {
+      expect((await device.sessions.getOpen())?.id).toBe(newer.id)
+      expect((await device.db.sessions.get(older.id))?.finishedAt).toBe(set.doneAt)
+      expect(await device.db.setLogs.count()).toBe(1)
+    }
+    expect(await iphone.meta.get('restEndAt')).toBeUndefined()
+    expect(await iphone.meta.get('restFor')).toBeUndefined()
+  })
+
+  test('el descanso en curso no se toca si la sesión abierta es la misma', async () => {
+    await startWorkout(iphone)
+    await settle()
+    await compu.meta.set('restEndAt', 'x')
+    await iphone.routines.importDraft(sampleDraft(), 'Otra')
+    await settle()
+    expect(await compu.meta.get('restEndAt')).toBe('x')
+  })
+
+  test('la sesión cerrada por conflicto recibe sin perderse las series que el otro sube después', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    later()
+    const older = await iphone.sessions.start(routine.id, tree.days[0].id)
+    expect(await sync(iphone)).toBe('ok')
+    later()
+    await tick(iphone, older.id, tree.days[0].items[0].id, 1) // sin subir
+    const newer = await compu.sessions.start(routine.id, tree.days[1].id)
+    expect(await sync(compu)).toBe('ok') // trae la vieja sin series y la cierra
+    expect(await sync(compu)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(await compu.db.setLogs.where('sessionId').equals(older.id).count()).toBe(1)
+    expect((await compu.sessions.getOpen())?.id).toBe(newer.id)
+    expect((await compu.db.sessions.get(older.id))?.finishedAt).toBeDefined()
+  })
+
+  test('borrar en la compu una sesión que en el iPhone tiene series no borra esas series', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    await settle()
+    later()
+    await tick(iphone, session.id, tree.days[0].items[0].id, 1) // sin subir
+    later()
+    await compu.sessions.discard(session.id) // en la compu no tiene series
+    expect(await sync(compu)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect((await compu.db.sessions.get(session.id))?.id).toBe(session.id)
+    expect(await compu.db.setLogs.count()).toBe(1)
+  })
+
+  test('el borrado de una sesión y el de sus series no la reviven, aunque lleguen en otro orden', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    const log = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+    await settle()
+    later()
+    await compu.sessions.removeSet(log.id)
+    await compu.sessions.discard(session.id)
+    await settle()
+    await expectSame()
+    expect(await iphone.db.sessions.count()).toBe(0)
+    expect(await iphone.db.setLogs.count()).toBe(0)
+  })
+
+  test('dos rutinas activas: los dos terminan con la misma, la última activada', async () => {
+    const first = await iphone.routines.importDraft(sampleDraft(), 'Una')
+    later()
+    const second = await compu.routines.importDraft(sampleDraft(), 'Dos')
+    await settle()
+    await expectSame()
+    for (const device of [iphone, compu]) {
+      expect((await device.db.routines.toArray()).filter(r => r.isActive).map(r => r.id)).toEqual([second.id])
+    }
+    expect((await iphone.db.routines.get(first.id))?.activatedAt).toBe(first.activatedAt)
+  })
+
+  test('sin ninguna rutina activa se activa la última, sin tocar activatedAt', async () => {
+    const first = await iphone.routines.importDraft(sampleDraft(), 'Una')
+    later()
+    const second = await iphone.routines.importDraft(sampleDraft(), 'Dos')
+    await settle()
+    later()
+    await compu.routines.remove(second.id)
+    await settle()
+    await expectSame()
+    expect(await iphone.db.routines.get(first.id)).toMatchObject({ isActive: true, activatedAt: first.activatedAt })
+  })
+
+  test('activar otra rutina en la compu no corta la sesión abierta del iPhone', async () => {
+    const other = await compu.routines.importDraft(sampleDraft(), 'Otra')
+    await settle()
+    later()
+    const { session, routine } = await startWorkout(iphone)
+    await settle()
+    later()
+    await compu.routines.activate(other.id)
+    await settle()
+    await expectSame()
+    expect((await iphone.sessions.getOpen())?.id).toBe(session.id)
+    expect((await iphone.sessions.getOpen())?.routineId).toBe(routine.id)
+    expect((await iphone.routines.getActiveTree())?.routine.id).toBe(other.id)
+  })
+
+  test('destildar, sincronizar y volver a tildar con el reloj atrasado conserva la serie', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    const item = tree.days[0].items[0]
+    const log = await tick(iphone, session.id, item.id, 1)
+    await settle()
+    later()
+    await compu.sessions.removeSet(log.id)
+    await settle()
+    later()
+    at(-10 * MIN)
+    await tick(iphone, session.id, item.id, 1)
+    await settle()
+    await expectSame()
+    expect(await compu.db.setLogs.count()).toBe(1)
+  })
+
+  test('una novedad de una tabla desconocida se ignora y el resto se aplica', async () => {
+    const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+    await sync(compu)
+    iphone.api.afterServer = (_request, response) => {
+      response.changes.unshift(
+        { table: 'figures', op: 'put', row: { id: 'fig:x', updatedAt: new Date().toISOString() } },
+        { table: 'figures', op: 'delete', id: 'fig:y', updatedAt: new Date().toISOString() },
+      )
+    }
+    expect(await sync(iphone)).toBe('ok')
+    expect((await iphone.routines.getActiveTree())?.routine.id).toBe(routine.id)
+  })
+
+  test('una fila rechazada no frena a las demás y se reintenta solo si cambia', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Mala')
+    server.rejects = (table, row) => (table === 'routines' && (row as { name?: string }).name === 'Mala' ? 'campo inválido' : undefined)
+    expect(await sync(iphone)).toBe('ok')
+    expect(server.live('routineItems')).toHaveLength(5)
+    expect(server.live('routines')).toHaveLength(0)
+    expect(await iphone.db.outbox.toArray()).toMatchObject([{ key: `routines:${routine.id}`, blocked: 'campo inválido' }])
+
+    iphone.api.requests = []
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests.flatMap(r => r.changes)).toEqual([])
+
+    server.rejects = undefined
+    later()
+    await iphone.routines.setDuration(routine.id, 4)
+    expect(await sync(iphone)).toBe('ok')
+    expect(server.live('routines')).toHaveLength(1)
+    expect(await iphone.db.outbox.count()).toBe(0)
+  })
+
+  test('1.200 series viejas bajan completas a un dispositivo nuevo', async () => {
+    const { session } = await startWorkout(iphone)
+    await iphone.db.transaction('rw', iphone.db.setLogs, iphone.db.outbox, async () => {
+      for (let n = 1; n <= 1200; n++) {
+        const stamp = new Date(T0 - 1_000_000 + n).toISOString()
+        const row = { id: `s${n}`, sessionId: session.id, exerciseName: 'Remo', exerciseKey: 'remo', setNumber: n, reps: 5, doneAt: stamp, createdAt: stamp, updatedAt: stamp }
+        await iphone.db.setLogs.add(row)
+        await iphone.db.outbox.add({ key: `setLogs:s${n}`, table: 'setLogs', id: `s${n}`, op: 'put', updatedAt: stamp, queuedAt: stamp, token: `t${n}` })
+      }
+    })
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests.every(r => r.changes.length <= 200)).toBe(true)
+    expect(await iphone.db.outbox.count()).toBe(0)
+
+    expect(await sync(compu)).toBe('ok')
+    expect(await compu.db.setLogs.count()).toBe(1200)
+  }, 30_000)
+
+  test('un fallo a mitad de camino no aplica nada ni mueve el cursor', async () => {
+    server = createFakeServer({ pageSize: 3 })
+    iphone.api = server.api()
+    compu.api = server.api()
+    await startWorkout(compu)
+    expect(await sync(compu)).toBe('ok')
+    iphone.api.faults = [undefined, 'before'] // entra la primera página y se corta en la segunda
+    const cursor = await iphone.meta.get('syncCursor')
+    expect(await sync(iphone)).toBe('offline')
+    for (const rows of Object.values(await snapshot(iphone))) expect(rows).toEqual([])
+    expect(await iphone.meta.get('syncCursor')).toBe(cursor)
+    expect(await iphone.meta.get('syncProblem')).toBe('offline')
+
+    expect(await sync(iphone)).toBe('ok')
+    await expectSame()
+    expect(await iphone.meta.get('syncProblem')).toBeUndefined()
+    expect(await iphone.meta.get('lastSyncAt')).toBeDefined()
+  })
+
+  test('si la versión del servidor llega y después se corta, el reintento la vuelve a pedir', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    later()
+    at(-10 * MIN)
+    await iphone.routines.setDuration(routine.id, 3) // queda pendiente, más viejo que lo de la compu
+    later(20 * MIN)
+    await compu.routines.setDuration(routine.id, 8)
+    await sync(compu)
+    // el iPhone ya pasó ese rev: la única forma de recibirlo es como respuesta a su cambio viejo
+    const cursor = String(Math.max(...[...server.rows.values()].map(s => s.rev)))
+    await iphone.meta.set('syncCursor', cursor)
+    iphone.api.afterServer = () => {
+      iphone.api.afterServer = undefined
+      iphone.api.faults = ['before']
+      return iphone.sessions.start(routine.id, routine.id) // algo nuevo pendiente, para que haya otro pedido
+    }
+    expect(await sync(iphone)).toBe('offline')
+    expect(await sync(iphone)).toBe('ok')
+    expect((await iphone.db.routines.get(routine.id))?.durationWeeks).toBe(8)
+  })
+
+  test('borrar algo que el servidor todavía no tenía no deja distintos a los dispositivos', async () => {
+    server = createFakeServer({ pageSize: 2 })
+    iphone.api = server.api()
+    compu.api = server.api()
+    const { tree, session } = await startWorkout(iphone)
+    await settle()
+    later()
+    await compu.routines.importDraft(sampleDraft(), 'Muchas novedades') // para que el iPhone necesite varias páginas
+    expect(await sync(compu)).toBe('ok')
+    later()
+    const item = tree.days[0].items[0]
+    const log = await tick(compu, session.id, item.id, 1) // la compu la tildó antes, y todavía no la subió
+    later()
+    await tick(iphone, session.id, item.id, 1)
+    later()
+    await iphone.sessions.removeSet(log.id) // el iPhone la destildó después, sin haberla subido nunca
+    let pushed = false
+    iphone.api.afterServer = async () => {
+      if (pushed) return
+      pushed = true
+      await syncNow(compu.db, compu.api) // sube su serie cuando el borrado ya pasó de largo
+    }
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests.length).toBeGreaterThan(1)
+    await settle()
+    await expectSame()
+  })
+
+  test('respuestas 401, 409, 500, corte y espera agotada dan su outcome y no tocan datos', async () => {
+    await startWorkout(iphone)
+    const before = { tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get('syncCursor') }
+    const respond = (status: number, body: string) => (async () => new Response(body, { status })) as typeof fetch
+    const hangs: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new DOMException('abort', 'AbortError'))))
+    const cases: Array<[typeof fetch, string]> = [
+      [respond(401, '{"code":"no_access","message":""}'), 'no_access'],
+      [respond(409, '{"code":"update_required","message":""}'), 'update_required'],
+      [respond(422, '{"code":"invalid_request","message":""}'), 'server_error'],
+      [respond(500, '{"code":"server_error","message":""}'), 'server_error'],
+      [respond(200, '<!doctype html>'), 'server_error'],
+      [respond(200, '{"cursor":1,"changes":[{"table":"routines","op":"put"}],"hasMore":false,"rejected":[]}'), 'server_error'],
+      [async () => { throw new TypeError('Load failed') }, 'offline'],
+    ]
+    for (const [fetchFn, outcome] of cases) {
+      expect(await syncNow(iphone.db, createSyncApi(fetchFn))).toBe(outcome)
+      expect(await iphone.meta.get('syncProblem')).toBe(outcome)
+    }
+
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    let asked = false
+    const pending = syncNow(iphone.db, createSyncApi((url, init) => { asked = true; return hangs(url, init) }))
+    while (!asked) await new Promise(resolve => setImmediate(resolve))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(await pending).toBe('offline')
+
+    expect({ tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get('syncCursor') }).toEqual(before)
+  })
+
+  test('dos pedidos a la vez hacen una corrida y la repiten una sola vez', async () => {
+    iphone.api.requests = []
+    const all = [syncNow(iphone.db, iphone.api), syncNow(iphone.db, iphone.api), syncNow(iphone.db, iphone.api)]
+    expect(await Promise.all(all)).toEqual(['ok', 'ok', 'ok'])
+    expect(iphone.api.requests).toHaveLength(2)
+  })
+
+  test('restaurar un respaldo en uno deja al otro igual a ese respaldo', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    await tick(iphone, session.id, tree.days[0].items[0].id, 1, { weightKg: 70 })
+    await iphone.sessions.finish(session.id, {})
+    await settle()
+    const backup = await exportBackup(iphone.db)
+    expect(validateBackup(JSON.parse(JSON.stringify(backup))).ok).toBe(true)
+    later()
+    const extra = await startWorkout(compu, 'Después del respaldo')
+    await tick(compu, extra.session.id, extra.tree.days[0].items[0].id, 1)
+    await compu.sessions.finish(extra.session.id, {})
+    await settle()
+
+    later()
+    expect(await sync(compu)).toBe('ok')
+    await importBackup(backup, compu.db)
+    await settle()
+    await expectSame()
+    const strip = (rows: Array<{ id: string; updatedAt: string }>) => rows.map(({ updatedAt: _u, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))
+    const after = await exportBackup(iphone.db)
+    for (const table of SYNCED_TABLES) expect(strip(after[table])).toEqual(strip(backup[table]))
+  })
+
+  test('una restauración cortada entre dos envíos termina con los dos en la rutina activa del respaldo y el mismo activatedAt', async () => {
+    const wanted = await compu.routines.importDraft(sampleDraft(), 'La del respaldo')
+    await settle()
+    const backup = await exportBackup(compu.db)
+    later()
+    // muchos ejercicios de más, para que la restauración no entre en un solo envío
+    const big = sampleDraft()
+    big.days[0].items = Array.from({ length: 450 }, () => big.days[0].items[2])
+    await compu.routines.importDraft(big, 'La nueva')
+    await settle()
+
+    later()
+    await importBackup(backup, compu.db)
+    compu.api.faults = [undefined, 'before'] // sale el primer envío y el resto no
+    expect(await sync(compu)).toBe('offline')
+    expect(await sync(iphone)).toBe('ok') // ve la restauración a medias
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    for (const device of [iphone, compu]) {
+      const active = (await device.db.routines.toArray()).filter(r => r.isActive)
+      expect(active.map(r => [r.id, r.activatedAt])).toEqual([[wanted.id, wanted.activatedAt]])
+    }
+  }, 30_000)
+
+  test('un cierre con dolor y nota hecho sin señal no lo pisa el cierre automático del otro', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    later()
+    const older = await iphone.sessions.start(routine.id, tree.days[0].id)
+    await tick(iphone, older.id, tree.days[0].items[0].id, 1)
+    expect(await sync(iphone)).toBe('ok')
+    later()
+    await compu.sessions.start(routine.id, tree.days[1].id) // todavía no vio la del iPhone
+    later()
+    at(-10 * MIN)
+    await iphone.sessions.finish(older.id, { heelPain: 7, notes: 'Me dolió' }) // sin señal y con el reloj atrasado
+    expect(await sync(compu)).toBe('ok') // ve dos abiertas y cierra la vieja
+    expect((await compu.db.sessions.get(older.id))?.finishedAt).toBeDefined()
+    expect(await sync(compu)).toBe('ok') // y sube el arreglo antes de que el iPhone suba su cierre
+    await settle()
+    await expectSame()
+    for (const device of [iphone, compu]) {
+      expect(await device.db.sessions.get(older.id)).toMatchObject({ heelPain: 7, notes: 'Me dolió' })
+    }
+  })
+
+  test('un cambio real le gana al arreglo automático aunque haya salido en el mismo milisegundo siguiente', async () => {
+    const first = await iphone.routines.importDraft(sampleDraft(), 'Una')
+    later()
+    await iphone.routines.importDraft(sampleDraft(), 'Dos')
+    await settle()
+    // el iPhone no vio nada más nuevo que la fila, y su reloj atrasa: su próximo cambio es lo visto + lo mínimo
+    const row = (await iphone.db.routines.get(first.id))!
+    await iphone.meta.set('lastStamp', row.updatedAt)
+    at(-60 * MIN)
+    await iphone.routines.setDuration(first.id, 8)
+    const real8 = (await iphone.db.routines.get(first.id))!
+    expect(Date.parse(real8.updatedAt) - Date.parse(row.updatedAt)).toBeGreaterThan(1)
+  })
+})
+
+describe('sin conectar', () => {
+  test('sin conectar no se hace ningún pedido', async () => {
+    const lone = createDevice('suelto', server)
+    await clearDevice(lone)
+    await startWorkout(lone)
+    expect(await syncNow(lone.db, lone.api)).toBe('not_connected')
+    expect(lone.api.requests).toEqual([])
+    expect(await lone.meta.get('syncProblem')).toBeUndefined()
+  })
+})

@@ -23,6 +23,7 @@ export type SnapshotRow = { id: string; createdAt: string; json: string }
 export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp'] as const
 
 const LAST_STAMP = 'lastStamp'
+const STEP_MS = 2
 
 type Stamped = { id: string; updatedAt: string }
 
@@ -32,9 +33,13 @@ async function lastStampMs(db: GymDb): Promise<number> {
   return Number.isNaN(ms) ? 0 : ms
 }
 
-/** Una fecha posterior a toda fecha que este dispositivo haya visto, aunque su reloj atrase. */
+/**
+ * Una fecha posterior a toda fecha que este dispositivo haya visto, aunque su reloj atrase. El margen es de 2 ms y no
+ * de 1 porque los arreglos automáticos de `apply.ts` usan la fecha de la fila + 1 ms: un cambio real tiene que
+ * ganarles, y con la misma fecha el servidor se queda con el primero que llega.
+ */
 export async function nextStamp(db: GymDb): Promise<string> {
-  const stamp = new Date(Math.max(Date.now(), (await lastStampMs(db)) + 1)).toISOString()
+  const stamp = new Date(Math.max(Date.now(), (await lastStampMs(db)) + STEP_MS)).toISOString()
   await db.meta.put({ key: LAST_STAMP, value: stamp })
   return stamp
 }

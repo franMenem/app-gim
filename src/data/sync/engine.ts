@@ -1,0 +1,131 @@
+/** Una corrida de sincronización: sube lo pendiente, baja las novedades y las aplica de una vez. */
+import type { GymDb } from '../db'
+import { applyRemote, changeKey, type Sent } from './apply'
+import { ApiError, type SyncApi } from './client'
+import type { Change, Row, SyncOutcome } from './protocol'
+import { SYNCED_TABLES, type OutboxRow } from './track'
+
+export type { SyncOutcome } from './protocol'
+
+const BATCH_SIZE = 200
+
+type Pending = { key: string; token: string; change: Change }
+
+/** Primero los borrados de series: así ningún dispositivo ve borrada una sesión antes que sus series. */
+const rank = (o: OutboxRow) => (o.table === 'setLogs' && o.op === 'delete' ? 0 : 1)
+
+/** Lo anotado que todavía no viajó en esta corrida (ni está apartado), armado con la fila como está ahora. */
+async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]> {
+  return db.transaction('r', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox], async () => {
+    const waiting = (await db.outbox.toArray())
+      .filter(o => o.blocked === undefined && sent.get(o.key)?.token !== o.token)
+      .sort((a, b) => rank(a) - rank(b) || a.queuedAt.localeCompare(b.queuedAt))
+      .slice(0, size)
+    return Promise.all(waiting.map(async o => {
+      const row = await db.table<Row, string>(o.table).get(o.id)
+      const change: Change = row ? { table: o.table, op: 'put', row } : { table: o.table, op: 'delete', id: o.id, updatedAt: o.updatedAt }
+      return { key: o.key, token: o.token, change }
+    }))
+  })
+}
+
+/**
+ * Las anotaciones no se borran hasta aplicar las novedades: si algo se corta antes, la próxima corrida las manda de
+ * nuevo (repetir no duplica nada) y así vuelve a recibir la versión del servidor de lo que había llegado viejo.
+ */
+async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize: number): Promise<void> {
+  let cursor = Number((await db.meta.get('syncCursor'))?.value) || 0
+  const sent: Sent = new Map()
+  const news = new Map<string, Change>() // la última versión recibida de cada fila
+  let hasMore: boolean
+  do {
+    const batch = await nextBatch(db, sent, batchSize)
+    const response = await api.sync({ schema: 1, cursor, changes: batch.map(p => p.change) })
+    for (const { key, token } of batch) sent.set(key, { token })
+    for (const { table, id, reason } of response.rejected) {
+      const flight = sent.get(`${table}:${id}`)
+      if (flight) flight.rejected = reason
+    }
+    for (const change of response.changes) {
+      const key = changeKey(change)
+      news.set(key, change)
+      const flight = sent.get(key)
+      if (flight) flight.seen = true
+    }
+    cursor = response.cursor
+    hasMore = response.hasMore
+  } while (hasMore || (await nextBatch(db, sent, 1)).length > 0)
+  await applyRemote(db, [...news.values()], cursor, { sent, connectedAt })
+}
+
+/** Anota cómo salió la corrida, salvo que en el medio se haya desconectado. */
+async function record(db: GymDb, connectedAt: string, outcome: SyncOutcome): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
+    if (outcome !== 'ok') await db.meta.put({ key: 'syncProblem', value: outcome })
+    else {
+      await db.meta.delete('syncProblem')
+      await db.meta.put({ key: 'lastSyncAt', value: new Date().toISOString() })
+    }
+  })
+}
+
+async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<SyncOutcome> {
+  const connectedAt = (await db.meta.get('cloudConnectedAt'))?.value
+  if (connectedAt === undefined) return 'not_connected'
+  let outcome: SyncOutcome = 'ok'
+  try {
+    await exchange(db, api, connectedAt, batchSize)
+  } catch (error) {
+    outcome = error instanceof ApiError ? error.kind : 'server_error'
+  }
+  await record(db, connectedAt, outcome)
+  return outcome
+}
+
+/** Entre pestañas, una por vez (donde el navegador lo permite). */
+function locked<T>(name: string, run: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks
+  return locks ? (locks.request(name, run) as Promise<T>) : run()
+}
+
+const running = new Map<GymDb, { again: boolean; done: Promise<SyncOutcome> }>()
+const listeners = new Set<() => void>()
+const notify = () => listeners.forEach(listener => listener())
+
+export const isSyncing = (db: GymDb): boolean => running.has(db)
+
+/** Avisa cuando empieza o termina una corrida. */
+export function subscribeSyncing(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
+/**
+ * Una sola corrida a la vez: un pedido durante una corrida la hace repetir al terminar.
+ * `batchSize` lo achican las pruebas para partir los envíos; el servidor no acepta más de 200.
+ */
+export function syncNow(db: GymDb, api: SyncApi, { batchSize = BATCH_SIZE }: { batchSize?: number } = {}): Promise<SyncOutcome> {
+  const current = running.get(db)
+  if (current) {
+    current.again = true
+    return current.done
+  }
+  const run = { again: false } as { again: boolean; done: Promise<SyncOutcome> }
+  running.set(db, run)
+  run.done = (async () => {
+    try {
+      let outcome: SyncOutcome
+      do {
+        run.again = false
+        outcome = await locked(`sync:${db.name}`, () => syncOnce(db, api, batchSize))
+      } while (run.again)
+      return outcome
+    } finally {
+      running.delete(db)
+      notify()
+    }
+  })()
+  notify()
+  return run.done
+}
