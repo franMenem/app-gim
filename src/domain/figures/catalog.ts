@@ -1,6 +1,7 @@
 import { BASE } from './grupos/base'
 import { CORE } from './grupos/core'
 import { FUERZA } from './grupos/fuerza'
+import { MOVILIDAD } from './grupos/movilidad'
 import { RODILLA } from './grupos/rodilla'
 import type { Figure } from './types'
 
@@ -9,4 +10,5 @@ export const FIGURES: Figure[] = [
   ...FUERZA,
   ...RODILLA,
   ...CORE,
+  ...MOVILIDAD,
 ]

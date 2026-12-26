@@ -138,6 +138,24 @@ describe('catálogo', () => {
     expect(new Set(FIRST_BATCH.map((n) => findFigure(n))).size).toBe(20)
   })
 
+  test('todo ejercicio principal del CSV tiene croquis, salvo las excepciones anotadas', () => {
+    /** Nombre del CSV → por qué no tiene dibujo. */
+    const EXCEPTIONS: Record<string, string> = {}
+    const parsed = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
+    if (!parsed.ok) throw new Error('El CSV de la rutina no se pudo leer')
+    const main = [...new Set(parsed.draft.days.flatMap((d) => d.items.map((i) => i.name)))]
+    expect(main.length).toBeGreaterThan(90)
+    expect(main.filter((name) => !findFigure(name))).toEqual(Object.keys(EXCEPTIONS))
+  })
+
+  test('los primeros planos tienen las mismas piezas en todas las poses', () => {
+    for (const figure of FIGURES) {
+      if (figure.view !== 'sketch') continue
+      const shapeOf = (pose: typeof figure.poses[number]) => pose.map((s) => (s.type === 'line' ? `l${s.points.length}` : 'c'))
+      for (const pose of figure.poses) expect([figure.name, shapeOf(pose)]).toEqual([figure.name, shapeOf(figure.poses[0])])
+    }
+  })
+
   test('la búsqueda ignora mayúsculas y tildes, y no adivina', () => {
     expect(findFigure('  box jump AL CAJON ')?.name).toBe('Box Jump al cajón')
     expect(findFigure('Remo invertido en anillas con los pies elevados')).toBeUndefined()
@@ -197,7 +215,7 @@ describe('catálogo', () => {
 
   test.each([
     'Monster walk lateral con banda', 'Caminata lateral con minibanda en las rodillas', 'Lateral Step-Down', 'Lateral Lunge excéntrico',
-    'Estocada lateral con peso corporal y ida corta, pie completo apoyado', 'Elevaciones laterales',
+    'Estocada lateral con peso corporal y ida corta, pie completo apoyado', 'Elevaciones laterales', 'Cossack Squat',
   ])('en %s ninguna rodilla se mete hacia adentro', (name) => {
     /** Cuánto se sale la rodilla de la línea cadera→tobillo (positivo: a la derecha). */
     const out = (hip: Pt, knee: Pt, ankle: Pt) => knee[0] - (hip[0] + ((ankle[0] - hip[0]) * (knee[1] - hip[1])) / (ankle[1] - hip[1]))

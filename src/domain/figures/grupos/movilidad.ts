@@ -1,0 +1,321 @@
+/* Tanda 4: movilidad, liberación y respiración. */
+import type { BodyFigure, Figure, Gear, Pose, Pt } from '../types'
+import { anchoredBand, feet, legThrough, lower, reps, variant } from './comun'
+import { PRIMEROS_PLANOS, under, type Roller } from './primerplano'
+import { side, SIDE_STAND } from './rodilla'
+
+const line = (...points: Pt[]): Gear => ({ kind: 'path', points, width: 3 })
+const rollArrow = (x: number, y: number): Gear[] => [
+  line([x - 20, y], [x + 20, y]), line([x - 13, y - 6], [x - 20, y], [x - 13, y + 6]), line([x + 13, y - 6], [x + 20, y], [x + 13, y + 6]),
+]
+
+/* ── rodillo y pelota ── */
+
+const roller = (at: Pt, r: number): Gear => ({ kind: 'disc', at, r, width: 5 })
+const spikes = (at: Pt): Gear => ({ kind: 'disc', at, r: 3, solid: true })
+const ball = (at: Pt, r: number): Gear => ({ kind: 'disc', at, r, width: 4, solid: true })
+
+function release(name: string, poses: Pose[], gear: Gear[], cues: string[], extra: Partial<BodyFigure> = {}): BodyFigure {
+  return {
+    name,
+    aliases: [],
+    view: 'side',
+    anchor: 'hip',
+    fixed: [],
+    poses,
+    phases: reps(2.5, 0.4, 2.5, ['Rodá lento', 'Frená en lo tenso', 'Volvé lento']),
+    still: 0,
+    gear,
+    zone: { joint: 'nearHip', toward: 'nearKnee', at: 0.5 },
+    cues,
+    ...extra,
+  }
+}
+
+const prone = (x: number): Pose => ({ anchor: [x, 150], torso: -90, leg: [-90, -90], foot: 130, arm: [180, 90] })
+const PRONE = [prone(116), prone(138)]
+const quadCues = ['Lento: frená en los puntos tensos.', 'Abdomen firme, sin hundir la cintura.', 'Nunca sobre la rodilla.']
+const quadRoll = release('Foam roller cuádriceps, aductores, gemelos', PRONE, [roller([150, 166], 11), spikes([150, 166]), ...rollArrow(150, 122)], quadCues)
+
+const sitting = (x: number, y: number): Pose => ({ anchor: [x, y], torso: -38, leg: [-90, -90], foot: 30, arm: { to: [60, 174], bend: -1 } })
+const SEATED = [sitting(84, 157), sitting(98, 157)]
+const calfZone = { joint: 'nearAnkle', toward: 'nearKnee', at: 0.5 } as const
+const calfRoll = release('Foam roller gemelos y sóleo', SEATED, [roller([150, 170], 9), spikes([150, 170]), ...rollArrow(150, 126)], ['Rodilla estirada para el gemelo, flexionada para el sóleo.', 'Lento, frená en los puntos tensos.'], { zone: calfZone })
+const hamRoll = release('Foam roller isquios, glúteos, gemelos', SEATED, [roller([112, 170], 9), spikes([112, 170]), ...rollArrow(116, 126)], ['Lento, frená en los puntos tensos.', 'Nunca sobre la rodilla.'])
+
+const onBack = (x: number): Pose => ({ anchor: [x, 163], torso: -80, neck: -74, leg: { to: [158, 175], bend: -1 }, arm: { rel: [-19, -4], bend: -1 } })
+const backRoll = release('Foam roller dorsal + espalda alta', [onBack(112), onBack(128)], [roller([76, 168], 9), spikes([76, 168]), ...rollArrow(80, 112)], ['Rodá solo la espalda alta, no la lumbar.', 'Sostené la cabeza con las manos.', 'Cadera apenas despegada del piso.'], { fixed: [...feet], zone: { joint: 'shoulder' } })
+
+const releases: BodyFigure[] = [
+  quadRoll,
+  variant(quadRoll, {
+    name: 'Foam roller cuádriceps, banda IT, aductores',
+    cues: ['Lento: frená en los puntos tensos.', 'Para la banda IT, ponete de costado.'],
+  }),
+  calfRoll, hamRoll, backRoll,
+  variant(quadRoll, {
+    name: 'Pelota de lacrosse en cuádriceps, aductores y gemelos',
+    gear: [ball([150, 168], 8), ...rollArrow(150, 122)],
+    cues: ['Lento: frená en los puntos tensos.', 'Nunca sobre la rodilla.'],
+  }),
+  variant(quadRoll, {
+    name: 'Pelota de lacrosse en cuádriceps, banda iliotibial y aductores',
+    gear: [ball([150, 168], 8), ...rollArrow(150, 122)],
+    cues: ['Lento: frená en los puntos tensos.', 'Para la banda iliotibial, ponete de costado.'],
+  }),
+  variant(calfRoll, {
+    name: 'Pelota de lacrosse en gemelos y sóleo, sentado',
+    gear: [ball([150, 171], 7), ...rollArrow(150, 126)],
+    cues: ['Presión moderada, sin dolor fuerte.', 'Frená en los puntos tensos.'],
+  }),
+  variant(hamRoll, {
+    name: 'Pelota de lacrosse en isquios, glúteos y gemelos',
+    gear: [ball([112, 171], 7), ...rollArrow(116, 126)],
+    cues: ['Presión moderada, sin dolor fuerte.', 'Nunca sobre la rodilla.'],
+  }),
+]
+
+/* ── CARs de cadera y hombro ── */
+
+const carStand = { anchor: [104, 176] as Pt, torso: 1, farLeg: [1, -2] as [number, number], arm: [185, 170] as [number, number], farArm: { to: [149, 72] as Pt, bend: 1 as const } }
+const carPose = (leg: [number, number], short: number, foot: number): Pose => ({ ...carStand, leg, legShort: [1, short], foot, farLegShort: [1, 1], farFoot: 90 })
+
+function hipCars(name: string, ankle: boolean, cues: string[], aliases: string[] = []): BodyFigure {
+  const feetAngles = ankle ? [60, 130, 70] : [90, 100, 110]
+  return {
+    name,
+    aliases,
+    view: 'side',
+    anchor: 'farAnkle',
+    fixed: ['farAnkle'],
+    poses: [carPose([0, -92], 1, feetAngles[0]), carPose([20, -84], 0.3, feetAngles[1]), carPose([76, 26], 1, feetAngles[2])],
+    phases: [
+      { to: 1, seconds: 2, text: 'Rodilla arriba y hacia afuera', linear: true },
+      { to: 2, seconds: 2, text: 'Llevala atrás, rotando', linear: true },
+      { to: 0, seconds: 2.5, text: 'Volvé adelante', linear: true },
+    ],
+    still: 0,
+    gear: [
+      { kind: 'wall', x: 154 },
+      { kind: 'path', points: [[150, 128], [142, 142], [120, 152], [98, 152], [78, 142], [70, 128]], width: 2, tone: 'care', dash: '4 4' },
+      line([80, 135], [70, 128], [68, 140]),
+    ],
+    zone: { joint: 'hip' },
+    cues,
+  }
+}
+
+const shoulderCircle = (angle: number): Pose => ({ anchor: [116, 176], torso: 0, leg: [1, -2], arm: [angle, angle], farArm: [180, 176] })
+const shoulderCars: BodyFigure = {
+  name: 'CARs de hombro',
+  aliases: [],
+  view: 'side',
+  scale: 0.75,
+  anchor: 'nearAnkle',
+  fixed: [...feet],
+  poses: [180, 90, 0, -90, -180].map(shoulderCircle),
+  phases: [
+    { to: 1, seconds: 1.5, text: 'Subí por adelante', linear: true },
+    { to: 2, seconds: 1.5, text: 'Bien arriba', linear: true },
+    { to: 3, seconds: 1.5, text: 'Seguí por atrás', linear: true },
+    { to: 4, seconds: 1.5, text: 'Completá el círculo', linear: true },
+    { to: 0, seconds: 0, text: 'Completá el círculo' },
+  ],
+  still: 1,
+  gear: [{ kind: 'disc', at: 'shoulder', r: 41, width: 2, tone: 'care', dash: '4 5' }],
+  zone: { joint: 'shoulder' },
+  cues: ['El círculo más grande que puedas, lento.', 'No arquees la espalda ni gires el tronco.', 'Sin dolor.'],
+}
+
+/* ── tobillo contra la pared ── */
+
+const kneeToWall = (shin: number, thigh: number): Pose => ({ anchor: [156, 176], torso: 0, leg: [shin, thigh], farLeg: { to: [82, 172], bend: -1 }, arm: { to: [169, 101], bend: 1 } })
+const dorsiflexion: BodyFigure = {
+  name: 'Dorsiflexión rodilla a la pared',
+  aliases: [],
+  view: 'side',
+  anchor: 'nearAnkle',
+  fixed: ['nearAnkle', 'nearHand'],
+  poses: [kneeToWall(8, -86), kneeToWall(31, -82)],
+  phases: reps(2, 2, 1, ['Rodilla hacia la pared', 'Talón pegado al piso', 'Volvé']),
+  still: 1,
+  gear: [{ kind: 'wall', x: 183 }],
+  zone: { joint: 'nearAnkle' },
+  cues: ['El talón no se despega del piso.', 'La rodilla va derecho, sin irse hacia adentro.', 'Medí la distancia del pie a la pared y anotala.'],
+}
+
+const bandDorsiflexion = variant(dorsiflexion, {
+  name: 'Dorsiflexión de tobillo con banda tirando hacia atrás',
+  gear: [...dorsiflexion.gear, ...anchoredBand([40, 170], { at: 'nearAnkle', dx: -2 }, 34)],
+  cues: ['La banda tira del tobillo hacia atrás.', 'El talón no se despega del piso.'],
+})
+
+/* ── respiración ── */
+
+const breathe = (seconds: [number, number]) => [
+  { to: 1, seconds: seconds[0], text: 'Inhalá por la nariz: sube la panza' },
+  { to: 1, seconds: 1, text: 'Pausa' },
+  { to: 0, seconds: seconds[1], text: 'Exhalá largo' },
+  { to: 0, seconds: 1, text: 'Pausa' },
+]
+
+const lying = { anchor: [112, 169] as Pt, torso: -90, neck: -90 }
+const belly = (legs: Partial<Pose> & Pick<Pose, 'leg'>): Pose[] => [
+  { ...lying, curve: 0, arm: { to: [93, 163], bend: -1 }, ...legs },
+  { ...lying, curve: 8, arm: { to: [93, 155], bend: -1 }, ...legs },
+]
+const breathArrow: Gear[] = [line([98, 118], [98, 92]), line([92, 100], [98, 92], [104, 100])]
+
+function breathing(name: string, poses: Pose[], gear: Gear[], cues: string[], aliases: string[] = []): BodyFigure {
+  return {
+    name,
+    aliases,
+    view: 'side',
+    anchor: 'hip',
+    fixed: ['hip', 'shoulder'],
+    poses,
+    phases: breathe([4, 5]),
+    still: 1,
+    gear: [...gear, ...breathArrow],
+    zone: lower,
+    cues,
+  }
+}
+
+const breathCues = ['Inhalá por la nariz inflando la panza.', 'Exhalá largo, costillas abajo.', 'Lumbar apoyada en el piso.']
+const onBench = belly({ leg: [-90, 180] })
+const breath9090 = breathing('Respiración diafragmática 90/90', onBench, [{ kind: 'bench', from: [126, 132], to: [174, 132] }], breathCues, ['Respiración diafragmática'])
+const chairBreath = variant(breath9090, {
+  name: 'Respiración diafragmática acostado con las piernas sobre una silla',
+  gear: [line([126, 131], [172, 131], [172, 80]), line([130, 131], [130, 178]), line([172, 131], [172, 178]), ...breathArrow],
+  cues: breathCues.slice(0, 2),
+})
+
+/* con algo bajo la planta: rodillas flexionadas y un pie apoyado encima */
+const footUp = belly({ leg: { to: [156, 162], bend: -1 }, farLeg: { to: [144, 175], bend: -1 } })
+const underFoot = (kind: Roller): Gear[] =>
+  under(kind, [164, 171], 7).map((shape): Gear =>
+    shape.type === 'line'
+      ? { kind: 'path', points: shape.points, width: shape.width }
+      : { kind: 'disc', at: shape.center, r: shape.r, width: shape.width, solid: shape.fill === 'tone' })
+
+const footCues = ['Inhalá por la nariz inflando la panza.', 'Exhalá largo y aflojá el pie.', 'Presión suave bajo la planta.']
+const footBreath = (name: string, kind: Roller, cues: string[], aliases: string[] = []) => breathing(name, footUp, underFoot(kind), cues, aliases)
+
+const breaths: BodyFigure[] = [
+  breath9090, chairBreath,
+  footBreath('Respiración + botella congelada en planta', 'bottle', footCues, ['Respiración diafragmática con botella congelada bajo la planta']),
+  footBreath('Respiración diafragmática + pelota en planta', 'ball', [...footCues.slice(0, 2), 'Opcional: algo frío al terminar.']),
+  footBreath('Respiración diafragmática con toalla fría bajo la planta', 'towel', footCues.slice(0, 2)),
+  footBreath('Respiración diafragmática con pelota rodando suave bajo la planta', 'ball', footCues),
+  footBreath('Respiración diafragmática con pelota de tenis bajo la planta', 'tennis', footCues),
+]
+
+/* ── flexor de cadera y medio split ── */
+
+function couchPose(hip: Pt, farAnkle: Pt, farKnee: Pt): Pose {
+  const far = legThrough(hip, farKnee, farAnkle)
+  return { anchor: hip, torso: -2, leg: { to: [150, 176], bend: -1 }, farLeg: far.spec, farLegShort: far.short, farFoot: -40, arm: { to: [hip[0] + 24, hip[1] - 3], bend: 1 } }
+}
+const couch: BodyFigure = {
+  name: 'Couch stretch (flexor de cadera)',
+  aliases: ['Couch stretch'],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['nearAnkle'],
+  poses: [couchPose([106, 141], [75, 134], [84, 174]), couchPose([113, 145], [75, 134], [84, 174])],
+  phases: reps(3, 5, 2, ['Cadera adelante', 'Sostené 45 segundos', 'Aflojá']),
+  still: 1,
+  gear: [{ kind: 'wall', x: 66 }],
+  zone: { joint: 'farHip' },
+  cues: ['Glúteo apretado y pelvis hacia adentro.', 'No arquees la espalda baja.', 'Rodilla de atrás sobre algo blando.'],
+}
+const lowLunge = variant(couch, {
+  name: 'Estocada baja con rodilla apoyada sobre un almohadón y glúteo apretado',
+  poses: [couchPose([106, 141], [43, 174], [84, 171]), couchPose([113, 145], [43, 174], [84, 171])],
+  gear: [line([70, 178], [98, 178])],
+  cues: ['Glúteo apretado y pelvis hacia adentro.', 'No arquees la espalda baja.'],
+})
+
+const split = (torso: number, leg: number, arm: [number, number]): Pose => ({
+  anchor: [92, 174], torso, leg: [leg, leg], foot: 12, farLeg: [90, 0], farFoot: -90, arm,
+})
+const halfSplit: BodyFigure = {
+  name: 'Half Split con PAILs/RAILs',
+  aliases: ['Half Split'],
+  view: 'side',
+  anchor: 'farKnee',
+  fixed: ['farKnee', 'farAnkle'],
+  poses: [split(28, -57, [160, 140]), split(68, -57, [176, 168]), split(68, -63, [176, 168])],
+  phases: [
+    { to: 1, seconds: 3, text: 'Doblá desde la cadera' },
+    { to: 1, seconds: 10, text: 'Empujá el talón contra el piso' },
+    { to: 2, seconds: 1, text: 'Ahora levantá el talón' },
+    { to: 2, seconds: 10, text: 'Sostené 10 segundos en el aire' },
+    { to: 0, seconds: 2, text: 'Volvé despacio' },
+  ],
+  still: 1,
+  gear: [],
+  zone: { joint: 'nearHip', toward: 'nearKnee', at: 0.55 },
+  cues: ['Espalda larga: doblá desde la cadera.', 'Empujá el talón contra el piso 10 segundos.', 'Después levantalo 10 segundos sin manos.'],
+}
+
+/* ── pecho en el marco y colgarse ── */
+
+const onFrame: Pose = { anchor: [120, 72], torso: 0, leg: [-3, -3], farLeg: [3, 3], foot: 100, farFoot: 260, arm: [92, 0], farArm: [268, 360] }
+const hanging: Pose = { anchor: [120, 71], torso: 0, leg: [-3, -3], farLeg: [3, 3], legShort: [0.55, 1], foot: 160, farFoot: 200, arm: [16, 4], farArm: [344, 356] }
+const chest: BodyFigure = {
+  name: 'Estiramiento de pectoral en marco + colgarse de la barra',
+  aliases: ['Estiramiento de pectoral en marco'],
+  view: 'front',
+  scale: 0.8,
+  anchor: 'shoulder',
+  fixed: [],
+  poses: [onFrame, hanging],
+  phases: [
+    { to: 0, seconds: 4, text: 'En el marco, 45 segundos' },
+    { to: 1, seconds: 1.5, text: 'Pasá a la barra' },
+    { to: 1, seconds: 4, text: 'Colgate 45 segundos' },
+    { to: 0, seconds: 1.5, text: 'Volvé al marco' },
+  ],
+  still: 0,
+  gear: [{ kind: 'pullbar', at: [120, 29], width: 70 }],
+  zone: { joint: 'nearShoulder' },
+  cues: ['En el marco: codos a la altura del hombro, avanzá suave.', 'Colgado: aflojá los hombros, sin balanceo.', 'Sin dolor en el hombro.'],
+}
+
+/* ── Cossack con TRX ── */
+
+const reach = { arm: [148, 300] as [number, number], farArm: [212, 60] as [number, number], armShort: [0.7, 0.7] as [number, number] }
+const cossackStand: Pose = { ...SIDE_STAND, ...reach, farFoot: 260 }
+const straps: Gear[] = [
+  { kind: 'path', points: [[122, 6], 'nearHand'], width: 2 },
+  { kind: 'path', points: [[122, 6], 'farHand'], width: 2 },
+  { kind: 'disc', at: [122, 6], r: 4, solid: true },
+]
+const cossack: BodyFigure = {
+  name: 'Cossack Squat asistido (TRX)',
+  aliases: ['Cossack Squat'],
+  view: 'front',
+  anchor: 'nearAnkle',
+  fixed: ['nearAnkle'],
+  poses: [cossackStand, side(150, 132, [184, 150], [109, 153], { ...reach, farFoot: 325 })],
+  phases: reps(3, 0.6, 1.5, ['Bajá hacia un lado', 'La otra punta mira arriba', 'Volvé ayudándote']),
+  still: 1,
+  gear: straps,
+  zone: { joint: 'nearKnee' },
+  cues: ['Bajá solo hasta donde la rodilla siga alineada con el pie.', 'Talón apoyado en la pierna que dobla.', 'Sostenete del TRX.'],
+}
+const columnCossack = variant(cossack, {
+  name: 'Sentadilla lateral asistida agarrado de una columna',
+  gear: [{ kind: 'path', points: [[122, 8], [122, 176]], width: 9, tone: 'floor' }],
+  cues: ['Agarrate de la columna con las dos manos.', 'La rodilla sigue la punta del pie.'],
+})
+
+export const MOVILIDAD: Figure[] = [
+  ...releases,
+  hipCars('CARs de cadera y tobillo', true, ['Rango máximo y controlado, sin mover la pelvis.', 'Sumá un círculo de tobillo.', 'Agarrate de la pared.']),
+  hipCars('CARs de cadera', false, ['Rango máximo y controlado, sin mover la pelvis.', 'Agarrate de la pared.']),
+  shoulderCars, dorsiflexion, bandDorsiflexion, ...breaths, couch, lowLunge, halfSplit, chest,
+  cossack, columnCossack, ...PRIMEROS_PLANOS,
+]
