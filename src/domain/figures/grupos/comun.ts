@@ -1,7 +1,7 @@
 /* Coordenadas en un viewBox de 240×200 con el piso en y=180; de costado, la persona mira a la derecha. */
 import { LENGTHS, solve } from '../kinematics'
 import { mixPose } from '../timeline'
-import type { BodyFigure, Phase, Pose, Pt } from '../types'
+import type { BodyFigure, Gear, Phase, Pose, Pt, Spot } from '../types'
 
 export const lower = { joint: 'hip', toward: 'shoulder', at: 0.35 } as const
 export const feet: ['nearAnkle', 'farAnkle'] = ['nearAnkle', 'farAnkle']
@@ -72,3 +72,32 @@ export function barPath(top: Pose, bottom: Pose, times: [number, number, number]
     still: steps,
   }
 }
+
+/** El mismo ángulo en el otro lado, para las vistas de frente. */
+export const mirrored = ([a, b]: [number, number]): [number, number] => [360 - a, 360 - b]
+
+/** De pie visto de frente, con la cadera en (120, 90). `arm` y los cambios valen para los dos lados. */
+export function front(arm: [number, number] = [176, 178], changes: Partial<Pose> = {}): Pose {
+  return { anchor: [120, 90], torso: 0, leg: [-4, -4], farLeg: [4, 4], foot: 100, farFoot: 260, arm, farArm: mirrored(arm), ...changes }
+}
+
+/** Una mancuerna parada (agarre neutro visto de costado, o sostenida contra el pecho). */
+export const upright = (at: 'nearHand' | 'farHand' = 'nearHand'): Gear[] => [
+  { kind: 'path', points: [{ at, dy: -8 }, { at, dy: 8 }], front: true },
+  { kind: 'path', points: [{ at, dx: -5, dy: -8 }, { at, dx: 5, dy: -8 }], width: 5, front: true },
+  { kind: 'path', points: [{ at, dx: -5, dy: 8 }, { at, dx: 5, dy: 8 }], width: 5, front: true },
+]
+
+/** Un poste con su polea en `at`, y el cable hasta la articulación. */
+export const pulley = (at: Pt, to: Spot, post: number): Gear[] => [
+  { kind: 'path', points: [[post, Math.min(at[1], 100) - 8], [post, 178]], width: 4 },
+  { kind: 'path', points: [[post, at[1]], at] },
+  { kind: 'disc', at, r: 4 },
+  { kind: 'path', points: [at, to], width: 2, front: true },
+]
+
+/** Un poste sin polea: el ancla de una banda. */
+export const anchoredBand = (at: Pt, to: Spot, post: number): Gear[] => [
+  { kind: 'path', points: [[post, Math.min(at[1], 100) - 8], [post, 178]], width: 6 },
+  { kind: 'path', points: [[post, at[1]], at, to], width: 3, front: true },
+]

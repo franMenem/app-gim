@@ -140,7 +140,7 @@ describe('catálogo', () => {
 
   test('la búsqueda ignora mayúsculas y tildes, y no adivina', () => {
     expect(findFigure('  box jump AL CAJON ')?.name).toBe('Box Jump al cajón')
-    expect(findFigure('Sprint en bici de 6 seg')).toBeUndefined()
+    expect(findFigure('Remo invertido en anillas con los pies elevados')).toBeUndefined()
   })
 
   test('los cuidados obligatorios están', () => {
