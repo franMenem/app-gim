@@ -175,3 +175,32 @@ def test_nuevo_codigo_imprime_24_caracteres_sin_confundibles():
     assert re.fullmatch(r"([A-HJ-KM-NP-Z2-9]{4}-){5}[A-HJ-KM-NP-Z2-9]{4}", code), code
     assert not set("IL1O0") & set(code)
     assert new_code() != code
+
+
+# En producción (cookie Secure) un código o una clave cortos se pueden adivinar.
+PRODUCTION = {**{k: v for k, v in ENV.items() if k != "COOKIE_SECURE"}, "COOKIE_SECRET": "x" * 32}
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "hint"),
+    [
+        ("APP_ACCESS_CODE", "abcde-fghjk-mnpqr-stuv", "python -m server.auth nuevo-codigo"),  # 19 sin guiones
+        ("APP_ACCESS_CODE", "a b c d e f g h j k m n p q r s t u v", "python -m server.auth nuevo-codigo"),
+        ("COOKIE_SECRET", "z" * 31, "secrets.token_hex(32)"),
+    ],
+)
+def test_con_un_secreto_corto_el_servidor_no_arranca_y_no_lo_muestra(name, value, hint):
+    result = run_server_import({**PRODUCTION, name: value})
+    assert result.returncode != 0
+    assert name in result.stderr and hint in result.stderr
+    assert value not in result.stderr + result.stdout
+
+
+def test_con_los_largos_justos_arranca():
+    result = run_server_import({**PRODUCTION, "APP_ACCESS_CODE": "abcde-fghjk-mnpqr-stuvw"})
+    assert result.returncode == 0, result.stderr
+
+
+def test_en_local_con_COOKIE_SECURE_0_se_aceptan_cortos():
+    result = run_server_import({**ENV, "APP_ACCESS_CODE": "PRUEBA", "COOKIE_SECRET": "corto"})
+    assert result.returncode == 0, result.stderr

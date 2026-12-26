@@ -16,6 +16,11 @@ from server.sync import service
 from server.sync.models import SyncRequest
 
 REQUIRED_ENV = ("DATABASE_URL", "APP_ACCESS_CODE", "COOKIE_SECRET")
+# Largo mínimo y cómo generar uno. El del código no cuenta espacios ni guiones.
+MIN_SECRETS = {
+    "APP_ACCESS_CODE": (20, "uv run python -m server.auth nuevo-codigo"),
+    "COOKIE_SECRET": (32, "python3 -c 'import secrets; print(secrets.token_hex(32))'"),
+}
 
 
 def check_env() -> None:
@@ -25,6 +30,19 @@ def check_env() -> None:
         missing.append("APP_ACCESS_CODE")
     if missing:
         raise RuntimeError(f"Faltan variables de entorno: {', '.join(missing)}")
+    if os.environ.get("COOKIE_SECURE") == "0":  # solo en local
+        return
+    lengths = {
+        "APP_ACCESS_CODE": len(auth.normalize_code(os.environ["APP_ACCESS_CODE"])),
+        "COOKIE_SECRET": len(os.environ["COOKIE_SECRET"].strip()),
+    }
+    short = [
+        f"{name} tiene que tener {minimum} caracteres o más. Generá uno con: {command}"
+        for name, (minimum, command) in MIN_SECRETS.items()
+        if lengths[name] < minimum
+    ]
+    if short:
+        raise RuntimeError(" | ".join(short))
 
 
 check_env()
