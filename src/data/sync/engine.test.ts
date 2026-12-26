@@ -561,6 +561,64 @@ describe('desconectar, restaurar y reconectar', () => {
   })
 })
 
+describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
+  /** Una sesión terminada con una serie, ya en los dos. */
+  async function trained() {
+    const work = await startWorkout(iphone)
+    const first = await tick(iphone, work.session.id, work.tree.days[0].items[0].id, 1, { weightKg: 60 })
+    await iphone.sessions.finish(work.session.id, {})
+    await settle()
+    return { ...work, first }
+  }
+
+  test('vaciada: los dispositivos vuelven a subir todo y quedan iguales', async () => {
+    await trained()
+    const before = await snapshot(iphone)
+    server.wipe()
+    await settle()
+    await expectSame()
+    expect(await snapshot(compu)).toEqual(before)
+    expect(await compu.meta.get('serverId')).toBe(server.id)
+  })
+
+  test('vuelta atrás: se entera también el que sincroniza después, aunque el primero ya haya adelantado los rev', async () => {
+    const { tree, session, first } = await trained()
+    const point = server.checkpoint()
+    later()
+    await iphone.sessions.updateSet({ ...first, weightKg: 70 })
+    await iphone.sessions.logSet({ sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Back Squat', setNumber: 2, reps: 5, doneAt: new Date().toISOString() })
+    await settle()
+    const before = await snapshot(iphone)
+    server.rollback(point)
+    expect(await sync(compu)).toBe('ok') // su cursor quedó adelante: esto lo delata
+    await settle()
+    await expectSame()
+    expect(await snapshot(compu)).toEqual(before)
+  })
+
+  test('reconectar después de desconectar, con la base ya vaciada, vuelve a subir todo', async () => {
+    await trained()
+    const before = await snapshot(iphone)
+    await disconnectCloud(iphone.db, iphone.api)
+    server.wipe()
+    expect(await connectCloud(iphone.db, iphone.api, FAKE_CODE)).toBe('connected')
+    await settle()
+    await expectSame()
+    expect(await snapshot(iphone)).toEqual(before)
+  })
+
+  test('un servidor que pide empezar de cero todo el tiempo no deja la corrida en un ciclo', async () => {
+    await trained()
+    let calls = 0
+    iphone.api.sync = async () => {
+      expect(++calls).toBeLessThan(5)
+      return { serverId: `s${calls}`, reset: true, cursor: 0, changes: [], hasMore: false, rejected: [] }
+    }
+    expect(await sync(iphone)).toBe('server_error')
+    expect(calls).toBe(2)
+  })
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)

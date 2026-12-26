@@ -20,7 +20,7 @@ export type OutboxRow = {
 export type SnapshotRow = { id: string; createdAt: string; json: string }
 
 /** Claves de `meta` que pertenecen a la sincronización: restaurar un respaldo no las toca. */
-export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp'] as const
+export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'] as const
 
 const LAST_STAMP = 'lastStamp'
 const STEP_MS = 2

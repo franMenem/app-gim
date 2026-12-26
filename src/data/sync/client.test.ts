@@ -14,7 +14,7 @@ function fake(status: number, body: string | null = null) {
 
 describe('createSyncApi', () => {
   test('manda el pedido como JSON, con la cookie del mismo origen', async () => {
-    const { calls, api } = fake(200, '{"cursor":0,"changes":[],"hasMore":false,"rejected":[]}')
+    const { calls, api } = fake(200, '{"serverId":"s","cursor":0,"changes":[],"hasMore":false,"rejected":[]}')
     await api.sync({ schema: 1, cursor: 0, changes: [] })
     expect(calls[0].url).toBe('/api/sync')
     expect(calls[0].init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } })

@@ -3,7 +3,7 @@ import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
 import type { Change, Row, SyncOutcome } from './protocol'
-import { SYNCED_TABLES, type OutboxRow } from './track'
+import { SYNCED_TABLES, trackPut, type OutboxRow } from './track'
 
 export type { SyncOutcome } from './protocol'
 
@@ -30,17 +30,43 @@ async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]
 }
 
 /**
+ * La base del servidor es otra o volvió atrás: cursor en 0 y todo lo que hay acá anotado para subir, con sus fechas
+ * (gana lo más nuevo). Queda guardado enseguida, así que si la corrida se corta, la próxima sigue desde ahí.
+ */
+async function startOver(db: GymDb, connectedAt: string, serverId: string): Promise<void> {
+  await db.transaction('rw', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
+    if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
+    for (const table of SYNCED_TABLES) await trackPut(db, table, await db.table<Row, string>(table).toArray())
+    await db.meta.bulkPut([{ key: 'syncCursor', value: '0' }, { key: 'serverId', value: serverId }])
+  })
+}
+
+/**
  * Las anotaciones no se borran hasta aplicar las novedades: si algo se corta antes, la próxima corrida las manda de
  * nuevo (repetir no duplica nada) y así vuelve a recibir la versión del servidor de lo que había llegado viejo.
  */
 async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize: number): Promise<void> {
   let cursor = Number((await db.meta.get('syncCursor'))?.value) || 0
+  let serverId = (await db.meta.get('serverId'))?.value
+  let restarted = false
   const sent: Sent = new Map()
   const news = new Map<string, Change>() // la última versión recibida de cada fila
   let hasMore: boolean
   do {
     const batch = await nextBatch(db, sent, batchSize)
-    const response = await api.sync({ schema: 1, cursor, changes: batch.map(p => p.change) })
+    const response = await api.sync({ schema: 1, cursor, changes: batch.map(p => p.change), ...(serverId === undefined ? {} : { serverId }) })
+    serverId = response.serverId
+    if (response.reset) {
+      // una sola vez por corrida: un servidor que insiste no la deja dando vueltas
+      if (restarted) throw new ApiError('server_error')
+      restarted = true
+      await startOver(db, connectedAt, serverId)
+      cursor = 0
+      sent.clear()
+      news.clear()
+      hasMore = true
+      continue
+    }
     for (const { key, token } of batch) sent.set(key, { token })
     for (const { table, id, reason } of response.rejected) {
       const flight = sent.get(`${table}:${id}`)
@@ -55,7 +81,7 @@ async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize:
     cursor = response.cursor
     hasMore = response.hasMore
   } while (hasMore || (await nextBatch(db, sent, 1)).length > 0)
-  await applyRemote(db, [...news.values()], cursor, { sent, connectedAt })
+  await applyRemote(db, [...news.values()], cursor, { sent, connectedAt, serverId })
 }
 
 /** Anota cómo salió la corrida, salvo que en el medio se haya desconectado. */

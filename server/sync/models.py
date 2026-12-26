@@ -138,6 +138,7 @@ class Delete(Wire):
 
 class SyncRequest(Wire):
     cursor: Annotated[int, Field(ge=0, le=2**63 - 1)]
+    server_id: Ref | None = None  # el del servidor que conoce el dispositivo
     # cada cambio se valida por separado: uno malo no frena a los demás
     changes: Annotated[list[Any], Field(max_length=200)]
 

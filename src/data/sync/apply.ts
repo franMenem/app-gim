@@ -18,6 +18,8 @@ export type ApplyOptions = {
   sent?: Sent
   /** Si al aplicar ya no es esta la conexión (se desconectó en medio), no se toca nada. */
   connectedAt?: string
+  /** El del servidor que respondió; se guarda junto con el cursor. */
+  serverId?: string
 }
 
 type Known = Change & { table: SyncedTable }
@@ -84,6 +86,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
 
     if ((await openSessionIds(db)) !== openBefore) await db.meta.bulkDelete(['restEndAt', 'restFor'])
     await db.meta.put({ key: 'syncCursor', value: String(cursor) })
+    if (options.serverId !== undefined) await db.meta.put({ key: 'serverId', value: options.serverId })
   })
 }
 

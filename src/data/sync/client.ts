@@ -33,7 +33,7 @@ function parseResponse(text: string): SyncResponse {
     throw new ApiError('server_error')
   }
   if (
-    !isObject(body) || typeof body.cursor !== 'number' || typeof body.hasMore !== 'boolean'
+    !isObject(body) || typeof body.serverId !== 'string' || typeof body.cursor !== 'number' || typeof body.hasMore !== 'boolean'
     || !Array.isArray(body.changes) || !body.changes.every(isChange) || !Array.isArray(body.rejected) || !body.rejected.every(isObject)
   ) throw new ApiError('server_error')
   return body as SyncResponse

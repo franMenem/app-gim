@@ -177,7 +177,7 @@ def test_un_borrado_mas_nuevo_sobre_uno_borrado_toma_otro_rev(api):
 def test_borrar_un_id_desconocido_no_hace_nada(api, pg):
     before = table_state(pg)
     body = sync(api, 0, [delete("routines", "no-existe", stamp(1))])
-    assert body == {"cursor": 0, "changes": [], "hasMore": False, "rejected": []}
+    assert body == {"serverId": body["serverId"], "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
     assert table_state(pg) == before
 
 
@@ -332,7 +332,8 @@ def test_pagina_con_hasMore_sin_saltear_ni_repetir(api):
 
     assert pages == [(500, True), (500, True), (200, False)]
     assert seen == [f"l{n:04d}" for n in range(1200)]
-    assert sync(api, cursor) == {"cursor": cursor, "changes": [], "hasMore": False, "rejected": []}
+    last = sync(api, cursor)
+    assert last == {"serverId": last["serverId"], "cursor": cursor, "changes": [], "hasMore": False, "rejected": []}
 
 
 def test_las_novedades_mezclan_las_tablas_en_orden_de_rev(api):
@@ -469,3 +470,57 @@ def test_un_owner_no_ve_datos_de_otro(service):
     service("otra", changes=[put("routines", routine(name="de otra", updated=stamp(1)))])
     service("otra", changes=[delete("routines", "r1", stamp(9))])
     assert service("fran")["changes"] == [put("routines", routine(name="de Fran", updated=stamp(5)))]
+
+
+def server_id(api):
+    return sync(api)["serverId"]
+
+
+def ask(api, cursor, known, changes=()):
+    body = {"schema": 1, "cursor": cursor, "changes": list(changes), "serverId": known}
+    response = api.post("/api/sync", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_la_respuesta_trae_el_identificador_del_servidor_y_no_cambia(api):
+    known = server_id(api)
+    assert known
+    body = ask(api, 0, known, [put("routines", routine())])
+    assert body["serverId"] == known and "reset" not in body
+    # con el cursor justo en el ultimo rev no hay reinicio
+    again = ask(api, body["cursor"], known)
+    assert again["serverId"] == known and "reset" not in again
+
+
+def test_con_otro_identificador_pide_empezar_de_cero_sin_aplicar_nada(api, pg):
+    known = server_id(api)
+    body = ask(api, 0, "otro-servidor", [put("routines", routine())])
+    assert body == {"serverId": known, "reset": True, "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
+    assert table_state(pg)["routines"] == []
+    assert server_id(api) == known
+
+
+def test_un_cursor_mayor_que_el_ultimo_rev_reinicia_y_cambia_el_identificador(api, pg):
+    """La base volvio a un punto anterior: los demas dispositivos tambien tienen que enterarse."""
+    known = server_id(api)
+    cursor = ask(api, 0, known, [put("routines", routine())])["cursor"]
+    body = ask(api, cursor + 1000, known, [put("routines", routine("r2"))])
+    assert body["reset"] is True and body["cursor"] == 0 and body["serverId"] != known
+    assert len(table_state(pg)["routines"]) == 1
+    # otro dispositivo, con un cursor que no delata nada, se entera por el identificador
+    assert ask(api, cursor, known)["reset"] is True
+    assert "reset" not in ask(api, 0, body["serverId"])
+
+
+def test_un_cursor_mayor_sin_identificador_tambien_reinicia(api):
+    assert sync(api, 7)["reset"] is True
+
+
+def test_una_base_nueva_tiene_otro_identificador(empty_pg, api, env):
+    from server.migrate import migrate
+
+    first = server_id(api)
+    migrate(empty_pg)
+    env.setenv("DATABASE_URL", empty_pg)
+    assert server_id(api) != first

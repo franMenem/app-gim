@@ -37,8 +37,11 @@ export async function connectCloud(db: GymDb, api: SyncApi, code: string): Promi
   return 'connected'
 }
 
-/** No borra datos ni pendientes. `lastStamp` se queda: las fechas siguientes tienen que seguir por encima. */
+/**
+ * No borra datos ni pendientes. `lastStamp` se queda, porque las fechas siguientes tienen que seguir por encima, y
+ * `serverId` también: si al reconectar la base del servidor es otra, hay que volver a subir todo.
+ */
 export async function disconnectCloud(db: GymDb, api: SyncApi): Promise<void> {
   await api.logout().catch(() => undefined) // sin señal igual se desconecta
-  await db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp'))
+  await db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && key !== 'serverId'))
 }

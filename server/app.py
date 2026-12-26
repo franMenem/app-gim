@@ -103,4 +103,4 @@ def sync(body: Any = Body(), owner_id: str = Depends(auth.require_access)):
     except ValidationError:
         raise ApiError(422, "invalid_request", INVALID_REQUEST) from None
     with connect() as conn:
-        return service.sync(conn, owner_id, request.cursor, request.changes)
+        return service.sync(conn, owner_id, request.cursor, request.changes, request.server_id)

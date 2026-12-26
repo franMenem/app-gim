@@ -38,8 +38,25 @@ function invalid(table: SyncedTable, row: Row): boolean {
 export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {}) {
   const rows = new Map<string, Stored>()
   let rev = 0
+  let instances = 0
+  const newServerId = () => `servidor-${++instances}`
   const server = {
     rows,
+    id: newServerId(),
+    /** La base se rehizo: otro identificador y nada guardado. */
+    wipe(): void {
+      rows.clear()
+      rev = 0
+      server.id = newServerId()
+    },
+    /** Para volver la base a este punto (conservando el identificador, como al restaurar una copia). */
+    checkpoint: () => ({ rows: copy([...rows]), rev, id: server.id }),
+    rollback(point: { rows: Array<[string, Stored]>; rev: number; id: string }): void {
+      rows.clear()
+      for (const [key, stored] of copy(point.rows)) rows.set(key, stored)
+      rev = point.rev
+      server.id = point.id
+    },
     /** Para que el servidor rechace una fila que acá sería válida. */
     rejects: undefined as ((table: SyncedTable, row: Row) => string | undefined) | undefined,
 
@@ -51,6 +68,11 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
     handle(request: SyncRequest): SyncResponse {
       if (request.schema !== 1) throw new ApiError('update_required')
       if (request.changes.length > BATCH_LIMIT) throw new ApiError('server_error')
+      const unknown = request.serverId !== undefined && request.serverId !== server.id
+      if (unknown || request.cursor > rev) {
+        if (!unknown) server.id = newServerId()
+        return { serverId: server.id, reset: true, cursor: 0, changes: [], hasMore: false, rejected: [] }
+      }
       const rejected: SyncResponse['rejected'] = []
       const changed = new Set<string>() // conserva el orden del último cambio
       const stale = new Set<string>()
@@ -90,7 +112,7 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
       const changes = page.map(([, s]) => toChange(s))
       // quien mandó algo viejo recibe la versión del servidor, aunque su cursor ya la haya pasado
       for (const key of stale) if (!listed.has(key)) changes.push(toChange(rows.get(key)!))
-      return { cursor: page.length ? page[page.length - 1][1].rev : request.cursor, changes, hasMore: found.length > pageSize, rejected }
+      return { serverId: server.id, cursor: page.length ? page[page.length - 1][1].rev : request.cursor, changes, hasMore: found.length > pageSize, rejected }
     },
 
     /** La conexión de un dispositivo con este servidor. */

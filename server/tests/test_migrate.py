@@ -76,3 +76,20 @@ def test_el_comando_sin_direccion_avisa():
     result = run({}, "--si")
     assert result.returncode != 0
     assert "DATABASE_URL" in result.stderr
+
+
+def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_datos(empty_pg):
+    """La carpeta de `npm run probar-nube` puede venir de antes."""
+    first = ROOT / "db" / "migrations" / MIGRATIONS[0]
+    with psycopg.connect(empty_pg, autocommit=True) as conn:
+        conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
+        conn.execute(first.read_text(encoding="utf-8"))
+        conn.execute("insert into schema_migrations (name) values (%s)", [first.name])
+        conn.execute(
+            "insert into routines (owner_id, id, name, format_version, is_active, created_at, updated_at, rev) "
+            "values ('fran', 'r1', 'x', 1, true, now(), now(), nextval('sync_rev'))"
+        )
+    assert migrate(empty_pg) == MIGRATIONS[1:]
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select count(*) from routines").fetchone() == (1,)
+        assert conn.execute("select count(*) from server_identity").fetchone() == (1,)

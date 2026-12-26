@@ -157,7 +157,23 @@ def _change(name: str, record: dict) -> dict:
     return {"table": name, "op": "delete", "id": record["id"], "updatedAt": updated_at}
 
 
-def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list) -> dict:
+def _identity(conn: psycopg.Connection, cursor: int, known: str | None) -> tuple[str, bool]:
+    """El identificador de esta base y si el dispositivo tiene que empezar de cero.
+
+    Pasa si conoce otra base o si trae un cursor que esta nunca entregó. Lo segundo quiere decir que la base volvió a
+    un punto anterior: se cambia el identificador, así se enteran también los dispositivos cuyo cursor no lo delata.
+    """
+    (own,) = conn.execute("select id from server_identity").fetchone()
+    if known is not None and known != own:
+        return own, True
+    (last,) = conn.execute("select case when is_called then last_value else 0 end from sync_rev").fetchone()
+    if cursor <= last:
+        return own, False
+    (own,) = conn.execute("update server_identity set id = gen_random_uuid()::text returning id").fetchone()
+    return own, True
+
+
+def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list, server_id: str | None = None) -> dict:
     incoming, rejected = [], []
     for change in changes:
         try:
@@ -168,6 +184,9 @@ def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list) ->
     with conn.transaction():
         # Un pedido por dueño a la vez: así el orden de `rev` es el de confirmación y nadie saltea un cambio.
         conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [owner_id])
+        own, reset = _identity(conn, cursor, server_id)
+        if reset:  # sin aplicar nada: el dispositivo vuelve a mandar todo
+            return {"serverId": own, "reset": True, "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
         state = _load(conn, owner_id, incoming)
         changed, stale = _merge(state, incoming)
         _save(conn, owner_id, state, changed)
@@ -179,6 +198,7 @@ def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list) ->
     # Quien mandó algo viejo recibe la versión del servidor, aunque su cursor ya la haya pasado.
     news += [_change(key[0], state[key]) for key in stale if key not in listed]
     return {
+        "serverId": own,
         "cursor": page[-1][1] if page else cursor,
         "changes": news,
         "hasMore": len(found) > PAGE_SIZE,
