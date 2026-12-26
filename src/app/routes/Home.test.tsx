@@ -329,3 +329,62 @@ describe('versión nueva de la app', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 })
+
+describe('sesión en curso de una rutina que no es la activa', () => {
+  async function openSessionThenActivateOther() {
+    const session = await repos.sessions.start(routine.id, tree.days[1].id)
+    const other = await repos.routines.importDraft(
+      { days: [{ name: 'Viernes', items: [{ block: 'B', name: 'Remo', sets: 3, reps: '10', alternatives: [] }] }] },
+      'Rutina nueva',
+    )
+    return { session, other }
+  }
+
+  test('Inicio ofrece "Seguir <día>" con el nombre del día de la sesión, aunque su rutina no sea la activa', async () => {
+    await openSessionThenActivateOther()
+    const { user, ubicacion } = renderHome()
+
+    expect(await screen.findByRole('heading', { name: 'Rutina nueva', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('Sesión en curso')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Martes', level: 2 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cerrar esta sesión' })).not.toBeInTheDocument()
+    // los días de la rutina activa quedan bloqueados hasta terminar
+    expect(within(screen.getByRole('list', { name: 'Días de la rutina' })).getByRole('button', { name: /Vie/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Seguir martes' }))
+    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+  })
+
+  test('sin ninguna rutina activa también ofrece seguir', async () => {
+    await repos.sessions.start(routine.id, tree.days[0].id)
+    await db.routines.update(routine.id, { isActive: false })
+    renderHome()
+    expect(await screen.findByRole('button', { name: 'Seguir lunes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cerrar esta sesión' })).not.toBeInTheDocument()
+  })
+
+  test('si la rutina de la sesión ya no existe, Inicio ofrece "Cerrar esta sesión"', async () => {
+    await openSessionThenActivateOther()
+    await repos.routines.remove(routine.id)
+    renderHome()
+    expect(await screen.findByRole('button', { name: 'Cerrar esta sesión' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Seguir/ })).not.toBeInTheDocument()
+  })
+
+  test('mientras carga la rutina de la sesión no ofrece cerrarla', async () => {
+    await openSessionThenActivateOther()
+    const getTree = repos.routines.getTree
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const spy = vi.spyOn(repos.routines, 'getTree').mockImplementation(async (id) => { await gate; return getTree(id) })
+    try {
+      renderHome()
+      await new Promise((r) => setTimeout(r, 100))
+      expect(screen.queryByRole('button', { name: 'Cerrar esta sesión' })).not.toBeInTheDocument()
+      release()
+      expect(await screen.findByRole('button', { name: 'Seguir martes' })).toBeInTheDocument()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})

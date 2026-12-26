@@ -7,7 +7,7 @@ import { SetEditor } from '../../components/SetEditor'
 import { SwapSheet } from '../../components/SwapSheet'
 import { UnitCard } from '../../components/UnitCard'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useOpenSession, useSessionLogs } from '../../data/hooks'
+import { useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
 import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../../domain/overrides'
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor } from '../../domain/prefill'
@@ -88,8 +88,8 @@ export function Day() {
   const { dayId } = useParams()
   const navigate = useNavigate()
   const { sessions, meta, history } = useRepos()
-  const tree = useActiveTree()
   const session = useOpenSession()
+  const tree = useSessionTree(session)
   const logs = useSessionLogs(session?.id)
   const now = useNow(30_000)
 

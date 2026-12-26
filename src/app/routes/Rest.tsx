@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useMetaValue, useOpenSession, useSessionLogs } from '../../data/hooks'
+import { useMetaValue, useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
 import { effectiveName } from '../../domain/overrides'
 import { buildUnits, nextSet, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor, type Prefill } from '../../domain/prefill'
@@ -68,8 +68,8 @@ export function Rest() {
   const { meta, history } = useRepos()
   const endAt = useMetaValue('restEndAt')
   const restFor = useMetaValue('restFor')
-  const tree = useActiveTree()
   const session = useOpenSession()
+  const tree = useSessionTree(session)
   const logs = useSessionLogs(session?.id)
   const now = useNow(TICK_MS)
   const leaving = useRef(false)

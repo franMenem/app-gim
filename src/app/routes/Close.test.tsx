@@ -243,3 +243,16 @@ describe('sesión sin ninguna serie', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('con otra rutina activa', () => {
+  test('resume y guarda la sesión con los ejercicios de su propia rutina', async () => {
+    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+    await logAll(squat)
+    const { user, ubicacion } = renderClose()
+    expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Resumen de la sesión' })).getByText('1/3')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect((await db.sessions.get(session.id))?.finishedAt).toBeDefined()
+  })
+})

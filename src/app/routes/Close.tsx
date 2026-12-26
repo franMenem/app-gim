@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Stepper } from '../../components/Stepper'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useOpenSession, useSessionLogs } from '../../data/hooks'
+import { useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { RoutineItem } from '../../domain/types'
 import { minutesSince, plural } from '../../lib/format'
 
@@ -16,8 +16,8 @@ function listNames(names: string[]): string {
 export function Close() {
   const { sessions, meta } = useRepos()
   const navigate = useNavigate()
-  const tree = useActiveTree()
   const session = useOpenSession()
+  const tree = useSessionTree(session)
   const logs = useSessionLogs(session?.id)
   const finishing = useRef(false)
   const [heel, setHeel] = useState<number>()

@@ -4,8 +4,9 @@ import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession } from '../../data/hooks'
+import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession, useSessionTree } from '../../data/hooks'
 import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
+import type { RoutineTree } from '../../domain/types'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
 import { applyPendingUpdate, PENDING_UPDATE_KEY } from '../../lib/pwa'
 
@@ -24,6 +25,8 @@ export function Home() {
   const navigate = useNavigate()
   const tree = useActiveTree()
   const open = useOpenSession()
+  // la sesión en curso se sigue en su propia rutina, aunque ya no sea la activa
+  const openTree = useSessionTree(open)
   const finished = useFinishedSessions(tree?.routine.id)
   const pendingUpdate = useMetaValue(PENDING_UPDATE_KEY)
   const starting = useRef(false)
@@ -37,7 +40,7 @@ export function Home() {
     if (pendingUpdate !== null && open === null) void applyPendingUpdate(meta)
   }, [pendingUpdate, open, meta])
 
-  if (tree === undefined || open === undefined || finished === undefined) {
+  if (tree === undefined || open === undefined || openTree === undefined || finished === undefined) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -45,8 +48,19 @@ export function Home() {
     )
   }
 
+  const openDay = open ? openTree?.days.find((d) => d.id === open.dayId) : undefined
+
   if (tree === null) {
-    return open ? <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6"><StrandedSession sessionId={open.id} /></main> : <NoRoutine top={<InstallNotice />} />
+    if (!open) return <NoRoutine top={<InstallNotice />} />
+    return (
+      <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
+        {openDay ? (
+          <FeaturedDay day={openDay} label="Sesión en curso" action="Seguir" onClick={() => navigate(`/dia/${open.dayId}`)} />
+        ) : (
+          <StrandedSession sessionId={open.id} />
+        )}
+      </main>
+    )
   }
 
   const { routine, days } = tree
@@ -54,7 +68,6 @@ export function Home() {
   const lastDone = lastDoneByDay(finished)
   const lastFinishedAt = finished.reduce<string | undefined>((max, s) => (s.finishedAt && (!max || s.finishedAt > max) ? s.finishedAt : max), undefined)
   const suggestedId = suggestedDayId(days, finished)
-  const openDay = open ? days.find((d) => d.id === open.dayId) : undefined
   const featured = open ? openDay : days.find((d) => d.id === suggestedId)
 
   async function startDay(dayId: string) {
@@ -98,26 +111,14 @@ export function Home() {
       <BackupReminder />
 
       {featured && (
-        <section className="flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-[18px]">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm text-muted">{open ? 'Sesión en curso' : 'Te toca'}</span>
-            <h2 className="m-0 font-display text-[40px] font-bold leading-none">{featured.name}</h2>
-            {featured.title && <span className="font-semibold">{featured.title}</span>}
-            <span className="text-sm text-muted">
-              {plural(featured.items.length, 'ejercicio', 'ejercicios')}
-              {!open && lastFinishedAt && ` · el último fue ${lastWorkoutText(lastFinishedAt, new Date())}`}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => (open ? navigate(`/dia/${open.dayId}`) : startDay(featured.id))}
-            className="flex h-14 items-center justify-center gap-2.5 rounded-xl bg-accent text-lg font-bold text-onaccent"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
-            {open ? 'Seguir' : 'Empezar'} {featured.name.toLowerCase()}
-          </button>
-          {startError && <p role="alert" className="m-0 text-sm text-warn">No se pudo abrir la sesión. Probá de nuevo.</p>}
-        </section>
+        <FeaturedDay
+          day={featured}
+          label={open ? 'Sesión en curso' : 'Te toca'}
+          detail={!open && lastFinishedAt ? `el último fue ${lastWorkoutText(lastFinishedAt, new Date())}` : undefined}
+          action={open ? 'Seguir' : 'Empezar'}
+          onClick={() => (open ? navigate(`/dia/${open.dayId}`) : startDay(featured.id))}
+          error={startError ? 'No se pudo abrir la sesión. Probá de nuevo.' : undefined}
+        />
       )}
 
       {open && !openDay && <StrandedSession sessionId={open.id} />}
@@ -154,6 +155,35 @@ export function Home() {
         </ul>
       </section>
     </main>
+  )
+}
+
+/** El día destacado: el que toca, o el de la sesión en curso. */
+function FeaturedDay({ day, label, detail, action, onClick, error }: {
+  day: RoutineTree['days'][number]
+  label: string
+  detail?: string
+  action: 'Seguir' | 'Empezar'
+  onClick: () => void
+  error?: string
+}) {
+  return (
+    <section className="flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-[18px]">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm text-muted">{label}</span>
+        <h2 className="m-0 font-display text-[40px] font-bold leading-none">{day.name}</h2>
+        {day.title && <span className="font-semibold">{day.title}</span>}
+        <span className="text-sm text-muted">
+          {plural(day.items.length, 'ejercicio', 'ejercicios')}
+          {detail && ` · ${detail}`}
+        </span>
+      </div>
+      <button type="button" onClick={onClick} className="flex h-14 items-center justify-center gap-2.5 rounded-xl bg-accent text-lg font-bold text-onaccent">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+        {action} {day.name.toLowerCase()}
+      </button>
+      {error && <p role="alert" className="m-0 text-sm text-warn">{error}</p>}
+    </section>
   )
 }
 

@@ -222,6 +222,10 @@ describe('otras unidades y casos', () => {
   })
 })
 
+/** Una sesión sin series no cuenta para "En su lugar hiciste": se le registra algo que no toca estos historiales. */
+const didSomething = (sessionId: string) =>
+  repos.sessions.logSet({ sessionId, exerciseName: 'Plancha', setNumber: 1, durationSeconds: 30, doneAt: ago(1) })
+
 describe('en su lugar', () => {
   test('En su lugar hiciste X lleva al historial de X', async () => {
     const routine = await repos.routines.importDraft({
@@ -231,6 +235,7 @@ describe('en su lugar', () => {
     const item = tree.days[0].items[0]
     const session = await repos.sessions.start(routine.id, tree.days[0].id)
     await repos.sessions.setOverrides(session.id, swap(session.overrides, item.id, 'Prensa a una pierna'))
+    await didSomething(session.id)
     await repos.sessions.finish(session.id, {})
     await addSession('Back Squat', 's1', 7, [[72, 5]])
 
@@ -248,6 +253,7 @@ describe('en su lugar', () => {
     const item = tree.days[0].items[0]
     const session = await repos.sessions.start(routine.id, tree.days[0].id)
     await repos.sessions.setOverrides(session.id, swap(session.overrides, item.id, 'Prensa a una pierna'))
+    await didSomething(session.id)
     await repos.sessions.finish(session.id, {})
     await addSession('Back Squat', 's1', 7, [[72, 5]])
 
@@ -278,6 +284,7 @@ describe('en su lugar', () => {
     for (let i = 0; i < 2; i++) {
       const s = await repos.sessions.start(routine.id, tree.days[0].id)
       await repos.sessions.setOverrides(s.id, swap(s.overrides, item.id, 'Prensa'))
+      await didSomething(s.id)
       await repos.sessions.finish(s.id, {})
     }
     await addSession('Back Squat', 's1', 7, [[72, 5]])

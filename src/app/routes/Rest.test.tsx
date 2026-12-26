@@ -292,3 +292,14 @@ describe('contexto y lo que sigue', () => {
     expect(await screen.findByText('Era la última serie. Podés terminar la sesión.')).toBeInTheDocument()
   })
 })
+
+describe('con otra rutina activa', () => {
+  test('el descanso muestra el día y lo que sigue de la rutina de la sesión', async () => {
+    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+    await logSet(squat, 1)
+    await startRest(20)
+    renderRest()
+    expect(await screen.findByRole('timer')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Lo que sigue' })).toHaveTextContent('Box Jump · serie 1')
+  })
+})

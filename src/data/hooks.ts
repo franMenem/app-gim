@@ -19,6 +19,23 @@ export function useOpenSession(): Session | null | undefined {
   return useLiveQuery(async () => (await sessions.getOpen()) ?? null, [sessions])
 }
 
+/**
+ * La rutina de una sesión, que no tiene por qué ser la activa (se puede activar otra desde otro dispositivo).
+ * `null` sin sesión o si su rutina ya no existe. `undefined` mientras no se sabe: `useLiveQuery` conserva el
+ * resultado anterior al cambiar de dependencia, así que solo vale el que corresponde a la rutina pedida.
+ */
+export function useSessionTree(session: Session | null | undefined): RoutineTree | null | undefined {
+  const { routines } = useRepos()
+  const routineId = session?.routineId
+  const result = useLiveQuery(
+    async () => ({ routineId, tree: routineId === undefined ? null : ((await routines.getTree(routineId)) ?? null) }),
+    [routines, routineId],
+  )
+  if (session === undefined) return undefined
+  if (session === null) return null
+  return result && result.routineId === routineId ? result.tree : undefined
+}
+
 /** Series de una sesión. Sin `sessionId` (todavía no se sabe cuál es) devuelve `undefined`, igual que mientras carga. */
 export function useSessionLogs(sessionId: string | undefined): SetLog[] | undefined {
   const { sessions } = useRepos()

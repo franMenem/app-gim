@@ -19,6 +19,14 @@ async function log(s: Session, exerciseName: string, setNumber: number, doneAt: 
   return sessions.logSet({ sessionId: s.id, exerciseName, setNumber, weightKg, reps, doneAt })
 }
 
+/** Sesión terminada con una serie de otra cosa, para que cuente en "En su lugar hiciste". */
+async function finishedSessionWithSet(dayIndex = 0): Promise<Session> {
+  const s = await sessions.start(routine.id, tree.days[dayIndex].id)
+  await log(s, 'Plancha', 1, '2026-10-01T10:00:00.000Z')
+  await sessions.finish(s.id, {})
+  return s
+}
+
 async function finishedSession(dayIndex = 0): Promise<Session> {
   const s = await sessions.start(routine.id, tree.days[dayIndex].id)
   await sessions.finish(s.id, {})
@@ -77,10 +85,11 @@ describe('HistoryRepo', () => {
   test('doneInstead cuenta las alternativas usadas en lugar de un ejercicio con ese nombre', async () => {
     const squat = tree.days[0].items[0]
     const jump = tree.days[0].items[1]
-    const s1 = await finishedSession()
-    const s2 = await finishedSession()
-    const s3 = await finishedSession()
+    const s1 = await finishedSessionWithSet()
+    const s2 = await finishedSessionWithSet()
+    const s3 = await finishedSessionWithSet()
     const s4 = await sessions.start(routine.id, tree.days[0].id) // abierta: también cuenta
+    await log(s4, 'Front Squat', 1, '2026-10-20T10:00:00.000Z')
 
     await sessions.setOverrides(s1.id, { swaps: { [squat.id]: 'Front Squat' }, joins: [] })
     await sessions.setOverrides(s2.id, { swaps: { [squat.id]: 'Front Squat', [jump.id]: 'Step up al cajón' }, joins: [] })
@@ -95,6 +104,7 @@ describe('HistoryRepo', () => {
     await sessions.finish(s4.id, {})
     const s5 = await sessions.start(other.id, otherSquat.dayId)
     await sessions.setOverrides(s5.id, { swaps: { [otherSquat.id]: 'Goblet Squat' }, joins: [] })
+    await log(s5, 'Goblet Squat', 1, '2026-10-21T10:00:00.000Z')
 
     expect(await history.doneInstead('Back Squat')).toEqual([
       { name: 'Front Squat', count: 3 },
@@ -110,9 +120,22 @@ describe('HistoryRepo', () => {
 
   test('doneInstead ignora los cambios de ejercicios que ya no existen', async () => {
     const squat = tree.days[0].items[0]
-    const s1 = await finishedSession()
+    const s1 = await finishedSessionWithSet()
     await sessions.setOverrides(s1.id, { swaps: { [squat.id]: 'Front Squat', 'item-borrado': 'Front Squat' }, joins: [] })
     await routines.removeItem(squat.id)
     expect(await history.doneInstead('Back Squat')).toEqual([])
+  })
+
+  test('doneInstead ignora las sesiones sin series, terminadas o abiertas', async () => {
+    const squat = tree.days[0].items[0]
+    const swapped = { swaps: { [squat.id]: 'Front Squat' }, joins: [] }
+    const empty = await finishedSession()
+    await sessions.setOverrides(empty.id, swapped)
+    const open = await sessions.start(routine.id, tree.days[0].id)
+    await sessions.setOverrides(open.id, swapped)
+    expect(await history.doneInstead('Back Squat')).toEqual([])
+
+    await log(open, 'Front Squat', 1, '2026-10-20T10:00:00.000Z')
+    expect(await history.doneInstead('Back Squat')).toEqual([{ name: 'Front Squat', count: 1 }])
   })
 })

@@ -21,7 +21,9 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
 
     async doneInstead(itemName) {
       const wanted = exerciseKey(itemName)
-      const sessions = await db.sessions.toArray()
+      // una sesión sin series no llegó a hacer nada (puede ser un duplicado que cerró la sincronización)
+      const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
+      const sessions = (await db.sessions.toArray()).filter(s => withSets.has(s.id))
       const itemIds = [...new Set(sessions.flatMap(s => Object.keys(s.overrides.swaps)))]
       const items = await db.routineItems.bulkGet(itemIds)
       const matching = new Set(items.filter(i => i && exerciseKey(i.name) === wanted).map(i => i!.id))

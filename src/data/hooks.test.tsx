@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { db } from './db'
 import { createRepos } from './createRepos'
 import { ReposProvider, useRepos } from './ReposProvider'
-import { useActiveTree, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs } from './hooks'
+import { useActiveTree, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs, useSessionTree } from './hooks'
 import { sampleDraft } from './testFixtures'
 import type { Routine, Session } from '../domain/types'
 
@@ -91,5 +91,43 @@ describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
     expect(result.current?.find(r => r.isActive)?.id).toBe(b.id)
     await act(async () => { await repos.routines.activate(a.id) })
     await waitFor(() => expect(result.current?.find(r => r.isActive)?.id).toBe(a.id))
+  })
+})
+
+describe('useSessionTree', () => {
+  const session = (routineId: string) => ({ routineId }) as Session
+
+  test('undefined mientras no se sabe la sesión, null sin sesión o si su rutina ya no existe', async () => {
+    const { result, rerender } = renderHook(({ s }: { s: Session | null | undefined }) => useSessionTree(s), {
+      wrapper, initialProps: { s: undefined as Session | null | undefined },
+    })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(result.current).toBeUndefined()
+    rerender({ s: null })
+    expect(result.current).toBeNull()
+    rerender({ s: session('no-existe') })
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current).toBeNull())
+  })
+
+  test('trae la rutina de la sesión, no la activa, y nunca la de otra sesión mientras carga', async () => {
+    const a = await repos.routines.importDraft(sampleDraft(), 'A')
+    const b = await repos.routines.importDraft(sampleDraft(), 'B') // queda activa
+    const seen: Array<{ asked: string | null; got: unknown }> = []
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => {
+        const tree = useSessionTree(id === null ? null : session(id))
+        seen.push({ asked: id, got: tree === undefined ? 'cargando' : (tree?.routine.id ?? null) })
+        return tree
+      },
+      { wrapper, initialProps: { id: a.id as string | null } },
+    )
+    await waitFor(() => expect(result.current?.routine.id).toBe(a.id))
+    rerender({ id: b.id })
+    await waitFor(() => expect(result.current?.routine.id).toBe(b.id))
+    rerender({ id: null })
+    rerender({ id: a.id })
+    await waitFor(() => expect(result.current?.routine.id).toBe(a.id))
+    expect(seen.filter((x) => x.got !== 'cargando' && x.got !== x.asked)).toEqual([])
   })
 })

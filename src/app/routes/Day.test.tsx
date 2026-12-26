@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import { Day } from './Day'
+import { Close } from './Close'
+import { Rest } from './Rest'
 import { repos, renderScreen, resetDb } from '../../test/renderScreen'
 import { db } from '../../data/db'
 import { swap, join } from '../../domain/overrides'
@@ -583,5 +585,34 @@ describe('descartar la sesión', () => {
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
     expect(await screen.findByText('No se pudo descartar la sesión')).toBeInTheDocument()
     vi.restoreAllMocks()
+  })
+})
+
+describe('con otra rutina activa', () => {
+  test('con otra rutina activa, la sesión abierta se puede seguir, descansar y terminar', async () => {
+    await repos.routines.updateItem({ ...squat, groupKey: undefined, restSeconds: 90 })
+    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+    await finish(mobility)
+    const { user, ubicacion } = renderScreen(`/dia/${tree.days[0].id}`, {
+      '/': <div>Inicio</div>,
+      '/dia/:dayId': <Day />,
+      '/descanso': <Rest />,
+      '/cierre': <Close />,
+    })
+
+    const squatCard = await card('Back Squat')
+    await user.click(within(squatCard).getAllByRole('button', { name: /serie 1/i })[0])
+    expect(await screen.findByRole('timer')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Lo que sigue' })).toHaveTextContent('Back Squat · serie 2')
+
+    await user.click(screen.getByRole('button', { name: 'Saltar' }))
+    await user.click(await screen.findByRole('link', { name: 'Terminar sesión' }))
+    expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+
+    expect(await repos.sessions.getOpen()).toBeUndefined()
+    expect((await db.sessions.get(session.id))?.finishedAt).toBeDefined()
+    expect(await repos.sessions.logsForSession(session.id)).toHaveLength(3)
   })
 })
