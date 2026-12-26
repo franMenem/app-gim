@@ -4,7 +4,7 @@ import { sampleDraft } from '../testFixtures'
 import { validateBackup } from '../../domain/backup'
 import { connectCloud, disconnectCloud } from './cloud'
 import { createSyncApi } from './client'
-import { syncNow } from './engine'
+import { isSyncing, syncNow } from './engine'
 import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
 import { clearDevice, createDevice, snapshot, startWorkout, tick, type Device } from './testDevices'
 import { SYNCED_TABLES } from './track'
@@ -426,6 +426,7 @@ describe('syncNow entre dos dispositivos', () => {
     }
 
     vi.useRealTimers()
+    vi.useRealTimers() // ya había relojes falsos solo de la fecha: hay que sacarlos para cambiar cuáles son
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     let asked = false
     const pending = syncNow(iphone.db, createSyncApi((url, init) => { asked = true; return hangs(url, init) }))
@@ -799,6 +800,57 @@ test('recuperar los días de una rutina en uso no le gana a un cambio real poste
   await settle()
   await expectSame()
   expect((await iphone.db.routineItems.get(item.id))!.name).toBe(item.name)
+})
+
+describe('el turno entre pestañas', () => {
+  /** Un `navigator.locks` que entrega el turno cuando la prueba quiere (como otra pestaña que lo suelta). */
+  let grant: () => void
+  beforeEach(() => {
+    const request = (_name: string, options: { signal?: AbortSignal }, run: () => Promise<unknown>) =>
+      new Promise((resolve, reject) => {
+        let granted = false
+        grant = () => {
+          granted = true
+          run().then(resolve, reject)
+        }
+        options.signal?.addEventListener('abort', () => !granted && reject(new DOMException('cortado', 'AbortError')))
+      })
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
+    vi.useRealTimers() // ya había relojes falsos solo de la fecha: hay que sacarlos para cambiar cuáles son
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => void Reflect.deleteProperty(navigator, 'locks'))
+
+  test('se espera 45 s y se devuelve "offline", sin quedar en "Sincronizando…"', async () => {
+    const outcome = syncNow(iphone.db, iphone.api)
+    await vi.advanceTimersByTimeAsync(44_000)
+    expect(isSyncing(iphone.db)).toBe(true)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await outcome).toBe('offline')
+    expect(isSyncing(iphone.db)).toBe(false)
+  })
+
+  test('el límite es solo para esperar el turno: la corrida ya empezada no se corta', async () => {
+    let release!: () => void
+    iphone.api.beforeServer = () => new Promise<void>(resolve => { release = resolve })
+    const outcome = syncNow(iphone.db, iphone.api)
+    grant()
+    vi.useRealTimers()
+    await vi.waitFor(() => expect(release).toBeDefined())
+    release()
+    expect(await outcome).toBe('ok')
+  })
+
+  test('pasados los 45 s con la corrida empezada tampoco', async () => {
+    let release!: () => void
+    iphone.api.beforeServer = () => new Promise<void>(resolve => { release = resolve })
+    const outcome = syncNow(iphone.db, iphone.api)
+    grant()
+    for (let i = 0; i < 200 && !release; i++) await new Promise(resolve => setImmediate(resolve))
+    await vi.advanceTimersByTimeAsync(60_000)
+    release()
+    expect(await outcome).toBe('ok')
+  })
 })
 
 describe('sin conectar', () => {

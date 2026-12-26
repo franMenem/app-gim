@@ -2,6 +2,7 @@
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
+import { locksOf, withLock } from './lock'
 import { flushLogout, LOGOUT_PENDING } from './logout'
 import type { Change, Row, SyncOutcome } from './protocol'
 import { SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
@@ -126,10 +127,10 @@ async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<Syn
   return outcome
 }
 
-/** Entre pestañas, una por vez (donde el navegador lo permite). */
-function locked<T>(name: string, run: () => Promise<T>): Promise<T> {
-  const locks = (globalThis.navigator as Navigator | undefined)?.locks
-  return locks ? (locks.request(name, run) as Promise<T>) : run()
+/** Entre pestañas, una por vez (donde el navegador lo permite). Sin turno a tiempo cuenta como falta de señal. */
+function locked(name: string, run: () => Promise<SyncOutcome>): Promise<SyncOutcome> {
+  const locks = locksOf()
+  return locks ? withLock<SyncOutcome>(locks, name, run, () => 'offline') : run()
 }
 
 const running = new Map<GymDb, { again: boolean; done: Promise<SyncOutcome> }>()

@@ -4,15 +4,16 @@
  */
 import type { GymDb } from '../db'
 import type { SyncApi } from './client'
+import { locksOf, withLock } from './lock'
 
 export const LOGOUT_PENDING = 'logoutPending'
 
 const queues = new Map<string, Promise<unknown>>()
 
-export function oneAtATime<T>(db: GymDb, run: () => Promise<T>): Promise<T> {
+export function oneAtATime<T>(db: GymDb, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
   const name = `cloud:${db.name}`
-  const locks = (globalThis.navigator as Navigator | undefined)?.locks
-  if (locks) return locks.request(name, run) as Promise<T>
+  const locks = locksOf()
+  if (locks) return withLock(locks, name, run, gaveUp)
   const next = (queues.get(name) ?? Promise.resolve()).then(run)
   queues.set(name, next.catch(() => undefined))
   return next
@@ -31,5 +32,5 @@ export async function flushLogout(db: GymDb, api: SyncApi): Promise<void> {
       }
     }
     await db.meta.delete(LOGOUT_PENDING)
-  })
+  }, () => undefined)
 }

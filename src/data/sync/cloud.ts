@@ -16,7 +16,7 @@ const APP_VERSION = 'appVersion'
 
 export async function connectCloud(db: GymDb, api: SyncApi, code: string): Promise<'connected' | 'bad_code' | 'offline' | 'server_error'> {
   // con el turno tomado: una salida pendiente que esté en camino termina antes de entrar
-  const result = await oneAtATime(db, () => enter(db, api, code))
+  const result = await oneAtATime(db, () => enter(db, api, code), () => 'offline' as const)
   // cómo sale la primera sincronización se ve en el estado
   if (result === 'connected') await syncNow(db, api).catch(() => undefined)
   return result
