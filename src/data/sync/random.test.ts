@@ -1,7 +1,10 @@
 /**
  * La red principal del sincronizador: corridas al azar con semilla fija. Cada una mezcla operaciones de los dos
  * dispositivos por los repositorios reales, con relojes corridos, cortes en cualquier punto y cambios mientras un
- * pedido está en camino. Al final tienen que quedar iguales. Si falla, imprime la semilla y la secuencia.
+ * pedido está en camino, se desconectan, restauran respaldos (conectados o no) y la base del servidor se vacía o
+ * vuelve atrás. Al final tienen que quedar iguales y **con lo último que se escribió en cada fila**: que coincidan no
+ * alcanza, porque dos dispositivos pueden coincidir en haber perdido algo. Si falla, imprime la semilla y la secuencia.
+ * Para explorar: `AZAR_RUNS=5000 AZAR_SEED=1000 npx vitest run src/data/sync/random.test.ts`.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup } from '../backupService'
@@ -14,8 +17,9 @@ import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
 import { clearDevice, createDevice, snapshot, type Device } from './testDevices'
 import { SYNCED_TABLES } from './track'
 
-const RUNS = 200
-const FIRST_SEED = 1
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
+const RUNS = Number(env.AZAR_RUNS ?? 200)
+const FIRST_SEED = Number(env.AZAR_SEED ?? 1)
 const MIN = 60_000
 
 function mulberry32(seed: number) {
@@ -36,15 +40,42 @@ let ties = 0
 
 const content = (row: object) => JSON.stringify(Object.entries(row).sort(([x], [y]) => (x < y ? -1 : 1)))
 
+/** Una escritura hecha a propósito por alguien: lo que se exige al final. */
+type Write = {
+  stamp: number
+  device: Device
+  /** La fila como quedó; sin ella es un borrado. */
+  row?: Record<string, unknown>
+  /** Un borrado que no puede deshacerse: destildar una serie o borrar un ejercicio suelto. */
+  strict?: boolean
+}
+
+/** El contenido que importa: sin la fecha de cambio ni lo que los arreglos automáticos pueden tocar. */
+function sameValue(table: string, written: Record<string, unknown>, found: Record<string, unknown>): boolean {
+  const clean = ({ updatedAt: _u, ...row }: Record<string, unknown>) => {
+    if (table === 'routines') delete row.isActive // queda una sola activa
+    if (table === 'sessions' && written.finishedAt === undefined) delete row.finishedAt // queda una sola abierta
+    return content(row)
+  }
+  return clean(written) === clean(found)
+}
+
 const iphoneDb = 'azar-iphone'
 const compuDb = 'azar-compu'
 let devices: [Device, Device]
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 async function run(seed: number): Promise<void> {
   const random = mulberry32(seed)
+  // también los identificadores salen de la semilla: de ellos depende el orden en que viajan y se leen las filas
+  const idRandom = mulberry32(seed ^ 0x5eed)
+  const hex = (n: number) => Array.from({ length: n }, () => Math.floor(idRandom() * 16).toString(16)).join('')
+  vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`)
   const int = (n: number) => Math.floor(random() * n)
   const chance = (p: number) => random() < p
   const pick = <T>(list: T[]): T | undefined => (list.length ? list[int(list.length)] : undefined)
@@ -52,14 +83,30 @@ async function run(seed: number): Promise<void> {
   const log = (text: string) => trace.push(text)
 
   const server: FakeServer = createFakeServer({ pageSize: 2 + int(12) })
+  const writes = new Map<string, Write[]>() // por `tabla:id`
+  // Las excepciones a "queda lo último que se escribió". Cada una es una pérdida que ninguna corrección puede evitar:
+  const delivered = new Set<string>() // `tabla:id@fecha` que el servidor aplicó; sirve para acotar las otras dos
+  const ghosts = new Set<string>() // el borrado llegó antes que el alta: no deja marca (límite anotado en el plan)
+  const reset = new Set<Write>() // la marca del borrado estaba en una base que se vació o volvió atrás
+  const points: Array<ReturnType<FakeServer['checkpoint']>> = []
+  const orphaned = new Set<string>() // series que el servidor llegó a tener con la sesión borrada
   const handle = server.handle
   server.handle = request => {
+    const stored = new Map(server.rows)
+    const response = handle(request)
+    if (response.reset) return response // no se aplicó nada
     for (const change of request.changes) {
-      if (change.op !== 'put') continue
-      const stored = server.rows.get(`${change.table}:${change.row.id}`)
-      if (stored && !stored.deleted && Date.parse(change.row.updatedAt) === stored.updatedAt && content(change.row) !== content(stored.row)) ties++
+      const id = change.op === 'put' ? change.row.id : change.id
+      const stamp = Date.parse(change.op === 'put' ? change.row.updatedAt : change.updatedAt)
+      delivered.add(`${change.table}:${id}@${stamp}`)
+      const before = stored.get(`${change.table}:${id}`)
+      if (change.op === 'delete') {
+        if (!before) ghosts.add(`${change.table}:${id}@${stamp}`)
+      } else if (before && !before.deleted && stamp === before.updatedAt && content(change.row) !== content(before.row)) ties++
     }
-    return handle(request)
+    // el servidor solo, sin ayuda de los dispositivos: se mira después de cada pedido
+    for (const s of server.live('setLogs') as unknown as SetLog[]) if (server.rows.get(`sessions:${s.sessionId}`)?.deleted) orphaned.add(s.id)
+    return response
   }
   devices = [createDevice(iphoneDb, server), createDevice(compuDb, server)]
   for (const device of devices) await clearDevice(device)
@@ -76,8 +123,20 @@ async function run(seed: number): Promise<void> {
     real += chance(0.3) ? 0 : chance(0.5) ? int(5) : int(5 * MIN)
   }
 
-  const ticked = new Set<string>()
-  const removed = new Set<string>() // destildadas o borradas por una restauración: pueden no estar
+  /** Hace una escritura a propósito y anota qué filas cambió. */
+  async function write<T>(d: Device, action: () => Promise<T>, strict = false): Promise<T> {
+    const before = new Map((await d.db.outbox.toArray()).map(o => [o.key, o.token]))
+    const result = await action()
+    for (const o of await d.db.outbox.toArray()) {
+      if (before.get(o.key) === o.token) continue
+      const row = o.op === 'put' ? await d.db.table(o.table).get(o.id) : undefined
+      const list = writes.get(o.key) ?? []
+      list.push({ stamp: Date.parse(o.updatedAt), device: d, row, strict: strict || o.table === 'setLogs' })
+      writes.set(o.key, list)
+    }
+    return result
+  }
+
   const backups: BackupV1[] = []
 
   async function operate(d: Device): Promise<void> {
@@ -93,29 +152,29 @@ async function run(seed: number): Promise<void> {
     if (routines.length === 0 || kind === 0) {
       if (routines.length >= 3) return
       say('importa una rutina')
-      await d.routines.importDraft(sampleDraft(), `R${int(1000)}`)
+      await write(d, () => d.routines.importDraft(sampleDraft(), `R${int(1000)}`))
     } else if (kind === 1) {
       const routine = pick(routines)!
       say(`activa ${routine.name}`)
-      await d.routines.activate(routine.id)
+      await write(d, () => d.routines.activate(routine.id))
     } else if (kind === 2) {
       const routine = pick(routines)!
       say(`duración de ${routine.name}`)
-      await d.routines.setDuration(routine.id, 1 + int(12))
+      await write(d, () => d.routines.setDuration(routine.id, 1 + int(12)))
     } else if (kind === 3) {
       const item = pick(items)
       if (!item) return
       const which = int(4)
       say(`${['renombra', 'agrega junto a', 'borra', 'mueve'][which]} el ejercicio ${item.id.slice(0, 4)}`)
-      if (which === 0) await d.routines.updateItem({ ...item, name: `E${int(100)}` })
+      if (which === 0) await write(d, () => d.routines.updateItem({ ...item, name: `E${int(100)}` }))
       else if (which === 1 && (await d.db.routineDays.get(item.dayId))) {
-        await d.routines.addItem(item.dayId, { block: 'F', name: `E${int(100)}`, sets: 3, reps: '5', alternatives: [] }, int(4))
-      } else if (which === 2) await d.routines.removeItem(item.id)
-      else await d.routines.moveItem(item.id, int(4))
-    } else if (kind === 4 && chance(0.2)) {
+        await write(d, () => d.routines.addItem(item.dayId, { block: 'F', name: `E${int(100)}`, sets: 3, reps: '5', alternatives: [] }, int(4)))
+      } else if (which === 2) await write(d, () => d.routines.removeItem(item.id), true)
+      else await write(d, () => d.routines.moveItem(item.id, int(4)))
+    } else if (kind === 4 && !open && chance(0.2)) { // como la pantalla: con una sesión abierta no deja borrar
       const routine = pick(routines)!
       say(`borra la rutina ${routine.name}`)
-      await d.routines.remove(routine.id)
+      await write(d, () => d.routines.remove(routine.id))
     } else if (kind <= 6) {
       if (open) return
       const routine = pick(routines)!
@@ -123,7 +182,7 @@ async function run(seed: number): Promise<void> {
       const day = pick(tree.days)
       if (!day) return
       say(`empieza ${day.name} de ${routine.name}`)
-      const session = await d.sessions.start(routine.id, day.id)
+      const session = await write(d, () => d.sessions.start(routine.id, day.id))
       say(`  sesión ${session.id.slice(0, 4)}`)
     } else if (kind <= 10) {
       if (!open) return
@@ -131,32 +190,30 @@ async function run(seed: number): Promise<void> {
       // a veces se arrepiente enseguida: un borrado de algo que el servidor no llegó a conocer
       if (set && chance(0.15)) {
         say(`  y la destilda`)
-        removed.add(set.id)
-        await d.sessions.removeSet(set.id)
+        await write(d, () => d.sessions.removeSet(set.id))
       }
     } else if (kind === 11) {
       const set = pick(logs)
       if (!set) return
       say(`destilda ${set.id.slice(0, 4)}:…#${set.setNumber}`)
-      removed.add(set.id)
-      await d.sessions.removeSet(set.id)
+      await write(d, () => d.sessions.removeSet(set.id))
     } else if (kind === 12) {
       const set: SetLog | undefined = pick(logs)
       if (!set) return
       say(`edita ${set.id.slice(0, 4)}:…#${set.setNumber}`)
-      await d.sessions.updateSet({ ...set, weightKg: 20 + int(80) })
+      await write(d, () => d.sessions.updateSet({ ...set, weightKg: 20 + int(80) }))
     } else if (kind === 13) {
       if (!open) return
       say(`cambia ejercicios en la sesión ${open.id.slice(0, 4)}`)
-      await d.sessions.setOverrides(open.id, { swaps: { [pick(items)?.id ?? 'x']: `A${int(10)}` }, joins: [] })
+      await write(d, () => d.sessions.setOverrides(open.id, { swaps: { [pick(items)?.id ?? 'x']: `A${int(10)}` }, joins: [] }))
     } else if (kind <= 15) {
       if (!open) return
       say(`termina la sesión ${open.id.slice(0, 4)}`)
-      await d.sessions.finish(open.id, chance(0.5) ? { heelPain: int(11), notes: `n${int(100)}` } : {})
+      await write(d, () => d.sessions.finish(open.id, chance(0.5) ? { heelPain: int(11), notes: `n${int(100)}` } : {}))
     } else if (kind === 16) {
       if (!open || logs.some(l => l.sessionId === open.id)) return
       say(`descarta la sesión ${open.id.slice(0, 4)}`)
-      await d.sessions.discard(open.id)
+      await write(d, () => d.sessions.discard(open.id))
     } else if (kind === 17) {
       say('hace un respaldo')
       backups.push(await exportBackup(d.db))
@@ -164,11 +221,13 @@ async function run(seed: number): Promise<void> {
       await restore(d)
     } else if (kind === 20) {
       await crossedSessions()
-    } else if (kind === 19 && chance(0.3)) {
+    } else if (kind === 19 && chance(0.5)) {
       if (await d.meta.get('cloudConnectedAt')) {
         say('se desconecta')
         await disconnectCloud(d.db, d.api)
-      } else await connect(d)
+        // a veces restaura algo viejo antes de volver a conectar
+        if (chance(0.6)) await restore(d)
+      } else if (!running.has(d)) await connect(d) // con una corrida suya en curso, conectar la esperaría para siempre
     }
   }
 
@@ -180,11 +239,9 @@ async function run(seed: number): Promise<void> {
     if (!item) return undefined
     const setNumber = 1 + int(2)
     log(`${name(d)}: tilda ${item.id.slice(0, 4)}#${setNumber} de la sesión ${sessionId.slice(0, 4)}`)
-    const set = await d.sessions.logSet({
+    return write(d, () => d.sessions.logSet({
       sessionId, itemId: item.id, exerciseName: item.name, setNumber, reps: 1 + int(9), doneAt: new Date().toISOString(),
-    })
-    ticked.add(set.id)
-    return set
+    }))
   }
 
   /**
@@ -203,7 +260,7 @@ async function run(seed: number): Promise<void> {
       const day = tree && pick(tree.days)
       if (!tree || !day || (await d.sessions.getOpen())) return // mientras tanto pudo llegarle la del otro
       log(`${name(d)}: empieza ${day.name} sin ver la del otro`)
-      const session = await d.sessions.start(tree.routine.id, day.id)
+      const session = await write(d, () => d.sessions.start(tree.routine.id, day.id))
       started.push(session)
       await tickSome(d, session.id, session.dayId)
       if (d === one) {
@@ -246,7 +303,41 @@ async function run(seed: number): Promise<void> {
     return outcome
   }
 
-  /** Como en la pantalla: conectado, primero sincroniza; después reemplaza y vuelve a sincronizar. */
+  /**
+   * Excepción: las escrituras cuya única copia (en el servidor o en un dispositivo) destruye `event` dejan de
+   * exigirse, porque no queda de dónde sacarlas. Lo que ya faltaba de antes se sigue exigiendo.
+   */
+  async function losing(event: () => Promise<void>) {
+    const holders = async () => {
+      const held: Array<{ key: string; row: Record<string, unknown> }> = []
+      for (const [key, stored] of server.rows) if (!stored.deleted) held.push({ key, row: stored.row })
+      for (const d of devices) {
+        for (const table of SYNCED_TABLES) for (const row of await d.db.table(table).toArray()) held.push({ key: `${table}:${row.id}`, row })
+      }
+      return {
+        row: (key: string) => held.some(h => h.key === key),
+        // con su valor y una fecha que no sea anterior: una copia vieja igual no alcanza para que vuelva a ganar
+        value: (key: string, w: Write) =>
+          held.some(h => h.key === key && Date.parse(h.row.updatedAt as string) >= w.stamp && sameValue(key.split(':')[0], w.row!, h.row)),
+      }
+    }
+    const before = await holders()
+    await event()
+    const after = await holders()
+    for (const [key, list] of writes) {
+      const gone = before.row(key) && !after.row(key)
+      // un valor también se conserva si sigue lo que se escribió después sobre él
+      const kept = (holds: (key: string, w: Write) => boolean, w: Write) => list.some(v => v.row !== undefined && v.stamp >= w.stamp && holds(key, v))
+      writes.set(key, list.filter(w => w.row === undefined || (!gone && (!kept(before.value, w) || kept(after.value, w)))))
+    }
+    return after
+  }
+
+  /**
+   * Como en la pantalla: conectado, primero sincroniza, después reemplaza y vuelve a sincronizar; es un cambio a
+   * propósito. Sin conectar no cuenta como borrado de nada: solo se deja de exigir lo que estaba únicamente en este
+   * dispositivo (lo reemplaza el archivo) y los borrados que todavía no habían salido de él (se descartan).
+   */
   async function restore(d: Device): Promise<void> {
     const backup = pick(backups)
     if (!backup || running.has(d)) return
@@ -254,11 +345,60 @@ async function run(seed: number): Promise<void> {
     if (connected && (await sync(d, false)) !== 'ok') return
     if (await d.sessions.getOpen()) return
     at(d)
-    const kept = new Set(backup.setLogs.map(l => l.id))
-    for (const id of await d.db.setLogs.toCollection().primaryKeys()) if (!kept.has(id)) removed.add(id)
-    log(`${name(d)}: restaura un respaldo de ${backup.sessions.length} sesiones y ${backup.setLogs.length} series`)
-    await importBackup(backup, d.db)
-    if (connected) await sync(d, true)
+    log(`${name(d)}: restaura ${connected ? 'conectado' : 'sin conectar'} un respaldo de ${backup.sessions.length} sesiones y ${backup.setLogs.length} series`)
+    if (connected) {
+      await write(d, () => importBackup(backup, d.db))
+      await sync(d, true)
+      return
+    }
+    const after = await losing(() => importBackup(backup, d.db))
+    for (const [key, list] of writes) {
+      // lo que nunca salió de acá (aunque otro cambio ya lo hubiera pisado) se descarta, salvo que sea lo del archivo;
+      // con un borrado descartado, también se va la fila si además no está en ningún lado
+      const kept = list.filter(w => w.device !== d || delivered.has(`${key}@${w.stamp}`) || (w.row !== undefined && after.value(key, w)))
+      writes.set(key, kept.length < list.length && !after.row(key) ? [] : kept)
+    }
+  }
+
+  /** La base se vacía, o vuelve a un punto anterior; de los borrados anteriores se pierde la marca. */
+  async function breakServer(): Promise<void> {
+    const point = pick(points)
+    // una vuelta atrás solo se nota si alguien conectado ya había recibido algo posterior
+    let ahead: Device | undefined
+    for (const d of devices) {
+      // (y de esta misma base: si no, se le pide empezar de cero sin que nadie note la vuelta atrás)
+      const same = point?.id === server.id && (await d.meta.get('serverId')) === server.id
+      if (point && same && (await d.meta.get('cloudConnectedAt')) && Number(await d.meta.get('syncCursor')) > point.rev) ahead = d
+    }
+    points.length = 0
+    const back = ahead !== undefined && chance(0.6)
+    log(back ? '--- la base vuelve a un punto anterior ---' : '--- la base se vacía ---')
+    await losing(async () => (back ? server.rollback(point!) : server.wipe()))
+    // solo pierden la marca los borrados que ya habían llegado; los pendientes se siguen exigiendo
+    for (const [key, list] of writes) for (const w of list) if (w.row === undefined && delivered.has(`${key}@${w.stamp}`)) reset.add(w)
+    // afuera de `losing`: lo que pierda la sincronización que se entera no tiene excusa
+    if (back) await sync(ahead!, false)
+  }
+
+  /** Cada fila tiene que haber quedado como la última vez que alguien la escribió. */
+  async function expectLastWrites(d: Device): Promise<void> {
+    const wrong: string[] = []
+    for (const [key, list] of writes) {
+      if (list.length === 0) continue
+      const [table, ...id] = key.split(':')
+      const last = Math.max(...list.map(w => w.stamp))
+      const candidates = list.filter(w => w.stamp === last)
+      const found = await d.db.table(table).get(id.join(':'))
+      if (candidates.some(w => w.row === undefined)) {
+        // una rutina en uso o una sesión con series pueden volver; lo destildado y lo borrado suelto, no
+        const stays = candidates.every(w => w.strict && !reset.has(w)) && !ghosts.has(`${key}@${last}`)
+        if (stays && found) wrong.push(`${key} se había borrado y volvió`)
+        continue
+      }
+      if (!found) wrong.push(`${key} se perdió: ${content(candidates[0].row!)}`)
+      else if (!candidates.some(w => sameValue(table, w.row!, found))) wrong.push(`${key} quedó ${content(found)} y lo último fue ${content(candidates[0].row!)}\n  historia: ${list.map(w => `${w.device.db.name} ${new Date(w.stamp).toISOString().slice(11, 23)}${w.row ? '' : ' borrado'}`).join(', ')}`)
+    }
+    if (wrong.length) throw new Error(`filas que no quedaron como se escribieron por última vez:\n${wrong.slice(0, 12).join('\n')}`)
   }
 
   try {
@@ -268,8 +408,11 @@ async function run(seed: number): Promise<void> {
     const steps = 15 + int(35)
     for (let step = 0; step < steps; step++) {
       const d = pick(devices)!
-      if (chance(0.25)) await sync(d, true)
-      else await operate(d)
+      if (chance(0.03)) await breakServer()
+      else if (chance(0.25)) {
+        await sync(d, true)
+        if (chance(0.15)) points.push(server.checkpoint())
+      } else await operate(d)
     }
 
     log('--- se calma: sincronizan sin cortes ---')
@@ -292,15 +435,22 @@ async function run(seed: number): Promise<void> {
     expect(one).toEqual(two)
     for (const table of SYNCED_TABLES) expect(one[table], table).toEqual(server.live(table))
 
+    expect([...orphaned], 'series sin sesión en el servidor').toEqual([])
+    await expectLastWrites(a)
     const setLogs = await a.db.setLogs.toArray()
-    const present = new Set(setLogs.map(l => l.id))
-    expect([...ticked].filter(id => !removed.has(id) && !present.has(id)), 'series tildadas que se perdieron').toEqual([])
     const sessions = await a.db.sessions.toArray()
     const sessionIds = new Set(sessions.map(s => s.id))
     expect(setLogs.filter(l => !sessionIds.has(l.sessionId)).map(l => l.id), 'series sin sesión').toEqual([])
     expect(sessions.filter(s => !s.finishedAt).length, 'sesiones abiertas').toBeLessThanOrEqual(1)
     const routines = await a.db.routines.toArray()
     if (routines.length) expect(routines.filter(r => r.isActive).length, 'rutinas activas').toBe(1)
+    const days = await a.db.routineDays.toArray()
+    expect(routines.filter(r => !days.some(d => d.routineId === r.id)).map(r => r.id), 'rutinas sin días').toEqual([])
+    const open = sessions.find(s => !s.finishedAt)
+    if (open) {
+      expect(routines.map(r => r.id), 'rutina de la sesión abierta').toContain(open.routineId)
+      expect(days.map(d => d.id), 'día de la sesión abierta').toContain(open.dayId)
+    }
   } catch (error) {
     throw new Error(`Semilla ${seed}\n${trace.join('\n')}\n\n${(error as Error).stack}`)
   }
@@ -309,5 +459,5 @@ async function run(seed: number): Promise<void> {
 test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async () => {
   ties = 0
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
-  expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
+  if (RUNS >= 200) expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
 }, 600_000)
