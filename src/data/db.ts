@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../domain/types'
+import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
 
 export type MetaRow = { key: string; value: string }
 
@@ -16,6 +17,8 @@ export class GymDb extends Dexie {
   sessions!: Table<Session, string>
   setLogs!: Table<SetLog, string>
   meta!: Table<MetaRow, string>
+  outbox!: Table<OutboxRow, string>
+  snapshots!: Table<SnapshotRow, string>
 
   constructor(name = 'app-gimnasio') {
     super(name)
@@ -27,6 +30,8 @@ export class GymDb extends Dexie {
       setLogs: 'id, sessionId, [exerciseKey+doneAt]',
       meta: 'key',
     })
+    // cambios por subir y copias de seguridad; lo que ya había queda anotado para subirse
+    this.version(2).stores({ outbox: 'key', snapshots: 'id' }).upgrade(annotateExisting)
   }
 }
 

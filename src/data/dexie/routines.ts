@@ -1,10 +1,13 @@
 import type { GymDb } from '../db'
 import { newId } from '../../lib/id'
 import type { RoutineRepo } from '../repositories'
+import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import type { RoutineDay, RoutineItem, RoutineTree } from '../../domain/types'
 
 const now = () => new Date().toISOString()
-const bySortedPosition = <T extends { position: number }>(rows: T[]): T[] => [...rows].sort((a, b) => a.position - b.position)
+/** Dos filas pueden quedar con la misma `position` (cambios de dos dispositivos): desempata el `id`. */
+const bySortedPosition = <T extends { position: number; id: string }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max)
 
 export function createRoutineRepo(db: GymDb): RoutineRepo {
@@ -22,7 +25,16 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
       .map((item, position) => ({ item, position }))
       .filter(({ item, position }) => item.position !== position)
       .map(({ item, position }) => ({ ...item, position, updatedAt: stamp }))
-    if (changed.length > 0) await db.routineItems.bulkPut(changed)
+    if (changed.length === 0) return
+    await db.routineItems.bulkPut(changed)
+    await trackPut(db, 'routineItems', changed)
+  }
+
+  /** Apaga la rutina activa, si hay una, y la anota. */
+  async function deactivateAll(stamp: string): Promise<void> {
+    const changed = (await db.routines.toArray()).filter(r => r.isActive).map(r => ({ ...r, isActive: false, updatedAt: stamp }))
+    await db.routines.bulkPut(changed)
+    await trackPut(db, 'routines', changed)
   }
 
   async function dayItems(dayId: string): Promise<RoutineItem[]> {
@@ -31,32 +43,35 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
 
   return {
     async importDraft(draft, name, durationWeeks) {
-      const stamp = now()
-      const routine = {
-        id: newId(), name, formatVersion: 1 as const, isActive: true, activatedAt: stamp, createdAt: stamp, updatedAt: stamp,
-        ...(durationWeeks !== undefined ? { durationWeeks } : {}),
-      }
-      const days: RoutineDay[] = []
-      const items: RoutineItem[] = []
-      draft.days.forEach((d, dayPosition) => {
-        const day: RoutineDay = {
-          id: newId(), routineId: routine.id, position: dayPosition, name: d.name, createdAt: stamp, updatedAt: stamp,
-          ...(d.title !== undefined ? { title: d.title } : {}),
-          ...(d.notice !== undefined ? { notice: d.notice } : {}),
+      return db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.outbox, db.meta], async () => {
+        const at = now()
+        const stamp = await nextStamp(db)
+        const routine = {
+          id: newId(), name, formatVersion: 1 as const, isActive: true, activatedAt: at, createdAt: at, updatedAt: stamp,
+          ...(durationWeeks !== undefined ? { durationWeeks } : {}),
         }
-        days.push(day)
-        d.items.forEach((item, position) => {
-          items.push({ ...item, id: newId(), dayId: day.id, position, createdAt: stamp, updatedAt: stamp })
+        const days: RoutineDay[] = []
+        const items: RoutineItem[] = []
+        draft.days.forEach((d, dayPosition) => {
+          const day: RoutineDay = {
+            id: newId(), routineId: routine.id, position: dayPosition, name: d.name, createdAt: at, updatedAt: stamp,
+            ...(d.title !== undefined ? { title: d.title } : {}),
+            ...(d.notice !== undefined ? { notice: d.notice } : {}),
+          }
+          days.push(day)
+          d.items.forEach((item, position) => {
+            items.push({ ...item, id: newId(), dayId: day.id, position, createdAt: at, updatedAt: stamp })
+          })
         })
-      })
-      await db.transaction('rw', db.routines, db.routineDays, db.routineItems, async () => {
-        const active = (await db.routines.toArray()).filter(r => r.isActive)
-        await db.routines.bulkPut(active.map(r => ({ ...r, isActive: false, updatedAt: stamp })))
+        await deactivateAll(stamp)
         await db.routines.add(routine)
         await db.routineDays.bulkAdd(days)
         await db.routineItems.bulkAdd(items)
+        await trackPut(db, 'routines', [routine])
+        await trackPut(db, 'routineDays', days)
+        await trackPut(db, 'routineItems', items)
+        return routine
       })
-      return routine
     },
 
     async list() {
@@ -71,53 +86,66 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
     getTree: buildTree,
 
     async activate(routineId) {
-      await db.transaction('rw', db.routines, async () => {
+      await db.transaction('rw', db.routines, db.outbox, db.meta, async () => {
         const target = await db.routines.get(routineId)
         if (!target) throw new Error('La rutina no existe')
         if (target.isActive) return
-        const stamp = now()
-        const active = (await db.routines.toArray()).filter(r => r.isActive)
-        await db.routines.bulkPut(active.map(r => ({ ...r, isActive: false, updatedAt: stamp })))
-        await db.routines.put({ ...target, isActive: true, activatedAt: stamp, updatedAt: stamp })
+        const stamp = await nextStamp(db)
+        await deactivateAll(stamp)
+        const activated = { ...target, isActive: true, activatedAt: now(), updatedAt: stamp }
+        await db.routines.put(activated)
+        await trackPut(db, 'routines', [activated])
       })
     },
 
     async setDuration(routineId, weeks) {
-      await db.transaction('rw', db.routines, async () => {
+      await db.transaction('rw', db.routines, db.outbox, db.meta, async () => {
         const routine = await db.routines.get(routineId)
         if (!routine) throw new Error('La rutina no existe')
         const { durationWeeks: _previous, ...rest } = routine
-        await db.routines.put({ ...rest, ...(weeks !== undefined ? { durationWeeks: weeks } : {}), updatedAt: now() })
+        const changed = { ...rest, ...(weeks !== undefined ? { durationWeeks: weeks } : {}), updatedAt: await nextStamp(db) }
+        await db.routines.put(changed)
+        await trackPut(db, 'routines', [changed])
       })
     },
 
     async remove(routineId) {
-      await db.transaction('rw', db.routines, db.routineDays, db.routineItems, async () => {
+      await db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.outbox, db.meta], async () => {
         const dayIds = (await db.routineDays.where('routineId').equals(routineId).primaryKeys()) as string[]
-        await db.routineItems.where('dayId').anyOf(dayIds).delete()
-        await db.routineDays.where('routineId').equals(routineId).delete()
-        await db.routines.delete(routineId)
+        const itemIds = (await db.routineItems.where('dayId').anyOf(dayIds).primaryKeys()) as string[]
+        const routineIds = (await db.routines.get(routineId)) ? [routineId] : []
+        await db.routineItems.bulkDelete(itemIds)
+        await db.routineDays.bulkDelete(dayIds)
+        await db.routines.bulkDelete(routineIds)
+        const stamp = await nextStamp(db)
+        const deleted = (ids: string[]) => ids.map(id => ({ id, updatedAt: stamp }))
+        await trackDelete(db, 'routines', deleted(routineIds))
+        await trackDelete(db, 'routineDays', deleted(dayIds))
+        await trackDelete(db, 'routineItems', deleted(itemIds))
       })
     },
 
     getItem: itemId => db.routineItems.get(itemId),
 
     async updateItem(item) {
-      await db.transaction('rw', db.routineItems, async () => {
+      await db.transaction('rw', db.routineItems, db.outbox, db.meta, async () => {
         const stored = await db.routineItems.get(item.id)
         if (!stored) throw new Error('El ejercicio no existe')
-        await db.routineItems.put({ ...item, createdAt: stored.createdAt, updatedAt: now() })
+        const changed = { ...item, createdAt: stored.createdAt, updatedAt: await nextStamp(db) }
+        await db.routineItems.put(changed)
+        await trackPut(db, 'routineItems', [changed])
       })
     },
 
     async addItem(dayId, draft, position) {
-      return db.transaction('rw', db.routineDays, db.routineItems, async () => {
+      return db.transaction('rw', [db.routineDays, db.routineItems, db.outbox, db.meta], async () => {
         if (!(await db.routineDays.get(dayId))) throw new Error('El día no existe')
-        const stamp = now()
+        const stamp = await nextStamp(db)
         const existing = await dayItems(dayId)
         const at = clamp(position, 0, existing.length)
-        const item: RoutineItem = { ...draft, id: newId(), dayId, position: at, createdAt: stamp, updatedAt: stamp }
+        const item: RoutineItem = { ...draft, id: newId(), dayId, position: at, createdAt: now(), updatedAt: stamp }
         await db.routineItems.add(item)
+        await trackPut(db, 'routineItems', [item])
         const ordered = [...existing.slice(0, at), item, ...existing.slice(at)]
         await renumber(ordered, stamp)
         return item
@@ -125,21 +153,23 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
     },
 
     async removeItem(itemId) {
-      await db.transaction('rw', db.routineItems, async () => {
+      await db.transaction('rw', db.routineItems, db.outbox, db.meta, async () => {
         const item = await db.routineItems.get(itemId)
         if (!item) return
+        const stamp = await nextStamp(db)
         await db.routineItems.delete(itemId)
-        await renumber((await dayItems(item.dayId)), now())
+        await trackDelete(db, 'routineItems', [{ id: itemId, updatedAt: stamp }])
+        await renumber(await dayItems(item.dayId), stamp)
       })
     },
 
     async moveItem(itemId, toPosition) {
-      await db.transaction('rw', db.routineItems, async () => {
+      await db.transaction('rw', db.routineItems, db.outbox, db.meta, async () => {
         const item = await db.routineItems.get(itemId)
         if (!item) throw new Error('El ejercicio no existe')
         const others = (await dayItems(item.dayId)).filter(i => i.id !== itemId)
         const at = clamp(toPosition, 0, others.length)
-        await renumber([...others.slice(0, at), item, ...others.slice(at)], now())
+        await renumber([...others.slice(0, at), item, ...others.slice(at)], await nextStamp(db))
       })
     },
   }

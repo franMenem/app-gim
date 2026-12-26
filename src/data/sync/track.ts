@@ -1,0 +1,88 @@
+/**
+ * Anotación de los cambios locales, para sincronizarlos después.
+ *
+ * Todas estas funciones leen y escriben `outbox` y `meta`, así que se llaman DENTRO de la transacción que escribe
+ * el dato: si algo falla, no queda ni el dato ni la anotación. Las fechas que salen de acá son solo para `updatedAt`
+ * y las anotaciones; las horas de los hechos (`startedAt`, `finishedAt`, etc.) usan el reloj real, porque
+ * `nextStamp` puede ir adelantado.
+ */
+import type { Transaction } from 'dexie'
+import type { GymDb } from '../db'
+import { newId } from '../../lib/id'
+
+export const SYNCED_TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
+export type SyncedTable = (typeof SYNCED_TABLES)[number]
+
+export type OutboxRow = {
+  key: string /* `${table}:${id}` */; table: SyncedTable; id: string; op: 'put' | 'delete'
+  updatedAt: string; queuedAt: string /* hora real; se conserva al anotar de nuevo */; token: string /* newId() en cada anotación */; blocked?: string
+}
+export type SnapshotRow = { id: string; createdAt: string; json: string }
+
+/** Claves de `meta` que pertenecen a la sincronización: restaurar un respaldo no las toca. */
+export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp'] as const
+
+const LAST_STAMP = 'lastStamp'
+
+type Stamped = { id: string; updatedAt: string }
+
+async function lastStampMs(db: GymDb): Promise<number> {
+  const stored = await db.meta.get(LAST_STAMP)
+  const ms = stored === undefined ? NaN : Date.parse(stored.value)
+  return Number.isNaN(ms) ? 0 : ms
+}
+
+/** Una fecha posterior a toda fecha que este dispositivo haya visto, aunque su reloj atrase. */
+export async function nextStamp(db: GymDb): Promise<string> {
+  const stamp = new Date(Math.max(Date.now(), (await lastStampMs(db)) + 1)).toISOString()
+  await db.meta.put({ key: LAST_STAMP, value: stamp })
+  return stamp
+}
+
+/** Registra una fecha recibida, para que los cambios siguientes queden por encima. */
+export async function sawStamp(db: GymDb, updatedAt: string): Promise<void> {
+  const seen = Date.parse(updatedAt)
+  if (seen > (await lastStampMs(db))) await db.meta.put({ key: LAST_STAMP, value: new Date(seen).toISOString() })
+}
+
+const keyOf = (table: SyncedTable, id: string) => `${table}:${id}`
+
+const entry = (table: SyncedTable, row: Stamped, op: OutboxRow['op'], queuedAt: string): OutboxRow =>
+  ({ key: keyOf(table, row.id), table, id: row.id, op, updatedAt: row.updatedAt, queuedAt, token: newId() })
+
+/** Una sola anotación por fila: la nueva pisa la anterior (y con eso destraba una rechazada). */
+async function annotate(db: GymDb, table: SyncedTable, rows: Stamped[], op: OutboxRow['op']): Promise<void> {
+  if (rows.length === 0) return
+  const existing = await db.outbox.bulkGet(rows.map(r => keyOf(table, r.id)))
+  const now = new Date().toISOString()
+  await db.outbox.bulkPut(rows.map((row, i) => entry(table, row, op, existing[i]?.queuedAt ?? now)))
+}
+
+export function trackPut(db: GymDb, table: SyncedTable, rows: Stamped[]): Promise<void> {
+  return annotate(db, table, rows, 'put')
+}
+
+/** `updatedAt` de cada fila es la fecha del borrado, no la que tenía guardada. */
+export function trackDelete(db: GymDb, table: SyncedTable, rows: Stamped[]): Promise<void> {
+  return annotate(db, table, rows, 'delete')
+}
+
+/** El identificador de una serie sale de lo que es: tildarla en dos dispositivos da un solo registro. */
+export function setLogId(sessionId: string, itemId: string, setNumber: number): string {
+  return `${sessionId}:${itemId}:${setNumber}`
+}
+
+/**
+ * Actualización a la versión 2: anota como `put` todo lo que ya estaba guardado y deja `lastStamp` en la fecha más
+ * alta. Corre dentro de la transacción de actualización: si falla, la base queda como estaba en la versión 1.
+ */
+export async function annotateExisting(tx: Transaction): Promise<void> {
+  const now = new Date().toISOString()
+  let newest = 0
+  for (const table of SYNCED_TABLES) {
+    const rows: Stamped[] = await tx.table(table).toArray()
+    for (const row of rows) newest = Math.max(newest, Date.parse(row.updatedAt) || 0)
+    await tx.table('outbox').bulkPut(rows.map(row => entry(table, row, 'put', now)))
+  }
+  if (newest > 0) await tx.table('meta').put({ key: LAST_STAMP, value: new Date(newest).toISOString() })
+}

@@ -31,7 +31,7 @@ describe('SessionRepo', () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     expect(s).toEqual({
       id: s.id, routineId: routine.id, dayId: tree.days[0].id, startedAt: '2026-10-20T10:00:00.000Z',
-      createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z', overrides: { swaps: {}, joins: [] },
+      createdAt: '2026-10-20T10:00:00.000Z', updatedAt: expect.any(String), overrides: { swaps: {}, joins: [] },
     })
     expect(s.id).toMatch(UUID)
     expect(await sessions.getOpen()).toEqual(s)
@@ -75,7 +75,9 @@ describe('SessionRepo', () => {
     freezeAt('2026-10-20T10:30:00.000Z')
     const overrides = { swaps: { [tree.days[0].items[0].id]: 'Front Squat' }, joins: [[tree.days[0].items[1].id, tree.days[0].items[2].id]] }
     await sessions.setOverrides(s.id, overrides)
-    expect(await sessions.getOpen()).toMatchObject({ overrides, updatedAt: '2026-10-20T10:30:00.000Z', createdAt: '2026-10-20T10:00:00.000Z' })
+    const changed = (await sessions.getOpen())!
+    expect(changed).toMatchObject({ overrides, createdAt: '2026-10-20T10:00:00.000Z' })
+    expect(changed.updatedAt > s.updatedAt).toBe(true)
   })
 
   test('finish cierra la sesión con fecha, dolor y nota, y permite abrir otra', async () => {
@@ -87,7 +89,8 @@ describe('SessionRepo', () => {
 
     expect(await sessions.getOpen()).toBeUndefined()
     const [finished] = await sessions.listFinished()
-    expect(finished).toMatchObject({ id: s.id, finishedAt: '2026-10-20T11:05:00.000Z', heelPain: 3, kneePain: 0, notes: 'Buen día', updatedAt: '2026-10-20T11:05:00.000Z' })
+    expect(finished).toMatchObject({ id: s.id, finishedAt: '2026-10-20T11:05:00.000Z', heelPain: 3, kneePain: 0, notes: 'Buen día' })
+    expect(finished.updatedAt > s.updatedAt).toBe(true)
 
     const next = await sessions.start(routine.id, tree.days[1].id)
     expect(next.id).not.toBe(s.id)
@@ -194,9 +197,10 @@ describe('SessionRepo', () => {
     })
     expect(log).toMatchObject({
       sessionId: s.id, exerciseName: 'Extensión  de Tríceps', exerciseKey: 'extension de triceps', setNumber: 1, weightKg: 72.5, reps: 8,
-      doneAt: '2026-10-20T10:05:00.000Z', createdAt: '2026-10-20T10:05:00.000Z', updatedAt: '2026-10-20T10:05:00.000Z',
+      doneAt: '2026-10-20T10:05:00.000Z', createdAt: '2026-10-20T10:05:00.000Z',
     })
-    expect(log.id).toMatch(UUID)
+    expect(log.id).toBe(`${s.id}:${tree.days[0].items[0].id}:1`)
+    expect(log.updatedAt > s.updatedAt).toBe(true)
     expect(await db.setLogs.get(log.id)).toEqual(log)
   })
 
@@ -208,8 +212,9 @@ describe('SessionRepo', () => {
     await sessions.updateSet({ ...log, weightKg: 77.5, exerciseName: 'Front Squat' })
     expect((await sessions.logsForSession(s.id))[0]).toMatchObject({
       id: log.id, weightKg: 77.5, exerciseName: 'Front Squat', exerciseKey: 'front squat',
-      createdAt: '2026-10-20T10:05:00.000Z', updatedAt: '2026-10-20T10:20:00.000Z',
+      createdAt: '2026-10-20T10:05:00.000Z',
     })
+    expect((await sessions.logsForSession(s.id))[0].updatedAt > log.updatedAt).toBe(true)
     await expect(sessions.updateSet({ ...log, id: 'fantasma' })).rejects.toThrow('La serie no existe')
   })
 

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { db } from './db'
+import { db, GymDb } from './db'
 import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1 } from '../domain/backup'
-import { backupReminderDue, exportBackup, importBackup, markBackupDone } from './backupService'
+import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone } from './backupService'
 
 const { routines, sessions, meta } = createRepos()
 const DAY = 24 * 60 * 60 * 1000
@@ -40,8 +40,18 @@ async function seed() {
 
 const withoutDate = ({ exportedAt: _ignored, ...rest }: BackupV1) => rest
 
+/** Restaurar es un cambio nuevo: las filas vuelven iguales salvo `updatedAt`, y en cualquier orden. */
+const withoutStamps = (backup: BackupV1) => {
+  const clean = (rows: Array<{ id: string; updatedAt: string }>) =>
+    rows.map(({ updatedAt: _ignored, ...row }) => row).sort((a, b) => a.id.localeCompare(b.id))
+  return {
+    routines: clean(backup.routines), routineDays: clean(backup.routineDays), routineItems: clean(backup.routineItems),
+    sessions: clean(backup.sessions), setLogs: clean(backup.setLogs),
+  }
+}
+
 describe('exportBackup / importBackup', () => {
-  test('exportar e importar devuelve exactamente los mismos datos', async () => {
+  test('exportar e importar devuelve los mismos datos', async () => {
     await seed()
     freezeAt('2026-10-23T09:00:00.000Z')
     const exported = await exportBackup()
@@ -62,7 +72,7 @@ describe('exportBackup / importBackup', () => {
     await importBackup(validated.backup)
 
     const again = await exportBackup()
-    expect(withoutDate(again)).toEqual(withoutDate(exported))
+    expect(withoutStamps(again)).toEqual(withoutStamps(exported))
     expect(await routines.getActiveTree()).toBeDefined()
     expect((await sessions.getOpen())?.dayId).toBe(exported.routineDays.find(d => d.name === 'Martes')!.id)
   })
@@ -101,7 +111,7 @@ describe('exportBackup / importBackup', () => {
 
     expect(await meta.get('lastBackupAt')).toBe('2026-10-25T12:00:00.000Z')
     expect(await meta.get('pendingUpdate')).toBeUndefined()
-    expect(await db.meta.count()).toBe(1)
+    expect((await db.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'lastStamp'])
   })
 
   test('si algo falla en medio de la importación, la transacción no deja datos a medias', async () => {
@@ -114,7 +124,11 @@ describe('exportBackup / importBackup', () => {
     broken.routines = [{ ...broken.routines[0], name: 'No debería quedar' }]
     broken.setLogs = [broken.setLogs[0], broken.setLogs[0]]
 
-    await expect(importBackup(broken)).rejects.toThrow()
+    await db.outbox.clear()
+
+    await expect(importBackup(broken)).rejects.toThrow(/setLogs\.bulkAdd\(\).*ConstraintError/)
+
+    expect(await db.outbox.count()).toBe(0)
 
     expect(withoutDate(await exportBackup())).toEqual(withoutDate(before))
     expect((await routines.getTree(routine.id))?.routine.name).toBe('Rutina 5 días')
@@ -132,6 +146,72 @@ describe('exportBackup / importBackup', () => {
     if (result.ok) await importBackup(result.backup) // el flujo de las pantallas no llega acá
 
     expect(withoutDate(await exportBackup())).toEqual(withoutDate(before))
+  })
+})
+
+describe('restaurar como cambio nuevo', () => {
+  test('lo que desaparece queda anotado como borrado y lo que entra como put, con una fecha posterior a todo', async () => {
+    const { routine } = await seed()
+    const snapshot = await exportBackup()
+    freezeAt('2026-10-23T10:00:00.000Z')
+    const extra = await routines.importDraft(sampleDraft(), 'Rutina nueva')
+    const before = (await db.meta.get('lastStamp'))!.value
+    await db.outbox.clear()
+    freezeAt('2026-10-01T00:00:00.000Z') // aunque el reloj atrase
+
+    await importBackup(snapshot)
+
+    const outbox = await db.outbox.toArray()
+    const byOp = (op: string) => outbox.filter(o => o.op === op)
+    expect(byOp('put')).toHaveLength(1 + 2 + 5 + 2 + 3)
+    expect(byOp('delete')).toHaveLength(1 + 2 + 5)
+    expect(byOp('delete').map(o => o.id)).toContain(extra.id)
+    expect(outbox.every(o => o.updatedAt > before)).toBe(true)
+    expect((await db.routines.get(routine.id))!.updatedAt).toBe(outbox[0].updatedAt)
+  })
+
+  test('las fechas del archivo cuentan como vistas: la restauración queda por encima', async () => {
+    await seed()
+    const snapshot = await exportBackup()
+    snapshot.routines[0].updatedAt = '2030-01-01T00:00:00.000Z'
+    await importBackup(snapshot)
+    expect((await db.routines.get(snapshot.routines[0].id))!.updatedAt > '2030-01-01T00:00:00.000Z').toBe(true)
+  })
+
+  test('no vacía lo pendiente ni las copias, y conserva las claves de la nube', async () => {
+    await seed()
+    const snapshot = await exportBackup()
+    await db.outbox.put({ key: 'sessions:ya-borrada', table: 'sessions', id: 'ya-borrada', op: 'delete', updatedAt: '2026-10-22T11:00:00.000Z', queuedAt: '2026-10-22T11:00:00.000Z', token: 't' })
+    await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-10-22T11:00:00.000Z', json: '{}' })
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    await meta.set('syncCursor', '42')
+    await meta.set('lastSyncAt', '2026-10-22T12:00:00.000Z')
+    await meta.set('syncProblem', 'offline')
+
+    await importBackup(snapshot)
+
+    expect(await db.outbox.get('sessions:ya-borrada')).toBeDefined()
+    expect(await db.snapshots.count()).toBe(1)
+    expect(await meta.get('cloudConnectedAt')).toBe('2026-10-22T11:00:00.000Z')
+    expect(await meta.get('syncCursor')).toBe('42')
+    expect(await meta.get('lastSyncAt')).toBe('2026-10-22T12:00:00.000Z')
+    expect(await meta.get('syncProblem')).toBe('offline')
+  })
+
+  test('las funciones trabajan sobre la base que se les pasa', async () => {
+    await seed()
+    const snapshot = await exportBackup()
+    const other = new GymDb('otro-dispositivo')
+    try {
+      await importBackup(snapshot, other)
+      expect(withoutStamps(await exportBackup(other))).toEqual(withoutStamps(snapshot))
+      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3 })
+      await markBackupDone(at('2026-10-01T00:00:00.000Z'), other)
+      expect(await backupReminderDue(at('2026-10-30T00:00:00.000Z'), other)).toBe(true)
+      expect(await meta.get('lastBackupAt')).toBeUndefined()
+    } finally {
+      await other.delete()
+    }
   })
 })
 
