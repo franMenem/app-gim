@@ -57,7 +57,7 @@ describe('HowToSheet', () => {
   test('sin croquis lo dice y muestra la nota', async () => {
     const onClose = vi.fn()
     const user = userEvent.setup()
-    render(<HowToSheet name="Ab Wheel (rueda)" note="Lumbar neutra" onClose={onClose} />)
+    render(<HowToSheet name="Remo invertido en anillas" note="Lumbar neutra" onClose={onClose} />)
     expect(screen.getByText('Todavía no hay dibujo de este ejercicio.')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
     expect(screen.getByText('Lumbar neutra')).toBeInTheDocument()
