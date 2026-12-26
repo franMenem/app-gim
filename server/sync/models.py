@@ -1,0 +1,147 @@
+"""Modelos de cada tabla. En el cable los campos van en camelCase, como en `src/domain/types.ts`."""
+
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic.alias_generators import to_camel
+
+
+def parse_stamp(value: Any) -> datetime:
+    """Fecha ISO 8601 con huso, llevada a UTC con milisegundos."""
+    if not isinstance(value, str):
+        raise ValueError("la fecha tiene que ser texto")
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        raise ValueError("a la fecha le falta el huso")
+    try:
+        parsed = parsed.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("fecha fuera de rango") from None
+    return parsed.replace(microsecond=parsed.microsecond // 1000 * 1000)
+
+
+def format_stamp(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _storable(value: Any) -> bool:
+    """Postgres no guarda el carácter nulo ni mitades sueltas de un carácter."""
+    if isinstance(value, str):
+        return "\x00" not in value and not any("\ud800" <= char <= "\udfff" for char in value)
+    if isinstance(value, dict):
+        return all(_storable(k) and _storable(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(_storable(v) for v in value)
+    return True
+
+
+Stamp = Annotated[datetime, BeforeValidator(parse_stamp), PlainSerializer(format_stamp, when_used="json")]
+# Los topes evitan que un dato disparatado haga fallar la escritura de todo el lote.
+Id = Annotated[str, Field(min_length=1, max_length=500)]
+Ref = Annotated[str, Field(max_length=500)]
+Text = Annotated[str, Field(max_length=10_000)]
+Int = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+Float = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class Wire(BaseModel):
+    """Estricto con los tipos; los campos de más se ignoran."""
+
+    model_config = ConfigDict(strict=True, alias_generator=to_camel)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def present_and_storable(cls, value: Any) -> Any:
+        # un campo opcional vacío se omite, nunca viaja como null
+        if value is None:
+            raise ValueError("no puede ser null")
+        if not _storable(value):
+            raise ValueError("tiene caracteres que no se pueden guardar")
+        return value
+
+
+class Alternative(Wire):
+    name: Text
+    note: Text | None = None
+
+
+class Overrides(Wire):
+    swaps: dict[str, Text]
+    joins: list[list[Ref]]
+
+
+class Row(Wire):
+    id: Id
+    created_at: Stamp
+    updated_at: Stamp
+
+
+class Routine(Row):
+    name: Text
+    format_version: Int
+    duration_weeks: Int | None = None
+    is_active: bool
+    activated_at: Stamp | None = None
+
+
+class RoutineDay(Row):
+    routine_id: Ref
+    position: Int
+    name: Text
+    title: Text | None = None
+    notice: Text | None = None
+
+
+class RoutineItem(Row):
+    day_id: Ref
+    position: Int
+    block: Text
+    name: Text
+    sets: Int
+    reps: Text
+    tempo: Text | None = None
+    target_load: Text | None = None
+    rest_seconds: Int | None = None
+    group_key: Text | None = None
+    notes: Text | None = None
+    alternatives: list[Alternative]
+
+
+class Session(Row):
+    routine_id: Ref
+    day_id: Ref
+    started_at: Stamp
+    finished_at: Stamp | None = None
+    heel_pain: Int | None = None
+    knee_pain: Int | None = None
+    notes: Text | None = None
+    overrides: Overrides
+
+
+class SetLog(Row):
+    session_id: Ref
+    item_id: Ref | None = None
+    exercise_name: Text
+    exercise_key: Ref
+    set_number: Int
+    weight_kg: Float | None = None
+    reps: Int | None = None
+    duration_seconds: Int | None = None
+    done_at: Stamp
+
+
+class Delete(Wire):
+    id: Id
+    updated_at: Stamp
+
+
+class SyncRequest(Wire):
+    cursor: Annotated[int, Field(ge=0, le=2**63 - 1)]
+    # cada cambio se valida por separado: uno malo no frena a los demás
+    changes: Annotated[list[Any], Field(max_length=200)]
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def present_and_storable(cls, value: Any) -> Any:
+        return value

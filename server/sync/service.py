@@ -1,0 +1,186 @@
+"""Aplicar los cambios de un dispositivo y listar lo que le falta.
+
+Se lee y se escribe por lotes: un pedido usa unas pocas consultas, no una por fila.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+import psycopg
+from psycopg.types.json import Jsonb
+from pydantic import ValidationError
+
+from server.sync import models
+from server.sync.tables import TABLES, Table
+
+PAGE_SIZE = 500
+
+Key = tuple[str, str]  # (tabla en el cable, id)
+
+
+@dataclass
+class Incoming:
+    key: Key
+    updated_at: datetime
+    record: dict | None  # la fila completa en un `put`; nada en un `delete`
+
+
+class Rejected(Exception):
+    pass
+
+
+def _echo(value: Any) -> str:
+    """Lo recibido, en condiciones de volver en la respuesta."""
+    return value.encode("utf-8", "replace").decode("utf-8") if isinstance(value, str) else ""
+
+
+def _validate(model: type[models.Wire], data: dict) -> models.Wire:
+    try:
+        return model.model_validate(data)
+    except ValidationError as error:
+        location = error.errors()[0]["loc"]
+        raise Rejected(f"campo inválido: {location[0]}" if location else "cambio mal formado") from None
+
+
+def _parse(change: Any) -> Incoming:
+    if not isinstance(change, dict):
+        raise Rejected("cambio mal formado")
+    name = change.get("table")
+    table = TABLES.get(name) if isinstance(name, str) else None
+    if table is None:
+        raise Rejected("tabla desconocida")
+    if change.get("op") == "put":
+        if not isinstance(change.get("row"), dict):
+            raise Rejected("falta la fila")
+        row = _validate(table.model, change["row"])
+        return Incoming((name, row.id), row.updated_at, row.model_dump(mode="json", exclude_none=True))
+    if change.get("op") == "delete":
+        gone = _validate(models.Delete, change)
+        return Incoming((name, gone.id), gone.updated_at, None)
+    raise Rejected("operación desconocida")
+
+
+def _rejection(change: Any, reason: str) -> dict:
+    data = change if isinstance(change, dict) else {}
+    row = data.get("row") if data.get("op") == "put" else data
+    return {
+        "table": _echo(data.get("table")),
+        "id": _echo(row.get("id")) if isinstance(row, dict) else "",
+        "reason": reason,
+    }
+
+
+def _load(conn: psycopg.Connection, owner_id: str, incoming: list[Incoming]) -> dict[Key, dict]:
+    """Las filas que ya existen entre las que llegaron, en una sola consulta."""
+    ids: dict[str, list[str]] = {}
+    for change in incoming:
+        ids.setdefault(change.key[0], []).append(change.key[1])
+    if not ids:
+        return {}
+    queries, params = [], []
+    for name, wanted in ids.items():
+        queries.append(f"select %s::text, to_jsonb(t) from {TABLES[name].sql_name} t where owner_id = %s and id = any(%s)")
+        params += [name, owner_id, wanted]
+    rows = conn.execute(" union all ".join(queries), params)
+    return {(name, record["id"]): record for name, record in rows}
+
+
+def _merge(state: dict[Key, dict], incoming: list[Incoming]) -> tuple[list[Key], list[Key]]:
+    """Gana el más nuevo. Devuelve qué filas hay que guardar y cuáles llegaron viejas."""
+    changed: dict[Key, None] = {}  # conserva el orden del último cambio
+    stale: dict[Key, None] = {}
+    for change in incoming:
+        current = state.get(change.key)
+        if current is None:
+            if change.record is None:
+                continue  # borrar algo desconocido no deja marca
+        else:
+            stored = models.parse_stamp(current["updated_at"])
+            if change.updated_at < stored:
+                stale[change.key] = None
+            if change.updated_at <= stored:
+                continue
+        if change.record is None:
+            stamp = models.format_stamp(change.updated_at)
+            state[change.key] = {**current, "updated_at": stamp, "deleted_at": stamp}
+        else:
+            state[change.key] = change.record  # sin `deleted_at`: un put más nuevo revive
+        changed.pop(change.key, None)
+        changed[change.key] = None
+    return list(changed), list(stale)
+
+
+def _save(conn: psycopg.Connection, owner_id: str, state: dict[Key, dict], changed: list[Key]) -> None:
+    """Cada fila guardada toma un `rev` nuevo. Una consulta por tabla."""
+    if not changed:
+        return
+    numbers = conn.execute("select nextval('sync_rev') from generate_series(1, %s)", [len(changed)])
+    batches: dict[str, list[dict]] = {}
+    for key, rev in zip(changed, sorted(number for (number,) in numbers), strict=True):
+        state[key] = {**state[key], "owner_id": owner_id, "rev": rev}
+        batches.setdefault(key[0], []).append(state[key])
+    for name, records in batches.items():
+        _upsert(conn, TABLES[name], records)
+
+
+def _upsert(conn: psycopg.Connection, table: Table, records: list[dict]) -> None:
+    columns = ("owner_id", *table.columns, "rev", "deleted_at")
+    names = ", ".join(columns)
+    updates = ", ".join(f"{c} = excluded.{c}" for c in columns if c not in ("owner_id", "id"))
+    conn.execute(
+        f"insert into {table.sql_name} ({names}) "
+        f"select {names} from jsonb_populate_recordset(null::{table.sql_name}, %s) "
+        f"on conflict (owner_id, id) do update set {updates}",
+        [Jsonb(records)],
+    )
+
+
+def _news(conn: psycopg.Connection, owner_id: str, cursor: int) -> list[tuple[str, int, dict]]:
+    """Filas de todas las tablas con `rev` mayor al cursor, en orden. Una de más avisa que sigue."""
+    queries, params = [], []
+    for name, table in TABLES.items():
+        queries.append(
+            f"(select %s::text as name, rev, to_jsonb(t) from {table.sql_name} t "
+            "where owner_id = %s and rev > %s order by rev limit %s)"
+        )
+        params += [name, owner_id, cursor, PAGE_SIZE + 1]
+    query = " union all ".join(queries) + " order by rev limit %s"
+    return conn.execute(query, [*params, PAGE_SIZE + 1]).fetchall()
+
+
+def _change(name: str, record: dict) -> dict:
+    table = TABLES[name]
+    if record.get("deleted_at") is None:
+        return {"table": name, "op": "put", "row": table.to_wire(record)}
+    updated_at = models.format_stamp(models.parse_stamp(record["updated_at"]))
+    return {"table": name, "op": "delete", "id": record["id"], "updatedAt": updated_at}
+
+
+def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list) -> dict:
+    incoming, rejected = [], []
+    for change in changes:
+        try:
+            incoming.append(_parse(change))
+        except Rejected as reason:
+            rejected.append(_rejection(change, str(reason)))
+
+    with conn.transaction():
+        # Un pedido por dueño a la vez: así el orden de `rev` es el de confirmación y nadie saltea un cambio.
+        conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [owner_id])
+        state = _load(conn, owner_id, incoming)
+        changed, stale = _merge(state, incoming)
+        _save(conn, owner_id, state, changed)
+        found = _news(conn, owner_id, cursor)
+
+    page = found[:PAGE_SIZE]
+    listed = {(name, record["id"]) for name, _, record in page}
+    news = [_change(name, record) for name, _, record in page]
+    # Quien mandó algo viejo recibe la versión del servidor, aunque su cursor ya la haya pasado.
+    news += [_change(key[0], state[key]) for key in stale if key not in listed]
+    return {
+        "cursor": page[-1][1] if page else cursor,
+        "changes": news,
+        "hasMore": len(found) > PAGE_SIZE,
+        "rejected": rejected,
+    }

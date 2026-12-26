@@ -1,0 +1,78 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import psycopg
+
+from server.migrate import migrate
+from server.sync.tables import TABLES
+
+ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS = sorted(path.name for path in (ROOT / "db" / "migrations").glob("*.sql"))
+
+
+def applied(url):
+    with psycopg.connect(url) as conn:
+        return conn.execute("select name, applied_at from schema_migrations order by name").fetchall()
+
+
+def test_migrar_dos_veces_no_hace_nada_la_segunda(empty_pg):
+    assert migrate(empty_pg) == MIGRATIONS
+    before = applied(empty_pg)
+    assert [name for name, _ in before] == MIGRATIONS
+    assert migrate(empty_pg) == []
+    assert applied(empty_pg) == before
+
+
+def test_las_columnas_coinciden_con_los_modelos(pg):
+    common = {"owner_id", "rev", "deleted_at"}
+    with psycopg.connect(pg) as conn:
+        for table in TABLES.values():
+            query = "select column_name from information_schema.columns where table_schema = 'public' and table_name = %s"
+            rows = conn.execute(query, [table.sql_name])
+            assert {name for (name,) in rows} == set(table.columns) | common, table.sql_name
+
+
+def test_no_hay_claves_foraneas_y_estan_los_indices(pg):
+    with psycopg.connect(pg) as conn:
+        assert conn.execute("select count(*) from pg_constraint where contype = 'f'").fetchone() == (0,)
+        indexes = " ".join(d for (d,) in conn.execute("select indexdef from pg_indexes where schemaname = 'public'"))
+    for table in TABLES.values():
+        assert f"ON public.{table.sql_name} USING btree (owner_id, rev)" in indexes
+    assert "ON public.set_logs USING btree (owner_id, exercise_key, done_at)" in indexes
+
+
+def run(env_vars, *args, stdin=""):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DATABASE_URL")}
+    return subprocess.run(
+        [sys.executable, "-m", "server.migrate", *args], cwd=ROOT, env={**env, **env_vars},
+        input=stdin, capture_output=True, text=True,
+    )
+
+
+def with_password(url):
+    return url.replace("postgres@", "postgres:clave-secreta@")
+
+
+def test_el_comando_pide_confirmacion_y_muestra_la_base_sin_la_clave(empty_pg):
+    result = run({"DATABASE_URL": with_password(empty_pg)}, stdin="n\n")
+    assert result.returncode != 0
+    dbname = empty_pg.split("?")[0].rsplit("/", 1)[1]
+    assert dbname in result.stdout
+    assert "clave-secreta" not in result.stdout + result.stderr
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select to_regclass('schema_migrations')").fetchone() == (None,)
+
+
+def test_el_comando_usa_la_direccion_sin_pool_y_con_si_no_pregunta(empty_pg):
+    env_vars = {"DATABASE_URL": "postgresql://nadie@localhost:1/otra", "DATABASE_URL_UNPOOLED": empty_pg}
+    result = run(env_vars, "--si")
+    assert result.returncode == 0, result.stderr
+    assert [name for name, _ in applied(empty_pg)] == MIGRATIONS
+
+
+def test_el_comando_sin_direccion_avisa():
+    result = run({}, "--si")
+    assert result.returncode != 0
+    assert "DATABASE_URL" in result.stderr

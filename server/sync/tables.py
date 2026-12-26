@@ -1,0 +1,43 @@
+"""Nombre en el cable ↔ tabla y columnas. Los nombres que van a una consulta salen siempre de acá."""
+
+from dataclasses import dataclass
+
+from pydantic.alias_generators import to_camel
+
+from server.sync import models
+
+
+@dataclass(frozen=True)
+class Table:
+    wire_name: str
+    sql_name: str
+    model: type[models.Row]
+
+    @property
+    def columns(self) -> tuple[str, ...]:
+        """Las propias de la fila; `owner_id`, `rev` y `deleted_at` son del servidor."""
+        return tuple(self.model.model_fields)
+
+    def to_wire(self, record: dict) -> dict:
+        """De una fila de la base (como `to_jsonb`) a la forma del cable, sin los campos vacíos."""
+        row = {}
+        for column in self.columns:
+            value = record.get(column)
+            if value is None:
+                continue
+            if column.endswith("_at"):
+                value = models.format_stamp(models.parse_stamp(value))
+            row[to_camel(column)] = value
+        return row
+
+
+TABLES = {
+    table.wire_name: table
+    for table in (
+        Table("routines", "routines", models.Routine),
+        Table("routineDays", "routine_days", models.RoutineDay),
+        Table("routineItems", "routine_items", models.RoutineItem),
+        Table("sessions", "sessions", models.Session),
+        Table("setLogs", "set_logs", models.SetLog),
+    )
+}

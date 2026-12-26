@@ -1,0 +1,42 @@
+"""Filas de ejemplo con la forma que viaja en el cable (la de `src/domain/types.ts`)."""
+
+T0 = "2026-12-20T10:00:00.000Z"
+
+
+def stamp(minute: int, millis: int = 0) -> str:
+    return f"2026-12-21T{minute // 60:02d}:{minute % 60:02d}:00.{millis:03d}Z"
+
+
+def _row(id: str, updated: str, fields: dict) -> dict:
+    return {"id": id, "createdAt": T0, "updatedAt": updated, **fields}
+
+
+def routine(id="r1", updated=T0, **fields):
+    return _row(id, updated, {"name": "Mi rutina", "formatVersion": 1, "isActive": True, **fields})
+
+
+def routine_day(id="d1", updated=T0, **fields):
+    return _row(id, updated, {"routineId": "r1", "position": 0, "name": "Lunes", **fields})
+
+
+def routine_item(id="i1", updated=T0, **fields):
+    base = {"dayId": "d1", "position": 0, "block": "A", "name": "Sentadilla", "sets": 4, "reps": "6-8", "alternatives": []}
+    return _row(id, updated, {**base, **fields})
+
+
+def session(id="s1", updated=T0, **fields):
+    base = {"routineId": "r1", "dayId": "d1", "startedAt": T0, "overrides": {"swaps": {}, "joins": []}}
+    return _row(id, updated, {**base, **fields})
+
+
+def set_log(id="l1", updated=T0, **fields):
+    base = {"sessionId": "s1", "exerciseName": "Sentadilla", "exerciseKey": "sentadilla", "setNumber": 1, "doneAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
+def put(table: str, row: dict) -> dict:
+    return {"table": table, "op": "put", "row": row}
+
+
+def delete(table: str, id: str, updated: str) -> dict:
+    return {"table": table, "op": "delete", "id": id, "updatedAt": updated}

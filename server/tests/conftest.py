@@ -1,5 +1,14 @@
 """Fixtures compartidas. Las pruebas nunca usan secretos reales ni un Postgres del usuario."""
 
+import contextlib
+import itertools
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import psycopg
 import pytest
 
 # Valores de prueba: nada de esto sirve fuera de las pruebas.
@@ -29,3 +38,107 @@ def client(env):
 
     with TestClient(app) as test_client:
         yield test_client
+
+
+# --- Postgres temporal ---------------------------------------------------------------------------
+
+HOMEBREW_PG = Path("/opt/homebrew/opt/postgresql@15/bin")
+
+
+def _pg_tool(name: str) -> str:
+    homebrew = HOMEBREW_PG / name
+    found = str(homebrew) if homebrew.exists() else shutil.which(name)
+    if not found:
+        raise RuntimeError(
+            f"Las pruebas necesitan Postgres y no encuentro `{name}` en {HOMEBREW_PG} ni en el PATH. "
+            "Instalalo con `brew install postgresql@15`."
+        )
+    return found
+
+
+@contextlib.contextmanager
+def temporary_postgres():
+    """Un Postgres propio en una carpeta temporal, solo por socket. Entrega `dbname -> url`.
+
+    No toca ningún Postgres que ya esté corriendo. Se apaga y se borra al salir, también si algo falla.
+    """
+    initdb, pg_ctl = _pg_tool("initdb"), _pg_tool("pg_ctl")
+    folder = Path(tempfile.mkdtemp(prefix="gympg-"))
+    if len(str(folder)) > 70:  # la ruta del socket tiene un máximo cercano a 100 caracteres
+        folder.rmdir()
+        folder = Path(tempfile.mkdtemp(prefix="gympg-", dir="/tmp"))
+    data = folder / "data"
+    env = {**os.environ, "LC_ALL": "C"}  # sin esto Postgres no arranca en algunas Mac
+
+    def run(*command: str):
+        result = subprocess.run(command, env=env, capture_output=True, text=True)
+        if result.returncode != 0:
+            log = folder / "log"
+            detail = log.read_text() if log.exists() else ""
+            raise RuntimeError(f"Falló {Path(command[0]).name}:\n{result.stdout}{result.stderr}{detail}")
+
+    try:
+        run(initdb, "-D", str(data), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C", "--no-sync")
+        options = f"-k {folder} -c listen_addresses='' -c fsync=off"
+        run(pg_ctl, "-D", str(data), "-o", options, "-l", str(folder / "log"), "-w", "start")
+        try:
+            yield lambda dbname: f"postgresql://postgres@/{dbname}?host={folder}"
+        finally:
+            run(pg_ctl, "-D", str(data), "-m", "immediate", "-w", "stop")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.fixture(scope="session")
+def postgres():
+    """El servidor de toda la corrida, con una base ya migrada que sirve de molde."""
+    from server.migrate import migrate
+
+    with temporary_postgres() as url:
+        with psycopg.connect(url("postgres"), autocommit=True) as conn:
+            conn.execute("create database molde")
+        migrate(url("molde"))
+        yield url
+
+
+_databases = itertools.count()
+
+
+def _new_database(url, template: str) -> str:
+    name = f"prueba_{next(_databases)}"
+    with psycopg.connect(url("postgres"), autocommit=True) as conn:
+        conn.execute(f"create database {name} template {template}")
+    return url(name)
+
+
+@pytest.fixture
+def pg(postgres) -> str:
+    """Dirección de una base nueva y migrada."""
+    return _new_database(postgres, "molde")
+
+
+@pytest.fixture
+def empty_pg(postgres) -> str:
+    """Dirección de una base nueva y vacía."""
+    return _new_database(postgres, "template0")
+
+
+@pytest.fixture
+def api(client, env, pg):
+    """El cliente HTTP ya conectado, contra una base nueva."""
+    env.setenv("DATABASE_URL", pg)
+    assert client.post("/api/login", json={"code": ACCESS_CODE}).status_code == 204
+    return client
+
+
+@pytest.fixture
+def service(pg):
+    """`service.sync` con una conexión por llamada, para elegir el dueño."""
+    from server.db import connect
+    from server.sync.service import sync
+
+    def call(owner_id: str, cursor: int = 0, changes: list | None = None):
+        with connect(pg) as conn:
+            return sync(conn, owner_id, cursor, changes or [])
+
+    return call

@@ -1,15 +1,19 @@
 """La API: rutas y manejo de errores."""
 
 import os
+from typing import Any
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Body, Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException
 
 from server import auth
+from server.db import connect
 from server.errors import ApiError
+from server.sync import service
+from server.sync.models import SyncRequest
 
 REQUIRED_ENV = ("DATABASE_URL", "APP_ACCESS_CODE", "COOKIE_SECRET")
 
@@ -28,6 +32,10 @@ check_env()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
+INVALID_REQUEST = "El pedido no tiene la forma esperada."
+SCHEMA = 1
+
+
 def error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"code": code, "message": message}, status_code=status)
 
@@ -40,7 +48,7 @@ def api_error(_: Request, exc: ApiError):
 @app.exception_handler(RequestValidationError)
 def invalid_request(_: Request, __: RequestValidationError):
     # sin el detalle: repetiría lo recibido
-    return error(422, "invalid_request", "El pedido no tiene la forma esperada.")
+    return error(422, "invalid_request", INVALID_REQUEST)
 
 
 @app.exception_handler(HTTPException)
@@ -49,7 +57,7 @@ def http_error(_: Request, exc: HTTPException):
         return error(404, "not_found", "Esa ruta no existe.")
     if exc.status_code == 405:
         return error(405, "method_not_allowed", "Esa ruta no acepta ese método.")
-    return error(exc.status_code, "invalid_request", "El pedido no tiene la forma esperada.")
+    return error(exc.status_code, "invalid_request", INVALID_REQUEST)
 
 
 @app.exception_handler(Exception)
@@ -80,3 +88,19 @@ def logout():
     response = Response(status_code=204)
     auth.clear_access_cookie(response)
     return response
+
+
+@app.post("/api/sync")
+def sync(body: Any = Body(), owner_id: str = Depends(auth.require_access)):
+    if not isinstance(body, dict):
+        raise ApiError(422, "invalid_request", INVALID_REQUEST)
+    # Primero la versión: una app de otra versión puede mandar otra forma.
+    schema = body.get("schema")
+    if type(schema) is not int or schema != SCHEMA:
+        raise ApiError(409, "update_required", "Hay una versión nueva de la app. Cerrala y volvé a abrirla.")
+    try:
+        request = SyncRequest.model_validate(body)
+    except ValidationError:
+        raise ApiError(422, "invalid_request", INVALID_REQUEST) from None
+    with connect() as conn:
+        return service.sync(conn, owner_id, request.cursor, request.changes)
