@@ -24,7 +24,10 @@ export type ApplyOptions = {
 
 type Known = Change & { table: SyncedTable }
 
-/** Las filas de rutinas que este lote borró de acá, como estaban: por si alguna sigue en uso. */
+/**
+ * Las filas de rutinas que este lote borró de acá, como estaban y con `updatedAt` = la fecha del borrado: por si
+ * alguna sigue en uso.
+ */
 type Removed = { routines: Map<string, Routine>; routineDays: Map<string, RoutineDay>; routineItems: Map<string, RoutineItem> }
 
 export const changeId = (change: Change): string => (change.op === 'put' ? change.row.id : change.id)
@@ -73,7 +76,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
         } else deletedSessions.delete(change.row.id)
       } else if (change.table !== 'setLogs' && change.op === 'delete') {
         const local = await table.get(change.id)
-        if (local) (removed[change.table] as Map<string, Row>).set(change.id, local)
+        if (local) (removed[change.table] as Map<string, Row>).set(change.id, { ...local, updatedAt: change.updatedAt })
       }
       if (change.op === 'put') await table.put(change.row)
       else await table.delete(change.id)
@@ -118,7 +121,8 @@ async function reviveSessionsWithSets(db: GymDb, deleted: Map<string, Session>):
  *   días y sus ejercicios se quedan;
  * - la rutina de la sesión abierta se queda entera, aunque haya llegado borrada.
  * Lo que se queda se anota con fecha nueva, así reaparece en los demás. Los días solo se borran junto con su rutina;
- * un ejercicio borrado suelto no pasa por acá y sigue borrado.
+ * de los ejercicios vuelven los borrados en la misma operación (misma fecha): el que se había borrado suelto antes
+ * sigue borrado.
  */
 async function keepRoutinesInUse(db: GymDb, removed: Removed): Promise<void> {
   const inUse = new Set<string>()
@@ -133,7 +137,9 @@ async function keepRoutinesInUse(db: GymDb, removed: Removed): Promise<void> {
     if (!(await db.routines.get(routineId))) continue
     await restore(db, 'routineDays', days.filter(d => d.routineId === routineId))
     const dayIds = new Set((await db.routineDays.where('routineId').equals(routineId).primaryKeys()) as string[])
-    await restore(db, 'routineItems', [...removed.routineItems.values()].filter(i => dayIds.has(i.dayId)))
+    // borrar una rutina (o restaurar) borra todo con la misma fecha
+    const together = new Set([...(routine ? [routine] : []), ...days.filter(d => d.routineId === routineId)].map(r => r.updatedAt))
+    await restore(db, 'routineItems', [...removed.routineItems.values()].filter(i => dayIds.has(i.dayId) && together.has(i.updatedAt)))
   }
 }
 

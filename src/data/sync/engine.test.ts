@@ -679,6 +679,20 @@ describe('rutinas que siguen en uso aunque otro las haya borrado', () => {
     expect(await wholeRoutine(iphone, routine.id)).toEqual([2, 2])
   })
 
+  test('al conservar la rutina en uso, el ejercicio borrado suelto antes sigue borrado', async () => {
+    const { tree, routine } = await startWorkout(iphone)
+    await settle()
+    later()
+    await compu.routines.removeItem(tree.days[0].items[2].id)
+    later()
+    await compu.routines.remove(routine.id) // sin ver todavía que el iPhone está entrenando con ella
+    expect(await sync(compu)).toBe('ok')
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(await wholeRoutine(iphone, routine.id)).toEqual([2, 2])
+  })
+
   test('el borrado de una rutina que nadie está usando llega igual, aunque salga en varios envíos', async () => {
     const kept = await compu.routines.importDraft(sampleDraft(), 'Queda')
     later()
