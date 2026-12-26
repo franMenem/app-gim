@@ -11,8 +11,11 @@ const BATCH_SIZE = 200
 
 type Pending = { key: string; token: string; change: Change }
 
-/** Primero los borrados de series: así ningún dispositivo ve borrada una sesión antes que sus series. */
-const rank = (o: OutboxRow) => (o.table === 'setLogs' && o.op === 'delete' ? 0 : 1)
+/**
+ * Primero los borrados de series: así ningún dispositivo ve borrada una sesión antes que sus series. Después los de
+ * rutinas: así, si un borrado sale en varios envíos, nadie ve una rutina sin sus días y se pone a recuperarlos.
+ */
+const rank = (o: OutboxRow) => (o.op !== 'delete' ? 2 : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 
 /** Lo anotado que todavía no viajó en esta corrida (ni está apartado), armado con la fila como está ahora. */
 async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]> {

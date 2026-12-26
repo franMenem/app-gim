@@ -619,6 +619,89 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
   })
 })
 
+describe('rutinas que siguen en uso aunque otro las haya borrado', () => {
+  const wholeRoutine = async (device: Device, routineId: string) => {
+    const tree = await device.routines.getTree(routineId)
+    return tree?.days.map(d => d.items.length)
+  }
+
+  test('activar otra rutina sin señal después de una restauración ajena no la deja sin días', async () => {
+    await compu.routines.importDraft(sampleDraft(), 'La vieja')
+    await settle()
+    const backup = await exportBackup(compu.db)
+    later()
+    const newer = await compu.routines.importDraft(sampleDraft(), 'La nueva')
+    await settle()
+
+    later()
+    await importBackup(backup, compu.db) // la nueva desaparece
+    expect(await sync(compu)).toBe('ok')
+    later()
+    await iphone.routines.activate(backup.routines[0].id) // todavía no se enteró: apaga la nueva
+    await settle()
+    await expectSame()
+    for (const device of [iphone, compu]) {
+      expect((await device.db.routines.get(newer.id))?.isActive).toBe(false)
+      expect(await wholeRoutine(device, newer.id)).toEqual([3, 2])
+    }
+  })
+
+  test('entrenar sin señal en una rutina que el otro borró conserva la rutina entera', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'La que entreno')
+    later()
+    await iphone.routines.importDraft(sampleDraft(), 'Otra')
+    await iphone.routines.activate(routine.id)
+    await settle()
+    later()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    const session = await iphone.sessions.start(routine.id, tree.days[0].id) // sin señal
+    await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+    later()
+    await compu.routines.remove(routine.id)
+    expect(await sync(compu)).toBe('ok')
+
+    expect(await sync(iphone)).toBe('ok')
+    expect(await wholeRoutine(iphone, routine.id)).toEqual([3, 2])
+    await settle()
+    await expectSame()
+    expect((await compu.sessions.getOpen())?.id).toBe(session.id)
+    expect(await wholeRoutine(compu, routine.id)).toEqual([3, 2])
+    expect((await compu.db.routines.toArray()).filter(r => r.isActive)).toHaveLength(1)
+  })
+
+  test('borrar un ejercicio suelto de la rutina de una sesión abierta no se deshace', async () => {
+    const { tree, routine } = await startWorkout(iphone)
+    await settle()
+    later()
+    await compu.routines.removeItem(tree.days[0].items[2].id)
+    await settle()
+    await expectSame()
+    expect(await wholeRoutine(iphone, routine.id)).toEqual([2, 2])
+  })
+
+  test('el borrado de una rutina que nadie está usando llega igual, aunque salga en varios envíos', async () => {
+    const kept = await compu.routines.importDraft(sampleDraft(), 'Queda')
+    later()
+    const gone = await compu.routines.importDraft(sampleDraft(), 'Se va')
+    await settle()
+    later()
+    await compu.routines.remove(gone.id)
+    let pulled = false
+    compu.api.afterServer = async () => {
+      if (pulled) return
+      pulled = true
+      expect(await syncNow(iphone.db, iphone.api)).toBe('ok') // ve el borrado a medias
+    }
+    expect(await syncNow(compu.db, compu.api, { batchSize: 2 })).toBe('ok')
+    compu.api.afterServer = undefined
+    await settle()
+    await expectSame()
+    expect((await iphone.db.routines.toArray()).map(r => r.id)).toEqual([kept.id])
+    expect(await iphone.db.routineDays.count()).toBe(2)
+    expect(await iphone.db.routineItems.count()).toBe(5)
+  })
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)

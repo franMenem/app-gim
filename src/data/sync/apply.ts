@@ -1,6 +1,6 @@
 /** Aplica en la base local lo que mandó el servidor y ordena los conflictos entre dispositivos. */
 import type { GymDb } from '../db'
-import type { Routine, Session, SetLog } from '../../domain/types'
+import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
 import type { Change, Row } from './protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
 
@@ -24,6 +24,9 @@ export type ApplyOptions = {
 
 type Known = Change & { table: SyncedTable }
 
+/** Las filas de rutinas que este lote borró de acá, como estaban: por si alguna sigue en uso. */
+type Removed = { routines: Map<string, Routine>; routineDays: Map<string, RoutineDay>; routineItems: Map<string, RoutineItem> }
+
 export const changeId = (change: Change): string => (change.op === 'put' ? change.row.id : change.id)
 export const changeKey = (change: Change): string => `${change.table}:${changeId(change)}`
 const changeStamp = (change: Change): string => (change.op === 'put' ? change.row.updatedAt : change.updatedAt)
@@ -46,6 +49,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
     const openBefore = await openSessionIds(db)
     const known = changes.filter((c): c is Known => (SYNCED_TABLES as readonly string[]).includes(c.table))
     const deletedSessions = new Map<string, Session>()
+    const removed: Removed = { routines: new Map(), routineDays: new Map(), routineItems: new Map() }
 
     let newest = ''
     for (const change of known) if (time(changeStamp(change)) > time(newest)) newest = changeStamp(change)
@@ -67,6 +71,9 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
           const local = await db.sessions.get(change.id)
           if (local) deletedSessions.set(change.id, local)
         } else deletedSessions.delete(change.row.id)
+      } else if (change.table !== 'setLogs' && change.op === 'delete') {
+        const local = await table.get(change.id)
+        if (local) (removed[change.table] as Map<string, Row>).set(change.id, local)
       }
       if (change.op === 'put') await table.put(change.row)
       else await table.delete(change.id)
@@ -81,8 +88,9 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
     }
 
     await reviveSessionsWithSets(db, deletedSessions)
-    await keepOneActiveRoutine(db)
     await keepOneOpenSession(db)
+    await keepRoutinesInUse(db, removed)
+    await keepOneActiveRoutine(db) // al final: una rutina recién recuperada puede venir activa
 
     if ((await openSessionIds(db)) !== openBefore) await db.meta.bulkDelete(['restEndAt', 'restFor'])
     await db.meta.put({ key: 'syncCursor', value: String(cursor) })
@@ -102,6 +110,39 @@ async function reviveSessionsWithSets(db: GymDb, deleted: Map<string, Session>):
     await db.sessions.put(revived)
     await trackPut(db, 'sessions', [revived])
   }
+}
+
+/**
+ * Un borrado de rutina no la deja a medias ni deja sin ella a una sesión en curso:
+ * - si la rutina sigue acá (tenía un cambio más nuevo que el borrado, propio o de otro) y el lote le borró días, esos
+ *   días y sus ejercicios se quedan;
+ * - la rutina de la sesión abierta se queda entera, aunque haya llegado borrada.
+ * Lo que se queda se anota con fecha nueva, así reaparece en los demás. Los días solo se borran junto con su rutina;
+ * un ejercicio borrado suelto no pasa por acá y sigue borrado.
+ */
+async function keepRoutinesInUse(db: GymDb, removed: Removed): Promise<void> {
+  const inUse = new Set<string>()
+  const days = [...removed.routineDays.values()]
+  for (const day of days) if (await db.routines.get(day.routineId)) inUse.add(day.routineId)
+  const open = await db.sessions.filter(s => !s.finishedAt).first()
+  if (open && (removed.routines.has(open.routineId) || days.some(d => d.routineId === open.routineId))) inUse.add(open.routineId)
+
+  for (const routineId of inUse) {
+    const routine = removed.routines.get(routineId)
+    if (routine) await restore(db, 'routines', [routine])
+    if (!(await db.routines.get(routineId))) continue
+    await restore(db, 'routineDays', days.filter(d => d.routineId === routineId))
+    const dayIds = new Set((await db.routineDays.where('routineId').equals(routineId).primaryKeys()) as string[])
+    await restore(db, 'routineItems', [...removed.routineItems.values()].filter(i => dayIds.has(i.dayId)))
+  }
+}
+
+async function restore(db: GymDb, table: SyncedTable, rows: Row[]): Promise<void> {
+  if (rows.length === 0) return
+  const updatedAt = await nextStamp(db)
+  const restored = rows.map(row => ({ ...row, updatedAt }))
+  await db.table<Row, string>(table).bulkPut(restored)
+  await trackPut(db, table, restored)
 }
 
 /*
