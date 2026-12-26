@@ -150,6 +150,7 @@ describe('cada estado de la tabla muestra su texto y su acción', () => {
     const { user } = renderPanel()
     await user.click(await screen.findByRole('button', { name: 'Sincronizar ahora' }))
     expect(await screen.findByRole('button', { name: 'Sincronizando…' })).toBeDisabled()
+    await waitFor(() => expect(release).toBeDefined()) // el pedido ya salió
     release()
     expect(await screen.findByRole('button', { name: 'Sincronizar ahora' })).toBeEnabled()
   })

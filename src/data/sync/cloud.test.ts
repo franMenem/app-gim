@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { exportBackup, importBackup } from '../backupService'
 import { sampleDraft } from '../testFixtures'
 import { validateBackupText } from '../../domain/backup'
 import { ApiError } from './client'
@@ -109,4 +110,85 @@ describe('lo que el servidor rechazó se reintenta cuando puede haberse arreglad
     await retryAfterUpdate(iphone.db, 'version-2')
     expect((await iphone.db.outbox.toArray()).every(o => o.blocked !== undefined)).toBe(true)
   })
+})
+
+describe('desconectar sin señal deja la salida pendiente', () => {
+  /** Anota los pedidos de entrada y salida; `offline` corta las salidas. */
+  let calls: string[]
+  let offline: boolean
+
+  beforeEach(async () => {
+    await connectCloud(iphone.db, iphone.api, FAKE_CODE)
+    calls = []
+    offline = true
+    iphone.api.logout = async () => {
+      if (offline) throw new ApiError('offline')
+      calls.push('logout')
+    }
+    iphone.api.login = async () => {
+      calls.push('login')
+      return true
+    }
+    await disconnectCloud(iphone.db, iphone.api)
+  })
+
+  test('se repite al volver la señal, una sola vez y sin volver a conectar', async () => {
+    expect(await syncNow(iphone.db, iphone.api)).toBe('not_connected')
+    expect(calls).toEqual([])
+    // ni restaurar un respaldo ni desconectar de nuevo la olvidan
+    await importBackup(await exportBackup(iphone.db), iphone.db)
+    offline = false
+    iphone.api.requests = []
+    expect(await syncNow(iphone.db, iphone.api)).toBe('not_connected')
+    await syncNow(iphone.db, iphone.api)
+    expect(calls).toEqual(['logout'])
+    expect(iphone.api.requests).toEqual([])
+    expect(await iphone.meta.get('cloudConnectedAt')).toBeUndefined()
+  })
+
+  test('si se conecta antes, se descarta', async () => {
+    offline = false
+    await connectCloud(iphone.db, iphone.api, FAKE_CODE)
+    await disconnectCloud(iphone.db, { ...iphone.api, logout: async () => undefined })
+    await syncNow(iphone.db, iphone.api)
+    expect(calls).toEqual(['login'])
+  })
+
+  test('con un código incorrecto sigue pendiente', async () => {
+    iphone.api.login = async () => false
+    expect(await connectCloud(iphone.db, iphone.api, 'mal')).toBe('bad_code')
+    offline = false
+    await syncNow(iphone.db, iphone.api)
+    expect(calls).toEqual(['logout'])
+  })
+
+  test('una salida vieja en camino no puede cerrar la sesión nueva: conectar la espera', async () => {
+    let release!: () => void
+    iphone.api.logout = async () => {
+      calls.push('sale')
+      await new Promise<void>(resolve => { release = resolve })
+      calls.push('salió')
+    }
+    const retrying = syncNow(iphone.db, iphone.api)
+    await vi.waitFor(() => expect(calls).toEqual(['sale']))
+    const connecting = connectCloud(iphone.db, iphone.api, FAKE_CODE)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(calls).toEqual(['sale'])
+    release()
+    await Promise.all([retrying, connecting])
+    expect(calls).toEqual(['sale', 'salió', 'login'])
+  })
+})
+
+test('un pedido en camino al desconectar renueva la cookie: la salida se repite cuando vuelve', async () => {
+  await connectCloud(iphone.db, iphone.api, FAKE_CODE)
+  await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+  const calls: string[] = []
+  iphone.api.logout = async () => void calls.push('logout')
+  iphone.api.afterServer = async () => {
+    await disconnectCloud(iphone.db, iphone.api)
+    calls.push('respuesta')
+  }
+  await syncNow(iphone.db, iphone.api)
+  expect(calls).toEqual(['logout', 'respuesta', 'logout'])
 })

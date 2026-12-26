@@ -2,6 +2,7 @@
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
+import { flushLogout, LOGOUT_PENDING } from './logout'
 import type { Change, Row, SyncOutcome } from './protocol'
 import { SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
 
@@ -106,7 +107,10 @@ async function record(db: GymDb, connectedAt: string, outcome: SyncOutcome): Pro
 
 async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<SyncOutcome> {
   const connectedAt = (await db.meta.get('cloudConnectedAt'))?.value
-  if (connectedAt === undefined) return 'not_connected'
+  if (connectedAt === undefined) {
+    await flushLogout(db, api)
+    return 'not_connected'
+  }
   let outcome: SyncOutcome = 'ok'
   try {
     await exchange(db, api, connectedAt, batchSize)
@@ -114,6 +118,11 @@ async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<Syn
     outcome = error instanceof ApiError ? error.kind : 'server_error'
   }
   await record(db, connectedAt, outcome)
+  // se desconectó en medio: un pedido que volvió después de la salida renovó la cookie, así que se sale otra vez
+  if (!(await db.meta.get('cloudConnectedAt'))) {
+    await db.meta.put({ key: LOGOUT_PENDING, value: new Date().toISOString() })
+    await flushLogout(db, api)
+  }
   return outcome
 }
 

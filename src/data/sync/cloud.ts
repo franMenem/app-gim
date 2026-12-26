@@ -3,6 +3,7 @@ import { exportBackup } from '../backupService'
 import type { GymDb } from '../db'
 import { ApiError, type SyncApi } from './client'
 import { syncNow } from './engine'
+import { flushLogout, LOGOUT_PENDING, oneAtATime } from './logout'
 import type { SyncOutcome } from './protocol'
 import { CLOUD_META_KEYS } from './track'
 
@@ -14,6 +15,14 @@ export const SNAPSHOT_ID = 'antes-de-la-nube'
 const APP_VERSION = 'appVersion'
 
 export async function connectCloud(db: GymDb, api: SyncApi, code: string): Promise<'connected' | 'bad_code' | 'offline' | 'server_error'> {
+  // con el turno tomado: una salida pendiente que esté en camino termina antes de entrar
+  const result = await oneAtATime(db, () => enter(db, api, code))
+  // cómo sale la primera sincronización se ve en el estado
+  if (result === 'connected') await syncNow(db, api).catch(() => undefined)
+  return result
+}
+
+async function enter(db: GymDb, api: SyncApi, code: string): Promise<'connected' | 'bad_code' | 'offline' | 'server_error'> {
   try {
     if (!(await api.login(code))) return 'bad_code'
   } catch (error) {
@@ -30,14 +39,12 @@ export async function connectCloud(db: GymDb, api: SyncApi, code: string): Promi
         await db.meta.delete('syncCursor')
         await db.meta.put({ key: 'cloudConnectedAt', value: new Date().toISOString() })
       }
-      await db.meta.delete('syncProblem')
+      await db.meta.bulkDelete(['syncProblem', LOGOUT_PENDING]) // la salida vieja ya no corresponde
     })
     await unblock(db)
   } catch {
     return 'server_error' // sin la copia previa no se conecta
   }
-  // cómo sale la primera sincronización se ve en el estado
-  await syncNow(db, api).catch(() => undefined)
   return 'connected'
 }
 
@@ -63,9 +70,13 @@ export async function retryAfterUpdate(db: GymDb, version: string): Promise<void
 
 /**
  * No borra datos ni pendientes. `lastStamp` se queda, porque las fechas siguientes tienen que seguir por encima, y
- * `serverId` también: si al reconectar la base del servidor es otra, hay que volver a subir todo.
+ * `serverId` también: si al reconectar la base del servidor es otra, hay que volver a subir todo. La salida queda
+ * anotada antes de pedirla, así sin señal (o si se cierra la app) se repite después.
  */
 export async function disconnectCloud(db: GymDb, api: SyncApi): Promise<void> {
-  await api.logout().catch(() => undefined) // sin señal igual se desconecta
-  await db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && key !== 'serverId'))
+  await db.transaction('rw', db.meta, async () => {
+    await db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && key !== 'serverId'))
+    await db.meta.put({ key: LOGOUT_PENDING, value: new Date().toISOString() })
+  })
+  await flushLogout(db, api)
 }
