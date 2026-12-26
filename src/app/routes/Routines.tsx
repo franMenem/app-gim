@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { BackupPanel } from '../../components/BackupPanel'
 import { ImportPanel } from '../../components/ImportPanel'
@@ -100,7 +100,7 @@ function ActiveCard({ tree }: { tree: RoutineTree }) {
         </span>
       </div>
 
-      <DurationField key={`${routine.id}-${routine.durationWeeks ?? ''}`} routine={routine} onSave={(weeks) => routines.setDuration(routine.id, weeks)} />
+      <DurationField key={routine.id} routine={routine} onSave={(weeks) => routines.setDuration(routine.id, weeks)} />
 
       <div className="grid grid-cols-2 gap-2">
         <Link to="/rutina" className={outlineButton}>
@@ -117,21 +117,36 @@ function ActiveCard({ tree }: { tree: RoutineTree }) {
   )
 }
 
+/** `undefined` si está vacío (sin duración) y `NaN` si no es un número entero de semanas, 1 o más. */
+function parseWeeks(text: string): number | undefined {
+  const trimmed = text.trim()
+  if (trimmed === '') return undefined
+  return /^\d+$/.test(trimmed) && Number(trimmed) >= 1 ? Number(trimmed) : NaN
+}
+
 function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: number | undefined) => Promise<void> }) {
-  const [text, setText] = useState(routine.durationWeeks === undefined ? '' : String(routine.durationWeeks))
+  const saved = routine.durationWeeks
+  /** Lo que se está escribiendo; `null` = el campo muestra lo guardado. */
+  const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [saveError, setSaveError] = useState(false)
+  const text = draft ?? String(saved ?? '')
+
+  // Cuando lo guardado alcanza a lo escrito, el campo vuelve a seguirlo; si no coincide, no se pisa lo escrito.
+  useEffect(() => setDraft((d) => (d !== null && parseWeeks(d) === saved ? null : d)), [saved])
 
   async function commit(event?: FormEvent) {
     event?.preventDefault()
-    const trimmed = text.trim()
-    if (trimmed !== '' && (!/^\d+$/.test(trimmed) || Number(trimmed) < 1)) return setError(true)
+    // Se guarda todo lo que se haya escrito, sin compararlo con `saved`: puede haber un guardado anterior en camino.
+    if (draft === null) return
+    const weeks = parseWeeks(draft)
+    if (Number.isNaN(weeks)) return setError(true)
     setError(false)
-    const weeks = trimmed === '' ? undefined : Number(trimmed)
-    if (weeks === routine.durationWeeks) return
     try {
       await onSave(weeks)
       setSaveError(false)
+      // Si no cambió nada, el efecto de arriba no corre: se suelta acá.
+      if (weeks === saved) setDraft((d) => (d === draft ? null : d))
     } catch {
       setSaveError(true)
     }
@@ -145,7 +160,7 @@ function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: 
           <input
             aria-label="Duración en semanas"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
             onBlur={() => void commit()}
             inputMode="numeric"
             placeholder="Sin duración"

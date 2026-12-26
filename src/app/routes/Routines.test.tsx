@@ -233,6 +233,40 @@ describe('rutina activa y anteriores', () => {
     await waitFor(async () => expect((await repos.routines.getTree(routine.id))?.routine.durationWeeks).toBeUndefined())
   })
 
+  test('lo que se cambia mientras la duración anterior se está guardando no se pierde', async () => {
+    const { routine } = await seedRoutine()
+    const original = repos.routines.setDuration.bind(repos.routines)
+    let release!: () => void
+    // El primer guardado queda en el aire hasta `release`; los siguientes hacen cola detrás, en orden.
+    let queue = new Promise<void>((resolve) => { release = resolve })
+    const save = vi.spyOn(repos.routines, 'setDuration').mockImplementation((id, weeks) => (queue = queue.then(() => original(id, weeks))))
+    const { user } = renderRoutines()
+    const input = await screen.findByLabelText('Duración en semanas')
+
+    await user.type(input, '8')
+    await user.tab()
+    await user.clear(input)
+    await user.tab()
+    release()
+    await queue
+
+    expect(save.mock.calls.map(([, weeks]) => weeks)).toEqual([8, undefined])
+    await waitFor(async () => expect((await repos.routines.getTree(routine.id))?.routine.durationWeeks).toBeUndefined())
+    await waitFor(() => expect(input).toHaveValue(''))
+  })
+
+  test('si la duración guardada cambia, el campo la muestra sin volver a montarse', async () => {
+    const { routine } = await seedRoutine()
+    renderRoutines()
+    const input = await screen.findByLabelText('Duración en semanas')
+    input.focus()
+
+    await repos.routines.setDuration(routine.id, 5)
+
+    await waitFor(() => expect(input).toHaveValue('5'))
+    expect(input).toHaveFocus()
+  })
+
   test('una duración inválida no se guarda y avisa', async () => {
     const { routine } = await seedRoutine()
     const { user } = renderRoutines()
