@@ -116,7 +116,7 @@ describe('modo edición', () => {
 
     await user.click(within(monday).getByRole('button', { name: 'Subir Box Jump' }))
     await waitFor(async () => expect(await orderOf(0)).toEqual(['Box Jump', 'Back Squat', 'Press Militar']))
-    expect(within(monday).getAllByRole('listitem').map((li) => li.textContent)[0]).toContain('Box Jump')
+    await waitFor(() => expect(within(monday).getAllByRole('listitem')[0].textContent).toContain('Box Jump'))
 
     await user.click(within(monday).getByRole('button', { name: 'Bajar Box Jump' }))
     await waitFor(async () => expect(await orderOf(0)).toEqual(['Back Squat', 'Box Jump', 'Press Militar']))
