@@ -1,0 +1,203 @@
+{
+ "app": "app-gimnasio",
+ "version": 1,
+ "exportedAt": "2026-12-26T21:37:04.962Z",
+ "routines": [
+  {
+   "id": "b3db7520-3804-49f8-a5dc-9d43de5e2650",
+   "name": "Ejemplo",
+   "formatVersion": 1,
+   "isActive": true,
+   "activatedAt": "2026-12-26T21:37:04.950Z",
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z",
+   "durationWeeks": 8
+  }
+ ],
+ "routineDays": [
+  {
+   "id": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "routineId": "b3db7520-3804-49f8-a5dc-9d43de5e2650",
+   "position": 0,
+   "name": "Lunes",
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z",
+   "title": "Fuerza y potencia",
+   "notice": "Entrá en calor 10 minutos antes de la primera serie, con la barra vacía."
+  }
+ ],
+ "routineItems": [
+  {
+   "block": "Fuerza y potencia",
+   "name": "Back Squat",
+   "sets": 4,
+   "reps": "5",
+   "alternatives": [
+    {
+     "name": "Sentadilla goblet con mancuerna",
+     "note": "si la rodilla molesta"
+    },
+    {
+     "name": "Prensa",
+     "note": "si la barra está ocupada"
+    }
+   ],
+   "tempo": "3-1-1",
+   "targetLoad": "Sem 1-2: 75 kg",
+   "restSeconds": 20,
+   "groupKey": "A",
+   "notes": "Bajá controlado, pecho arriba.",
+   "id": "18d4feaf-8324-462e-8d14-aeda63827f93",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "position": 0,
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z"
+  },
+  {
+   "block": "Core",
+   "name": "Plancha",
+   "sets": 3,
+   "reps": "30 seg",
+   "alternatives": [
+    {
+     "name": "Plancha sobre rodillas",
+     "note": "si molesta la lumbar"
+    }
+   ],
+   "restSeconds": 60,
+   "notes": "Sin hundir la cintura.",
+   "id": "21ea5dfd-a8e0-42de-9703-abcd3984eec3",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "position": 4,
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z"
+  },
+  {
+   "block": "Empuje y tirón",
+   "name": "Remo con mancuerna",
+   "sets": 3,
+   "reps": "8-10 c/lado",
+   "alternatives": [
+    {
+     "name": "Remo en banco inclinado con mancuernas"
+    }
+   ],
+   "restSeconds": 90,
+   "id": "4c46e3f1-f7e3-4009-b6c2-871af6f0974e",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "position": 3,
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z"
+  },
+  {
+   "block": "Empuje y tirón",
+   "name": "Press militar con barra",
+   "sets": 3,
+   "reps": "6-8",
+   "alternatives": [
+    {
+     "name": "Press con mancuernas sentado",
+     "note": "si el hombro molesta"
+    }
+   ],
+   "tempo": "2-0-1",
+   "targetLoad": "Sem 1-2: 40 kg",
+   "restSeconds": 120,
+   "notes": "Glúteos apretados.",
+   "id": "cce6455b-c321-4918-8096-fa363d3b3003",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "position": 2,
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z"
+  },
+  {
+   "block": "Fuerza y potencia",
+   "name": "Box Jump al cajón",
+   "sets": 4,
+   "reps": "3",
+   "alternatives": [
+    {
+     "name": "Sprint en bici 6 seg",
+     "note": "si preferís algo sin impacto"
+    },
+    {
+     "name": "Kettlebell swing"
+    }
+   ],
+   "tempo": "Explosivo",
+   "targetLoad": "Cajón de 50 cm",
+   "restSeconds": 180,
+   "groupKey": "A",
+   "notes": "Aterrizá suave y bajá caminando.",
+   "id": "ebf3f932-23a2-4263-a2b1-1dfe8c5b6a7b",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "position": 1,
+   "createdAt": "2026-12-26T21:37:04.950Z",
+   "updatedAt": "2026-12-26T21:37:04.950Z"
+  }
+ ],
+ "sessions": [
+  {
+   "id": "d0955e20-5326-4a20-974b-529c66c2a7d1",
+   "routineId": "b3db7520-3804-49f8-a5dc-9d43de5e2650",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "startedAt": "2026-12-26T21:37:04.962Z",
+   "createdAt": "2026-12-26T21:37:04.962Z",
+   "updatedAt": "2026-12-26T21:37:04.962Z",
+   "overrides": {
+    "swaps": {},
+    "joins": []
+   }
+  },
+  {
+   "id": "f62e51dd-6d26-4e92-a151-ba45c9812876",
+   "routineId": "b3db7520-3804-49f8-a5dc-9d43de5e2650",
+   "dayId": "9b9af9bf-e5c0-4cc3-a382-35aeb7bbc97f",
+   "startedAt": "2026-12-26T21:37:04.959Z",
+   "createdAt": "2026-12-26T21:37:04.959Z",
+   "updatedAt": "2026-12-26T21:37:04.961Z",
+   "overrides": {
+    "swaps": {
+     "18d4feaf-8324-462e-8d14-aeda63827f93": "Otro"
+    },
+    "joins": [
+     [
+      "18d4feaf-8324-462e-8d14-aeda63827f93",
+      "ebf3f932-23a2-4263-a2b1-1dfe8c5b6a7b"
+     ]
+    ]
+   },
+   "finishedAt": "2026-12-26T21:37:04.961Z",
+   "heelPain": 0,
+   "kneePain": 7,
+   "notes": "Bien"
+  }
+ ],
+ "setLogs": [
+  {
+   "sessionId": "f62e51dd-6d26-4e92-a151-ba45c9812876",
+   "itemId": "ebf3f932-23a2-4263-a2b1-1dfe8c5b6a7b",
+   "exerciseName": "Box Jump al cajón",
+   "setNumber": 1,
+   "doneAt": "2026-12-26T21:37:04.960Z",
+   "durationSeconds": 30,
+   "id": "9cfd9b98-a331-4e6c-814e-174501a2aec1",
+   "exerciseKey": "box jump al cajon",
+   "createdAt": "2026-12-26T21:37:04.960Z",
+   "updatedAt": "2026-12-26T21:37:04.960Z"
+  },
+  {
+   "sessionId": "f62e51dd-6d26-4e92-a151-ba45c9812876",
+   "itemId": "18d4feaf-8324-462e-8d14-aeda63827f93",
+   "exerciseName": "Back Squat",
+   "setNumber": 1,
+   "doneAt": "2026-12-26T21:37:04.959Z",
+   "weightKg": 72.5,
+   "reps": 8,
+   "id": "9eb35820-5964-4da3-a033-463a0ebeeadf",
+   "exerciseKey": "back squat",
+   "createdAt": "2026-12-26T21:37:04.959Z",
+   "updatedAt": "2026-12-26T21:37:04.959Z"
+  }
+ ]
+}

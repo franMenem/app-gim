@@ -1,0 +1,41 @@
+"""La misma lista que recorre `src/domain/backup.test.ts`: el respaldo y el servidor aceptan lo mismo."""
+
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from server.sync.tables import TABLES
+
+from .rows import routine, routine_day, routine_item, session, set_log
+
+FIXTURES = Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures"
+SHARED = json.loads((FIXTURES / "validacion.json").read_text(encoding="utf-8"))
+ROWS = {"routines": routine, "routineDays": routine_day, "routineItems": routine_item, "sessions": session, "setLogs": set_log}
+
+CASES = [(kind, table, field) for kind, group in SHARED.items() for table, fields in group["campos"].items() for field in fields]
+
+
+def accepted(table: str, row: dict) -> bool:
+    try:
+        TABLES[table].model.model_validate(row)
+    except ValidationError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize(("kind", "table", "field"), CASES)
+def test_cada_campo_acepta_lo_mismo_que_el_respaldo(kind, table, field):
+    for value in SHARED[kind]["validos"]:
+        assert accepted(table, ROWS[table]() | {field: value}), value
+    for value in SHARED[kind]["invalidos"]:
+        assert not accepted(table, ROWS[table]() | {field: value}), value
+
+
+def test_el_servidor_acepta_todas_las_filas_de_un_respaldo_de_la_rama_main():
+    backup = json.loads((FIXTURES / "respaldo-main.json").read_text(encoding="utf-8"))
+    for table in TABLES:
+        assert backup[table], table
+        for row in backup[table]:
+            assert accepted(table, row), (table, row)

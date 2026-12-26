@@ -19,8 +19,15 @@ type Check = (value: unknown) => boolean
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str: Check = v => typeof v === 'string'
 const num: Check = v => typeof v === 'number' && Number.isFinite(v)
-/** Texto con una fecha que `Date.parse` entiende (las fechas se guardan en ISO 8601). */
-const date: Check = v => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+/** Los enteros del servidor (32 bits). */
+const int: Check = v => Number.isInteger(v) && (v as number) >= -(2 ** 31) && (v as number) < 2 ** 31
+/** Fecha y hora ISO 8601 completa, con segundos y huso; la misma forma que exige el servidor (`STAMP_FORM`). */
+const STAMP_FORM = /^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/
+const date: Check = v => {
+  const found = typeof v === 'string' ? STAMP_FORM.exec(v) : null
+  // el día tiene que existir en ese mes: `Date.parse` deja pasar el 31 de abril
+  return found !== null && Number(found[3]) <= new Date(Date.UTC(Number(found[1]), Number(found[2]), 0)).getUTCDate()
+}
 const bool: Check = v => typeof v === 'boolean'
 const arrayOf = (item: Check): Check => v => Array.isArray(v) && v.every(item)
 const objectOf = (item: Check): Check => v => isObject(v) && Object.values(v).every(item)
@@ -34,19 +41,19 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
 const STAMP = { id: str, createdAt: date, updatedAt: date }
 
 const ROW_CHECKS = {
-  routines: shape({ ...STAMP, name: str, formatVersion: num, isActive: bool }, { durationWeeks: num, activatedAt: date }),
-  routineDays: shape({ ...STAMP, routineId: str, position: num, name: str }, { title: str, notice: str }),
+  routines: shape({ ...STAMP, name: str, formatVersion: int, isActive: bool }, { durationWeeks: int, activatedAt: date }),
+  routineDays: shape({ ...STAMP, routineId: str, position: int, name: str }, { title: str, notice: str }),
   routineItems: shape(
-    { ...STAMP, dayId: str, position: num, block: str, name: str, sets: num, reps: str, alternatives: arrayOf(shape({ name: str }, { note: str })) },
-    { tempo: str, targetLoad: str, restSeconds: num, groupKey: str, notes: str },
+    { ...STAMP, dayId: str, position: int, block: str, name: str, sets: int, reps: str, alternatives: arrayOf(shape({ name: str }, { note: str })) },
+    { tempo: str, targetLoad: str, restSeconds: int, groupKey: str, notes: str },
   ),
   sessions: shape(
     { ...STAMP, routineId: str, dayId: str, startedAt: date, overrides: shape({ swaps: objectOf(str), joins: arrayOf(arrayOf(str)) }) },
-    { finishedAt: date, heelPain: num, kneePain: num, notes: str },
+    { finishedAt: date, heelPain: int, kneePain: int, notes: str },
   ),
   setLogs: shape(
-    { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: num, doneAt: date },
-    { itemId: str, weightKg: num, reps: num, durationSeconds: num },
+    { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: int, doneAt: date },
+    { itemId: str, weightKg: num, reps: int, durationSeconds: int },
   ),
 } satisfies Record<string, Check>
 

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { backupFileName, validateBackup, validateBackupText, type BackupV1 } from './backup'
+import mainBackup from './fixtures/respaldo-main.json'
+import shared from './fixtures/validacion.json'
 
 const stamp = { createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z' }
 
@@ -100,6 +102,25 @@ describe('validateBackup', () => {
   ])('rechaza %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })
+})
+
+// La misma lista la recorre `server/tests/test_validacion.py`: el respaldo y el servidor aceptan lo mismo.
+describe.each(Object.entries(shared))('lo mismo que el servidor: %s', (_kind, { campos, validos, invalidos }) => {
+  const fields = Object.entries(campos).flatMap(([table, names]) => (names as string[]).map(field => [table, field]))
+  test.each(fields)('%s.%s', (table, field) => {
+    const withValue = (value: unknown) => mutate(b => {
+      b[table][0][field] = value
+      // dos sesiones abiertas harían fallar el respaldo por otra razón
+      if (field === 'finishedAt') b.sessions[1].finishedAt = b.sessions[1].startedAt
+    })
+    for (const value of validos) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, true])
+    for (const value of invalidos) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, false])
+  })
+})
+
+test('un respaldo hecho con la versión publicada de la app (rama main) sigue entrando', () => {
+  const result = validateBackupText(JSON.stringify(mainBackup))
+  expect(result.ok && result.counts).toEqual({ routines: 1, sessions: 2, sets: 2 })
 })
 
 describe('validateBackupText', () => {

@@ -1,0 +1,60 @@
+{
+  "enteros": {
+    "campos": {
+      "routines": ["formatVersion", "durationWeeks"],
+      "routineDays": ["position"],
+      "routineItems": ["position", "sets", "restSeconds"],
+      "sessions": ["heelPain", "kneePain"],
+      "setLogs": ["setNumber", "reps", "durationSeconds"]
+    },
+    "validos": [0, 1, 12, -1, 2147483647, -2147483648],
+    "invalidos": [1.5, 0.1, -2.5, 2147483648, -2147483649, "1", true, null]
+  },
+  "decimales": {
+    "campos": { "setLogs": ["weightKg"] },
+    "validos": [0, 72.5, 100, 1.25],
+    "invalidos": ["72.5", true, null]
+  },
+  "fechas": {
+    "campos": {
+      "routines": ["createdAt", "updatedAt", "activatedAt"],
+      "routineDays": ["createdAt", "updatedAt"],
+      "routineItems": ["createdAt", "updatedAt"],
+      "sessions": ["createdAt", "updatedAt", "startedAt", "finishedAt"],
+      "setLogs": ["createdAt", "updatedAt", "doneAt"]
+    },
+    "validos": [
+      "2026-12-26T14:03:05.123Z",
+      "2026-12-26T14:03:05Z",
+      "2026-12-26T14:03:05.1Z",
+      "2026-12-26T14:03:05.123456Z",
+      "2026-12-26T11:03:05.123-03:00",
+      "2026-12-26T19:33:05+05:30",
+      "2028-02-29T00:00:00.000Z"
+    ],
+    "invalidos": [
+      "2026-12-26",
+      "2026-12-26T14:03Z",
+      "2026-12-26T14:03:05",
+      "2026-12-26T14:03:05.123",
+      "2026-12-26 14:03:05Z",
+      "20261226T140305Z",
+      "2026-12-26T14:03:05+0300",
+      "2026-12-26T14:03:05+24:00",
+      "2026-12-26T24:00:00Z",
+      "2026-12-26T14:60:00Z",
+      "2026-12-26T14:03:60Z",
+      "2026-13-01T00:00:00Z",
+      "2026-02-29T00:00:00Z",
+      "2026-04-31T00:00:00Z",
+      "0000-01-01T00:00:00Z",
+      "Sat, 26 Dec 2026 14:03:05 GMT",
+      "26/12/2026",
+      "2026-12-26T14:03:05.123Z ",
+      "ayer",
+      "",
+      1798293785123,
+      null
+    ]
+  }
+}

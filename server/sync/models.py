@@ -1,5 +1,6 @@
 """Modelos de cada tabla. En el cable los campos van en camelCase, como en `src/domain/types.ts`."""
 
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -21,6 +22,19 @@ def parse_stamp(value: Any) -> datetime:
     return parsed.replace(microsecond=parsed.microsecond // 1000 * 1000)
 
 
+# Fecha y hora completa, con segundos y huso; la misma forma que exige el respaldo (`src/domain/backup.ts`).
+STAMP_FORM = re.compile(
+    r"[1-9]\d{3}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII
+)
+
+
+def wire_stamp(value: Any) -> datetime:
+    """Una fecha recibida de un dispositivo."""
+    if isinstance(value, str) and not STAMP_FORM.fullmatch(value):
+        raise ValueError("la fecha tiene que ser ISO 8601 completa")
+    return parse_stamp(value)
+
+
 def format_stamp(value: datetime) -> str:
     return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -36,7 +50,7 @@ def _storable(value: Any) -> bool:
     return True
 
 
-Stamp = Annotated[datetime, BeforeValidator(parse_stamp), PlainSerializer(format_stamp, when_used="json")]
+Stamp = Annotated[datetime, BeforeValidator(wire_stamp), PlainSerializer(format_stamp, when_used="json")]
 # Los topes evitan que un dato disparatado haga fallar la escritura de todo el lote.
 Id = Annotated[str, Field(min_length=1, max_length=500)]
 Ref = Annotated[str, Field(max_length=500)]
