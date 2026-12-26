@@ -135,6 +135,14 @@ describe('cada estado de la tabla muestra su texto y su acción', () => {
     expect(screen.queryByText(/Todo guardado/)).not.toBeInTheDocument()
   })
 
+  test('"Sincronizar ahora" vuelve a intentar lo que no se había podido subir', async () => {
+    await connected()
+    await addPending(1, 'campo inválido')
+    const { user } = renderPanel()
+    await user.click(await screen.findByRole('button', { name: 'Sincronizar ahora' }))
+    await waitFor(async () => expect(await db.outbox.count()).toBe(0))
+  })
+
   test('mientras sincroniza lo dice y no deja pedir otra', async () => {
     await connected()
     let release!: () => void

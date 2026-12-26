@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { sampleDraft } from '../testFixtures'
 import { validateBackupText } from '../../domain/backup'
 import { ApiError } from './client'
-import { connectCloud, disconnectCloud, SNAPSHOT_ID } from './cloud'
+import { connectCloud, disconnectCloud, retryAfterUpdate, retrySync, SNAPSHOT_ID } from './cloud'
 import { syncNow } from './engine'
 import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
 import { clearDevice, createDevice, snapshot, type Device } from './testDevices'
@@ -76,5 +76,37 @@ describe('conectar y desconectar', () => {
     await syncNow(iphone.db, iphone.api)
     expect(await iphone.meta.get('syncCursor')).toBeUndefined()
     expect(await iphone.meta.get('lastSyncAt')).toBeUndefined()
+  })
+})
+
+describe('lo que el servidor rechazó se reintenta cuando puede haberse arreglado', () => {
+  beforeEach(async () => {
+    await connectCloud(iphone.db, iphone.api, FAKE_CODE)
+    server.rejects = table => (table === 'routines' ? 'campo inválido' : undefined)
+    await iphone.routines.importDraft(sampleDraft(), 'Rechazada')
+    await syncNow(iphone.db, iphone.api)
+    server.rejects = undefined // se arregló el servidor
+    await syncNow(iphone.db, iphone.api)
+    expect(server.live('routines')).toEqual([]) // solo, no insiste
+  })
+
+  test.each([
+    ['al conectar', () => connectCloud(iphone.db, iphone.api, FAKE_CODE)],
+    ['al tocar "Sincronizar ahora"', () => retrySync(iphone.db, iphone.api)],
+    ['al arrancar una versión nueva de la app', async () => {
+      await retryAfterUpdate(iphone.db, 'version-2')
+      await syncNow(iphone.db, iphone.api)
+    }],
+  ])('%s', async (_cuando, action) => {
+    await action()
+    expect(server.live('routines')).toHaveLength(1)
+    expect(await iphone.db.outbox.count()).toBe(0)
+  })
+
+  test('al arrancar de nuevo la misma versión no', async () => {
+    await retryAfterUpdate(iphone.db, 'version-2')
+    await iphone.db.outbox.toCollection().modify({ blocked: 'campo inválido' })
+    await retryAfterUpdate(iphone.db, 'version-2')
+    expect((await iphone.db.outbox.toArray()).every(o => o.blocked !== undefined)).toBe(true)
   })
 })

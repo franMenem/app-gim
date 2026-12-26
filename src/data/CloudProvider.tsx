@@ -1,9 +1,8 @@
 import { useMemo, type ReactNode } from 'react'
 import { appCloud, CloudContext, useCloudContext } from './cloudContext'
 import type { GymDb } from './db'
-import { connectCloud, disconnectCloud } from './sync/cloud'
+import { connectCloud, disconnectCloud, retrySync } from './sync/cloud'
 import type { SyncApi } from './sync/client'
-import { syncNow } from './sync/engine'
 
 export function CloudProvider({ db = appCloud.db, api = appCloud.api, children }: { db?: GymDb; api?: SyncApi; children: ReactNode }) {
   const value = useMemo(() => ({ db, api }), [db, api])
@@ -16,6 +15,6 @@ export function useCloud() {
   return useMemo(() => ({
     connect: (code: string) => connectCloud(db, api, code),
     disconnect: () => disconnectCloud(db, api),
-    syncNow: () => syncNow(db, api),
+    syncNow: () => retrySync(db, api),
   }), [db, api])
 }

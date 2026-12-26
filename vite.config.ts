@@ -8,6 +8,7 @@ const BACKGROUND = '#0E141A'
 const API_TARGET = process.env.API_TARGET ?? 'http://localhost:8000'
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(new Date().toISOString()) },
   // En local, /api va al servidor en Python (`npm run api`). `vite preview` hereda este proxy.
   server: {
     proxy: { '/api': API_TARGET },

@@ -3,12 +3,15 @@ import { exportBackup } from '../backupService'
 import type { GymDb } from '../db'
 import { ApiError, type SyncApi } from './client'
 import { syncNow } from './engine'
+import type { SyncOutcome } from './protocol'
 import { CLOUD_META_KEYS } from './track'
 
 export { CLOUD_META_KEYS } from './track'
 
 /** La copia de cómo estaban los datos antes de conectar por primera vez. No se pisa nunca. */
 export const SNAPSHOT_ID = 'antes-de-la-nube'
+
+const APP_VERSION = 'appVersion'
 
 export async function connectCloud(db: GymDb, api: SyncApi, code: string): Promise<'connected' | 'bad_code' | 'offline' | 'server_error'> {
   try {
@@ -29,12 +32,33 @@ export async function connectCloud(db: GymDb, api: SyncApi, code: string): Promi
       }
       await db.meta.delete('syncProblem')
     })
+    await unblock(db)
   } catch {
     return 'server_error' // sin la copia previa no se conecta
   }
   // cómo sale la primera sincronización se ve en el estado
   await syncNow(db, api).catch(() => undefined)
   return 'connected'
+}
+
+/** Lo apartado porque el servidor lo rechazó vuelve a la cola: el servidor o la app pudieron haberse arreglado. */
+async function unblock(db: GymDb): Promise<void> {
+  await db.outbox.toCollection().modify(annotation => void delete annotation.blocked)
+}
+
+/** "Sincronizar ahora": reintenta también lo rechazado. */
+export async function retrySync(db: GymDb, api: SyncApi): Promise<SyncOutcome> {
+  await unblock(db)
+  return syncNow(db, api)
+}
+
+/** Al arrancar una versión nueva de la app se reintenta lo rechazado, una sola vez. */
+export async function retryAfterUpdate(db: GymDb, version: string): Promise<void> {
+  await db.transaction('rw', db.meta, db.outbox, async () => {
+    if ((await db.meta.get(APP_VERSION))?.value === version) return
+    await unblock(db)
+    await db.meta.put({ key: APP_VERSION, value: version })
+  })
 }
 
 /**
