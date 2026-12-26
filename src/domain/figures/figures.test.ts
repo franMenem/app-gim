@@ -183,6 +183,30 @@ describe('catálogo', () => {
     for (const s of skeletons(press)) expect(distance(s.head, s.nearHand)).toBeGreaterThan(10 * press.scale! + bar.radius + 1)
   })
 
+  test('en la Leg Extension la rodilla trabaja solo entre 90° y 45° de flexión', () => {
+    for (const name of ['Leg Extension rango 90°→45°', 'Extensión de rodilla sentado con banda, rango 90°→45°']) {
+      for (const s of skeletons(body(name))) {
+        const thigh = Math.atan2(s.nearKnee[1] - s.nearHip[1], s.nearKnee[0] - s.nearHip[0])
+        const shin = Math.atan2(s.nearAnkle[1] - s.nearKnee[1], s.nearAnkle[0] - s.nearKnee[0])
+        const flexion = ((shin - thigh) * 180) / Math.PI
+        expect(flexion).toBeGreaterThanOrEqual(44.9)
+        expect(flexion).toBeLessThanOrEqual(90.1)
+      }
+    }
+  })
+
+  test.each([
+    'Monster walk lateral con banda', 'Caminata lateral con minibanda en las rodillas', 'Lateral Step-Down', 'Lateral Lunge excéntrico',
+    'Estocada lateral con peso corporal y ida corta, pie completo apoyado', 'Elevaciones laterales',
+  ])('en %s ninguna rodilla se mete hacia adentro', (name) => {
+    /** Cuánto se sale la rodilla de la línea cadera→tobillo (positivo: a la derecha). */
+    const out = (hip: Pt, knee: Pt, ankle: Pt) => knee[0] - (hip[0] + ((ankle[0] - hip[0]) * (knee[1] - hip[1])) / (ankle[1] - hip[1]))
+    for (const s of skeletons(body(name))) {
+      expect(out(s.nearHip, s.nearKnee, s.nearAnkle)).toBeGreaterThan(-1.5)
+      expect(out(s.farHip, s.farKnee, s.farAnkle)).toBeLessThan(1.5)
+    }
+  })
+
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
     const squat = body('Back Squat')
     for (const frame of frames(squat)) {

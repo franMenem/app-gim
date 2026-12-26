@@ -101,3 +101,16 @@ export const anchoredBand = (at: Pt, to: Spot, post: number): Gear[] => [
   { kind: 'path', points: [[post, Math.min(at[1], 100) - 8], [post, 178]], width: 6 },
   { kind: 'path', points: [[post, at[1]], at, to], width: 3, front: true },
 ]
+
+/**
+ * Una pierna dada por dónde quedan cadera, rodilla y tobillo: saca los ángulos y el escorzo
+ * (lo que se ve más corto es porque la rodilla apunta hacia quien mira).
+ */
+export function legThrough(hip: Pt, knee: Pt, ankle: Pt): { spec: [number, number]; short: [number, number] } {
+  const angle = (from: Pt, to: Pt) => (Math.atan2(to[0] - from[0], from[1] - to[1]) * 180) / Math.PI
+  const length = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  return {
+    spec: [angle(ankle, knee), angle(knee, hip)],
+    short: [length(ankle, knee) / LENGTHS.shin, length(knee, hip) / LENGTHS.thigh],
+  }
+}
