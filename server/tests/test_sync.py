@@ -546,3 +546,13 @@ def test_borrar_la_sesion_y_sus_series_en_cualquier_orden_del_mismo_pedido_no_la
     sync(api, 0, [put("sessions", session(updated=stamp(1))), put("setLogs", set_log(updated=stamp(1)))])
     sync(api, 0, [delete("sessions", "s1", stamp(5)), delete("setLogs", "l1", stamp(5))])
     assert everything(api) == {}
+
+
+@pytest.mark.parametrize("delete_first", [True, False])
+def test_con_la_misma_fecha_el_alta_le_gana_al_borrado(api, delete_first):
+    """Destildar en un dispositivo y tildar en otro pueden caer en el mismo milisegundo: que sobre, no que falte."""
+    sync(api, 0, [put("setLogs", set_log(updated=stamp(1)))])
+    changes = [delete("setLogs", "l1", stamp(5)), put("setLogs", set_log(updated=stamp(5), reps=9))]
+    for change in changes if delete_first else reversed(changes):
+        sync(api, 0, [change])
+    assert everything(api)["setLogs", "l1"]["reps"] == 9

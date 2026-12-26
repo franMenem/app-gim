@@ -65,7 +65,9 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
         const flight = sent.get(key)
         // si ya viajó y el servidor contestó después de recibirla, ya no hay nada local que defender
         const answered = flight !== undefined && flight.token === annotation.token && flight.seen === true && flight.rejected === undefined
-        if (!answered && time(annotation.updatedAt) > time(changeStamp(change))) continue
+        // con la misma fecha, un alta propia le gana a un borrado ajeno (como en el servidor)
+        const ahead = time(annotation.updatedAt) - time(changeStamp(change))
+        if (!answered && (ahead > 0 || (ahead === 0 && annotation.op === 'put' && change.op === 'delete'))) continue
         await db.outbox.delete(key)
       }
       const table = db.table<Row, string>(change.table)

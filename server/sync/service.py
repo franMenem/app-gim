@@ -99,7 +99,10 @@ def _merge(state: dict[Key, dict], incoming: list[Incoming]) -> tuple[list[Key],
             stored = models.parse_stamp(current["updated_at"])
             if change.updated_at < stored:
                 stale[change.key] = None
-            if change.updated_at <= stored:
+                continue
+            # con la misma fecha gana el primero que llegó, salvo un alta sobre un borrado: que sobre, no que falte
+            revives = change.record is not None and current.get("deleted_at") is not None
+            if change.updated_at == stored and not revives:
                 continue
         if change.record is None:
             stamp = models.format_stamp(change.updated_at)

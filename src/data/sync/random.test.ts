@@ -389,14 +389,15 @@ async function run(seed: number): Promise<void> {
       const last = Math.max(...list.map(w => w.stamp))
       const candidates = list.filter(w => w.stamp === last)
       const found = await d.db.table(table).get(id.join(':'))
-      if (candidates.some(w => w.row === undefined)) {
+      // si en esa última fecha alguien además la escribió, gana el alta
+      if (candidates.every(w => w.row === undefined)) {
         // una rutina en uso o una sesión con series pueden volver; lo destildado y lo borrado suelto, no
         const stays = candidates.every(w => w.strict && !reset.has(w)) && !ghosts.has(`${key}@${last}`)
         if (stays && found) wrong.push(`${key} se había borrado y volvió`)
         continue
       }
-      if (!found) wrong.push(`${key} se perdió: ${content(candidates[0].row!)}`)
-      else if (!candidates.some(w => sameValue(table, w.row!, found))) wrong.push(`${key} quedó ${content(found)} y lo último fue ${content(candidates[0].row!)}\n  historia: ${list.map(w => `${w.device.db.name} ${new Date(w.stamp).toISOString().slice(11, 23)}${w.row ? '' : ' borrado'}`).join(', ')}`)
+      if (!found) wrong.push(`${key} se perdió: ${content(candidates.find(w => w.row)!.row!)}`)
+      else if (!candidates.some(w => w.row && sameValue(table, w.row, found))) wrong.push(`${key} quedó ${content(found)} y lo último fue ${content(candidates.find(w => w.row)!.row!)}\n  historia: ${list.map(w => `${w.device.db.name} ${new Date(w.stamp).toISOString().slice(11, 23)}${w.row ? '' : ' borrado'}`).join(', ')}`)
     }
     if (wrong.length) throw new Error(`filas que no quedaron como se escribieron por última vez:\n${wrong.slice(0, 12).join('\n')}`)
   }

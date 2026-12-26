@@ -853,6 +853,48 @@ describe('el turno entre pestañas', () => {
   })
 })
 
+describe('destildar en uno y tildar en otro con la misma fecha: el alta le gana al borrado', () => {
+  test.each([['primero llega el borrado', true], ['primero llega el alta', false]])('%s', async (_orden, deleteFirst) => {
+    const { session, tree } = await startWorkout(iphone, 'Rutina')
+    const item = tree.days[0].items[0].id
+    const set = await tick(iphone, session.id, item, 1)
+    await settle()
+    later()
+    await iphone.sessions.removeSet(set.id)
+    const gone = (await iphone.db.outbox.get(`setLogs:${set.id}`))!.updatedAt
+    await tick(compu, session.id, item, 1, { reps: 9 })
+    await compu.db.setLogs.update(set.id, { updatedAt: gone })
+    await compu.db.outbox.update(`setLogs:${set.id}`, { updatedAt: gone })
+    for (const device of deleteFirst ? [iphone, compu] : [compu, iphone]) expect(await sync(device)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect((await sets(iphone)).map(l => l.reps)).toEqual([9])
+  })
+
+  test('tampoco se lo lleva el borrado si el alta se anotó con un pedido en camino', async () => {
+    const { session, tree } = await startWorkout(iphone, 'Rutina')
+    const item = tree.days[0].items[0].id
+    const set = await tick(iphone, session.id, item, 1)
+    await settle()
+    later()
+    await iphone.sessions.removeSet(set.id)
+    const gone = (await iphone.db.outbox.get(`setLogs:${set.id}`))!.updatedAt
+    expect(await sync(iphone)).toBe('ok')
+    let once = true
+    compu.api.afterServer = async () => {
+      if (!once) return
+      once = false
+      await tick(compu, session.id, item, 1, { reps: 9 })
+      await compu.db.setLogs.update(set.id, { updatedAt: gone })
+      await compu.db.outbox.update(`setLogs:${set.id}`, { updatedAt: gone })
+    }
+    expect(await sync(compu)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect((await sets(iphone)).map(l => l.reps)).toEqual([9])
+  })
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)

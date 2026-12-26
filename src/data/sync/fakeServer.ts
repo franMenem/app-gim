@@ -93,7 +93,9 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
           if (change.op === 'delete') continue // borrar algo desconocido no deja marca
         } else {
           if (updatedAt < current.updatedAt) stale.add(key)
-          if (updatedAt <= current.updatedAt) continue
+          // con la misma fecha gana el primero, salvo un alta sobre un borrado
+          const revives = change.op === 'put' && current.deleted
+          if (updatedAt < current.updatedAt || (updatedAt === current.updatedAt && !revives)) continue
         }
         if (change.op === 'put') rows.set(key, { table, row: copy(change.row), updatedAt, rev: 0, deleted: false })
         else rows.set(key, { ...current!, row: { ...current!.row, updatedAt: change.updatedAt }, updatedAt, deleted: true })
