@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import type { ExerciseCardProps, SetView } from '../../components/ExerciseCard'
 import type { SetValues } from '../../components/SetCell'
@@ -16,6 +16,9 @@ import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
 import { useWakeLock } from '../../lib/wakeLock'
 import { formatRest, formatShortDate, minutesSince, splitDayTitle } from '../../lib/format'
+
+// El catálogo de croquis va en un archivo aparte; el service worker lo guarda con el resto de la app.
+const HowToSheet = lazy(() => import('../../components/HowToSheet'))
 
 const DOUBLE_TAP_MS = 600
 
@@ -102,7 +105,7 @@ export function Day() {
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(() => new Set())
   const [openBlocks, setOpenBlocks] = useState<Set<string>>(() => new Set())
   const [problem, setProblem] = useState<string>()
-  const [sheet, setSheet] = useState<{ kind: 'swap' | 'join'; itemId: string }>()
+  const [sheet, setSheet] = useState<{ kind: 'swap' | 'join' | 'howto'; itemId: string }>()
 
   const itemsById = new Map(items.map((i) => [i.id, i]))
   const units = session && day && logs ? buildUnits(items, session.overrides) : []
@@ -243,6 +246,7 @@ export function Day() {
         canJoin: unit.kind === 'single' && !sets.some((s) => s.state === 'done'),
         onTapSet: (n: number) => tapSet(item, n),
         onLongPressSet: (n: number) => openEditor(item, n),
+        onHowTo: () => setSheet({ kind: 'howto', itemId: item.id }),
         onSwap: () => setSheet({ kind: 'swap', itemId: item.id }),
         onJoin: () => setSheet({ kind: 'join', itemId: item.id }),
         onUnswap: () => void changeOverrides((o) => unswap(o, item.id), SWAP_FAILED),
@@ -379,6 +383,16 @@ export function Day() {
         />
       )}
 
+      {sheet?.kind === 'howto' && sheetItem && (
+        <Suspense fallback={null}>
+          <HowToSheet
+            name={nameOf(sheetItem)}
+            note={sheetItem.notes}
+            noteFor={nameOf(sheetItem) === sheetItem.name ? undefined : sheetItem.name}
+            onClose={() => setSheet(undefined)}
+          />
+        </Suspense>
+      )}
       {sheet?.kind === 'swap' && sheetItem && (
         <SwapSheet
           item={sheetItem}

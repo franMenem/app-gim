@@ -20,6 +20,7 @@ export type ExerciseCardProps = {
   onTapSet: (setNumber: number) => void
   onLongPressSet: (setNumber: number) => void
   onHistory: () => void
+  onHowTo?: () => void
   onSwap?: () => void
   onJoin?: () => void
   /** Deshace el cambio de hoy y vuelve al ejercicio de la rutina. */
@@ -91,6 +92,11 @@ export function ExerciseCard(props: ExerciseCardProps) {
       </div>
 
       {noteOpen && item.notes && <p className="m-0 rounded-[10px] bg-surface2 px-3 py-2.5 text-sm text-soft">{item.notes}</p>}
+
+      <button type="button" onClick={props.onHowTo} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] border border-line bg-transparent text-sm font-semibold text-accent">
+        {icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l5.5 3.5-5.5 3.5z')}
+        Cómo se hace
+      </button>
 
       <div className="flex gap-2">
         <button type="button" onClick={props.onSwap} className={actionClass}>
