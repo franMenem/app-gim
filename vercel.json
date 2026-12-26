@@ -1,1 +1,9 @@
-{"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}
+{
+  "framework": "vite",
+  "regions": ["gru1"],
+  "functions": { "api/index.py": { "maxDuration": 300, "excludeFiles": "{node_modules,dist,src,e2e,public,data,docs,scripts}/**" } },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
