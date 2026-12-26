@@ -4,11 +4,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { NAVIGATE_FALLBACK_DENYLIST } from './pwa-fallback'
 
 const BACKGROUND = '#0E141A'
+// El servidor de la API en local. Las pruebas del navegador y `npm run probar-nube` levantan el suyo en otro puerto.
+const API_TARGET = process.env.API_TARGET ?? 'http://localhost:8000'
 
 export default defineConfig({
   // En local, /api va al servidor en Python (`npm run api`). `vite preview` hereda este proxy.
   server: {
-    proxy: { '/api': 'http://localhost:8000' },
+    proxy: { '/api': API_TARGET },
     watch: { ignored: ['**/.venv/**', '**/__pycache__/**', '**/.pytest_cache/**'] },
   },
   plugins: [
