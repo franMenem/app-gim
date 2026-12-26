@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { db } from '../db'
+import { createRepos } from '../createRepos'
+import { sampleDraft } from '../testFixtures'
+import type { SyncOutcome } from './protocol'
+import { startScheduler } from './scheduler'
+
+const { routines, sessions } = createRepos()
+let outcome: SyncOutcome
+let sync: ReturnType<typeof vi.fn<() => Promise<SyncOutcome>>>
+let stop: (() => void) | undefined
+let visibility: DocumentVisibilityState
+
+/** Deja que la base y las consultas en vivo terminen, sin mover los relojes de la prueba. */
+const flush = async () => {
+  for (let i = 0; i < 30; i++) await new Promise(resolve => setImmediate(resolve))
+}
+const advance = async (ms: number) => {
+  await vi.advanceTimersByTimeAsync(ms)
+  await flush()
+}
+const setVisibility = async (value: DocumentVisibilityState) => {
+  visibility = value
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flush()
+}
+async function start() {
+  stop = startScheduler(sync, db)
+  await flush()
+  await advance(0) // la primera consulta en vivo
+}
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  outcome = 'ok'
+  sync = vi.fn(async () => outcome)
+  visibility = 'visible'
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+})
+afterEach(() => {
+  stop?.()
+  stop = undefined
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('startScheduler', () => {
+  test('sincroniza al arrancar, al volver a la app y al volver la señal', async () => {
+    await start()
+    expect(sync).toHaveBeenCalledTimes(1)
+    await setVisibility('hidden')
+    expect(sync).toHaveBeenCalledTimes(1)
+    await setVisibility('visible')
+    expect(sync).toHaveBeenCalledTimes(2)
+    window.dispatchEvent(new Event('online'))
+    await flush()
+    expect(sync).toHaveBeenCalledTimes(3)
+  })
+
+  test('varios cambios seguidos disparan una sola sincronización, 5 s después del último', async () => {
+    const routine = await routines.importDraft(sampleDraft(), 'R')
+    await start()
+    sync.mockClear()
+    for (const weeks of [4, 5, 6]) {
+      await routines.setDuration(routine.id, weeks)
+      await flush()
+      await advance(3000)
+    }
+    expect(sync).not.toHaveBeenCalled()
+    await advance(2000)
+    expect(sync).toHaveBeenCalledTimes(1)
+    await advance(60_000)
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  test('terminar una sesión sincroniza enseguida', async () => {
+    const routine = await routines.importDraft(sampleDraft(), 'R')
+    const session = await sessions.start(routine.id, (await routines.getTree(routine.id))!.days[0].id)
+    await start()
+    sync.mockClear()
+    await sessions.finish(session.id, {})
+    await flush()
+    await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  test('sin señal espera cada vez más; al volver la señal sincroniza al instante', async () => {
+    outcome = 'offline'
+    await start()
+    let calls = 1
+    for (const wait of [10_000, 30_000, 120_000, 300_000, 300_000]) {
+      await advance(wait - 1)
+      expect(sync).toHaveBeenCalledTimes(calls)
+      await advance(1)
+      expect(sync).toHaveBeenCalledTimes(++calls)
+    }
+    outcome = 'ok'
+    window.dispatchEvent(new Event('online'))
+    await flush()
+    expect(sync).toHaveBeenCalledTimes(++calls)
+    await advance(600_000)
+    expect(sync).toHaveBeenCalledTimes(calls)
+    // la espera vuelve a empezar de cero
+    outcome = 'server_error'
+    await setVisibility('visible')
+    calls++
+    await advance(10_000)
+    expect(sync).toHaveBeenCalledTimes(calls + 1)
+  })
+
+  test('escondida no reintenta: espera a que la app vuelva a verse', async () => {
+    outcome = 'offline'
+    await start()
+    await setVisibility('hidden')
+    await advance(3_600_000)
+    expect(sync).toHaveBeenCalledTimes(1)
+    await setVisibility('visible')
+    expect(sync).toHaveBeenCalledTimes(2)
+  })
+
+  test.each(['no_access', 'update_required'] as const)('con %s no reintenta sola', async problem => {
+    outcome = problem
+    await start()
+    await advance(3_600_000)
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  test('si la sincronización lanza, se trata como un error del servidor', async () => {
+    sync.mockRejectedValueOnce(new Error('se rompió'))
+    await start()
+    await advance(10_000)
+    expect(sync).toHaveBeenCalledTimes(2)
+  })
+
+  test('al parar no quedan escuchas ni reintentos', async () => {
+    outcome = 'offline'
+    await start()
+    stop!()
+    window.dispatchEvent(new Event('online'))
+    await routines.importDraft(sampleDraft(), 'R')
+    await flush()
+    await advance(3_600_000)
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+})

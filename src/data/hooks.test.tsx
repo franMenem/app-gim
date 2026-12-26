@@ -131,3 +131,28 @@ describe('useSessionTree', () => {
     expect(seen.filter((x) => x.got !== 'cargando' && x.got !== x.asked)).toEqual([])
   })
 })
+
+describe('useSessionLogs al cambiar de sesión', () => {
+  test('mientras no tiene las series de la sesión pedida devuelve undefined, nunca las de la anterior', async () => {
+    const routine = await repos.routines.importDraft(sampleDraft(), 'R')
+    const tree = (await repos.routines.getTree(routine.id))!
+    const first = await repos.sessions.start(routine.id, tree.days[0].id)
+    await repos.sessions.logSet({ sessionId: first.id, exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+    await repos.sessions.finish(first.id, {})
+    const second = await repos.sessions.start(routine.id, tree.days[0].id)
+
+    const seen: Array<{ asked: string; got: string[] | undefined }> = []
+    const { result, rerender } = renderHook(
+      ({ id }) => {
+        const logs = useSessionLogs(id)
+        seen.push({ asked: id, got: logs?.map(l => l.sessionId) })
+        return logs
+      },
+      { wrapper, initialProps: { id: first.id } },
+    )
+    await waitFor(() => expect(result.current).toHaveLength(1))
+    rerender({ id: second.id })
+    await waitFor(() => expect(result.current).toEqual([]))
+    for (const { asked, got } of seen) for (const sessionId of got ?? []) expect(sessionId).toBe(asked)
+  })
+})

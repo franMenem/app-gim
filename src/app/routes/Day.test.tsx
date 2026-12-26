@@ -616,3 +616,71 @@ describe('con otra rutina activa', () => {
     expect(await repos.sessions.logsForSession(session.id)).toHaveLength(3)
   })
 })
+
+describe('la sincronización cambia la sesión abierta con la pantalla a la vista', () => {
+  /** Lo que hace `applyRemote` en un conflicto: la de acá se cierra y queda abierta otra, del mismo día. */
+  const switchSession = () =>
+    db.transaction('rw', db.sessions, async () => {
+      await db.sessions.update(session.id, { finishedAt: new Date().toISOString() })
+      await db.sessions.add({ ...session, id: 'otra', startedAt: new Date().toISOString() })
+    })
+
+  test('el editor abierto para la sesión anterior se cierra: nada se escribe en la nueva', async () => {
+    const view = renderDay()
+    const sets = await screen.findAllByRole('button', { name: /Serie 1/ })
+    fireEvent.pointerDown(sets[0]) // mantener presionada abre el editor
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await switchSession()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(view.ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(await db.setLogs.count()).toBe(0)
+  })
+
+  test('las series de la sesión anterior no aparecen como hechas en la nueva', async () => {
+    await finish(squat)
+    renderDay()
+    await screen.findByRole('progressbar')
+    await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1'))
+    await switchSession()
+    await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0'))
+  })
+})
+
+describe('Close con la sesión cambiada', () => {
+  test('lo que se estaba respondiendo no se guarda en otra sesión: vuelve a Inicio', async () => {
+    await log(squat, 1)
+    const view = renderScreen('/cierre', { '/': <div>Inicio</div>, '/cierre': <Close /> })
+    await view.user.type(await screen.findByLabelText('Nota de la sesión'), 'me dolió')
+    await db.transaction('rw', db.sessions, async () => {
+      await db.sessions.update(session.id, { finishedAt: new Date().toISOString() })
+      await db.sessions.add({ ...session, id: 'otra', startedAt: new Date().toISOString() })
+    })
+    await waitFor(() => expect(view.ubicacion()).toBe('/'))
+    expect((await db.sessions.get('otra'))?.finishedAt).toBeUndefined()
+    expect((await db.sessions.get('otra'))?.notes).toBeUndefined()
+  })
+})
+
+describe('Rest con la sesión cambiada', () => {
+  test('muestra la sesión nueva sin series de la anterior y saltear no escribe en ninguna sesión', async () => {
+    await log(squat, 1)
+    await repos.meta.set('restEndAt', new Date(Date.now() + 60_000).toISOString())
+    await repos.meta.set('restFor', '60')
+    const view = renderScreen('/descanso', { '/': <div>Inicio</div>, '/dia/:dayId': <div>Pantalla del día</div>, '/descanso': <Rest /> })
+    expect(await screen.findByRole('region', { name: 'Lo que sigue' })).toBeInTheDocument()
+    expect(await screen.findByText(/serie 1 de 3 hecha|vuelta 1 de 3/)).toBeInTheDocument()
+
+    // como deja las cosas `applyRemote`: otra sesión abierta, del segundo día, y el descanso borrado aparte
+    await db.transaction('rw', db.sessions, async () => {
+      await db.sessions.update(session.id, { finishedAt: new Date().toISOString() })
+      await db.sessions.add({ ...session, id: 'otra', dayId: tree.days[1].id, startedAt: new Date().toISOString() })
+    })
+    await waitFor(() => expect(screen.queryByText(/serie 1 de 3 hecha|vuelta 1 de 3/)).not.toBeInTheDocument())
+    expect(await screen.findByText(/Press Banca · serie 1/)).toBeInTheDocument()
+
+    const before = await db.sessions.toArray()
+    await view.user.click(screen.getByRole('button', { name: 'Saltar' }))
+    expect(await db.sessions.toArray()).toEqual(before)
+    expect(await db.setLogs.count()).toBe(1)
+  })
+})

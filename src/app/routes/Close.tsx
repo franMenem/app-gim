@@ -20,6 +20,8 @@ export function Close() {
   const tree = useSessionTree(session)
   const logs = useSessionLogs(session?.id)
   const finishing = useRef(false)
+  /** La sesión que se está cerrando: las respuestas son de esa y de ninguna otra. */
+  const closingId = useRef<string>()
   const [heel, setHeel] = useState<number>()
   const [knee, setKnee] = useState<number>()
   const [notes, setNotes] = useState('')
@@ -34,6 +36,9 @@ export function Close() {
   if (tree === undefined || session === undefined) return loading
   const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
   if (session === null || !day) return <Navigate to="/" replace />
+  // la sincronización puede dejar abierta otra sesión: no se la cierra con lo que se estaba respondiendo
+  closingId.current ??= session.id
+  if (closingId.current !== session.id) return <Navigate to="/" replace />
   if (logs === undefined) return loading
 
   const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))

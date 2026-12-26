@@ -236,3 +236,12 @@ describe('SessionRepo', () => {
     expect(await sessions.logsForSession('no-existe')).toEqual([])
   })
 })
+
+describe('series de una sesión que ya no está', () => {
+  test('logSet falla en vez de dejar una serie suelta (la sesión pudo borrarse desde otro dispositivo)', async () => {
+    await expect(
+      sessions.logSet({ sessionId: 'no-existe', itemId: 'i', exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() }),
+    ).rejects.toThrow('La sesión no existe')
+    expect(await db.setLogs.count()).toBe(0)
+  })
+})

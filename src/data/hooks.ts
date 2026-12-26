@@ -1,8 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useSyncExternalStore } from 'react'
 import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
+import { useCloudContext } from './cloudContext'
 import { useRepos } from './ReposProvider'
+import { SNAPSHOT_ID } from './sync/cloud'
+import { isSyncing, subscribeSyncing } from './sync/engine'
+import type { SyncOutcome } from './sync/protocol'
 
 /*
  * Hooks reactivos para las pantallas. Todos devuelven `undefined` mientras cargan; los que pueden
@@ -36,10 +41,17 @@ export function useSessionTree(session: Session | null | undefined): RoutineTree
   return result && result.routineId === routineId ? result.tree : undefined
 }
 
-/** Series de una sesión. Sin `sessionId` (todavía no se sabe cuál es) devuelve `undefined`, igual que mientras carga. */
+/**
+ * Series de una sesión. Sin `sessionId` (todavía no se sabe cuál es) devuelve `undefined`, igual que mientras carga.
+ * La sincronización puede cambiar la sesión abierta con la pantalla a la vista: nunca devuelve las de otra.
+ */
 export function useSessionLogs(sessionId: string | undefined): SetLog[] | undefined {
   const { sessions } = useRepos()
-  return useLiveQuery(async () => (sessionId ? sessions.logsForSession(sessionId) : undefined), [sessions, sessionId])
+  const result = useLiveQuery(
+    async () => ({ sessionId, logs: sessionId ? await sessions.logsForSession(sessionId) : undefined }),
+    [sessions, sessionId],
+  )
+  return result && result.sessionId === sessionId ? result.logs : undefined
 }
 
 export function useFinishedSessions(routineId?: string): Session[] | undefined {
@@ -100,4 +112,55 @@ export function useBackupFile(): File | null | undefined {
       return null
     }
   }, [])
+}
+
+export type CloudStatus = {
+  connected: boolean
+  syncing: boolean
+  /** Cambios anotados que todavía no subieron. */
+  pending: number
+  /** Cambios que el servidor no aceptó. */
+  blocked: number
+  lastSyncAt?: string
+  problem?: SyncOutcome
+}
+
+export function useCloudStatus(): CloudStatus | undefined {
+  const { db } = useCloudContext()
+  const syncing = useSyncExternalStore(subscribeSyncing, () => isSyncing(db))
+  const stored = useLiveQuery(async () => {
+    const [connected, lastSyncAt, problem] = await db.meta.bulkGet(['cloudConnectedAt', 'lastSyncAt', 'syncProblem'])
+    const outbox = await db.outbox.toArray()
+    const blocked = outbox.filter(o => o.blocked !== undefined).length
+    return {
+      connected: connected !== undefined,
+      pending: outbox.length - blocked,
+      blocked,
+      ...(lastSyncAt ? { lastSyncAt: lastSyncAt.value } : {}),
+      ...(problem ? { problem: problem.value as SyncOutcome } : {}),
+    }
+  }, [db])
+  return stored && { ...stored, syncing }
+}
+
+const STALE_AFTER_MS = 24 * 60 * 60 * 1000
+
+/** Conectado y con algún cambio anotado hace más de un día (por la hora real en que se anotó). */
+export function useStalePending(): boolean {
+  const { db } = useCloudContext()
+  return useLiveQuery(async () => {
+    if (!(await db.meta.get('cloudConnectedAt'))) return false
+    const limit = Date.now() - STALE_AFTER_MS
+    return (await db.outbox.filter(o => Date.parse(o.queuedAt) < limit).count()) > 0
+  }, [db]) ?? false
+}
+
+/** La copia de antes de conectar, como archivo armado de antemano (ver `useBackupFile`). `null` si no hay. */
+export function useSnapshotFile(): File | null | undefined {
+  const { db } = useCloudContext()
+  return useLiveQuery(async () => {
+    const copy = await db.snapshots.get(SNAPSHOT_ID)
+    if (!copy) return null
+    return new File([copy.json], `respaldo-antes-de-la-nube-${copy.createdAt.slice(0, 10)}.json`, { type: 'application/json' })
+  }, [db])
 }

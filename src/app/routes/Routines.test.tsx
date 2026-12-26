@@ -8,6 +8,11 @@ import { parseRoutineCsv } from '../../domain/csv/parse'
 import { exportBackup } from '../../data/backupService'
 import { shareOrDownload } from '../../lib/share'
 import { db } from '../../data/db'
+import { CloudProvider } from '../../data/CloudProvider'
+import { ApiError } from '../../data/sync/client'
+import { syncNow } from '../../data/sync/engine'
+import { startScheduler } from '../../data/sync/scheduler'
+import { createFakeServer, type FakeApi, type FakeServer } from '../../data/sync/fakeServer'
 
 vi.mock('../../lib/share', () => ({ shareOrDownload: vi.fn() }))
 const share = vi.mocked(shareOrDownload)
@@ -431,5 +436,80 @@ describe('respaldo', () => {
     await repos.meta.set('lastBackupAt', new Date(Date.now() - 9 * 24 * 3600 * 1000).toISOString())
     renderRoutines()
     expect(await screen.findByText('Último respaldo: hace 9 días')).toBeInTheDocument()
+  })
+})
+
+describe('restaurar con la nube conectada', () => {
+  let server: FakeServer
+  let api: FakeApi
+
+  beforeEach(async () => {
+    server = createFakeServer()
+    api = server.api()
+    await seedRoutine()
+    await repos.meta.set('cloudConnectedAt', new Date().toISOString())
+  })
+
+  /** Elige un respaldo (el de la rutina de ejemplo, renombrada) y devuelve el botón que lo aplica. */
+  async function chooseBackup() {
+    const backup = await exportBackup()
+    backup.routines = backup.routines.map(r => ({ ...r, name: 'Del respaldo' }))
+    const { user } = renderScreen('/rutinas', { '/rutinas': <CloudProvider api={api}><Routines /></CloudProvider> })
+    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
+    return { user, button: await screen.findByRole('button', { name: 'Reemplazar todos mis datos' }) }
+  }
+  const names = async () => (await repos.routines.list()).map(r => r.name)
+
+  test('restaurar conectado sincroniza antes y después, y avisa que cambia todos tus dispositivos', async () => {
+    const { user, button } = await chooseBackup()
+    expect(screen.getByText('Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
+    await user.click(button)
+    expect(await screen.findByText('Listo: se restauraron tus datos.')).toBeInTheDocument()
+    await waitFor(() => expect(server.live('routines')).toMatchObject([{ name: 'Del respaldo' }]))
+    expect(api.requests.length).toBeGreaterThanOrEqual(2)
+    expect(api.requests[0].changes.some(c => c.op === 'put' && (c.row as { name?: string }).name === 'Del respaldo')).toBe(false)
+  })
+
+  test.each([
+    ['offline', 'Para restaurar con la nube conectada hace falta señal'],
+    ['no_access', 'Este dispositivo se desconectó. Poné tu código de nuevo.'],
+    ['update_required', 'Hay una versión nueva de la app. Cerrala y volvé a abrirla para sincronizar.'],
+    ['server_error', 'El servidor no respondió. No se cambió nada. Probá de nuevo.'],
+  ] as const)('restaurar conectado se bloquea si sincronizar da %s, con el texto de ese estado', async (kind, text) => {
+    api.sync = async () => { throw new ApiError(kind) }
+    const { user, button } = await chooseBackup()
+    await user.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    expect(await names()).toEqual(['Rutina 5 días'])
+  })
+
+  test('si esa sincronización trae una sesión abierta, la restauración se cancela con el aviso de siempre y no borra nada', async () => {
+    api.beforeServer = async () => {
+      api.beforeServer = undefined
+      const tree = (await repos.routines.getActiveTree())!
+      await repos.sessions.start(tree.routine.id, tree.days[0].id) // como si bajara de otro dispositivo
+    }
+    const { user, button } = await chooseBackup()
+    await user.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Terminá la sesión abierta para hacer esto')
+    expect(await names()).toEqual(['Rutina 5 días'])
+    expect(await db.sessions.count()).toBe(1)
+  })
+
+  test('un fallo de sincronización no interrumpe el registro de una serie', async () => {
+    api.sync = async () => { throw new ApiError('server_error') }
+    const tree = (await repos.routines.getActiveTree())!
+    const session = await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    const item = tree.days[0].items[0]
+    const stop = startScheduler(() => syncNow(db, api), db)
+    try {
+      await repos.sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: item.name, setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+      await waitFor(async () => expect(await repos.meta.get('syncProblem')).toBe('server_error'))
+      await repos.sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: item.name, setNumber: 2, reps: 5, doneAt: new Date().toISOString() })
+      expect(await db.setLogs.count()).toBe(2)
+      expect(await db.outbox.get(`setLogs:${session.id}:${item.id}:2`)).toBeDefined()
+    } finally {
+      stop()
+    }
   })
 })

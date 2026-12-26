@@ -388,3 +388,54 @@ describe('sesión en curso de una rutina que no es la activa', () => {
     }
   })
 })
+
+describe('nube', () => {
+  const queue = (hoursAgo: number) => {
+    const at = new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString()
+    return db.outbox.toCollection().modify({ queuedAt: at })
+  }
+  const connect = () => repos.meta.set('cloudConnectedAt', new Date().toISOString())
+  const warning = 'Hay cambios sin subir hace más de un día.'
+
+  test('Inicio avisa solo si está conectado y hay cambios anotados hace más de un día, según queuedAt', async () => {
+    await connect()
+    await queue(25) // updatedAt es de recién: lo que cuenta es queuedAt
+    renderHome()
+    expect(await screen.findByText(warning)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver la nube' })).toHaveAttribute('href', '/rutinas')
+  })
+
+  test('sin conectar no avisa, por viejos que sean los cambios', async () => {
+    await queue(48)
+    renderHome()
+    await screen.findByText('Te toca')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  test('con cambios de hace menos de un día no avisa', async () => {
+    await connect()
+    await queue(23)
+    renderHome()
+    await screen.findByText('Te toca')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  test('conectado y sincronizado en los últimos 7 días, no se pide el respaldo semanal; si no, sí', async () => {
+    await finishedSession(routine, tree.days[0].id, 1)
+    await connect()
+    await repos.meta.set('lastSyncAt', new Date(Date.now() - 6 * DAY_MS).toISOString())
+    const first = renderHome()
+    await screen.findByText('Te toca')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(screen.queryByText('Todavía no hiciste ningún respaldo')).not.toBeInTheDocument()
+
+    await repos.meta.set('lastSyncAt', new Date(Date.now() - 8 * DAY_MS).toISOString())
+    expect(await screen.findByText('Todavía no hiciste ningún respaldo')).toBeInTheDocument()
+    first.unmount()
+
+    await repos.meta.set('lastSyncAt', new Date().toISOString())
+    await repos.meta.set('cloudConnectedAt', undefined)
+    renderHome()
+    expect(await screen.findByText('Todavía no hiciste ningún respaldo')).toBeInTheDocument()
+  })
+})

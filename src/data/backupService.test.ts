@@ -3,7 +3,7 @@ import { db, GymDb } from './db'
 import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1 } from '../domain/backup'
-import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone } from './backupService'
+import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
 const { routines, sessions, meta } = createRepos()
 const DAY = 24 * 60 * 60 * 1000
@@ -36,6 +36,12 @@ async function seed() {
   const s2 = await sessions.start(routine.id, tree.days[1].id)
   await sessions.logSet({ sessionId: s2.id, exerciseName: 'Plancha', setNumber: 1, durationSeconds: 30, doneAt: '2026-10-22T10:05:00.000Z' })
   return { routine, tree, s1, s2 }
+}
+
+/** Restaurar con una sesión abierta no se puede: las pruebas que importan la terminan antes. */
+async function finishOpen() {
+  const open = await sessions.getOpen()
+  if (open) await sessions.finish(open.id, {})
 }
 
 const withoutDate = ({ exportedAt: _ignored, ...rest }: BackupV1) => rest
@@ -89,6 +95,7 @@ describe('exportBackup / importBackup', () => {
     await sessions.logSet({ sessionId: s3.id, exerciseName: 'Remo', setNumber: 1, reps: 10, doneAt: '2026-10-23T10:00:00.000Z' })
     await meta.set('restEndAt', '2026-10-23T10:03:00.000Z')
 
+    await finishOpen()
     await importBackup(snapshot)
 
     expect((await routines.list()).map(r => r.id)).toEqual([routine.id])
@@ -102,6 +109,7 @@ describe('exportBackup / importBackup', () => {
 
   test('importar graba lastBackupAt con la hora de la importación', async () => {
     await seed()
+    await finishOpen()
     const snapshot = await exportBackup()
     await meta.set('lastBackupAt', '2026-01-01T00:00:00.000Z')
     await meta.set('pendingUpdate', '1')
@@ -116,6 +124,7 @@ describe('exportBackup / importBackup', () => {
 
   test('si algo falla en medio de la importación, la transacción no deja datos a medias', async () => {
     const { routine } = await seed()
+    await finishOpen()
     await meta.set('lastBackupAt', '2026-10-21T00:00:00.000Z')
     const before = await exportBackup()
 
@@ -150,8 +159,20 @@ describe('exportBackup / importBackup', () => {
 })
 
 describe('restaurar como cambio nuevo', () => {
+  test('con una sesión abierta no importa nada, aunque se la haya abierto recién', async () => {
+    await seed()
+    const snapshot = await exportBackup()
+    snapshot.routines[0].name = 'No debería quedar'
+    const before = await exportBackup()
+    await db.outbox.clear()
+    await expect(importBackup(snapshot)).rejects.toBeInstanceOf(OpenSessionError)
+    expect(withoutDate(await exportBackup())).toEqual(withoutDate(before))
+    expect(await db.outbox.count()).toBe(0)
+  })
+
   test('lo que desaparece queda anotado como borrado y lo que entra como put, con una fecha posterior a todo', async () => {
     const { routine } = await seed()
+    await finishOpen()
     const snapshot = await exportBackup()
     freezeAt('2026-10-23T10:00:00.000Z')
     const extra = await routines.importDraft(sampleDraft(), 'Rutina nueva')
@@ -172,6 +193,7 @@ describe('restaurar como cambio nuevo', () => {
 
   test('las fechas del archivo cuentan como vistas: la restauración queda por encima', async () => {
     await seed()
+    await finishOpen()
     const snapshot = await exportBackup()
     snapshot.routines[0].updatedAt = '2030-01-01T00:00:00.000Z'
     await importBackup(snapshot)
@@ -180,6 +202,7 @@ describe('restaurar como cambio nuevo', () => {
 
   test('no vacía lo pendiente ni las copias, y conserva las claves de la nube', async () => {
     await seed()
+    await finishOpen()
     const snapshot = await exportBackup()
     await db.outbox.put({ key: 'sessions:ya-borrada', table: 'sessions', id: 'ya-borrada', op: 'delete', updatedAt: '2026-10-22T11:00:00.000Z', queuedAt: '2026-10-22T11:00:00.000Z', token: 't' })
     await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-10-22T11:00:00.000Z', json: '{}' })

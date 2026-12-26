@@ -9,8 +9,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
+import { appCloud } from '../data/cloudContext'
 import { createRepos } from '../data/createRepos'
 import { ReposProvider } from '../data/ReposProvider'
+import { syncNow } from '../data/sync/engine'
+import { startScheduler } from '../data/sync/scheduler'
 import { markUpdatePending, requestPersistentStorage, setUpdateApplier } from '../lib/pwa'
 import { App } from './App'
 
@@ -19,6 +22,8 @@ const repos = createRepos()
 // La versión nueva se descarga en segundo plano y queda esperando; Inicio la aplica (ver `applyPendingUpdate`).
 setUpdateApplier(registerSW({ onNeedRefresh: () => markUpdatePending(repos.meta) }))
 void requestPersistentStorage()
+// La sincronización corre por detrás; sin conectar no hace ningún pedido.
+startScheduler(() => syncNow(appCloud.db, appCloud.api), appCloud.db)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

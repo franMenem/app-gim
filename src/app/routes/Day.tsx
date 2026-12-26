@@ -101,16 +101,20 @@ export function Day() {
 
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const activeCard = useRef<HTMLElement | null>(null)
-  const [editing, setEditing] = useState<{ itemId: string; setNumber: number }>()
+  const [editing, setEditing] = useState<{ sessionId: string; itemId: string; setNumber: number }>()
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(() => new Set())
   const [openBlocks, setOpenBlocks] = useState<Set<string>>(() => new Set())
   const [problem, setProblem] = useState<string>()
-  const [sheet, setSheet] = useState<{ kind: 'swap' | 'join' | 'howto'; itemId: string }>()
+  const [sheet, setSheet] = useState<{ sessionId: string; kind: 'swap' | 'join' | 'howto'; itemId: string }>()
 
   const itemsById = new Map(items.map((i) => [i.id, i]))
   const units = session && day && logs ? buildUnits(items, session.overrides) : []
   const next = logs ? nextSet(units, itemsById, logs) : null
   const activeKey = next ? unitKey(units.find((u) => u.itemIds.includes(next.itemId))!) : undefined
+
+  // La sincronización puede cambiar la sesión abierta: lo que se había abierto para la anterior se cierra.
+  if (editing && session && editing.sessionId !== session.id) setEditing(undefined)
+  if (sheet && session && sheet.sessionId !== session.id) setSheet(undefined)
 
   // Al cambiar la unidad que sigue (y al volver a abrir la sesión) se la acerca al centro de la pantalla.
   useEffect(() => {
@@ -169,9 +173,11 @@ export function Day() {
 
   /** Cambia los `overrides` de la sesión partiendo de lo último guardado, no de lo que se ve en pantalla. */
   function changeOverrides(change: (o: SessionOverrides) => SessionOverrides, failure: string) {
+    const shown = session!.id
     return run(async () => {
       const fresh = await sessions.getOpen()
-      if (fresh) await sessions.setOverrides(fresh.id, change(fresh.overrides))
+      // si mientras tanto cambió la sesión abierta, el cambio era para la que se veía
+      if (fresh?.id === shown) await sessions.setOverrides(fresh.id, change(fresh.overrides))
     }, failure)
   }
 
@@ -184,7 +190,7 @@ export function Day() {
   }
 
   function openEditor(item: RoutineItem, setNumber: number) {
-    setEditing({ itemId: item.id, setNumber })
+    setEditing({ sessionId: session!.id, itemId: item.id, setNumber })
   }
 
   function tapSet(item: RoutineItem, setNumber: number) {
@@ -246,9 +252,9 @@ export function Day() {
         canJoin: unit.kind === 'single' && !sets.some((s) => s.state === 'done'),
         onTapSet: (n: number) => tapSet(item, n),
         onLongPressSet: (n: number) => openEditor(item, n),
-        onHowTo: () => setSheet({ kind: 'howto', itemId: item.id }),
-        onSwap: () => setSheet({ kind: 'swap', itemId: item.id }),
-        onJoin: () => setSheet({ kind: 'join', itemId: item.id }),
+        onHowTo: () => setSheet({ sessionId: session!.id, kind: 'howto', itemId: item.id }),
+        onSwap: () => setSheet({ sessionId: session!.id, kind: 'swap', itemId: item.id }),
+        onJoin: () => setSheet({ sessionId: session!.id, kind: 'join', itemId: item.id }),
         onUnswap: () => void changeOverrides((o) => unswap(o, item.id), SWAP_FAILED),
         onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`, { state: { name: nameOf(item) } }),
       }
@@ -256,8 +262,8 @@ export function Day() {
   }
 
   const headTitle = day.title ? splitDayTitle(day.title) : undefined
-  const sheetItem = sheet ? itemsById.get(sheet.itemId) : undefined
-  const editingItem = editing ? itemsById.get(editing.itemId) : undefined
+  const sheetItem = sheet?.sessionId === session.id ? itemsById.get(sheet.itemId) : undefined
+  const editingItem = editing?.sessionId === session.id ? itemsById.get(editing.itemId) : undefined
   const editingLog = editing ? doneByKey.get(keyOf(editing.itemId, editing.setNumber)) : undefined
 
   return (

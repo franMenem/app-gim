@@ -72,7 +72,9 @@ export function createSessionRepo(db: GymDb): SessionRepo {
     },
 
     async logSet(log) {
-      return db.transaction('rw', db.setLogs, db.outbox, db.meta, async () => {
+      return db.transaction('rw', db.sessions, db.setLogs, db.outbox, db.meta, async () => {
+        // otro dispositivo pudo borrarla con la pantalla a la vista: una serie suelta no se vería nunca
+        if (!(await db.sessions.get(log.sessionId))) throw new Error('La sesión no existe')
         const id = log.itemId === undefined ? newId() : setLogId(log.sessionId, log.itemId, log.setNumber)
         const stored = await db.setLogs.get(id)
         const row = {

@@ -4,7 +4,7 @@ import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession, useSessionTree } from '../../data/hooks'
+import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession, useSessionTree, useStalePending } from '../../data/hooks'
 import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
 import type { RoutineTree } from '../../domain/types'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
@@ -29,6 +29,7 @@ export function Home() {
   const openTree = useSessionTree(open)
   const finished = useFinishedSessions(tree?.routine.id)
   const pendingUpdate = useMetaValue(PENDING_UPDATE_KEY)
+  const stalePending = useStalePending()
   const starting = useRef(false)
   const updateChecked = useRef(false)
   const [startError, setStartError] = useState(false)
@@ -54,6 +55,7 @@ export function Home() {
     if (!open) return <NoRoutine top={<InstallNotice />} />
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
+        {stalePending && <StaleNotice />}
         {openDay ? (
           <FeaturedDay day={openDay} label="Sesión en curso" action="Seguir" onClick={() => navigate(`/dia/${open.dayId}`)} />
         ) : (
@@ -108,6 +110,7 @@ export function Home() {
       </header>
 
       <InstallNotice />
+      {stalePending && <StaleNotice />}
       <BackupReminder />
 
       {featured && (
@@ -155,6 +158,16 @@ export function Home() {
         </ul>
       </section>
     </main>
+  )
+}
+
+/** Hay cambios que llevan más de un día sin llegar a la nube. */
+function StaleNotice() {
+  return (
+    <section aria-label="Cambios sin subir" className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">
+      <p className="m-0 text-[15px] font-semibold text-power">Hay cambios sin subir hace más de un día.</p>
+      <Link to="/rutinas" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver la nube</Link>
+    </section>
   )
 }
 
