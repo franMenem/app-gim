@@ -50,7 +50,7 @@ const releases: BodyFigure[] = [
   quadRoll,
   variant(quadRoll, {
     name: 'Foam roller cuádriceps, banda IT, aductores',
-    cues: ['Lento: frená en los puntos tensos.', 'Para la banda IT, ponete de costado.'],
+    cues: ['Lento: frená en los puntos tensos.', 'El dibujo muestra cuádriceps. Para la banda IT, ponete de costado.'],
   }),
   calfRoll, hamRoll, backRoll,
   variant(quadRoll, {
@@ -61,7 +61,7 @@ const releases: BodyFigure[] = [
   variant(quadRoll, {
     name: 'Pelota de lacrosse en cuádriceps, banda iliotibial y aductores',
     gear: [ball([150, 168], 8), ...rollArrow(150, 122)],
-    cues: ['Lento: frená en los puntos tensos.', 'Para la banda iliotibial, ponete de costado.'],
+    cues: ['Lento: frená en los puntos tensos.', 'El dibujo muestra cuádriceps. Para la banda iliotibial, ponete de costado.'],
   }),
   variant(calfRoll, {
     name: 'Pelota de lacrosse en gemelos y sóleo, sentado',
