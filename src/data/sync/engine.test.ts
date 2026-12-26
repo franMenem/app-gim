@@ -767,6 +767,19 @@ test('una subida partida y cortada nunca deja en la nube una rutina sin días ni
   expect(server.live('routines')).toHaveLength(1)
 })
 
+test('desconectar con un pedido en camino corta la corrida: no sale nada más, ni medio envío a una base vaciada', async () => {
+  const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+  expect(await sync(iphone)).toBe('ok')
+  server.wipe()
+  later()
+  await iphone.routines.setDuration(routine.id, 8) // lo único pendiente: la rutina, sin sus días
+  iphone.api.requests = []
+  iphone.api.afterServer = () => disconnectCloud(iphone.db, iphone.api)
+  await sync(iphone)
+  expect(iphone.api.requests).toHaveLength(1)
+  expect(server.live('routines')).toEqual([])
+})
+
 describe('sin conectar', () => {
   test('sin conectar no se hace ningún pedido', async () => {
     const lone = createDevice('suelto', server)

@@ -59,6 +59,8 @@ async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize:
   const news = new Map<string, Change>() // la última versión recibida de cada fila
   let hasMore: boolean
   do {
+    // si se desconectó en medio no sale nada más (lo pendiente queda para cuando vuelva a conectar)
+    if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
     const batch = await nextBatch(db, sent, batchSize)
     const response = await api.sync({ schema: 1, cursor, changes: batch.map(p => p.change), ...(serverId === undefined ? {} : { serverId }) })
     serverId = response.serverId
