@@ -256,6 +256,28 @@ def test_un_texto_que_no_se_puede_guardar_se_rechaza_sin_romper_la_respuesta(api
     assert len(response.json()["rejected"]) == 2
 
 
+@pytest.mark.parametrize(
+    "table, row",
+    [
+        ("routineItems", routine_item("mala", alternatives=[{"name": "Pren\x00sa"}])),
+        ("routineItems", routine_item("mala", alternatives=[{"name": "Prensa"}, {"name": "Zancada", "note": "\x00"}])),
+        ("sessions", session("mala", overrides={"swaps": {"i1": "Pren\x00sa"}, "joins": []})),
+        ("sessions", session("mala", overrides={"swaps": {"i\x001": "Prensa"}, "joins": []})),
+        ("sessions", session("mala", overrides={"swaps": {}, "joins": [["i1", "i\x002"]]})),
+    ],
+)
+def test_el_caracter_nulo_anidado_se_rechaza_sin_frenar_a_los_demas(api, table, row):
+    body = sync(api, 0, [put("routines", routine("r0")), put(table, row), put("routineDays", routine_day())])
+    assert [(r["table"], r["id"]) for r in body["rejected"]] == [(table, "mala")]
+    assert sorted(everything(api)) == [("routineDays", "d1"), ("routines", "r0")]
+
+
+def test_un_borrado_con_el_caracter_nulo_en_el_id_se_rechaza(api):
+    body = sync(api, 0, [delete("routines", "ma\x00la", stamp(1)), put("routines", routine("r0"))])
+    assert [r["reason"] for r in body["rejected"]] == ["campo inválido: id"]
+    assert list(everything(api)) == [("routines", "r0")]
+
+
 def test_los_campos_de_mas_se_ignoran(api):
     body = sync(api, 0, [put("routines", {**routine(), "color": "rojo"})])
     assert body["rejected"] == []
