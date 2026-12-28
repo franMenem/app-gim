@@ -3,7 +3,7 @@ import { installFakeLocks } from '../../test/fakeLocks'
 import { GymDb } from '../db'
 import { sampleDraft } from '../testFixtures'
 import { createRoutineRepo } from '../dexie/routines'
-import { cleanGuest, keepRetryingLogout, retryLogout, watchAccount } from './boot'
+import { cleanGuest, finishPending, keepRetryingLogout, retryLogout, watchAccount } from './boot'
 import { AccountError, type AccountsApi } from './client'
 import { pendingLogout, setActiveAccount, setPendingLogout } from './device'
 
@@ -161,6 +161,22 @@ describe('la salida pendiente', () => {
     await settle()
     expect(spy).toHaveBeenCalledTimes(3)
   })
+})
+
+test('finishPending espera el turno `cuentas`', async () => {
+  uninstall = installFakeLocks()
+  let close!: () => void
+  const other = navigator.locks.request('cuentas', () => new Promise<void>(resolve => { close = resolve }))
+  const db = new GymDb('arranque-con-cuenta')
+  await db.meta.put({ key: 'transferFrom', value: JSON.stringify({ name: 'arranque-origen', at: 'x' }) })
+  const finishing = finishPending(db, ana)
+  await settle()
+  expect(await db.meta.get('transferFrom')).toBeDefined()
+  close()
+  await other
+  await finishing
+  expect(await db.meta.get('transferFrom')).toBeUndefined()
+  db.close()
 })
 
 test('cleanGuest saca las marcas de conexión y no toca datos, lastStamp ni las anotaciones de traspaso', async () => {

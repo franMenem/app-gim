@@ -33,19 +33,24 @@ async function enter(db: GymDb, api: SyncApi, code: string): Promise<'connected'
       const backup = await exportBackup(db)
       await db.snapshots.add({ id: SNAPSHOT_ID, createdAt: backup.exportedAt, json: JSON.stringify(backup) })
     }
-    await db.transaction('rw', db.meta, async () => {
-      // si ya estaba conectado (se venció el acceso), sigue desde donde iba
-      if (!(await db.meta.get('cloudConnectedAt'))) {
-        await db.meta.delete('syncCursor')
-        await db.meta.put({ key: 'cloudConnectedAt', value: new Date().toISOString() })
-      }
-      await db.meta.bulkDelete(['syncProblem', LOGOUT_PENDING]) // la salida vieja ya no corresponde
-    })
-    await unblock(db)
+    await markConnected(db)
   } catch {
     return 'server_error' // sin la copia previa no se conecta
   }
   return 'connected'
+}
+
+/** La base queda sincronizando, recién entrada: se va el problema anterior y lo rechazado se reintenta. */
+export async function markConnected(db: GymDb): Promise<void> {
+  await db.transaction('rw', db.meta, db.outbox, async () => {
+    // si ya estaba conectada (se venció el acceso), sigue desde donde iba
+    if (!(await db.meta.get('cloudConnectedAt'))) {
+      await db.meta.delete('syncCursor')
+      await db.meta.put({ key: 'cloudConnectedAt', value: new Date().toISOString() })
+    }
+    await db.meta.bulkDelete(['syncProblem', LOGOUT_PENDING]) // la salida vieja ya no corresponde
+    await unblock(db)
+  })
 }
 
 /** Lo apartado porque el servidor lo rechazó vuelve a la cola: el servidor o la app pudieron haberse arreglado. */

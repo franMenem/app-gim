@@ -1,0 +1,501 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { installFakeLocks } from '../../test/fakeLocks'
+import { GymDb } from '../db'
+import { createRoutineRepo } from '../dexie/routines'
+import { createSessionRepo } from '../dexie/sessions'
+import { syncNow } from '../sync/engine'
+import { SYNCED_TABLES } from '../sync/track'
+import { sampleDraft } from '../testFixtures'
+import { finishPending, keepRetryingLogout, retryLogout } from './boot'
+import { activeAccount, dbNameFor, GUEST_DB, pendingLogout, setActiveAccount, setPendingLogout, type Account } from './device'
+import { createFakeCloud, type FakeCloud, type FakeDevice } from './fakeCloud'
+import { answer, cancelQuestion, changePassword, enter, leave, reenter, type Context, type Entered } from './session'
+import { questionOpen } from './turn'
+
+const PASSWORD = 'una clave larga'
+const QUESTION_ELSEWHERE = 'Hay una pregunta sin contestar en otra pestaña. Contestala primero.'
+const OPEN_ENTER = 'Terminá o descartá el entrenamiento antes de entrar.'
+
+let cloud: FakeCloud
+let device: FakeDevice
+let ana: Account
+let beto: Account
+let uninstall: () => void
+const opened = new Set<GymDb>()
+
+function open(name: string): GymDb {
+  const db = new GymDb(name)
+  opened.add(db)
+  return db
+}
+
+/** Abrir la app: la base y los pedidos salen de la cuenta activa. */
+function page(from: FakeDevice = device) {
+  const account = activeAccount()
+  const reload = vi.fn()
+  return { ...from.page(account?.id), db: open(dbNameFor(account)), account, reload, openDb: open } satisfies Context
+}
+
+/** La app se cierra: el navegador suelta los turnos de la página. */
+function closeApp() {
+  uninstall()
+  uninstall = installFakeLocks()
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 20))
+
+beforeEach(() => {
+  localStorage.clear()
+  uninstall = installFakeLocks()
+  cloud = createFakeCloud()
+  device = cloud.device()
+  ana = cloud.add('ana', PASSWORD)
+  beto = cloud.add('beto', PASSWORD)
+})
+afterEach(async () => {
+  await settle()
+  Reflect.deleteProperty(document, 'visibilityState')
+  for (const db of opened) db.close()
+  for (const db of opened) await db.delete()
+  opened.clear()
+  uninstall()
+})
+
+/** Una rutina con una sesión terminada y una serie. */
+async function workout(db: GymDb, name: string) {
+  const routines = createRoutineRepo(db)
+  const sessions = createSessionRepo(db)
+  const routine = await routines.importDraft(sampleDraft(), name)
+  const tree = (await routines.getTree(routine.id))!
+  const session = await sessions.start(routine.id, tree.days[0].id)
+  const item = tree.days[0].items[0]
+  await sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: item.name, setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+  await sessions.finish(session.id, {})
+  return { routine, tree, session }
+}
+
+async function startSession(db: GymDb) {
+  const routines = createRoutineRepo(db)
+  const routine = (await routines.list())[0] ?? (await routines.importDraft(sampleDraft(), 'Abierta'))
+  const tree = (await routines.getTree(routine.id))!
+  return createSessionRepo(db).start(routine.id, tree.days[0].id)
+}
+
+const names = async (name: string) => (await open(name).routines.toArray()).map(r => r.name).sort()
+const onServer = (account: Account) => cloud.server(account.id).live('routines').map(r => (r as unknown as { name: string }).name).sort()
+const rowsOf = async (db: GymDb) => (await Promise.all(SYNCED_TABLES.map(t => db.table(t).count()))).reduce((a, b) => a + b, 0)
+
+const enterAs = (username: string, c: Context = page()) => enter(c, username, PASSWORD)
+/** Entra desde el espacio sin cuenta vacío y devuelve la página ya en la cuenta. */
+async function enteredAs(username: string) {
+  expect(await enterAs(username)).toEqual({ kind: 'entered' })
+  await settle()
+  return page()
+}
+const textOf = (result: Entered | { kind: 'left' }) => (result.kind === 'failed' ? result.text : result.kind)
+
+test('entrar sin datos previos activa, conecta y recarga', async () => {
+  const c = page()
+  expect(await enter(c, 'Ana', PASSWORD)).toEqual({ kind: 'entered' })
+  expect(c.reload).toHaveBeenCalledTimes(1)
+  expect(activeAccount()).toEqual(ana)
+  expect(pendingLogout()).toBeUndefined()
+  expect(device.cookie?.id).toBe(ana.id)
+  await settle()
+  expect(await questionOpen()).toBe(false)
+  const inside = page()
+  expect(await inside.db.meta.get('cloudConnectedAt')).toBeDefined()
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+})
+
+test('entrar con la contraseña mal no anota nada y muestra lo que dice el servidor', async () => {
+  const c = page()
+  expect(await enter(c, 'ana', 'otra cosa')).toEqual({ kind: 'failed', text: 'Usuario o contraseña incorrectos.' })
+  expect([activeAccount(), pendingLogout(), device.cookie]).toEqual([undefined, undefined, undefined])
+  device.online = false
+  expect(await enterAs('ana')).toEqual({ kind: 'failed', text: 'Sin conexión. Entrá cuando tengas señal.' })
+  expect(c.reload).not.toHaveBeenCalled()
+})
+
+test('con una sesión abierta no se puede entrar ni salir, y no sale ningún pedido', async () => {
+  const c = page()
+  await startSession(c.db)
+  expect(textOf(await enterAs('ana', c))).toBe(OPEN_ENTER)
+  expect(device.requests).toEqual([])
+  setActiveAccount(ana)
+  const inside = page()
+  await startSession(inside.db)
+  expect(textOf(await leave(inside))).toBe('Terminá o descartá el entrenamiento antes de salir.')
+  expect(activeAccount()).toEqual(ana)
+  expect(pendingLogout()).toBeUndefined()
+})
+
+test.each([true, false])('con datos pregunta; sí los pasa, no los deja; en los dos casos entra (%s)', async join => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  const asked = await enterAs('ana', c)
+  expect(asked).toEqual({ kind: 'ask', account: ana, counts: { routines: 1, sessions: 1, sets: 1 } })
+  expect(activeAccount()).toBeUndefined()
+  expect(pendingLogout()).toBe(ana.id)
+  expect(await questionOpen()).toBe(true)
+  expect(await answer(c, ana, join)).toEqual({ kind: 'entered' })
+  await settle()
+  expect(await questionOpen()).toBe(false)
+  expect(activeAccount()).toEqual(ana)
+  expect(pendingLogout()).toBeUndefined()
+  expect(c.reload).toHaveBeenCalledTimes(1)
+  expect(await names(dbNameFor(ana))).toEqual(join ? ['Mía'] : [])
+  expect(await names(GUEST_DB)).toEqual(join ? [] : ['Mía'])
+  const inside = page()
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+  expect(onServer(ana)).toEqual(join ? ['Mía'] : [])
+})
+
+test('cerrar la app en la pregunta no cambia nada y deja la salida pendiente', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  const before = await rowsOf(c.db)
+  expect((await enterAs('ana', c)).kind).toBe('ask')
+  closeApp()
+  expect(activeAccount()).toBeUndefined()
+  expect(pendingLogout()).toBe(ana.id)
+  expect(await rowsOf(open(GUEST_DB))).toBe(before)
+  expect(await rowsOf(open(dbNameFor(ana)))).toBe(0)
+  await retryLogout(page().accounts)
+  expect(pendingLogout()).toBeUndefined()
+  expect(device.cookie).toBeUndefined()
+})
+
+test('irse sin contestar suelta la pregunta y manda la salida', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  await cancelQuestion(c)
+  await settle()
+  expect(await questionOpen()).toBe(false)
+  expect(pendingLogout()).toBeUndefined()
+  expect(device.cookie).toBeUndefined()
+  expect(textOf(await answer(c, ana, true))).toBe('Volvé a entrar con tu contraseña.')
+  expect(activeAccount()).toBeUndefined()
+  expect(await names(GUEST_DB)).toEqual(['Mía'])
+  // sin pregunta, cancelar no hace nada
+  setPendingLogout('otra')
+  await cancelQuestion(c)
+  expect(pendingLogout()).toBe('otra')
+})
+
+test('con la pregunta abierta, `online` y volver a verse no cierran la sesión; contestar "sí" entra y sincroniza', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  const stop = keepRetryingLogout(c.accounts)
+  await enterAs('ana', c)
+  window.dispatchEvent(new Event('online'))
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+  document.dispatchEvent(new Event('visibilitychange'))
+  await settle()
+  expect(device.requests.map(r => r.path)).toEqual(['/api/login'])
+  expect(device.cookie?.id).toBe(ana.id)
+  expect(await answer(c, ana, true)).toEqual({ kind: 'entered' })
+  stop()
+  const inside = page()
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+  expect(onServer(ana)).toEqual(['Mía'])
+})
+
+test('con la pregunta abierta en otra pestaña, entrar falla enseguida, no pide nada al servidor y la respuesta de la primera funciona', async () => {
+  const first = page()
+  await workout(first.db, 'Mía')
+  await enterAs('ana', first)
+  const second = page()
+  expect(await enterAs('beto', second)).toEqual({ kind: 'failed', text: QUESTION_ELSEWHERE })
+  expect(textOf(await leave({ ...second, account: undefined }))).toBe(QUESTION_ELSEWHERE)
+  expect(textOf(await reenter(second, PASSWORD))).toBe(QUESTION_ELSEWHERE)
+  expect(device.requests.map(r => r.path)).toEqual(['/api/login'])
+  expect(pendingLogout()).toBe(ana.id)
+  expect(await answer(first, ana, true)).toEqual({ kind: 'entered' })
+  expect(activeAccount()).toEqual(ana)
+})
+
+test('al arrancar con cuenta activa se vacía un traspaso cortado después de activar', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  // la app se cierra apenas guarda la cuenta activa: el origen queda sin vaciar
+  let calls = 0
+  const crash: Context = { ...c, openDb: name => {
+    // las dos primeras son el destino (copiar y activar); la tercera, el origen
+    if (++calls <= 2) return open(name)
+    throw new Error('cerrada')
+  } }
+  await answer(crash, ana, true)
+  closeApp()
+  expect(activeAccount()).toEqual(ana)
+  expect(await names(GUEST_DB)).toEqual(['Mía'])
+  await finishPending(page().db, ana)
+  expect(await names(GUEST_DB)).toEqual([])
+  expect(await names(dbNameFor(ana))).toEqual(['Mía'])
+})
+
+test('un traspaso a una cuenta recreada, cortado antes de copiar, pasa entero al repetirlo', async () => {
+  let c = await enteredAs('ana')
+  await workout(c.db, 'Vieja')
+  const before = await rowsOf(c.db)
+  const next = cloud.recreate(ana.id)
+  expect(await reenter(c, PASSWORD)).toEqual({ kind: 'recreated', account: next })
+  // se corta con la reserva hecha y sin copiar
+  const crash: Context = { ...c, openDb: () => { closeApp(); throw new Error('cerrada') } }
+  await answer(crash, next, true)
+  expect(activeAccount()).toEqual(ana)
+  c = page()
+  await retryLogout(c.accounts)
+  expect(await reenter(c, PASSWORD)).toEqual({ kind: 'recreated', account: next })
+  expect(await answer(c, next, true)).toEqual({ kind: 'entered' })
+  expect(await rowsOf(open(dbNameFor(next)))).toBe(before)
+  expect(await rowsOf(open(dbNameFor(ana)))).toBe(0)
+})
+
+test('si la respuesta de login se pierde, reintentar entra igual', async () => {
+  device.faults = ['after']
+  expect(textOf(await enterAs('ana'))).toBe('Sin conexión. Entrá cuando tengas señal.')
+  expect([activeAccount(), pendingLogout()]).toEqual([undefined, undefined])
+  expect(await enterAs('ana')).toEqual({ kind: 'entered' })
+  expect(activeAccount()).toEqual(ana)
+})
+
+test('un traspaso cortado se completa al volver a entrar, sin preguntar, y a otra cuenta no se le ofrece', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  // se cierra con todo copiado y sin activar
+  const crash: Context = { ...c, storage: {
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: () => { throw new Error('cerrada') },
+  } as unknown as Storage }
+  await answer(crash, ana, true)
+  closeApp()
+  expect(activeAccount()).toBeUndefined()
+  expect(await names(GUEST_DB)).toEqual(['Mía'])
+
+  const other = page()
+  expect(await enterAs('beto', other)).toEqual({ kind: 'entered' })
+  expect(await names(dbNameFor(beto))).toEqual([])
+  await settle()
+  expect(await leave(page())).toEqual({ kind: 'left' })
+
+  expect(await enterAs('ana')).toEqual({ kind: 'entered' })
+  expect(await names(dbNameFor(ana))).toEqual(['Mía'])
+  expect(await names(GUEST_DB)).toEqual([])
+})
+
+test('si copiar falla no se activa nada, la reserva vuelve atrás y se puede reintentar', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  const broken: Context = { ...c, openDb: name => {
+    const db = open(name)
+    db.snapshots.add = () => { throw new Error('sin lugar') }
+    return db
+  } }
+  expect(await answer(broken, ana, true)).toEqual({ kind: 'failed', text: 'No se pudieron sumar tus datos. No se cambió nada.' })
+  await settle()
+  expect(activeAccount()).toBeUndefined()
+  expect(await questionOpen()).toBe(false)
+  expect(await open(GUEST_DB).meta.get(`transfer:${ana.id}`)).toBeUndefined()
+  expect(await names(GUEST_DB)).toEqual(['Mía'])
+  opened.forEach(db => db.close())
+  const again = page()
+  expect((await enterAs('ana', again)).kind).toBe('ask')
+})
+
+test('salir sin señal: cuenta desactivada, pendientes guardados, y la salida sale después con el id correcto', async () => {
+  const c = await enteredAs('ana')
+  await workout(c.db, 'Mía')
+  const pending = await c.db.outbox.count()
+  device.online = false
+  device.requests.length = 0
+  expect(await leave(c)).toEqual({ kind: 'left' })
+  expect(c.reload).toHaveBeenCalledTimes(1)
+  expect(activeAccount()).toBeUndefined()
+  expect(device.requests).toEqual([])
+  expect(await open(dbNameFor(ana)).outbox.count()).toBe(pending)
+  const guest = page()
+  await retryLogout(guest.accounts)
+  expect(pendingLogout()).toBe(ana.id)
+  device.online = true
+  await retryLogout(guest.accounts)
+  expect(pendingLogout()).toBeUndefined()
+  expect(device.requests.slice(-1)[0]).toEqual({ path: '/api/logout', account: ana.id })
+  expect(device.cookie).toBeUndefined()
+})
+
+test('una salida vieja en camino termina antes de entrar', async () => {
+  await leave(await enteredAs('ana'))
+  let release!: () => void
+  device.afterServer = path => (path === '/api/logout' ? new Promise<void>(resolve => { release = resolve }) : undefined)
+  const guest = page()
+  const logout = retryLogout(guest.accounts)
+  await settle()
+  const entering = enterAs('beto', guest)
+  await settle()
+  expect(device.requests.slice(-1)[0].path).toBe('/api/logout')
+  release()
+  await logout
+  expect(await entering).toEqual({ kind: 'entered' })
+  expect(device.cookie?.id).toBe(beto.id)
+  expect(pendingLogout()).toBeUndefined()
+})
+
+test('A sale con pendientes, entra B y sincroniza, vuelve A: cada servidor tiene solo lo suyo', async () => {
+  let c = await enteredAs('ana')
+  await workout(c.db, 'De Ana')
+  await leave(c)
+  c = await enteredAs('beto')
+  await workout(c.db, 'De Beto')
+  expect(await syncNow(c.db, c.api)).toBe('ok')
+  await leave(c)
+  c = await enteredAs('ana')
+  expect(await syncNow(c.db, c.api)).toBe('ok')
+  expect(onServer(ana)).toEqual(['De Ana'])
+  expect(onServer(beto)).toEqual(['De Beto'])
+  expect(await names(dbNameFor(ana))).toEqual(['De Ana'])
+})
+
+test('reenter con la misma cuenta no recarga y conserva el cursor, también con sesión abierta', async () => {
+  const c = await enteredAs('ana')
+  await workout(c.db, 'Mía')
+  expect(await syncNow(c.db, c.api)).toBe('ok')
+  const cursor = (await c.db.meta.get('syncCursor'))!.value
+  const connected = (await c.db.meta.get('cloudConnectedAt'))!.value
+  cloud.account(ana.id).version++
+  cloud.account(ana.id).account = { ...ana, isOwner: true }
+  expect(await syncNow(c.db, c.api)).toBe('no_access')
+  await startSession(c.db)
+  await c.db.outbox.toCollection().modify({ blocked: 'rechazado' })
+  setPendingLogout('otra')
+  expect(await reenter(c, PASSWORD)).toEqual({ kind: 'same' })
+  expect(c.reload).not.toHaveBeenCalled()
+  expect(pendingLogout()).toBeUndefined()
+  expect(activeAccount()).toEqual({ ...ana, isOwner: true })
+  expect((await c.db.meta.get('cloudConnectedAt'))!.value).toBe(connected)
+  await vi.waitFor(async () => expect(await c.db.outbox.count()).toBe(0))
+  expect(Number((await c.db.meta.get('syncCursor'))!.value)).toBeGreaterThanOrEqual(Number(cursor))
+  expect(await c.db.meta.get('syncProblem')).toBeUndefined()
+})
+
+test('después de reenter, `online` y volver a verse no mandan ninguna salida', async () => {
+  const c = await enteredAs('ana')
+  const stop = keepRetryingLogout(c.accounts)
+  cloud.account(ana.id).version++
+  await reenter(c, PASSWORD)
+  await settle()
+  window.dispatchEvent(new Event('online'))
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+  document.dispatchEvent(new Event('visibilitychange'))
+  await settle()
+  expect(device.requests.filter(r => r.path === '/api/logout')).toEqual([])
+  expect(device.cookie?.id).toBe(ana.id)
+  stop()
+})
+
+test('si mientras tanto se abrió una sesión, contestar "¿Son tuyas?" avisa y no activa nada', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  const session = await startSession(c.db)
+  for (const join of [true, false]) expect(await answer(c, ana, join)).toEqual({ kind: 'failed', text: OPEN_ENTER })
+  expect(activeAccount()).toBeUndefined()
+  expect(await questionOpen()).toBe(true)
+  expect(await rowsOf(open(dbNameFor(ana)))).toBe(0)
+  expect(await c.db.meta.get(`transfer:${ana.id}`)).toBeUndefined()
+  await createSessionRepo(c.db).discard(session.id)
+  expect(await answer(c, ana, true)).toEqual({ kind: 'entered' })
+})
+
+test('reenter con una cuenta recreada: sí pasa el historial a la nueva', async () => {
+  const c = await enteredAs('ana')
+  await workout(c.db, 'Vieja')
+  const before = await rowsOf(c.db)
+  const next = cloud.recreate(ana.id)
+  expect(await reenter(c, PASSWORD)).toEqual({ kind: 'recreated', account: next })
+  expect(pendingLogout()).toBe(next.id)
+  expect(activeAccount()).toEqual(ana)
+  expect(await answer(c, next, true)).toEqual({ kind: 'entered' })
+  expect(c.reload).toHaveBeenCalled()
+  expect(activeAccount()).toEqual(next)
+  expect(pendingLogout()).toBeUndefined()
+  expect(await rowsOf(open(dbNameFor(next)))).toBe(before)
+  expect(await rowsOf(open(dbNameFor(ana)))).toBe(0)
+  const inside = page()
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+  expect(onServer(next)).toEqual(['Vieja'])
+})
+
+test('reenter con una cuenta recreada: no, no cambia nada y sale de la nueva', async () => {
+  const c = await enteredAs('ana')
+  await workout(c.db, 'Vieja')
+  const before = await rowsOf(c.db)
+  const next = cloud.recreate(ana.id)
+  await reenter(c, PASSWORD)
+  device.requests.length = 0
+  expect(await answer(c, next, false)).toEqual({ kind: 'unchanged' })
+  await settle()
+  expect(device.requests).toEqual([{ path: '/api/logout', account: next.id }])
+  expect([device.cookie, pendingLogout()]).toEqual([undefined, undefined])
+  expect(activeAccount()).toEqual(ana)
+  expect(await questionOpen()).toBe(false)
+  expect(await rowsOf(c.db)).toBe(before)
+  expect(c.reload).not.toHaveBeenCalled()
+})
+
+test('reenter con una cuenta recreada y una sesión abierta: "sí" avisa y no toca nada', async () => {
+  const c = await enteredAs('ana')
+  await workout(c.db, 'Vieja')
+  const next = cloud.recreate(ana.id)
+  await reenter(c, PASSWORD)
+  await startSession(c.db)
+  const before = await rowsOf(c.db)
+  expect(await answer(c, next, true)).toEqual({ kind: 'failed', text: OPEN_ENTER })
+  expect(await questionOpen()).toBe(true)
+  expect(activeAccount()).toEqual(ana)
+  expect(await rowsOf(c.db)).toBe(before)
+  expect(await rowsOf(open(dbNameFor(next)))).toBe(0)
+})
+
+test('una pestaña que quedó en otra cuenta no cambia nada: se recarga', async () => {
+  const stale = await enteredAs('ana')
+  await leave(stale)
+  await enteredAs('beto')
+  stale.reload.mockClear()
+  device.requests.length = 0
+  for (const result of [await reenter(stale, PASSWORD), await leave(stale)]) expect(result.kind).toBe('failed')
+  expect(stale.reload).toHaveBeenCalledTimes(2)
+  expect(device.requests).toEqual([])
+  expect(activeAccount()).toEqual(beto)
+})
+
+test.each(['con', 'sin'])('cambiar la contraseña espera a la sincronización en curso (%s Web Locks)', async locks => {
+  if (locks === 'sin') uninstall()
+  const c = await enteredAs('ana')
+  let release!: () => void
+  device.afterServer = path => (path === '/api/sync' ? new Promise<void>(resolve => { release = resolve }) : undefined)
+  const syncing = syncNow(c.db, c.api)
+  await vi.waitFor(() => expect(release).toBeDefined())
+  device.requests.length = 0
+  const changing = changePassword(c, PASSWORD, 'otra clave larga')
+  await settle()
+  expect(device.requests).toEqual([])
+  device.afterServer = undefined
+  release()
+  expect(await syncing).toBe('ok')
+  expect(await changing).toEqual({ kind: 'changed' })
+  expect(await syncNow(c.db, c.api)).toBe('ok')
+})
+
+test('cambiar la contraseña: el error del servidor se muestra, y sin respuesta se avisa que se pruebe la nueva', async () => {
+  const c = await enteredAs('ana')
+  expect(await changePassword(c, 'no es', 'otra clave larga')).toEqual({ kind: 'failed', text: 'La contraseña actual no es correcta.' })
+  device.faults = ['after']
+  expect(await changePassword(c, PASSWORD, 'otra clave larga')).toEqual({
+    kind: 'failed', text: 'No se pudo confirmar el cambio. Si te pide la contraseña, probá primero con la nueva.',
+  })
+})

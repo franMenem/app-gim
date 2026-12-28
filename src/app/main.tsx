@@ -9,7 +9,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
-import { cleanGuest, keepRetryingLogout, watchAccount } from '../data/accounts/boot'
+import { cleanGuest, finishPending, keepRetryingLogout, watchAccount } from '../data/accounts/boot'
 import { appCloud } from '../data/cloudContext'
 import { createRepos } from '../data/createRepos'
 import { ReposProvider } from '../data/ReposProvider'
@@ -26,6 +26,8 @@ setUpdateApplier(registerSW({ onNeedRefresh: () => markUpdatePending(repos.meta)
 void requestPersistentStorage()
 const { db, api, accounts, account, reload } = appCloud
 if (account) {
+  // Por si la app se cerró justo al entrar.
+  void finishPending(db, account).catch(() => undefined)
   // Lo que el servidor había rechazado se vuelve a intentar con cada versión nueva.
   void retryAfterUpdate(db, __APP_VERSION__).catch(() => undefined)
   // La sincronización corre por detrás; sin conectar no hace ningún pedido.

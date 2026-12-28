@@ -127,10 +127,23 @@ async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<Syn
   return outcome
 }
 
-/** Entre pestañas, una por vez (donde el navegador lo permite). Sin turno a tiempo cuenta como falta de señal. */
-function locked(name: string, run: () => Promise<SyncOutcome>): Promise<SyncOutcome> {
+const queues = new Map<string, Promise<unknown>>()
+
+/** Entre pestañas, una por vez (donde el navegador lo permite; si no, dentro de esta página). */
+function locked<T>(db: GymDb, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
+  const name = `sync:${db.name}`
   const locks = locksOf()
-  return locks ? withLock<SyncOutcome>(locks, name, run, () => 'offline') : run()
+  if (locks) return withLock(locks, name, run, gaveUp)
+  const next = (queues.get(name) ?? Promise.resolve()).then(run)
+  queues.set(name, next.catch(() => undefined))
+  return next
+}
+
+/** Espera la corrida en curso y toma su turno: mientras corre `run` no empieza otra. */
+export function whileIdle<T>(db: GymDb, run: () => Promise<T>): Promise<T> {
+  return locked(db, run, () => {
+    throw new Error('la sincronización no terminó a tiempo')
+  })
 }
 
 const running = new Map<GymDb, { again: boolean; done: Promise<SyncOutcome> }>()
@@ -162,7 +175,8 @@ export function syncNow(db: GymDb, api: SyncApi, { batchSize = BATCH_SIZE }: { b
       let outcome: SyncOutcome
       do {
         run.again = false
-        outcome = await locked(`sync:${db.name}`, () => syncOnce(db, api, batchSize))
+        // sin turno a tiempo cuenta como falta de señal
+        outcome = await locked<SyncOutcome>(db, () => syncOnce(db, api, batchSize), () => 'offline')
       } while (run.again)
       return outcome
     } finally {

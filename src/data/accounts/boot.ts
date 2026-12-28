@@ -1,8 +1,9 @@
 /** Lo que se hace al arrancar la app, y mientras está abierta, por las cuentas. */
-import type { GymDb } from '../db'
+import { GymDb } from '../db'
 import { CLOUD_META_KEYS } from '../sync/track'
 import type { AccountsApi } from './client'
 import { activeAccount, pendingLogout, setPendingLogout, type Account } from './device'
+import { finishTransfer } from './transfer'
 import { inTurn, questionOpen } from './turn'
 
 function onVisible(run: () => void): () => void {
@@ -29,22 +30,34 @@ export function watchAccount(current: Account | undefined, reload: () => void): 
   }
 }
 
+/**
+ * Manda la salida anotada, si hay, y la borra cuando el servidor la recibe. No pide el turno ni mira las preguntas:
+ * quien llama ya está en el turno.
+ */
+export async function sendPendingLogout(accounts: AccountsApi, storage?: Storage): Promise<void> {
+  const accountId = pendingLogout(storage)
+  if (accountId === undefined) return
+  try {
+    // la de la cuenta activa solo queda si la app se cerró justo al activarla: mandarla cerraría la sesión nueva
+    if (accountId !== activeAccount(storage)?.id) await accounts.logout(accountId)
+    // mientras se mandaba se pudo anotar otra: esa todavía falta
+    if (pendingLogout(storage) === accountId) setPendingLogout(undefined, storage)
+  } catch {
+    // sin señal o con el servidor caído: queda para la próxima
+  }
+}
+
 /** Manda la salida que haya quedado pendiente. Con una pregunta abierta espera: esa sesión todavía se puede usar. */
-export async function retryLogout(accounts: AccountsApi): Promise<void> {
-  if (pendingLogout() === undefined) return
+export async function retryLogout(accounts: AccountsApi, storage?: Storage): Promise<void> {
+  if (pendingLogout(storage) === undefined) return
   await inTurn(async () => {
-    if (await questionOpen()) return
-    const accountId = pendingLogout()
-    if (accountId === undefined) return
-    try {
-      // la de la cuenta activa solo queda si la app se cerró justo al activarla: mandarla cerraría la sesión nueva
-      if (accountId !== activeAccount()?.id) await accounts.logout(accountId)
-      // mientras se mandaba se pudo anotar otra: esa todavía falta
-      if (pendingLogout() === accountId) setPendingLogout(undefined)
-    } catch {
-      // sin señal o con el servidor caído: queda para la próxima
-    }
+    if (!(await questionOpen())) await sendPendingLogout(accounts, storage)
   }, () => undefined)
+}
+
+/** Si la app se cerró entre activar la cuenta y vaciar el origen del traspaso, se termina ahora. */
+export function finishPending(db: GymDb, account: Account): Promise<void> {
+  return inTurn(() => finishTransfer(db, account.id, name => new GymDb(name)), () => undefined)
 }
 
 /** `retryLogout` ahora, cuando vuelve la señal y al volver a verse la página. Devuelve cómo dejar de insistir. */
