@@ -11,7 +11,7 @@ import pytest
 from fastapi import Depends
 from itsdangerous import TimestampSigner
 
-from .conftest import COOKIE_SECRET, ENV, PASSWORD
+from .conftest import COOKIE_SECRET, ENV, PASSWORD, forbid_database, while_queued
 from .rows import put, routine
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -127,7 +127,7 @@ def test_un_usuario_imposible_da_401_y_cuenta_para_la_direccion(client, ana, pg,
 def test_un_sustituto_suelto_en_la_clave_no_rompe_el_servidor(client, ana):
     raw = '{"username":"ana","password":"clave rara \\ud800"}'
     response = client.post("/api/login", content=raw, headers={"content-type": "application/json"})
-    assert response.status_code in (401, 422), response.text
+    assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
 
 
 def test_clave_de_mas_de_128_caracteres_401_sin_calcular_scrypt(client, ana, monkeypatch):
@@ -174,6 +174,40 @@ def test_X_Account_de_otra_cuenta_401_sin_tocar_la_cookie_ni_los_datos(api, make
         assert_no_access(api.post("/api/logout", headers=headers))
     assert everything(pg) == before
     assert api.get("/api/protegida").status_code == 200  # la sesión sigue como estaba
+
+
+@pytest.mark.parametrize("path", ["/api/sync", "/api/logout"])
+def test_sin_credenciales_validas_401_sin_abrir_la_base(api, env, monkeypatch, path):
+    good, mine = api.cookies["gym"], api.account.id
+    api.cookies.clear()
+    del api.headers["X-Account"]
+    opened = forbid_database(monkeypatch)
+    body = {"schema": 1, "cursor": 0, "changes": []}
+    for headers in [
+        {},
+        {"X-Account": mine},
+        {"cookie": f"gym={good}"},
+        {"cookie": f"gym={good}", "X-Account": "otra"},
+        {"cookie": f"gym={signed(env, f'{mine}:1', 'otra-clave')}", "X-Account": mine},
+    ]:
+        assert_no_access(api.post(path, json=body, headers=headers))
+    assert opened == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "update accounts set session_version = session_version + 1",
+        "update accounts set disabled_at = now()",
+    ],
+)
+def test_un_sync_que_esperaba_mientras_se_cerraba_la_sesion_no_escribe_ni_repone_la_cookie(api, pg, change):
+    body = {"schema": 1, "cursor": 0, "changes": [put("routines", routine())]}
+    response = while_queued(
+        pg, api.account.id, lambda: api.post("/api/sync", json=body), lambda conn: conn.execute(change)
+    )
+    assert_no_access(response)
+    assert everything(pg)["routines"] == []
 
 
 @pytest.mark.parametrize(

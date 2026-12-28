@@ -60,3 +60,8 @@ def begin_attempt(conn: psycopg.Connection, username: str, ip: str) -> int:
 def attempt_ok(conn: psycopg.Connection, attempt_id: int, username: str) -> None:
     """La contraseña era buena: se borran este intento y los fallos anteriores de ese usuario."""
     conn.execute("delete from login_attempts where username_key = %s and id <= %s", [_key(username), attempt_id])
+
+
+def clear_failures(conn: psycopg.Connection, username: str) -> None:
+    """Con una contraseña nueva, los fallos anteriores ya no frenan a esa persona."""
+    conn.execute("delete from login_attempts where username_key = %s", [_key(username)])

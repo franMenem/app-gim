@@ -194,7 +194,14 @@ def _identity(conn: psycopg.Connection, cursor: int, known: str | None) -> tuple
     return own, True
 
 
-def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list, server_id: str | None = None) -> dict:
+def sync(
+    conn: psycopg.Connection,
+    owner_id: str,
+    cursor: int,
+    changes: list,
+    server_id: str | None = None,
+    session_version: int | None = None,  # la de la sesión que pide; sin sesión no hay nada que comparar
+) -> dict:
     incoming, rejected = [], []
     for change in changes:
         try:
@@ -204,10 +211,10 @@ def sync(conn: psycopg.Connection, owner_id: str, cursor: int, changes: list, se
 
     with conn.transaction():
         # Un pedido por dueño a la vez: así el orden de `rev` es el de confirmación y nadie saltea un cambio.
-        conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [owner_id])
-        # mientras se esperaba el candado la cuenta pudo borrarse o suspenderse
+        store.lock(conn, owner_id)
+        # mientras se esperaba el candado la cuenta pudo borrarse, suspenderse o cambiar de contraseña
         account = store.by_id(conn, owner_id)
-        if account is None or account.disabled:
+        if account is None or account.disabled or session_version not in (None, account.session_version):
             raise no_access()
         own, reset = _identity(conn, cursor, server_id)
         if reset:  # sin aplicar nada: el dispositivo vuelve a mandar todo

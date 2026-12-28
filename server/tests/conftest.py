@@ -6,6 +6,8 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psycopg
@@ -145,6 +147,40 @@ def enter(test_client, account, password: str = PASSWORD):
     test_client.headers["X-Account"] = account.id
     test_client.account = account
     return test_client
+
+
+def forbid_database(monkeypatch) -> list:
+    """Desde acá, abrir la base falla y queda anotado."""
+    from server import db
+
+    opened = []
+
+    def refuse(*args):
+        opened.append(args)
+        raise RuntimeError("se abrió la base")
+
+    monkeypatch.setattr(db, "connect", refuse)
+    return opened
+
+
+def while_queued(url: str, owner_id: str, call, meanwhile=None):
+    """Retiene el candado del dueño, lanza `call` en otro hilo y, con `call` ya esperándolo, corre `meanwhile`.
+
+    Devuelve lo que devuelva `call` una vez soltado el candado.
+    """
+    with ThreadPoolExecutor(1) as pool:
+        with psycopg.connect(url) as conn:  # al salir confirma y suelta el candado
+            conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [owner_id])
+            future = pool.submit(call)
+            queued = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
+            deadline = time.monotonic() + 10
+            while conn.execute(queued).fetchone()[0] == 0:
+                assert not future.done(), f"no esperó el candado: {future.result()}"
+                assert time.monotonic() < deadline, "nunca llegó a pedir el candado"
+                time.sleep(0.01)
+            if meanwhile:
+                meanwhile(conn)
+        return future.result(timeout=10)
 
 
 @pytest.fixture

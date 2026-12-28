@@ -7,6 +7,7 @@ import psycopg
 
 from server import passwords
 from server.errors import ApiError
+from server.sync.tables import TABLES
 
 COLUMNS = "id, username, password_hash, is_owner, session_version, disabled_at is not null"
 
@@ -23,7 +24,11 @@ class Account:
 
 def create(conn: psycopg.Connection, username: str, password: str, *, owner: bool = False) -> Account:
     """Quien llama ya revisó el usuario y la contraseña (`username_problem` y `password_problem`)."""
-    hashed = passwords.hash_password(password)
+    return insert(conn, username, passwords.hash_password(password), owner=owner)
+
+
+def insert(conn: psycopg.Connection, username: str, hashed: str, *, owner: bool = False) -> Account:
+    """Como `create`, con la huella ya calculada: `scrypt` tarda y así queda fuera de la transacción de quien llama."""
     try:
         with conn.transaction():
             row = conn.execute(
@@ -49,3 +54,49 @@ def by_username(conn: psycopg.Connection, username: str) -> Account | None:
 def by_id(conn: psycopg.Connection, account_id: str) -> Account | None:
     row = conn.execute(f"select {COLUMNS} from accounts where id = %s", [account_id]).fetchone()
     return Account(*row) if row else None
+
+
+def all_accounts(conn: psycopg.Connection) -> list[Account]:
+    """La dueña primero y el resto por nombre."""
+    rows = conn.execute(f"select {COLUMNS} from accounts order by is_owner desc, username_key")
+    return [Account(*row) for row in rows]
+
+
+def lock(conn: psycopg.Connection, account_id: str) -> None:
+    """El candado de los datos de una cuenta, hasta que termine la transacción abierta.
+
+    Lo comparten la sincronización, el cambio de contraseña y el borrado.
+    """
+    conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [account_id])
+
+
+def set_password(conn: psycopg.Connection, account_id: str, password: str) -> Account:
+    """Cambia la contraseña y cierra todas las sesiones. Quien llama ya revisó la contraseña (`password_problem`)."""
+    return set_password_hash(conn, account_id, passwords.hash_password(password))
+
+
+def set_password_hash(conn: psycopg.Connection, account_id: str, hashed: str) -> Account:
+    with conn.transaction():
+        lock(conn, account_id)  # espera a la sincronización en curso, que si no repondría la cookie vieja
+        row = conn.execute(
+            "update accounts set password_hash = %s, session_version = session_version + 1 "
+            f"where id = %s returning {COLUMNS}",
+            [hashed, account_id],
+        ).fetchone()
+    return Account(*row)
+
+
+def set_access(conn: psycopg.Connection, account_id: str, enabled: bool) -> None:
+    conn.execute(
+        "update accounts set disabled_at = case when %s then null else coalesce(disabled_at, now()) end where id = %s",
+        [enabled, account_id],
+    )
+
+
+def delete(conn: psycopg.Connection, account_id: str) -> None:
+    """La cuenta y todos sus datos del servidor, sin vuelta atrás. Sus links se van con ella."""
+    with conn.transaction():
+        lock(conn, account_id)
+        for table in TABLES.values():
+            conn.execute(f"delete from {table.sql_name} where owner_id = %s", [account_id])
+        conn.execute("delete from accounts where id = %s", [account_id])

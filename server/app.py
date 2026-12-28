@@ -102,6 +102,8 @@ def sync(
         request = SyncRequest.model_validate(body)
     except ValidationError:
         raise ApiError(422, "invalid_request", INVALID_REQUEST) from None
-    result = service.sync(conn, account.id, request.cursor, request.changes, request.server_id)
+    result = service.sync(
+        conn, account.id, request.cursor, request.changes, request.server_id, account.session_version
+    )
     auth.set_session_cookie(response, account)
     return result

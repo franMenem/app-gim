@@ -50,16 +50,26 @@ def _read_cookie(cookie: str | None) -> tuple[str, str]:
     return account_id, version
 
 
-def require_account(request: Request, response: Response, conn: psycopg.Connection = Depends(request_db)) -> Account:
-    """Dependencia de las rutas privadas. No toca la cookie: la renueva solo la sincronización.
+def _claim(request: Request) -> tuple[str, str]:
+    """Lo que se puede rechazar sin mirar la base: la cookie y para qué cuenta dice la página que es el pedido."""
+    account_id, version = _read_cookie(request.cookies.get(COOKIE_NAME))
+    if not account_id or request.headers.get("x-account") != account_id:
+        raise no_access()
+    return account_id, version
+
+
+def require_account(
+    claim: tuple[str, str] = Depends(_claim),  # antes que la conexión: así un pedido sin sesión no abre ninguna
+    conn: psycopg.Connection = Depends(request_db),
+) -> Account:
+    """Dependencia de las rutas privadas. No toca la cookie: la renueva la sincronización y el cambio de contraseña.
 
     La página dice en `X-Account` para qué cuenta es el pedido; si no es la de la cookie, no se lee ni se escribe.
     """
-    account_id, version = _read_cookie(request.cookies.get(COOKIE_NAME))
-    if account_id and request.headers.get("x-account") == account_id:
-        account = store.by_id(conn, account_id)
-        if account and not account.disabled and version == str(account.session_version):
-            return account
+    account_id, version = claim
+    account = store.by_id(conn, account_id)
+    if account and not account.disabled and version == str(account.session_version):
+        return account
     raise no_access()
 
 
