@@ -1,5 +1,7 @@
 # Gimnasio
 
+[![Pruebas](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml)
+
 App web para seguir una rutina de gimnasio serie por serie: se carga desde un CSV, registra peso y repeticiones y guarda el historial de cada ejercicio. Se usa con una cuenta y, una vez adentro, funciona sin señal.
 
 **Pensada solo para celular.** Se instala como PWA (en iPhone: Safari, Compartir, Agregar a inicio). En una computadora abre, pero no está diseñada para eso.
@@ -95,6 +97,21 @@ npm run probar-nube    # app y servidor en local, con una base propia
 ```
 
 `npm run e2e` también necesita todo eso: `nube.spec.ts`, `cuentas.spec.ts`, `sesion.spec.ts` y `entrar.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+
+### En GitHub
+
+Cada PR hacia `main` corre todo eso solo, en tres grupos: **App**, **Servidor** (con Postgres 18, como la base publicada) y **Navegador**. `main` se publica sola en Vercel, así que un ruleset no deja que entre nada sin los tres en verde y con la rama al día. Si un recorrido del navegador falla, la carpeta `recorridos` de esa corrida tiene la grabación, que se abre con `npx playwright show-trace`.
+
+```bash
+git fetch origin && git rebase origin/main    # poner la rama al día
+git push origin <commit probado>:main         # mergear: publica la app
+```
+
+Los botones de GitHub que crean commits ("Merge", "Update branch") firman con el mail de la cuenta. Antes de usarlos conviene activar "Keep my email addresses private" en Settings → Emails.
+
+En una emergencia, el bloqueo se apaga en Settings → Rules → Rulesets, pasando el ruleset a "Disabled". Después hay que volver a activarlo.
+
+Si cambian las dependencias del servidor, `api/requirements.txt`, que es lo que instala Vercel, se regenera con el comando que muestra la prueba al fallar.
 
 ## Probar las cuentas en tu máquina
 
