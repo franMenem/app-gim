@@ -1,8 +1,8 @@
 """La API para los recorridos del navegador: `uv run python -m scripts.servidor_prueba`.
 
-Levanta un Postgres temporal (el mismo de las pruebas del servidor), lo migra y atiende en el puerto 8790 con un
-código de prueba. Nunca lee `.env.local`. Se apaga con SIGTERM, con Ctrl+C o al cerrarse su entrada estándar
-(así no queda colgado si muere quien lo lanzó), y al apagarse borra la base.
+Levanta un Postgres temporal (el mismo de las pruebas del servidor), lo migra, crea las cuentas de prueba y atiende en
+el puerto de `PORT` (8790 si falta). Nunca lee `.env.local`. Se apaga con SIGTERM, con Ctrl+C o al cerrarse su entrada
+estándar (así no queda colgado si muere quien lo lanzó), y al apagarse borra la base.
 """
 
 import os
@@ -12,15 +12,30 @@ import threading
 import psycopg
 import uvicorn
 
+from server.accounts import store
+from server.db import connect
 from server.migrate import migrate
 from server.tests.conftest import temporary_postgres
 
 PORT = 8790
-ACCESS_CODE = "PRUEBA-E2E"
+PASSWORD = "prueba-local-1"  # de prueba: solo abre bases locales
+ACCOUNTS = {"duenia": True, "ana": False, "beto": False}  # usuario: si es la cuenta dueña
+
+
+def create_accounts(url: str, accounts: dict[str, bool]) -> None:
+    """Crea las que falten. Si ya hay otra cuenta dueña, la de prueba no se crea."""
+    with connect(url) as conn:
+        for username, owner in accounts.items():
+            if store.by_username(conn, username):
+                continue
+            if owner and any(account.is_owner for account in store.all_accounts(conn)):
+                continue
+            store.create(conn, username, PASSWORD, owner=owner)
 
 
 def main() -> None:
-    server = uvicorn.Server(uvicorn.Config("server.app:app", host="127.0.0.1", port=PORT, log_level="warning"))
+    port = int(os.environ.get("PORT") or PORT)
+    server = uvicorn.Server(uvicorn.Config("server.app:app", host="127.0.0.1", port=port, log_level="warning"))
 
     def stop(*_):
         server.should_exit = True
@@ -41,9 +56,9 @@ def main() -> None:
         with psycopg.connect(url("postgres"), autocommit=True) as conn:
             conn.execute("create database recorrido")
         migrate(url("recorrido"))
+        create_accounts(url("recorrido"), ACCOUNTS)
         os.environ.update(
             DATABASE_URL=url("recorrido"),
-            APP_ACCESS_CODE=ACCESS_CODE,
             COOKIE_SECRET="secreto-de-prueba-para-firmar",
             COOKIE_SECURE="0",  # sin esto WebKit no guarda la cookie en http://localhost
         )

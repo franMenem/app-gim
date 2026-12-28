@@ -21,6 +21,7 @@ from pathlib import Path
 
 import psycopg
 
+from scripts.servidor_prueba import PASSWORD, create_accounts
 from server.migrate import migrate
 from server.tests.conftest import _pg_tool
 
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / ".nube-local"
 APP_PORT = 4300
 API_PORT = 8300
-ACCESS_CODE = "PRUEBA-NUBE"  # de prueba: solo abre los datos de `.nube-local/`
+ACCOUNTS = {"duenia": True, "ana": False}  # de prueba: solo abren los datos de `.nube-local/`
 PG_ENV = {**os.environ, "LC_ALL": "C"}  # sin esto Postgres no arranca en algunas Mac
 
 stop = threading.Event()
@@ -68,7 +69,7 @@ def lan_address() -> str:
 
 
 def cookie_secret() -> str:
-    """Se guarda, así no hay que volver a poner el código cada vez que se arranca."""
+    """Se guarda, así no hay que volver a poner la contraseña cada vez que se arranca."""
     path = FOLDER / "cookie-secret"
     if not path.exists():
         path.touch(mode=0o600)
@@ -175,10 +176,10 @@ def run(lan: bool) -> None:
         children: list[subprocess.Popen] = []
         try:
             database = start_postgres(data, sockets)
+            create_accounts(database, ACCOUNTS)
             env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL_UNPOOLED", "ANTHROPIC_API_KEY")}
             env.update(
                 DATABASE_URL=database,
-                APP_ACCESS_CODE=ACCESS_CODE,
                 COOKIE_SECRET=cookie_secret(),
                 COOKIE_SECURE="0",  # es http: con cookies Secure, Safari no la guardaría
             )
@@ -196,7 +197,7 @@ def run(lan: bool) -> None:
             print(f"\nApp en esta máquina:  http://localhost:{APP_PORT}")
             if address:
                 print(f"Desde el iPhone:      http://{address}:{APP_PORT}   (misma red Wi-Fi)")
-            print(f"Código de prueba:     {ACCESS_CODE}")
+            print(f"Para entrar:          duenia (dueña) o ana, contraseña {PASSWORD} (si no la cambiaste)")
             print(f"Datos en:             {FOLDER}   (borrá la carpeta para empezar de cero)")
             print("\nCtrl+C para apagar.", flush=True)
 

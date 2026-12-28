@@ -35,25 +35,45 @@ def migrate(url: str) -> list[str]:
     return applied
 
 
-def main(args: list[str]) -> None:
+def database_url() -> str:
+    """La base de los comandos: la dirección sin pool y, si falta, la común."""
     url = os.environ.get("DATABASE_URL_UNPOOLED") or os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("Falta DATABASE_URL_UNPOOLED o DATABASE_URL.")
+    return url
+
+
+def show_target(url: str) -> None:
+    """A dónde va el comando, sin la clave, para no tocar la base equivocada."""
     try:
         target = conninfo_to_dict(url)
     except psycopg.ProgrammingError:
         sys.exit("La dirección de la base está mal escrita.")
-
-    # Se muestra a dónde va, sin la clave, para no migrar la base equivocada.
     print(f"Servidor: {target.get('host', '(local)')}\nBase: {target.get('dbname', '(la del usuario)')}", flush=True)
-    if "--si" not in args:
-        try:
-            answer = input("¿Aplicar las migraciones acá? [s/N] ")
-        except EOFError:
-            answer = ""
-        if answer.strip().lower() not in ("s", "si", "sí"):
-            sys.exit("No se cambió nada.")
 
+
+def ask(prompt: str) -> str:
+    """Lo que se conteste; sin entrada, nada."""
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
+def confirm(question: str, yes: bool) -> None:
+    """Si no vino `--si`, pregunta. Sin un sí, corta acá."""
+    if not yes and ask(f"{question} [s/N] ").lower() not in ("s", "si", "sí"):
+        sys.exit("No se cambió nada.")
+
+
+def confirm_target(url: str, question: str, yes: bool) -> None:
+    show_target(url)
+    confirm(question, yes)
+
+
+def main(args: list[str]) -> None:
+    url = database_url()
+    confirm_target(url, "¿Aplicar las migraciones acá?", "--si" in args)
     applied = migrate(url)
     print(f"Aplicadas: {', '.join(applied)}" if applied else "No había nada para aplicar.")
 
