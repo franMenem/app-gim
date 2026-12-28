@@ -105,13 +105,13 @@ def test_invitar_da_un_link_que_crea_una_cuenta_comun(boss):
     assert [(p["username"], p["isOwner"]) for p in people] == [("duena", True), ("beto", False)]
 
 
-def test_las_invitaciones_pendientes_se_cuentan_y_se_anulan(boss, pg):
+def test_las_invitaciones_pendientes_se_cuentan_y_se_anulan(boss, make_account, pg):
     tokens = [boss.post("/api/people/invite").json()["token"] for _ in range(3)]
     with psycopg.connect(pg, autocommit=True) as conn:
         one = "(select min(token_hash) from account_links)"
         conn.execute(f"update account_links set expires_at = now() where token_hash = {one}")
     assert boss.get("/api/people").json()["pendingInvites"] == 2  # la vencida no cuenta
-    reset = boss.post(f"/api/people/{boss.account.id}/reset").json()["token"]
+    reset = boss.post(f"/api/people/{make_account('beto').id}/reset").json()["token"]
     assert boss.post("/api/people/cancel-invites").status_code == 204
     assert boss.get("/api/people").json()["pendingInvites"] == 0
     for token in tokens:
@@ -125,6 +125,15 @@ def test_el_link_de_contrasenia_es_de_esa_persona(boss, make_account):
     assert response.status_code == 200
     token = response.json()["token"]
     assert boss.post("/api/links/check", json={"token": token}).json() == {"kind": "reset", "username": "beto"}
+
+
+def test_la_duenia_no_se_pide_un_link_de_contrasenia(boss, pg):
+    """Con su sesión abierta, alguien cambiaría la contraseña sin saber la actual."""
+    before = snapshot(pg)
+    response = boss.post(f"/api/people/{boss.account.id}/reset")
+    assert (response.status_code, response.json()["code"]) == (422, "is_owner")
+    assert "recuperar" in response.json()["message"]
+    assert snapshot(pg) == before
 
 
 @pytest.mark.parametrize("path", ["/api/people/no-existe/reset", "/api/people/no-existe/access"])

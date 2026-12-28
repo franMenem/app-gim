@@ -11,6 +11,7 @@ import pytest
 from fastapi import Depends
 from itsdangerous import TimestampSigner
 
+from server import passwords
 from .conftest import COOKIE_SECRET, ENV, PASSWORD, forbid_database, while_queued
 from .rows import put, routine
 
@@ -116,7 +117,7 @@ def test_usuario_inexistente_y_clave_mala_responden_igual(client, ana, monkeypat
     assert checked == [ana.password_hash, None]
 
 
-@pytest.mark.parametrize("username", ["", "x" * 5000, "ana\x00", "señora"])
+@pytest.mark.parametrize("username", ["", "x" * 200, "ana\x00", "señora"])
 def test_un_usuario_imposible_da_401_y_cuenta_para_la_direccion(client, ana, pg, username):
     response = login(client, username)
     assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
@@ -362,3 +363,25 @@ def test_current_account_dice_si_la_sesion_sigue_vigente(ana, pg, change, versio
             with pytest.raises(ApiError) as failure:
                 current_account(conn, ana.id, version)
             assert failure.value.code == "no_access"
+
+
+@pytest.mark.parametrize(
+    "path, body",
+    [
+        ("/api/login", {"username": "a" * 201, "password": PASSWORD}),
+        ("/api/login", {"username": "ana", "password": "x" * 1025}),
+        ("/api/links/check", {"token": "t" * 201}),
+        ("/api/links/use", {"token": "t" * 201, "password": PASSWORD}),
+        ("/api/links/use", {"token": "t", "username": "a" * 201, "password": PASSWORD}),
+        ("/api/links/use", {"token": "t", "password": "x" * 1025}),
+        ("/api/password", {"current": "x" * 1025, "next": PASSWORD}),
+        ("/api/password", {"current": PASSWORD, "next": "x" * 1025}),
+    ],
+)
+def test_un_texto_enorme_se_rechaza_sin_mirarlo_ni_repetirlo(client, ana, monkeypatch, path, body):
+    """Normalizar un millón de caracteres tarda más de un segundo: el largo se mira antes."""
+    assert login(client).status_code == 200
+    monkeypatch.setattr(passwords, "_normalize", lambda _: pytest.fail("se normalizó"))
+    response = client.post(path, json=body, headers={"X-Account": ana.id})
+    assert response.status_code == 422
+    assert response.json() == {"code": "invalid_request", "message": "Ese texto es demasiado largo."}

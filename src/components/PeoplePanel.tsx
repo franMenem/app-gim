@@ -32,7 +32,7 @@ export function PeoplePanel() {
 
 function PeopleList() {
   const accounts = useAccountsApi()
-  const { syncNow } = useAccount()
+  const { noticeNoAccess } = useAccount()
   const [listing, setListing] = useState<People>()
   const [loadError, setLoadError] = useState<string>()
   const [actionError, setActionError] = useState<string>()
@@ -40,17 +40,12 @@ function PeopleList() {
   const [busy, setBusy] = useState(false)
   const working = useRef(false) // dos toques seguidos, y la segunda pasada de StrictMode
 
-  /** Sin sesión, sincronizar lo anota y Cuenta pide la contraseña. */
-  function checkAccess(error: unknown) {
-    if (error instanceof AccountError && error.code === 'no_access') void syncNow().catch(() => undefined)
-  }
-
   async function load() {
     try {
       setListing(await accounts.people())
       setLoadError(undefined)
     } catch (error) {
-      checkAccess(error)
+      noticeNoAccess(error)
       const offline = error instanceof AccountError && error.code === 'offline'
       setLoadError(offline ? 'Hace falta señal para ver las personas.' : problemText(error))
     }
@@ -65,7 +60,7 @@ function PeopleList() {
     try {
       await action?.()
     } catch (error) {
-      checkAccess(error)
+      noticeNoAccess(error)
       setActionError(problemText(error))
     }
     await load()

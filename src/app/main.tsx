@@ -9,7 +9,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
-import { cleanGuest, finishPending, keepRetryingLogout, watchAccount } from '../data/accounts/boot'
+import { cleanGuest, connectIfNeeded, finishPending, keepRetryingLogout, watchAccount } from '../data/accounts/boot'
 import { appCloud } from '../data/cloudContext'
 import { createRepos } from '../data/createRepos'
 import { ReposProvider } from '../data/ReposProvider'
@@ -30,8 +30,8 @@ if (account) {
   void finishPending(db, account).catch(() => undefined)
   // Lo que el servidor había rechazado se vuelve a intentar con cada versión nueva.
   void retryAfterUpdate(db, __APP_VERSION__).catch(() => undefined)
-  // La sincronización corre por detrás; sin conectar no hace ningún pedido.
-  startScheduler(() => syncNow(db, api), db)
+  // La sincronización corre por detrás. Antes, la base tiene que estar conectada: puede haberse borrado.
+  void connectIfNeeded(db).catch(() => undefined).then(() => startScheduler(() => syncNow(db, api), db))
 } else {
   // Sin cuenta nunca se sincroniza.
   void cleanGuest(db).catch(() => undefined)

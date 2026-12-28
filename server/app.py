@@ -58,8 +58,10 @@ def api_error(_: Request, exc: ApiError):
 
 
 @app.exception_handler(RequestValidationError)
-def invalid_request(_: Request, __: RequestValidationError):
+def invalid_request(_: Request, exc: RequestValidationError):
     # sin el detalle: repetiría lo recibido
+    if any(detail["type"] == "string_too_long" for detail in exc.errors()):
+        return error(422, "invalid_request", "Ese texto es demasiado largo.")
     return error(422, "invalid_request", INVALID_REQUEST)
 
 

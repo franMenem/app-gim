@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { answer, cancelQuestion, changePassword, enter, leave, reenter, type Context } from './accounts/session'
+import { answer, cancelQuestion, changePassword, enter, leave, noticeNoAccess, reenter, type Context } from './accounts/session'
 import type { Account } from './accounts/device'
 import { appCloud, CloudContext, useCloudContext, type Cloud } from './cloudContext'
 import { retrySync } from './sync/cloud'
@@ -28,6 +28,7 @@ export function useAccount() {
       reenter: (password: string) => reenter(context, password),
       leave: () => leave(context),
       changePassword: (current: string, next: string) => changePassword(context, current, next),
+      noticeNoAccess: (error: unknown) => noticeNoAccess(context, error),
       syncNow: () => retrySync(db, api),
     }
   }, [db, api, accounts, account, reload])

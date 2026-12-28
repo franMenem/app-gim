@@ -1,5 +1,6 @@
 /** Lo que se hace al arrancar la app, y mientras está abierta, por las cuentas. */
 import { GymDb } from '../db'
+import { markConnected } from '../sync/cloud'
 import { inLine, syncTurn } from '../sync/lock'
 import { CLOUD_META_KEYS } from '../sync/track'
 import type { AccountsApi } from './client'
@@ -66,6 +67,14 @@ export async function retryLogout(accounts: AccountsApi, storage?: Storage): Pro
   await inTurn(async () => {
     if (!(await questionOpen())) await sendPendingLogout(accounts, storage)
   }, () => undefined)
+}
+
+/**
+ * El navegador puede borrar IndexedDB y conservar `localStorage`: queda una cuenta activa con una base sin conectar,
+ * que no sincronizaría nunca ni avisaría. Va al arrancar con cuenta, antes de empezar a sincronizar.
+ */
+export async function connectIfNeeded(db: GymDb): Promise<void> {
+  if (!(await db.meta.get('cloudConnectedAt'))) await markConnected(db)
 }
 
 /** Si la app se cerró entre activar la cuenta y vaciar el origen del traspaso, se termina ahora. */

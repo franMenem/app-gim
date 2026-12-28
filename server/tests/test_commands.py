@@ -79,6 +79,14 @@ def test_recuperar_imprime_un_link_para_elegir_otra_clave(client, pg, make_accou
     assert login(client, "ana", "otra clave bien larga").status_code == 200
 
 
+def test_recuperar_anda_tambien_para_la_cuenta_duenia(client, pg, make_account):
+    """Desde la app no se puede pedir: es la única forma."""
+    make_account("duena", owner=True)
+    result = run(pg, "recuperar", "duena", "--app", APP, "--si")
+    assert use(client, token_of(result), password="otra clave bien larga").status_code == 204
+    assert login(client, "duena", "otra clave bien larga").status_code == 200
+
+
 @pytest.mark.parametrize("args", [["recuperar", "nadie", "--app", APP], ["borrar", "nadie"]])
 def test_recuperar_un_usuario_que_no_existe_falla_con_mensaje(pg, args):
     result = run(pg, *args, "--si")

@@ -1,10 +1,12 @@
 """Entrar y salir, los links, la contraseña y lo que hace la cuenta dueña."""
 
 from datetime import datetime
+from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, StrictBool
+from pydantic import AfterValidator, BaseModel, StrictBool
+from pydantic_core import PydanticCustomError
 
 from server import auth, passwords
 from server.accounts import limits, links, store
@@ -17,10 +19,24 @@ router = APIRouter()
 # En el decorador se resuelve antes que todo: quien no es la dueña no llega a la ruta.
 OWNER_ONLY = [Depends(auth.require_owner)]
 
+# Topes muy por encima de lo válido: un texto enorme se rechaza antes de normalizarlo o guardar nada.
+def _up_to(limit: int) -> AfterValidator:
+    # a mano y no con `Field(max_length=...)`, que además rechaza un sustituto suelto y ese tiene que dar 401
+    def check(text: str) -> str:
+        if len(text) > limit:
+            raise PydanticCustomError("string_too_long", "texto demasiado largo")
+        return text
+
+    return AfterValidator(check)
+
+
+ShortText = Annotated[str, _up_to(200)]  # usuario (30) y token de un link (43)
+PasswordText = Annotated[str, _up_to(1024)]  # la contraseña admite 128 ya normalizada
+
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: ShortText
+    password: PasswordText
 
 
 @router.post("/api/login")
@@ -45,18 +61,18 @@ def logout():
 
 
 class LinkRequest(BaseModel):
-    token: str
+    token: ShortText
 
 
 class UseLinkRequest(BaseModel):
-    token: str
-    username: str | None = None
-    password: str
+    token: ShortText
+    username: ShortText | None = None
+    password: PasswordText
 
 
 class PasswordRequest(BaseModel):
-    current: str
-    next: str
+    current: PasswordText
+    next: PasswordText
 
 
 class AccessRequest(BaseModel):
@@ -132,7 +148,10 @@ def cancel_invites(conn: psycopg.Connection = Depends(request_db)):
 
 @router.post("/api/people/{account_id}/reset", dependencies=OWNER_ONLY)
 def reset(account_id: str, conn: psycopg.Connection = Depends(request_db)):
-    return _new_link(links.create_link(conn, "reset", store.existing(conn, account_id).id))
+    account = store.existing(conn, account_id)
+    if account.is_owner:  # con su sesión abierta, cualquiera le cambiaría la contraseña sin saber la actual
+        raise ApiError(422, "is_owner", "La contraseña de la cuenta dueña se recupera con el comando `recuperar`.")
+    return _new_link(links.create_link(conn, "reset", account.id))
 
 
 @router.post("/api/people/{account_id}/access", status_code=204, dependencies=OWNER_ONLY)

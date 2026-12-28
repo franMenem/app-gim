@@ -237,6 +237,11 @@ export function cancelQuestion(c: Context): Promise<void> {
   }, () => closeQuestion(c))
 }
 
+/** Un pedido que dio `no_access`: sincronizar lo anota y Cuenta pide la contraseña sin esperar a la próxima. */
+export function noticeNoAccess({ db, api }: Pick<Context, 'db' | 'api'>, error: unknown): void {
+  if (error instanceof AccountError && error.code === 'no_access') void syncNow(db, api).catch(() => undefined)
+}
+
 /** Espera a la sincronización en curso: su respuesta, demorada, repondría la cookie vieja. */
 export async function changePassword(c: Context, current: string, next: string): Promise<{ kind: 'changed' } | Failed> {
   try {
@@ -244,6 +249,7 @@ export async function changePassword(c: Context, current: string, next: string):
     return { kind: 'changed' }
   } catch (error) {
     if (!(error instanceof AccountError)) return failed(BUSY)
+    noticeNoAccess(c, error)
     // sin respuesta, el servidor pudo haberlo hecho igual
     return failed(error.code === 'offline' || error.code === 'server_error' ? UNCONFIRMED : error.text)
   }

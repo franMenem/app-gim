@@ -102,7 +102,10 @@ export function createFakeCloud() {
     const [, id, action] = /^\/api\/people\/([^/]+)\/(reset|access)$/.exec(path) ?? []
     const other = id === undefined ? undefined : byId.get(decodeURIComponent(id))
     if (!other) return fail(404, 'not_found', 'Esa cuenta no existe.')
-    if (action === 'reset') return { status: 200, body: { token: link('reset', other.account.id), expiresAt: EXPIRES_AT } }
+    if (action === 'reset') {
+      if (other.account.isOwner) return fail(422, 'is_owner', 'La contraseña de la cuenta dueña se recupera con el comando `recuperar`.')
+      return { status: 200, body: { token: link('reset', other.account.id), expiresAt: EXPIRES_AT } }
+    }
     if (other.account.isOwner) return fail(422, 'is_owner', 'La cuenta dueña no se puede suspender.')
     other.disabled = !(body as { enabled: boolean }).enabled
     return { status: 204 }

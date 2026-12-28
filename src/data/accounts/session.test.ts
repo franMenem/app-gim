@@ -6,7 +6,7 @@ import { createSessionRepo } from '../dexie/sessions'
 import { syncNow } from '../sync/engine'
 import { SYNCED_TABLES } from '../sync/track'
 import { sampleDraft } from '../testFixtures'
-import { finishPending, keepRetryingLogout, retryLogout } from './boot'
+import { connectIfNeeded, finishPending, keepRetryingLogout, retryLogout } from './boot'
 import { activeAccount, dbNameFor, GUEST_DB, pendingLogout, setActiveAccount, setPendingLogout, type Account } from './device'
 import { createFakeCloud, type FakeCloud, type FakeDevice } from './fakeCloud'
 import { answer, cancelQuestion, changePassword, enter, leave, reenter, type Context, type Entered } from './session'
@@ -645,4 +645,37 @@ test('salir con la respuesta de otra pestaña en camino: la salida la espera y l
 
   expect(device.cookie).toBeUndefined()
   expect(pendingLogout()).toBeUndefined()
+})
+
+test('cambiar la contraseña sin acceso sincroniza, así Cuenta pide la contraseña enseguida', async () => {
+  const c = await enteredAs('ana')
+  device.cookie = undefined
+  expect(await changePassword(c, PASSWORD, 'otra clave larga')).toEqual({
+    kind: 'failed', text: 'Poné tu contraseña para seguir sincronizando.',
+  })
+  await vi.waitFor(async () => expect((await c.db.meta.get('syncProblem'))?.value).toBe('no_access'))
+})
+
+test('el navegador borró la base y dejó la cuenta activa: al arrancar se conecta, baja lo del servidor y sube lo local', async () => {
+  let c = await enteredAs('ana')
+  await workout(c.db, 'Del servidor')
+  expect(await syncNow(c.db, c.api)).toBe('ok')
+  c.db.close()
+  await c.db.delete()
+  c = page()
+  await workout(c.db, 'Local')
+
+  await connectIfNeeded(c.db)
+  expect(await syncNow(c.db, c.api)).toBe('ok')
+
+  expect(await names(dbNameFor(ana))).toEqual(['Del servidor', 'Local'])
+  expect(onServer(ana)).toEqual(['Del servidor', 'Local'])
+})
+
+test('conectar al arrancar no toca una base que ya lo estaba', async () => {
+  const c = await enteredAs('ana')
+  await c.db.meta.put({ key: 'syncProblem', value: 'no_access' })
+  const before = await c.db.meta.toArray()
+  await connectIfNeeded(c.db)
+  expect(await c.db.meta.toArray()).toEqual(before)
 })
