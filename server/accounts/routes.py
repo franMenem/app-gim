@@ -95,9 +95,8 @@ def change_password(
     with conn.transaction():
         store.lock(conn, account.id)
         # mientras se esperaba el candado otro pedido pudo cerrar esta sesión
-        current = store.by_id(conn, account.id)
-        if current is None or current.disabled or current.session_version != account.session_version:
-            raise auth.no_access()
+        auth.current_account(conn, account.id, account.session_version)
+        links.cancel_resets(conn, account.id)  # quien tenga uno ya no puede pisar la contraseña nueva
         changed = store.set_password_hash(conn, account.id, hashed)
     response = Response(status_code=204)
     auth.set_session_cookie(response, changed)
@@ -107,13 +106,6 @@ def change_password(
 def _new_link(link: tuple[str, datetime]) -> dict:
     token, expires_at = link
     return {"token": token, "expiresAt": format_stamp(expires_at)}
-
-
-def _existing(conn: psycopg.Connection, account_id: str) -> Account:
-    account = store.by_id(conn, account_id)
-    if account is None:
-        raise ApiError(404, "not_found", "Esa cuenta no existe.")
-    return account
 
 
 @router.get("/api/people", dependencies=OWNER_ONLY)
@@ -140,12 +132,12 @@ def cancel_invites(conn: psycopg.Connection = Depends(request_db)):
 
 @router.post("/api/people/{account_id}/reset", dependencies=OWNER_ONLY)
 def reset(account_id: str, conn: psycopg.Connection = Depends(request_db)):
-    return _new_link(links.create_link(conn, "reset", _existing(conn, account_id).id))
+    return _new_link(links.create_link(conn, "reset", store.existing(conn, account_id).id))
 
 
 @router.post("/api/people/{account_id}/access", status_code=204, dependencies=OWNER_ONLY)
 def access(account_id: str, body: AccessRequest, conn: psycopg.Connection = Depends(request_db)):
-    if _existing(conn, account_id).is_owner:
+    if store.existing(conn, account_id).is_owner:
         raise ApiError(422, "is_owner", "La cuenta dueña no se puede suspender.")
     store.set_access(conn, account_id, body.enabled)
     return Response(status_code=204)

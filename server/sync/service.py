@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from server.accounts import store
-from server.auth import no_access
+from server.auth import current_account
 from server.sync import models
 from server.sync.tables import TABLES, Table
 
@@ -213,9 +213,7 @@ def sync(
         # Un pedido por dueño a la vez: así el orden de `rev` es el de confirmación y nadie saltea un cambio.
         store.lock(conn, owner_id)
         # mientras se esperaba el candado la cuenta pudo borrarse, suspenderse o cambiar de contraseña
-        account = store.by_id(conn, owner_id)
-        if account is None or account.disabled or session_version not in (None, account.session_version):
-            raise no_access()
+        current_account(conn, owner_id, session_version)
         own, reset = _identity(conn, cursor, server_id)
         if reset:  # sin aplicar nada: el dispositivo vuelve a mandar todo
             return {"serverId": own, "reset": True, "cursor": 0, "changes": [], "hasMore": False, "rejected": []}

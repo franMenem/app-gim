@@ -41,6 +41,10 @@ def create_link(conn: psycopg.Connection, kind: str, account_id: str | None = No
     """Devuelve el token y su vencimiento. Un `owner` o un `reset` nuevo anula el anterior."""
     token = secrets.token_urlsafe(32)
     with conn.transaction():
+        if kind == "reset":
+            # el candado primero: de dos pedidos a la vez queda un solo link, y no se cruza con el borrado
+            store.lock(conn, account_id)
+            store.existing(conn, account_id)  # pudo borrarse mientras se esperaba
         if kind != "invite":
             conn.execute(
                 "delete from account_links where kind = %s and account_id is not distinct from %s", [kind, account_id]
@@ -99,6 +103,11 @@ def use_link(conn: psycopg.Connection, token: str, username: str | None, passwor
         if error.diag.constraint_name != "accounts_one_owner":
             raise
         raise gone() from None  # otro link de dueña ganó mientras tanto
+
+
+def cancel_resets(conn: psycopg.Connection, account_id: str) -> None:
+    """Los links de contraseña sin usar de una cuenta."""
+    conn.execute("delete from account_links where kind = 'reset' and account_id = %s and used_at is null", [account_id])
 
 
 def cancel_invites(conn: psycopg.Connection) -> None:

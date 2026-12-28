@@ -334,3 +334,31 @@ def test_con_el_largo_justo_arranca():
 def test_en_local_con_COOKIE_SECURE_0_se_acepta_corta():
     result = run_server_import({**ENV, "COOKIE_SECRET": "corto"})
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "change, version, current",
+    [
+        (None, 1, True),
+        (None, "1", True),  # como viene en la cookie
+        (None, None, True),  # sin sesión no hay versión que comparar
+        (None, 2, False),
+        (None, "", False),
+        ("update accounts set disabled_at = now()", None, False),
+        ("delete from accounts", None, False),
+    ],
+)
+def test_current_account_dice_si_la_sesion_sigue_vigente(ana, pg, change, version, current):
+    from server.auth import current_account
+    from server.db import connect
+    from server.errors import ApiError
+
+    if change:
+        run_sql(pg, change)
+    with connect(pg) as conn:
+        if current:
+            assert current_account(conn, ana.id, version).id == ana.id
+        else:
+            with pytest.raises(ApiError) as failure:
+                current_account(conn, ana.id, version)
+            assert failure.value.code == "no_access"

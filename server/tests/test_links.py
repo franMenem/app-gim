@@ -282,3 +282,48 @@ def test_un_cambio_de_clave_que_esperaba_con_la_sesion_ya_cerrada_no_cambia_nada
     assert (response.status_code, response.json()["code"]) == (401, "no_access")
     assert "set-cookie" not in response.headers
     assert db.execute("select password_hash from accounts").fetchone() == before
+
+
+def test_un_reset_espera_el_candado_y_anula_el_que_aparecio_mientras(db, make_account, pg):
+    """Dos pedidos a la vez no dejan dos links vivos."""
+    from server.accounts import links
+
+    ana = make_account()
+
+    def other_request(conn):
+        conn.execute(
+            "insert into account_links (token_hash, kind, account_id, expires_at) "
+            "values ('del-otro-pedido', 'reset', %s, now() + interval '1 hour')",
+            [ana.id],
+        )
+
+    token, _ = while_queued(pg, ana.id, lambda: links.create_link(db, "reset", ana.id), other_request)
+    assert db.execute("select token_hash from account_links").fetchall() == [(hashlib.sha256(token.encode()).hexdigest(),)]
+
+
+def test_un_reset_de_una_cuenta_que_se_borro_mientras_esperaba_404(api, db, pg, make_account):
+    from server.accounts import links
+    from server.errors import ApiError
+
+    beto = make_account("beto")
+    with pytest.raises(ApiError) as failure:
+        while_queued(
+            pg,
+            beto.id,
+            lambda: links.create_link(db, "reset", beto.id),
+            lambda conn: conn.execute("delete from accounts where id = %s", [beto.id]),
+        )
+    assert (failure.value.status, failure.value.code, failure.value.message) == (404, "not_found", "Esa cuenta no existe.")
+    assert db.execute("select count(*) from account_links").fetchone() == (0,)
+
+
+def test_cambiar_clave_desde_la_app_anula_los_links_de_clave_sin_usar(api, link, db, make_account):
+    beto = make_account("beto")
+    mine, of_beto = link("reset", api.account.id), link("reset", beto.id)
+    invite = link("invite")
+    assert change(api).status_code == 204
+    assert_gone(check(api, mine))
+    assert_gone(use(api, mine, None, "una tercera clave larga"))
+    assert check(api, of_beto).status_code == 200
+    assert check(api, invite).status_code == 200
+    assert login(api, password=NEW).status_code == 200

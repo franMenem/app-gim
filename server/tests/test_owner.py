@@ -195,3 +195,10 @@ def test_borrar_espera_a_la_sincronizacion_en_curso(api, pg):
     while_queued(pg, api.account.id, delete, still_there)
     with connect(pg) as conn:
         assert store.all_accounts(conn) == []
+
+
+@pytest.mark.parametrize("path", ["/api/people/{id}/reset", "/api/people/{id}/access"])
+@pytest.mark.parametrize("account_id", ["%00", "abc%00def"])
+def test_un_id_con_un_caracter_nulo_404(boss, path, account_id):
+    response = send(boss, "POST", path, account_id)
+    assert (response.status_code, response.json()) == (404, {"code": "not_found", "message": "Esa cuenta no existe."})

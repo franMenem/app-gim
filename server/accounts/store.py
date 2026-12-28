@@ -52,8 +52,17 @@ def by_username(conn: psycopg.Connection, username: str) -> Account | None:
 
 
 def by_id(conn: psycopg.Connection, account_id: str) -> Account | None:
+    if "\x00" in account_id:  # ni se consulta: Postgres no lo acepta y el pedido daría 500
+        return None
     row = conn.execute(f"select {COLUMNS} from accounts where id = %s", [account_id]).fetchone()
     return Account(*row) if row else None
+
+
+def existing(conn: psycopg.Connection, account_id: str) -> Account:
+    account = by_id(conn, account_id)
+    if account is None:
+        raise ApiError(404, "not_found", "Esa cuenta no existe.")
+    return account
 
 
 def all_accounts(conn: psycopg.Connection) -> list[Account]:
