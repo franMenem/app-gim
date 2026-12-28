@@ -31,11 +31,11 @@ React, TypeScript, Vite, Tailwind, Dexie (IndexedDB), Papa Parse y vite-plugin-p
 
 Los datos viven primero en el teléfono, en IndexedDB: en un gimnasio la señal suele ser mala y registrar una serie no puede depender de un servidor. El código está separado en tres capas: reglas (`src/domain`), acceso a datos (`src/data`) y pantallas (`src/app`, `src/components`).
 
-Las cuentas y la sincronización con una base Postgres en Neon, con un servidor en Python y FastAPI, están en la rama `neon-ia` y todavía no están publicadas.
+Las cuentas y la sincronización usan un servidor en Python con FastAPI y una base Postgres en Neon. La app y el servidor se publican juntos en Vercel.
 
 ## Cuentas
 
-En la rama `neon-ia`, Mis rutinas suma la sección **Cuenta**. Con una cuenta, tu historial se guarda en el servidor y lo ves igual en todos tus dispositivos. Sin cuenta, la app funciona igual que siempre y no manda tus datos a ningún lado.
+La sección **Cuenta** está en Mis rutinas. Con una cuenta, tu historial se guarda en el servidor y lo ves igual en todos tus dispositivos. Sin cuenta, la app funciona igual que siempre y no manda tus datos a ningún lado.
 
 - Se entra con usuario y contraseña. No se pide mail.
 - No hay registro abierto: cada persona crea la suya desde un link de invitación, que sirve una sola vez. La cuenta dueña invita, da links para cambiar la contraseña y puede suspender a alguien.
@@ -79,7 +79,7 @@ npx playwright install webkit     # una sola vez
 npm run build && npm run e2e      # recorrido completo en un navegador sin interfaz
 ```
 
-En la rama `neon-ia` hacen falta además [uv](https://docs.astral.sh/uv/), Python 3.14 y PostgreSQL 15:
+Para el servidor hacen falta además [uv](https://docs.astral.sh/uv/), Python 3.14 y PostgreSQL 15:
 
 ```bash
 uv sync
