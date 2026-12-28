@@ -621,3 +621,28 @@ test('cambiar la contraseña: el error del servidor se muestra, y sin respuesta 
     kind: 'failed', text: 'No se pudo confirmar el cambio. Si te pide la contraseña, probá primero con la nueva.',
   })
 })
+
+test('salir con la respuesta de otra pestaña en camino: la salida la espera y la cookie no vuelve', async () => {
+  await enteredAs('ana')
+  const other = page()
+  let deliver!: () => void
+  const onTheWay = new Promise<void>(resolve => { deliver = resolve })
+  let served = false
+  device.afterServer = path => {
+    if (path !== '/api/sync') return
+    served = true
+    return onTheWay // el servidor ya la atendió; la respuesta, con su cookie, todavía no llegó
+  }
+  const syncing = syncNow(other.db, other.api)
+  await vi.waitFor(() => expect(served).toBe(true))
+
+  expect(await leave(page())).toEqual({ kind: 'left' })
+  const reloaded = page()
+  const retrying = retryLogout(reloaded.accounts)
+  await settle()
+  deliver()
+  await Promise.all([syncing, retrying])
+
+  expect(device.cookie).toBeUndefined()
+  expect(pendingLogout()).toBeUndefined()
+})

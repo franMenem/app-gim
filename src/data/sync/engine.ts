@@ -2,7 +2,7 @@
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
-import { inLine } from './lock'
+import { inLine, syncTurn } from './lock'
 import type { Change, Row, SyncOutcome } from './protocol'
 import { SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
 
@@ -119,7 +119,7 @@ async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<Syn
 }
 
 /** Entre pestañas, una por vez (donde el navegador lo permite; si no, dentro de esta página). */
-const locked = <T>(db: GymDb, run: () => Promise<T>, gaveUp: () => T): Promise<T> => inLine(`sync:${db.name}`, run, gaveUp)
+const locked = <T>(db: GymDb, run: () => Promise<T>, gaveUp: () => T): Promise<T> => inLine(syncTurn(db.name), run, gaveUp)
 
 /** Espera la corrida en curso y toma su turno: mientras corre `run` no empieza otra. */
 export function whileIdle<T>(db: GymDb, run: () => Promise<T>): Promise<T> {

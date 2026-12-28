@@ -1,8 +1,9 @@
 /** Lo que se hace al arrancar la app, y mientras está abierta, por las cuentas. */
 import { GymDb } from '../db'
+import { inLine, syncTurn } from '../sync/lock'
 import { CLOUD_META_KEYS } from '../sync/track'
 import type { AccountsApi } from './client'
-import { activeAccount, pendingLogout, setPendingLogout, type Account } from './device'
+import { activeAccount, dbNameFor, pendingLogout, setPendingLogout, type Account } from './device'
 import { finishTransfer } from './transfer'
 import { inTurn, questionOpen } from './turn'
 
@@ -31,15 +32,27 @@ export function watchAccount(current: Account | undefined, reload: () => void): 
 }
 
 /**
- * Manda la salida anotada, si hay, y la borra cuando el servidor la recibe. No pide el turno ni mira las preguntas:
- * quien llama ya está en el turno.
+ * La salida espera el turno de sincronización de esa cuenta: una respuesta en camino en otra pestaña, que todavía no
+ * se recargó, repondría la cookie recién borrada. Devuelve `false` si el turno no llegó.
+ */
+function logoutInTurn(accounts: AccountsApi, accountId: string): Promise<boolean> {
+  const run = async () => {
+    await accounts.logout(accountId)
+    return true
+  }
+  return inLine(syncTurn(dbNameFor({ id: accountId })), run, () => false)
+}
+
+/**
+ * Manda la salida anotada, si hay, y la borra cuando el servidor la recibe. No pide el turno `cuentas` ni mira las
+ * preguntas: quien llama ya está en ese turno. El de sincronización va siempre adentro de ese, nunca al revés.
  */
 export async function sendPendingLogout(accounts: AccountsApi, storage?: Storage): Promise<void> {
   const accountId = pendingLogout(storage)
   if (accountId === undefined) return
   try {
     // la de la cuenta activa solo queda si la app se cerró justo al activarla: mandarla cerraría la sesión nueva
-    if (accountId !== activeAccount(storage)?.id) await accounts.logout(accountId)
+    if (accountId !== activeAccount(storage)?.id && !(await logoutInTurn(accounts, accountId))) return
     // mientras se mandaba se pudo anotar otra: esa todavía falta
     if (pendingLogout(storage) === accountId) setPendingLogout(undefined, storage)
   } catch {

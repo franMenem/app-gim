@@ -6,6 +6,9 @@ const WAIT_MS = 45_000
 
 const queues = new Map<string, Promise<unknown>>()
 
+/** El turno de sincronización de una base: lo toman la corrida, lo que la espera y la salida de su cuenta. */
+export const syncTurn = (dbName: string) => `sync:${dbName}`
+
 export const locksOf = (): LockManager | undefined => (globalThis.navigator as Navigator | undefined)?.locks
 
 /** El turno `name`: corre `run` cuando le toca, de a uno. */

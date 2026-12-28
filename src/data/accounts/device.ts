@@ -6,7 +6,7 @@ export const GUEST_DB = 'app-gimnasio'
 export const ACTIVE_ACCOUNT_KEY = 'cuentaActiva'
 const PENDING_LOGOUT_KEY = 'salidaPendiente'
 
-export const dbNameFor = (account: Account | undefined): string => (account ? `${GUEST_DB}:${account.id}` : GUEST_DB)
+export const dbNameFor = (account: Pick<Account, 'id'> | undefined): string => (account ? `${GUEST_DB}:${account.id}` : GUEST_DB)
 
 /** Safari puede tirar con solo nombrar `localStorage`: por eso se toma adentro de cada función. */
 const storageOr = (storage: Storage | undefined): Storage => storage ?? localStorage

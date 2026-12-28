@@ -97,6 +97,28 @@ describe('la salida pendiente', () => {
     expect(spy).toHaveBeenCalledTimes(2)
   })
 
+  test('si el turno de sincronización de esa cuenta no llega, la salida sigue anotada', async () => {
+    uninstall = installFakeLocks()
+    // otra pestaña congelada se quedó con el turno: la espera se corta sola (el `navigator.locks` de prueba no lo hace)
+    const request = navigator.locks.request.bind(navigator.locks) as (...args: unknown[]) => Promise<unknown>
+    const stuck = vi.fn((...args: unknown[]) => args[0] !== 'sync:app-gimnasio:a1'
+      ? request(...args)
+      : new Promise((_, reject) => (args[1] as LockOptions).signal!.addEventListener('abort', () => reject(new Error('abort')))))
+    Object.assign(navigator.locks, { request: stuck })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      setPendingLogout('a1')
+      const { spy, accounts } = accountsWith(async () => undefined)
+      const retrying = retryLogout(accounts)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await retrying
+      expect(spy).not.toHaveBeenCalled()
+      expect(pendingLogout()).toBe('a1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('si mientras se mandaba se anotó otra, esa queda', async () => {
     setPendingLogout('a1')
     const { accounts } = accountsWith(async () => setPendingLogout('b2'))
