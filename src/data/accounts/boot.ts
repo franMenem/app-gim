@@ -39,7 +39,8 @@ export async function retryLogout(accounts: AccountsApi): Promise<void> {
     try {
       // la de la cuenta activa solo queda si la app se cerró justo al activarla: mandarla cerraría la sesión nueva
       if (accountId !== activeAccount()?.id) await accounts.logout(accountId)
-      setPendingLogout(undefined)
+      // mientras se mandaba se pudo anotar otra: esa todavía falta
+      if (pendingLogout() === accountId) setPendingLogout(undefined)
     } catch {
       // sin señal o con el servidor caído: queda para la próxima
     }

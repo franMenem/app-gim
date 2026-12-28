@@ -23,10 +23,13 @@ const visibility = (state: DocumentVisibilityState) => {
 const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 
 let stop: (() => void) | undefined
+let uninstall: (() => void) | undefined
 beforeEach(() => localStorage.clear())
 afterEach(() => {
   stop?.()
   stop = undefined
+  uninstall?.()
+  uninstall = undefined
   Reflect.deleteProperty(document, 'visibilityState')
 })
 
@@ -94,6 +97,13 @@ describe('la salida pendiente', () => {
     expect(spy).toHaveBeenCalledTimes(2)
   })
 
+  test('si mientras se mandaba se anotó otra, esa queda', async () => {
+    setPendingLogout('a1')
+    const { accounts } = accountsWith(async () => setPendingLogout('b2'))
+    await retryLogout(accounts)
+    expect(pendingLogout()).toBe('b2')
+  })
+
   test('en la página de una cuenta activa, la de otra cuenta se manda igual', async () => {
     setActiveAccount(beto)
     setPendingLogout('a1')
@@ -113,7 +123,7 @@ describe('la salida pendiente', () => {
   })
 
   test('con una pregunta abierta en otra pestaña, ni `online` ni volver a verse mandan la salida; al cerrarse, sí', async () => {
-    const uninstall = installFakeLocks()
+    uninstall = installFakeLocks()
     let close!: () => void
     const other = navigator.locks.request('cuentas:pregunta', { mode: 'shared' }, () => new Promise<void>(resolve => { close = resolve }))
     await settle()
@@ -131,7 +141,6 @@ describe('la salida pendiente', () => {
     await settle()
     expect(spy.mock.calls).toEqual([['a1']])
     expect(pendingLogout()).toBeUndefined()
-    uninstall()
   })
 
   test('se manda al arrancar, con `online` y al volver a verse; no escondida ni después de soltarlo', async () => {

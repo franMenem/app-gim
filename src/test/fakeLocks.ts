@@ -1,6 +1,7 @@
 /**
  * Un `navigator.locks` de prueba (jsdom no trae): los turnos exclusivos van de a uno y los compartidos se dan
- * enseguida. Lo que se pida desde la prueba hace de otra pestaña.
+ * enseguida. Lo que se pida desde la prueba hace de otra pestaña. En qué difiere de los Web Locks reales: ignora
+ * `signal` (la espera no se corta) y un pedido compartido no espera a un exclusivo anterior del mismo nombre.
  */
 export function installFakeLocks(): () => void {
   const held: Array<{ name: string }> = []
