@@ -107,6 +107,7 @@ Para usar una base de verdad hacen falta `DATABASE_URL`, `DATABASE_URL_UNPOOLED`
 Lo que no se puede hacer desde la app se hace con un comando, que muestra a qué base va y pide confirmación:
 
 ```bash
+uv run --env-file .env.local python -m server.migrate                                               # crea las tablas: va primero
 uv run --env-file .env.local python -m server.accounts primera-cuenta --app <dirección de la app>   # link para crear la cuenta dueña
 uv run --env-file .env.local python -m server.accounts recuperar <usuario> --app <dirección>        # link de contraseña
 uv run --env-file .env.local python -m server.accounts borrar <usuario>                             # borra la cuenta y sus datos del servidor

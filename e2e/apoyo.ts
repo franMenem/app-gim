@@ -38,7 +38,12 @@ export async function startApi(port: number): Promise<ChildProcess> {
     stdio: ['pipe', 'ignore', 'inherit'],
     env: { ...process.env, PORT: String(port) },
   })
-  await expect.poll(() => isUp(health), { timeout: 30_000 }).toBe(true)
+  try {
+    await expect.poll(() => isUp(health), { timeout: 30_000 }).toBe(true)
+  } catch (error) {
+    await kill(api) // quien llama no lo recibió: no lo puede cerrar
+    throw error
+  }
   return api
 }
 

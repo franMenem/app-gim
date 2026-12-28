@@ -68,10 +68,10 @@ La estructura se versiona con migraciones SQL en `db/migrations/`.
 - La sincronización nunca bloquea una pantalla. Si falla, reintenta con espera creciente.
 
 ### En pantalla
-- En Mis rutinas, sección **"Nube"**: conectar este dispositivo, estado ("Todo guardado hace 2 minutos", "3 cambios sin subir", "Sin conexión") y "Sincronizar ahora".
+- En Mis rutinas, sección **"Cuenta"**: entrar, ver el estado, "Sincronizar ahora" y salir. Está en [`2026-12-28-cuentas-design.md`](2026-12-28-cuentas-design.md), sección 7.
 - En Inicio, un aviso solo si hay cambios sin subir hace más de un día.
-- Sin conectar, la app funciona como hoy.
-- El respaldo en archivo se mantiene. El recordatorio semanal se apaga en los dispositivos conectados.
+- Sin cuenta, la app funciona como hoy.
+- El respaldo en archivo se mantiene. El recordatorio semanal se apaga en los dispositivos con la sesión de una cuenta.
 
 ### Acceso
 Se entra con usuario y contraseña, una cuenta por persona. Está en [`2026-12-28-cuentas-design.md`](2026-12-28-cuentas-design.md), que reemplaza al código personal único que había acá.

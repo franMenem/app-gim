@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page, type Request } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { createServer, request, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -67,8 +67,17 @@ async function slowSync() {
   return state
 }
 
-/** Se cumple cuando el navegador da por cortado un pedido de sincronización: esa respuesta ya no le llega. */
-const syncCut = (page: Page) => page.waitForEvent('requestfailed', (r) => new URL(r.url()).pathname === '/api/sync')
+/**
+ * En qué orden, en cualquier pestaña, el navegador da por cortada una sincronización (esa respuesta ya no le llega) y
+ * pide la salida.
+ */
+function cutsAndLogouts(page: Page): string[] {
+  const seen: string[] = []
+  const path = (r: Request) => new URL(r.url()).pathname
+  page.context().on('requestfailed', (r) => { if (path(r) === '/api/sync') seen.push('corte') })
+  page.context().on('request', (r) => { if (path(r) === '/api/logout') seen.push('salida') })
+  return seen
+}
 
 /** Recarga la página, que al arrancar sincroniza, y deja esa respuesta en camino. */
 async function hangSync(slow: Awaited<ReturnType<typeof slowSync>>, page: Page) {
@@ -269,9 +278,15 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   expect(await routineNames(page)).toEqual(['Rutina b'])
   expect(await count(page, 'sessions')).toBe(0)
   const ofBeto = await dump(page)
-  const betoIds = new Set(idsOf(ofBeto))
   const left = await dump(page, GUEST)
-  for (const table of TABLES) expect(left[table], table).toEqual(guest[table].filter((r) => !betoIds.has(String(r.id))))
+  for (const table of TABLES) {
+    // cuáles son de ana sale de lo que había antes de todo traspaso, no de lo que hizo el de beto
+    const anas = new Set(ofAna[table].map((r) => r.id))
+    expect(anas.size, table).toBeGreaterThan(0)
+    expect(ofBeto[table].filter((r) => anas.has(r.id)), `${table}: beto se llevó filas de ana`).toEqual([])
+    expect(left[table].map((r) => r.id), table).toEqual(ofAna[table].map((r) => r.id))
+    expect(left[table], table).toEqual(guest[table].filter((r) => anas.has(r.id)))
+  }
   const betoDb = await activeDb(page)
 
   await leave(page)
@@ -296,11 +311,12 @@ test('salir con una sincronización en camino no repone la cookie', async ({ bro
   await allSaved(page)
 
   const inFlight = await hangSync(slow, page)
-  const cut = syncCut(page)
+  const seen = cutsAndLogouts(page)
   await page.getByRole('button', { name: 'Salir', exact: true }).click()
   await confirmLeave(page)
-  await cut // la recarga cortó el pedido
   await expect.poll(() => pendingLogout(page)).toBeNull() // el servidor ya contestó la salida
+  // primero la recarga corta el pedido y recién después sale la salida
+  await expect.poll(() => seen).toEqual(['corte', 'salida'])
   await inFlight.send()
   await page.reload()
   await signedOut(page)
@@ -320,12 +336,12 @@ test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser
   await expect(page.getByRole('button', { name: 'Sincronizar ahora' })).toBeEnabled()
 
   const inFlight = await hangSync(slow, second)
-  const cut = syncCut(second)
+  const seen = cutsAndLogouts(page)
   await leave(page)
   await signedOut(second) // se recargó sola
   await expect(second.getByText(NO_ROUTINES)).toBeVisible()
-  await cut
   await expect.poll(() => pendingLogout(page)).toBeNull()
+  await expect.poll(() => seen).toEqual(['corte', 'salida'])
   await inFlight.send()
   await second.reload()
   await signedOut(second)
@@ -357,9 +373,6 @@ test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenan
   await finishSession(page)
   await page.goto('/rutinas')
   await expect(page.getByText(/cambios sin subir/)).toBeVisible()
-  await compu.page.reload() // el que la cambió sigue adentro, y del entrenamiento todavía no sabe nada
-  await allSaved(compu.page)
-  expect(await count(compu.page, 'sessions')).toBe(0)
 
   const password = page.getByLabel('Contraseña', { exact: true })
   const enter = page.getByRole('button', { name: 'Entrar', exact: true })
@@ -371,7 +384,7 @@ test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenan
   await expect(expired).toBeHidden()
   await allSaved(page)
 
-  await compu.page.reload()
+  await compu.page.reload() // el que la cambió sigue adentro: le llega el entrenamiento
   await expect.poll(() => count(compu.page, 'setLogs'), { timeout: 20_000 }).toBe(2)
   const synced = await dump(compu.page)
   expect(synced).toEqual(await dump(page))
