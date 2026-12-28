@@ -66,6 +66,8 @@ type Phone = {
   net: FakeDevice
   page: Context
   asked?: Account
+  /** Las filas que ya eran de esa cuenta cuando apareció la pregunta, como estaban. */
+  askedOwn: string
   reloaded: boolean
   /** La app se cerró: la página vieja no escribe ni pide nada más. */
   dead: boolean
@@ -142,7 +144,7 @@ function newLocks(): LockManager {
 }
 const use = (phone: Phone) => Object.defineProperty(navigator, 'locks', { configurable: true, value: phone.locks })
 
-let seen = { asks: 0, crashes: 0, delivered: 0 }
+let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0 }
 
 async function run(seed: number): Promise<void> {
   const random = mulberry32(seed)
@@ -323,14 +325,24 @@ async function run(seed: number): Promise<void> {
     if (result.kind === 'ask' && !phone.dead) {
       seen.asks++
       phone.asked = result.account
+      phone.askedOwn = await ownRows(phone, result.account)
       await checkQuestion(phone, result.counts)
     }
     await settle(phone)
   }
 
+  /** Las filas del espacio sin cuenta reservadas para `account`, con su fecha. */
+  async function ownRows(phone: Phone, account: Account): Promise<string> {
+    const own = (await reservedIn(phone)).get(account.id) ?? new Set<string>()
+    const rows = await rowsOf(guestOf(phone))
+    return [...own].sort().map(key => `${key}@${rows.get(key)?.updatedAt}`).join()
+  }
+
   async function reply(phone: Phone, join: boolean, faulty: boolean): Promise<void> {
     const account = phone.asked!
     const before = await rowsOf(guestOf(phone))
+    // "no" con lo propio cambiado mientras se preguntaba: el caso que podía dejar filas libres para otra persona
+    if (!join && phone.askedOwn !== '' && (await ownRows(phone, account)) !== phone.askedOwn) seen.changedOwn++
     const others = new Set([...(await reservedIn(phone))].filter(([id]) => id !== account.id).flatMap(([, keys]) => [...keys]))
     const result = await accountStep(phone, faulty, `contesta ${join ? 'sí' : 'no'} a ${account.username}`, () => answer(phone.page, account, join))
     if (join) {
@@ -389,8 +401,9 @@ async function run(seed: number): Promise<void> {
     use(phone)
     pass()
     if (phone.asked) {
-      // con la pregunta a la vista solo queda contestarla, irse, o cargar algo nuevo desde otra pestaña
-      const kind = int(20)
+      // con la pregunta a la vista: contestarla, irse, o cargar y cambiar cosas desde otra pestaña. Solo no se
+      // borra: borrar lo ya copiado es el límite aceptado (vuelve a aparecer en la cuenta)
+      const kind = int(26)
       if (kind < 9) return reply(phone, true, true)
       if (kind < 14) return reply(phone, false, true)
       if (kind < 16) {
@@ -400,7 +413,9 @@ async function run(seed: number): Promise<void> {
         log(phone, 'cierra la app')
         await boot(phone)
       } else if (kind < 19) await importRoutine(phone)
-      else await fullSession(phone)
+      else if (kind < 20) await fullSession(phone)
+      else if (kind < 23) await edit(phone)
+      else await hang(phone)
       return
     }
     const kind = int(22)
@@ -411,7 +426,7 @@ async function run(seed: number): Promise<void> {
     else if (kind < 11) await hang(phone)
     else if (kind < 17) {
       if (phone.page.account) await leaveAccount(phone, true)
-      else await enterAs(phone, pick(accounts)!, true)
+      else await enterAs(phone, await nextToEnter(phone), true)
     } else if (kind < 20) await sync(phone, true)
     else {
       log(phone, 'cierra la app')
@@ -419,6 +434,13 @@ async function run(seed: number): Promise<void> {
       await boot(phone)
       phone.net.online = true
     }
+  }
+
+  /** Casi siempre vuelve quien dejó un traspaso a medias, para que se recorra ese camino. */
+  async function nextToEnter(phone: Phone): Promise<Account> {
+    const reserved = await reservedIn(phone)
+    const cut = accounts.filter(a => reserved.has(a.id))
+    return pick(cut.length && chance(0.8) ? cut : accounts)!
   }
 
   /** Deja el dispositivo adentro de `account`, sin cortes. */
@@ -501,12 +523,13 @@ async function run(seed: number): Promise<void> {
 }
 
 test(`${RUNS} corridas al azar no mezclan datos entre personas ni pierden nada`, async () => {
-  seen = { asks: 0, crashes: 0, delivered: 0 }
+  seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0 }
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
   // que las corridas pasen por lo que importa
   if (RUNS >= 200) {
     expect(seen.asks, 'preguntas').toBeGreaterThan(100)
     expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(100)
     expect(seen.delivered, 'filas entregadas').toBeGreaterThan(100)
+    expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThan(0)
   }
 }, 600_000)

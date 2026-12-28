@@ -3,6 +3,8 @@
  * cookie de cada dispositivo. Imita `server/accounts/routes.py` y `server/auth.py` en lo que la app nota: un pedido
  * privado cuyo `X-Account` no es el de la cookie (o con una versión de sesión vieja) da 401 sin tocarla, y la cookie
  * la ponen solo entrar, sincronizar y cambiar la contraseña. Los pedidos pasan por los clientes reales.
+ * No imita: de las reglas de contraseña solo está el mínimo (faltan las comunes, la igual al usuario y el máximo de
+ * 128), y no hay límite de intentos (429).
  */
 import { createSyncApi, ApiError } from '../sync/client'
 import { createFakeServer, type Fault, type FakeServer } from '../sync/fakeServer'

@@ -287,6 +287,128 @@ test('un traspaso cortado se completa al volver a entrar, sin preguntar, y a otr
   expect(await names(GUEST_DB)).toEqual([])
 })
 
+/** A Ana se le cortó un traspaso con todo copiado y sin activar, y después se cargó algo que no es de nadie. */
+async function cutThenMore() {
+  const c = page()
+  const own = await workout(c.db, 'De Ana')
+  await enterAs('ana', c)
+  const crash: Context = { ...c, storage: {
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: () => { throw new Error('cerrada') },
+  } as unknown as Storage }
+  await answer(crash, ana, true)
+  closeApp()
+  const guest = page()
+  await retryLogout(guest.accounts)
+  const routines = createRoutineRepo(guest.db)
+  await routines.importDraft(sampleDraft(), 'Suelta')
+  await routines.activate(own.routine.id)
+  return { guest, own }
+}
+
+type Own = Awaited<ReturnType<typeof workout>>
+const CHANGES: Array<[string, (db: GymDb, own: Own) => Promise<unknown>]> = [
+  ['editar una serie', async (db, own) => {
+    const [set] = await createSessionRepo(db).logsForSession(own.session.id)
+    await createSessionRepo(db).updateSet({ ...set, weightKg: 77 })
+  }],
+  ['agregar una serie a una sesión suya', (db, own) => createSessionRepo(db).logSet({
+    sessionId: own.session.id, exerciseName: 'Otro', setNumber: 1, reps: 3, doneAt: new Date().toISOString(),
+  })],
+  ['tocar "Activar" en otra rutina', async (db, own) => {
+    const other = (await createRoutineRepo(db).list()).find(r => r.id !== own.routine.id)!
+    await createRoutineRepo(db).activate(other.id)
+  }],
+  ['importar otra rutina', db => createRoutineRepo(db).importDraft(sampleDraft(), 'Nueva')],
+]
+
+/** Las filas de la rutina y la sesión de Ana, con lo que cuelga de ellas. */
+async function anaRows(db: GymDb, own: Own) {
+  const days = await db.routineDays.where('routineId').equals(own.routine.id).toArray()
+  return [
+    ...(await db.routines.where('id').equals(own.routine.id).toArray()),
+    ...days,
+    ...(await db.routineItems.where('dayId').anyOf(days.map(d => d.id)).toArray()),
+    ...(await db.sessions.where('id').equals(own.session.id).toArray()),
+    ...(await db.setLogs.where('sessionId').equals(own.session.id).toArray()),
+  ].sort((a, b) => (a.id < b.id ? -1 : 1))
+}
+
+test.each(CHANGES)('contestar "no" con un traspaso propio a medias lo termina con el último cambio (%s)', async (_name, change) => {
+  const { guest, own } = await cutThenMore()
+  expect((await enterAs('ana', guest)).kind).toBe('ask')
+  await change(guest.db, own)
+  const last = await anaRows(guest.db, own)
+  expect(await answer(guest, ana, false)).toEqual({ kind: 'entered' })
+  await settle()
+  // en su cuenta es la única rutina y queda activa (arreglo automático, +1 ms): no puede ser una copia anterior
+  const moved = await anaRows(open(dbNameFor(ana)), own)
+  const content = (rows: object[]) => rows.map(row => (row.hasOwnProperty('isActive') ? { ...row, isActive: undefined, updatedAt: undefined } : row))
+  expect(content(moved)).toEqual(content(last))
+  moved.forEach((row, i) => expect(row.updatedAt >= last[i].updatedAt, row.id).toBe(true))
+  expect(await anaRows(open(GUEST_DB), own)).toEqual([])
+  expect(await names(GUEST_DB)).toContain('Suelta')
+
+  await leave(page())
+  const other = page()
+  expect((await enterAs('beto', other)).kind).toBe('ask')
+  expect(await answer(other, beto, true)).toEqual({ kind: 'entered' })
+  const inside = page()
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+  expect(await anaRows(inside.db, own)).toEqual([])
+  const theirs = new Set(last.map(r => r.id))
+  for (const table of SYNCED_TABLES) expect(cloud.server(beto.id).live(table).filter(r => theirs.has(r.id))).toEqual([])
+  expect(onServer(beto)).toContain('Suelta')
+})
+
+/** Otra pestaña no suelta nunca el turno `cuentas`: se cumple la espera. Devuelve cómo volver atrás. */
+function takeTurn(): () => void {
+  const locks = navigator.locks
+  const request = locks.request
+  locks.request = ((name: string, ...args: unknown[]) => name === 'cuentas'
+    ? new Promise((_, reject) => (args[0] as LockOptions).signal!.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))))
+    : (request as (...all: unknown[]) => Promise<unknown>)(name, ...args)) as LockManager['request']
+  return () => { locks.request = request }
+}
+
+async function waitingOut<T>(run: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const result = run()
+    await vi.advanceTimersByTimeAsync(45_000)
+    return await result
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+test('contestar sin conseguir el turno deja la pregunta abierta y lo avisa', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  const release = takeTurn()
+  expect(await waitingOut(() => answer(c, ana, true))).toEqual({
+    kind: 'failed', text: 'La app está ocupada en otra pestaña. Probá de nuevo.', asking: true,
+  })
+  release()
+  expect(await questionOpen()).toBe(true)
+  expect(await answer(c, ana, true)).toEqual({ kind: 'entered' })
+})
+
+test('irse sin contestar y sin conseguir el turno suelta la pregunta igual; la salida va después', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  await enterAs('ana', c)
+  const release = takeTurn()
+  await waitingOut(() => cancelQuestion(c))
+  release()
+  await settle()
+  expect(await questionOpen()).toBe(false)
+  expect(pendingLogout()).toBe(ana.id)
+  await retryLogout(c.accounts)
+  expect([pendingLogout(), device.cookie]).toEqual([undefined, undefined])
+})
+
 test('si copiar falla no se activa nada, la reserva vuelve atrás y se puede reintentar', async () => {
   const c = page()
   await workout(c.db, 'Mía')
@@ -402,7 +524,7 @@ test('si mientras tanto se abrió una sesión, contestar "¿Son tuyas?" avisa y 
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
   const session = await startSession(c.db)
-  for (const join of [true, false]) expect(await answer(c, ana, join)).toEqual({ kind: 'failed', text: OPEN_ENTER })
+  for (const join of [true, false]) expect(await answer(c, ana, join)).toEqual({ kind: 'failed', text: OPEN_ENTER, asking: true })
   expect(activeAccount()).toBeUndefined()
   expect(await questionOpen()).toBe(true)
   expect(await rowsOf(open(dbNameFor(ana)))).toBe(0)
@@ -454,7 +576,7 @@ test('reenter con una cuenta recreada y una sesión abierta: "sí" avisa y no to
   await reenter(c, PASSWORD)
   await startSession(c.db)
   const before = await rowsOf(c.db)
-  expect(await answer(c, next, true)).toEqual({ kind: 'failed', text: OPEN_ENTER })
+  expect(await answer(c, next, true)).toEqual({ kind: 'failed', text: OPEN_ENTER, asking: true })
   expect(await questionOpen()).toBe(true)
   expect(activeAccount()).toEqual(ana)
   expect(await rowsOf(c.db)).toBe(before)

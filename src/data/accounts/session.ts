@@ -26,7 +26,8 @@ export type Context = {
   openDb?(name: string): GymDb
 }
 type Counts = NonNullable<Offer['free']>
-type Failed = { kind: 'failed'; text: string }
+/** `asking`: la pregunta de esta página sigue abierta y se puede volver a contestar. */
+type Failed = { kind: 'failed'; text: string; asking?: true }
 export type Entered =
   | { kind: 'entered' } // ya se pidió la recarga
   | { kind: 'ask'; account: Account; counts: Counts } // "¿Son tuyas?"
@@ -48,6 +49,7 @@ const BUSY = 'La app está ocupada en otra pestaña. Probá de nuevo.'
 const UNCONFIRMED = 'No se pudo confirmar el cambio. Si te pide la contraseña, probá primero con la nueva.'
 
 const failed = (text: string): Failed => ({ kind: 'failed', text })
+const stillAsking = (text: string): Failed => ({ ...failed(text), asking: true })
 
 /** La pregunta que está mostrando cada página (se la reconoce por su base). */
 const questions = new WeakMap<GymDb, { accountId: string; release: () => void }>()
@@ -79,7 +81,7 @@ function stale(c: Context): Failed | undefined {
 }
 
 /** Corre un paso en el turno. Lo que falle sin estar previsto suelta la pregunta y avisa con `text`. */
-function step<T>(c: Context, text: string, run: () => Promise<T>): Promise<T | Failed> {
+function step<T>(c: Context, text: string, run: () => Promise<T>, busy = () => failed(BUSY)): Promise<T | Failed> {
   return inTurn<T | Failed>(async () => {
     try {
       return await run()
@@ -87,7 +89,7 @@ function step<T>(c: Context, text: string, run: () => Promise<T>): Promise<T | F
       closeQuestion(c)
       return failed(text)
     }
-  }, () => failed(BUSY))
+  }, busy)
 }
 
 async function login(c: Context, username: string, password: string): Promise<Account | Failed> {
@@ -175,18 +177,20 @@ export function answer(c: Context, account: Account, join: boolean): Promise<Ent
       return { kind: 'unchanged' }
     }
     // la pregunta sigue abierta: termina la sesión y contesta
-    if (await hasOpenSession(c.db)) return failed(OPEN_ENTER)
-    if (join) {
+    if (await hasOpenSession(c.db)) return stillAsking(OPEN_ENTER)
+    // con "no" igual se termina un traspaso propio: lo que cambió mientras se preguntaba quedaría libre al vaciarlo
+    const what = join ? 'own+free' : (await offerFor(c.db, account.id)).reserved ? 'own' : undefined
+    if (what) {
       try {
-        await moveInto(c, account, 'own+free')
+        await moveInto(c, account, what)
       } catch (error) {
-        if (error instanceof OpenSessionError) return failed(OPEN_ENTER)
+        if (error instanceof OpenSessionError) return stillAsking(OPEN_ENTER)
         closeQuestion(c)
         return failed(NOT_COPIED)
       }
     }
     return activate(c, account)
-  })
+  }, () => (questions.has(c.db) ? stillAsking(BUSY) : failed(BUSY)))
 }
 
 /** La contraseña de la cuenta activa, cuando se venció el acceso. No cambia de base, así que no mira las sesiones. */
@@ -229,7 +233,8 @@ export function cancelQuestion(c: Context): Promise<void> {
     if (!questions.has(c.db)) return
     closeQuestion(c)
     await sendPendingLogout(c.accounts, c.storage)
-  }, () => undefined)
+  // sin turno igual se suelta, o nadie podría entrar ni salir hasta recargar; la salida la manda `retryLogout`
+  }, () => closeQuestion(c))
 }
 
 /** Espera a la sincronización en curso: su respuesta, demorada, repondría la cookie vieja. */
