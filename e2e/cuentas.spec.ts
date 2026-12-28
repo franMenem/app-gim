@@ -1,10 +1,9 @@
 import { expect, test, type Browser, type Page, type Request } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
-import { createServer, request, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import {
-  activeDb, allSaved, closeDevices, count, Device, dump, entered, finishSession, importRoutine, kill, PASSWORD,
-  ROUTINE_CSV, rows, rutinaB, signIn, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
+  activeDb, allSaved, closeDevices, confirmLeave, count, Device, dump, enterAs, entered, finishSession, GUEST,
+  importRoutine, kill, leave, NO_ROUTINES, PASSWORD, ROUTINE_CSV, rows, rutinaB, sections, seedGuest, signedOut, signIn,
+  slowSync, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
 } from './apoyo'
 
 /*
@@ -16,11 +15,8 @@ test.setTimeout(120_000)
 
 const API_PORT = 8791
 const API = `http://127.0.0.1:${API_PORT}`
-const GUEST = 'app-gimnasio'
-const NO_ROUTINES = 'Todavía no tenés rutinas.'
 
 let api: ChildProcess | undefined
-let proxy: Server | undefined
 
 const open = (browser: Browser, kind: 'iphone' | 'compu', target = API) =>
   Device.open(browser, kind, kind === 'iphone' ? 4183 : 4184, target)
@@ -31,41 +27,8 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await closeDevices()
-  proxy?.closeAllConnections()
-  proxy?.close()
-  proxy = undefined
   await kill(api)
 })
-
-/**
- * Un paso entre `vite preview` y la API. Con `hold` prendido, el servidor atiende la sincronización pero la respuesta,
- * con su cookie, queda en camino hasta que se llama a `send`.
- */
-async function slowSync() {
-  type Held = { cookie: string; send(): Promise<void> }
-  const state = { url: '', hold: false, held: [] as Held[] }
-  proxy = createServer((incoming, outgoing) => {
-    const { url, method, headers } = incoming
-    const upstream = request({ host: '127.0.0.1', port: API_PORT, path: url, method, headers }, (reply) => {
-      const chunks: Buffer[] = []
-      reply.on('data', (chunk: Buffer) => chunks.push(chunk))
-      reply.on('end', () => {
-        const send = () => new Promise<void>((done) => {
-          if (outgoing.destroyed) return done()
-          outgoing.writeHead(reply.statusCode!, reply.headers)
-          outgoing.end(Buffer.concat(chunks), () => done())
-        })
-        if (state.hold && url === '/api/sync') state.held.push({ cookie: String(reply.headers['set-cookie']), send })
-        else send()
-      })
-    })
-    upstream.on('error', () => outgoing.destroy())
-    incoming.pipe(upstream)
-  })
-  await new Promise<void>((done) => proxy!.listen(0, '127.0.0.1', done))
-  state.url = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`
-  return state
-}
 
 /**
  * En qué orden, en cualquier pestaña, el navegador da por cortada una sincronización (esa respuesta ya no le llega) y
@@ -96,28 +59,6 @@ const routineNames = async (page: Page, db?: string) => (await rows(page, 'routi
 const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => String(r.id)))
 const EMPTY: Dump = { routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [] }
 
-/** La pantalla de Mis rutinas sin cuenta, ya recargada. */
-async function signedOut(page: Page): Promise<void> {
-  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
-  expect(await activeDb(page)).toBe(GUEST)
-}
-
-async function confirmLeave(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Sí, salir' }).click()
-  await signedOut(page)
-}
-
-async function leave(page: Page): Promise<void> {
-  await page.goto('/rutinas')
-  await page.getByRole('button', { name: 'Salir', exact: true }).click()
-  await confirmLeave(page)
-}
-
-async function enterAs(page: Page, username: string, password = PASSWORD): Promise<void> {
-  await signIn(page, username, password)
-  await entered(page, username)
-}
-
 /** El link que muestra Personas, sin el origen: cada dispositivo lo abre en el suyo. */
 async function shownLink(page: Page, title: string): Promise<string> {
   const box = page.getByRole('group', { name: title })
@@ -138,14 +79,16 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
   // la persona invitada ya venía usando la app sin cuenta
   const iphone = await open(browser, 'iphone')
   const page = iphone.page
+  await seedGuest(page, async () => {
+    await importRoutine(page, ROUTINE_CSV)
+    await startDay(page, 'lunes')
+    await tickNext(page)
+    await tickNext(page)
+    await finishSession(page)
+  })
+  // recién ahora: la siembra usa una cuenta, que sí intenta sincronizar
   const syncs: string[] = []
   page.context().on('request', (r) => { if (new URL(r.url()).pathname === '/api/sync') syncs.push(r.method()) })
-  await importRoutine(page, ROUTINE_CSV)
-  await startDay(page, 'lunes')
-  await tickNext(page)
-  await tickNext(page)
-  await finishSession(page) // con cuenta, terminar una sesión sincroniza enseguida
-  await page.goto('/rutinas')
   await page.evaluate(() => {
     window.dispatchEvent(new Event('online'))
     document.dispatchEvent(new Event('visibilitychange'))
@@ -199,13 +142,15 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
     await tickNext(page)
     await tickNext(page)
     await finishSession(page)
-    await page.goto('/rutinas')
+    await page.goto('/cuenta')
     const pending = await count(page, 'outbox')
     expect(pending).toBeGreaterThan(1)
     await page.getByRole('button', { name: 'Salir', exact: true }).click()
     await expect(page.getByText(`Hay ${pending} cambios sin subir.`)).toBeVisible()
     await confirmLeave(page)
-    await expect(page.getByText(NO_ROUTINES)).toBeVisible()
+    // afuera no se ve ninguna rutina y en el espacio sin cuenta no quedó nada
+    await expect(page.getByText(/Rutina (demo|b)/)).toHaveCount(0)
+    expect(await dump(page, GUEST)).toEqual(EMPTY)
     await signIn(page, other)
     await expect(page.getByRole('alert')).toHaveText('Sin conexión. Entrá cuando tengas señal.')
     await signedOut(page)
@@ -218,6 +163,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   await trainAndLeaveOffline('lunes', 'beto')
 
   await enterAs(page, 'beto') // entra sin preguntas: en el espacio sin cuenta no hay nada
+  await page.goto('/rutinas')
   await expect(page.getByText(NO_ROUTINES)).toBeVisible()
   await importRoutine(page, rutinaB)
   await uploaded(page)
@@ -248,14 +194,15 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
 
 test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarlas', async ({ browser }) => {
   const { page } = await open(browser, 'iphone')
-  await importRoutine(page, ROUTINE_CSV)
-  await startDay(page, 'lunes')
-  await tickNext(page)
-  await finishSession(page)
+  await seedGuest(page, async () => {
+    await importRoutine(page, ROUTINE_CSV)
+    await startDay(page, 'lunes')
+    await tickNext(page)
+    await finishSession(page)
+  })
   const ofAna = await dump(page, GUEST)
 
   // el traspaso de ana se corta justo antes de activar su cuenta: ya copió, y el espacio sin cuenta anotó sus filas
-  await page.goto('/rutinas')
   await page.getByLabel('Usuario').fill('ana')
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.evaluate(() => {
@@ -269,7 +216,27 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   await page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
   await expect(page.getByRole('alert')).toHaveText('No se pudo entrar. Probá de nuevo.')
 
-  await importRoutine(page, rutinaB) // recarga la página: `localStorage` vuelve a andar
+  // la rutina reservada cambia después del corte, como cuando se importaba otra sin cuenta
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((done, reject) => {
+        const open = indexedDB.open(name)
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('routines', 'readwrite')
+          const store = tx.objectStore('routines')
+          const all = store.getAll()
+          all.onsuccess = () => {
+            for (const row of all.result) store.put({ ...row, isActive: false, updatedAt: new Date().toISOString() })
+          }
+          tx.oncomplete = () => { db.close(); done() }
+          tx.onerror = () => { db.close(); reject(tx.error) }
+        }
+      }),
+    GUEST,
+  )
+  await seedGuest(page, () => importRoutine(page, rutinaB)) // empieza recargando: `localStorage` vuelve a andar
   await signIn(page, 'beto')
   await expect(page.getByText('En este teléfono hay 1 rutina sin cuenta.')).toBeVisible()
   const guest = await dump(page, GUEST)
@@ -299,7 +266,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
 })
 
 test('salir con una sincronización en camino no repone la cookie', async ({ browser }) => {
-  const slow = await slowSync()
+  const slow = await slowSync(API_PORT)
   const { page } = await open(browser, 'iphone', slow.url)
   await enterAs(page, 'ana')
 
@@ -324,11 +291,14 @@ test('salir con una sincronización en camino no repone la cookie', async ({ bro
 })
 
 test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser }) => {
-  const slow = await slowSync()
+  const slow = await slowSync(API_PORT)
   const { page } = await open(browser, 'iphone', slow.url)
   await enterAs(page, 'ana')
   await importRoutine(page, ROUTINE_CSV)
   await uploaded(page)
+  // hasta Cuenta sin recargar: la primera no vuelve a sincronizar
+  await page.getByRole('link', { name: 'Ver mis rutinas' }).click()
+  await page.getByRole('link', { name: 'Tu cuenta' }).click()
   const second = await page.context().newPage()
   await second.goto('/rutinas')
   await expect(second.getByText('Rutina demo')).toBeVisible()
@@ -339,7 +309,7 @@ test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser
   const seen = cutsAndLogouts(page)
   await leave(page)
   await signedOut(second) // se recargó sola
-  await expect(second.getByText(NO_ROUTINES)).toBeVisible()
+  await expect(second.getByText('Rutina demo')).toHaveCount(0)
   await expect.poll(() => pendingLogout(page)).toBeNull()
   await expect.poll(() => seen).toEqual(['corte', 'salida'])
   await inFlight.send()
@@ -371,7 +341,9 @@ test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenan
   await tickNext(page)
   await tickNext(page)
   await finishSession(page)
-  await page.goto('/rutinas')
+  await sections(page).getByRole('link', { name: 'Mis rutinas' }).click()
+  await expect(expired).toBeVisible()
+  await page.getByRole('link', { name: 'Ver Cuenta' }).click()
   await expect(page.getByText(/cambios sin subir/)).toBeVisible()
 
   const password = page.getByLabel('Contraseña', { exact: true })

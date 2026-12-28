@@ -1,10 +1,12 @@
 /*
- * Lo común de los recorridos con servidor (`nube.spec.ts` y `cuentas.spec.ts`): la API en Python con un Postgres
+ * Lo común de los recorridos con servidor: la API en Python con un Postgres
  * temporal (`scripts/servidor_prueba.py`) y navegadores con el build de producción. Cada uno tiene su propio
  * `vite preview`, así "quedarse sin señal" es apagar el suyo: la app sale del service worker y `/api` no responde.
  */
 import { devices, expect, type Browser, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
+import { createServer, request, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { resolve } from 'node:path'
 
 export const ROUTINE_CSV = resolve('data/rutina-demo.csv')
@@ -14,6 +16,8 @@ export const rutinaB = {
   buffer: Buffer.from('dia,bloque,ejercicio,series,reps\nViernes,Fuerza,Remo con mancuerna,3,10\n'),
 }
 export const PASSWORD = 'prueba-local-1' // la de scripts/servidor_prueba.py
+export const GUEST = 'app-gimnasio'
+export const NO_ROUTINES = 'Todavía no tenés rutinas.'
 export const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>
@@ -48,8 +52,52 @@ export async function startApi(port: number): Promise<ChildProcess> {
 }
 
 const devicesInUse: Device[] = []
+const proxiesInUse: Server[] = []
 
-export const closeDevices = () => Promise.all(devicesInUse.splice(0).map((d) => d.close()))
+export async function closeDevices(): Promise<void> {
+  await Promise.all(devicesInUse.splice(0).map((d) => d.close()))
+  for (const proxy of proxiesInUse.splice(0)) {
+    proxy.closeAllConnections()
+    proxy.close()
+  }
+}
+
+/**
+ * Un paso entre `vite preview` y la API. Con `hold`, el servidor atiende la sincronización pero la respuesta, con su
+ * cookie, queda en camino hasta que se llama a `send`. Con `cut`, `/api/sync` no llega (`page.route` no sirve: con un
+ * service worker activo puede no interceptar).
+ */
+export async function slowSync(apiPort: number) {
+  type Held = { cookie: string; send(): Promise<void> }
+  const state = { url: '', hold: false, held: [] as Held[], cut: false, cuts: 0 }
+  const proxy = createServer((incoming, outgoing) => {
+    const { url, method, headers } = incoming
+    if (state.cut && url === '/api/sync') {
+      state.cuts++
+      outgoing.destroy()
+      return
+    }
+    const upstream = request({ host: '127.0.0.1', port: apiPort, path: url, method, headers }, (reply) => {
+      const chunks: Buffer[] = []
+      reply.on('data', (chunk: Buffer) => chunks.push(chunk))
+      reply.on('end', () => {
+        const send = () => new Promise<void>((done) => {
+          if (outgoing.destroyed) return done()
+          outgoing.writeHead(reply.statusCode!, reply.headers)
+          outgoing.end(Buffer.concat(chunks), () => done())
+        })
+        if (state.hold && url === '/api/sync') state.held.push({ cookie: String(reply.headers['set-cookie']), send })
+        else send()
+      })
+    })
+    upstream.on('error', () => outgoing.destroy())
+    incoming.pipe(upstream)
+  })
+  proxiesInUse.push(proxy)
+  await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done))
+  state.url = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`
+  return state
+}
 
 export class Device {
   private server: ChildProcess | undefined
@@ -80,6 +128,10 @@ export class Device {
     // sin la hoja de compartir del sistema, el respaldo se descarga
     await context.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
     device.page = await context.newPage()
+    // la app queda instalada antes de empezar: el WebKit de Playwright deja el service worker clavado en "installing"
+    // si la página se recarga apenas dibuja
+    await device.page.goto('/')
+    await device.page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
     return device
   }
 
@@ -148,27 +200,109 @@ export async function allSaved(page: Page): Promise<void> {
   await uploaded(page)
 }
 
-/** Completa usuario y contraseña en Mis rutinas. No espera a cómo sale. */
+/** Completa usuario y contraseña en Entrar. No espera a cómo sale. */
 export async function signIn(page: Page, username: string, password = PASSWORD): Promise<void> {
-  await page.goto('/rutinas')
+  await page.goto('/')
+  await fillSignIn(page, username, password)
+}
+
+/** Lo mismo, en la pantalla de Entrar que ya está abierta. */
+export async function fillSignIn(page: Page, username: string, password = PASSWORD): Promise<void> {
   await page.getByLabel('Usuario', { exact: true }).fill(username)
   await page.getByLabel('Contraseña', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
 }
 
-/** Adentro: la página ya se recargó en la base de la cuenta y no queda nada por subir. */
+export const sections = (page: Page) => page.getByRole('navigation', { name: 'Secciones' })
+
+/** Adentro: la página ya se recargó en la base de la cuenta, está en Hoy y no queda nada por subir. Termina en Cuenta. */
 export async function entered(page: Page, username: string): Promise<void> {
-  await expect(page.getByText(username, { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(sections(page)).toBeVisible({ timeout: 20_000 })
+  await expect(page).toHaveURL(/:\d+\/$/)
+  // sin recargar, para no cortar la primera sincronización
+  await sections(page).getByRole('link', { name: 'Mis rutinas' }).click()
+  await page.getByRole('link', { name: 'Tu cuenta' }).click()
+  await expect(page.getByText(username, { exact: true })).toBeVisible()
   await allSaved(page)
 }
 
+export async function enterAs(page: Page, username: string, password = PASSWORD): Promise<void> {
+  await signIn(page, username, password)
+  await entered(page, username)
+}
+
+/** Entrar, ya recargada, sin barra y sobre el espacio sin cuenta. */
+export async function signedOut(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
+  await expect(sections(page)).toHaveCount(0)
+  expect(await activeDb(page)).toBe(GUEST)
+}
+
+export async function confirmLeave(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Sí, salir' }).click()
+  await signedOut(page)
+}
+
+export async function leave(page: Page): Promise<void> {
+  await page.goto('/cuenta')
+  await page.getByRole('button', { name: 'Salir', exact: true }).click()
+  await confirmLeave(page)
+}
+
 export async function importRoutine(page: Page, file: Parameters<ReturnType<Page['getByLabel']>['setInputFiles']>[0]): Promise<void> {
-  await page.goto('/rutinas')
+  await page.goto('/rutinas/agregar')
   const input = page.getByLabel('Archivo CSV de la rutina')
   await expect(input).toBeEnabled()
   await input.setInputFiles(file)
   await page.getByRole('button', { name: 'Guardar rutina' }).click()
-  await expect(page.getByText('Rutina guardada. Ahora es tu rutina activa.')).toBeVisible()
+  await expect(page.getByText('Rutina guardada. Ya está en uso.')).toBeVisible()
+}
+
+const SEED = { id: 'siembra', username: 'siembra', isOwner: false }
+
+/**
+ * Deja datos en el espacio sin cuenta, donde ya no se puede usar la app: `steps` corre con una cuenta de mentira (la
+ * app anda igual con el acceso vencido) y sus filas se suman a `app-gimnasio`, así son las que arma la app de verdad.
+ * Termina en Entrar, recargada: lo escrito por fuera de Dexie no se ve hasta entonces.
+ */
+export async function seedGuest(page: Page, steps: () => Promise<unknown>): Promise<void> {
+  const signInButton = page.getByRole('button', { name: 'Entrar', exact: true })
+  await page.goto('/') // carga limpia, por si la prueba dejó `localStorage` pisado
+  await expect(signInButton).toBeVisible()
+  // la tiene que haber creado la app: abrirla desde acá la dejaría sin tablas
+  await expect.poll(() => page.evaluate(async (name) => (await indexedDB.databases()).some((d) => d.name === name), GUEST)).toBe(true)
+  await page.evaluate((account) => localStorage.setItem('cuentaActiva', JSON.stringify(account)), SEED)
+  await page.reload()
+  await steps()
+  await page.evaluate(() => localStorage.removeItem('cuentaActiva'))
+  await page.goto('/')
+  await expect(signInButton).toBeVisible()
+  await page.evaluate(
+    async ({ from, to, tables }) => {
+      const request = <T>(r: IDBRequest<T>) =>
+        new Promise<T>((done, reject) => {
+          r.onsuccess = () => done(r.result)
+          r.onerror = () => reject(r.error)
+        })
+      const source = await request(indexedDB.open(from))
+      const target = await request(indexedDB.open(to))
+      for (const table of tables) {
+        const found = await request(source.transaction(table).objectStore(table).getAll())
+        const tx = target.transaction(table, 'readwrite')
+        for (const row of found) tx.objectStore(table).put(row)
+        await new Promise<void>((done, reject) => {
+          tx.oncomplete = () => done()
+          tx.onerror = () => reject(tx.error)
+        })
+      }
+      source.close()
+      target.close()
+      await request(indexedDB.deleteDatabase(from))
+    },
+    { from: `${GUEST}:${SEED.id}`, to: GUEST, tables: [...TABLES] },
+  )
+  await page.reload()
+  await expect(signInButton).toBeVisible()
 }
 
 /** Tilda la serie que sigue y, si ese ejercicio tiene descanso, lo saltea. */

@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import {
   allSaved, closeDevices, count, Device, dump, entered, finishSession, importRoutine, kill, ROUTINE_CSV, rows, rutinaB,
-  signIn, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
+  seedGuest, signIn, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
 } from './apoyo'
 
 /*
@@ -42,7 +42,7 @@ async function connect(page: Page, { join = false } = {}): Promise<void> {
 test('una sesión sin señal en el iPhone aparece completa en la compu', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const compu = await open(browser, 'compu')
-  await importRoutine(iphone.page, ROUTINE_CSV)
+  await seedGuest(iphone.page, () => importRoutine(iphone.page, ROUTINE_CSV))
   await connect(iphone.page, { join: true })
   await connect(compu.page)
   expect(await dump(compu.page)).toEqual(await dump(iphone.page))
@@ -66,7 +66,7 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
   await expect(iphone.page.getByRole('heading', { name: 'Martes' })).toBeVisible()
 
   // abre sin señal, avisa que no subió y la compu todavía no sabe nada
-  await iphone.page.goto('/rutinas')
+  await iphone.page.goto('/cuenta')
   await expect(iphone.page.getByText('Sin conexión. Se sube solo cuando vuelva.')).toBeVisible()
   await expect(iphone.page.getByText(/cambios? sin subir/)).toBeVisible()
   // se cuenta recién con la respuesta de esta carga aplicada: el "Guardado" de antes ya está en pantalla
@@ -99,14 +99,14 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
 test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguales', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const compu = await open(browser, 'compu')
-  await importRoutine(iphone.page, ROUTINE_CSV)
+  await seedGuest(iphone.page, () => importRoutine(iphone.page, ROUTINE_CSV))
   await connect(iphone.page, { join: true })
   await startDay(iphone.page, 'lunes')
   await tickNext(iphone.page)
   await tickNext(iphone.page)
   await finishSession(iphone.page)
 
-  await iphone.page.goto('/rutinas')
+  await iphone.page.goto('/cuenta')
   await allSaved(iphone.page)
   const download = iphone.page.waitForEvent('download')
   await iphone.page.getByRole('button', { name: 'Hacer respaldo' }).click()
@@ -122,12 +122,14 @@ test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguale
   await uploaded(compu.page)
   expect(await count(compu.page, 'setLogs')).toBe(3)
 
+  await compu.page.goto('/cuenta')
+  await expect(compu.page.getByLabel('Archivo de respaldo')).toBeEnabled()
   await compu.page.getByLabel('Archivo de respaldo').setInputFiles({ name: 'respaldo.json', mimeType: 'application/json', buffer: backup })
   await compu.page.getByRole('button', { name: 'Reemplazar todos mis datos' }).click()
   await expect(compu.page.getByText('Listo: se restauraron tus datos.')).toBeVisible()
   await allSaved(compu.page)
 
-  await iphone.page.goto('/rutinas')
+  await iphone.page.goto('/cuenta')
   await expect.poll(() => count(iphone.page, 'setLogs'), { timeout: 20_000 }).toBe(2)
   await expect.poll(() => activeRoutine(iphone.page)).toEqual(['Rutina demo'])
   const restored = await dump(compu.page)
@@ -143,8 +145,10 @@ test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguale
 test('activar otra rutina en la compu no corta la sesión en curso del iPhone', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const compu = await open(browser, 'compu')
-  await importRoutine(iphone.page, rutinaB)
-  await importRoutine(iphone.page, ROUTINE_CSV) // la última importada queda activa
+  await seedGuest(iphone.page, async () => {
+    await importRoutine(iphone.page, rutinaB)
+    await importRoutine(iphone.page, ROUTINE_CSV) // la última importada queda activa
+  })
   await connect(iphone.page, { join: true })
   await connect(compu.page)
 
@@ -154,7 +158,8 @@ test('activar otra rutina en la compu no corta la sesión en curso del iPhone', 
   await tickNext(iphone.page)
   await tickNext(iphone.page)
 
-  await compu.page.getByRole('button', { name: 'Activar' }).click()
+  await compu.page.goto('/rutinas')
+  await compu.page.getByRole('button', { name: 'Usar Rutina b' }).click()
   await expect.poll(() => activeRoutine(compu.page)).toEqual(['Rutina b'])
   await uploaded(compu.page)
 
