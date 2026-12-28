@@ -21,7 +21,7 @@
 | Base | Neon (Postgres), plan gratis: 1 GB por proyecto. Se duerme sin uso y despierta sola |
 | Servidor | Python con FastAPI, en la carpeta `api/` del mismo proyecto, publicado en Vercel |
 | Teléfono | La base local (Dexie) sigue siendo la que usan las pantallas. Neon se sincroniza por detrás |
-| Acceso | Un código personal que se ingresa una sola vez por dispositivo. Sin usuarios ni contraseñas |
+| Acceso | Usuario y contraseña por persona (reemplazó al código personal el 28/12/2026; ver `2026-12-28-cuentas-design.md`) |
 | Modelo | Claude Opus 5.6, a comparar con Sonnet 5.6 (mitad de precio) antes de decidir |
 | Dibujos con IA | Quedan "sin revisar" hasta que Fran los aprueba |
 
@@ -48,7 +48,7 @@ Las mismas cinco del teléfono (`routines`, `routine_days`, `routine_items`, `se
 
 | Campo | Para qué |
 |---|---|
-| `owner_id` | Hoy siempre Fran. Permite sumar usuarios sin rehacer tablas |
+| `owner_id` | El identificador de la cuenta dueña de la fila |
 | `rev` | Número que crece con cada cambio. Con él, cada dispositivo pide solo lo que le falta |
 | `deleted_at` | Marca de borrado, para que lo borrado en un dispositivo se borre en los demás |
 
@@ -74,14 +74,12 @@ La estructura se versiona con migraciones SQL en `db/migrations/`.
 - El respaldo en archivo se mantiene. El recordatorio semanal se apaga en los dispositivos conectados.
 
 ### Acceso
-- El código es largo y aleatorio, lo genera un comando y se guarda en Vercel.
-- Al ingresarlo, el servidor deja una cookie firmada que JavaScript no puede leer. Se renueva con el uso.
-- Todos los endpoints la exigen. Sin ella, responden 401 y la app pide el código sin perder nada local.
-- Para desconectar todos los dispositivos se cambia la clave de firma.
-- El service worker nunca guarda respuestas de `/api/`.
+Se entra con usuario y contraseña, una cuenta por persona. Está en [`2026-12-28-cuentas-design.md`](2026-12-28-cuentas-design.md), que reemplaza al código personal único que había acá.
+
+El service worker nunca guarda respuestas de `/api/`.
 
 ### Secretos
-`DATABASE_URL`, `APP_ACCESS_CODE`, `COOKIE_SECRET` y `ANTHROPIC_API_KEY` viven en las variables de entorno de Vercel y, para probar local, en un `.env.local` que git ignora. Los carga Fran; nunca van por el chat ni al código.
+`DATABASE_URL`, `COOKIE_SECRET` y `ANTHROPIC_API_KEY` viven en las variables de entorno de Vercel y, para probar local, en un `.env.local` que git ignora. Los carga Fran a mano; nunca van por el chat ni al código.
 
 ### Entornos
 Neon permite ramas de la base: una **de desarrollo** para probar local y en los links de prueba, y la **principal** para la app real.
@@ -159,9 +157,9 @@ Los cuidados generados no reemplazan a los de la rutina: la nota de Fran se mues
 |---|---|
 | Un error de sincronización pisa datos buenos | Respaldo automático en el dispositivo antes de la primera sincronización; borrado con marca y no real; pruebas con dos dispositivos |
 | Un dibujo enseña mal una postura | Estado "sin revisar", validación de geometría y la nota de Fran siempre visible |
-| Alguien encuentra el link | Sin el código no hay acceso a datos ni a la IA |
+| Alguien encuentra el link | Sin una cuenta no hay acceso a datos ni a la IA |
 | Se filtra la API key | Solo vive en el servidor, con tope de gasto propio y se puede anular |
 | El plan gratis de Neon cambia o se llena | 1 GB sobra para texto de entrenamientos; es Postgres común y se puede mudar |
 
 ## 11. Fuera de alcance
-Varios usuarios, rutinas generadas por IA, suplementos y sincronización con la app cerrada.
+Rutinas generadas por IA, suplementos y sincronización con la app cerrada.

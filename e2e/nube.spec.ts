@@ -1,186 +1,49 @@
-import { devices, expect, test, type Browser, type Page } from '@playwright/test'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+import type { ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import {
+  allSaved, closeDevices, count, Device, dump, entered, finishSession, importRoutine, kill, ROUTINE_CSV, rows, rutinaB,
+  signIn, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
+} from './apoyo'
 
 /*
- * La nube de punta a punta: la API en Python con un Postgres temporal (`scripts/servidor_prueba.py`) y dos
- * navegadores con el build de producción. Cada uno tiene su propio `vite preview`, así "quedarse sin señal" es
- * apagar el suyo: la app sale del service worker y `/api` no responde. Las dos pruebas del mismo archivo comparten
- * puertos, por eso van en serie, y cada una arranca con una base vacía.
+ * La nube de punta a punta, con la cuenta dueña de prueba en dos dispositivos (cómo se arma, en `apoyo.ts`). Las
+ * pruebas del mismo archivo comparten puertos, por eso van en serie, y cada una arranca con una base vacía.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
-const ROUTINE_CSV = resolve('data/rutina-demo.csv')
-const API = 'http://127.0.0.1:8790'
-const CODE = 'PRUEBA-E2E' // el de scripts/servidor_prueba.py
-const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
-
-type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>
-
-const isUp = (url: string) => fetch(url).then((r) => r.ok, () => false)
-const exited = (child: ChildProcess) =>
-  child.exitCode !== null || child.signalCode !== null
-    ? Promise.resolve()
-    : new Promise<void>((done) => child.once('exit', () => done()))
-
-async function kill(child: ChildProcess | undefined): Promise<void> {
-  if (!child) return
-  child.kill('SIGTERM')
-  await exited(child)
-}
+const API_PORT = 8790
+const USER = 'duenia'
 
 let api: ChildProcess | undefined
-const devicesInUse: Device[] = []
 
-class Device {
-  private server: ChildProcess | undefined
-  page!: Page
-  private readonly port: number
-
-  private constructor(port: number) {
-    this.port = port
-  }
-
-  get origin(): string {
-    return `http://localhost:${this.port}`
-  }
-
-  static async open(browser: Browser, kind: 'iphone' | 'compu'): Promise<Device> {
-    const device = new Device(kind === 'iphone' ? 4181 : 4182)
-    devicesInUse.push(device)
-    await device.online()
-    const context = await browser.newContext({
-      ...(kind === 'iphone' ? devices['iPhone 13'] : devices['Desktop Safari']),
-      baseURL: device.origin,
-      acceptDownloads: true,
-    })
-    // sin la hoja de compartir del sistema, el respaldo se descarga
-    await context.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
-    device.page = await context.newPage()
-    return device
-  }
-
-  async online(): Promise<void> {
-    this.server = spawn(
-      process.execPath,
-      ['node_modules/vite/bin/vite.js', 'preview', '--port', String(this.port), '--strictPort'],
-      { stdio: 'ignore', env: { ...process.env, API_TARGET: API } },
-    )
-    await expect.poll(() => isUp(this.origin), { timeout: 20_000 }).toBe(true)
-  }
-
-  /** Sin señal. Antes, el service worker tiene que haber guardado la app. */
-  async offline(): Promise<void> {
-    await this.page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
-    await kill(this.server)
-    await expect.poll(() => isUp(this.origin), { timeout: 10_000 }).toBe(false)
-  }
-
-  async close(): Promise<void> {
-    await this.page?.context().close()
-    await kill(this.server)
-  }
-}
+const open = (browser: Browser, kind: 'iphone' | 'compu') =>
+  Device.open(browser, kind, kind === 'iphone' ? 4181 : 4182, `http://127.0.0.1:${API_PORT}`)
 
 test.beforeEach(async () => {
-  expect(await isUp(`${API}/api/health`), 'el puerto 8790 ya está ocupado').toBe(false)
-  api = spawn('uv', ['run', 'python', '-m', 'scripts.servidor_prueba'], { stdio: ['pipe', 'ignore', 'inherit'] })
-  await expect.poll(() => isUp(`${API}/api/health`), { timeout: 30_000 }).toBe(true)
+  api = await startApi(API_PORT)
 })
 
 test.afterEach(async () => {
-  await Promise.all(devicesInUse.splice(0).map((d) => d.close()))
+  await closeDevices()
   await kill(api)
 })
 
-/** Las filas de una tabla, leídas directo de la base del navegador. */
-async function rows(page: Page, table: string): Promise<Array<Record<string, unknown>>> {
-  return page.evaluate(
-    (name) =>
-      new Promise<Array<Record<string, unknown>>>((done, reject) => {
-        const open = indexedDB.open('app-gimnasio')
-        open.onerror = () => reject(open.error)
-        open.onsuccess = () => {
-          const db = open.result
-          const request = db.transaction(name).objectStore(name).getAll()
-          request.onsuccess = () => { db.close(); done(request.result) }
-          request.onerror = () => { db.close(); reject(request.error) }
-        }
-      }),
-    table,
-  )
-}
-
-const count = async (page: Page, table: string) => (await rows(page, table)).length
-
-/** Las cinco tablas enteras, ordenadas por id para poder compararlas. */
-async function dump(page: Page): Promise<Dump> {
-  const entries = await Promise.all(
-    TABLES.map(async (t) => [t, (await rows(page, t)).sort((a, b) => String(a.id).localeCompare(String(b.id)))] as const),
-  )
-  return Object.fromEntries(entries) as Dump
-}
-
 const activeRoutine = async (page: Page) => (await rows(page, 'routines')).filter((r) => r.isActive).map((r) => r.name)
 
-/** No queda nada por subir (tampoco nada rechazado). */
-const uploaded = (page: Page) => expect.poll(() => count(page, 'outbox'), { timeout: 20_000 }).toBe(0)
-
-async function allSaved(page: Page): Promise<void> {
-  await expect(page.getByText(/^Todo guardado/)).toBeVisible({ timeout: 20_000 })
-  await uploaded(page)
-}
-
-async function importRoutine(page: Page, file: Parameters<ReturnType<Page['getByLabel']>['setInputFiles']>[0]): Promise<void> {
-  await page.goto('/rutinas')
-  const input = page.getByLabel('Archivo CSV de la rutina')
-  await expect(input).toBeEnabled()
-  await input.setInputFiles(file)
-  await page.getByRole('button', { name: 'Guardar rutina' }).click()
-  await expect(page.getByText('Rutina guardada. Ahora es tu rutina activa.')).toBeVisible()
-}
-
-async function connect(page: Page): Promise<void> {
-  await page.goto('/rutinas')
-  await page.getByLabel('Tu código').fill(CODE)
-  await page.getByRole('button', { name: 'Conectar', exact: true }).click()
-  await allSaved(page)
-}
-
-/** Tilda la serie que sigue y, si ese ejercicio tiene descanso, lo saltea. */
-async function tickNext(page: Page): Promise<void> {
-  const before = await count(page, 'setLogs')
-  await page.getByRole('button', { name: /la que sigue/ }).click()
-  await expect.poll(() => count(page, 'setLogs')).toBe(before + 1)
-  const logs = await rows(page, 'setLogs')
-  const last = logs.sort((a, b) => String(a.doneAt).localeCompare(String(b.doneAt))).at(-1)!
-  const item = (await rows(page, 'routineItems')).find((i) => i.id === last.itemId)!
-  if (Number(item.restSeconds ?? 0) > 0) {
-    await expect(page).toHaveURL(/\/descanso$/)
-    await page.getByRole('button', { name: 'Saltar' }).click()
-  }
-  await expect(page).toHaveURL(/\/dia\//)
-}
-
-async function startDay(page: Page, day: 'lunes' | 'martes'): Promise<void> {
-  await page.goto('/')
-  await page.getByRole('button', { name: `Empezar ${day}` }).click()
-  await expect(page.getByRole('button', { name: /la que sigue/ })).toBeVisible()
-}
-
-async function finishSession(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'Terminar sesión' }).click()
-  await page.getByRole('button', { name: 'Terminar sin responder' }).click()
-  await expect(page.getByText('Te toca')).toBeVisible()
+/** Entra con la cuenta. Con `join`, el dispositivo tiene datos sin cuenta y se suman a ella. */
+async function connect(page: Page, { join = false } = {}): Promise<void> {
+  await signIn(page, USER)
+  if (join) await page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
+  await entered(page, USER)
 }
 
 test('una sesión sin señal en el iPhone aparece completa en la compu', async ({ browser }) => {
-  const iphone = await Device.open(browser, 'iphone')
-  const compu = await Device.open(browser, 'compu')
+  const iphone = await open(browser, 'iphone')
+  const compu = await open(browser, 'compu')
   await importRoutine(iphone.page, ROUTINE_CSV)
-  await connect(iphone.page)
+  await connect(iphone.page, { join: true })
   await connect(compu.page)
   expect(await dump(compu.page)).toEqual(await dump(iphone.page))
 
@@ -229,10 +92,10 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
 })
 
 test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguales', async ({ browser }) => {
-  const iphone = await Device.open(browser, 'iphone')
-  const compu = await Device.open(browser, 'compu')
+  const iphone = await open(browser, 'iphone')
+  const compu = await open(browser, 'compu')
   await importRoutine(iphone.page, ROUTINE_CSV)
-  await connect(iphone.page)
+  await connect(iphone.page, { join: true })
   await startDay(iphone.page, 'lunes')
   await tickNext(iphone.page)
   await tickNext(iphone.page)
@@ -272,18 +135,12 @@ test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguale
   for (const table of TABLES) expect(withoutStamp(restored[table]), table).toEqual(withoutStamp(file[table]))
 })
 
-const rutinaB = {
-  name: 'rutina-b.csv',
-  mimeType: 'text/csv',
-  buffer: Buffer.from('dia,bloque,ejercicio,series,reps\nViernes,Fuerza,Remo con mancuerna,3,10\n'),
-}
-
 test('activar otra rutina en la compu no corta la sesión en curso del iPhone', async ({ browser }) => {
-  const iphone = await Device.open(browser, 'iphone')
-  const compu = await Device.open(browser, 'compu')
+  const iphone = await open(browser, 'iphone')
+  const compu = await open(browser, 'compu')
   await importRoutine(iphone.page, rutinaB)
   await importRoutine(iphone.page, ROUTINE_CSV) // la última importada queda activa
-  await connect(iphone.page)
+  await connect(iphone.page, { join: true })
   await connect(compu.page)
 
   // sin señal: la compu no se entera de que hay una sesión, así que deja activar la otra

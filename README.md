@@ -31,7 +31,32 @@ React, TypeScript, Vite, Tailwind, Dexie (IndexedDB), Papa Parse y vite-plugin-p
 
 Los datos viven primero en el teléfono, en IndexedDB: en un gimnasio la señal suele ser mala y registrar una serie no puede depender de un servidor. El código está separado en tres capas: reglas (`src/domain`), acceso a datos (`src/data`) y pantallas (`src/app`, `src/components`).
 
-La sincronización con una base Postgres en Neon, con un servidor en Python y FastAPI, está en desarrollo en la rama `neon-ia`.
+Las cuentas y la sincronización con una base Postgres en Neon, con un servidor en Python y FastAPI, están en la rama `neon-ia` y todavía no están publicadas.
+
+## Cuentas
+
+En la rama `neon-ia`, Mis rutinas suma la sección **Cuenta**. Con una cuenta, tu historial se guarda en el servidor y lo ves igual en todos tus dispositivos. Sin cuenta, la app funciona igual que siempre y no manda tus datos a ningún lado.
+
+- Se entra con usuario y contraseña. No se pide mail.
+- No hay registro abierto: cada persona crea la suya desde un link de invitación, que sirve una sola vez. La cuenta dueña invita, da links para cambiar la contraseña y puede suspender a alguien.
+- Cada cuenta usa su propia base local. Dos personas pueden compartir un teléfono y cada una ve solo lo suyo.
+- Al entrar en un teléfono que ya tenía datos sin cuenta, la app pregunta si son tuyos antes de sumarlos.
+- Hace falta señal para entrar. Una vez adentro, sin señal se entrena igual y lo pendiente se sube después.
+
+### Qué se guarda y quién lo ve
+
+| Dónde | Qué |
+|---|---|
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y las rutinas, sesiones y series de cada cuenta |
+| Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
+| Dispositivo | Los datos de cada cuenta que entró ahí y los de sin cuenta. No se guarda ninguna contraseña |
+
+- Desde la app, cada cuenta ve solo lo suyo. La cuenta dueña ve los nombres de usuario, no los entrenamientos.
+- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos incluidos.
+- **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
+- No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
+
+El detalle está en [el diseño de las cuentas](docs/superpowers/specs/2026-12-28-cuentas-design.md).
 
 ## Correrla en local
 
@@ -60,6 +85,31 @@ En la rama `neon-ia` hacen falta además [uv](https://docs.astral.sh/uv/), Pytho
 uv sync
 npm run test:api       # pruebas del servidor
 npm run probar-nube    # app y servidor en local, con una base propia
+```
+
+`npm run e2e` también necesita todo eso: `e2e/nube.spec.ts` y `e2e/cuentas.spec.ts` levantan el servidor de verdad.
+
+## Probar las cuentas en tu máquina
+
+```bash
+npm run probar-nube               # en http://localhost:4300
+npm run probar-nube -- --red      # además, desde el teléfono en la misma red Wi-Fi
+```
+
+El script (`scripts/probar_nube.py`) compila la app, levanta un Postgres propio en la carpeta `.nube-local/`, crea dos cuentas de prueba (`duenia`, que es la dueña, y `ana`) y al arrancar muestra la dirección y con qué entrar. No usa `.env.local`, ni Neon, ni un Postgres que ya tengas andando. Se apaga con Ctrl+C; para empezar de cero, borrá `.nube-local/`.
+
+Para ver el circuito completo: entrá como `duenia`, abrí **Personas**, invitá a alguien y abrí el link en una ventana privada.
+
+## Secretos y comandos de cuentas
+
+Para usar una base de verdad hacen falta `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `COOKIE_SECRET` (ver `.env.example`). Los cargás vos, a mano: en Vercel para la app publicada y en `.env.local` en tu máquina, que git ignora. Nunca van al código ni se pegan en un chat.
+
+Lo que no se puede hacer desde la app se hace con un comando, que muestra a qué base va y pide confirmación:
+
+```bash
+uv run --env-file .env.local python -m server.accounts primera-cuenta --app <dirección de la app>   # link para crear la cuenta dueña
+uv run --env-file .env.local python -m server.accounts recuperar <usuario> --app <dirección>        # link de contraseña
+uv run --env-file .env.local python -m server.accounts borrar <usuario>                             # borra la cuenta y sus datos del servidor
 ```
 
 ## Formato del CSV
