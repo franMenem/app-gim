@@ -129,7 +129,7 @@ Es un traspaso, no una copia: si quedaran, se los podría sumar otra persona.
 3. Se activa la cuenta.
 4. Se vacía el espacio sin cuenta, solo de las filas que se copiaron y no cambiaron desde entonces, y se borra la anotación del paso 1.
 
-Si se corta en el medio no se pierde nada: con la cuenta activa, el paso 4 se completa al abrir. Sin ella, al volver a entrar con esa cuenta no se pregunta de nuevo: se repite desde el paso 2 con las filas anotadas, que no duplica. Mientras tanto esas filas no se le ofrecen a ninguna otra cuenta. Lo que se haya cargado después no entra en ese traspaso: se pregunta como siempre. Si el paso 2 falla sin cortarse, se borra la anotación y todo queda como antes de entrar.
+Si se corta en el medio no se pierde nada: con la cuenta activa, el paso 4 se completa al abrir. Sin ella, al volver a entrar con esa cuenta no se pregunta de nuevo: se repite desde el paso 2 con las filas anotadas, que no duplica. Mientras tanto esas filas no se le ofrecen a ninguna otra cuenta. Lo que se haya cargado después no entra en ese traspaso: se pregunta como siempre. La excepción es lo que cuelga de una fila anotada (un ejercicio agregado a esa rutina, por ejemplo): va con ella, porque suelto no se vería en ningún lado. Si el paso 2 falla sin cortarse, se borra la anotación y todo queda como antes de entrar.
 
 ### Salir
 - Se vuelve al espacio sin cuenta. La base de la cuenta queda guardada en el dispositivo con sus cambios pendientes, sin mostrarse, y se retoma al volver a entrar.
