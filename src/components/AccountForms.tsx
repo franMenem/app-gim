@@ -4,11 +4,16 @@ import type { Account } from '../data/accounts/device'
 import { box, labelText, outline, primary } from './accountStyles'
 import type { Actions } from './useAccountActions'
 
-const inputClass = 'h-11 rounded-[10px] border border-line bg-ground px-3 text-base font-normal text-fg disabled:opacity-40'
+const inputClass = 'border text-base font-normal text-fg disabled:opacity-40'
+const smallInput = 'h-11 rounded-[10px] border-line bg-ground px-3'
+const largeInput = 'h-[52px] rounded-xl border-line2 bg-surface px-4' // el de Entrar
+const largeButton = 'mt-2 h-[52px] rounded-xl bg-accent text-base font-bold text-onaccent disabled:opacity-40'
 
 /** Sin `account`, pide usuario y contraseña; con `account` (acceso vencido), solo la contraseña. */
-export function LoginForm({ account, actions: { cloud, doing, run }, blocked, describedBy }: {
-  account?: Account; actions: Actions; blocked?: boolean; describedBy?: string
+export function LoginForm({ account, actions: { cloud, doing, run }, blocked, describedBy, large, onEdit }: {
+  account?: Account; actions: Actions; blocked?: boolean; describedBy?: string; large?: boolean
+  /** Se escribió algo. */
+  onEdit?(): void
 }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -23,7 +28,7 @@ export function LoginForm({ account, actions: { cloud, doing, run }, blocked, de
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
+    <form onSubmit={submit} className={`flex flex-col ${large ? 'gap-4' : 'gap-2'}`}>
       <label className={labelText}>
         Usuario
         <input
@@ -35,8 +40,11 @@ export function LoginForm({ account, actions: { cloud, doing, run }, blocked, de
           value={account ? account.username : username}
           readOnly={account !== undefined}
           disabled={busy}
-          onChange={(e) => setUsername(e.target.value)}
-          className={inputClass}
+          onChange={(e) => {
+            setUsername(e.target.value)
+            onEdit?.()
+          }}
+          className={`${inputClass} ${large ? largeInput : smallInput}`}
         />
       </label>
       <label className={labelText}>
@@ -47,11 +55,14 @@ export function LoginForm({ account, actions: { cloud, doing, run }, blocked, de
           autoComplete="current-password"
           value={password}
           disabled={busy}
-          onChange={(e) => setPassword(e.target.value)}
-          className={inputClass}
+          onChange={(e) => {
+            setPassword(e.target.value)
+            onEdit?.()
+          }}
+          className={`${inputClass} ${large ? largeInput : smallInput}`}
         />
       </label>
-      <button type="submit" disabled={busy || blocked || !complete} aria-describedby={describedBy} className={primary}>
+      <button type="submit" disabled={busy || blocked || !complete} aria-describedby={describedBy} className={large ? largeButton : primary}>
         {doing === 'enter' ? 'Entrando…' : 'Entrar'}
       </button>
     </form>
@@ -83,11 +94,11 @@ export function PasswordForm({ account, actions: { cloud, doing, run, clearError
       <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden className="text-base" />
       <label className={labelText}>
         Contraseña actual
-        <input ref={first} name="password" type="password" autoComplete="current-password" value={current} disabled={busy} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
+        <input ref={first} name="password" type="password" autoComplete="current-password" value={current} disabled={busy} onChange={(e) => setCurrent(e.target.value)} className={`${inputClass} ${smallInput}`} />
       </label>
       <label className={labelText}>
         Contraseña nueva
-        <input name="new-password" type="password" autoComplete="new-password" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)} className={inputClass} />
+        <input name="new-password" type="password" autoComplete="new-password" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)} className={`${inputClass} ${smallInput}`} />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <button

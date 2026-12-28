@@ -1,6 +1,8 @@
-import { Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
+import { useAccount } from '../data/CloudProvider'
 import { Account } from './routes/Account'
 import { AccountLink } from './routes/AccountLink'
 import { AddRoutine } from './routes/AddRoutine'
@@ -12,6 +14,7 @@ import { Home } from './routes/Home'
 import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
+import { SignIn } from './routes/SignIn'
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -22,6 +25,25 @@ function Placeholder({ title }: { title: string }) {
 }
 
 export function App() {
+  // se leyó de `localStorage` al cargar: no hay un "cargando" en el que mostrar Entrar por error
+  const { account } = useAccount()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const outside = !account && !matchPath('/cuenta/link', pathname)
+
+  // así al entrar se llega a Hoy
+  useEffect(() => {
+    if (outside && pathname !== '/') navigate('/', { replace: true })
+  }, [outside, pathname, navigate])
+
+  if (outside) {
+    return (
+      <RouteErrorBoundary>
+        <SignIn />
+      </RouteErrorBoundary>
+    )
+  }
+
   return (
     <>
       <RouteErrorBoundary>
@@ -40,7 +62,7 @@ export function App() {
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>
       </RouteErrorBoundary>
-      <BottomNav />
+      {account && <BottomNav />}
     </>
   )
 }

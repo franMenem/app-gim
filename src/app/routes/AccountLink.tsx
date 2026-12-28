@@ -9,6 +9,7 @@ import { problemText } from '../../components/cloudTexts'
 import { isSafariNotInstalled } from '../../components/InstallNotice'
 import { AccountError, type LinkInfo } from '../../data/accounts/client'
 import { useAccount, useAccountsApi } from '../../data/CloudProvider'
+import { useGuestSpace } from '../../data/hooks'
 
 const inputClass = 'h-11 rounded-[10px] border border-line bg-ground px-3 text-base font-normal text-fg disabled:opacity-40 read-only:text-muted'
 const goLink = 'flex h-11 items-center justify-center rounded-[10px] border border-line text-sm font-semibold text-accent'
@@ -57,6 +58,8 @@ function Title({ children }: { children: ReactNode }) {
 function LinkPage({ token }: { token: string }) {
   const accounts = useAccountsApi()
   const { account, syncNow } = useAccount()
+  // se lee desde ya: `Done` lo necesita apenas se dibuja
+  const guest = useGuestSpace()
   const [view, setView] = useState<View>(token ? { kind: 'checking' } : { kind: 'gone' })
   const started = useRef(false)
 
@@ -81,33 +84,36 @@ function LinkPage({ token }: { token: string }) {
     setView({ kind: 'done', link })
   }
 
-  if (view.kind === 'form') {
-    return (
-      <LinkForm
-        token={token}
-        link={view.link}
-        onDone={() => done(view.link)}
-        onGone={() => setView({ kind: 'gone' })}
-      />
-    )
-  }
-  if (view.kind === 'done') return <Done link={view.link} />
+  if (view.kind === 'done') return <Done link={view.link} guestData={guest?.hasData ?? false} />
   return (
     <>
-      <Title>Cuenta</Title>
-      {view.kind === 'checking' && <p role="status" className="m-0 text-soft">Comprobando el link…</p>}
-      {view.kind === 'gone' && (
+      {view.kind === 'form' ? (
+        <LinkForm
+          token={token}
+          link={view.link}
+          onDone={() => done(view.link)}
+          onGone={() => setView({ kind: 'gone' })}
+        />
+      ) : (
         <>
-          <p role="alert" className={warnBox}>Este link ya no sirve. Pedí uno nuevo.</p>
-          <p className="m-0 text-sm text-soft">Si ya creaste tu cuenta, probá entrar.</p>
+          <Title>Cuenta</Title>
+          {view.kind === 'checking' && <p role="status" className="m-0 text-soft">Comprobando el link…</p>}
+          {view.kind === 'gone' && (
+            <>
+              <p role="alert" className={warnBox}>Este link ya no sirve. Pedí uno nuevo.</p>
+              <p className="m-0 text-sm text-soft">Si ya creaste tu cuenta, probá entrar.</p>
+            </>
+          )}
+          {view.kind === 'failed' && (
+            <>
+              <p role="alert" className={warnBox}>{view.text}</p>
+              <button type="button" onClick={() => void check()} className={primary}>Reintentar</button>
+            </>
+          )}
         </>
       )}
-      {view.kind === 'failed' && (
-        <>
-          <p role="alert" className={warnBox}>{view.text}</p>
-          <button type="button" onClick={() => void check()} className={primary}>Reintentar</button>
-        </>
-      )}
+      {/* sin cuenta no hay barra para salir de acá */}
+      {!account && <Link to="/" className={goLink}>Entrar</Link>}
     </>
   )
 }
@@ -182,29 +188,34 @@ function LinkForm({ token, link, onDone, onGone }: { token: string; link: LinkIn
 }
 
 /** No entra sola: en iPhone el link abre en Safari, y la app instalada tiene sus datos aparte. */
-function Done({ link }: { link: LinkInfo }) {
+function Done({ link, guestData }: { link: LinkInfo; guestData: boolean }) {
   const { account } = useAccount()
   const reset = link.kind === 'reset'
   // con la misma cuenta activa se puede ir derecho: Cuenta pide la contraseña nueva
   const other = account && account.username !== link.username ? account : undefined
+  let text = 'Ya podés entrar con la contraseña nueva.'
+  if (!reset) {
+    if (!isSafariNotInstalled()) {
+      text = 'Ya podés entrar con tu usuario y contraseña. En el iPhone, la app se instala desde Safari: Compartir → Agregar a inicio.'
+    } else if (!account && guestData) {
+      // los datos de Safari solo se pueden sumar entrando en Safari
+      text = 'Entrá primero acá, para sumar a tu cuenta lo que ya cargaste en Safari. Después instalá la app: Compartir → Agregar a inicio.'
+    } else {
+      text = 'Instalá la app: Compartir → Agregar a inicio. Después abrila desde ahí y entrá con tu usuario y contraseña.'
+    }
+  }
 
   return (
     <>
       <Title>{reset ? 'Listo: cambiaste la contraseña.' : 'Tu cuenta está lista'}</Title>
-      <p role="status" className="m-0 text-soft">
-        {reset
-          ? 'Ya podés entrar con la contraseña nueva.'
-          : isSafariNotInstalled()
-            ? 'Instalá la app: Compartir → Agregar a inicio. Después abrila desde ahí y entrá con tu usuario y contraseña, en Mis rutinas.'
-            : 'Ya podés entrar con tu usuario y contraseña, en Mis rutinas. En el iPhone, la app se instala desde Safari: Compartir → Agregar a inicio.'}
-      </p>
+      <p role="status" className="m-0 text-soft">{text}</p>
       {other ? (
         <>
           <p className={warnBox}>En este navegador ya hay una cuenta: primero salí de {other.username}.</p>
-          <Link to="/rutinas" className={goLink}>Ir a Cuenta</Link>
+          <Link to="/cuenta" className={goLink}>Ir a Cuenta</Link>
         </>
       ) : (
-        <Link to="/rutinas" className={goLink}>Entrar acá</Link>
+        <Link to={account ? '/cuenta' : '/'} className={goLink}>Entrar acá</Link>
       )}
     </>
   )

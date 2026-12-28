@@ -12,6 +12,7 @@ import { db } from '../../data/db'
 import { markConnected } from '../../data/sync/cloud'
 import { createRepos } from '../../data/createRepos'
 import { ReposProvider } from '../../data/ReposProvider'
+import { sampleDraft } from '../../data/testFixtures'
 import { resetDb } from '../../test/renderScreen'
 
 const PASSWORD = 'una clave larga'
@@ -180,11 +181,100 @@ test('fuera de Safari de iPhone dice que ya puede entrar y cómo instalarla en e
   expect(await screen.findByText(INSTALL)).toHaveTextContent('Ya podés entrar')
 })
 
-test('"Entrar acá" lleva a Cuenta', async () => {
+test('sin cuenta, "Entrar acá" lleva a Entrar', async () => {
   const { user } = open(cloud.link('invite'))
   await create(user)
   await user.click(await screen.findByRole('link', { name: 'Entrar acá' }))
-  expect(screen.getByTestId('ubicacion')).toHaveTextContent('/rutinas')
+  expect(screen.getByTestId('ubicacion').textContent).toBe('/')
+})
+
+describe('sin cuenta, siempre hay un enlace a Entrar', () => {
+  const entrar = () => screen.getByRole('link', { name: 'Entrar' })
+
+  test('mientras comprueba el link, con el formulario y si ya no sirve', async () => {
+    let release!: () => void
+    device.beforeServer = () => new Promise<void>(resolve => { release = resolve })
+    open(cloud.link('invite'))
+    expect(await screen.findByText('Comprobando el link…')).toBeInTheDocument()
+    expect(entrar()).toHaveAttribute('href', '/')
+    await waitFor(() => expect(release).toBeDefined())
+    release()
+    await screen.findByRole('button', { name: 'Crear cuenta' })
+    expect(entrar()).toHaveAttribute('href', '/')
+    cleanup()
+
+    device.beforeServer = undefined
+    open('no-existe')
+    await screen.findByText(GONE)
+    expect(entrar()).toHaveAttribute('href', '/')
+  })
+
+  test('si no se pudo comprobar', async () => {
+    device.online = false
+    open(cloud.link('invite'))
+    await screen.findByRole('button', { name: 'Reintentar' })
+    expect(entrar()).toHaveAttribute('href', '/')
+  })
+
+  test('con una cuenta activa no: está la barra', async () => {
+    const ana = cloud.add('ana', PASSWORD)
+    setActiveAccount(ana)
+    open(cloud.link('invite'), { account: ana })
+    await screen.findByRole('button', { name: 'Crear cuenta' })
+    expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument()
+  })
+})
+
+describe('con datos cargados sin cuenta', () => {
+  const FIRST = 'Entrá primero acá, para sumar a tu cuenta lo que ya cargaste en Safari. Después instalá la app: Compartir → Agregar a inicio.'
+  const guestData = () => createRepos().routines.importDraft(sampleDraft(), 'Mía')
+
+  test('en Safari sin instalar pide entrar ahí antes de instalar, apenas se crea la cuenta', async () => {
+    nav.standalone = false
+    await guestData()
+    const { user } = open(cloud.link('invite'))
+    await create(user)
+    await screen.findByText('Tu cuenta está lista')
+    expect(screen.getByRole('status')).toHaveTextContent(FIRST)
+  })
+
+  test('fuera de Safari, el texto de siempre', async () => {
+    await guestData()
+    const { user } = open(cloud.link('invite'))
+    await create(user)
+    expect(await screen.findByText(INSTALL)).toHaveTextContent('Ya podés entrar')
+    expect(screen.queryByText(FIRST)).not.toBeInTheDocument()
+  })
+
+  test('con otra cuenta activa, el texto de siempre', async () => {
+    nav.standalone = false
+    await guestData()
+    const ana = cloud.add('ana', PASSWORD)
+    setActiveAccount(ana)
+    const { user } = open(cloud.link('invite'), { account: ana })
+    await create(user)
+    expect(await screen.findByText(INSTALL)).toHaveTextContent('Instalá la app')
+    expect(screen.queryByText(FIRST)).not.toBeInTheDocument()
+  })
+
+  test('en un link de contraseña no cambia', async () => {
+    nav.standalone = false
+    await guestData()
+    const { user } = open(cloud.link('reset', cloud.add('ana', PASSWORD).id))
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'otra clave bien larga')
+    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+    expect(await screen.findByText('Ya podés entrar con la contraseña nueva.')).toBeInTheDocument()
+    expect(screen.queryByText(FIRST)).not.toBeInTheDocument()
+  })
+})
+
+test('ningún texto del link manda a Mis rutinas', async () => {
+  nav.standalone = false
+  const { user } = open(cloud.link('invite'))
+  await create(user)
+  await screen.findByText('Tu cuenta está lista')
+  expect(screen.getByRole('status')).toHaveTextContent('entrá con tu usuario y contraseña.')
+  expect(document.body).not.toHaveTextContent('Mis rutinas')
 })
 
 test('con otra cuenta activa dice que primero hay que salir', async () => {
@@ -194,7 +284,7 @@ test('con otra cuenta activa dice que primero hay que salir', async () => {
   await create(user)
   expect(await screen.findByText(/primero salí de ana/)).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Entrar acá' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Ir a Cuenta' })).toHaveAttribute('href', '/rutinas')
+  expect(screen.getByRole('link', { name: 'Ir a Cuenta' })).toHaveAttribute('href', '/cuenta')
   expect(activeAccount()?.id).toBe(ana.id)
 })
 
@@ -217,7 +307,7 @@ describe('link de contraseña', () => {
     expect(screen.getByText('Ya podés entrar con la contraseña nueva.')).toBeInTheDocument()
     expect(screen.queryByText(INSTALL)).not.toBeInTheDocument()
     expect(cloud.account(ana.id).password).toBe(NEXT)
-    expect(screen.getByRole('link', { name: 'Entrar acá' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Entrar acá' })).toHaveAttribute('href', '/')
   })
 
   test('con esa misma cuenta activa, al terminar sincroniza: Cuenta pide la contraseña nueva enseguida', async () => {
@@ -240,7 +330,7 @@ describe('link de contraseña', () => {
     setActiveAccount(other)
     const { user } = open(cloud.link('reset', ana.id), { account: other })
     await change(user)
-    expect(await screen.findByRole('link', { name })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name })).toHaveAttribute('href', '/cuenta')
     expect(activeAccount()?.id).toBe(other.id)
   })
 })

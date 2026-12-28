@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useRepos } from '../data/ReposProvider'
 import { parseRoutineCsv, type CsvError } from '../domain/csv/parse'
 import type { RoutineDraft } from '../domain/types'
@@ -59,7 +60,7 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     try {
       await routines.importDraft(draft, name.trim(), weeks)
       setChosen(undefined)
-      setMessage({ kind: 'ok', text: 'Rutina guardada. Ahora es tu rutina activa.' })
+      setMessage({ kind: 'ok', text: 'Rutina guardada. Ya está en uso.' })
     } catch {
       setMessage({ kind: 'error', text: 'No se pudo guardar la rutina. Probá de nuevo.' })
     } finally {
@@ -71,22 +72,18 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
 
   return (
     <section className="flex flex-col gap-2.5" aria-labelledby="importar-titulo">
-      <h2 id="importar-titulo" className="font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">
-        Importar una rutina
-      </h2>
-
-      <div className="flex flex-col items-center gap-2.5 rounded-2xl border-2 border-dashed border-line2 px-4 py-5 text-center">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9AA8B6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 pb-6 pt-9 text-center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none stroke-accent">
           <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
         </svg>
-        <span className="font-semibold">Elegí un archivo .csv</span>
-        <span className="text-sm text-muted">Una fila por ejercicio. Te muestro cómo queda antes de guardarla.</span>
+        <h2 id="importar-titulo" className="m-0 mt-1 text-[19px] font-bold">Elegí el archivo de tu rutina</h2>
+        <p className="m-0 text-[15px] text-muted">Es un .csv con una fila por ejercicio. Antes de guardarla te muestro cómo queda.</p>
         <button
           type="button"
           disabled={blocked}
           aria-describedby={blocked ? blockedNoteId : undefined}
           onClick={() => fileInput.current?.click()}
-          className="flex h-12 items-center rounded-xl bg-accent px-5 font-bold text-onaccent disabled:opacity-40"
+          className="mt-3 flex h-[52px] w-full items-center justify-center rounded-xl bg-accent font-bold text-onaccent disabled:opacity-40"
         >
           Elegir archivo
         </button>
@@ -103,19 +100,22 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       </div>
 
       {message && (
-        <p role="status" className={`rounded-xl px-3.5 py-3 text-sm font-semibold ${message.kind === 'ok' ? 'bg-donebg text-done' : 'bg-warnbg text-warn'}`}>
-          {message.text}
-        </p>
+        <div role="status" className={`flex flex-col rounded-xl px-3.5 py-3 text-sm font-semibold ${message.kind === 'ok' ? 'bg-donebg text-done' : 'bg-warnbg text-warn'}`}>
+          <span>{message.text}</span>
+          {message.kind === 'ok' && (
+            <Link to="/rutinas" className="flex min-h-11 items-center self-start text-accent underline">Ver mis rutinas</Link>
+          )}
+        </div>
       )}
 
       {chosen && 'errors' in chosen && (
-        <div role="alert" className="flex flex-col gap-2 rounded-2xl bg-warnbg p-3.5">
+        <div role="alert" className="flex flex-col gap-2 break-words rounded-2xl bg-warnbg p-3.5">
           <span className="flex items-center gap-2 font-bold text-warn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
               <path d="M12 4l9 16H3z" />
               <path d="M12 10v4M12 17h.01" />
             </svg>
-            {chosen.fileName} tiene {plural(chosen.errors.length, 'error', 'errores')}
+            <span className="min-w-0 break-words">{chosen.fileName} tiene {plural(chosen.errors.length, 'error', 'errores')}</span>
           </span>
           {chosen.errors.map((error, i) => (
             <span key={i} className="text-sm text-warn/90">{error.message}</span>
@@ -164,14 +164,14 @@ function Preview(props: {
       <ul className="flex flex-col text-sm">
         {draft.days.map((day, i) => (
           <li key={i} className={`flex justify-between gap-3 py-1.5 ${i > 0 ? 'border-t border-line' : ''}`}>
-            <span className="min-w-0 font-semibold">{day.title ? `${day.name} · ${day.title}` : day.name}</span>
+            <span className="min-w-0 break-words font-semibold">{day.title ? `${day.name} · ${day.title}` : day.name}</span>
             <span className="shrink-0 text-muted">{plural(day.items.length, 'ejercicio', 'ejercicios')}</span>
           </li>
         ))}
       </ul>
 
       {warnings.map((warning) => (
-        <p key={warning} className="m-0 text-[13px] text-muted">{warning}</p>
+        <p key={warning} className="m-0 break-words text-[13px] text-muted">{warning}</p>
       ))}
 
       <label className="flex flex-col gap-1.5 text-[15px] font-semibold">
@@ -196,7 +196,7 @@ function Preview(props: {
       </label>
       {props.weeksInvalid && <p className="m-0 text-sm text-warn">{DURATION_ERROR}</p>}
 
-      <p className="m-0 text-[13px] text-muted">Al guardarla queda como tu rutina activa.</p>
+      <p className="m-0 text-[13px] text-muted">Al guardarla queda en uso.</p>
       <div className="flex flex-col gap-2">
         <button
           type="button"

@@ -1,6 +1,6 @@
 /**
- * "Personas", dentro de Cuenta y solo en la cuenta dueña: invitar, dar un link de contraseña y suspender. Se pide al
- * abrirla y no se guarda en el dispositivo. El servidor exige ser dueña en cada acción.
+ * "Personas", lo que despliega su fila en Cuenta, solo en la cuenta dueña: invitar, dar un link de contraseña y
+ * suspender. Se pide al abrirla y no se guarda en el dispositivo. El servidor exige ser dueña en cada acción.
  */
 import { useEffect, useRef, useState } from 'react'
 import { AccountError, type People } from '../data/accounts/client'
@@ -17,20 +17,7 @@ type Shown = { kind: 'invite' | 'reset'; title: string; lasts: string; url: stri
 
 const linkUrl = (token: string) => `${location.origin}/cuenta/link#${token}`
 
-export function PeoplePanel() {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((shown) => !shown)} className={outline}>
-        Personas
-      </button>
-      {/* al cerrarla se desmonta todo: el link, que es un secreto, no queda */}
-      {open && <PeopleList />}
-    </>
-  )
-}
-
-function PeopleList() {
+export function PeopleList() {
   const accounts = useAccountsApi()
   const { noticeNoAccess } = useAccount()
   const [listing, setListing] = useState<People>()
@@ -98,7 +85,7 @@ function PeopleList() {
       )}
       {listing && (
         <>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <ul aria-label="Personas" className="m-0 flex list-none flex-col gap-3 p-0">
             {listing.people.map((person) => (
               <PersonRow
                 key={person.id}

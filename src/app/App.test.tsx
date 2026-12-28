@@ -1,31 +1,31 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { CloudProvider } from '../data/CloudProvider'
 import { ReposProvider } from '../data/ReposProvider'
 import { App } from './App'
 
+const ana = { id: 'a1', username: 'ana', isOwner: false }
+
+// con cuenta: sin ella solo se ve Entrar (`SignIn.test.tsx`)
+const at = (path: string) =>
+  render(
+    <CloudProvider account={ana}>
+      <ReposProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>
+      </ReposProvider>
+    </CloudProvider>,
+  )
+
 test('la navegación inferior lleva a cada sección', async () => {
   const user = userEvent.setup()
-  render(
-    <ReposProvider>
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>
-    </ReposProvider>,
-  )
+  at('/')
   await user.click(screen.getByRole('link', { name: 'Mis rutinas' }))
   expect(screen.getByRole('heading', { name: 'Mis rutinas' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Mis rutinas' })).toHaveAttribute('aria-current', 'page')
 })
-
-const at = (path: string) =>
-  render(
-    <ReposProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </ReposProvider>,
-  )
 
 test.each([['/rutinas/agregar', 'Agregar rutina'], ['/rutinas/agregar/', 'Agregar rutina'], ['/cuenta', 'Cuenta'], ['/cuenta/', 'Cuenta']])(
   '%s tiene su pantalla, con volver a Mis rutinas y sin barra',
@@ -40,4 +40,16 @@ test.each([['/rutinas/agregar', 'Agregar rutina'], ['/rutinas/agregar/', 'Agrega
 test('en la página del link se sigue viendo la barra', () => {
   at('/cuenta/link')
   expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
+})
+
+test.each(['/cuenta/link', '/cuenta/link/'])('sin cuenta, %s muestra la página del link y sin barra', async path => {
+  render(
+    <ReposProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </ReposProvider>,
+  )
+  expect(await screen.findByText('Este link ya no sirve. Pedí uno nuevo.')).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
 })

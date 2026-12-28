@@ -93,3 +93,14 @@ export function formatDayMonthNumeric(value: string | Date): string {
   if (!isValid(d)) return NO_DATE
   return `${d.getDate()}/${d.getMonth() + 1}`
 }
+
+const SHORT_DAYS: Record<string, string> = {
+  lunes: 'Lu', martes: 'Ma', miercoles: 'Mi', jueves: 'Ju', viernes: 'Vi', sabado: 'Sá', domingo: 'Do',
+}
+
+/** "Lunes" → "Lu" (con o sin tilde); un nombre que no es un día de la semana vuelve igual, sin espacios de más. */
+export function dayLabel(name: string): string {
+  const clean = name.trim().replace(/\s+/g, ' ')
+  const key = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return SHORT_DAYS[key] ?? clean
+}

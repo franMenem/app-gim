@@ -1,4 +1,4 @@
-import { daysSince, defaultRoutineName, formatClock, formatDayMonth, formatDayMonthNumeric, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
+import { dayLabel, daysSince, defaultRoutineName, formatClock, formatDayMonth, formatDayMonthNumeric, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
 
 test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
   expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
@@ -84,4 +84,15 @@ test('una fecha inválida se escribe "—" en lugar de romper', () => {
 test('daysSince y minutesSince con fecha inválida dan 0', () => {
   expect(daysSince('xx', new Date(2026, 9, 21))).toBe(0)
   expect(minutesSince('xx', new Date(2026, 9, 21))).toBe(0)
+})
+
+test('dayLabel acorta los días de la semana y deja igual los demás nombres', () => {
+  expect(['Lunes', 'Martes', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(dayLabel)).toEqual(['Lu', 'Ma', 'Ju', 'Vi', 'Sá', 'Do'])
+  expect(dayLabel('miércoles')).toBe('Mi')
+  expect(dayLabel('Miercoles')).toBe('Mi')
+  expect(dayLabel('  LUNES ')).toBe('Lu')
+  expect(dayLabel('sabado')).toBe('Sá')
+  expect(dayLabel('  Día   1 ')).toBe('Día 1')
+  expect(dayLabel('Torso')).toBe('Torso')
+  expect(dayLabel('Lunes A')).toBe('Lunes A')
 })

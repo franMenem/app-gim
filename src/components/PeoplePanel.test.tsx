@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { AccountPanel } from './AccountPanel'
+import { Account as AccountScreen } from '../app/routes/Account'
 import { setActiveAccount, type Account } from '../data/accounts/device'
 import { createFakeCloud, type FakeCloud, type FakeDevice } from '../data/accounts/fakeCloud'
 import { CloudProvider } from '../data/CloudProvider'
@@ -48,10 +48,10 @@ async function renderAccount(account = owner, { problem }: { problem?: string } 
   await db.outbox.clear()
   device.requests = []
   const { accounts, api } = device.page(account.id)
-  return renderScreen('/rutinas', {
-    '/rutinas': (
+  return renderScreen('/cuenta', {
+    '/cuenta': (
       <CloudProvider db={db} api={api} accounts={accounts} account={account} reload={() => {}}>
-        <AccountPanel />
+        <AccountScreen />
       </CloudProvider>
     ),
   })
@@ -60,10 +60,12 @@ async function renderAccount(account = owner, { problem }: { problem?: string } 
 async function openPeople(account = owner) {
   const view = await renderAccount(account)
   await view.user.click(await screen.findByRole('button', { name: 'Personas' }))
-  await screen.findByRole('list')
+  await people()
   return view
 }
 
+/** Hay más listas en la pantalla: esta es la de las cuentas. */
+const people = () => screen.findByRole('list', { name: 'Personas' })
 const row = (name: string) => screen.getByText(name, { selector: 'li span' }).closest('li')!
 const linkField = () => screen.findByRole('textbox', { name: 'Link' })
 const setShare = (share: unknown) => Object.defineProperty(nav, 'share', { configurable: true, value: share })
@@ -90,7 +92,7 @@ test('arranca cerrada y se pide al abrir; no se guarda en el dispositivo', async
   expect(paths()).toEqual([])
   await user.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  expect(await screen.findByRole('list')).toBeInTheDocument()
+  expect(await people()).toBeInTheDocument()
   expect(paths()).toEqual(['/api/people'])
   expect(JSON.stringify([{ ...localStorage }, await db.meta.toArray()])).not.toContain('beto')
 })
@@ -111,7 +113,7 @@ test('sin señal lo dice y deja reintentar', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Hace falta señal para ver las personas.')
   device.online = true
   await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByRole('list')).toBeInTheDocument()
+  expect(await people()).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -189,7 +191,7 @@ describe('links', () => {
     await user.click(screen.getByRole('button', { name: 'Personas' }))
     expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Personas' }))
-    await screen.findByRole('list')
+    await people()
     expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
   })
 })

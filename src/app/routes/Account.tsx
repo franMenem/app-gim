@@ -1,9 +1,225 @@
+/** Cuenta: ver si todo está guardado, sincronizar, administrar personas, el respaldo y salir. */
+import { useEffect, useRef, useState } from 'react'
+import { LoginForm, PasswordForm } from '../../components/AccountForms'
+import { box, link, outline, primary, powerBox, warnBox } from '../../components/accountStyles'
+import { Avatar } from '../../components/Avatar'
+import { BackupPanel } from '../../components/BackupPanel'
+import { FAILED, NEW_VERSION_TEXT, NO_ACCESS_TEXT, rejectedText } from '../../components/cloudTexts'
+import { ListCard, ListRow } from '../../components/ListCard'
+import { OpenSessionNote } from '../../components/OpenSessionNote'
+import { PeopleList } from '../../components/PeoplePanel'
+import { QuestionBox } from '../../components/QuestionBox'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { useAccountActions, type Actions } from '../../components/useAccountActions'
+import type { Account as User } from '../../data/accounts/device'
+import { useCloudStatus, useOpenSession, useSnapshotFile, type CloudStatus } from '../../data/hooks'
+import { plural } from '../../lib/format'
+import { shareOrDownload } from '../../lib/share'
+
+const NOTE_ID = 'cuenta-sesion-abierta'
 
 export function Account() {
+  const actions = useAccountActions()
+  const { cloud: { account }, question, error } = actions
+  const status = useCloudStatus()
+  const snapshot = useSnapshotFile()
+  const openSession = useOpenSession()
+  const [downloadFailed, setDownloadFailed] = useState(false)
+  const expired = status?.problem === 'no_access'
+  const noteId = openSession ? NOTE_ID : undefined
+
+  /** Va directo desde el toque, con el archivo ya armado: si no, Safari no abre la hoja de compartir. */
+  function download() {
+    if (!snapshot) return
+    setDownloadFailed(false)
+    shareOrDownload(snapshot).catch(() => setDownloadFailed(true))
+  }
+
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 pb-10 pt-6">
       <ScreenHeader title="Cuenta" back="/rutinas" backLabel="Volver a Mis rutinas" />
+      {/* sin cuenta `App` no llega a esta pantalla: es solo el instante entre salir y la recarga */}
+      {account && <Identity account={account} status={status} />}
+
+      {question ? (
+        <QuestionBox question={question} actions={actions} />
+      ) : (
+        account && status && (expired ? (
+          <div className="flex flex-col gap-2.5">
+            <p className={warnBox}>{NO_ACCESS_TEXT}</p>
+            <LoginForm account={account} actions={actions} />
+          </div>
+        ) : (
+          <Options account={account} status={status} actions={actions} />
+        ))
+      )}
+      {error && <p role="alert" className={warnBox}>{error}</p>}
+      {openSession && (
+        <OpenSessionNote dayId={openSession.dayId} id={NOTE_ID} text="Terminá o descartá el entrenamiento para salir o restaurar un respaldo." />
+      )}
+
+      {/* mientras la sesión abierta carga (`undefined`), tampoco se puede */}
+      <BackupPanel blocked={openSession !== null} blockedNoteId={noteId} />
+      {snapshot && (
+        <button type="button" onClick={download} className={link}>
+          Bajar la copia de antes de sumar los datos
+        </button>
+      )}
+      {downloadFailed && <p role="alert" className={warnBox}>No se pudo bajar la copia. Probá de nuevo.</p>}
+
+      {account && !question && (
+        <Leave
+          pending={status ? status.pending + status.blocked : 0}
+          expired={expired}
+          blocked={openSession !== null}
+          noteId={noteId}
+          actions={actions}
+        />
+      )}
     </main>
+  )
+}
+
+/** Todo lo de este teléfono está en el servidor. */
+const isSaved = ({ pending, blocked, lastSyncAt, problem }: CloudStatus) =>
+  pending === 0 && blocked === 0 && !problem && lastSyncAt !== undefined
+
+/** La línea de abajo del nombre, cuando no está todo guardado: lo que falta subir o que nunca se sincronizó. */
+function summary(status: CloudStatus): string | undefined {
+  const { pending, blocked, syncing, problem } = status
+  if (pending > 0) return `${plural(pending, 'cambio', 'cambios')} sin subir`
+  if (blocked > 0 || problem || isSaved(status)) return undefined
+  return syncing ? 'Sincronizando por primera vez…' : 'Todavía sin sincronizar'
+}
+
+function Identity({ account, status }: { account: User; status: CloudStatus | undefined }) {
+  const line = status && summary(status)
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-3.5">
+        <Avatar username={account.username} size="large" />
+        <p className="m-0 min-w-0 break-all text-xl font-bold">{account.username}</p>
+        {status && isSaved(status) && (
+          <span role="status" className="flex-none rounded-full bg-donebg px-2.5 py-0.5 text-xs font-semibold text-done">Guardado</span>
+        )}
+      </div>
+      {line && <p role="status" className="m-0 text-sm font-semibold text-soft">{line}</p>}
+      {status?.problem === 'offline' && <p className={powerBox}>Sin conexión. Se sube solo cuando vuelva.</p>}
+      {status?.problem === 'server_error' && <p className={powerBox}>El servidor no respondió. Se reintenta solo.</p>}
+      {status?.problem === 'update_required' && <p className={warnBox}>{NEW_VERSION_TEXT}</p>}
+      {status && status.blocked > 0 && <p className={warnBox}>{rejectedText(status.blocked)}</p>}
+    </div>
+  )
+}
+
+/** La primera tarjeta, con el acceso al día. */
+function Options({ account, status, actions }: { account: User; status: CloudStatus; actions: Actions }) {
+  const { cloud, doing, clearError } = actions
+  const [people, setPeople] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [changed, setChanged] = useState(false)
+  const [syncFailed, setSyncFailed] = useState(false)
+  const busy = Boolean(doing)
+
+  const sync = () => {
+    clearError()
+    setSyncFailed(false)
+    setChanged(false)
+    cloud.syncNow().catch(() => setSyncFailed(true))
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <ListCard>
+        <ListRow label={status.syncing ? 'Sincronizando…' : 'Sincronizar ahora'} disabled={status.syncing || busy} onClick={sync} />
+        {account.isOwner && (
+          <ListRow label="Personas" detail="Invitar y administrar cuentas" expanded={people} chevron onClick={() => setPeople((shown) => !shown)}>
+            {/* al cerrar la fila se desmonta todo: el link, que es un secreto, no queda */}
+            {people && <PeopleList />}
+          </ListRow>
+        )}
+        <ListRow
+          label="Cambiar contraseña"
+          expanded={changing}
+          chevron
+          disabled={busy}
+          onClick={() => {
+            clearError()
+            setChanged(false)
+            setChanging((shown) => !shown)
+          }}
+        >
+          {changing && (
+            <PasswordForm
+              account={account}
+              actions={actions}
+              onClose={(done) => {
+                setChanging(false)
+                setChanged(done)
+              }}
+            />
+          )}
+        </ListRow>
+      </ListCard>
+      {syncFailed && <p role="alert" className={warnBox}>{FAILED}</p>}
+      {changed && <p role="status" className="m-0 text-sm font-semibold text-done">Listo: cambiaste la contraseña.</p>}
+    </div>
+  )
+}
+
+/** Salir y su confirmación. */
+function Leave({ pending, expired, blocked, noteId, actions }: {
+  pending: number; expired: boolean; blocked: boolean; noteId?: string; actions: Actions
+}) {
+  const [confirming, setConfirming] = useState(false)
+  if (confirming) return <LeaveBox pending={pending} expired={expired} actions={actions} onClose={() => setConfirming(false)} />
+  return (
+    <ListCard>
+      <ListRow
+        label="Salir"
+        danger
+        disabled={Boolean(actions.doing) || blocked}
+        describedBy={noteId}
+        onClick={() => {
+          actions.clearError()
+          setConfirming(true)
+        }}
+      />
+    </ListCard>
+  )
+}
+
+function LeaveBox({ pending, expired, actions: { cloud, doing, run }, onClose }: {
+  pending: number; expired: boolean; actions: Actions; onClose(): void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => ref.current?.focus(), [])
+  const leave = async () => {
+    if ((await run('leave', () => cloud.leave()))?.kind === 'failed') onClose()
+  }
+  const text =
+    pending === 0
+      ? 'Tus datos quedan guardados en este teléfono y vuelven cuando entres de nuevo.'
+      : `Hay ${plural(pending, 'cambio', 'cambios')} sin subir. ${pending === 1 ? 'Queda en este teléfono y se sube' : 'Quedan en este teléfono y se suben'} cuando vuelvas a entrar.`
+
+  return (
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="cuenta-salir" className={box}>
+      <p id="cuenta-salir" className="m-0 text-sm font-semibold">{text}</p>
+      <p className="m-0 text-sm text-soft">Para volver a usar la app vas a tener que entrar, y para eso hace falta señal.</p>
+      {expired && (
+        <>
+          <p className={warnBox}>Si tu cuenta está suspendida, no vas a poder volver a entrar.</p>
+          <p className={warnBox}>
+            Antes de salir, hacé un respaldo: si tu cuenta se creó de nuevo, lo que hay acá no se va a poder sumar después.
+          </p>
+        </>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={Boolean(doing)} onClick={onClose} className={outline}>Cancelar</button>
+        <button type="button" disabled={Boolean(doing)} onClick={() => void leave()} className={primary}>
+          {doing === 'leave' ? 'Saliendo…' : 'Sí, salir'}
+        </button>
+      </div>
+    </div>
   )
 }
