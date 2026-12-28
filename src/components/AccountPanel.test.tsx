@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { AccountPanel } from './AccountPanel'
 import { activeAccount, dbNameFor, setActiveAccount, type Account } from '../data/accounts/device'
 import { createFakeCloud, type FakeCloud, type FakeDevice } from '../data/accounts/fakeCloud'
-import { questionOpen } from '../data/accounts/turn'
+import { inTurn, questionOpen } from '../data/accounts/turn'
 import { CloudProvider } from '../data/CloudProvider'
 import { db } from '../data/db'
 import { markConnected } from '../data/sync/cloud'
@@ -286,6 +286,49 @@ describe('la pregunta', () => {
     expect(paths()).toEqual(['/api/login'])
   })
 
+  /** Toma el turno de las cuentas, así la respuesta queda en curso hasta soltarlo. */
+  async function holdTurn() {
+    let release!: () => void
+    const done = inTurn(() => new Promise<void>(resolve => { release = resolve }), () => undefined)
+    await waitFor(() => expect(release).toBeDefined())
+    return async () => {
+      release()
+      await done
+    }
+  }
+
+  async function leaveWhileAnswering(beforeRelease?: () => Promise<unknown>) {
+    await guestData()
+    const view = renderPanel()
+    await enterAs(view)
+    await question()
+    const release = await holdTurn()
+    await view.user.click(screen.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }))
+    view.unmount()
+    await beforeRelease?.()
+    await release()
+  }
+
+  test('irse mientras se contesta: si sale bien, no cancela nada', async () => {
+    await leaveWhileAnswering()
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    await released()
+    await settle()
+    expect(activeAccount()?.id).toBe(ana.id)
+    expect(paths()).toEqual(['/api/login'])
+  })
+
+  test('irse mientras se contesta: si la pregunta sigue abierta, se suelta', async () => {
+    await leaveWhileAnswering(async () => {
+      const tree = (await repos.routines.getActiveTree())!
+      await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    })
+    await waitFor(() => expect(paths()).toEqual(['/api/login', '/api/logout']))
+    await released()
+    expect(activeAccount()).toBeUndefined()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   test('irse mientras el servidor contesta: cuando llega la pregunta, se cancela sola', async () => {
     await guestData()
     let release!: () => void
@@ -383,6 +426,8 @@ describe('adentro', () => {
     const next = screen.getByLabelText('Contraseña nueva')
     expect(current).toHaveAttribute('autocomplete', 'current-password')
     expect(current).toHaveFocus()
+    expect(current).toHaveAttribute('name', 'password')
+    expect(next).toHaveAttribute('name', 'new-password')
     expect(next).toHaveAttribute('autocomplete', 'new-password')
     await user.type(current, PASSWORD)
     await user.type(next, 'corta')
@@ -397,6 +442,20 @@ describe('adentro', () => {
     expect(await screen.findByText('Listo: cambiaste la contraseña.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
     expect(cloud.account(ana.id).password).toBe('otra clave bien larga')
+  })
+
+  test('"Sincronizar ahora" limpia el error que había quedado', async () => {
+    await signedIn()
+    const { user } = renderPanel(ana)
+    await user.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
+    await user.type(screen.getByLabelText('Contraseña actual'), PASSWORD)
+    await user.type(screen.getByLabelText('Contraseña nueva'), 'corta')
+    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sincronizar ahora' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(paths()).toEqual(['/api/password', '/api/sync']))
+    await settle()
   })
 
   test('cancelar el cambio de contraseña no pide nada', async () => {
@@ -497,10 +556,14 @@ test('ofrece "Bajar la copia de antes de sumar los datos" cuando hay una', async
   const { user } = renderPanel()
   await screen.findByLabelText('Usuario')
   expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
-  await db.snapshots.bulkPut([
-    { id: 'traspaso:2026-12-27T10:00:00.000Z', createdAt: '2026-12-27T10:00:00.000Z', json: '{"a":2}' },
-    { id: 'antes-de-la-nube', createdAt: '2026-12-20T12:00:00.000Z', json: '{"a":1}' },
-  ])
+  // la pantalla se entera sola de la escritura: va en `act` para que se redibuje adentro
+  await act(async () => {
+    await db.snapshots.bulkPut([
+      { id: 'traspaso:2026-12-27T10:00:00.000Z', createdAt: '2026-12-27T10:00:00.000Z', json: '{"a":2}' },
+      { id: 'antes-de-la-nube', createdAt: '2026-12-20T12:00:00.000Z', json: '{"a":1}' },
+    ])
+    await new Promise<void>(resolve => setTimeout(resolve, 30))
+  })
   await user.click(await screen.findByRole('button', { name: COPY }))
   await waitFor(() => expect(shareOrDownload).toHaveBeenCalled())
   const file = vi.mocked(shareOrDownload).mock.calls[0][0]

@@ -35,11 +35,11 @@ export class OpenSessionError extends Error {
  * importar, el último respaldo pasa a ser el momento de la importación. Espera un respaldo ya validado con
  * `validateBackup`.
  *
- * Con la nube conectada, restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y lo que desaparece
+ * Con cuenta, restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y lo que desaparece
  * se anota como borrado, así llega a los demás dispositivos.
  *
- * Sin conectar solo cambia este dispositivo: cada fila conserva la fecha del archivo y nada se anota como borrado. Al
- * conectar se mezcla con la nube (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
+ * Sin cuenta solo cambia este dispositivo: cada fila conserva la fecha del archivo y nada se anota como borrado. Al
+ * entrar se mezcla con la nube (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
  */
 export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
@@ -63,7 +63,7 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
       await trackPut(db, table, rows)
       for (const id of kept) restored.add(`${table}:${id}`)
     }
-    // sin conectar, lo anotado de una fila que ya no está viajaría como borrado: se descarta
+    // sin cuenta, lo anotado de una fila que ya no está viajaría como borrado: se descarta
     if (!connected) await db.outbox.bulkDelete((await db.outbox.toCollection().primaryKeys()).filter(key => !restored.has(key)))
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })
   })

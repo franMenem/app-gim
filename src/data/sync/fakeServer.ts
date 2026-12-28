@@ -137,9 +137,10 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
           const sent = copy(request) // lo que viaja es una foto: lo que cambie después no va
           api.requests.push(sent)
           const fault = api.faults.shift()
+          const { access } = api // el de cuando salió: si después se desconecta, el pedido en camino llega igual
           await api.beforeServer?.(sent)
           if (fault === 'before') throw new ApiError('offline')
-          if (!api.access) throw new ApiError('no_access')
+          if (!access) throw new ApiError('no_access')
           const response = server.handle(sent)
           await api.afterServer?.(sent, response)
           if (fault === 'after') throw new ApiError('offline')

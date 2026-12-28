@@ -1,31 +1,16 @@
 /** Sección "Cuenta" de Mis rutinas: entrar, ver si todo está guardado, cambiar la contraseña y salir. */
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Account } from '../data/accounts/device'
-import type { Entered } from '../data/accounts/session'
-import { useAccount } from '../data/CloudProvider'
 import { useCloudStatus, useOpenSession, useSnapshotFile, type CloudStatus } from '../data/hooks'
 import { plural } from '../lib/format'
 import { shareOrDownload } from '../lib/share'
+import { LoginForm, PasswordForm } from './AccountForms'
+import { box, link, outline, primary, powerBox, warnBox } from './accountStyles'
 import { NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
 import { OpenSessionNote } from './OpenSessionNote'
-
-const primary = 'h-11 rounded-[10px] bg-accent text-sm font-bold text-onaccent disabled:opacity-40'
-const outline = 'h-11 rounded-[10px] border border-line text-sm font-semibold disabled:opacity-40'
-const link = 'min-h-11 text-sm font-semibold text-accent'
-const inputClass = 'h-11 rounded-[10px] border border-line bg-ground px-3 text-base font-normal text-fg disabled:opacity-40'
-const labelText = 'flex flex-col gap-1.5 text-sm font-semibold text-soft'
-const box = 'flex flex-col gap-2 rounded-xl bg-surface2 p-3.5'
-const warnBox = 'm-0 rounded-xl bg-warnbg px-3.5 py-3 text-sm font-semibold text-warn'
-const powerBox = 'm-0 rounded-xl bg-powerbg px-3.5 py-3 text-sm font-semibold text-power'
+import { FAILED, useAccountActions, type Actions, type Question } from './useAccountActions'
 
 const NOTE_ID = 'cuenta-sesion-abierta'
-const FAILED = 'No se pudo. Probá de nuevo.'
-
-type Question =
-  | { kind: 'ask'; account: Account; counts: Extract<Entered, { kind: 'ask' }>['counts'] }
-  | { kind: 'recreated'; account: Account }
-type Doing = 'enter' | 'answer' | 'leave' | 'password'
-type Result = Entered | { kind: 'left' } | { kind: 'changed' }
 
 /** "hace un momento", "hace 5 minutos", "hace 3 horas", "hace 2 días". */
 function ago(iso: string, now: number): string {
@@ -45,72 +30,8 @@ function countsText({ routines, sessions, sets }: Extract<Question, { kind: 'ask
   return `En este teléfono hay ${parts.join(' y ') || plural(sets, 'serie', 'series')} sin cuenta.`
 }
 
-/**
- * La pregunta, el error y lo que está en curso viven acá y no en cada formulario: el estado de la sincronización puede
- * cambiar lo que se muestra sin perderlos.
- */
-function useActions() {
-  const cloud = useAccount()
-  const [question, setQuestion] = useState<Question>()
-  const [doing, setDoing] = useState<Doing>()
-  const [error, setError] = useState<string>()
-  const working = useRef(false) // dos toques seguidos llegan antes de que la pantalla se redibuje
-  const mounted = useRef(false)
-  const asking = useRef(false)
-  const cancel = useRef(cloud.cancelQuestion)
-  cancel.current = cloud.cancelQuestion
-
-  // Irse con la pregunta abierta la cancela: si no, nadie podría entrar ni salir hasta recargar. En el doble montaje
-  // de StrictMode todavía no hay ninguna.
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-      if (asking.current) void cancel.current().catch(() => undefined)
-    }
-  }, [])
-
-  function show(next: Question | undefined) {
-    asking.current = next !== undefined
-    setQuestion(next)
-  }
-
-  /** Devuelve cómo salió, o nada si ya había algo en curso o la pantalla ya no está. */
-  async function run<T extends Result>(what: Doing, action: () => Promise<T>): Promise<T | undefined> {
-    if (working.current) return
-    working.current = true
-    setDoing(what)
-    setError(undefined)
-    let result: Result
-    try {
-      result = await action()
-    } catch {
-      // no debería pasar (`session.ts` no lanza); por las dudas, que no quede una pregunta retenida
-      void cancel.current().catch(() => undefined)
-      result = { kind: 'failed', text: FAILED }
-    }
-    if (!mounted.current) {
-      // la pregunta llegó cuando ya no había dónde mostrarla
-      if (result.kind === 'ask' || result.kind === 'recreated') void cancel.current().catch(() => undefined)
-      return
-    }
-    // ya se pidió la recarga: queda todo quieto hasta que llegue
-    if (result.kind === 'entered' || result.kind === 'left') return result as T
-    if (result.kind === 'ask' || result.kind === 'recreated') show(result)
-    else if (result.kind !== 'failed' || !result.asking) show(undefined)
-    if (result.kind === 'failed') setError(result.text)
-    working.current = false
-    setDoing(undefined)
-    return result as T
-  }
-
-  return { cloud, question, doing, error, run, clearError: () => setError(undefined) }
-}
-
-type Actions = ReturnType<typeof useActions>
-
 export function AccountPanel() {
-  const actions = useActions()
+  const actions = useAccountActions()
   const { cloud: { account }, question, error } = actions
   const status = useCloudStatus()
   const snapshot = useSnapshotFile()
@@ -191,58 +112,6 @@ function SignedOut({ actions, openSession }: { actions: Actions; openSession: Op
   )
 }
 
-/** Sin `account`, pide usuario y contraseña; con `account` (acceso vencido), solo la contraseña. */
-function LoginForm({ account, actions: { cloud, doing, run }, blocked, describedBy }: {
-  account?: Account; actions: Actions; blocked?: boolean; describedBy?: string
-}) {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const complete = (account !== undefined || username.trim() !== '') && password !== ''
-  const busy = Boolean(doing)
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!complete || blocked) return
-    const result = await run('enter', () => (account ? cloud.reenter(password) : cloud.enter(username, password)))
-    if (result) setPassword('')
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <label className={labelText}>
-        Usuario
-        <input
-          name="username"
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={account ? account.username : username}
-          readOnly={account !== undefined}
-          disabled={busy}
-          onChange={(e) => setUsername(e.target.value)}
-          className={inputClass}
-        />
-      </label>
-      <label className={labelText}>
-        Contraseña
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          disabled={busy}
-          onChange={(e) => setPassword(e.target.value)}
-          className={inputClass}
-        />
-      </label>
-      <button type="submit" disabled={busy || blocked || !complete} aria-describedby={describedBy} className={primary}>
-        {doing === 'enter' ? 'Entrando…' : 'Entrar'}
-      </button>
-    </form>
-  )
-}
-
 /** La línea principal: lo que falta subir o hace cuánto quedó todo guardado. */
 function summary({ pending, blocked, syncing, lastSyncAt, problem }: CloudStatus): string | undefined {
   if (pending > 0) return `${plural(pending, 'cambio', 'cambios')} sin subir`
@@ -265,6 +134,7 @@ function SignedIn({ account, status, actions, openSession }: {
   const busy = Boolean(doing)
 
   const sync = () => {
+    clearError()
     setSyncFailed(false)
     setChanged(false)
     cloud.syncNow().catch(() => setSyncFailed(true))
@@ -378,56 +248,5 @@ function LeaveBox({ pending, expired, actions: { cloud, doing, run }, onClose }:
         </button>
       </div>
     </div>
-  )
-}
-
-function PasswordForm({ account, actions: { cloud, doing, run, clearError }, onClose }: {
-  account: Account; actions: Actions; onClose(changed: boolean): void
-}) {
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
-  const first = useRef<HTMLInputElement>(null)
-  useEffect(() => first.current?.focus(), [])
-  const busy = Boolean(doing)
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!current || !next) return
-    const result = await run('password', () => cloud.changePassword(current, next))
-    if (!result) return
-    setCurrent('')
-    setNext('')
-    if (result.kind === 'changed') onClose(true)
-  }
-
-  return (
-    <form onSubmit={submit} className={box}>
-      {/* para que el teléfono sepa de qué cuenta es la contraseña que guarda */}
-      <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden className="text-base" />
-      <label className={labelText}>
-        Contraseña actual
-        <input ref={first} type="password" autoComplete="current-password" value={current} disabled={busy} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
-      </label>
-      <label className={labelText}>
-        Contraseña nueva
-        <input type="password" autoComplete="new-password" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)} className={inputClass} />
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            clearError()
-            onClose(false)
-          }}
-          className={outline}
-        >
-          Cancelar
-        </button>
-        <button type="submit" disabled={busy || !current || !next} className={primary}>
-          {doing === 'password' ? 'Guardando…' : 'Guardar contraseña'}
-        </button>
-      </div>
-    </form>
   )
 }
