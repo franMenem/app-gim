@@ -347,14 +347,14 @@ describe('adentro', () => {
   test('adentro: usuario, estado de sincronización, Sincronizar ahora, Cambiar contraseña y Salir', async () => {
     await signedIn({ minutes: 5 })
     const { user } = renderPanel(ana)
-    expect(await screen.findByText('Todo guardado hace 5 minutos')).toBeInTheDocument()
+    expect(await screen.findByText('Guardado')).toBeInTheDocument()
     expect(screen.getByText('ana')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Salir' })).toBeEnabled()
     expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sincronizar ahora' }))
-    expect(await screen.findByText('Todo guardado hace un momento')).toBeInTheDocument()
-    expect(paths()).toEqual(['/api/sync'])
+    await waitFor(() => expect(paths()).toEqual(['/api/sync']))
+    expect(await screen.findByText('Guardado')).toBeInTheDocument()
   })
 
   test.each([
@@ -365,6 +365,7 @@ describe('adentro', () => {
     await signedIn({ problem })
     renderPanel(ana)
     expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(screen.queryByText('Guardado')).not.toBeInTheDocument()
   })
 
   test('con pendientes y con cambios que no se pudieron subir', async () => {
@@ -373,6 +374,7 @@ describe('adentro', () => {
     await addPending(2, 'campo inválido')
     renderPanel(ana)
     expect(await screen.findByText('1 cambio sin subir')).toBeInTheDocument()
+    expect(screen.queryByText('Guardado')).not.toBeInTheDocument()
     expect(screen.getByText('2 cambios no se pudieron subir. Hacé un respaldo y avisá.')).toBeInTheDocument()
   })
 

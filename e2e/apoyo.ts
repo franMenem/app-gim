@@ -144,7 +144,7 @@ export async function dump(page: Page, db?: string): Promise<Dump> {
 export const uploaded = (page: Page) => expect.poll(() => count(page, 'outbox'), { timeout: 20_000 }).toBe(0)
 
 export async function allSaved(page: Page): Promise<void> {
-  await expect(page.getByText(/^Todo guardado/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible({ timeout: 20_000 })
   await uploaded(page)
 }
 

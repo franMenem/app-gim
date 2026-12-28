@@ -13,15 +13,6 @@ import { useAccountActions, type Actions, type Question } from './useAccountActi
 
 const NOTE_ID = 'cuenta-sesion-abierta'
 
-/** "hace un momento", "hace 5 minutos", "hace 3 horas", "hace 2 días". */
-function ago(iso: string, now: number): string {
-  const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
-  if (minutes < 1) return 'hace un momento'
-  if (minutes < 60) return `hace ${plural(minutes, 'minuto', 'minutos')}`
-  const hours = Math.floor(minutes / 60)
-  return hours < 24 ? `hace ${plural(hours, 'hora', 'horas')}` : `hace ${plural(Math.floor(hours / 24), 'día', 'días')}`
-}
-
 /** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
 function countsText({ routines, sessions, sets }: Extract<Question, { kind: 'ask' }>['counts']): string {
   const parts = [
@@ -113,11 +104,15 @@ function SignedOut({ actions, openSession }: { actions: Actions; openSession: Op
   )
 }
 
-/** La línea principal: lo que falta subir o hace cuánto quedó todo guardado. */
-function summary({ pending, blocked, syncing, lastSyncAt, problem }: CloudStatus): string | undefined {
+/** Todo lo de este teléfono está en el servidor. */
+const isSaved = ({ pending, blocked, lastSyncAt, problem }: CloudStatus) =>
+  pending === 0 && blocked === 0 && !problem && lastSyncAt !== undefined
+
+/** La línea de abajo del nombre, cuando no está todo guardado: lo que falta subir o que nunca se sincronizó. */
+function summary(status: CloudStatus): string | undefined {
+  const { pending, blocked, syncing, problem } = status
   if (pending > 0) return `${plural(pending, 'cambio', 'cambios')} sin subir`
-  if (blocked > 0 || problem) return undefined
-  if (lastSyncAt) return `Todo guardado ${ago(lastSyncAt, Date.now())}`
+  if (blocked > 0 || problem || isSaved(status)) return undefined
   return syncing ? 'Sincronizando por primera vez…' : 'Todavía sin sincronizar'
 }
 
@@ -143,7 +138,12 @@ function SignedIn({ account, status, actions, openSession }: {
 
   return (
     <>
-      <p className="m-0 font-semibold">{account.username}</p>
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 break-words font-semibold">{account.username}</p>
+        {status && isSaved(status) && (
+          <span role="status" className="flex-none rounded-full bg-donebg px-2.5 py-0.5 text-xs font-semibold text-done">Guardado</span>
+        )}
+      </div>
       {line && <p role="status" className="m-0 text-sm font-semibold text-soft">{line}</p>}
       {status?.problem === 'offline' && <p className={powerBox}>Sin conexión. Se sube solo cuando vuelva.</p>}
       {status?.problem === 'server_error' && <p className={powerBox}>El servidor no respondió. Se reintenta solo.</p>}
