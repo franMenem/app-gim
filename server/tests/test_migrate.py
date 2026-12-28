@@ -36,7 +36,9 @@ def test_las_columnas_coinciden_con_los_modelos(pg):
 
 def test_no_hay_claves_foraneas_y_estan_los_indices(pg):
     with psycopg.connect(pg) as conn:
-        assert conn.execute("select count(*) from pg_constraint where contype = 'f'").fetchone() == (0,)
+        # las de cuentas sí las tienen; las de entrenamiento no
+        query = "select count(*) from pg_constraint where contype = 'f' and conrelid::regclass::text = any(%s)"
+        assert conn.execute(query, [[table.sql_name for table in TABLES.values()]]).fetchone() == (0,)
         indexes = " ".join(d for (d,) in conn.execute("select indexdef from pg_indexes where schemaname = 'public'"))
     for table in TABLES.values():
         assert f"ON public.{table.sql_name} USING btree (owner_id, rev)" in indexes

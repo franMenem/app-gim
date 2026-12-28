@@ -1,32 +1,19 @@
-"""Acceso con un código personal: se ingresa una vez y queda una cookie firmada."""
+"""La sesión: se entra con usuario y contraseña y queda una cookie firmada."""
 
-import hmac
 import os
-import secrets
-import sys
 
-from fastapi import Request, Response
+import psycopg
+from fastapi import Depends, Request, Response
 from itsdangerous import BadData, TimestampSigner
 
+from server.accounts import store
+from server.accounts.store import Account
+from server.db import request_db
 from server.errors import ApiError
 
-OWNER_ID = "fran"
 COOKIE_NAME = "gym"
 COOKIE_PATH = "/api"
 MAX_AGE = 400 * 24 * 60 * 60  # el máximo que aceptan los navegadores
-# Sin I, L, O, 0 ni 1, que se confunden al copiar el código a mano.
-ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-
-
-def normalize_code(code: str) -> str:
-    return "".join(code.split()).replace("-", "").casefold()
-
-
-def code_matches(code: str) -> bool:
-    expected = normalize_code(os.environ["APP_ACCESS_CODE"])
-    received = normalize_code(code)
-    # en bytes: compare_digest no acepta texto con acentos
-    return hmac.compare_digest(received.encode("utf-8", "replace"), expected.encode("utf-8"))
 
 
 def _signer() -> TimestampSigner:
@@ -38,35 +25,45 @@ def _cookie_flags() -> dict:
     return {"path": COOKIE_PATH, "httponly": True, "samesite": "strict", "secure": os.environ.get("COOKIE_SECURE") != "0"}
 
 
-def set_access_cookie(response: Response) -> None:
-    value = _signer().sign(OWNER_ID.encode()).decode()
+def set_session_cookie(response: Response, account: Account) -> None:
+    value = _signer().sign(f"{account.id}:{account.session_version}".encode()).decode()
     response.set_cookie(COOKIE_NAME, value, max_age=MAX_AGE, **_cookie_flags())
 
 
-def clear_access_cookie(response: Response) -> None:
+def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(COOKIE_NAME, **_cookie_flags())
 
 
-def require_access(request: Request, response: Response) -> str:
-    """Dependencia de las rutas privadas: devuelve el dueño y renueva la cookie."""
-    cookie = request.cookies.get(COOKIE_NAME)
-    if cookie:
-        try:
-            owner = _signer().unsign(cookie, max_age=MAX_AGE).decode()
-        except (BadData, UnicodeError):
-            owner = None
-        if owner == OWNER_ID:
-            set_access_cookie(response)
-            return owner
-    raise ApiError(401, "no_access", "Este dispositivo no está conectado. Poné tu código.")
+def no_access() -> ApiError:
+    return ApiError(401, "no_access", "Poné tu contraseña para seguir sincronizando.")
 
 
-def new_code() -> str:
-    groups = ("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(6))
-    return "-".join(groups)
+def _read_cookie(cookie: str | None) -> tuple[str, str]:
+    """La cuenta y la versión de sesión que firmó el servidor, o vacías."""
+    if not cookie:
+        return "", ""
+    try:
+        value = _signer().unsign(cookie, max_age=MAX_AGE).decode()
+    except (BadData, UnicodeError):
+        return "", ""
+    account_id, _, version = value.partition(":")
+    return account_id, version
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] != ["nuevo-codigo"]:
-        sys.exit("Uso: python -m server.auth nuevo-codigo")
-    print(new_code())
+def require_account(request: Request, response: Response, conn: psycopg.Connection = Depends(request_db)) -> Account:
+    """Dependencia de las rutas privadas. No toca la cookie: la renueva solo la sincronización.
+
+    La página dice en `X-Account` para qué cuenta es el pedido; si no es la de la cookie, no se lee ni se escribe.
+    """
+    account_id, version = _read_cookie(request.cookies.get(COOKIE_NAME))
+    if account_id and request.headers.get("x-account") == account_id:
+        account = store.by_id(conn, account_id)
+        if account and not account.disabled and version == str(account.session_version):
+            return account
+    raise no_access()
+
+
+def require_owner(account: Account = Depends(require_account)) -> Account:
+    if not account.is_owner:
+        raise ApiError(403, "not_owner", "Solo la cuenta dueña puede hacer esto.")
+    return account

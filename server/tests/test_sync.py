@@ -1,4 +1,5 @@
 import threading
+import time
 
 import psycopg
 import pytest
@@ -407,17 +408,13 @@ def test_sin_cookie_401(api):
     assert (response.status_code, response.json()["code"]) == (401, "no_access")
 
 
-def test_sync_renueva_la_cookie(api):
-    assert "Max-Age=34560000" in post(api).headers["set-cookie"]
-
-
 def test_con_la_base_caida_500_sin_detalles(api, env):
     env.setenv("DATABASE_URL", "postgresql://usuario:clave-secreta@localhost:1/nada")
     from fastapi.testclient import TestClient
 
     from server.app import app
 
-    with TestClient(app, raise_server_exceptions=False, cookies=api.cookies) as quiet:
+    with TestClient(app, raise_server_exceptions=False, cookies=api.cookies, headers={"X-Account": api.account.id}) as quiet:
         response = post(quiet)
     assert (response.status_code, response.json()["code"]) == (500, "server_error")
     assert "clave-secreta" not in response.text
@@ -427,7 +424,7 @@ def test_un_pedido_espera_a_que_termine_el_anterior(api, pg):
     """Con el candado del dueño tomado, otro pedido no puede anotar ni leer."""
     done = threading.Event()
     with psycopg.connect(pg) as holder:
-        holder.execute("select pg_advisory_xact_lock(hashtext('fran'))")
+        holder.execute("select pg_advisory_xact_lock(hashtext(%s))", [api.account.id])
         thread = threading.Thread(target=lambda: (sync(api, 0, [put("routines", routine())]), done.set()))
         thread.start()
         assert not done.wait(0.5)
@@ -461,15 +458,80 @@ def test_dos_pedidos_a_la_vez_no_dejan_huecos_en_el_cursor(api):
     assert len(reader.rows) == 400
 
 
-def test_un_owner_no_ve_datos_de_otro(service):
-    service("fran", changes=[put("routines", routine(name="de Fran", updated=stamp(5)))])
-    other = service("otra")
+def test_un_owner_no_ve_datos_de_otro(service, make_account):
+    fran, other_id = make_account("fran").id, make_account("otra").id
+    service(fran, changes=[put("routines", routine(name="de Fran", updated=stamp(5)))])
+    other = service(other_id)
     assert other["changes"] == [] and other["cursor"] == 0
 
     # mismo id: son dos filas distintas, y lo de una no toca lo de la otra
-    service("otra", changes=[put("routines", routine(name="de otra", updated=stamp(1)))])
-    service("otra", changes=[delete("routines", "r1", stamp(9))])
-    assert service("fran")["changes"] == [put("routines", routine(name="de Fran", updated=stamp(5)))]
+    service(other_id, changes=[put("routines", routine(name="de otra", updated=stamp(1)))])
+    service(other_id, changes=[delete("routines", "r1", stamp(9))])
+    assert service(fran)["changes"] == [put("routines", routine(name="de Fran", updated=stamp(5)))]
+
+
+def test_dos_cuentas_con_los_mismos_ids_no_se_ven_ni_se_pisan(api, api_for):
+    other = api_for("beto")
+    mine = [put("routines", routine(name="de Ana", updated=stamp(5))), put("sessions", session(updated=stamp(5)))]
+    theirs = [put("routines", routine(name="de Beto", updated=stamp(1))), put("sessions", session(updated=stamp(1)))]
+    sync(api, 0, mine)
+    assert sync(other)["changes"] == []
+    assert sync(other, 0, theirs)["changes"] == theirs
+    sync(other, 0, [delete("routines", "r1", stamp(9)), delete("sessions", "s1", stamp(9))])
+    assert sync(api)["changes"] == mine
+
+
+def test_lo_sincronizado_esta_confirmado_antes_de_responder(api, pg, monkeypatch):
+    """La respuesta dice "guardado": no puede salir con la transacción todavía abierta."""
+    from server import db
+    from server.sync import service as sync_service
+
+    original, original_connect = sync_service.sync, psycopg.connect
+    seen, opened = [], []
+
+    def checked(conn, *args):
+        result = original(conn, *args)
+        with original_connect(pg) as other:
+            seen.append((other.execute("select count(*) from routines").fetchone()[0], conn.closed))
+        return result
+
+    def counting(*args, **kwargs):
+        opened.append(args)
+        return original_connect(*args, **kwargs)
+
+    monkeypatch.setattr(sync_service, "sync", checked)
+    monkeypatch.setattr(db.psycopg, "connect", counting)
+    response = post(api, 0, [put("routines", routine())])
+    assert response.status_code == 200, response.text
+    assert seen == [(1, False)]
+    assert len(opened) == 1  # una sola por pedido, compartida entre el control de acceso y la ruta
+
+
+@pytest.mark.parametrize(
+    "change", ["delete from accounts where id = %s", "update accounts set disabled_at = now() where id = %s"]
+)
+def test_sync_de_una_cuenta_borrada_mientras_esperaba_el_candado_401_y_no_escribe(api, pg, change):
+    before = table_state(pg)
+    responses = []
+    with psycopg.connect(pg) as holder:
+        holder.execute("select pg_advisory_xact_lock(hashtext(%s))", [api.account.id])
+        thread = threading.Thread(target=lambda: responses.append(post(api, 0, [put("routines", routine())])))
+        thread.start()
+        # recién cuando está esperando el candado: ya pasó el control de acceso
+        with psycopg.connect(pg, autocommit=True) as watcher:
+            waiting = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
+            for _ in range(500):
+                if watcher.execute(waiting).fetchone()[0]:
+                    break
+                time.sleep(0.01)
+            else:
+                pytest.fail("el pedido nunca llegó al candado")
+        holder.execute(change, [api.account.id])
+        holder.commit()
+    thread.join(5)
+    assert (responses[0].status_code, responses[0].json()["code"]) == (401, "no_access")
+    assert "set-cookie" not in responses[0].headers
+    assert table_state(pg) == before
 
 
 def server_id(api):
@@ -517,11 +579,14 @@ def test_un_cursor_mayor_sin_identificador_tambien_reinicia(api):
     assert sync(api, 7)["reset"] is True
 
 
-def test_una_base_nueva_tiene_otro_identificador(empty_pg, api, env):
+def test_una_base_nueva_tiene_otro_identificador(pg, empty_pg, api, env):
     from server.migrate import migrate
 
     first = server_id(api)
     migrate(empty_pg)
+    with psycopg.connect(pg) as old, psycopg.connect(empty_pg) as new:  # la misma cuenta, en la base nueva
+        row = old.execute("select id, username, username_key, password_hash from accounts").fetchone()
+        new.execute("insert into accounts (id, username, username_key, password_hash) values (%s, %s, %s, %s)", row)
     env.setenv("DATABASE_URL", empty_pg)
     assert server_id(api) != first
 

@@ -3,134 +3,251 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
+import psycopg
 import pytest
 from fastapi import Depends
 from itsdangerous import TimestampSigner
 
-from .conftest import ACCESS_CODE, COOKIE_SECRET, ENV
+from .conftest import COOKIE_SECRET, ENV, PASSWORD
+from .rows import put, routine
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_AGE = 34_560_000  # 400 días
 
 
 @pytest.fixture(autouse=True)
-def protected_route(env):
-    """Una ruta que solo existe en las pruebas, para mirar `require_access` sin la base."""
+def protected_routes(env):
+    """Rutas que solo existen en las pruebas, para mirar `require_account` y `require_owner`."""
     from server.app import app
-    from server.auth import require_access
+    from server.auth import require_account, require_owner
 
     if not any(getattr(route, "path", "") == "/api/protegida" for route in app.routes):
 
         @app.get("/api/protegida")
-        def protegida(owner: str = Depends(require_access)):
-            return {"owner": owner}
+        def protegida(account=Depends(require_account)):
+            return {"id": account.id}
+
+        @app.get("/api/solo-duena")
+        def solo_duena(account=Depends(require_owner)):
+            return {"id": account.id}
 
 
-def login(client, code=ACCESS_CODE):
-    return client.post("/api/login", json={"code": code})
+@pytest.fixture
+def ana(make_account):
+    return make_account()
 
 
-def old_cookie(monkeypatch, secret=COOKIE_SECRET, age=3600):
+def login(client, username="ana", password=PASSWORD):
+    return client.post("/api/login", json={"username": username, "password": password})
+
+
+def signed(monkeypatch, value, secret=COOKIE_SECRET, age=3600):
+    """Una cookie firmada hace `age` segundos."""
     then = int(time.time()) - age
     with monkeypatch.context() as patch:
         patch.setattr(TimestampSigner, "get_timestamp", lambda self: then)
-        return TimestampSigner(secret).sign(b"fran").decode()
+        return TimestampSigner(secret).sign(value.encode()).decode()
+
+
+def get(client, cookie, account_id):
+    client.cookies.clear()
+    return client.get("/api/protegida", headers={"cookie": f"gym={cookie}", "X-Account": account_id})
+
+
+def run_sql(url, query, params=()):
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(query, params)
+
+
+def everything(url):
+    with psycopg.connect(url) as conn:
+        return {
+            table: conn.execute(f"select * from {table} order by 1, 2").fetchall()
+            for table in ["accounts", "routines", "sessions", "set_logs"]
+        }
+
+
+def assert_no_access(response):
+    assert (response.status_code, response.json()["code"]) == (401, "no_access")
+    assert response.json()["message"] == "Poné tu contraseña para seguir sincronizando."
+    assert "set-cookie" not in response.headers
 
 
 def test_health_no_pide_nada(client):
     assert client.get("/api/health").json() == {"ok": True}
 
 
-def test_sin_cookie_responde_401(client):
-    response = client.get("/api/protegida")
-    assert response.status_code == 401
-    assert response.json()["code"] == "no_access"
-    assert response.json()["message"]
-
-
-def test_codigo_correcto_deja_cookie_httponly_strict_en_api(client, env):
+def test_entrar_devuelve_la_cuenta_y_deja_la_cookie(client, env, ana):
     env.delenv("COOKIE_SECURE")
     response = login(client)
-    assert response.status_code == 204
+    assert response.status_code == 200
+    assert response.json() == {"account": {"id": ana.id, "username": "ana", "isOwner": False}}
     cookie = response.headers["set-cookie"]
     assert cookie.startswith("gym=")
     parts = [part.strip().lower() for part in cookie.split(";")]
     assert {"httponly", "samesite=strict", "path=/api", f"max-age={MAX_AGE}", "secure"} <= set(parts)
 
 
-def test_con_COOKIE_SECURE_0_la_cookie_sirve_en_http_local(client):
+def test_con_COOKIE_SECURE_0_la_cookie_sirve_en_http_local(client, ana):
     assert "secure" not in login(client).headers["set-cookie"].lower()
-    assert client.get("/api/protegida").json() == {"owner": "fran"}
+    assert client.get("/api/protegida", headers={"X-Account": ana.id}).json() == {"id": ana.id}
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        ACCESS_CODE.lower(),
-        ACCESS_CODE.replace("-", ""),
-        ACCESS_CODE.replace("-", " "),
-        "  " + ACCESS_CODE.lower().replace("-", " - ") + "\n",
-    ],
-)
-def test_el_codigo_ignora_espacios_guiones_y_mayusculas(client, code):
-    assert login(client, code).status_code == 204
+@pytest.mark.parametrize("typed", ["Ana", " ana ", "ANA"])
+def test_el_usuario_ignora_mayusculas_y_espacios_de_los_bordes(client, ana, typed):
+    response = login(client, typed)
+    assert response.status_code == 200
+    assert response.json()["account"]["id"] == ana.id
 
 
-@pytest.mark.parametrize("code", ["", "---", "otro-codigo", ACCESS_CODE[:-1], ACCESS_CODE + "A", "código-ñandú"])
-def test_codigo_incorrecto_401_y_sin_cookie(client, code):
-    response = login(client, code)
-    assert response.status_code == 401
-    assert response.json()["code"] == "bad_code"
-    assert "set-cookie" not in response.headers
+def test_usuario_inexistente_y_clave_mala_responden_igual(client, ana, monkeypatch):
+    from server import passwords
+
+    original, checked = passwords.verify_password, []
+    monkeypatch.setattr(passwords, "verify_password", lambda *args: checked.append(args[1]) or original(*args))
+    wrong = login(client, password="otra clave distinta")
+    unknown = login(client, "nadie", "otra clave distinta")
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json() == {"code": "bad_credentials", "message": "Usuario o contraseña incorrectos."}
+    assert "set-cookie" not in wrong.headers and "set-cookie" not in unknown.headers
+    assert checked == [ana.password_hash, None]
 
 
-def test_pedido_de_login_mal_formado_422_sin_repetir_lo_recibido(client):
-    response = client.post("/api/login", json={"code": 12345678})
+@pytest.mark.parametrize("username", ["", "x" * 5000, "ana\x00", "señora"])
+def test_un_usuario_imposible_da_401_y_cuenta_para_la_direccion(client, ana, pg, username):
+    response = login(client, username)
+    assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
+    with psycopg.connect(pg) as conn:
+        assert conn.execute("select username_key, length(ip_hash) from login_attempts").fetchall() == [("", 64)]
+
+
+def test_un_sustituto_suelto_en_la_clave_no_rompe_el_servidor(client, ana):
+    raw = '{"username":"ana","password":"clave rara \\ud800"}'
+    response = client.post("/api/login", content=raw, headers={"content-type": "application/json"})
+    assert response.status_code in (401, 422), response.text
+
+
+def test_clave_de_mas_de_128_caracteres_401_sin_calcular_scrypt(client, ana, monkeypatch):
+    from server import passwords
+
+    monkeypatch.setattr(passwords.hashlib, "scrypt", lambda *a, **k: pytest.fail("se calculó scrypt"))
+    for username in ["ana", "nadie"]:
+        response = login(client, username, "x" * 129)
+        assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
+
+
+def test_suspendida_con_clave_correcta_403_y_con_incorrecta_401(client, ana, pg):
+    run_sql(pg, "update accounts set disabled_at = now()")
+    right = login(client)
+    assert right.status_code == 403
+    assert right.json() == {"code": "disabled", "message": "Esta cuenta está suspendida. Hablá con quien te invitó."}
+    assert "set-cookie" not in right.headers
+    wrong = login(client, password="otra clave distinta")
+    assert (wrong.status_code, wrong.json()["code"]) == (401, "bad_credentials")
+
+
+def test_pedido_de_login_mal_formado_422_sin_repetir_lo_recibido(client, ana):
+    response = client.post("/api/login", json={"username": "ana", "password": 12345678})
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_request"
     assert "12345678" not in response.text
 
 
-def test_cookie_alterada_o_firmada_con_otra_clave_401(client, env):
+def test_sin_cookie_o_sin_X_Account_401(client, ana):
+    assert_no_access(client.get("/api/protegida"))
+    assert_no_access(client.get("/api/protegida", headers={"X-Account": ana.id}))
+    login(client)
+    assert_no_access(client.get("/api/protegida"))
+    assert_no_access(client.post("/api/logout"))
+
+
+def test_X_Account_de_otra_cuenta_401_sin_tocar_la_cookie_ni_los_datos(api, make_account, pg):
+    other = make_account("beto")
+    before = everything(pg)
+    body = {"schema": 1, "cursor": 0, "changes": [put("routines", routine())]}
+    for claimed in [other.id, "no-existe"]:
+        headers = {"X-Account": claimed}
+        assert_no_access(api.post("/api/sync", json=body, headers=headers))
+        assert_no_access(api.post("/api/logout", headers=headers))
+    assert everything(pg) == before
+    assert api.get("/api/protegida").status_code == 200  # la sesión sigue como estaba
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "update accounts set session_version = session_version + 1",
+        "update accounts set disabled_at = now()",
+        "delete from accounts",
+    ],
+)
+def test_session_version_vieja_cuenta_suspendida_o_borrada_401(api, pg, change):
+    assert api.get("/api/protegida").status_code == 200
+    run_sql(pg, change)
+    assert_no_access(api.get("/api/protegida"))
+
+
+def test_cookie_alterada_o_firmada_con_otra_clave_401(client, env, ana):
     login(client)
     good = client.cookies["gym"]
     # un carácter del medio de la firma: en el último, algunos cambios dan los mismos bytes
     altered = good[:-10] + ("a" if good[-10] != "a" else "b") + good[-9:]
-    for bad in [altered, "fran", "otro" + good[4:], old_cookie(env, "otra-clave")]:
-        client.cookies.clear()
-        response = client.get("/api/protegida", headers={"cookie": f"gym={bad}"})
-        assert response.status_code == 401, bad
-        assert response.json()["code"] == "no_access"
+    for bad in [altered, ana.id, "otro" + good[4:], signed(env, f"{ana.id}:1", "otra-clave"), signed(env, ana.id)]:
+        assert_no_access(get(client, bad, ana.id))
 
 
-def test_cookie_vencida_401(client, env):
-    expired = old_cookie(env, age=MAX_AGE + 60)
-    assert client.get("/api/protegida", headers={"cookie": f"gym={expired}"}).status_code == 401
+def test_cookie_vencida_401(client, env, ana):
+    assert_no_access(get(client, signed(env, f"{ana.id}:1", age=MAX_AGE + 60), ana.id))
 
 
-def test_cada_pedido_valido_renueva_la_cookie(client, env):
-    stale = old_cookie(env)
-    response = client.get("/api/protegida", headers={"cookie": f"gym={stale}"})
-    assert response.status_code == 200
+def test_sync_renueva_la_cookie_y_las_demas_rutas_privadas_no(api, env):
+    stale = signed(env, f"{api.account.id}:1")
+    api.cookies.clear()
+    headers = {"cookie": f"gym={stale}"}
+    assert "set-cookie" not in api.get("/api/protegida", headers=headers).headers
+    response = api.post("/api/sync", json={"schema": 1, "cursor": 0, "changes": []}, headers=headers)
+    assert response.status_code == 200, response.text
     cookie = response.headers["set-cookie"]
     assert f"Max-Age={MAX_AGE}" in cookie
     assert re.match(r"gym=([^;]+)", cookie).group(1) != stale
 
 
-def test_logout_borra_la_cookie(client):
-    login(client)
-    response = client.post("/api/logout")
+def test_logout_borra_la_cookie(api):
+    response = api.post("/api/logout")
     assert response.status_code == 204
     cookies = response.headers.get_list("set-cookie")
     assert len(cookies) == 1
     assert "Max-Age=0" in cookies[0] and "Path=/api" in cookies[0]
-    assert client.get("/api/protegida").status_code == 401
+    assert api.get("/api/protegida").status_code == 401
 
 
-def test_logout_sin_cookie_401(client):
-    assert client.post("/api/logout").status_code == 401
+def test_solo_la_duena_pasa_require_owner(api, api_for, pg):
+    response = api.get("/api/solo-duena")
+    assert (response.status_code, response.json()["code"]) == (403, "not_owner")
+    run_sql(pg, "update accounts set is_owner = true where id = %s", [api.account.id])
+    assert api.get("/api/solo-duena").json() == {"id": api.account.id}
+
+
+def test_un_usuario_repetido_409(make_account):
+    from server.errors import ApiError
+
+    make_account("Ana")
+    with pytest.raises(ApiError) as taken:
+        make_account(" ana ")
+    assert (taken.value.status, taken.value.code) == (409, "username_taken")
+
+
+def test_acentos_compuestos_y_descompuestos_son_la_misma_clave(client, make_account):
+    composed = unicodedata.normalize("NFC", "canción del ñandú")
+    decomposed = unicodedata.normalize("NFD", composed)
+    assert composed != decomposed
+    make_account("ana", composed)
+    make_account("beto", decomposed)
+    assert login(client, "ana", decomposed).status_code == 200
+    assert login(client, "beto", composed).status_code == 200
 
 
 def test_una_ruta_que_no_existe_responde_json(client):
@@ -140,67 +257,46 @@ def test_una_ruta_que_no_existe_responde_json(client):
 
 
 def run_server_import(env_vars):
-    clean = {k: v for k, v in os.environ.items() if k not in (*ENV, "ANTHROPIC_API_KEY")}
+    clean = {k: v for k, v in os.environ.items() if k not in (*ENV, "APP_ACCESS_CODE", "ANTHROPIC_API_KEY")}
     return subprocess.run(
         [sys.executable, "-c", "import server.app"], cwd=ROOT, env={**clean, **env_vars}, capture_output=True, text=True
     )
 
 
-@pytest.mark.parametrize("missing", ["DATABASE_URL", "APP_ACCESS_CODE", "COOKIE_SECRET"])
+@pytest.mark.parametrize("missing", ["DATABASE_URL", "COOKIE_SECRET"])
 @pytest.mark.parametrize("empty", [False, True])
-def test_si_falta_un_secreto_el_servidor_no_arranca(missing, empty):
+def test_sin_DATABASE_URL_o_COOKIE_SECRET_no_arranca(missing, empty):
     env_vars = {k: v for k, v in ENV.items() if k != missing}
     if empty:
         env_vars[missing] = ""
     result = run_server_import(env_vars)
     assert result.returncode != 0
     assert missing in result.stderr
-    for value in (ENV["DATABASE_URL"], ENV["APP_ACCESS_CODE"], ENV["COOKIE_SECRET"]):
+    for value in (ENV["DATABASE_URL"], ENV["COOKIE_SECRET"]):
         assert value not in result.stderr + result.stdout
 
 
-def test_sin_ANTHROPIC_API_KEY_arranca_igual():
+def test_sin_APP_ACCESS_CODE_ni_ANTHROPIC_API_KEY_arranca_igual():
     result = run_server_import(ENV)
     assert result.returncode == 0, result.stderr
 
 
-def test_nuevo_codigo_imprime_24_caracteres_sin_confundibles():
-    def new_code():
-        result = subprocess.run(
-            [sys.executable, "-m", "server.auth", "nuevo-codigo"], cwd=ROOT, capture_output=True, text=True, check=True
-        )
-        return result.stdout.strip()
-
-    code = new_code()
-    assert re.fullmatch(r"([A-HJ-KM-NP-Z2-9]{4}-){5}[A-HJ-KM-NP-Z2-9]{4}", code), code
-    assert not set("IL1O0") & set(code)
-    assert new_code() != code
-
-
-# En producción (cookie Secure) un código o una clave cortos se pueden adivinar.
+# En producción (cookie Secure) una clave corta se puede adivinar.
 PRODUCTION = {**{k: v for k, v in ENV.items() if k != "COOKIE_SECURE"}, "COOKIE_SECRET": "x" * 32}
 
 
-@pytest.mark.parametrize(
-    ("name", "value", "hint"),
-    [
-        ("APP_ACCESS_CODE", "abcde-fghjk-mnpqr-stuv", "python -m server.auth nuevo-codigo"),  # 19 sin guiones
-        ("APP_ACCESS_CODE", "a b c d e f g h j k m n p q r s t u v", "python -m server.auth nuevo-codigo"),
-        ("COOKIE_SECRET", "z" * 31, "secrets.token_hex(32)"),
-    ],
-)
-def test_con_un_secreto_corto_el_servidor_no_arranca_y_no_lo_muestra(name, value, hint):
-    result = run_server_import({**PRODUCTION, name: value})
+def test_con_un_secreto_corto_el_servidor_no_arranca_y_no_lo_muestra():
+    result = run_server_import({**PRODUCTION, "COOKIE_SECRET": "z" * 31})
     assert result.returncode != 0
-    assert name in result.stderr and hint in result.stderr
-    assert value not in result.stderr + result.stdout
+    assert "COOKIE_SECRET" in result.stderr and "secrets.token_hex(32)" in result.stderr
+    assert "z" * 31 not in result.stderr + result.stdout
 
 
-def test_con_los_largos_justos_arranca():
-    result = run_server_import({**PRODUCTION, "APP_ACCESS_CODE": "abcde-fghjk-mnpqr-stuvw"})
+def test_con_el_largo_justo_arranca():
+    result = run_server_import(PRODUCTION)
     assert result.returncode == 0, result.stderr
 
 
-def test_en_local_con_COOKIE_SECURE_0_se_aceptan_cortos():
-    result = run_server_import({**ENV, "APP_ACCESS_CODE": "PRUEBA", "COOKIE_SECRET": "corto"})
+def test_en_local_con_COOKIE_SECURE_0_se_acepta_corta():
+    result = run_server_import({**ENV, "COOKIE_SECRET": "corto"})
     assert result.returncode == 0, result.stderr

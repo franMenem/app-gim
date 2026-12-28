@@ -12,11 +12,10 @@ import psycopg
 import pytest
 
 # Valores de prueba: nada de esto sirve fuera de las pruebas.
-ACCESS_CODE = "ABCD-EFGH-JKMN-PQRS-TUVW-XYZ2"
+PASSWORD = "una clave de prueba"
 COOKIE_SECRET = "secreto-de-prueba-para-firmar"
 ENV = {
     "DATABASE_URL": "postgresql://nadie@localhost:1/ninguna",
-    "APP_ACCESS_CODE": ACCESS_CODE,
     "COOKIE_SECRET": COOKIE_SECRET,
     "COOKIE_SECURE": "0",
 }
@@ -27,6 +26,7 @@ def env(monkeypatch):
     for name, value in ENV.items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
     return monkeypatch
 
 
@@ -124,11 +124,51 @@ def empty_pg(postgres) -> str:
 
 
 @pytest.fixture
-def api(client, env, pg):
-    """El cliente HTTP ya conectado, contra una base nueva."""
+def make_account(env, pg):
+    """Crea una cuenta en la base de la prueba, que pasa a ser la del servidor."""
+    from server.accounts import store
+    from server.db import connect
+
     env.setenv("DATABASE_URL", pg)
-    assert client.post("/api/login", json={"code": ACCESS_CODE}).status_code == 204
-    return client
+
+    def make(username: str = "ana", password: str = PASSWORD, owner: bool = False):
+        with connect(pg) as conn:
+            return store.create(conn, username, password, owner=owner)
+
+    return make
+
+
+def enter(test_client, account, password: str = PASSWORD):
+    """Entra y deja el cliente mandando `X-Account` siempre."""
+    response = test_client.post("/api/login", json={"username": account.username, "password": password})
+    assert response.status_code == 200, response.text
+    test_client.headers["X-Account"] = account.id
+    test_client.account = account
+    return test_client
+
+
+@pytest.fixture
+def api(client, make_account):
+    """El cliente HTTP ya adentro de una cuenta, contra una base nueva."""
+    return enter(client, make_account())
+
+
+@pytest.fixture
+def api_for(client, make_account):
+    """Otro cliente, con sus propias cookies, adentro de una cuenta nueva."""
+    from fastapi.testclient import TestClient
+
+    from server.app import app
+
+    opened = []
+
+    def make(username: str):
+        opened.append(TestClient(app))
+        return enter(opened[-1], make_account(username))
+
+    yield make
+    for test_client in opened:
+        test_client.close()
 
 
 @pytest.fixture
