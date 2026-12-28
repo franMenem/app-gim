@@ -17,7 +17,7 @@ import { syncNow } from '../sync/engine'
 import type { Fault } from '../sync/fakeServer'
 import { SYNCED_TABLES, TRANSFER_PREFIX, type SyncedTable } from '../sync/track'
 import { cleanGuest, finishPending, retryLogout } from './boot'
-import { activeAccount, dbNameFor, GUEST_DB, type Account } from './device'
+import { ACTIVE_ACCOUNT_KEY, activeAccount, dbNameFor, GUEST_DB, type Account } from './device'
 import { createFakeCloud, type FakeCloud, type FakeDevice } from './fakeCloud'
 import { answer, cancelQuestion, enter, leave, type Context, type Entered } from './session'
 import type { Reserve } from './transfer'
@@ -27,6 +27,11 @@ const RUNS = Number(env.AZAR_RUNS ?? 200)
 const FIRST_SEED = Number(env.AZAR_SEED ?? 1)
 const PASSWORD = 'una clave larga'
 const NOBODY = 'nadie'
+/**
+ * Corridas que además arrancan por un guion (un traspaso cortado, la otra cuenta en el medio y un "no" con lo propio
+ * cambiado), para que esos dos recorridos no dependan de la secuencia al azar. Después siguen al azar.
+ */
+const DIRECTED = 10
 
 function mulberry32(seed: number) {
   let a = seed >>> 0
@@ -69,6 +74,8 @@ type Phone = {
   /** Las filas que ya eran de esa cuenta cuando apareció la pregunta, como estaban. */
   askedOwn: string
   reloaded: boolean
+  /** Se cierra justo al guardar la cuenta activa: con todo copiado y sin activar. */
+  cutActivation?: boolean
   /** La app se cerró: la página vieja no escribe ni pide nada más. */
   dead: boolean
   /** Cuántas escrituras faltan para que se cierre, o para que una sola falle. */
@@ -88,7 +95,11 @@ function createPhone(label: string): Phone {
   const phone = { label, dbs: new Map(), reloaded: false, dead: false } as unknown as Phone
   phone.storage = {
     getItem: (key: string) => stored.get(key) ?? null,
-    setItem: (key: string, value: string) => { step(phone); stored.set(key, value) },
+    setItem: (key: string, value: string) => {
+      if (phone.cutActivation && key === ACTIVE_ACCOUNT_KEY) phone.dead = true
+      step(phone)
+      stored.set(key, value)
+    },
     removeItem: (key: string) => { step(phone); stored.delete(key) },
     clear: () => stored.clear(),
   } as Storage
@@ -144,9 +155,9 @@ function newLocks(): LockManager {
 }
 const use = (phone: Phone) => Object.defineProperty(navigator, 'locks', { configurable: true, value: phone.locks })
 
-let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0 }
+let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0 }
 
-async function run(seed: number): Promise<void> {
+async function run(seed: number, directed = false): Promise<void> {
   const random = mulberry32(seed)
   const idRandom = mulberry32(seed ^ 0x5eed)
   const hex = (n: number) => Array.from({ length: n }, () => Math.floor(idRandom() * 16).toString(16)).join('')
@@ -195,7 +206,7 @@ async function run(seed: number): Promise<void> {
   /** La app se abre (o se recarga): como `main.tsx`. */
   async function boot(phone: Phone): Promise<void> {
     use(phone)
-    Object.assign(phone, { dead: false, crashIn: undefined, failIn: undefined, asked: undefined, reloaded: false, locks: newLocks() })
+    Object.assign(phone, { dead: false, crashIn: undefined, failIn: undefined, cutActivation: false, asked: undefined, reloaded: false, locks: newLocks() })
     const account = activeAccount(phone.storage)
     const db = openDb(phone, dbNameFor(account))
     phone.page = {
@@ -321,6 +332,8 @@ async function run(seed: number): Promise<void> {
   }
 
   async function enterAs(phone: Phone, account: Account, faulty: boolean): Promise<void> {
+    // con el traspaso de la otra cuenta a medias: acá se ve si algo de lo suyo se ofrece o se entrega
+    const others = [...(await reservedIn(phone)).keys()].some(id => id !== account.id)
     const result: Entered = await accountStep(phone, faulty, `entra ${account.username}`, () => enter(phone.page, account.username, PASSWORD))
     if (result.kind === 'ask' && !phone.dead) {
       seen.asks++
@@ -328,6 +341,7 @@ async function run(seed: number): Promise<void> {
       phone.askedOwn = await ownRows(phone, result.account)
       await checkQuestion(phone, result.counts)
     }
+    if (others && (result.kind === 'ask' || result.kind === 'entered')) seen.others++
     await settle(phone)
   }
 
@@ -426,7 +440,7 @@ async function run(seed: number): Promise<void> {
     else if (kind < 11) await hang(phone)
     else if (kind < 17) {
       if (phone.page.account) await leaveAccount(phone, true)
-      else await enterAs(phone, await nextToEnter(phone), true)
+      else await enterAs(phone, seed % 2 === 1 ? await nextToEnter(phone) : pick(accounts)!, true)
     } else if (kind < 20) await sync(phone, true)
     else {
       log(phone, 'cierra la app')
@@ -436,7 +450,7 @@ async function run(seed: number): Promise<void> {
     }
   }
 
-  /** Casi siempre vuelve quien dejó un traspaso a medias, para que se recorra ese camino. */
+  /** Casi siempre vuelve quien dejó un traspaso a medias; en la otra mitad de las semillas entra cualquiera. */
   async function nextToEnter(phone: Phone): Promise<Account> {
     const reserved = await reservedIn(phone)
     const cut = accounts.filter(a => reserved.has(a.id))
@@ -454,6 +468,34 @@ async function run(seed: number): Promise<void> {
     expect(phone.page.account?.id, `entrar en ${account.username}`).toBe(account.id)
   }
 
+  /**
+   * A Ana se le corta un traspaso, entra Beto y contesta cualquier cosa, y Ana vuelve, cambia lo suyo con la pregunta
+   * a la vista y contesta "no".
+   */
+  async function cutAndCross(phone: Phone): Promise<void> {
+    const [ana, beto] = accounts
+    use(phone)
+    pass()
+    await importRoutine(phone)
+    await fullSession(phone)
+    await enterAs(phone, ana, false)
+    phone.cutActivation = true
+    await reply(phone, true, false)
+    await importRoutine(phone)
+    await enterAs(phone, beto, false)
+    await reply(phone, chance(0.5), false)
+    await checkOwners()
+    await leaveAccount(phone, false)
+    await importRoutine(phone)
+    await enterAs(phone, ana, false)
+    for (let i = 0; i < 20 && (await ownRows(phone, ana)) === phone.askedOwn; i++) {
+      pass()
+      await (chance(0.5) ? edit(phone) : hang(phone))
+    }
+    await reply(phone, false, false)
+    await checkOwners()
+  }
+
   try {
     for (const phone of phones) {
       for (const db of phone.dbs.values()) {
@@ -468,6 +510,7 @@ async function run(seed: number): Promise<void> {
       await boot(phone)
     }
 
+    if (directed) await cutAndCross(phones[0])
     const steps = 14 + int(20)
     for (let i = 0; i < steps; i++) {
       await operate(pick(phones)!)
@@ -523,13 +566,15 @@ async function run(seed: number): Promise<void> {
 }
 
 test(`${RUNS} corridas al azar no mezclan datos entre personas ni pierden nada`, async () => {
-  seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0 }
+  seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0 }
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
+  for (let seed = FIRST_SEED; seed < FIRST_SEED + DIRECTED; seed++) await run(seed, true)
+  expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(DIRECTED)
+  expect(seen.others, 'ingresos con el traspaso de otra cuenta a medias').toBeGreaterThanOrEqual(DIRECTED)
   // que las corridas pasen por lo que importa
   if (RUNS >= 200) {
     expect(seen.asks, 'preguntas').toBeGreaterThan(100)
     expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(100)
     expect(seen.delivered, 'filas entregadas').toBeGreaterThan(100)
-    expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThan(0)
   }
 }, 600_000)
