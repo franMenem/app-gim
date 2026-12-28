@@ -1,16 +1,18 @@
 import { db as appDb, type GymDb } from './db'
 import { createMetaRepo } from './dexie/meta'
 import type { BackupV1 } from '../domain/backup'
-import { CLOUD_META_KEYS, nextStamp, sawStamp, SYNCED_TABLES, trackDelete, trackPut } from './sync/track'
+import { isKeptMetaKey, nextStamp, sawStamp, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './sync/track'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
+/** El formato del archivo de respaldo, con las filas que se le pasen. */
+export function backupOf(tables: Pick<BackupV1, SyncedTable>): BackupV1 {
+  return { app: 'app-gimnasio', version: 1, exportedAt: new Date().toISOString(), ...tables }
+}
+
 /** Lee todas las tablas de la app en una sola transacción de lectura (una foto consistente). */
 export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
-  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs], async () => ({
-    app: 'app-gimnasio' as const,
-    version: 1 as const,
-    exportedAt: new Date().toISOString(),
+  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs], async () => backupOf({
     routines: await db.routines.toArray(),
     routineDays: await db.routineDays.toArray(),
     routineItems: await db.routineItems.toArray(),
@@ -28,7 +30,7 @@ export class OpenSessionError extends Error {
 }
 
 /**
- * Reemplaza todos los datos (y `meta`, menos las claves de la nube) por los del respaldo, en una sola transacción:
+ * Reemplaza todos los datos (y `meta`, menos las claves de la nube y las de un traspaso a medias) por los del respaldo, en una sola transacción:
  * si algo falla, no queda nada a medias. Las copias de seguridad no se vacían. Después de importar, el último respaldo
  * pasa a ser el momento de la importación. Espera un respaldo ya validado con `validateBackup`.
  *
@@ -39,13 +41,12 @@ export class OpenSessionError extends Error {
  * conectar se mezcla con la nube (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
  */
 export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void> {
-  const cloudKeys: readonly string[] = CLOUD_META_KEYS
   await db.transaction('rw', db.tables, async () => {
     // se comprueba acá adentro: la sincronización pudo traer una mientras se confirmaba
     if (await db.sessions.filter(s => !s.finishedAt).first()) throw new OpenSessionError()
     const connected = (await db.meta.get('cloudConnectedAt')) !== undefined
     const metaKeys = (await db.meta.toCollection().primaryKeys()) as string[]
-    await db.meta.bulkDelete(metaKeys.filter(key => !cloudKeys.includes(key)))
+    await db.meta.bulkDelete(metaKeys.filter(key => !isKeptMetaKey(key)))
     // las fechas del archivo también son fechas vistas: los cambios siguientes tienen que quedar por encima
     for (const table of SYNCED_TABLES) for (const row of b[table]) await sawStamp(db, row.updatedAt)
     const stamp = connected ? await nextStamp(db) : undefined

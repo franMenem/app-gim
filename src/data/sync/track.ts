@@ -19,8 +19,16 @@ export type OutboxRow = {
 }
 export type SnapshotRow = { id: string; createdAt: string; json: string }
 
-/** Claves de `meta` que pertenecen a la sincronización: restaurar un respaldo no las toca. */
+/** Claves de `meta` que pertenecen a la sincronización. */
 export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId', 'logoutPending'] as const
+
+/** Traspaso entre bases (ver `accounts/transfer.ts`): la reserva de cada cuenta en el origen, y el origen en el destino. */
+export const TRANSFER_PREFIX = 'transfer:'
+export const TRANSFER_FROM = 'transferFrom'
+
+/** Claves de `meta` que restaurar un respaldo no toca: las de la nube y las de un traspaso a medias. */
+export const isKeptMetaKey = (key: string): boolean =>
+  (CLOUD_META_KEYS as readonly string[]).includes(key) || key === TRANSFER_FROM || key.startsWith(TRANSFER_PREFIX)
 
 const LAST_STAMP = 'lastStamp'
 const STEP_MS = 2

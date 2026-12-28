@@ -103,6 +103,15 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
   })
 }
 
+/**
+ * Una sola sesión abierta y una sola rutina activa, también después de un traspaso entre bases. Va dentro de una
+ * transacción con `routines`, `sessions`, `setLogs`, `outbox` y `meta`.
+ */
+export async function settleConflicts(db: GymDb): Promise<void> {
+  await keepOneOpenSession(db)
+  await keepOneActiveRoutine(db)
+}
+
 async function openSessionIds(db: GymDb): Promise<string> {
   return (await db.sessions.filter(s => !s.finishedAt).primaryKeys()).sort().join()
 }

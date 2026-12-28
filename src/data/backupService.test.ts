@@ -248,6 +248,19 @@ describe('restaurar como cambio nuevo', () => {
     expect(await meta.get('syncProblem')).toBe('offline')
   })
 
+  test('conserva las marcas de un traspaso a medias', async () => {
+    await seed()
+    await finishOpen()
+    const snapshot = await exportBackup()
+    await meta.set('transfer:ana', '{"at":"x","rows":[]}')
+    await meta.set('transferFrom', '{"name":"app-gimnasio","at":"x"}')
+
+    await importBackup(snapshot)
+
+    expect(await meta.get('transfer:ana')).toBe('{"at":"x","rows":[]}')
+    expect(await meta.get('transferFrom')).toBe('{"name":"app-gimnasio","at":"x"}')
+  })
+
   test('las funciones trabajan sobre la base que se les pasa', async () => {
     await seed()
     const snapshot = await exportBackup()
