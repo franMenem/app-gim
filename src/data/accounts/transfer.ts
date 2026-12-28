@@ -33,23 +33,48 @@ async function readReserve(db: GymDb, accountId: string): Promise<Reserve | unde
   return stored && (JSON.parse(stored.value) as Reserve)
 }
 
+/** De qué fila cuelga cada una: va de la rutina hacia abajo, así la cadena se resuelve de una pasada. */
+const HANGS_FROM = [
+  ['routineDays', 'routines', 'routineId'],
+  ['routineItems', 'routineDays', 'dayId'],
+  ['setLogs', 'sessions', 'sessionId'],
+] as const
+
+/**
+ * De qué cuenta es cada fila tomada: la que figura en una reserva es de esa, y la que no figura pero cuelga de una
+ * tomada (cargada después) es de la misma. Una sesión no cuelga de su rutina. Va dentro de una transacción.
+ */
+async function takenRows(db: GymDb): Promise<Map<string, string>> {
+  const owners = new Map<string, string>()
+  for (const { key, value } of await db.meta.where('key').startsWith(TRANSFER_PREFIX).toArray()) {
+    const accountId = key.slice(TRANSFER_PREFIX.length)
+    for (const [table, id] of (JSON.parse(value) as Reserve).rows) owners.set(rowKey(table, id), accountId)
+  }
+  for (const [table, parent, field] of HANGS_FROM) {
+    for (const row of await db.table<Row & Record<string, unknown>, string>(table).toArray()) {
+      const owner = owners.get(rowKey(parent, row[field] as string))
+      if (owner !== undefined && !owners.has(rowKey(table, row.id))) owners.set(rowKey(table, row.id), owner)
+    }
+  }
+  return owners
+}
+
 export async function offerFor(source: GymDb, accountId: string): Promise<Offer> {
-  return source.transaction('r', [source.routines, source.sessions, source.setLogs, source.meta], async () => {
-    const stored = await source.meta.where('key').startsWith(TRANSFER_PREFIX).toArray()
-    const taken = new Set(stored.flatMap(m => (JSON.parse(m.value) as Reserve).rows.map(([table, id]) => rowKey(table, id))))
+  return source.transaction('r', [...synced(source), source.meta], async () => {
+    const taken = await takenRows(source)
     const count = async (table: SyncedTable) =>
       ((await source.table(table).toCollection().primaryKeys()) as string[]).filter(id => !taken.has(rowKey(table, id))).length
     const free = { routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs') }
     return {
-      reserved: stored.some(m => m.key === reserveKey(accountId)),
+      reserved: (await source.meta.get(reserveKey(accountId))) !== undefined,
       free: free.routines + free.sessions + free.sets > 0 ? free : null,
     }
   })
 }
 
 /**
- * Paso 1. La reserva solo crece: se queda con todo lo que ya tenía (con las fechas de ahora) y, con `own+free`, le suma
- * lo que no reservó nadie. Devuelve la anterior.
+ * Paso 1. La reserva solo crece: se queda con todo lo que ya tenía (con las fechas de ahora), le suma lo que cuelga de
+ * eso y, con `own+free`, lo que no tomó nadie. Devuelve la anterior.
  */
 export async function reserve(source: GymDb, accountId: string, what: 'own' | 'own+free'): Promise<Reserve | undefined> {
   return source.transaction('rw', [...synced(source), source.meta], async () => {
@@ -66,13 +91,14 @@ export async function reserve(source: GymDb, accountId: string, what: 'own' | 'o
         if (now) rows[i] = [table, now.id, now.updatedAt]
       })
     }
-    if (what === 'own+free') {
-      const all = await source.meta.where('key').startsWith(TRANSFER_PREFIX).toArray()
-      const taken = new Set(all.flatMap(m => (JSON.parse(m.value) as Reserve).rows.map(([table, id]) => rowKey(table, id))))
-      for (const table of SYNCED_TABLES) {
-        for (const row of await source.table<Row, string>(table).toArray()) {
-          if (!taken.has(rowKey(table, row.id))) rows.push([table, row.id, row.updatedAt])
-        }
+    const taken = await takenRows(source)
+    const listed = new Set(rows.map(([table, id]) => rowKey(table, id)))
+    for (const table of SYNCED_TABLES) {
+      for (const row of await source.table<Row, string>(table).toArray()) {
+        const key = rowKey(table, row.id)
+        const owner = taken.get(key)
+        const joins = owner === accountId || (owner === undefined && what === 'own+free')
+        if (joins && !listed.has(key)) rows.push([table, row.id, row.updatedAt])
       }
     }
     if (rows.length > 0 && JSON.stringify(rows) !== JSON.stringify(previous?.rows)) {

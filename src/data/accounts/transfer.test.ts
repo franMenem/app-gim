@@ -307,6 +307,20 @@ describe('traspaso', () => {
     expect(await reserveOf(source, ANA)).toBeUndefined()
   })
 
+  test('una fila cambiada entre reservar y copiar queda en el origen, y al destino llega la versión nueva', async () => {
+    const source = open()
+    const target = open()
+    const { routine, routines } = await workout(source)
+    await reserve(source, ANA, 'own+free')
+    await routines.setDuration(routine.id, 8)
+
+    await copyInto(source, target, ANA)
+    await clearMoved(source, ANA)
+
+    expect((await target.routines.get(routine.id))!.durationWeeks).toBe(8)
+    expect(keysOf(await rowsOf(source))).toEqual([`routines:${routine.id}`])
+  })
+
   test('si falla copyInto el destino queda como estaba', async () => {
     const source = open()
     const target = open()
@@ -330,6 +344,73 @@ describe('traspaso', () => {
     await expect(reserve(source, ANA, 'own+free')).rejects.toBeInstanceOf(OpenSessionError)
     expect(await source.meta.toArray()).toEqual(meta)
   })
+})
+
+type Seeded = Awaited<ReturnType<typeof workout>>
+
+/** Cosas que se cargan después sobre filas ya reservadas. Cada una devuelve las filas nuevas. */
+const HANGING: Array<[string, (db: GymDb, seeded: Seeded) => Promise<string[]>]> = [
+  ['un ejercicio en un día', async (_db, { routines, tree }) => {
+    const item = await routines.addItem(tree.days[0].id, sampleDraft().days[1].items[0], 0)
+    return [`routineItems:${item.id}`]
+  }],
+  ['un día con sus ejercicios', async (db, { routines, tree }) => {
+    const day = { ...(await db.routineDays.get(tree.days[0].id))!, id: 'dia-nuevo', position: 2 }
+    await db.routineDays.add(day)
+    const item = await routines.addItem(day.id, sampleDraft().days[1].items[0], 0)
+    return [`routineDays:${day.id}`, `routineItems:${item.id}`]
+  }],
+  ['una serie en una sesión', async (_db, { sessions, session }) => {
+    const log = await sessions.logSet({ sessionId: session.id, exerciseName: 'Remo', setNumber: 1, reps: 8, doneAt: new Date().toISOString() })
+    return [`setLogs:${log.id}`]
+  }],
+]
+
+describe.each(HANGING)('cargado después sobre algo reservado: %s', (_case, add) => {
+  test('es de la misma reserva: no se pregunta y pasa con ella, también sin sumar lo libre', async () => {
+    const source = open()
+    const target = open()
+    const seeded = await workout(source)
+    await reserve(source, ANA, 'own+free')
+    await copyInto(source, target, ANA) // cortado acá
+    const added = await add(source, seeded)
+    const before = await rowsOf(source)
+
+    expect(await offerFor(source, ANA)).toEqual({ reserved: true, free: null })
+    await move(source, target, ANA, 'own')
+
+    expect(keysOf(await rowsOf(target))).toEqual(expect.arrayContaining(added))
+    expect(await rowsOf(target)).toEqual(before)
+    expect(keysOf(await rowsOf(source))).toEqual([])
+  })
+
+  test('otra cuenta no lo ve ni se lo lleva', async () => {
+    const source = open()
+    const beto = open()
+    const seeded = await workout(source, 'De Ana')
+    await reserve(source, ANA, 'own+free')
+    const added = await add(source, seeded)
+
+    expect(await offerFor(source, BETO)).toEqual({ reserved: false, free: null })
+    await workout(source, 'De Beto')
+    await move(source, beto, BETO)
+
+    expect(keysOf(await rowsOf(beto)).filter(k => added.includes(k))).toEqual([])
+    expect(keysOf(await rowsOf(source))).toEqual(expect.arrayContaining(added))
+  })
+})
+
+test('una sesión nueva sobre una rutina reservada no cuelga de ella: se pregunta como siempre', async () => {
+  const source = open()
+  const { routine, tree, sessions } = await workout(source)
+  await reserve(source, ANA, 'own+free')
+  const session = await sessions.start(routine.id, tree.days[0].id)
+  await sessions.logSet({ sessionId: session.id, exerciseName: 'Remo', setNumber: 1, reps: 8, doneAt: new Date().toISOString() })
+  await sessions.finish(session.id, {})
+
+  expect(await offerFor(source, BETO)).toEqual({ reserved: false, free: { routines: 0, sessions: 1, sets: 1 } })
+  await reserve(source, ANA, 'own')
+  expect((await reserveOf(source, ANA))!.rows.map(([, id]) => id)).not.toContain(session.id)
 })
 
 describe('terminar al arrancar', () => {

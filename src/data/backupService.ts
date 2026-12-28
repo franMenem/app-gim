@@ -30,9 +30,10 @@ export class OpenSessionError extends Error {
 }
 
 /**
- * Reemplaza todos los datos (y `meta`, menos las claves de la nube y las de un traspaso a medias) por los del respaldo, en una sola transacción:
- * si algo falla, no queda nada a medias. Las copias de seguridad no se vacían. Después de importar, el último respaldo
- * pasa a ser el momento de la importación. Espera un respaldo ya validado con `validateBackup`.
+ * Reemplaza todos los datos (y `meta`, menos las claves de la nube y las de un traspaso a medias) por los del respaldo,
+ * en una sola transacción: si algo falla, no queda nada a medias. Las copias de seguridad no se vacían. Después de
+ * importar, el último respaldo pasa a ser el momento de la importación. Espera un respaldo ya validado con
+ * `validateBackup`.
  *
  * Con la nube conectada, restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y lo que desaparece
  * se anota como borrado, así llega a los demás dispositivos.
