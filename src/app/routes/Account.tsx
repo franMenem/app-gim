@@ -1,7 +1,7 @@
 /** Cuenta: ver si todo está guardado, sincronizar, administrar personas, el respaldo y salir. */
 import { useEffect, useRef, useState } from 'react'
 import { LoginForm, PasswordForm } from '../../components/AccountForms'
-import { box, link, outline, primary, powerBox, warnBox } from '../../components/accountStyles'
+import { box, outline, primary, powerBox, warnBox } from '../../components/accountStyles'
 import { Avatar } from '../../components/Avatar'
 import { BackupPanel } from '../../components/BackupPanel'
 import { FAILED, NEW_VERSION_TEXT, NO_ACCESS_TEXT, rejectedText } from '../../components/cloudTexts'
@@ -10,11 +10,11 @@ import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { PeopleList } from '../../components/PeoplePanel'
 import { QuestionBox } from '../../components/QuestionBox'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { SnapshotDownload } from '../../components/SnapshotDownload'
 import { useAccountActions, type Actions } from '../../components/useAccountActions'
 import type { Account as User } from '../../data/accounts/device'
-import { useCloudStatus, useOpenSession, useSnapshotFile, type CloudStatus } from '../../data/hooks'
+import { useCloudStatus, useOpenSession, type CloudStatus } from '../../data/hooks'
 import { plural } from '../../lib/format'
-import { shareOrDownload } from '../../lib/share'
 
 const NOTE_ID = 'cuenta-sesion-abierta'
 
@@ -22,18 +22,9 @@ export function Account() {
   const actions = useAccountActions()
   const { cloud: { account }, question, error } = actions
   const status = useCloudStatus()
-  const snapshot = useSnapshotFile()
   const openSession = useOpenSession()
-  const [downloadFailed, setDownloadFailed] = useState(false)
   const expired = status?.problem === 'no_access'
   const noteId = openSession ? NOTE_ID : undefined
-
-  /** Va directo desde el toque, con el archivo ya armado: si no, Safari no abre la hoja de compartir. */
-  function download() {
-    if (!snapshot) return
-    setDownloadFailed(false)
-    shareOrDownload(snapshot).catch(() => setDownloadFailed(true))
-  }
 
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 pb-10 pt-6">
@@ -60,12 +51,7 @@ export function Account() {
 
       {/* mientras la sesión abierta carga (`undefined`), tampoco se puede */}
       <BackupPanel blocked={openSession !== null} blockedNoteId={noteId} />
-      {snapshot && (
-        <button type="button" onClick={download} className={link}>
-          Bajar la copia de antes de sumar los datos
-        </button>
-      )}
-      {downloadFailed && <p role="alert" className={warnBox}>No se pudo bajar la copia. Probá de nuevo.</p>}
+      <SnapshotDownload />
 
       {account && !question && (
         <Leave

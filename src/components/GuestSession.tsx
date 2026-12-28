@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { GuestSpace } from '../data/hooks'
 import { useRepos } from '../data/ReposProvider'
 import { plural } from '../lib/format'
+import { DOUBLE_TAP_MS } from '../lib/touch'
 import { box, outline, primary, warnBox } from './accountStyles'
 import { FAILED } from './cloudTexts'
 
@@ -16,6 +17,14 @@ export function GuestSession({ session, id }: { session: NonNullable<GuestSpace[
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const working = useRef(false) // dos toques seguidos llegan antes de que la pantalla se redibuje
+  // al cancelar la confirmación el botón tocado desaparece: el foco vuelve a "Descartarlo"
+  const discardButton = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef(false)
+  useEffect(() => {
+    if (!returnFocus.current || confirming) return
+    returnFocus.current = false
+    discardButton.current?.focus()
+  }, [confirming])
   const series = plural(session.sets, 'serie', 'series')
 
   async function close(action: () => Promise<void>) {
@@ -50,7 +59,10 @@ export function GuestSession({ session, id }: { session: NonNullable<GuestSpace[
         <ConfirmDiscard
           text={`Se ${session.sets === 1 ? 'borra' : 'borran'} ${series}. No se puede deshacer.`}
           busy={busy}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => {
+            returnFocus.current = true
+            setConfirming(false)
+          }}
           onConfirm={() => void close(() => sessions.discard(session.id, { withSets: true }))}
         />
       ) : (
@@ -58,7 +70,7 @@ export function GuestSession({ session, id }: { session: NonNullable<GuestSpace[
           <button type="button" disabled={busy} onClick={() => void close(() => sessions.finish(session.id, {}))} className={primary}>
             Terminarlo y guardarlo
           </button>
-          <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={outline}>Descartarlo</button>
+          <button ref={discardButton} type="button" disabled={busy} onClick={() => setConfirming(true)} className={outline}>Descartarlo</button>
         </>
       )}
       {failed && <p role="alert" className={warnBox}>{FAILED}</p>}
@@ -71,12 +83,18 @@ function ConfirmDiscard({ text, busy, onCancel, onConfirm }: {
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
+  // aparece donde estaba "Descartarlo": el segundo toque de un toque doble no puede confirmar
+  const shownAt = useRef(Date.now())
+  const confirm = () => {
+    if (Date.now() - shownAt.current >= DOUBLE_TAP_MS) onConfirm()
+  }
+
   return (
     <div ref={ref} tabIndex={-1} role="group" aria-labelledby="descartar-sin-cuenta" className={box}>
       <p id="descartar-sin-cuenta" className="m-0 text-sm font-semibold">{text}</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={busy} onClick={onCancel} className={outline}>Cancelar</button>
-        <button type="button" disabled={busy} onClick={onConfirm} className={primary}>Sí, descartarlo</button>
+        <button type="button" disabled={busy} onClick={confirm} className={primary}>Sí, descartarlo</button>
       </div>
     </div>
   )

@@ -77,4 +77,15 @@ describe('usePendingUpdate', () => {
     await wait()
     expect(apply).not.toHaveBeenCalled()
   })
+
+  test('con repeat espera a que la página esté a la vista', async () => {
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    await mark()
+    render(true, true)
+    await wait()
+    expect(apply).not.toHaveBeenCalled()
+    state.mockReturnValue('visible')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+  })
 })

@@ -437,6 +437,18 @@ describe('syncNow entre dos dispositivos', () => {
     expect({ tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get('syncCursor') }).toEqual(before)
   })
 
+  test('sin respuesta del servidor, el acceso vencido se sigue avisando; con una buena, se va', async () => {
+    const respond = (status: number, body: string) => async () => new Response(body, { status })
+    const run = (fetchFn: typeof fetch) => syncNow(iphone.db, createSyncApi(createPost(undefined, fetchFn)))
+    await run(respond(401, '{"code":"no_access","message":""}'))
+    expect(await run(async () => { throw new TypeError('Load failed') })).toBe('offline')
+    expect(await iphone.meta.get('syncProblem')).toBe('no_access')
+    expect(await run(respond(500, '{"code":"server_error","message":""}'))).toBe('server_error')
+    expect(await iphone.meta.get('syncProblem')).toBe('no_access')
+    expect(await sync(iphone)).toBe('ok')
+    expect(await iphone.meta.get('syncProblem')).toBeUndefined()
+  })
+
   test('dos pedidos a la vez hacen una corrida y la repiten una sola vez', async () => {
     iphone.api.requests = []
     const all = [syncNow(iphone.db, iphone.api), syncNow(iphone.db, iphone.api), syncNow(iphone.db, iphone.api)]

@@ -97,8 +97,12 @@ async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize:
 async function record(db: GymDb, connectedAt: string, outcome: SyncOutcome): Promise<void> {
   await db.transaction('rw', db.meta, async () => {
     if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
-    if (outcome !== 'ok') await db.meta.put({ key: 'syncProblem', value: outcome })
-    else {
+    if (outcome !== 'ok') {
+      // sin respuesta del servidor el acceso sigue vencido: si se pisara, Cuenta dejaría de avisarlo al salir
+      const unanswered = outcome === 'offline' || outcome === 'server_error'
+      if (unanswered && (await db.meta.get('syncProblem'))?.value === 'no_access') return
+      await db.meta.put({ key: 'syncProblem', value: outcome })
+    } else {
       await db.meta.delete('syncProblem')
       await db.meta.put({ key: 'lastSyncAt', value: new Date().toISOString() })
     }

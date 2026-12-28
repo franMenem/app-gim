@@ -1,11 +1,12 @@
 /** Entrar: lo único que se ve sin cuenta en el dispositivo (salvo la página de un link). */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LoginForm } from '../../components/AccountForms'
 import { powerBox, warnBox } from '../../components/accountStyles'
 import { AppIcon } from '../../components/AppIcon'
 import { GuestSession } from '../../components/GuestSession'
 import { InstallNotice, isSafariNotInstalled } from '../../components/InstallNotice'
 import { QuestionBox } from '../../components/QuestionBox'
+import { SnapshotDownload } from '../../components/SnapshotDownload'
 import { useAccountActions } from '../../components/useAccountActions'
 import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../../data/backupActions'
 import { useBackupFile, useGuestSpace } from '../../data/hooks'
@@ -18,11 +19,20 @@ export function SignIn() {
   const { question, doing, error } = actions
   const space = useGuestSpace()
   const open = space?.open
-  const [edited, setEdited] = useState(false)
+  const [touched, setTouched] = useState(false) // se escribió o se pidió un respaldo
   const [forgot, setForgot] = useState(false)
 
   // Aplicar la versión nueva recarga la página: solo si no hay nada que se pueda perder.
-  usePendingUpdate(space && !open && !edited && !question && !doing, { repeat: true })
+  usePendingUpdate(space && !open && !touched && !question && !doing, { repeat: true })
+
+  // al cerrarse la pregunta o el entrenamiento se va el botón tocado: que el foco no quede en la nada
+  const title = useRef<HTMLHeadingElement>(null)
+  const boxed = question !== undefined || open !== undefined
+  const wasBoxed = useRef(false)
+  useEffect(() => {
+    if (wasBoxed.current && !boxed && document.activeElement === document.body) title.current?.focus()
+    wasBoxed.current = boxed
+  }, [boxed])
 
   const crowded = open !== undefined || space?.hasData || isSafariNotInstalled()
 
@@ -34,7 +44,7 @@ export function SignIn() {
     >
       <div className="mb-[clamp(8px,4dvh,32px)] flex flex-col items-center gap-3">
         <AppIcon />
-        <h1 className="m-0 font-display text-[40px] font-bold leading-none">Gimnasio</h1>
+        <h1 ref={title} tabIndex={-1} className="m-0 outline-none font-display text-[40px] font-bold leading-none">Gimnasio</h1>
       </div>
 
       {open && <GuestSession key={open.id} session={open} id={SESSION_ID} />}
@@ -45,12 +55,12 @@ export function SignIn() {
           actions={actions}
           onCancel={() => {
             actions.cancel()
-            setEdited(false) // el formulario vuelve vacío
+            setTouched(false) // el formulario vuelve vacío
           }}
         />
       ) : (
         <>
-          {space?.hasData && <GuestData sessionOpen={open !== undefined} />}
+          {space?.hasData && <GuestData sessionOpen={open !== undefined} onBackup={() => setTouched(true)} />}
           {space && !space.hasData && (
             <InstallNotice>
               Antes de entrar, instalá la app: Compartir → Agregar a inicio. Después abrila desde ahí y entrá.
@@ -61,13 +71,14 @@ export function SignIn() {
             actions={actions}
             blocked={open !== undefined}
             describedBy={open ? SESSION_ID : undefined}
-            onEdit={() => setEdited(true)}
+            onEdit={() => setTouched(true)}
           />
         </>
       )}
 
       {error && <p role="alert" className={warnBox}>{error}</p>}
 
+      {!question && <SnapshotDownload onUse={() => setTouched(true)} />}
       {!question && (
         <div className="flex flex-col">
           <button type="button" aria-expanded={forgot} onClick={() => setForgot((shown) => !shown)} className="min-h-11 text-[15px] font-semibold text-accent">
@@ -83,7 +94,7 @@ export function SignIn() {
 }
 
 /** Quien no tenga cuenta ya no puede ver estos datos desde la app: acá se avisa y se pueden respaldar. */
-function GuestData({ sessionOpen }: { sessionOpen: boolean }) {
+function GuestData({ sessionOpen, onBackup }: { sessionOpen: boolean; onBackup(): void }) {
   return (
     <section aria-label="Datos sin cuenta" className={`${powerBox} flex flex-col gap-2`}>
       <p className="m-0">En este teléfono hay datos cargados sin cuenta. Si son tuyos, los vas a poder sumar al entrar.</p>
@@ -96,14 +107,14 @@ function GuestData({ sessionOpen }: { sessionOpen: boolean }) {
               puede borrarlos: bajá un respaldo.
             </p>
           )}
-          <GuestBackup />
+          <GuestBackup onUse={onBackup} />
         </>
       )}
     </section>
   )
 }
 
-function GuestBackup() {
+function GuestBackup({ onUse }: { onUse(): void }) {
   const file = useBackupFile()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -112,6 +123,7 @@ function GuestBackup() {
   /** Va directo desde el toque: el archivo ya está armado y `shareBackup` abre la hoja de compartir sin esperar nada. */
   function backup() {
     if (busy || !file) return
+    onUse()
     setBusy(true)
     setFailed(false)
     shareBackup(file)

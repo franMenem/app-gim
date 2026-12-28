@@ -16,11 +16,10 @@ import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
 import { useWakeLock } from '../../lib/wakeLock'
 import { formatRest, formatShortDate, minutesSince, splitDayTitle } from '../../lib/format'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 // El catálogo de croquis va en un archivo aparte; el service worker lo guarda con el resto de la app.
 const HowToSheet = lazy(() => import('../../components/HowToSheet'))
-
-const DOUBLE_TAP_MS = 600
 
 const SAVE_FAILED = 'No se pudo guardar la serie. Probá de nuevo.'
 const SWAP_FAILED = 'No se pudo cambiar el ejercicio'

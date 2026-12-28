@@ -210,9 +210,14 @@ export function useStalePending(): boolean {
 export function useSnapshotFile(): File | null | undefined {
   const { db } = useCloudContext()
   return useLiveQuery(async () => {
-    const copies = await db.snapshots.toArray()
-    const [copy] = copies.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    if (!copy) return null
-    return new File([copy.json], `respaldo-antes-de-sumar-${copy.createdAt.slice(0, 10)}.json`, { type: 'application/json' })
+    // Entrar también la busca, y con la base ilegible tiene que mostrar el formulario igual
+    try {
+      const copies = await db.snapshots.toArray()
+      const [copy] = copies.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      if (!copy) return null
+      return new File([copy.json], `respaldo-antes-de-sumar-${copy.createdAt.slice(0, 10)}.json`, { type: 'application/json' })
+    } catch {
+      return null
+    }
   }, [db])
 }

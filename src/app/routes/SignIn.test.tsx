@@ -290,6 +290,12 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(entrar()).toHaveAccessibleDescription(/antes de entrar/)
   })
 
+  /** Pasa el rato en el que un segundo toque no cuenta. */
+  const later = () => {
+    const now = Date.now() + 1000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+  }
+
   test('sin series solo se puede descartar', async () => {
     await openSession()
     const view = renderSignIn()
@@ -318,8 +324,11 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(confirm).toHaveFocus()
     await view.user.click(within(confirm).getByRole('button', { name: 'Cancelar' }))
     expect(await db.setLogs.count()).toBe(2)
+    expect(screen.getByRole('button', { name: 'Descartarlo' })).toHaveFocus()
     await view.user.click(screen.getByRole('button', { name: 'Descartarlo' }))
+    later()
     await view.user.click(screen.getByRole('button', { name: 'Sí, descartarlo' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Gimnasio' })).toHaveFocus())
     await canEnter(view)
     expect([await db.sessions.count(), await db.setLogs.count()]).toEqual([0, 0])
   })
@@ -330,8 +339,21 @@ describe('un entrenamiento sin cuenta abierto', () => {
     const view = renderSignIn()
     expect(within(await group()).getByText('1 serie')).toBeInTheDocument()
     await view.user.click(screen.getByRole('button', { name }))
-    if (name === 'Descartarlo') await view.user.click(screen.getByRole('button', { name: 'Sí, descartarlo' }))
+    if (name === 'Descartarlo') {
+      later()
+      await view.user.click(screen.getByRole('button', { name: 'Sí, descartarlo' }))
+    }
     await canEnter(view)
+  })
+
+  test('el segundo toque de un toque doble en "Descartarlo" no confirma', async () => {
+    await openSession(2)
+    const view = renderSignIn()
+    await view.user.click(await screen.findByRole('button', { name: 'Descartarlo' }))
+    await view.user.click(screen.getByRole('button', { name: 'Sí, descartarlo' }))
+    await settle()
+    expect(await db.setLogs.count()).toBe(2)
+    expect(screen.getByRole('button', { name: 'Sí, descartarlo' })).toBeEnabled()
   })
 
   test('dos toques seguidos hacen una sola acción', async () => {
@@ -471,6 +493,21 @@ describe('una versión nueva esperando', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
+  test('no mientras se comparte un respaldo, ni después', async () => {
+    const apply = applier()
+    await repos.routines.importDraft(sampleDraft(), 'Vieja')
+    let shared!: (outcome: 'downloaded') => void
+    vi.mocked(shareOrDownload).mockReturnValueOnce(new Promise(resolve => { shared = resolve }))
+    const view = renderSignIn()
+    await view.user.click(await screen.findByRole('button', { name: 'Bajar un respaldo' }))
+    await mark()
+    expect(apply).not.toHaveBeenCalled()
+    await act(async () => shared('downloaded'))
+    expect(await screen.findByText(/Se descargó el respaldo/)).toBeInTheDocument()
+    await settle()
+    expect(apply).not.toHaveBeenCalled()
+  })
+
   test.each([true, false])('mientras se lee la base no, y después solo si no se escribió (escribió: %s)', async types => {
     nav.standalone = false
     const apply = applier()
@@ -500,6 +537,7 @@ describe('una versión nueva esperando', () => {
     await settle()
     expect(apply).not.toHaveBeenCalled()
     await view.user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('heading', { name: 'Gimnasio' })).toHaveFocus()
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
     await released()
   })
@@ -688,5 +726,24 @@ describe('la pregunta', () => {
     release()
     await waitFor(() => expect(paths()).toEqual(['/api/login', '/api/logout']))
     await released()
+  })
+})
+
+describe('la copia de antes de sumar los datos', () => {
+  const COPY = 'Bajar la copia de antes de sumar los datos'
+
+  test('si quedó una en el espacio sin cuenta, se puede bajar', async () => {
+    await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-12-20T12:00:00.000Z', json: '{"a":1}' })
+    const view = renderSignIn()
+    await view.user.click(await screen.findByRole('button', { name: COPY }))
+    expect(vi.mocked(shareOrDownload).mock.calls[0][0].name).toBe('respaldo-antes-de-sumar-2026-12-20.json')
+  })
+
+  test('sin copia, o si no se puede leer, no aparece y el formulario sigue', async () => {
+    vi.spyOn(db.snapshots, 'toArray').mockRejectedValue(new Error('no se puede leer'))
+    renderSignIn()
+    await settle()
+    expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Usuario')).toBeEnabled()
   })
 })
