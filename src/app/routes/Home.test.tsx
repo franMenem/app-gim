@@ -20,12 +20,13 @@ function renderHome() {
 
 /** Deja una sesión terminada hace `daysAgo` días (el reloj solo se congela mientras se siembra). */
 async function finishedSession(routine: Routine, dayId: string, daysAgo: number) {
-  const at = Date.now() - daysAgo * DAY_MS
+  // termina hace `daysAgo` días justos: si se sumara después, entre las 23 y las 24 caería en el día siguiente
+  const finishedAt = Date.now() - daysAgo * DAY_MS
+  const at = finishedAt - 60 * 60 * 1000
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(at)
   try {
     const session = await repos.sessions.start(routine.id, dayId)
-    const finishedAt = at + 60 * 60 * 1000
     vi.setSystemTime(finishedAt)
     await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date(finishedAt).toISOString() })
     await repos.sessions.finish(session.id, {})
