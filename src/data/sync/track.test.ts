@@ -74,6 +74,7 @@ const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
     },
   ],
   remove: [async () => () => routines.remove(routine.id), async () => () => routines.remove('no-existe')],
+  countDays: [async () => () => routines.countDays()],
   getItem: [async () => () => routines.getItem(item().id)],
   updateItem: [async () => () => routines.updateItem({ ...item(), name: 'Sentadilla' })],
   addItem: [
@@ -103,10 +104,17 @@ const SESSION_CASES: Record<keyof SessionRepo, Case[]> = {
       return () => sessions.finish(s.id, { heelPain: 9 }) // ya terminada: no cambia nada
     },
   ],
-  discard: [async () => {
-    const s = await open()
-    return () => sessions.discard(s.id)
-  }],
+  discard: [
+    async () => {
+      const s = await open()
+      return () => sessions.discard(s.id)
+    },
+    async () => {
+      const s = await open()
+      await aSet(s.id)
+      return () => sessions.discard(s.id, { withSets: true })
+    },
+  ],
   listFinished: [async () => () => sessions.listFinished()],
   logSet: [
     async () => {

@@ -23,8 +23,8 @@ export function useAccountActions() {
   const working = useRef(false) // dos toques seguidos llegan antes de que la pantalla se redibuje
   const mounted = useRef(false)
   const asking = useRef(false)
-  const cancel = useRef(cloud.cancelQuestion)
-  cancel.current = cloud.cancelQuestion
+  const cancelQuestion = useRef(cloud.cancelQuestion)
+  cancelQuestion.current = cloud.cancelQuestion
 
   // Irse con la pregunta abierta la cancela: si no, nadie podría entrar ni salir hasta recargar. En el doble montaje
   // de StrictMode todavía no hay ninguna.
@@ -32,7 +32,7 @@ export function useAccountActions() {
     mounted.current = true
     return () => {
       mounted.current = false
-      if (asking.current) void cancel.current().catch(() => undefined)
+      if (asking.current) void cancelQuestion.current().catch(() => undefined)
     }
   }, [])
 
@@ -52,12 +52,12 @@ export function useAccountActions() {
       result = await action()
     } catch {
       // no debería pasar (`session.ts` no lanza); por las dudas, que no quede una pregunta retenida
-      void cancel.current().catch(() => undefined)
+      void cancelQuestion.current().catch(() => undefined)
       result = { kind: 'failed', text: FAILED }
     }
     if (!mounted.current) {
       // la pregunta llegó cuando ya no había dónde mostrarla
-      if (result.kind === 'ask' || result.kind === 'recreated') void cancel.current().catch(() => undefined)
+      if (result.kind === 'ask' || result.kind === 'recreated') void cancelQuestion.current().catch(() => undefined)
       return
     }
     // ya se pidió la recarga: queda todo quieto hasta que llegue
@@ -70,7 +70,15 @@ export function useAccountActions() {
     return result as T
   }
 
-  return { cloud, question, doing, error, run, clearError: () => setError(undefined) }
+  /** Suelta la pregunta sin esperar: la salida del servidor se manda por detrás. */
+  function cancel(): void {
+    if (working.current) return
+    show(undefined)
+    setError(undefined)
+    void cancelQuestion.current().catch(() => undefined)
+  }
+
+  return { cloud, question, doing, error, run, cancel, clearError: () => setError(undefined) }
 }
 
 export type Actions = ReturnType<typeof useAccountActions>

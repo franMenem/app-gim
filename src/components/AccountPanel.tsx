@@ -6,21 +6,13 @@ import { plural } from '../lib/format'
 import { shareOrDownload } from '../lib/share'
 import { LoginForm, PasswordForm } from './AccountForms'
 import { box, link, outline, primary, powerBox, warnBox } from './accountStyles'
-import { FAILED, NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
+import { FAILED, NEW_VERSION_TEXT, NO_ACCESS_TEXT, rejectedText } from './cloudTexts'
 import { OpenSessionNote } from './OpenSessionNote'
 import { PeoplePanel } from './PeoplePanel'
-import { useAccountActions, type Actions, type Question } from './useAccountActions'
+import { QuestionBox } from './QuestionBox'
+import { useAccountActions, type Actions } from './useAccountActions'
 
 const NOTE_ID = 'cuenta-sesion-abierta'
-
-/** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
-function countsText({ routines, sessions, sets }: Extract<Question, { kind: 'ask' }>['counts']): string {
-  const parts = [
-    ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
-    ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
-  ]
-  return `En este teléfono hay ${parts.join(' y ') || plural(sets, 'serie', 'series')} sin cuenta.`
-}
 
 export function AccountPanel() {
   const actions = useAccountActions()
@@ -54,35 +46,6 @@ export function AccountPanel() {
       )}
       {downloadFailed && <p role="alert" className={warnBox}>No se pudo bajar la copia. Probá de nuevo.</p>}
     </section>
-  )
-}
-
-/** Sin opción elegida de antemano: los dos botones son iguales y el foco queda en la pregunta. */
-function QuestionBox({ question, actions: { cloud, doing, run } }: { question: Question; actions: Actions }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => ref.current?.focus(), [])
-  const ask = question.kind === 'ask'
-  const answer = (join: boolean) => void run('answer', () => cloud.answer(question.account, join))
-
-  return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="cuenta-pregunta" className={box}>
-      <div id="cuenta-pregunta" className="flex flex-col gap-1 text-sm font-semibold">
-        {question.kind === 'ask' ? (
-          <>
-            <p className="m-0">{countsText(question.counts)}</p>
-            <p className="m-0">¿Son tuyas?</p>
-          </>
-        ) : (
-          <p className="m-0">Tu cuenta se creó de nuevo. ¿Sumarle lo que hay en este teléfono?</p>
-        )}
-      </div>
-      <button type="button" disabled={Boolean(doing)} onClick={() => answer(true)} className={outline}>
-        {ask ? 'Sí, sumarlas a mi cuenta' : 'Sí'}
-      </button>
-      <button type="button" disabled={Boolean(doing)} onClick={() => answer(false)} className={outline}>
-        {ask ? 'No, dejarlas aparte' : 'No'}
-      </button>
-    </div>
   )
 }
 
@@ -149,9 +112,7 @@ function SignedIn({ account, status, actions, openSession }: {
       {status?.problem === 'server_error' && <p className={powerBox}>El servidor no respondió. Se reintenta solo.</p>}
       {status?.problem === 'update_required' && <p className={warnBox}>{NEW_VERSION_TEXT}</p>}
       {status && status.blocked > 0 && (
-        <p className={warnBox}>
-          {status.blocked === 1 ? '1 cambio no se pudo subir.' : `${status.blocked} cambios no se pudieron subir.`} Hacé un respaldo y avisá.
-        </p>
+        <p className={warnBox}>{rejectedText(status.blocked)}</p>
       )}
       {syncFailed && <p role="alert" className={warnBox}>{FAILED}</p>}
       {expired && (

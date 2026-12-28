@@ -13,6 +13,7 @@ export interface RoutineRepo {
   addItem(dayId: string, draft: ItemDraft, position: number): Promise<RoutineItem>
   removeItem(itemId: string): Promise<void>
   moveItem(itemId: string, toPosition: number): Promise<void>
+  countDays(): Promise<Record<string, number>>                             // días por rutina; la que no tiene ninguno no está
 }
 
 export interface SessionRepo {
@@ -24,8 +25,8 @@ export interface SessionRepo {
    * `finishedAt` es la hora de esa serie y no la actual.
    */
   finish(sessionId: string, closing: { heelPain?: number; kneePain?: number; notes?: string }): Promise<void>
-  /** Borra una sesión que no tiene ninguna serie. Si tiene series, lanza un error y no borra nada. */
-  discard(sessionId: string): Promise<void>
+  /** Borra una sesión. Si tiene series y no se pide `withSets`, lanza un error y no borra nada. */
+  discard(sessionId: string, options?: { withSets?: boolean }): Promise<void>
   /**
    * Sesiones terminadas, la más reciente primero. Excluye las que terminaron sin ninguna serie:
    * no cuentan para el día sugerido, la última vez de cada día ni el recordatorio de respaldo.

@@ -126,8 +126,22 @@ describe('SessionRepo', () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
     await expect(sessions.discard(s.id)).rejects.toThrow('La sesión tiene series')
+    await expect(sessions.discard(s.id, { withSets: false })).rejects.toThrow('La sesión tiene series')
+    expect(await db.setLogs.count()).toBe(1)
     expect(await db.sessions.count()).toBe(1)
     await expect(sessions.discard('no-existe')).rejects.toThrow('La sesión no existe')
+  })
+
+  test('discard con withSets borra la sesión y sus series, y anota los borrados', async () => {
+    const s = await sessions.start(routine.id, tree.days[0].id)
+    const log = await aSet(s.id)
+    await db.outbox.clear()
+
+    await sessions.discard(s.id, { withSets: true })
+
+    expect(await db.sessions.count()).toBe(0)
+    expect(await db.setLogs.count()).toBe(0)
+    expect((await db.outbox.toArray()).map(o => `${o.op} ${o.key}`).sort()).toEqual([`delete sessions:${s.id}`, `delete setLogs:${log.id}`])
   })
 
   test('listFinished no incluye las sesiones terminadas sin ninguna serie', async () => {

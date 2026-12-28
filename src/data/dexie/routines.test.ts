@@ -54,6 +54,13 @@ describe('RoutineRepo', () => {
     expect((await routines.getTree(first.id))?.routine.isActive).toBe(false)
   })
 
+  test('countDays cuenta los días de cada rutina', async () => {
+    expect(await routines.countDays()).toEqual({})
+    const a = await routines.importDraft(sampleDraft(), 'A')
+    const b = await routines.importDraft({ days: [{ name: 'Viernes', items: [] }] }, 'B')
+    expect(await routines.countDays()).toEqual({ [a.id]: 2, [b.id]: 1 })
+  })
+
   test('getActiveTree y getTree devuelven undefined si no existe', async () => {
     expect(await routines.getActiveTree()).toBeUndefined()
     expect(await routines.getTree('no-existe')).toBeUndefined()

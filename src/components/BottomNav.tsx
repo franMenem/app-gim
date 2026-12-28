@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { matchPath, NavLink, useLocation } from 'react-router-dom'
 
 const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/']
+// exactas: en `/cuenta/link` se sigue viendo
+const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta']
 
 const iconProps = {
   width: 24,
@@ -50,7 +52,7 @@ const tabs: Array<{ to: string; label: string; end?: boolean; icon: ReactNode }>
 
 export function BottomNav() {
   const { pathname } = useLocation()
-  if (HIDDEN_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p))) {
+  if (HIDDEN_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p)) || HIDDEN_PATHS.some((p) => matchPath(p, pathname))) {
     return null
   }
   return (

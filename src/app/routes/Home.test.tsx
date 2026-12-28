@@ -12,9 +12,10 @@ vi.mock('../../lib/share', () => ({ shareOrDownload: vi.fn() }))
 const share = vi.mocked(shareOrDownload)
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const INSTALL_TEXT = 'Instalá la app: Compartir → Agregar a inicio. La primera vez te va a pedir que entres de nuevo; tu historial aparece solo.'
 
 function renderHome() {
-  return renderScreen('/', { '/': <Home />, '/dia/:dayId': <div>Pantalla del día</div>, '/rutinas': <div>Pantalla de rutinas</div> })
+  return renderScreen('/', { '/': <Home />, '/dia/:dayId': <div>Pantalla del día</div>, '/rutinas': <div>Pantalla de rutinas</div>, '/rutinas/agregar': <div>Pantalla de agregar</div> })
 }
 
 /** Deja una sesión terminada hace `daysAgo` días (el reloj solo se congela mientras se siembra). */
@@ -178,13 +179,13 @@ describe('Inicio', () => {
     expect(screen.getByText('Terminá la sesión en curso para elegir otro día.')).toBeInTheDocument()
   })
 
-  test('sin rutina activa invita a importar', async () => {
+  test('sin rutina activa invita a agregar una', async () => {
     await resetDb()
     const { user, ubicacion } = renderHome()
     expect(await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })).toBeInTheDocument()
-    await user.click(screen.getByRole('link', { name: 'Importar una rutina' }))
-    expect(await screen.findByText('Pantalla de rutinas')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/rutinas')
+    await user.click(screen.getByRole('link', { name: 'Agregar una rutina' }))
+    expect(await screen.findByText('Pantalla de agregar')).toBeInTheDocument()
+    expect(ubicacion()).toBe('/rutinas/agregar')
   })
 
   test('mientras carga no parpadea el mensaje de "sin rutina"', async () => {
@@ -220,19 +221,19 @@ describe('aviso de instalación', () => {
   test('en Safari de iPhone sin instalar aparece en Inicio, con o sin rutina', async () => {
     Object.assign(navigator, { standalone: false })
     const first = renderHome()
-    expect(await screen.findByText(/Para no perder tus datos, instalá la app/)).toBeInTheDocument()
+    expect(await screen.findByText(INSTALL_TEXT)).toBeInTheDocument()
     first.unmount()
 
     await resetDb()
     renderHome()
     expect(await screen.findByText(/Todavía no tenés una rutina/)).toBeInTheDocument()
-    expect(screen.getByText(/Para no perder tus datos, instalá la app/)).toBeInTheDocument()
+    expect(screen.getByText(INSTALL_TEXT)).toBeInTheDocument()
   })
 
   test('en la app instalada o fuera de iPhone no aparece', async () => {
     renderHome()
     await screen.findByText('Te toca')
-    expect(screen.queryByText(/Para no perder tus datos/)).not.toBeInTheDocument()
+    expect(screen.queryByText(INSTALL_TEXT)).not.toBeInTheDocument()
   })
 })
 
@@ -402,7 +403,7 @@ describe('nube', () => {
     await queue(25) // updatedAt es de recién: lo que cuenta es queuedAt
     renderHome()
     expect(await screen.findByText(warning)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/rutinas')
+    expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/cuenta')
   })
 
   test('sin conectar no avisa, por viejos que sean los cambios', async () => {

@@ -56,12 +56,16 @@ export function createSessionRepo(db: GymDb): SessionRepo {
       })
     },
 
-    async discard(sessionId) {
+    async discard(sessionId, { withSets = false } = {}) {
       await db.transaction('rw', [db.sessions, db.setLogs, db.outbox, db.meta], async () => {
         if (!(await db.sessions.get(sessionId))) throw new Error('La sesión no existe')
-        if ((await db.setLogs.where('sessionId').equals(sessionId).count()) > 0) throw new Error('La sesión tiene series')
+        const setIds = (await db.setLogs.where('sessionId').equals(sessionId).primaryKeys()) as string[]
+        if (setIds.length > 0 && !withSets) throw new Error('La sesión tiene series')
+        const stamp = await nextStamp(db)
+        await db.setLogs.bulkDelete(setIds)
+        await trackDelete(db, 'setLogs', setIds.map(id => ({ id, updatedAt: stamp })))
         await db.sessions.delete(sessionId)
-        await trackDelete(db, 'sessions', [{ id: sessionId, updatedAt: await nextStamp(db) }])
+        await trackDelete(db, 'sessions', [{ id: sessionId, updatedAt: stamp }])
       })
     },
 

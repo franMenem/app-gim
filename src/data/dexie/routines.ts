@@ -125,6 +125,12 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
       })
     },
 
+    async countDays() {
+      const counts: Record<string, number> = {}
+      await db.routineDays.each(day => void (counts[day.routineId] = (counts[day.routineId] ?? 0) + 1))
+      return counts
+    },
+
     getItem: itemId => db.routineItems.get(itemId),
 
     async updateItem(item) {

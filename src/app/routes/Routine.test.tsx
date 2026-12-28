@@ -79,7 +79,7 @@ describe('rutina completa', () => {
     await resetDb()
     renderRoutine()
     expect(await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Importar una rutina' })).toHaveAttribute('href', '/rutinas')
+    expect(screen.getByRole('link', { name: 'Agregar una rutina' })).toHaveAttribute('href', '/rutinas/agregar')
   })
 
   test('mientras carga no muestra ni la rutina ni el mensaje de vacío', () => {

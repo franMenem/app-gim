@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
 import { useCloudContext } from './cloudContext'
+import { findOpenSession } from './db'
 import { useRepos } from './ReposProvider'
 import { isSyncing, subscribeSyncing } from './sync/engine'
 import type { SyncOutcome } from './sync/protocol'
@@ -61,6 +62,33 @@ export function useFinishedSessions(routineId?: string): Session[] | undefined {
 export function useRoutines(): Routine[] | undefined {
   const { routines } = useRepos()
   return useLiveQuery(() => routines.list(), [routines])
+}
+
+export function useDayCounts(): Record<string, number> | undefined {
+  const { routines } = useRepos()
+  return useLiveQuery(() => routines.countDays(), [routines])
+}
+
+/** Lo que hay en la base de la página, para mostrar antes de entrar. */
+export type GuestSpace = { hasData: boolean; open?: { id: string; dayName?: string; sets: number } }
+
+/** `undefined` mientras lee, o si no se pudo leer. */
+export function useGuestSpace(): GuestSpace | undefined {
+  const { db } = useCloudContext()
+  return useLiveQuery(async (): Promise<GuestSpace | undefined> => {
+    // `useLiveQuery` relanza el error al dibujar y dejaría la pantalla sin formulario
+    try {
+      const counts = await Promise.all([db.routines.count(), db.sessions.count(), db.setLogs.count()])
+      const hasData = counts.some(count => count > 0)
+      const session = await findOpenSession(db)
+      if (!session) return { hasData }
+      const sets = await db.setLogs.where('sessionId').equals(session.id).count()
+      const day = await db.routineDays.get(session.dayId)
+      return { hasData, open: { id: session.id, sets, ...(day ? { dayName: day.name } : {}) } }
+    } catch {
+      return undefined
+    }
+  }, [db])
 }
 
 /** Valor guardado en `meta` bajo `key`: `undefined` mientras carga, `null` si no hay nada. */
@@ -141,6 +169,27 @@ export function useCloudStatus(): CloudStatus | undefined {
     }
   }, [db])
   return stored && { ...stored, connected, syncing }
+}
+
+/** Si la base local ya recibió los datos de la cuenta: `waiting` mientras todavía puede llegar la primera vez. */
+export type FirstSync = 'waiting' | 'failed' | 'done'
+
+const GRACE_MS = 10_000 // desde que cargó la página: `performance.now()` cuenta desde ahí
+
+export function useFirstSync(): FirstSync | undefined {
+  const status = useCloudStatus()
+  const [inGrace, setInGrace] = useState(() => performance.now() < GRACE_MS)
+
+  useEffect(() => {
+    if (!inGrace) return
+    const timer = setTimeout(() => setInGrace(false), GRACE_MS - performance.now())
+    return () => clearTimeout(timer)
+  }, [inGrace])
+
+  if (!status) return undefined
+  if (!status.connected || status.lastSyncAt !== undefined) return 'done'
+  if (status.problem) return 'failed' // aunque se esté reintentando
+  return status.syncing || inGrace ? 'waiting' : 'failed'
 }
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000

@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useFinishedSessions, useMetaValue, useOpenSession, useSessionTree, useStalePending } from '../../data/hooks'
+import { useActiveTree, useFinishedSessions, useOpenSession, useSessionTree, useStalePending } from '../../data/hooks'
 import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
 import type { RoutineTree } from '../../domain/types'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
-import { applyPendingUpdate, PENDING_UPDATE_KEY } from '../../lib/pwa'
+import { usePendingUpdate } from '../../data/usePendingUpdate'
+
+const INSTALL_TEXT = 'Instalá la app: Compartir → Agregar a inicio. La primera vez te va a pedir que entres de nuevo; tu historial aparece solo.'
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 
@@ -21,25 +23,19 @@ function lastWorkoutText(finishedAt: string, now: Date): string {
 }
 
 export function Home() {
-  const { sessions, meta } = useRepos()
+  const { sessions } = useRepos()
   const navigate = useNavigate()
   const tree = useActiveTree()
   const open = useOpenSession()
   // la sesión en curso se sigue en su propia rutina, aunque ya no sea la activa
   const openTree = useSessionTree(open)
   const finished = useFinishedSessions(tree?.routine.id)
-  const pendingUpdate = useMetaValue(PENDING_UPDATE_KEY)
   const stalePending = useStalePending()
   const starting = useRef(false)
-  const updateChecked = useRef(false)
   const [startError, setStartError] = useState(false)
 
   // Una versión nueva de la app se aplica al abrir Inicio, y solo si no hay una sesión abierta.
-  useEffect(() => {
-    if (updateChecked.current || pendingUpdate === undefined || open === undefined) return
-    updateChecked.current = true
-    if (pendingUpdate !== null && open === null) void applyPendingUpdate(meta)
-  }, [pendingUpdate, open, meta])
+  usePendingUpdate(open === undefined ? undefined : open === null)
 
   if (tree === undefined || open === undefined || openTree === undefined || finished === undefined) {
     return (
@@ -52,7 +48,7 @@ export function Home() {
   const openDay = open ? openTree?.days.find((d) => d.id === open.dayId) : undefined
 
   if (tree === null) {
-    if (!open) return <NoRoutine top={<InstallNotice />} />
+    if (!open) return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} />
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
         {stalePending && <StaleNotice />}
@@ -109,7 +105,7 @@ export function Home() {
         </Link>
       </header>
 
-      <InstallNotice />
+      <InstallNotice>{INSTALL_TEXT}</InstallNotice>
       {stalePending && <StaleNotice />}
       <BackupReminder />
 
@@ -166,7 +162,7 @@ function StaleNotice() {
   return (
     <section aria-label="Cambios sin subir" className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">
       <p className="m-0 text-[15px] font-semibold text-power">Hay cambios sin subir hace más de un día.</p>
-      <Link to="/rutinas" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver Cuenta</Link>
+      <Link to="/cuenta" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver Cuenta</Link>
     </section>
   )
 }
