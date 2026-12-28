@@ -13,6 +13,8 @@ from psycopg.conninfo import conninfo_to_dict
 from server.db import connect
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "db" / "migrations"
+# Sin el texto de `psycopg`: puede repetir partes de la dirección.
+UNREACHABLE = "No se pudo usar la base: revisá que esté andando y que la dirección sea la correcta."
 
 
 def migrate(url: str) -> list[str]:
@@ -49,7 +51,12 @@ def show_target(url: str) -> None:
         target = conninfo_to_dict(url)
     except psycopg.ProgrammingError:
         sys.exit("La dirección de la base está mal escrita.")
-    print(f"Servidor: {target.get('host', '(local)')}\nBase: {target.get('dbname', '(la del usuario)')}", flush=True)
+    host, dbname = target.get("host", "(local)"), target.get("dbname", "(la del usuario)")
+    # Con `@` o `/` sin codificar en la clave, un pedazo de ella cae en el servidor o en la base.
+    # Un servidor que empieza con `/` es la carpeta de un socket.
+    if "@" in host + dbname or "/" in dbname or ("/" in host and not host.startswith("/")):
+        sys.exit("La dirección de la base está mal escrita: revisá los caracteres especiales de la clave.")
+    print(f"Servidor: {host}\nBase: {dbname}", flush=True)
 
 
 def ask(prompt: str) -> str:
@@ -74,7 +81,10 @@ def confirm_target(url: str, question: str, yes: bool) -> None:
 def main(args: list[str]) -> None:
     url = database_url()
     confirm_target(url, "¿Aplicar las migraciones acá?", "--si" in args)
-    applied = migrate(url)
+    try:
+        applied = migrate(url)
+    except psycopg.OperationalError:
+        sys.exit(UNREACHABLE)
     print(f"Aplicadas: {', '.join(applied)}" if applied else "No había nada para aplicar.")
 
 

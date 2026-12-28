@@ -13,7 +13,7 @@ from server.accounts import links, store
 from server.accounts.store import Account
 from server.db import connect
 from server.errors import ApiError
-from server.migrate import ask, confirm, database_url, show_target
+from server.migrate import UNREACHABLE, ask, confirm, database_url, show_target
 
 
 def _user(conn: psycopg.Connection, username: str) -> Account:
@@ -79,6 +79,10 @@ def main(args: list[str]) -> None:
             options.run(conn, options)
     except ApiError as error:  # la cuenta se borró mientras se esperaba la respuesta
         sys.exit(error.message)
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+        sys.exit("La base no está migrada: corré `python -m server.migrate`.")
+    except psycopg.OperationalError:
+        sys.exit(UNREACHABLE)
 
 
 if __name__ == "__main__":

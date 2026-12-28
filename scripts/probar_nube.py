@@ -22,6 +22,8 @@ from pathlib import Path
 import psycopg
 
 from scripts.servidor_prueba import PASSWORD, create_accounts
+from server.accounts import store
+from server.db import connect
 from server.migrate import migrate
 from server.tests.conftest import _pg_tool
 
@@ -107,6 +109,20 @@ def start_postgres(data: Path, sockets: str) -> str:
             conn.execute("create database nube")
     migrate(url("nube"))
     return url("nube")
+
+
+def how_to_enter(url: str) -> str:
+    """Las cuentas que hay: la carpeta puede venir de antes, con otra dueña."""
+    with connect(url) as conn:
+        accounts = store.all_accounts(conn)
+    test, others = [], []
+    for account in accounts:
+        name = f"{account.username} (dueña)" if account.is_owner else account.username
+        (test if account.username in ACCOUNTS else others).append(name)
+    lines = [f"Para entrar:          {' o '.join(test)}, contraseña {PASSWORD} (si no la cambiaste)"]
+    if others:
+        lines.append(f"Otras cuentas:        {', '.join(others)}, con su propia contraseña")
+    return "\n".join(lines)
 
 
 def spawn(command: list[str], env: dict, **options) -> subprocess.Popen:
@@ -197,7 +213,7 @@ def run(lan: bool) -> None:
             print(f"\nApp en esta máquina:  http://localhost:{APP_PORT}")
             if address:
                 print(f"Desde el iPhone:      http://{address}:{APP_PORT}   (misma red Wi-Fi)")
-            print(f"Para entrar:          duenia (dueña) o ana, contraseña {PASSWORD} (si no la cambiaste)")
+            print(how_to_enter(database))
             print(f"Datos en:             {FOLDER}   (borrá la carpeta para empezar de cero)")
             print("\nCtrl+C para apagar.", flush=True)
 

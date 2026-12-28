@@ -11,6 +11,7 @@ import threading
 
 import psycopg
 import uvicorn
+from psycopg.conninfo import conninfo_to_dict
 
 from server.accounts import store
 from server.db import connect
@@ -23,7 +24,14 @@ ACCOUNTS = {"duenia": True, "ana": False, "beto": False}  # usuario: si es la cu
 
 
 def create_accounts(url: str, accounts: dict[str, bool]) -> None:
-    """Crea las que falten. Si ya hay otra cuenta dueña, la de prueba no se crea."""
+    """Crea las que falten. Si ya hay otra cuenta dueña, la de prueba no se crea.
+
+    Su contraseña es pública: solo en una base local, a la que se llega por un socket.
+    """
+    target = conninfo_to_dict(url)
+    host = target.get("host", "")
+    if not host.startswith("/") or "," in host or "hostaddr" in target:
+        raise ValueError("Las cuentas de prueba solo se crean en una base local, por socket.")
     with connect(url) as conn:
         for username, owner in accounts.items():
             if store.by_username(conn, username):

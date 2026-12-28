@@ -172,3 +172,97 @@ def test_con_otra_cuenta_duenia_las_de_prueba_no_fallan(pg, make_account):
     make_account("otra", owner=True)
     create_accounts(pg, {"duenia": True, "ana": False})
     assert query(pg, "select username, is_owner from accounts order by 1") == [("ana", False), ("otra", True)]
+
+
+@pytest.mark.parametrize("args", [["primera-cuenta", "--app", APP], ["recuperar", "ana", "--app", APP]])
+def test_contestando_s_sin_si_se_crea_el_link(pg, make_account, args):
+    make_account("ana")
+    token_of(run(pg, *args, stdin="s\n"))
+    assert query(pg, "select count(*) from account_links") == [(1,)]
+
+
+def run_migrate(url):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DATABASE_URL")}
+    return subprocess.run(
+        [sys.executable, "-m", "server.migrate", "--si"], cwd=ROOT, env={**env, "DATABASE_URL": url},
+        capture_output=True, text=True,
+    )
+
+
+def run_borrar(url):
+    return run(url, "borrar", "ana", "--si")
+
+
+@pytest.mark.parametrize("command", [run_borrar, run_migrate])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql://a:cl/ave@h.example/db",  # la base sería `ave@h.example/db`
+        "postgresql://a:cl@ave@h.example/db",  # el servidor sería `ave@h.example`
+        "postgresql://a:cl@ave/otra@h.example/db",  # el servidor sería `ave`, parte de la clave
+    ],
+)
+def test_una_clave_sin_codificar_no_se_muestra_ni_en_pedazos(command, url):
+    result = command(url)
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert result.stderr == "La dirección de la base está mal escrita: revisá los caracteres especiales de la clave.\n"
+
+
+def assert_one_line_failure(result, message):
+    assert result.returncode != 0
+    assert result.stderr.startswith(message) and result.stderr.count("\n") == 1, result.stderr
+    assert SECRET not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("command", [run_borrar, run_migrate])
+def test_si_la_base_no_responde_el_mensaje_es_de_una_linea(command):
+    result = command(f"postgresql://nadie:{SECRET}@127.0.0.1:1/ninguna")
+    assert_one_line_failure(result, "No se pudo usar la base")
+
+
+@pytest.mark.parametrize(
+    "args", [["primera-cuenta", "--app", APP], ["recuperar", "ana", "--app", APP], ["borrar", "ana"]]
+)
+def test_con_una_base_sin_migrar_el_mensaje_es_de_una_linea(empty_pg, args):
+    url = empty_pg.replace("postgres@", f"postgres:{SECRET}@")
+    assert_one_line_failure(run(url, *args, "--si"), "La base no está migrada")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"postgresql://u:{SECRET}@db.example.com/gimnasio",
+        f"postgresql://u:{SECRET}@localhost:5432/gimnasio",
+        f"postgresql://u:{SECRET}@/gimnasio",  # sin servidor: lo decidiría el entorno
+        f"postgresql://u:{SECRET}@/gimnasio?host=/tmp/x&hostaddr=192.0.2.1",
+        f"postgresql://u:{SECRET}@/gimnasio?host=/tmp/x,db.example.com",
+    ],
+)
+def test_las_cuentas_de_prueba_solo_se_crean_en_una_base_local(monkeypatch, url):
+    from scripts import servidor_prueba
+
+    monkeypatch.setattr(servidor_prueba, "connect", lambda *_: pytest.fail("abrió la base"))
+    with pytest.raises(ValueError) as failure:
+        servidor_prueba.create_accounts(url, {"duenia": True})
+    assert SECRET not in str(failure.value)
+
+
+def test_probar_nube_dice_las_cuentas_que_hay(pg):
+    from scripts.probar_nube import ACCOUNTS, how_to_enter
+    from scripts.servidor_prueba import create_accounts
+
+    create_accounts(pg, ACCOUNTS)
+    assert how_to_enter(pg) == "Para entrar:          duenia (dueña) o ana, contraseña prueba-local-1 (si no la cambiaste)"
+
+
+def test_probar_nube_no_nombra_a_duenia_si_la_duenia_es_otra(pg, make_account):
+    from scripts.probar_nube import ACCOUNTS, how_to_enter
+    from scripts.servidor_prueba import create_accounts
+
+    make_account("otra", owner=True)
+    create_accounts(pg, ACCOUNTS)
+    assert how_to_enter(pg) == (
+        "Para entrar:          ana, contraseña prueba-local-1 (si no la cambiaste)\n"
+        "Otras cuentas:        otra (dueña), con su propia contraseña"
+    )
