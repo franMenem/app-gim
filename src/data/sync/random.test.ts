@@ -11,10 +11,9 @@ import { exportBackup, importBackup } from '../backupService'
 import { sampleDraft } from '../testFixtures'
 import type { BackupV1 } from '../../domain/backup'
 import type { SetLog } from '../../domain/types'
-import { connectCloud, disconnectCloud } from './cloud'
 import { syncNow } from './engine'
-import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
-import { clearDevice, createDevice, snapshot, type Device } from './testDevices'
+import { createFakeServer, type FakeServer } from './fakeServer'
+import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
 import { SYNCED_TABLES } from './track'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
@@ -224,10 +223,10 @@ async function run(seed: number): Promise<void> {
     } else if (kind === 19 && chance(0.5)) {
       if (await d.meta.get('cloudConnectedAt')) {
         say('se desconecta')
-        await disconnectCloud(d.db, d.api)
+        await disconnect(d)
         // a veces restaura algo viejo antes de volver a conectar
         if (chance(0.6)) await restore(d)
-      } else if (!running.has(d)) await connect(d) // con una corrida suya en curso, conectar la esperaría para siempre
+      } else if (!running.has(d)) await reconnect(d) // con una corrida suya en curso, conectar la esperaría para siempre
     }
   }
 
@@ -273,9 +272,10 @@ async function run(seed: number): Promise<void> {
     await sync(one, chance(0.2))
   }
 
-  async function connect(d: Device): Promise<void> {
+  async function reconnect(d: Device): Promise<void> {
     at(d)
-    log(`${name(d)}: conecta → ${await connectCloud(d.db, d.api, FAKE_CODE)}`)
+    log(`${name(d)}: conecta`)
+    await connect(d)
   }
 
   const running = new Set<Device>()
@@ -403,8 +403,8 @@ async function run(seed: number): Promise<void> {
   }
 
   try {
-    await connect(a)
-    if (chance(0.7)) await connect(b)
+    await reconnect(a)
+    if (chance(0.7)) await reconnect(b)
 
     const steps = 15 + int(35)
     for (let step = 0; step < steps; step++) {
@@ -417,7 +417,7 @@ async function run(seed: number): Promise<void> {
     }
 
     log('--- se calma: sincronizan sin cortes ---')
-    for (const d of devices) if (!(await d.meta.get('cloudConnectedAt'))) await connect(d)
+    for (const d of devices) if (!(await d.meta.get('cloudConnectedAt'))) await reconnect(d)
     const settled = async () => {
       const newest = Math.max(0, ...[...server.rows.values()].map(s => s.rev))
       for (const d of devices) {

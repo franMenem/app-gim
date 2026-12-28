@@ -22,17 +22,6 @@ describe('createSyncApi', () => {
     expect(JSON.parse(calls[0].init.body as string)).toEqual({ schema: 1, cursor: 0, changes: [] })
   })
 
-  test('entrar: 204 es que sí, 401 es código incorrecto y otra cosa es un error', async () => {
-    const ok = fake(204)
-    expect(await ok.api.login('abc')).toBe(true)
-    expect(ok.calls[0].url).toBe('/api/login')
-    expect(JSON.parse(ok.calls[0].init.body as string)).toEqual({ code: 'abc' })
-    expect(await fake(401, '{"code":"bad_code","message":""}').api.login('abc')).toBe(false)
-    await expect(fake(500).api.login('abc')).rejects.toMatchObject({ kind: 'server_error' })
-    // una página cualquiera (un portal de wifi) no es haber entrado
-    await expect(fake(200, '<html>').api.login('abc')).rejects.toMatchObject({ kind: 'server_error' })
-  })
-
   test('con cuenta, el pedido dice para cuál es', async () => {
     const calls: RequestInit[] = []
     const fetchFn = (async (_url: string, init: RequestInit) => {
@@ -43,9 +32,4 @@ describe('createSyncApi', () => {
     expect(calls[0].headers).toEqual({ 'Content-Type': 'application/json', 'X-Account': 'a1' })
   })
 
-  test('salir pide /api/logout', async () => {
-    const { calls, api } = fake(204)
-    await api.logout()
-    expect(calls[0].url).toBe('/api/logout')
-  })
 })

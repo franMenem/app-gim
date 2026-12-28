@@ -439,30 +439,16 @@ describe('respaldo', () => {
   })
 })
 
-describe('el aviso al restaurar sin conectar', () => {
-  const ADDS = 'Cuando vuelvas a conectar la nube, se suman los datos que haya ahí.'
-  async function chooseBackup() {
-    await seedRoutine()
-    const backup = await exportBackup()
-    const { user } = renderRoutines()
-    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
-    await screen.findByRole('button', { name: 'Reemplazar todos mis datos' })
-  }
-
-  test('si el dispositivo nunca estuvo conectado dice que no se mezclan', async () => {
-    await chooseBackup()
-    expect(screen.getByText('Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. No se mezclan.')).toBeInTheDocument()
-    expect(screen.queryByText(ADDS, { exact: false })).not.toBeInTheDocument()
-  })
-
-  test('si ya estuvo conectado aclara que al reconectar se suman los de la nube', async () => {
-    await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-12-26T12:00:00.000Z', json: '{}' })
-    await chooseBackup()
-    expect(await screen.findByText(`Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. ${ADDS}`)).toBeInTheDocument()
-  })
+test('el respaldo explica que lo restaurado sin cuenta se puede sumar al entrar', async () => {
+  await seedRoutine()
+  const backup = await exportBackup()
+  const { user } = renderRoutines()
+  await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
+  await screen.findByRole('button', { name: 'Reemplazar todos mis datos' })
+  expect(screen.getByText('Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. Si después entrás a tu cuenta, los podés sumar.')).toBeInTheDocument()
 })
 
-describe('restaurar con la nube conectada', () => {
+describe('restaurar con una cuenta', () => {
   let server: FakeServer
   let api: FakeApi
 
@@ -477,13 +463,13 @@ describe('restaurar con la nube conectada', () => {
   async function chooseBackup() {
     const backup = await exportBackup()
     backup.routines = backup.routines.map(r => ({ ...r, name: 'Del respaldo' }))
-    const { user } = renderScreen('/rutinas', { '/rutinas': <CloudProvider api={api}><Routines /></CloudProvider> })
+    const { user } = renderScreen('/rutinas', { '/rutinas': <CloudProvider api={api} account={{ id: 'a1', username: 'ana', isOwner: false }}><Routines /></CloudProvider> })
     await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
     return { user, button: await screen.findByRole('button', { name: 'Reemplazar todos mis datos' }) }
   }
   const names = async () => (await repos.routines.list()).map(r => r.name)
 
-  test('restaurar conectado sincroniza antes y después, y avisa que cambia todos tus dispositivos', async () => {
+  test('restaurar con cuenta sincroniza antes y después, y avisa que cambia todos tus dispositivos', async () => {
     const { user, button } = await chooseBackup()
     expect(screen.getByText('Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
     await user.click(button)
@@ -494,11 +480,11 @@ describe('restaurar con la nube conectada', () => {
   })
 
   test.each([
-    ['offline', 'Para restaurar con la nube conectada hace falta señal'],
-    ['no_access', 'Este dispositivo se desconectó. Poné tu código de nuevo.'],
+    ['offline', 'Para restaurar con tu cuenta hace falta señal'],
+    ['no_access', 'Poné tu contraseña para seguir sincronizando.'],
     ['update_required', 'Hay una versión nueva de la app. Cerrala y volvé a abrirla para sincronizar.'],
     ['server_error', 'El servidor no respondió. No se cambió nada. Probá de nuevo.'],
-  ] as const)('restaurar conectado se bloquea si sincronizar da %s, con el texto de ese estado', async (kind, text) => {
+  ] as const)('restaurar con cuenta se bloquea si sincronizar da %s, con el texto de ese estado', async (kind, text) => {
     api.sync = async () => { throw new ApiError(kind) }
     const { user, button } = await chooseBackup()
     await user.click(button)

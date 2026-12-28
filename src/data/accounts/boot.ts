@@ -77,5 +77,6 @@ export function keepRetryingLogout(accounts: AccountsApi): () => void {
  * fechas siguientes tienen que seguir por encima.
  */
 export async function cleanGuest(db: GymDb): Promise<void> {
-  await db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp'))
+  // `logoutPending` era la salida pendiente de las conexiones por código
+  await db.meta.bulkDelete([...CLOUD_META_KEYS.filter(key => key !== 'lastStamp'), 'logoutPending'])
 }

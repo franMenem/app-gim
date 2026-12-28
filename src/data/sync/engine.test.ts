@@ -2,12 +2,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup } from '../backupService'
 import { sampleDraft } from '../testFixtures'
 import { validateBackup } from '../../domain/backup'
-import { connectCloud, disconnectCloud } from './cloud'
 import { createSyncApi } from './client'
 import { createPost } from './http'
 import { isSyncing, syncNow } from './engine'
-import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
-import { clearDevice, createDevice, snapshot, startWorkout, tick, type Device } from './testDevices'
+import { createFakeServer, type FakeServer } from './fakeServer'
+import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
 import { SYNCED_TABLES } from './track'
 
 let server: FakeServer
@@ -33,8 +32,8 @@ beforeEach(async () => {
   compu = createDevice('compu', server)
   await clearDevice(iphone)
   await clearDevice(compu)
-  expect(await connectCloud(iphone.db, iphone.api, FAKE_CODE)).toBe('connected')
-  expect(await connectCloud(compu.db, compu.api, FAKE_CODE)).toBe('connected')
+  await connect(iphone)
+  await connect(compu)
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -551,10 +550,10 @@ describe('desconectar, restaurar y reconectar', () => {
     const before = await snapshot(iphone)
 
     later()
-    await disconnectCloud(compu.db, compu.api)
+    await disconnect(compu)
     await importBackup(old, compu.db)
     later()
-    expect(await connectCloud(compu.db, compu.api, FAKE_CODE)).toBe('connected')
+    await connect(compu)
     await settle()
     await expectSame()
     expect(await snapshot(iphone)).toEqual(before)
@@ -601,9 +600,9 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
   test('reconectar después de desconectar, con la base ya vaciada, vuelve a subir todo', async () => {
     await trained()
     const before = await snapshot(iphone)
-    await disconnectCloud(iphone.db, iphone.api)
+    await disconnect(iphone)
     server.wipe()
-    expect(await connectCloud(iphone.db, iphone.api, FAKE_CODE)).toBe('connected')
+    await connect(iphone)
     await settle()
     await expectSame()
     expect(await snapshot(iphone)).toEqual(before)
@@ -730,13 +729,13 @@ test('descartar una sesión sin haber visto sus series no las deja sin sesión, 
   await tick(compu, session.id, tree.days[0].items[0].id, 1)
   await compu.sessions.finish(session.id, {})
   expect(await sync(compu)).toBe('ok')
-  await disconnectCloud(compu.db, compu.api)
+  await disconnect(compu)
   await importBackup(before, compu.db) // la compu se queda sin la sesión ni la serie
 
   later()
   await iphone.sessions.discard(session.id) // para el iPhone no tiene series
   expect(await sync(iphone)).toBe('ok')
-  expect(await connectCloud(compu.db, compu.api, FAKE_CODE)).toBe('connected')
+  await connect(compu)
   await settle()
   await expectSame()
   expect(await iphone.db.sessions.get(session.id)).toBeDefined()
@@ -776,7 +775,7 @@ test('desconectar con un pedido en camino corta la corrida: no sale nada más, n
   later()
   await iphone.routines.setDuration(routine.id, 8) // lo único pendiente: la rutina, sin sus días
   iphone.api.requests = []
-  iphone.api.afterServer = () => disconnectCloud(iphone.db, iphone.api)
+  iphone.api.afterServer = () => disconnect(iphone)
   await sync(iphone)
   expect(iphone.api.requests).toHaveLength(1)
   expect(server.live('routines')).toEqual([])

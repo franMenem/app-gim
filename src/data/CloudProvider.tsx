@@ -1,6 +1,8 @@
 import { useMemo, type ReactNode } from 'react'
+import { answer, cancelQuestion, changePassword, enter, leave, reenter, type Context } from './accounts/session'
+import type { Account } from './accounts/device'
 import { appCloud, CloudContext, useCloudContext, type Cloud } from './cloudContext'
-import { connectCloud, disconnectCloud, retrySync } from './sync/cloud'
+import { retrySync } from './sync/cloud'
 
 export function CloudProvider({
   db = appCloud.db, api = appCloud.api, accounts = appCloud.accounts, account = appCloud.account, reload = appCloud.reload,
@@ -10,12 +12,20 @@ export function CloudProvider({
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>
 }
 
-/** Las acciones de la nube para las pantallas. */
-export function useCloud() {
-  const { db, api } = useCloudContext()
-  return useMemo(() => ({
-    connect: (code: string) => connectCloud(db, api, code),
-    disconnect: () => disconnectCloud(db, api),
-    syncNow: () => retrySync(db, api),
-  }), [db, api])
+/** La cuenta de la página y lo que se puede hacer con ella (ver `accounts/session.ts`). */
+export function useAccount() {
+  const { db, api, accounts, account, reload } = useCloudContext()
+  return useMemo(() => {
+    const context: Context = { db, api, accounts, account, reload }
+    return {
+      account,
+      enter: (username: string, password: string) => enter(context, username, password),
+      answer: (asked: Account, join: boolean) => answer(context, asked, join),
+      cancelQuestion: () => cancelQuestion(context),
+      reenter: (password: string) => reenter(context, password),
+      leave: () => leave(context),
+      changePassword: (current: string, next: string) => changePassword(context, current, next),
+      syncNow: () => retrySync(db, api),
+    }
+  }, [db, api, accounts, account, reload])
 }

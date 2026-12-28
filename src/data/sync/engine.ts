@@ -2,8 +2,7 @@
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
-import { locksOf, withLock } from './lock'
-import { flushLogout, LOGOUT_PENDING } from './logout'
+import { inLine } from './lock'
 import type { Change, Row, SyncOutcome } from './protocol'
 import { SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
 
@@ -108,10 +107,7 @@ async function record(db: GymDb, connectedAt: string, outcome: SyncOutcome): Pro
 
 async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<SyncOutcome> {
   const connectedAt = (await db.meta.get('cloudConnectedAt'))?.value
-  if (connectedAt === undefined) {
-    await flushLogout(db, api)
-    return 'not_connected'
-  }
+  if (connectedAt === undefined) return 'not_connected'
   let outcome: SyncOutcome = 'ok'
   try {
     await exchange(db, api, connectedAt, batchSize)
@@ -119,25 +115,11 @@ async function syncOnce(db: GymDb, api: SyncApi, batchSize: number): Promise<Syn
     outcome = error instanceof ApiError ? error.kind : 'server_error'
   }
   await record(db, connectedAt, outcome)
-  // se desconectó en medio: un pedido que volvió después de la salida renovó la cookie, así que se sale otra vez
-  if (!(await db.meta.get('cloudConnectedAt'))) {
-    await db.meta.put({ key: LOGOUT_PENDING, value: new Date().toISOString() })
-    await flushLogout(db, api)
-  }
   return outcome
 }
 
-const queues = new Map<string, Promise<unknown>>()
-
 /** Entre pestañas, una por vez (donde el navegador lo permite; si no, dentro de esta página). */
-function locked<T>(db: GymDb, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
-  const name = `sync:${db.name}`
-  const locks = locksOf()
-  if (locks) return withLock(locks, name, run, gaveUp)
-  const next = (queues.get(name) ?? Promise.resolve()).then(run)
-  queues.set(name, next.catch(() => undefined))
-  return next
-}
+const locked = <T>(db: GymDb, run: () => Promise<T>, gaveUp: () => T): Promise<T> => inLine(`sync:${db.name}`, run, gaveUp)
 
 /** Espera la corrida en curso y toma su turno: mientras corre `run` no empieza otra. */
 export function whileIdle<T>(db: GymDb, run: () => Promise<T>): Promise<T> {

@@ -20,7 +20,7 @@ export type OutboxRow = {
 export type SnapshotRow = { id: string; createdAt: string; json: string }
 
 /** Claves de `meta` que pertenecen a la sincronización. */
-export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId', 'logoutPending'] as const
+export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'] as const
 
 /** Traspaso entre bases (ver `accounts/transfer.ts`): la reserva de cada cuenta en el origen, y el origen en el destino. */
 export const TRANSFER_PREFIX = 'transfer:'

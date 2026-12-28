@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AccountPanel } from '../../components/AccountPanel'
 import { BackupPanel } from '../../components/BackupPanel'
-import { CloudPanel } from '../../components/CloudPanel'
 import { ImportPanel } from '../../components/ImportPanel'
 import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { useRepos } from '../../data/ReposProvider'
@@ -62,7 +62,7 @@ export function Routines() {
 
       <ImportPanel blocked={blocked} blockedNoteId={open ? BLOCKED_NOTE_ID : undefined} />
       <FormatCard />
-      <CloudPanel />
+      <AccountPanel />
       <BackupPanel blocked={blocked} blockedNoteId={open ? BLOCKED_NOTE_ID : undefined} />
     </main>
   )

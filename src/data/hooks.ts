@@ -5,7 +5,6 @@ import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
 import { useCloudContext } from './cloudContext'
 import { useRepos } from './ReposProvider'
-import { SNAPSHOT_ID } from './sync/cloud'
 import { isSyncing, subscribeSyncing } from './sync/engine'
 import type { SyncOutcome } from './sync/protocol'
 
@@ -115,6 +114,7 @@ export function useBackupFile(): File | null | undefined {
 }
 
 export type CloudStatus = {
+  /** Hay una cuenta activa. */
   connected: boolean
   syncing: boolean
   /** Cambios anotados que todavía no subieron. */
@@ -126,21 +126,21 @@ export type CloudStatus = {
 }
 
 export function useCloudStatus(): CloudStatus | undefined {
-  const { db } = useCloudContext()
+  const { db, account } = useCloudContext()
+  const connected = account !== undefined
   const syncing = useSyncExternalStore(subscribeSyncing, () => isSyncing(db))
   const stored = useLiveQuery(async () => {
-    const [connected, lastSyncAt, problem] = await db.meta.bulkGet(['cloudConnectedAt', 'lastSyncAt', 'syncProblem'])
+    const [lastSyncAt, problem] = await db.meta.bulkGet(['lastSyncAt', 'syncProblem'])
     const outbox = await db.outbox.toArray()
     const blocked = outbox.filter(o => o.blocked !== undefined).length
     return {
-      connected: connected !== undefined,
       pending: outbox.length - blocked,
       blocked,
       ...(lastSyncAt ? { lastSyncAt: lastSyncAt.value } : {}),
       ...(problem ? { problem: problem.value as SyncOutcome } : {}),
     }
   }, [db])
-  return stored && { ...stored, syncing }
+  return stored && { ...stored, connected, syncing }
 }
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000
@@ -155,12 +155,15 @@ export function useStalePending(): boolean {
   }, [db]) ?? false
 }
 
-/** La copia de antes de conectar, como archivo armado de antemano (ver `useBackupFile`). `null` si no hay. */
+/**
+ * La última copia de antes de sumar los datos, como archivo armado de antemano (ver `useBackupFile`). `null` si no hay.
+ */
 export function useSnapshotFile(): File | null | undefined {
   const { db } = useCloudContext()
   return useLiveQuery(async () => {
-    const copy = await db.snapshots.get(SNAPSHOT_ID)
+    const copies = await db.snapshots.toArray()
+    const [copy] = copies.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     if (!copy) return null
-    return new File([copy.json], `respaldo-antes-de-la-nube-${copy.createdAt.slice(0, 10)}.json`, { type: 'application/json' })
+    return new File([copy.json], `respaldo-antes-de-sumar-${copy.createdAt.slice(0, 10)}.json`, { type: 'application/json' })
   }, [db])
 }

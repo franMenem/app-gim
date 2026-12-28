@@ -307,7 +307,7 @@ describe('anotaciones', () => {
   })
 
   test('las claves de la nube incluyen lastStamp', () => {
-    expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId', 'logoutPending'])
+    expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'])
   })
 })
 

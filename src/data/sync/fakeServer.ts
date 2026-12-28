@@ -7,13 +7,14 @@ import { ApiError, type SyncApi } from './client'
 import type { Change, Row, SyncRequest, SyncResponse, TableName } from './protocol'
 import { SYNCED_TABLES, type SyncedTable } from './track'
 
-export const FAKE_CODE = 'ABCD-EFGH'
 const BATCH_LIMIT = 200
 
 export type Fault = 'before' | 'after'
 type Stored = { table: SyncedTable; row: Row; updatedAt: number; rev: number; deleted: boolean }
 
 export type FakeApi = SyncApi & {
+  /** Con `false`, `sync` falla con `no_access`: la sesión ya no vale. */
+  access: boolean
   /** Los próximos pedidos fallan así, en orden. `undefined` deja pasar ese pedido. */
   faults: Array<Fault | undefined>
   /** Para meter cambios mientras el pedido está en camino: antes de llegar al servidor y antes de volver. */
@@ -129,6 +130,7 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
     /** La conexión de un dispositivo con este servidor. */
     api(): FakeApi {
       const api: FakeApi = {
+        access: true,
         faults: [],
         requests: [],
         async sync(request) {
@@ -137,13 +139,12 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
           const fault = api.faults.shift()
           await api.beforeServer?.(sent)
           if (fault === 'before') throw new ApiError('offline')
+          if (!api.access) throw new ApiError('no_access')
           const response = server.handle(sent)
           await api.afterServer?.(sent, response)
           if (fault === 'after') throw new ApiError('offline')
           return copy(response)
         },
-        login: async code => code === FAKE_CODE,
-        logout: async () => undefined,
       }
       return api
     },

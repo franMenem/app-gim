@@ -2,21 +2,16 @@
  * Los turnos de las cuentas, comunes a todo el dispositivo: la cuenta activa y la cookie son una sola, no una por
  * base. Sin Web Locks alcanza con esta página.
  */
-import { locksOf, withLock } from '../sync/lock'
+import { inLine, locksOf } from '../sync/lock'
 
 const TURN = 'cuentas'
 const QUESTION = 'cuentas:pregunta'
 
-let queue: Promise<unknown> = Promise.resolve()
 let questions = 0
 
 /** Entrar, salir, mandar la salida y terminar un traspaso van de a uno. */
 export function inTurn<T>(run: () => Promise<T>, gaveUp: () => T): Promise<T> {
-  const locks = locksOf()
-  if (locks) return withLock(locks, TURN, run, gaveUp)
-  const next = queue.then(run)
-  queue = next.catch(() => undefined)
-  return next
+  return inLine(TURN, run, gaveUp)
 }
 
 /**

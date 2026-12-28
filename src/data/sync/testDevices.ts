@@ -5,8 +5,10 @@ import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
 import type { SetLog } from '../../domain/types'
+import { markConnected } from './cloud'
+import { syncNow } from './engine'
 import type { FakeServer } from './fakeServer'
-import { SYNCED_TABLES, type SyncedTable } from './track'
+import { CLOUD_META_KEYS, SYNCED_TABLES, type SyncedTable } from './track'
 
 export function createDevice(name: string, server: FakeServer) {
   const db = new GymDb(name)
@@ -19,6 +21,22 @@ export function createDevice(name: string, server: FakeServer) {
   }
 }
 export type Device = ReturnType<typeof createDevice>
+
+/** Entra a la cuenta y corre la primera sincronización (cómo sale se ve en el estado). */
+export async function connect(device: Device): Promise<void> {
+  device.api.access = true
+  await markConnected(device.db)
+  await syncNow(device.db, device.api).catch(() => undefined)
+}
+
+/**
+ * Deja de sincronizar sin borrar datos ni pendientes. `lastStamp` se queda, porque las fechas siguientes tienen que
+ * seguir por encima, y `serverId` también: si al volver la base del servidor es otra, hay que subir todo.
+ */
+export async function disconnect(device: Device): Promise<void> {
+  await device.db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && key !== 'serverId'))
+  device.api.access = false
+}
 
 /** Vacía las tablas sin cerrar la base. */
 export async function clearDevice(device: Device): Promise<void> {

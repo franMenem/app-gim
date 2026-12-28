@@ -1,8 +1,8 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../data/backupActions'
 import { importBackup, OpenSessionError } from '../data/backupService'
-import { useCloud } from '../data/CloudProvider'
-import { useBackupFile, useCloudStatus, useDataCounts, useMetaValue, useSnapshotFile } from '../data/hooks'
+import { useAccount } from '../data/CloudProvider'
+import { useBackupFile, useCloudStatus, useDataCounts, useMetaValue } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
 import { NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
@@ -13,7 +13,7 @@ type Message = { kind: 'ok' | 'error'; text: string }
 
 /** Por qué no se puede restaurar si la sincronización previa no salió. */
 const RESTORE_BLOCKED = {
-  offline: 'Para restaurar con la nube conectada hace falta señal',
+  offline: 'Para restaurar con tu cuenta hace falta señal',
   no_access: NO_ACCESS_TEXT,
   update_required: NEW_VERSION_TEXT,
   server_error: 'El servidor no respondió. No se cambió nada. Probá de nuevo.',
@@ -23,10 +23,8 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const lastBackupAt = useMetaValue('lastBackupAt')
   const current = useDataCounts()
   const backupFile = useBackupFile()
-  const cloud = useCloud()
+  const cloud = useAccount()
   const connected = useCloudStatus()?.connected
-  // la copia previa solo existe si este dispositivo estuvo conectado alguna vez
-  const wasConnected = Boolean(useSnapshotFile())
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
   const [message, setMessage] = useState<Message>()
@@ -67,7 +65,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     setBusy(true)
     setMessage(undefined)
     try {
-      // con la nube conectada primero se baja todo: lo que este dispositivo no tiene reaparecería después
+      // con cuenta primero se baja todo: lo que este dispositivo no tiene reaparecería después
       const before = await cloud.syncNow()
       if (before !== 'ok' && before !== 'not_connected') return setMessage({ kind: 'error', text: RESTORE_BLOCKED[before] })
       await importBackup(backup)
@@ -143,7 +141,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           <p className="m-0 text-[13px] text-warn/80">
             {connected
               ? 'Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.'
-              : `Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. ${wasConnected ? 'Cuando vuelvas a conectar la nube, se suman los datos que haya ahí.' : 'No se mezclan.'}`}
+              : 'Al restaurarlo se reemplazan todos los datos que hay ahora en este teléfono. Si después entrás a tu cuenta, los podés sumar.'}
           </p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
             Reemplazar todos mis datos

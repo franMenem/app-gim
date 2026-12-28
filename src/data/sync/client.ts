@@ -4,9 +4,6 @@ import type { SyncOutcome, SyncRequest, SyncResponse } from './protocol'
 
 export interface SyncApi {
   sync(r: SyncRequest): Promise<SyncResponse>
-  /** `login` y `logout` son provisorios, mientras queden `connectCloud` y `CloudPanel`. */
-  login(code: string): Promise<boolean>
-  logout(): Promise<void>
 }
 
 export class ApiError extends Error {
@@ -45,17 +42,6 @@ export function createSyncApi(post: Post): SyncApi {
       const { status, text } = await post('/api/sync', request)
       if (status !== 200) throw errorFor(status)
       return parseResponse(text)
-    },
-    async login(code) {
-      const { status } = await post('/api/login', { code })
-      if (status === 204) return true
-      if (status === 401) return false
-      throw new ApiError('server_error')
-    },
-    async logout() {
-      const { status } = await post('/api/logout')
-      // sin cookie válida ya estaba afuera
-      if (status !== 204 && status !== 401) throw errorFor(status)
     },
   }
 }

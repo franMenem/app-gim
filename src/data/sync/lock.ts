@@ -1,13 +1,26 @@
-/** Turnos entre pestañas (Web Locks), con una espera máxima: una pestaña congelada no deja a las demás colgadas. */
+/**
+ * Turnos entre pestañas (Web Locks), con una espera máxima: una pestaña congelada no deja a las demás colgadas. Sin
+ * Web Locks, hacen cola dentro de esta página.
+ */
 const WAIT_MS = 45_000
+
+const queues = new Map<string, Promise<unknown>>()
 
 export const locksOf = (): LockManager | undefined => (globalThis.navigator as Navigator | undefined)?.locks
 
+/** El turno `name`: corre `run` cuando le toca, de a uno. */
+export function inLine<T>(name: string, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
+  const locks = locksOf()
+  if (locks) return withLock(locks, name, run, gaveUp)
+  const next = (queues.get(name) ?? Promise.resolve()).then(run)
+  queues.set(name, next.catch(() => undefined))
+  return next
+}
+
 /**
- * Corre `run` cuando le toca. El límite es solo para la espera: lo ya empezado no se corta. Si el turno no llega,
- * devuelve lo que diga `gaveUp`.
+ * El límite es solo para la espera: lo ya empezado no se corta. Si el turno no llega, devuelve lo que diga `gaveUp`.
  */
-export async function withLock<T>(locks: LockManager, name: string, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
+async function withLock<T>(locks: LockManager, name: string, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
   const controller = new AbortController()
   let granted = false
   const timer = setTimeout(() => controller.abort(), WAIT_MS)

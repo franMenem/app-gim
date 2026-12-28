@@ -402,7 +402,7 @@ describe('nube', () => {
     await queue(25) // updatedAt es de recién: lo que cuenta es queuedAt
     renderHome()
     expect(await screen.findByText(warning)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver la nube' })).toHaveAttribute('href', '/rutinas')
+    expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/rutinas')
   })
 
   test('sin conectar no avisa, por viejos que sean los cambios', async () => {

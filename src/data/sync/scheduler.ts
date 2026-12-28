@@ -35,7 +35,7 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
       }, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)])
       failures++
     } else {
-      // salió bien, o hace falta que alguien haga algo (el código, actualizar la app): no se insiste
+      // salió bien, o hace falta que alguien haga algo (la contraseña, actualizar la app): no se insiste
       cancelRetry()
       failures = 0
     }

@@ -161,12 +161,12 @@ export function Home() {
   )
 }
 
-/** Hay cambios que llevan más de un día sin llegar a la nube. */
+/** Hay cambios que llevan más de un día sin subir. */
 function StaleNotice() {
   return (
     <section aria-label="Cambios sin subir" className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">
       <p className="m-0 text-[15px] font-semibold text-power">Hay cambios sin subir hace más de un día.</p>
-      <Link to="/rutinas" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver la nube</Link>
+      <Link to="/rutinas" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver Cuenta</Link>
     </section>
   )
 }
