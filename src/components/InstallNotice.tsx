@@ -3,7 +3,7 @@ import { useState } from 'react'
 export const INSTALL_NOTICE_KEY = 'installNoticeDismissed'
 
 /** `navigator.standalone` solo existe en Safari de iPhone: `false` = abierto en Safari, sin instalar. */
-function isSafariNotInstalled(): boolean {
+export function isSafariNotInstalled(): boolean {
   return (navigator as Navigator & { standalone?: boolean }).standalone === false
 }
 

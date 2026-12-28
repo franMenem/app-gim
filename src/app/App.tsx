@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
+import { AccountLink } from './routes/AccountLink'
 import { Close } from './routes/Close'
 import { Day } from './routes/Day'
 import { EditItem } from './routes/EditItem'
@@ -31,6 +32,7 @@ export function App() {
           <Route path="/rutina" element={<Routine />} />
           <Route path="/rutinas" element={<Routines />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
+          <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>
       </RouteErrorBoundary>

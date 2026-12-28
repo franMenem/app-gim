@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../data/accounts/device'
 import type { Entered } from '../data/accounts/session'
 import { useAccount } from '../data/CloudProvider'
-
-export const FAILED = 'No se pudo. Probá de nuevo.'
+import { FAILED } from './cloudTexts'
 
 export type Question =
   | { kind: 'ask'; account: Account; counts: Extract<Entered, { kind: 'ask' }>['counts'] }

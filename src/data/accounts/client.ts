@@ -14,8 +14,8 @@ export class AccountError extends Error {
 }
 
 type Link = { token: string; expiresAt: string }
-type LinkInfo = { kind: 'owner' | 'invite' | 'reset'; username?: string }
-type People = { people: Array<Account & { disabled: boolean }>; pendingInvites: number }
+export type LinkInfo = { kind: 'owner' | 'invite' | 'reset'; username?: string }
+export type People = { people: Array<Account & { disabled: boolean }>; pendingInvites: number }
 
 export interface AccountsApi {
   login(username: string, password: string): Promise<Account>

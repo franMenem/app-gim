@@ -29,3 +29,22 @@ export async function shareOrDownload(file: File): Promise<'shared' | 'downloade
   download(file)
   return 'downloaded'
 }
+
+export const canShareLink = (): boolean => typeof navigator.share === 'function'
+
+/**
+ * Abre la hoja de compartir con el link. Va directo desde el toque, sin esperar nada antes: si no, Safari no la abre.
+ * Cancelarla no es un error.
+ */
+export async function shareLink(url: string): Promise<void> {
+  try {
+    await navigator.share({ url })
+  } catch (error) {
+    if ((error as { name?: string } | null)?.name !== 'AbortError') throw error
+  }
+}
+
+/** Copia al portapapeles; falla si el navegador no deja. También va directo desde el toque. */
+export async function copyText(text: string): Promise<void> {
+  await navigator.clipboard.writeText(text)
+}

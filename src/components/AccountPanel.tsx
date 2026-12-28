@@ -6,9 +6,10 @@ import { plural } from '../lib/format'
 import { shareOrDownload } from '../lib/share'
 import { LoginForm, PasswordForm } from './AccountForms'
 import { box, link, outline, primary, powerBox, warnBox } from './accountStyles'
-import { NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
+import { FAILED, NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
 import { OpenSessionNote } from './OpenSessionNote'
-import { FAILED, useAccountActions, type Actions, type Question } from './useAccountActions'
+import { PeoplePanel } from './PeoplePanel'
+import { useAccountActions, type Actions, type Question } from './useAccountActions'
 
 const NOTE_ID = 'cuenta-sesion-abierta'
 
@@ -216,6 +217,8 @@ function SignedIn({ account, status, actions, openSession }: {
           Salir
         </button>
       )}
+
+      {account.isOwner && status && !expired && <PeoplePanel />}
     </>
   )
 }
