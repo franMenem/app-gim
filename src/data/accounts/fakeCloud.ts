@@ -158,6 +158,8 @@ export function createFakeCloud() {
     recreate(id: string): Account {
       const old = get(id)
       byId.delete(id)
+      // como en el servidor, los links de la cuenta borrada se van con ella
+      for (const [token, link] of links) if (link.accountId === id) links.delete(token)
       return add(old.account.username, old.password, { isOwner: old.account.isOwner })
     },
 

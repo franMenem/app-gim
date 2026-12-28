@@ -9,6 +9,7 @@ import { activeAccount, setActiveAccount, type Account } from '../../data/accoun
 import { createFakeCloud, type FakeCloud, type FakeDevice } from '../../data/accounts/fakeCloud'
 import { CloudProvider } from '../../data/CloudProvider'
 import { db } from '../../data/db'
+import { markConnected } from '../../data/sync/cloud'
 import { createRepos } from '../../data/createRepos'
 import { ReposProvider } from '../../data/ReposProvider'
 import { resetDb } from '../../test/renderScreen'
@@ -128,6 +129,32 @@ test('otro link con la página abierta reemplaza al anterior', async () => {
   expect(paths()).toEqual(['/api/links/check', '/api/links/check'])
 })
 
+test('otro link mientras el anterior se está comprobando: la respuesta del viejo no pisa al nuevo', async () => {
+  const ana = cloud.add('ana', PASSWORD)
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  let answered = 0
+  device.afterServer = () => (answered++ === 0 ? held : undefined)
+  open(cloud.link('reset', ana.id))
+  await waitFor(() => expect(answered).toBe(1))
+  act(() => {
+    window.location.hash = cloud.link('invite')
+  })
+  expect(await screen.findByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument()
+  release()
+  await settle()
+  expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
+})
+
+test('el link de contraseña de una cuenta que se volvió a crear ya no sirve', async () => {
+  const ana = cloud.add('ana', PASSWORD)
+  const token = cloud.link('reset', ana.id)
+  cloud.recreate(ana.id)
+  open(token)
+  expect(await screen.findByText(GONE)).toBeInTheDocument()
+})
+
 test.each(['invite', 'owner'] as const)('link %s: crear muestra "Tu cuenta está lista" y no entra', async kind => {
   const { user } = open(cloud.link(kind))
   await create(user)
@@ -191,6 +218,17 @@ describe('link de contraseña', () => {
     expect(screen.queryByText(INSTALL)).not.toBeInTheDocument()
     expect(cloud.account(ana.id).password).toBe(NEXT)
     expect(screen.getByRole('link', { name: 'Entrar acá' })).toBeInTheDocument()
+  })
+
+  test('con esa misma cuenta activa, al terminar sincroniza: Cuenta pide la contraseña nueva enseguida', async () => {
+    const ana = cloud.add('ana', PASSWORD)
+    await device.page().accounts.login('ana', PASSWORD)
+    setActiveAccount(ana)
+    await markConnected(db)
+    const { user } = open(cloud.link('reset', ana.id), { account: ana })
+    await change(user)
+    await screen.findByRole('link', { name: 'Entrar acá' })
+    await waitFor(async () => expect((await db.meta.get('syncProblem'))?.value).toBe('no_access'))
   })
 
   test.each([

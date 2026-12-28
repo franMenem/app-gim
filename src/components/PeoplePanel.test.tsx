@@ -95,6 +95,15 @@ test('arranca cerrada y se pide al abrir; no se guarda en el dispositivo', async
   expect(JSON.stringify([{ ...localStorage }, await db.meta.toArray()])).not.toContain('beto')
 })
 
+test.each(['al abrirla', 'en una acción'])('si el servidor ya no la reconoce (%s), Cuenta pide la contraseña', async when => {
+  const { user } = when === 'al abrirla' ? await renderAccount() : await openPeople()
+  await screen.findByRole('button', { name: 'Personas' })
+  await settle()
+  device.cookie = undefined
+  await user.click(screen.getByRole('button', { name: when === 'al abrirla' ? 'Personas' : 'Invitar a alguien' }))
+  expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument()
+})
+
 test('sin señal lo dice y deja reintentar', async () => {
   const { user } = await renderAccount()
   device.online = false
@@ -210,6 +219,17 @@ describe('acciones', () => {
     expect(cloud.account(beto.id).disabled).toBe(false)
     const access = `/api/people/${beto.id}/access`
     expect(paths()).toEqual(['/api/people', access, '/api/people', access, '/api/people'])
+  })
+
+  test('al cancelar o confirmar "Suspender" el foco vuelve a un botón de esa persona', async () => {
+    const { user } = await openPeople()
+    await user.click(screen.getByRole('button', { name: 'Suspender a beto' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('button', { name: 'Suspender a beto' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Suspender a beto' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, suspender' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reactivar a beto' })).toHaveFocus())
   })
 
   test('invitaciones pendientes con Anular todas', async () => {

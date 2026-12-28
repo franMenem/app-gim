@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { AccountError, type People } from '../data/accounts/client'
-import { useAccountsApi } from '../data/CloudProvider'
+import { useAccount, useAccountsApi } from '../data/CloudProvider'
 import { plural } from '../lib/format'
 import { canShareLink, copyText, shareLink } from '../lib/share'
 import { box, link, outline, primary, warnBox } from './accountStyles'
@@ -32,6 +32,7 @@ export function PeoplePanel() {
 
 function PeopleList() {
   const accounts = useAccountsApi()
+  const { syncNow } = useAccount()
   const [listing, setListing] = useState<People>()
   const [loadError, setLoadError] = useState<string>()
   const [actionError, setActionError] = useState<string>()
@@ -39,11 +40,17 @@ function PeopleList() {
   const [busy, setBusy] = useState(false)
   const working = useRef(false) // dos toques seguidos, y la segunda pasada de StrictMode
 
+  /** Sin sesión, sincronizar lo anota y Cuenta pide la contraseña. */
+  function checkAccess(error: unknown) {
+    if (error instanceof AccountError && error.code === 'no_access') void syncNow().catch(() => undefined)
+  }
+
   async function load() {
     try {
       setListing(await accounts.people())
       setLoadError(undefined)
     } catch (error) {
+      checkAccess(error)
       const offline = error instanceof AccountError && error.code === 'offline'
       setLoadError(offline ? 'Hace falta señal para ver las personas.' : problemText(error))
     }
@@ -58,6 +65,7 @@ function PeopleList() {
     try {
       await action?.()
     } catch (error) {
+      checkAccess(error)
       setActionError(problemText(error))
     }
     await load()
@@ -127,6 +135,18 @@ function PersonRow({ person, busy, onReset, onAccess }: {
 }) {
   const [confirming, setConfirming] = useState(false)
   const { id, username, isOwner, disabled } = person
+  // al cerrar la confirmación el botón tocado desaparece: el foco vuelve a "Suspender" (o a "Reactivar")
+  const access = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef(false)
+  useEffect(() => {
+    if (!returnFocus.current || confirming || busy) return // apagado no lo acepta: espera a que termine la acción
+    returnFocus.current = false
+    access.current?.focus()
+  }, [confirming, busy])
+  const closeConfirm = () => {
+    returnFocus.current = true
+    setConfirming(false)
+  }
 
   return (
     <li className="flex flex-col gap-1.5">
@@ -140,9 +160,9 @@ function PersonRow({ person, busy, onReset, onAccess }: {
           id={`suspender-${id}`}
           text={`¿Suspender a ${username}? No va a poder sincronizar. No se borra nada.`}
           busy={busy}
-          onCancel={() => setConfirming(false)}
+          onCancel={closeConfirm}
           onConfirm={() => {
-            setConfirming(false)
+            closeConfirm()
             onAccess(false)
           }}
         />
@@ -153,6 +173,7 @@ function PersonRow({ person, busy, onReset, onAccess }: {
               Link de contraseña
             </button>
             <button
+              ref={access}
               type="button"
               aria-label={disabled ? `Reactivar a ${username}` : `Suspender a ${username}`}
               disabled={busy}

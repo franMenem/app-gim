@@ -1,6 +1,6 @@
 /**
  * La página que abre un link de invitación o de contraseña (`/cuenta/link#<token>`). No pide cuenta, no activa
- * ninguna ni toca los datos del dispositivo. El token es un secreto: vive solo en memoria.
+ * ninguna ni toca los datos de entrenamiento. El token es un secreto: vive solo en memoria.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -56,6 +56,7 @@ function Title({ children }: { children: ReactNode }) {
 /** Todo lo de un link: con otro token arranca de cero (`key`). */
 function LinkPage({ token }: { token: string }) {
   const accounts = useAccountsApi()
+  const { account, syncNow } = useAccount()
   const [view, setView] = useState<View>(token ? { kind: 'checking' } : { kind: 'gone' })
   const started = useRef(false)
 
@@ -74,12 +75,18 @@ function LinkPage({ token }: { token: string }) {
     void check()
   }, [])
 
+  /** La contraseña nueva de la cuenta activa cierra su sesión: sincronizando ya, Cuenta la pide sin esperar. */
+  function done(link: LinkInfo) {
+    if (link.kind === 'reset' && account && account.username === link.username) void syncNow().catch(() => undefined)
+    setView({ kind: 'done', link })
+  }
+
   if (view.kind === 'form') {
     return (
       <LinkForm
         token={token}
         link={view.link}
-        onDone={() => setView({ kind: 'done', link: view.link })}
+        onDone={() => done(view.link)}
         onGone={() => setView({ kind: 'gone' })}
       />
     )
