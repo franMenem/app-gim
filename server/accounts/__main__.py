@@ -80,7 +80,7 @@ def main(args: list[str]) -> None:
     except ApiError as error:  # la cuenta se borró mientras se esperaba la respuesta
         sys.exit(error.message)
     except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
-        sys.exit("La base no está migrada: corré `python -m server.migrate`.")
+        sys.exit("La base no está migrada: corré `uv run --env-file .env.local python -m server.migrate`.")
     except psycopg.OperationalError:
         sys.exit(UNREACHABLE)
 

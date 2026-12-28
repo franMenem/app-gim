@@ -145,7 +145,7 @@ export function useCloudStatus(): CloudStatus | undefined {
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000
 
-/** Conectado y con algún cambio anotado hace más de un día (por la hora real en que se anotó). */
+/** Con cuenta y con algún cambio anotado hace más de un día (por la hora real en que se anotó). */
 export function useStalePending(): boolean {
   const { db } = useCloudContext()
   return useLiveQuery(async () => {

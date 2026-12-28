@@ -10,7 +10,7 @@
  * Todo menos cambiar la contraseña va en el turno `cuentas`, que no es reentrante.
  */
 import { OpenSessionError } from '../backupService'
-import { GymDb } from '../db'
+import { findOpenSession, GymDb } from '../db'
 import { markConnected } from '../sync/cloud'
 import type { SyncApi } from '../sync/client'
 import { syncNow, whileIdle } from '../sync/engine'
@@ -65,7 +65,7 @@ async function ask(c: Context, accountId: string): Promise<void> {
 }
 
 const openDbOf = (c: Context) => c.openDb ?? ((name: string) => new GymDb(name))
-const hasOpenSession = async (db: GymDb) => (await db.sessions.filter(s => !s.finishedAt).first()) !== undefined
+const hasOpenSession = async (db: GymDb) => (await findOpenSession(db)) !== undefined
 
 /** Por qué esta página no puede empezar un paso, o nada. Va dentro del turno y antes de cualquier pedido. */
 async function blocked(c: Context): Promise<Failed | undefined> {

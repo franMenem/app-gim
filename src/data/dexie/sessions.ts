@@ -1,4 +1,4 @@
-import type { GymDb } from '../db'
+import { findOpenSession, type GymDb } from '../db'
 import { newId } from '../../lib/id'
 import type { SessionRepo } from '../repositories'
 import { nextStamp, setLogId, trackDelete, trackPut } from '../sync/track'
@@ -10,11 +10,11 @@ const FORGOTTEN_AFTER_MS = 3 * 60 * 60 * 1000
 
 export function createSessionRepo(db: GymDb): SessionRepo {
   return {
-    getOpen: () => db.sessions.filter(s => !s.finishedAt).first(),
+    getOpen: () => findOpenSession(db),
 
     async start(routineId, dayId) {
       return db.transaction('rw', db.sessions, db.outbox, db.meta, async () => {
-        if (await db.sessions.filter(s => !s.finishedAt).first()) throw new Error('Ya hay una sesión abierta')
+        if (await findOpenSession(db)) throw new Error('Ya hay una sesión abierta')
         const at = now()
         const session = {
           id: newId(), routineId, dayId, startedAt: at, createdAt: at, updatedAt: await nextStamp(db),

@@ -8,7 +8,7 @@ import { SYNCED_TABLES, type SyncedTable } from '../sync/track'
 import { normalized } from '../sync/testDevices'
 import { validateBackup, type BackupV1 } from '../../domain/backup'
 import { cleanGuest } from './boot'
-import { clearMoved, copyInto, finishTransfer, offerFor, reserve, restoreReserve, type Reserve } from './transfer'
+import { copyInto, finishTransfer, offerFor, reserve, restoreReserve, type Reserve } from './transfer'
 
 const ANA = 'ana'
 const BETO = 'beto'
@@ -72,7 +72,7 @@ const copies = async (db: GymDb) => (await db.snapshots.toArray()).map(s => ({ .
 async function move(source: GymDb, target: GymDb, accountId = ANA, what: 'own' | 'own+free' = 'own+free') {
   await reserve(source, accountId, what)
   await copyInto(source, target, accountId)
-  await clearMoved(source, accountId)
+  await finishTransfer(target, accountId, open)
 }
 
 /** Hace fallar la última escritura de la copia. */
@@ -112,7 +112,7 @@ describe('traspaso', () => {
     await reserve(source, ANA, 'own')
     expect(await reserveOf(source, ANA)).toBeUndefined()
     await copyInto(source, target, ANA)
-    await clearMoved(source, ANA)
+    await finishTransfer(target, ANA, open)
     expect(keysOf(await rowsOf(target))).toEqual([])
     expect(await target.meta.count()).toBe(0)
     expect(await target.snapshots.count()).toBe(0)
@@ -128,7 +128,7 @@ describe('traspaso', () => {
     await reserve(source, ANA, 'own+free')
     await copyInto(source, target, ANA)
     await copyInto(source, target, ANA) // repetida: no suma otra copia
-    await clearMoved(source, ANA)
+    await finishTransfer(target, ANA, open)
 
     const [copy, ...rest] = await copies(target)
     expect(rest).toEqual([])
@@ -171,7 +171,7 @@ describe('traspaso', () => {
 
     await reserve(source, ANA, 'own+free')
     if (cut !== 'después de reservar') await copyInto(source, target, ANA)
-    if (cut === 'después de vaciar') await clearMoved(source, ANA)
+    if (cut === 'después de vaciar') await finishTransfer(target, ANA, open)
 
     source = reopen(source)
     target = reopen(target)
@@ -300,7 +300,7 @@ describe('traspaso', () => {
     await copyInto(source, target, ANA)
     await routines.setDuration(routine.id, 8)
 
-    await clearMoved(source, ANA)
+    await finishTransfer(target, ANA, open)
 
     expect(keysOf(await rowsOf(source))).toEqual([`routines:${routine.id}`])
     expect((await source.outbox.toCollection().primaryKeys())).toEqual([`routines:${routine.id}`])
@@ -315,7 +315,7 @@ describe('traspaso', () => {
     await routines.setDuration(routine.id, 8)
 
     await copyInto(source, target, ANA)
-    await clearMoved(source, ANA)
+    await finishTransfer(target, ANA, open)
 
     expect((await target.routines.get(routine.id))!.durationWeeks).toBe(8)
     expect(keysOf(await rowsOf(source))).toEqual([`routines:${routine.id}`])

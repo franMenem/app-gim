@@ -1,5 +1,5 @@
 /** Los pedidos de cuentas. Los mensajes de error los escribe el servidor (ver `server/accounts/routes.py`). */
-import { ApiError } from '../sync/client'
+import { ApiError, isObject } from '../sync/client'
 import type { Post } from '../sync/http'
 import type { Account } from './device'
 
@@ -30,7 +30,6 @@ export interface AccountsApi {
   setAccess(accountId: string, enabled: boolean): Promise<void>
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isAccount = (v: unknown): v is Account =>
   isObject(v) && typeof v.id === 'string' && v.id !== '' && typeof v.username === 'string' && typeof v.isOwner === 'boolean'
 const isLink = (v: unknown): v is Link => isObject(v) && typeof v.token === 'string' && typeof v.expiresAt === 'string'

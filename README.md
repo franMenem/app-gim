@@ -51,7 +51,7 @@ En la rama `neon-ia`, Mis rutinas suma la sección **Cuenta**. Con una cuenta, t
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los de sin cuenta. No se guarda ninguna contraseña |
 
-- Desde la app, cada cuenta ve solo lo suyo. La cuenta dueña ve los nombres de usuario, no los entrenamientos.
+- Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
 - Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos incluidos.
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.

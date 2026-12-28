@@ -79,12 +79,8 @@ def lock(conn: psycopg.Connection, account_id: str) -> None:
     conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [account_id])
 
 
-def set_password(conn: psycopg.Connection, account_id: str, password: str) -> Account:
-    """Cambia la contraseña y cierra todas las sesiones. Quien llama ya revisó la contraseña (`password_problem`)."""
-    return set_password_hash(conn, account_id, passwords.hash_password(password))
-
-
 def set_password_hash(conn: psycopg.Connection, account_id: str, hashed: str) -> Account:
+    """Cambia la contraseña y cierra todas las sesiones. Quien llama ya revisó la contraseña (`password_problem`)."""
     with conn.transaction():
         lock(conn, account_id)  # espera a la sincronización en curso, que si no repondría la cookie vieja
         row = conn.execute(

@@ -69,7 +69,12 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
   await iphone.page.goto('/rutinas')
   await expect(iphone.page.getByText('Sin conexión. Se sube solo cuando vuelva.')).toBeVisible()
   await expect(iphone.page.getByText(/cambios? sin subir/)).toBeVisible()
+  // se cuenta recién con la respuesta de esta carga aplicada: el "Todo guardado" de antes ya está en pantalla
+  const since = new Date().toISOString()
+  const answered = compu.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/sync')
   await compu.page.reload()
+  await (await answered).finished()
+  await expect.poll(async () => String((await rows(compu.page, 'meta')).find((m) => m.key === 'lastSyncAt')?.value) > since).toBe(true)
   await allSaved(compu.page)
   expect(await count(compu.page, 'sessions')).toBe(0)
 

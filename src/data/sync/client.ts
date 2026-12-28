@@ -16,7 +16,7 @@ export class ApiError extends Error {
 const errorFor = (status: number): ApiError =>
   new ApiError(status === 401 ? 'no_access' : status === 409 ? 'update_required' : 'server_error')
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isRow = (v: unknown) => isObject(v) && typeof v.id === 'string' && typeof v.updatedAt === 'string'
 const isChange = (v: unknown) =>
   isObject(v) && typeof v.table === 'string' && (v.op === 'put' ? isRow(v.row) : v.op === 'delete' && isRow(v))

@@ -36,6 +36,9 @@ export class GymDb extends Dexie {
   }
 }
 
+/** La sesión sin terminar, si hay (nunca más de una). `finishedAt` vacío no entra en el índice: se filtra. */
+export const findOpenSession = (db: GymDb) => db.sessions.filter(s => !s.finishedAt).first()
+
 /**
  * La base se elige al cargar: cambiar de cuenta recarga la página. Los pedidos llevan esta misma cuenta, leída una
  * sola vez para que no puedan quedar distintas.

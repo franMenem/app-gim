@@ -190,7 +190,9 @@ Después se retoma la publicación (tareas 2 y 9 del plan de Neon), que hay que 
 - **Al salir, la copia local no se borra.** Desde la app nadie la ve sin la contraseña, pero alguien con conocimientos y el dispositivo desbloqueado podría leerla. Se prefiere eso a perder cambios sin subir o el resguardo que da esa copia si se pierden datos en el servidor. Si se pierde la cuenta misma, solo se recupera desde un dispositivo que siga adentro o desde un respaldo en archivo.
 - **Quien sepa un usuario puede bloquearle nuevos ingresos por 15 minutos.** No afecta a los dispositivos ya conectados.
 - **Un traspaso cortado justo antes de activarse retiene esos datos para esa cuenta.** Si esa persona no vuelve a entrar, siguen a la vista en el espacio sin cuenta y se pueden respaldar, pero no sumar a otra cuenta.
-- **Escribir desde otra pestaña durante un traspaso** puede dejar esas filas en el espacio sin cuenta. No se pierden: se ofrecen en el próximo ingreso.
+- **Escribir desde otra pestaña durante un traspaso** puede dejar esas filas en el espacio sin cuenta. No se pierden. Una rutina, una sesión o una serie se ofrecen en el próximo ingreso; un día o un ejercicio sueltos no disparan la pregunta por sí solos: quedan ahí y pasan cuando haya otra cosa que ofrecer y se conteste que sí.
+- **Reactivar una cuenta suspendida vuelve a dar por válidas sus sesiones anteriores.** Si se perdió el teléfono, primero un link de contraseña (usarlo cierra esas sesiones) y después reactivar.
+- **Salir de una cuenta que se creó de nuevo** deja la base vieja de ese dispositivo sin forma de abrirse desde la app.
 - **Si la base del servidor vuelve a un punto anterior,** hay que cambiar `server_identity` a mano, como ya pide el plan de Neon. Con varias cuentas, la detección automática puede no darse cuenta.
 - **La IA queda solo para la cuenta dueña** hasta que la etapa 3 sume un tope mensual por persona.
 - **Sin segundo factor, sin mail y sin cambio de nombre de usuario** en esta versión.

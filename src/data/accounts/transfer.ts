@@ -1,7 +1,7 @@
 /**
  * Traspaso de los datos de una base del dispositivo (el espacio sin cuenta, o la base de una cuenta que se creó de
  * nuevo) a la base de una cuenta. No decide cuándo correr. Los pasos van en este orden: `reserve` en el origen,
- * `copyInto` al destino, activar la cuenta y `clearMoved` (o `finishTransfer` al arrancar). Si `copyInto` falla, va
+ * `copyInto` al destino, activar la cuenta y `finishTransfer`. Si `copyInto` falla, va
  * `restoreReserve` con lo que devolvió `reserve`.
  *
  * Origen y destino son bases distintas, sin transacción común: la app se puede cerrar entre dos pasos. Por eso el
@@ -9,7 +9,7 @@
  * repetir cualquier paso.
  */
 import { backupOf, OpenSessionError } from '../backupService'
-import type { GymDb } from '../db'
+import { findOpenSession, type GymDb } from '../db'
 import type { BackupV1 } from '../../domain/backup'
 import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
@@ -79,7 +79,7 @@ export async function offerFor(source: GymDb, accountId: string): Promise<Offer>
 export async function reserve(source: GymDb, accountId: string, what: 'own' | 'own+free'): Promise<Reserve | undefined> {
   return source.transaction('rw', [...synced(source), source.meta], async () => {
     // acá adentro: la sesión se pudo haber abierto mientras se preguntaba
-    if (await source.sessions.filter(s => !s.finishedAt).first()) throw new OpenSessionError()
+    if (await findOpenSession(source)) throw new OpenSessionError()
     const previous = await readReserve(source, accountId)
     const rows: Reserve['rows'] = [...(previous?.rows ?? [])]
     for (const table of SYNCED_TABLES) {
@@ -182,13 +182,8 @@ async function clearReserved(source: GymDb, accountId: string, onlyAt?: string):
   })
 }
 
-/** Paso 4. */
-export function clearMoved(source: GymDb, accountId: string): Promise<void> {
-  return clearReserved(source, accountId)
-}
-
 /**
- * Al arrancar en la base de una cuenta: si quedó sin vaciar el origen, se vacía. Si la reserva cambió después de la
+ * Paso 4, al activar la cuenta y al arrancar en su base: si quedó sin vaciar el origen, se vacía. Si la reserva cambió después de la
  * copia tiene filas que no llegaron, así que no se toca: se copian al volver a entrar.
  */
 export async function finishTransfer(db: GymDb, accountId: string, openDb: (name: string) => GymDb): Promise<void> {

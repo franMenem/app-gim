@@ -1,4 +1,4 @@
-/** Con qué base y contra qué servidor trabaja la nube. Sin `CloudProvider`, los de la app. */
+/** Con qué base y contra qué servidor trabaja la cuenta. Sin `CloudProvider`, los de la app. */
 import { createContext, useContext } from 'react'
 import { createAccountsApi, type AccountsApi } from './accounts/client'
 import type { Account } from './accounts/device'

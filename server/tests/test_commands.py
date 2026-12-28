@@ -234,7 +234,9 @@ def test_si_la_base_no_responde_el_mensaje_es_de_una_linea(command):
 )
 def test_con_una_base_sin_migrar_el_mensaje_es_de_una_linea(empty_pg, args):
     url = empty_pg.replace("postgres@", f"postgres:{SECRET}@")
-    assert_one_line_failure(run(url, *args, "--si"), "La base no está migrada")
+    result = run(url, *args, "--si")
+    assert_one_line_failure(result, "La base no está migrada")
+    assert "`uv run --env-file .env.local python -m server.migrate`" in result.stderr
 
 
 @pytest.mark.parametrize(

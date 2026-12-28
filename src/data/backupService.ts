@@ -1,4 +1,4 @@
-import { db as appDb, type GymDb } from './db'
+import { db as appDb, findOpenSession, type GymDb } from './db'
 import { createMetaRepo } from './dexie/meta'
 import type { BackupV1 } from '../domain/backup'
 import { isKeptMetaKey, nextStamp, sawStamp, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './sync/track'
@@ -30,7 +30,7 @@ export class OpenSessionError extends Error {
 }
 
 /**
- * Reemplaza todos los datos (y `meta`, menos las claves de la nube y las de un traspaso a medias) por los del respaldo,
+ * Reemplaza todos los datos (y `meta`, menos las claves de la cuenta y las de un traspaso a medias) por los del respaldo,
  * en una sola transacción: si algo falla, no queda nada a medias. Las copias de seguridad no se vacían. Después de
  * importar, el último respaldo pasa a ser el momento de la importación. Espera un respaldo ya validado con
  * `validateBackup`.
@@ -39,12 +39,12 @@ export class OpenSessionError extends Error {
  * se anota como borrado, así llega a los demás dispositivos.
  *
  * Sin cuenta solo cambia este dispositivo: cada fila conserva la fecha del archivo y nada se anota como borrado. Al
- * entrar se mezcla con la nube (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
+ * entrar se mezcla con lo de la cuenta (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
  */
 export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     // se comprueba acá adentro: la sincronización pudo traer una mientras se confirmaba
-    if (await db.sessions.filter(s => !s.finishedAt).first()) throw new OpenSessionError()
+    if (await findOpenSession(db)) throw new OpenSessionError()
     const connected = (await db.meta.get('cloudConnectedAt')) !== undefined
     const metaKeys = (await db.meta.toCollection().primaryKeys()) as string[]
     await db.meta.bulkDelete(metaKeys.filter(key => !isKeptMetaKey(key)))
@@ -75,7 +75,7 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 
 /**
  * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y hubo sesiones terminadas después.
- * Conectado a la nube y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
+ * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
   const meta = createMetaRepo(db)

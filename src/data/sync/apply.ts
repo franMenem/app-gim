@@ -1,5 +1,5 @@
 /** Aplica en la base local lo que mandó el servidor y ordena los conflictos entre dispositivos. */
-import type { GymDb } from '../db'
+import { findOpenSession, type GymDb } from '../db'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
 import type { Change, Row } from './protocol'
 import { sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
@@ -137,7 +137,7 @@ async function keepRoutinesInUse(db: GymDb, removed: Removed): Promise<void> {
   const inUse = new Set<string>()
   const days = [...removed.routineDays.values()]
   for (const day of days) if (await db.routines.get(day.routineId)) inUse.add(day.routineId)
-  const open = await db.sessions.filter(s => !s.finishedAt).first()
+  const open = await findOpenSession(db)
   if (open && (removed.routines.has(open.routineId) || days.some(d => d.routineId === open.routineId))) inUse.add(open.routineId)
 
   for (const routineId of inUse) {
