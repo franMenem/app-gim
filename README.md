@@ -1,6 +1,6 @@
 # Gimnasio
 
-App web para seguir una rutina de gimnasio serie por serie: se carga desde un CSV, registra peso y repeticiones y guarda el historial de cada ejercicio. Funciona sin señal.
+App web para seguir una rutina de gimnasio serie por serie: se carga desde un CSV, registra peso y repeticiones y guarda el historial de cada ejercicio. Se usa con una cuenta y, una vez adentro, funciona sin señal.
 
 **Pensada solo para celular.** Se instala como PWA (en iPhone: Safari, Compartir, Agregar a inicio). En una computadora abre, pero no está diseñada para eso.
 
@@ -10,11 +10,15 @@ App web para seguir una rutina de gimnasio serie por serie: se carga desde un CS
 | **Cómo se hace** | **Historial** | **Rutina completa** |
 | <img src="docs/capturas/como-se-hace.png" width="240" alt="Croquis animado y cuidados de un ejercicio"> | <img src="docs/capturas/historial.png" width="240" alt="Historial y gráfico de un ejercicio"> | <img src="docs/capturas/rutina.png" width="240" alt="Todos los días de la rutina"> |
 
+| Entrar | Mis rutinas | Agregar rutina | Cuenta |
+|---|---|---|---|
+| <img src="docs/capturas/entrar.png" width="180" alt="Usuario y contraseña para entrar"> | <img src="docs/capturas/mis-rutinas.png" width="180" alt="La rutina en uso y las guardadas"> | <img src="docs/capturas/agregar-rutina.png" width="180" alt="Elegir el archivo de una rutina"> | <img src="docs/capturas/cuenta.png" width="180" alt="Sincronización, contraseña, respaldo y Salir"> |
+
 Las capturas usan la rutina de demostración y datos inventados.
 
 ## Qué hace
 
-- Importa rutinas desde CSV y marca los errores por fila. Guarda varias, con una activa.
+- Importa rutinas desde CSV y marca los errores por fila. Guarda varias, con una en uso.
 - Sugiere el día que toca y muestra la semana del plan.
 - Registra cada serie con el peso y las repeticiones de la vez anterior ya cargados.
 - Maneja pares y superseries, y permite juntar ejercicios solo por la sesión.
@@ -35,13 +39,14 @@ Las cuentas y la sincronización usan un servidor en Python con FastAPI y una ba
 
 ## Cuentas
 
-La sección **Cuenta** está en Mis rutinas. Con una cuenta, tu historial se guarda en el servidor y lo ves igual en todos tus dispositivos. Sin cuenta, la app funciona igual que siempre y no manda tus datos a ningún lado.
+Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entrar**. Tu historial se guarda en el servidor y lo ves igual en todos tus dispositivos. **Cuenta** se abre desde el círculo con tu inicial, en Mis rutinas: ahí están la sincronización, la contraseña, el respaldo y Salir.
 
 - Se entra con usuario y contraseña. No se pide mail.
 - No hay registro abierto: cada persona crea la suya desde un link de invitación, que sirve una sola vez. La cuenta dueña invita, da links para cambiar la contraseña y puede suspender a alguien.
 - Cada cuenta usa su propia base local. Dos personas pueden compartir un teléfono y cada una ve solo lo suyo.
-- Al entrar en un teléfono que ya tenía datos sin cuenta, la app pregunta si son tuyos antes de sumarlos.
-- Hace falta señal para entrar. Una vez adentro, sin señal se entrena igual y lo pendiente se sube después.
+- Las versiones anteriores se podían usar sin cuenta. Si un teléfono tiene datos de esa época, no se borran: Entrar avisa, deja bajar un respaldo y, al entrar, la app pregunta si son tuyos antes de sumarlos. Un entrenamiento que quedó abierto se termina o se descarta ahí mismo.
+- En el iPhone conviene instalar la app antes de entrar: la app instalada y Safari guardan sus datos por separado.
+- Hace falta señal para entrar, también después de salir. Una vez adentro, sin señal se entrena igual y lo pendiente se sube después.
 
 ### Qué se guarda y quién lo ve
 
@@ -49,7 +54,7 @@ La sección **Cuenta** está en Mis rutinas. Con una cuenta, tu historial se gua
 |---|---|
 | Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y las rutinas, sesiones y series de cada cuenta |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
-| Dispositivo | Los datos de cada cuenta que entró ahí y los de sin cuenta. No se guarda ninguna contraseña |
+| Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 
 - Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
 - Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos incluidos.
@@ -69,7 +74,9 @@ npm run build      # build de producción
 npm run preview    # sirve el build
 ```
 
-Para probar la rutina de demostración, importá `data/rutina-demo.csv` desde Mis rutinas.
+Eso muestra solo la app, que se queda en Entrar: para pasar hacen falta el servidor y una cuenta. Lo más simple es `npm run probar-nube`, que levanta todo con cuentas de prueba (ver [Probar las cuentas en tu máquina](#probar-las-cuentas-en-tu-máquina)).
+
+Para probar la rutina de demostración, importá `data/rutina-demo.csv` desde Mis rutinas → Agregar rutina.
 
 ## Pruebas
 
@@ -87,7 +94,7 @@ npm run test:api       # pruebas del servidor
 npm run probar-nube    # app y servidor en local, con una base propia
 ```
 
-`npm run e2e` también necesita todo eso: `e2e/nube.spec.ts` y `e2e/cuentas.spec.ts` levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `nube.spec.ts`, `cuentas.spec.ts`, `sesion.spec.ts` y `entrar.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ## Probar las cuentas en tu máquina
 
@@ -98,7 +105,7 @@ npm run probar-nube -- --red      # además, desde el teléfono en la misma red 
 
 El script (`scripts/probar_nube.py`) compila la app, levanta un Postgres propio en la carpeta `.nube-local/`, crea dos cuentas de prueba (`duenia`, que es la dueña, y `ana`) y al arrancar muestra la dirección y con qué entrar. No usa `.env.local`, ni Neon, ni un Postgres que ya tengas andando. Se apaga con Ctrl+C; para empezar de cero, borrá `.nube-local/`.
 
-Para ver el circuito completo: entrá como `duenia`, abrí **Personas**, invitá a alguien y abrí el link en una ventana privada.
+Para ver el circuito completo: entrá como `duenia`, abrí **Cuenta** y ahí **Personas**, invitá a alguien y abrí el link en una ventana privada.
 
 ## Secretos y comandos de cuentas
 

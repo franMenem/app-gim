@@ -3,6 +3,7 @@
 - **Fecha:** 28/12/2026
 - **Estado:** revisado en 2 rondas y aprobado por Fran el 28/12/2026
 - **Issue:** FUN-1 en Orbit
+- **Reemplazado en parte por:** `2026-12-28-pantallas-y-entrar-design.md`: la app ya no se usa sin cuenta, y Cuenta es una pantalla propia
 - **Se apoya en:** `2026-12-26-neon-e-ia-design.md` (etapa 2, construida en la rama `neon-ia` y todavía sin publicar)
 - **Reemplaza:** la parte "Acceso" de ese diseño (código personal único) y "Varios usuarios" en su lista de fuera de alcance
 
