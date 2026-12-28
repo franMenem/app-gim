@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../domain/types'
+import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
 
 export type MetaRow = { key: string; value: string }
@@ -20,7 +21,7 @@ export class GymDb extends Dexie {
   outbox!: Table<OutboxRow, string>
   snapshots!: Table<SnapshotRow, string>
 
-  constructor(name = 'app-gimnasio') {
+  constructor(name = GUEST_DB) {
     super(name)
     this.version(1).stores({
       routines: 'id, isActive',
@@ -35,4 +36,9 @@ export class GymDb extends Dexie {
   }
 }
 
-export const db = new GymDb()
+/**
+ * La base se elige al cargar: cambiar de cuenta recarga la página. Los pedidos llevan esta misma cuenta, leída una
+ * sola vez para que no puedan quedar distintas.
+ */
+export const dbAccount = activeAccount()
+export const db = new GymDb(dbNameFor(dbAccount))

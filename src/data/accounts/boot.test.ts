@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { installFakeLocks } from '../../test/fakeLocks'
+import { GymDb } from '../db'
+import { sampleDraft } from '../testFixtures'
+import { createRoutineRepo } from '../dexie/routines'
+import { cleanGuest, keepRetryingLogout, retryLogout, watchAccount } from './boot'
+import { AccountError, type AccountsApi } from './client'
+import { pendingLogout, setActiveAccount, setPendingLogout } from './device'
+
+const ana = { id: 'a1', username: 'ana', isOwner: false }
+const beto = { id: 'b2', username: 'beto', isOwner: false }
+
+/** Solo `logout`, que es lo único que usa el arranque. */
+function accountsWith(logout: (id: string) => Promise<void>) {
+  const spy = vi.fn(logout)
+  return { spy, accounts: { logout: spy } as unknown as AccountsApi }
+}
+
+const visibility = (state: DocumentVisibilityState) => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 20))
+
+let stop: (() => void) | undefined
+beforeEach(() => localStorage.clear())
+afterEach(() => {
+  stop?.()
+  stop = undefined
+  Reflect.deleteProperty(document, 'visibilityState')
+})
+
+describe('watchAccount', () => {
+  test('otra pestaña cambia la cuenta → recarga; la misma cuenta otra vez → no', () => {
+    setActiveAccount(ana)
+    const reload = vi.fn()
+    stop = watchAccount(ana, reload)
+    setActiveAccount({ ...ana })
+    window.dispatchEvent(new StorageEvent('storage'))
+    expect(reload).not.toHaveBeenCalled()
+    setActiveAccount(beto)
+    window.dispatchEvent(new StorageEvent('storage'))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  test('entrar desde el espacio sin cuenta, o salir, también recarga', () => {
+    const reload = vi.fn()
+    stop = watchAccount(undefined, reload)
+    window.dispatchEvent(new StorageEvent('storage'))
+    expect(reload).not.toHaveBeenCalled()
+    setActiveAccount(ana)
+    window.dispatchEvent(new StorageEvent('storage'))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  test('al volver a verse la página con otra cuenta activa → recarga', () => {
+    setActiveAccount(ana)
+    const reload = vi.fn()
+    stop = watchAccount(ana, reload)
+    visibility('visible')
+    expect(reload).not.toHaveBeenCalled()
+    setActiveAccount(undefined)
+    visibility('hidden')
+    expect(reload).not.toHaveBeenCalled()
+    visibility('visible')
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  test('al soltarlo deja de mirar', () => {
+    const reload = vi.fn()
+    watchAccount(undefined, reload)()
+    setActiveAccount(ana)
+    window.dispatchEvent(new StorageEvent('storage'))
+    visibility('visible')
+    expect(reload).not.toHaveBeenCalled()
+  })
+})
+
+describe('la salida pendiente', () => {
+  test('se borra con 204 o 401 y queda si no hay señal', async () => {
+    // el cliente ya da por buenos 204 y 401: acá llega como que terminó bien
+    let online = false
+    const { spy, accounts } = accountsWith(async () => {
+      if (!online) throw new AccountError('offline', '')
+    })
+    setPendingLogout('a1')
+    await retryLogout(accounts)
+    expect(pendingLogout()).toBe('a1')
+    online = true
+    await retryLogout(accounts)
+    expect(pendingLogout()).toBeUndefined()
+    expect(spy.mock.calls).toEqual([['a1'], ['a1']])
+    await retryLogout(accounts)
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
+  test('en la página de una cuenta activa, la de otra cuenta se manda igual', async () => {
+    setActiveAccount(beto)
+    setPendingLogout('a1')
+    const { spy, accounts } = accountsWith(async () => undefined)
+    await retryLogout(accounts)
+    expect(spy.mock.calls).toEqual([['a1']])
+    expect(pendingLogout()).toBeUndefined()
+  })
+
+  test('al arrancar, la salida pendiente de la cuenta activa se descarta sin mandarla', async () => {
+    setActiveAccount(ana)
+    setPendingLogout('a1')
+    const { spy, accounts } = accountsWith(async () => undefined)
+    await retryLogout(accounts)
+    expect(spy).not.toHaveBeenCalled()
+    expect(pendingLogout()).toBeUndefined()
+  })
+
+  test('con una pregunta abierta en otra pestaña, ni `online` ni volver a verse mandan la salida; al cerrarse, sí', async () => {
+    const uninstall = installFakeLocks()
+    let close!: () => void
+    const other = navigator.locks.request('cuentas:pregunta', { mode: 'shared' }, () => new Promise<void>(resolve => { close = resolve }))
+    await settle()
+    setPendingLogout('a1')
+    const { spy, accounts } = accountsWith(async () => undefined)
+    stop = keepRetryingLogout(accounts)
+    window.dispatchEvent(new Event('online'))
+    visibility('visible')
+    await settle()
+    expect(spy).not.toHaveBeenCalled()
+    expect(pendingLogout()).toBe('a1')
+    close()
+    await other
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(spy.mock.calls).toEqual([['a1']])
+    expect(pendingLogout()).toBeUndefined()
+    uninstall()
+  })
+
+  test('se manda al arrancar, con `online` y al volver a verse; no escondida ni después de soltarlo', async () => {
+    const { spy, accounts } = accountsWith(async () => { throw new AccountError('offline', '') })
+    setPendingLogout('a1')
+    stop = keepRetryingLogout(accounts)
+    await settle()
+    expect(spy).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    visibility('visible')
+    await settle()
+    expect(spy).toHaveBeenCalledTimes(3)
+    visibility('hidden')
+    await settle()
+    stop()
+    window.dispatchEvent(new Event('online'))
+    await settle()
+    expect(spy).toHaveBeenCalledTimes(3)
+  })
+})
+
+test('cleanGuest saca las marcas de conexión y no toca datos, lastStamp ni las anotaciones de traspaso', async () => {
+  const db = new GymDb('arranque-sin-cuenta')
+  await createRoutineRepo(db).importDraft(sampleDraft(), 'Mía')
+  const marks = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'serverId', 'logoutPending']
+  const kept = ['lastStamp', 'transfer:a1', 'transferFrom']
+  await db.meta.bulkPut([...marks, ...kept].map(key => ({ key, value: `valor-${key}` })))
+  const before = { routines: await db.routines.toArray(), outbox: await db.outbox.toArray() }
+  await cleanGuest(db)
+  for (const key of marks) expect(await db.meta.get(key)).toBeUndefined()
+  for (const key of kept) expect((await db.meta.get(key))?.value).toBe(`valor-${key}`)
+  expect({ routines: await db.routines.toArray(), outbox: await db.outbox.toArray() }).toEqual(before)
+  db.close()
+})

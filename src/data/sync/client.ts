@@ -1,10 +1,10 @@
-/** El único lugar que habla con `/api`. */
+/** La sincronización contra `/api`. El pedido en sí está en `http.ts`. */
+import type { Post } from './http'
 import type { SyncOutcome, SyncRequest, SyncResponse } from './protocol'
-
-const TIMEOUT_MS = 30_000
 
 export interface SyncApi {
   sync(r: SyncRequest): Promise<SyncResponse>
+  /** `login` y `logout` son provisorios, mientras queden `connectCloud` y `CloudPanel`. */
   login(code: string): Promise<boolean>
   logout(): Promise<void>
 }
@@ -39,26 +39,7 @@ function parseResponse(text: string): SyncResponse {
   return body as SyncResponse
 }
 
-export function createSyncApi(fetchFn: typeof fetch = (input, init) => fetch(input, init)): SyncApi {
-  /** Cualquier corte, y la espera agotada, cuentan como falta de señal. */
-  async function post(path: string, body?: unknown): Promise<{ status: number; text: string }> {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-    try {
-      const response = await fetchFn(path, {
-        method: 'POST',
-        credentials: 'same-origin',
-        signal: controller.signal,
-        ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-      })
-      return { status: response.status, text: await response.text() }
-    } catch {
-      throw new ApiError('offline')
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
+export function createSyncApi(post: Post): SyncApi {
   return {
     async sync(request) {
       const { status, text } = await post('/api/sync', request)

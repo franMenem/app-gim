@@ -1,0 +1,67 @@
+/** Lo que se hace al arrancar la app, y mientras está abierta, por las cuentas. */
+import type { GymDb } from '../db'
+import { CLOUD_META_KEYS } from '../sync/track'
+import type { AccountsApi } from './client'
+import { activeAccount, pendingLogout, setPendingLogout, type Account } from './device'
+import { inTurn, questionOpen } from './turn'
+
+function onVisible(run: () => void): () => void {
+  const listener = () => {
+    if (document.visibilityState === 'visible') run()
+  }
+  document.addEventListener('visibilitychange', listener)
+  return () => document.removeEventListener('visibilitychange', listener)
+}
+
+/**
+ * La página abrió la base de `current`: si otra pestaña entra o sale, se recarga. Al volver a verse se mira de nuevo,
+ * porque una pestaña dormida puede perderse el aviso. Devuelve cómo dejar de mirar.
+ */
+export function watchAccount(current: Account | undefined, reload: () => void): () => void {
+  const check = () => {
+    if (activeAccount()?.id !== current?.id) reload()
+  }
+  window.addEventListener('storage', check)
+  const unwatch = onVisible(check)
+  return () => {
+    window.removeEventListener('storage', check)
+    unwatch()
+  }
+}
+
+/** Manda la salida que haya quedado pendiente. Con una pregunta abierta espera: esa sesión todavía se puede usar. */
+export async function retryLogout(accounts: AccountsApi): Promise<void> {
+  if (pendingLogout() === undefined) return
+  await inTurn(async () => {
+    if (await questionOpen()) return
+    const accountId = pendingLogout()
+    if (accountId === undefined) return
+    try {
+      // la de la cuenta activa solo queda si la app se cerró justo al activarla: mandarla cerraría la sesión nueva
+      if (accountId !== activeAccount()?.id) await accounts.logout(accountId)
+      setPendingLogout(undefined)
+    } catch {
+      // sin señal o con el servidor caído: queda para la próxima
+    }
+  }, () => undefined)
+}
+
+/** `retryLogout` ahora, cuando vuelve la señal y al volver a verse la página. Devuelve cómo dejar de insistir. */
+export function keepRetryingLogout(accounts: AccountsApi): () => void {
+  const retry = () => void retryLogout(accounts).catch(() => undefined)
+  retry()
+  window.addEventListener('online', retry)
+  const unwatch = onVisible(retry)
+  return () => {
+    window.removeEventListener('online', retry)
+    unwatch()
+  }
+}
+
+/**
+ * El espacio sin cuenta nunca sincroniza: se van las marcas de conexiones de antes. `lastStamp` se queda, porque las
+ * fechas siguientes tienen que seguir por encima.
+ */
+export async function cleanGuest(db: GymDb): Promise<void> {
+  await db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp'))
+}

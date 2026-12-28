@@ -9,6 +9,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
+import { cleanGuest, keepRetryingLogout, watchAccount } from '../data/accounts/boot'
 import { appCloud } from '../data/cloudContext'
 import { createRepos } from '../data/createRepos'
 import { ReposProvider } from '../data/ReposProvider'
@@ -23,10 +24,18 @@ const repos = createRepos()
 // La versión nueva se descarga en segundo plano y queda esperando; Inicio la aplica (ver `applyPendingUpdate`).
 setUpdateApplier(registerSW({ onNeedRefresh: () => markUpdatePending(repos.meta) }))
 void requestPersistentStorage()
-// Lo que el servidor había rechazado se vuelve a intentar con cada versión nueva.
-void retryAfterUpdate(appCloud.db, __APP_VERSION__).catch(() => undefined)
-// La sincronización corre por detrás; sin conectar no hace ningún pedido.
-startScheduler(() => syncNow(appCloud.db, appCloud.api), appCloud.db)
+const { db, api, accounts, account, reload } = appCloud
+if (account) {
+  // Lo que el servidor había rechazado se vuelve a intentar con cada versión nueva.
+  void retryAfterUpdate(db, __APP_VERSION__).catch(() => undefined)
+  // La sincronización corre por detrás; sin conectar no hace ningún pedido.
+  startScheduler(() => syncNow(db, api), db)
+} else {
+  // Sin cuenta nunca se sincroniza.
+  void cleanGuest(db).catch(() => undefined)
+}
+watchAccount(account, reload)
+keepRetryingLogout(accounts)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

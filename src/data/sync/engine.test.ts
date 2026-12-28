@@ -4,6 +4,7 @@ import { sampleDraft } from '../testFixtures'
 import { validateBackup } from '../../domain/backup'
 import { connectCloud, disconnectCloud } from './cloud'
 import { createSyncApi } from './client'
+import { createPost } from './http'
 import { isSyncing, syncNow } from './engine'
 import { createFakeServer, FAKE_CODE, type FakeServer } from './fakeServer'
 import { clearDevice, createDevice, snapshot, startWorkout, tick, type Device } from './testDevices'
@@ -421,7 +422,7 @@ describe('syncNow entre dos dispositivos', () => {
       [async () => { throw new TypeError('Load failed') }, 'offline'],
     ]
     for (const [fetchFn, outcome] of cases) {
-      expect(await syncNow(iphone.db, createSyncApi(fetchFn))).toBe(outcome)
+      expect(await syncNow(iphone.db, createSyncApi(createPost(undefined, fetchFn)))).toBe(outcome)
       expect(await iphone.meta.get('syncProblem')).toBe(outcome)
     }
 
@@ -429,7 +430,7 @@ describe('syncNow entre dos dispositivos', () => {
     vi.useRealTimers() // ya había relojes falsos solo de la fecha: hay que sacarlos para cambiar cuáles son
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     let asked = false
-    const pending = syncNow(iphone.db, createSyncApi((url, init) => { asked = true; return hangs(url, init) }))
+    const pending = syncNow(iphone.db, createSyncApi(createPost(undefined, (url, init) => { asked = true; return hangs(url, init) })))
     while (!asked) await new Promise(resolve => setImmediate(resolve))
     await vi.advanceTimersByTimeAsync(30_000)
     expect(await pending).toBe('offline')
