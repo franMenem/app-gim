@@ -51,7 +51,7 @@ export function Home() {
 
   if (tree === null) {
     if (!open) {
-      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<><WaterCard more /><RemindersToday /></>} />
+      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<><WaterCard more fetchingShown /><RemindersToday /></>} />
     }
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">

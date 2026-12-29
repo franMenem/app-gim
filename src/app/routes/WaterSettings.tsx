@@ -26,7 +26,7 @@ export function WaterSettings() {
 
   return (
     <FoodPage>
-      <ScreenHeader title="Ajustes de agua" back={WATER_PATH} backLabel="Volver a Agua" pop={stepsBack(state) > 0} />
+      <ScreenHeader title="Ajustes de agua" back={WATER_PATH} backLabel="Volver" pop={stepsBack(state) > 0} />
       {goals
         ? <SettingsForm goal={waterGoalFor(goals, today)} sizes={sizesOf(goals)} />
         : <p aria-busy="true" className="m-0 text-muted">Cargando…</p>}
@@ -63,26 +63,42 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
       return () => (stepsBack(state) > 0 ? navigate(-1) : navigate(WATER_PATH, { replace: true }))
     })
 
+  function fail(form: HTMLFormElement, field: Field) {
+    setInvalid(field)
+    ;(form.elements.namedItem(field) as HTMLInputElement).focus()
+  }
+
+  /** Lo que haya que guardar de los tamaños; si uno no vale, lo marca y devuelve `undefined`. */
+  function readSizes(form: HTMLFormElement): Pick<WaterSettingsChange, 'sizes'> | undefined {
+    const glassMl = parseSize(glassText)
+    if (glassMl === undefined) return void fail(form, 'vaso')
+    const bottleMl = parseSize(bottleText)
+    if (bottleMl === undefined) return void fail(form, 'botella')
+    return glassMl !== sizes.glassMl || bottleMl !== sizes.bottleMl ? { sizes: { glassMl, bottleMl } } : {}
+  }
+
+  /** Quita el objetivo y guarda los tamaños que se hayan cambiado. */
+  function removeGoal(form: HTMLFormElement) {
+    saving.clearFailure()
+    const changed = readSizes(form)
+    if (changed) void store({ goal: null, ...changed })
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (blocked) return
     saving.clearFailure()
-    const fail = (field: Field) => {
-      setInvalid(field)
-      ;(event.currentTarget.elements.namedItem(field) as HTMLInputElement).focus()
-    }
+    const form = event.currentTarget
     // sin objetivo vigente, vacío es "sigue sin objetivo"; con uno, para quitarlo está el otro botón
     const nextGoal = goal === undefined && goalText.trim() === '' ? undefined : parseWaterGoal(goalText)
-    if (nextGoal === undefined && !(goal === undefined && goalText.trim() === '')) return fail('objetivo')
-    const glassMl = parseSize(glassText)
-    if (glassMl === undefined) return fail('vaso')
-    const bottleMl = parseSize(bottleText)
-    if (bottleMl === undefined) return fail('botella')
+    if (nextGoal === undefined && !(goal === undefined && goalText.trim() === '')) return fail(form, 'objetivo')
+    const changed = readSizes(form)
+    if (!changed) return
 
     // solo lo que se cambió: guardar el vaso no tiene que reescribir el objetivo
     void store({
       ...(typed.objetivo !== undefined && nextGoal !== undefined && nextGoal !== goal && { goal: nextGoal }),
-      ...((glassMl !== sizes.glassMl || bottleMl !== sizes.bottleMl) && { sizes: { glassMl, bottleMl } }),
+      ...changed,
     })
   }
 
@@ -139,7 +155,7 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
 
       <SaveFooter saving={saving} submitLabel="Guardar" disabled={blocked}>
         {goal !== undefined && (
-          <button type="button" disabled={blocked} onClick={() => void store({ goal: null })} className={`${cancelButton} disabled:opacity-40`}>
+          <button type="button" disabled={blocked} onClick={(e) => removeGoal(e.currentTarget.form!)} className={`${cancelButton} disabled:opacity-40`}>
             Usar sin objetivo
           </button>
         )}

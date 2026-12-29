@@ -12,6 +12,8 @@ const account = { id: 'a1', username: 'ana', isOwner: false }
 const show = () => renderScreen('/', { '/': <WaterCard more />, '/agua': <div />, '/agua/ajustes': <div /> })
 const showConnected = () => renderScreen('/', { '/': <CloudProvider db={db} account={account}><WaterCard more /></CloudProvider> })
 const card = () => screen.findByRole('region', { name: 'Agua' })
+/** El total en cero: sin ancla, "0 ml" también está dentro de "250 ml". */
+const NOTHING = /(?<![\d.])0 ml hoy/
 const glass = () => screen.getByRole('button', { name: 'Sumar un vaso, 250 ml' })
 const bottle = () => screen.getByRole('button', { name: 'Sumar una botella, 500 ml' })
 const logs = () => db.waterLogs.toArray()
@@ -31,7 +33,7 @@ afterEach(() => {
 describe('sumar y deshacer', () => {
   test('sin nada: "0 ml", sin deshacer y con los dos caminos', async () => {
     const { user, ubicacion } = show()
-    expect(await card()).toHaveTextContent('0 ml hoy')
+    expect(await card()).toHaveTextContent(NOTHING)
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Deshacer/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver más' })).toHaveAttribute('href', '/agua')
@@ -96,8 +98,9 @@ describe('sumar y deshacer', () => {
     await card()
     await user.click(glass())
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
-    later()
+    // sin esperar: lo que no se guardó se puede reintentar enseguida
     await user.click(glass())
+    await waitFor(async () => expect(await logs()).toHaveLength(1))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 })
@@ -109,7 +112,7 @@ describe('la medianoche', () => {
     show()
     await waitFor(async () => expect(await card()).toHaveTextContent('250 ml hoy'))
     vi.setSystemTime(new Date(2026, 2, 11, 0, 0, 1))
-    await waitFor(async () => expect(await card()).toHaveTextContent('0 ml hoy'), { timeout: 2000 })
+    await waitFor(async () => expect(await card()).toHaveTextContent(NOTHING), { timeout: 2000 })
   })
 
   test('un toque pasada la medianoche anota en el día nuevo', async () => {
@@ -137,6 +140,25 @@ describe('sin haber traído la cuenta', () => {
   test('si falló se muestra lo que hay acá', async () => {
     await db.meta.put({ key: 'syncProblem', value: 'offline' })
     showConnected()
-    await waitFor(async () => expect(await card()).toHaveTextContent('0 ml hoy'))
+    await waitFor(async () => expect(await card()).toHaveTextContent(NOTHING))
   })
+})
+
+test('el lugar de "Deshacer" está reservado aunque no haya nada: un segundo toque no cae en lo de abajo', async () => {
+  show()
+  const slot = (await card()).querySelector('[data-deshacer]')
+  expect(slot).toHaveClass('min-h-11')
+  fireEvent.click(glass())
+  const undo = await screen.findByRole('button', { name: /Deshacer/ })
+  expect(slot).toContainElement(undo)
+})
+
+test('sin saber todavía cómo va la primera sincronización, no muestra nada', async () => {
+  const status = vi.spyOn(db.meta, 'bulkGet').mockReturnValue(new Promise(() => {}) as never)
+  const goals = vi.spyOn(repos.water, 'goals')
+  show()
+  await waitFor(() => expect(goals).toHaveBeenCalled())
+  await new Promise((done) => setTimeout(done, 100))
+  expect(status).toHaveBeenCalled()
+  expect(screen.queryByRole('region', { name: 'Agua' })).not.toBeInTheDocument()
 })

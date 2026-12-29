@@ -33,10 +33,13 @@ test.afterEach(async () => {
 async function connected(browser: Browser, kind: keyof typeof APP_PORTS): Promise<Device> {
   const device = await Device.open(browser, kind, APP_PORTS[kind], `http://127.0.0.1:${API_PORT}`, undefined, { timezoneId })
   await enterAs(device.page, USER)
+  await device.page.goto('/') // entrar deja en Cuenta
   return device
 }
 
 const card = (page: Page) => page.getByRole('region', { name: 'Agua' })
+/** El total en cero: sin ancla, "0 ml" también está dentro de "250 ml". */
+const NOTHING = /(?<![\d.])0 ml de 2\.000/
 const glass = (page: Page) => page.getByRole('button', { name: 'Sumar un vaso, 250 ml' })
 const bottle = (page: Page) => page.getByRole('button', { name: 'Sumar una botella, 500 ml' })
 
@@ -51,9 +54,12 @@ test('objetivo, sumar, deshacer y borrar, y lo mismo en el otro dispositivo', as
   const iphone = await connected(browser, 'iphone')
   await setGoal(iphone.page, '2000')
 
+  const height = async () => (await card(iphone.page).boundingBox())!.height
+  const empty = await height()
   await glass(iphone.page).click()
   await bottle(iphone.page).click()
   await expect(card(iphone.page)).toContainText('750 ml de 2.000')
+  expect(await height()).toBe(empty) // "Deshacer" no corre lo de abajo
   await iphone.page.getByRole('button', { name: 'Deshacer último: 500 ml' }).click()
   await expect(card(iphone.page)).toContainText('250 ml de 2.000')
 
@@ -62,18 +68,20 @@ test('objetivo, sumar, deshacer y borrar, y lo mismo en el otro dispositivo', as
   await remove.click()
   await iphone.page.waitForTimeout(700) // un segundo toque enseguida es el mismo gesto
   await iphone.page.getByRole('button', { name: /^Tocá otra vez para borrar/ }).click()
-  await expect(card(iphone.page)).toContainText('0 ml de 2.000')
+  await expect(card(iphone.page)).toContainText(NOTHING)
   await expect.poll(() => count(iphone.page, 'waterLogs')).toBe(0)
   await uploaded(iphone.page)
 
   const compu = await connected(browser, 'compu')
-  await expect(card(compu.page)).toContainText('0 ml de 2.000')
+  await expect(card(compu.page)).toContainText(NOTHING)
 })
 
 test('un vaso en cada dispositivo sin señal: al volver quedan los dos y el total es el mismo', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const compu = await connected(browser, 'compu')
+  await iphone.page.goto('/cuenta')
   await allSaved(iphone.page)
+  await iphone.page.goto('/')
   await iphone.offline()
   await compu.offline()
 

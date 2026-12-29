@@ -4,7 +4,8 @@ import { CloudProvider } from '../data/CloudProvider'
 import { db } from '../data/db'
 import { SIZES_ID } from '../domain/water'
 import { DOUBLE_TAP_MS } from '../lib/touch'
-import { renderScreen, repos, resetDb } from '../test/renderScreen'
+import { renderScreen, repos, resetDb, seedRoutine } from '../test/renderScreen'
+import { BottomNav } from '../components/BottomNav'
 import { Home } from './routes/Home'
 import { Water } from './routes/Water'
 import { WaterSettings } from './routes/WaterSettings'
@@ -28,9 +29,48 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('en Hoy, sin rutina, está la tarjeta', async () => {
-  show('/')
-  expect(await screen.findByRole('region', { name: 'Agua' })).toHaveTextContent('0 ml hoy')
+describe('la tarjeta en Hoy', () => {
+  const water = () => screen.findByRole('region', { name: 'Agua' })
+
+  test('sin rutina', async () => {
+    show('/')
+    await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })
+    expect(await water()).toHaveTextContent(/(?<![\d.])0 ml hoy/)
+  })
+
+  test('con rutina activa, debajo del día que toca', async () => {
+    const { routine } = await seedRoutine()
+    show('/')
+    await screen.findByRole('heading', { name: routine.name })
+    const card = await water()
+    expect(screen.getByRole('button', { name: /^Empezar/ }).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test('con una sesión en curso y sin rutina activa', async () => {
+    const { routine, tree } = await seedRoutine()
+    await repos.sessions.start(routine.id, tree.days[0].id)
+    await db.routines.update(routine.id, { isActive: false })
+    show('/')
+    await screen.findByRole('button', { name: /^Seguir/ })
+    expect(screen.queryByRole('heading', { name: routine.name })).not.toBeInTheDocument()
+    expect(await water()).toBeInTheDocument()
+  })
+
+  test('sin rutina y trayendo la cuenta: se avisa una sola vez y la tarjeta no se vuelve a armar al terminar', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    renderScreen('/', { '/': <CloudProvider db={db} account={account}><Home /></CloudProvider> })
+    const before = await water()
+    expect(screen.getAllByText('Trayendo tus datos…')).toHaveLength(1)
+    await db.meta.put({ key: 'lastSyncAt', value: new Date().toISOString() })
+    await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })
+    expect(await water()).toBe(before)
+  })
+})
+
+test.each(['/agua', '/agua/ajustes'])('en %s no va la barra de secciones', async (path) => {
+  renderScreen(path, { [path]: <><BottomNav /><p>pantalla</p></> })
+  await screen.findByText('pantalla')
+  expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
 })
 
 describe('/agua', () => {
@@ -41,9 +81,11 @@ describe('/agua', () => {
     expect(today).toHaveTextContent('9:12')
     expect(today).toHaveTextContent('250 ml')
     const remove = within(today).getByRole('button', { name: /Borrar/ })
+    const removed = vi.spyOn(repos.water, 'remove')
     fireEvent.click(remove)
     expect(remove).toHaveTextContent('Tocá otra vez para borrar')
     fireEvent.click(remove) // el mismo gesto
+    expect(removed).not.toHaveBeenCalled()
     expect(await db.waterLogs.count()).toBe(1)
     vi.setSystemTime(Date.now() + DOUBLE_TAP_MS)
     fireEvent.click(remove)
@@ -93,7 +135,7 @@ describe('/agua', () => {
     expect(ubicacion()).toBe('/agua')
     await user.click(await screen.findByRole('link', { name: 'Ajustes de agua' }))
     expect(ubicacion()).toBe('/agua/ajustes')
-    await user.click(screen.getByRole('link', { name: 'Volver a Agua' }))
+    await user.click(screen.getByRole('link', { name: 'Volver' }))
     expect(ubicacion()).toBe('/agua')
     await user.click(screen.getByRole('link', { name: 'Volver a Hoy' }))
     expect(ubicacion()).toBe('/')
@@ -178,6 +220,38 @@ describe('/agua/ajustes', () => {
     await waitFor(() => expect(ubicacion()).toBe('/agua'))
     expect(await goals()).toContainEqual({ id: TODAY, day: TODAY })
     expect(await db.waterGoals.get(SIZES_ID)).toMatchObject({ glassMl: 300, bottleMl: 750 })
+  })
+
+  test('el día desde el que vale es el del toque, no el de cuando se abrió', async () => {
+    vi.setSystemTime(new Date(2026, 2, 10, 23, 59))
+    const { user } = await open()
+    await user.type(field('Objetivo por día (ml)'), '2000')
+    vi.setSystemTime(new Date(2026, 2, 11, 0, 5))
+    await user.click(save())
+    await waitFor(async () => expect(await goals()).toEqual([{ id: '2026-03-11', day: '2026-03-11', ml: 2000 }]))
+  })
+
+  test('"Usar sin objetivo" guarda también los tamaños cambiados', async () => {
+    await repos.water.saveSettings('2026-03-01', { goal: 2000 })
+    const { user, ubicacion } = await open()
+    await user.clear(field('Vaso (ml)'))
+    await user.type(field('Vaso (ml)'), '300')
+    await user.click(screen.getByRole('button', { name: 'Usar sin objetivo' }))
+    await waitFor(() => expect(ubicacion()).toBe('/agua'))
+    expect(await goals()).toContainEqual({ id: TODAY, day: TODAY })
+    expect(await db.waterGoals.get(SIZES_ID)).toMatchObject({ glassMl: 300, bottleMl: 500 })
+  })
+
+  test.each(['Vaso (ml)', 'Botella (ml)'])('"Usar sin objetivo" con %s inválido lo dice y no sale', async (name) => {
+    await repos.water.saveSettings('2026-03-01', { goal: 2000 })
+    const { user, ubicacion } = await open()
+    await user.clear(field(name))
+    await user.type(field(name), '10')
+    await user.click(screen.getByRole('button', { name: 'Usar sin objetivo' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribí un número entre 50 y 2.000.')
+    expect(field(name)).toHaveFocus()
+    expect(ubicacion()).toBe('/agua/ajustes')
+    expect(await db.waterGoals.count()).toBe(1)
   })
 
   test('esperando la primera sincronización no se guarda', async () => {

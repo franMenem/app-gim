@@ -110,10 +110,11 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const countsFood = brought !== undefined && (brought.length > 0 || (current?.entries ?? 0) > 0)
   // lo mismo con los avisos, si acá hay alguno
   const keepsReminders = pending !== undefined && remindersIn(pending.backup).length === 0 && (current?.reminders ?? 0) > 0
-  // y con el agua: se la nombra solo si hay en el archivo o acá
+  // y con el agua: se la nombra solo si hay en el archivo o acá, sea anotada, objetivo o tamaños
   const water = pending?.backup.waterLogs
   const keepsWater = pending !== undefined && water === undefined && (current?.water ?? 0) > 0
-  const bringsWater = water !== undefined && (water.length > 0 || (current?.water ?? 0) > 0)
+  const inFile = (water?.length ?? 0) + (pending?.backup.waterGoals?.length ?? 0)
+  const bringsWater = water !== undefined && (inFile > 0 || (current?.water ?? 0) > 0)
   const also = pending ? alsoText([...remindersIn(pending.backup), ...(bringsWater ? ['el agua'] : [])]) : ''
   const keepsSomething = keepsFood || keepsWater
 

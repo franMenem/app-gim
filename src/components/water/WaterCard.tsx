@@ -13,8 +13,11 @@ import { FETCHING_TEXT } from '../cloudTexts'
 import { SAVE_FAILED, sectionTitle } from '../reminderStyles'
 import { WaterBar } from './WaterBar'
 
-/** El agua de hoy: el total, los dos botones de sumar y deshacer. `more` suma el camino a `/agua`. */
-export function WaterCard({ more }: { more?: boolean }) {
+/**
+ * El agua de hoy: el total, los dos botones de sumar y deshacer. `more` suma el camino a `/agua`; con `fetchingShown`
+ * la pantalla ya dice que está trayendo los datos y la tarjeta no lo repite.
+ */
+export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingShown?: boolean }) {
   const repo = useRepos().water
   const today = useToday()
   const logs = useWaterDay(today)
@@ -24,7 +27,8 @@ export function WaterCard({ more }: { more?: boolean }) {
   const tapped = useRef<Record<string, number>>({})
   const [failed, setFailed] = useState(false)
 
-  if (!logs || !goals) return null
+  // sin saber cómo va la primera sincronización, "0 ml" podría ser que todavía no llegó
+  if (!logs || !goals || !firstSync) return null
 
   const goal = waterGoalFor(goals, today)
   const total = totalMl(logs)
@@ -59,7 +63,7 @@ export function WaterCard({ more }: { more?: boolean }) {
       </div>
       <div aria-live="polite">
         {fetching ? (
-          <p aria-busy="true" className="m-0 text-muted">{FETCHING_TEXT}</p>
+          !fetchingShown && <p aria-busy="true" className="m-0 text-muted">{FETCHING_TEXT}</p>
         ) : (
           <p className="m-0">
             <span className="font-display text-4xl font-bold leading-none">{formatInt(total)} ml</span>{' '}
@@ -77,15 +81,18 @@ export function WaterCard({ more }: { more?: boolean }) {
         <AddButton name="Vaso" label="un vaso" ml={glassMl} onClick={() => void add('vaso', glassMl)} />
         <AddButton name="Botella" label="una botella" ml={bottleMl} onClick={() => void add('botella', bottleMl)} />
       </div>
-      {last && (
-        <button
-          type="button"
-          onClick={() => void tap('deshacer', () => repo.remove(last.id))}
-          className="-mb-2 flex min-h-11 items-center justify-center text-sm font-semibold text-soft"
-        >
-          Deshacer último: {formatInt(last.ml)} ml
-        </button>
-      )}
+      {/* el lugar queda aunque no haya qué deshacer: si no, lo de abajo se corre y un segundo toque cae en otra cosa */}
+      <div data-deshacer className="-mb-2 flex min-h-11 flex-col">
+        {last && (
+          <button
+            type="button"
+            onClick={() => void tap('deshacer', () => repo.remove(last.id))}
+            className="flex min-h-11 items-center justify-center text-sm font-semibold text-soft"
+          >
+            Deshacer último: {formatInt(last.ml)} ml
+          </button>
+        )}
+      </div>
       {failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">{SAVE_FAILED}</p>}
     </section>
   )

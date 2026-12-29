@@ -90,8 +90,8 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 }
 
 /**
- * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas
- * o comida anotada.
+ * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas,
+ * comida anotada o agua anotada.
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -110,16 +110,16 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   return (await db.waterLogs.filter(l => last === undefined || new Date(l.createdAt) > last).limit(1).count()) > 0
 }
 
-export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos y botellas. */ water: number }
+export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number }
 
 /** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
 export async function countData(db: GymDb = appDb): Promise<DataCounts> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs], async () => ({
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals], async () => ({
     routines: await db.routines.count(),
     sessions: await db.sessions.count(),
     sets: await db.setLogs.count(),
     entries: await db.foodEntries.count(),
     reminders: (await db.reminders.count()) + (await db.reminderLogs.count()),
-    water: await db.waterLogs.count(),
+    water: (await db.waterLogs.count()) + (await db.waterGoals.count()),
   }))
 }

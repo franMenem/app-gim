@@ -166,3 +166,24 @@ describe('BackupPanel y el agua', () => {
     expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
   })
 })
+
+describe('BackupPanel y el objetivo de agua sin nada anotado', () => {
+  const named = /, lo tomado y el agua, en todos tus dispositivos/
+
+  test('un respaldo con las tablas vacías nombra el agua: se va el objetivo de acá', async () => {
+    const empty = await exportBackup()
+    await repos.water.saveSettings('2026-10-19', { goal: 2000 })
+    await choose(empty)
+
+    expect(await screen.findByText(named)).toBeInTheDocument()
+  })
+
+  test('y uno que trae solo el objetivo también', async () => {
+    await repos.water.saveSettings('2026-10-19', { sizes: { glassMl: 300, bottleMl: 750 } })
+    const backup = await exportBackup()
+    await db.waterGoals.clear()
+    await choose(backup)
+
+    expect(await screen.findByText(named)).toBeInTheDocument()
+  })
+})
