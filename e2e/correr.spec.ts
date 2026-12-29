@@ -11,11 +11,14 @@ test.setTimeout(90_000)
 const API_PORT = 8350
 const USER = 'duenia'
 
-const ROUTINE = {
+const routine = (running: string) => ({
   name: 'rondas.csv',
   mimeType: 'text/csv',
-  buffer: Buffer.from('dia,bloque,ejercicio,series,reps\nLunes,Principal,Ronda lunar,8,400 m\nLunes,Fuerza,Remo,3,10\n'),
-}
+  buffer: Buffer.from(`dia,bloque,ejercicio,series,reps\nLunes,Principal,${running},8,400 m\nLunes,Fuerza,Remo,3,10\n`),
+})
+const ROUTINE = routine('Ronda lunar')
+/** Un nombre largo ensancha el selector en WebKit. */
+const LONG_NAME = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
 
 let api: ChildProcess | undefined
 
@@ -83,17 +86,30 @@ test('pasadas desde un día tildan el ejercicio; una suelta sin señal se ve en 
   await expect(compu.page.getByText('5 km · 31:20 · 6:16 /km')).toBeVisible()
 })
 
-test('a 320 px nada se desborda', async ({ browser }) => {
+test('con un ejercicio de nombre largo nada se desborda, a 320 ni a 390 px', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone', { width: 320, height: 640 })
   const page = iphone.page
-  await importRoutine(page, ROUTINE)
+  await importRoutine(page, routine(LONG_NAME))
   await startDay(page, 'lunes')
   await noOverflow(page)
 
   await page.getByRole('link', { name: 'Anotar carrera' }).click()
-  await page.getByRole('combobox', { name: '¿Qué ejercicio era?' }).selectOption({ label: 'Ronda lunar' })
+  const select = page.getByRole('combobox', { name: '¿Qué ejercicio era?' })
+  await select.selectOption({ label: LONG_NAME })
   await sixIntervals(page)
   await noOverflow(page)
+  await page.setViewportSize({ width: 390, height: 640 })
+  await noOverflow(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta
+  await select.focus()
+  expect(await select.evaluate((el) => {
+    const clipped: string[] = []
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      if (getComputedStyle(node).overflowX !== 'visible') clipped.push(node.tagName)
+    }
+    return clipped
+  })).toEqual([])
   await page.getByRole('button', { name: 'Cambiar una por una' }).click()
   await noOverflow(page)
   // en la fila angosta los números se siguen leyendo enteros

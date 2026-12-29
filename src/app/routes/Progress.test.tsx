@@ -109,6 +109,15 @@ describe('carreras y series sin valores', () => {
     expect(await screen.findByRole('link', { name: text })).toHaveAttribute('href', '/correr')
   })
 
+  test('en el historial, con solo algunas series con valor, las otras van con "–"', async () => {
+    await done('Ronda lunar', 'a')
+    await done('Ronda lunar', 'a', { id: 'segunda', setNumber: 2, reps: 4 })
+    await repos.maxes.add({ exerciseName: 'Ronda lunar', weightKg: 1, source: 'manual' })
+    const { user } = renderProgress()
+    await user.click(await screen.findByRole('link', { name: /Ronda lunar/ }))
+    expect(await screen.findByRole('list', { name: 'Sesiones' })).toHaveTextContent(/– 4$/)
+  })
+
   test('un ejercicio con series sin valores dice "Hecho" en el historial, aunque otro de la sesión sí tenga', async () => {
     await done('Ronda lunar', 'a')
     await done('Remo', 'a', { weightKg: 30, reps: 5 })

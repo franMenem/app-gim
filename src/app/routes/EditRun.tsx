@@ -79,7 +79,8 @@ const EMPTY_ROW: IntervalText = { meters: '', min: '', sec: '' }
 
 /** Lo escrito que corresponde a una carrera guardada (o a una nueva). Las pasadas distintas se ven una por una. */
 function textOf(run?: Run): RunText {
-  const intervals = run?.intervals
+  // una lista vacía (datos de afuera) se abre como si no hubiera pasadas
+  const intervals = run?.intervals?.length ? run.intervals : undefined
   const same = intervals !== undefined && sameIntervals(intervals)
   return {
     kind: intervals ? 'intervals' : 'continuous',
@@ -121,6 +122,9 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   const busy = useRef(false)
   /** Si ya se tocó el tipo, la cantidad, la pausa, la distancia o el tiempo, no se precarga más. */
   const touched = useRef(false)
+
+  // el elegido se borró de la rutina: queda "Ninguno", con lo escrito
+  if (choice !== '' && choice !== NONE && !item) setChoice(NONE)
 
   const asksName = !day || choice === NONE
   const chosenName = item ? item.name : name.trim()
@@ -181,7 +185,8 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   }
 
   const previous = !run && chosenName ? lastRunNamed(runs, chosenName, names) : undefined
-  const used = [...new Map([...runs].reverse().map((r) => [names.keyOf(r.name), names.show(r.name)])).values()].reverse()
+  // vienen de la más reciente a la más vieja: cada nombre queda donde se usó por última vez
+  const used = [...new Map(runs.map((r) => [names.keyOf(r.name), names.show(r.name)])).values()]
   const repeated = (of: string) => (day?.items.filter((i) => i.name === of).length ?? 0) > 1
   const { intervals, ...continuous } = readRun(text).measures ?? {}
   const totals = runTotals({ intervals, ...continuous })
@@ -214,7 +219,8 @@ function Form({ run, opened, live, runs, names }: FormProps) {
           <div className="flex flex-col gap-1.5">
             <label className={label}>
               ¿Qué ejercicio era?
-              <select value={choice} onChange={(e) => choose(e.target.value)} className={inputClass}>
+              {/* en WebKit el texto de un nombre largo se sale del selector y ensancha la página; recortarse a sí mismo no toca el anillo de foco */}
+              <select value={choice} onChange={(e) => choose(e.target.value)} className={`${inputClass} overflow-hidden`}>
                 <option value="" disabled>Elegí uno</option>
                 {day.items.map((i) => <option key={i.id} value={i.id}>{repeated(i.name) ? `${i.name} (${i.block})` : i.name}</option>)}
                 <option value={NONE}>Ninguno</option>
@@ -359,13 +365,11 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   )
 }
 
-const digits = (value: string) => value.replace(/\D/g, '')
-
 /** Minutos y segundos por separado, con teclado numérico. Los minutos admiten más de 59. `compact`, en una fila: "1 : 45". */
 function TimeFields({ min, sec, onChange, compact }: { min: string; sec: string; onChange(time: { min?: string; sec?: string }): void; compact?: boolean }) {
   const box = (shown: string, value: string, unit: string, key: 'min' | 'sec') => (
     <span className="flex min-w-0 flex-1 items-center gap-1">
-      <input type="text" inputMode="numeric" aria-label={shown} value={value} onChange={(e) => onChange({ [key]: digits(e.target.value) })} className={`${inputClass} ${compact ? '!px-2 text-center' : ''}`} />
+      <input type="text" inputMode="numeric" aria-label={shown} value={value} onChange={(e) => onChange({ [key]: e.target.value })} className={`${inputClass} ${compact ? '!px-2 text-center' : ''}`} />
       {!compact && <span aria-hidden="true" className="text-xs font-medium text-muted">{unit}</span>}
     </span>
   )

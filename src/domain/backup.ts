@@ -106,7 +106,7 @@ const ROW_CHECKS = {
   foodMarks: shape({ ...STAMP, day: isCalendarDay, meal: str, name: str, itemId: str }),
   runs: shape(
     { ...STAMP, day: isCalendarDay, name: str },
-    { distanceMeters: int, durationSeconds: int, intervals: arrayOf(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
+    { distanceMeters: int, durationSeconds: int, intervals: v => Array.isArray(v) && v.length > 0 && v.every(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
   ),
 } satisfies Record<string, Check>
 

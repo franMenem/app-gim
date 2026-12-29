@@ -32,6 +32,7 @@ def test_ida_y_vuelta_de_las_dos_formas_con_las_pasadas_en_camel_case(api):
         (run(intervals=[{"distanceMeters": 1.5}]), "intervals"),
         (run(intervals=[{"durationSeconds": None}]), "intervals"),
         (run(intervals=[{}] * 101), "intervals"),
+        (run(intervals=[]), "intervals"),
     ],
 )
 def test_una_carrera_mal_formada_se_rechaza(api, row, field):

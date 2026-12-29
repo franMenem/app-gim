@@ -88,6 +88,7 @@ const BAD_KM = 'Escribí la distancia con números, por ejemplo 5,2.'
 const BAD_METERS = 'Escribí los metros sin puntos ni comas, por ejemplo 400.'
 const BAD_SECONDS = 'Los segundos van de 0 a 59.'
 const BAD_REST = 'La pausa va en segundos enteros.'
+const BAD_TIME = 'Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.'
 
 type Field = { value?: number } | { error: string }
 
@@ -97,7 +98,9 @@ function positive(value: number, tooBig: string): Field {
 }
 
 function readKm(text: string): Field {
-  const km = parseWeight(text)
+  const written = text.trim()
+  // ",5" es medio kilómetro
+  const km = parseWeight(/^[.,]\d/.test(written) ? `0${written}` : written)
   if (km === undefined) return {}
   return km === 'invalid' ? { error: BAD_KM } : positive(Math.round(km * 1000), BAD_KM)
 }
@@ -109,11 +112,13 @@ function readMeters(text: string): Field {
 }
 
 function readTime(min: string, sec: string): Field {
-  if (min.trim() === '' && sec.trim() === '') return {}
-  const seconds = Number(sec)
-  if (!(seconds >= 0 && seconds <= 59 && Number.isInteger(seconds))) return { error: BAD_SECONDS }
-  const total = Number(min) * 60 + seconds
-  return Number.isInteger(total) ? positive(total, NOT_POSITIVE) : { error: NOT_POSITIVE }
+  const written = [min.trim(), sec.trim()]
+  if (written.every((t) => t === '')) return {}
+  // nada de sacar la coma o los dos puntos: "31,5" no es 315
+  if (!written.every((t) => /^\d*$/.test(t))) return { error: BAD_TIME }
+  const [minutes, seconds] = written.map(Number)
+  if (seconds > 59) return { error: BAD_SECONDS }
+  return positive(minutes * 60 + seconds, NOT_POSITIVE)
 }
 
 /** Una distancia y un tiempo; vacío si no se cargó ninguno. */

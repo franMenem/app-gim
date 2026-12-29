@@ -113,6 +113,33 @@ describe('desde Hoy', () => {
     expect(await stored()).toEqual([])
   })
 
+  test('la coma y los dos puntos en el tiempo no se borran: dan error', async () => {
+    const { user } = render()
+    await ready()
+    await user.type(field('Nombre'), 'Rodaje')
+    await user.type(field('Minutos'), '31,5')
+    expect(field('Minutos')).toHaveValue('31,5')
+    await user.click(save())
+    await alerted('Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.')
+    await user.clear(field('Minutos'))
+    await user.type(field('Segundos'), '1:45')
+    expect(field('Segundos')).toHaveValue('1:45')
+    await user.click(save())
+    await alerted('Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.')
+    expect(await stored()).toEqual([])
+  })
+
+  test('los atajos van del nombre usado hace menos al de hace más', async () => {
+    await past({ name: 'Ronda lunar', day: '2026-12-01' })
+    await past({ name: 'Cuestas', day: '2026-12-10' })
+    await past({ name: 'Rodaje', day: '2026-12-05' })
+    await past({ name: 'Ronda lunar', day: '2026-12-20' })
+    render()
+    await ready()
+    const chips = screen.getAllByRole('button', { name: /^(Ronda lunar|Cuestas|Rodaje)$/ })
+    expect(chips.map((c) => c.textContent)).toEqual(['Ronda lunar', 'Cuestas', 'Rodaje'])
+  })
+
   test('si falla al guardar lo dice y se puede reintentar', async () => {
     const real = repos.runs.save
     const spy = vi.spyOn(repos.runs, 'save').mockRejectedValueOnce(new Error('sin lugar'))
@@ -281,6 +308,24 @@ describe('desde un día', () => {
     expect(await db.setLogs.count()).toBe(0)
   })
 
+  test('si el elegido se borra de la rutina, queda "Ninguno" con el campo Nombre y lo escrito', async () => {
+    await startDay()
+    const { user, ubicacion } = render(path)
+    await ready()
+    await user.selectOptions(select(), 'Remo')
+    await user.type(field('Distancia (km)'), '2')
+    await user.type(field('Nota (opcional)'), 'suave')
+    await act(() => repos.routines.removeItem(tree.days[0].items[2].id))
+    await waitFor(() => expect(select().selectedOptions[0]).toHaveTextContent('Ninguno'))
+    expect(field('Nombre')).toHaveValue('')
+    expect(field('Distancia (km)')).toHaveValue('2')
+    expect(field('Nota (opcional)')).toHaveValue('suave')
+    await user.type(field('Nombre'), 'Rodaje')
+    await user.click(save())
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect((await stored())[0]).toMatchObject({ name: 'Rodaje', distanceMeters: 2000, notes: 'suave' })
+  })
+
   test('con el nombre cambiado preselecciona, precarga y muestra la vez pasada', async () => {
     await startDay()
     await past({ name: 'Ronda vieja' })
@@ -331,6 +376,18 @@ describe('editar', () => {
     await ready()
     expect(screen.getByRole('group', { name: 'Pasada 2' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Cada una (m)')).not.toBeInTheDocument()
+  })
+
+  test('una con la lista de pasadas vacía se abre y se puede arreglar', async () => {
+    const run = await past({ intervals: [] })
+    const { user, ubicacion } = render(`/correr/${run.id}`)
+    await ready()
+    await user.type(field('Distancia (km)'), '3')
+    await user.click(save())
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    const saved = (await repos.runs.get(run.id))!
+    expect(saved.distanceMeters).toBe(3000)
+    expect(saved).not.toHaveProperty('intervals')
   })
 
   test('el nombre cambiado se muestra actual y, sin tocarlo, se conserva el guardado', async () => {

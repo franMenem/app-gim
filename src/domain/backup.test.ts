@@ -278,6 +278,7 @@ describe('las carreras en el respaldo', () => {
   })
 
   test.each<[string, (run: Record<string, any>) => void]>([
+    ['una lista de pasadas vacía', (r) => { r.intervals = [] }],
     ['pasadas que no son una lista', (r) => { r.intervals = {} }],
     ['una pasada que no es un objeto', (r) => { r.intervals = [400] }],
     ['metros con decimales', (r) => { r.intervals[0].distanceMeters = 1.5 }],

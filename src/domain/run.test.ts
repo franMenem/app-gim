@@ -81,6 +81,12 @@ describe('leer lo escrito', () => {
     [text({ km: 'cinco' }), 'Escribí la distancia con números, por ejemplo 5,2.'],
     [text({ km: '99999999999' }), 'Escribí la distancia con números, por ejemplo 5,2.'],
     [text({ min: '1', sec: '60' }), 'Los segundos van de 0 a 59.'],
+    [text({ min: '31,5' }), 'Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.'],
+    [text({ min: '1:45' }), 'Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.'],
+    [text({ sec: '4.5' }), 'Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.'],
+    [text({ sec: '-1' }), 'Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.'],
+    [text({ kind: 'intervals', each: { meters: '400', min: '1e1', sec: '' } }), 'Escribí los minutos y los segundos con números enteros, por ejemplo 1 y 45.'],
+    [text({ km: '.' }), 'Escribí la distancia con números, por ejemplo 5,2.'],
     [text({ kind: 'intervals' }), 'Poné la distancia o el tiempo.'],
     [text({ kind: 'intervals', rows: [] }), 'Poné la distancia o el tiempo.'],
     [text({ kind: 'intervals', rows: [{ ...NONE, meters: '400' }, NONE] }), 'Poné la distancia o el tiempo.'],
@@ -90,6 +96,11 @@ describe('leer lo escrito', () => {
     [text({ kind: 'intervals', each: { ...NONE, meters: '400' }, rest: '1,5' }), 'La pausa va en segundos enteros.'],
   ])('%#: %s', (written, error) => {
     expect(readRun(written)).toEqual({ error })
+  })
+
+  test('km sin el cero adelante', () => {
+    expect(readRun(text({ km: ',5' }))).toEqual({ measures: { distanceMeters: 500 } })
+    expect(readRun(text({ km: ' .5 ' }))).toEqual({ measures: { distanceMeters: 500 } })
   })
 
   test('pasadas en resumen: todas iguales; la pausa 0 vale', () => {
