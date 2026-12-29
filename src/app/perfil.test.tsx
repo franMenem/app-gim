@@ -237,6 +237,22 @@ describe('cierre con un peso que no es de hoy', () => {
     expect((await repos.profile.weights())[0]).toMatchObject({ day: localDay(new Date()), kg: 82 })
   })
 
+  test('si con el peso de hoy ya no hay nada que proponer, la tarjeta lo dice en vez de irse', async () => {
+    const day = daysAgo(40)
+    const { user } = await session_(day)
+    // el RM es de cuando pesaba 80: su total no cambia con el peso de hoy
+    await db.exerciseMaxes.where('exerciseKey').equals('dominadas').modify({ setAt: `${day}T12:00:00.000Z` })
+    const own = await card()
+    await user.type(own.getByLabelText('Tu peso de hoy (kg)'), '50')
+    await user.click(own.getByRole('button', { name: 'Guardar peso' }))
+    afterDoubleTap()
+    await user.click(own.getByRole('button', { name: 'Sí, está bien' }))
+    expect(await own.findByText('Con tu peso de hoy ya no hay un RM nuevo para proponer.')).toBeInTheDocument()
+    expect(own.getByText('Dominadas')).toBeInTheDocument()
+    expect(own.queryByRole('button')).not.toBeInTheDocument()
+    expect(await saved()).toHaveLength(1)
+  })
+
   test('un peso muy distinto pide confirmar antes de guardarlo', async () => {
     const day = daysAgo(40)
     const { user } = await session_(day)

@@ -30,18 +30,25 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const busy = useRef(new Set<string>())
   /** El orden en que aparecieron: al aceptar una, ninguna cambia de lugar. */
   const order = useRef<string[]>([])
+  const seen = useRef(new Map<string, ClosingProposal>())
+  /** Las que esperaban el peso de hoy cuando se cargó: si dejan de corresponder, lo dicen en vez de irse. */
+  const [weighed, setWeighed] = useState<ReadonlySet<string>>(() => new Set())
   const lastAnswer = useRef<{ key: string; at: number }>()
 
   if (!current || !names || !body) return null
   const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date(), names, bodyOf: body.of }).map((p) => [p.key, p]))
-  for (const key of live.keys()) if (!order.current.includes(key)) order.current.push(key)
+  for (const [key, proposal] of live) {
+    if (!order.current.includes(key)) order.current.push(key)
+    seen.current.set(key, proposal)
+  }
 
   const cards = order.current.flatMap((key) => {
     const answer = answers.get(key)
     if (answer?.dismissed) return []
     // lo aceptado deja de proponerse: se muestra lo que se veía al tocar
     const proposal = answer?.savedId ? answer.proposal : (live.get(key) ?? answer?.proposal)
-    return proposal ? [{ proposal, savedId: answer?.savedId }] : []
+    if (proposal) return [{ proposal, savedId: answer?.savedId, gone: false }]
+    return weighed.has(key) ? [{ proposal: seen.current.get(key)!, savedId: undefined, gone: true }] : []
   })
   if (!cards.length) return null
   // el peso con el que se calculan las propuestas que cuentan el cuerpo; si es viejo, antes de aceptarlas se pide el de hoy
@@ -88,7 +95,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
     <section aria-labelledby="cierre-rm" className="flex flex-col gap-2">
       <h2 id="cierre-rm" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿Actualizás tu RM?</h2>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {cards.map(({ proposal, savedId }) => {
+        {cards.map(({ proposal, savedId, gone }) => {
           const { key, name, estimate } = proposal
           // el lastre de hoy y, contando el cuerpo, sobre qué se van a calcular los porcentajes
           const before = proposal.rm ? proposal.rm.lastreKg : proposal.current?.weightKg
@@ -100,7 +107,12 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
           const needsWeight = stale && !!proposal.body
           return (
             <li key={key} aria-label={name} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3.5">
-              {savedId ? (
+              {gone ? (
+                <>
+                  <span className="break-words font-bold">{name}</span>
+                  <p aria-live="polite" className="m-0 text-sm text-soft">Con tu peso de hoy ya no hay un RM nuevo para proponer.</p>
+                </>
+              ) : savedId ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 flex-col">
                     <span className="break-words font-bold">{name}</span>
@@ -123,7 +135,11 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                   {proposal.body && !needsWeight && <p className="m-0 text-sm text-soft">{weightText}</p>}
                   {needsWeight && (
                     // lo que aparece al guardarlo queda bajo el dedo: se ignoran los toques de un instante
-                    <ProposalWeight used={used!} weights={body.weights} today={today} onSaved={() => { lastAnswer.current = { key: '', at: Date.now() } }} />
+                    <ProposalWeight used={used!} weights={body.weights} today={today} onSaved={() => {
+                      lastAnswer.current = { key: '', at: Date.now() }
+                      // el peso es uno solo: puede sacar la propuesta de cualquiera de las que cuentan el cuerpo
+                      setWeighed(new Set(cards.filter((c) => c.proposal.body).map((c) => c.proposal.key)))
+                    }} />
                   )}
                   <div className={`grid gap-2 ${needsWeight ? 'grid-cols-1' : 'grid-cols-2'}`}>
                     {!needsWeight && <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>}
