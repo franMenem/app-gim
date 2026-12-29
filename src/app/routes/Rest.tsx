@@ -71,7 +71,7 @@ export function Rest() {
   const restFor = useMetaValue('restFor')
   const session = useOpenSession()
   const tree = useSessionTree(session)
-  const week = useRoutineWeek(tree)?.week
+  const shownWeek = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
   const now = useNow(TICK_MS)
@@ -154,8 +154,9 @@ export function Rest() {
   const nextLabel = nextItem && labelOf(nextUnit, nextItem)
   // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
   let nextValues: string | undefined
-  if (next && nextItem && nextName && currentMax && lastSession && lastSession.key === nextKey) {
-    const load = plannedLoad(nextItem.targetLoad, week, currentMax.get(exerciseKey(nextName))?.weightKg)
+  // sin saber la semana no se anuncian kilos: podrían ser los de otra
+  if (next && nextItem && nextName && currentMax && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
+    const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, currentMax.get(exerciseKey(nextName))?.weightKg)
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }
   const head = splitDayTitle(day.title).head
