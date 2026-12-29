@@ -11,7 +11,7 @@ import { allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, ki
 test.setTimeout(120_000)
 test.describe.configure({ mode: 'default' })
 
-const API_PORT = 8360
+const API_PORT = 8380
 /** Un nombre largo y sin espacios, que no puede ensanchar ninguna pantalla. */
 const INJURY = 'Muñecaizquierdaconnombrelarguisimoyxxxxx'
 const API = `http://127.0.0.1:${API_PORT}`
@@ -55,7 +55,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 }
 
 test('lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo dispositivo', async ({ browser }) => {
-  const { page } = await Device.open(browser, 'iphone', 4361, API)
+  const { page } = await Device.open(browser, 'iphone', 4380, API)
   await enterAs(page, 'ana')
   await importRoutine(page, rutina)
 
@@ -113,7 +113,7 @@ test('lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo disp
   await allSaved(page)
   await uploaded(page)
 
-  const compu = await Device.open(browser, 'compu', 4362, API)
+  const compu = await Device.open(browser, 'compu', 4381, API)
   await enterAs(compu.page, 'ana')
   expect(await dump(compu.page)).toEqual(await dump(page))
   await compu.page.goto('/historial/dominadas')
