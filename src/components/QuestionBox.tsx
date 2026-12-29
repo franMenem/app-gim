@@ -9,7 +9,7 @@ function countsText({ routines, sessions, sets, profile }: Extract<Question, { k
     ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
   ]
-  if (!parts.length && sets > 0) parts.push(plural(sets, 'serie', 'series'))
+  if (!parts.length && (sets > 0 || !profile)) parts.push(plural(sets, 'serie', 'series'))
   if (profile) parts.push('datos de tu perfil')
   const last = parts.pop()!
   return `En este teléfono hay ${parts.length ? `${parts.join(', ')} y ${last}` : last} sin cuenta.`
