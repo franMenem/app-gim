@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
+import { BackLink } from '../../components/BackLink'
 import { AmountForm } from '../../components/food/AmountForm'
 import { FoodPage } from '../../components/food/FoodPage'
 import { ScreenHeader } from '../../components/ScreenHeader'
@@ -37,7 +38,9 @@ export function FoodNoted() {
         ) : (
           <>
             <p className="m-0 text-muted">Ese alimento ya no está.</p>
-            <Link to="/comida" replace className="flex h-12 items-center justify-center font-semibold text-accent">Volver al día</Link>
+            <BackLink to="/comida" pop={stepsBack(state) > 0} className="flex h-12 items-center justify-center font-semibold text-accent">
+              Volver al día
+            </BackLink>
           </>
         )}
       </FoodPage>

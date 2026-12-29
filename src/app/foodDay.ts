@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router-dom'
 import { awayTooLong, localDay, resolveDay } from '../domain/food/days'
 import { dayPath, stepsBack } from './foodPaths'
 
@@ -98,32 +98,50 @@ export function useToday(): string {
   return today
 }
 
+// dónde está la persona ahora: guardar tarda, y mientras puede haberse ido de la pantalla que guarda
+let here: Location
+const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento)(\/|$)/
 // el día al que se está volviendo, mientras el historial retrocede
 let returningTo: string | undefined
 
-/** A nivel de la app: al llegar a la primera entrada, la reemplaza por el día anotado. */
+/** A nivel de la app: sigue dónde está la persona y, al llegar a la primera entrada, la reemplaza por el día anotado. */
 export function useReturnToDay(): void {
   const navigate = useNavigate()
-  const { key } = useLocation()
+  const location = useLocation()
+  const type = useNavigationType()
+  useLayoutEffect(() => {
+    here = location
+  })
   useEffect(() => {
-    if (returningTo === undefined) return
     const path = returningTo
     returningTo = undefined
+    // solo vale para la llegada que pidió: retrocediendo, a la primera entrada
+    if (path === undefined || type !== 'POP' || stepsBack(location.state) > 0) return
+    noted = true
     navigate(path, { replace: true })
-  }, [key])
+  }, [location.key])
 }
 
 /**
  * La única forma de volver al día después de anotar, guardar o borrar: así ese día se muestra aunque tocara volver
  * a hoy. Desarma lo que se abrió encima del día: "atrás" no vuelve a la búsqueda ni repite la anotación.
+ * Se llama al terminar de guardar. Si falla después de que la persona salió no se avisa aparte: el día muestra que
+ * no está, y alcanza.
  */
 export function useGoToNotedDay(): (day: string) => void {
   const navigate = useNavigate()
-  const steps = stepsBack(useLocation().state)
   return (day) => {
-    noted = true
+    // ya salió, o ya está en el día: no se la mueve
+    if (!NOTING.test(here.pathname)) return
     const path = dayPath(day, localDay(new Date()))
-    if (steps === 0) return navigate(path, { replace: true })
+    const steps = stepsBack(here.state)
+    // lo pone el router del navegador: cuántas entradas hay de verdad debajo de esta
+    const below = (window.history.state as { idx?: number } | null)?.idx
+    if (steps === 0 || (below !== undefined && steps > below)) {
+      noted = true
+      navigate(path, { replace: true })
+      return
+    }
     returningTo = path
     navigate(-steps)
   }

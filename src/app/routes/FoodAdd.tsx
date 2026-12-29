@@ -32,9 +32,11 @@ export function FoodAdd() {
   // lo escrito queda en la entrada del historial: al volver de la cantidad sigue ahí
   const [query, setQuery] = useState<string>(() => (state as { buscado?: string } | null)?.buscado ?? '')
   const customs = useCustomFoods()
-  const entries = useRecentEntries(today)
+  // fijo al abrir: a la medianoche la lista no parpadea
+  const [openedOn] = useState(today)
+  const entries = useRecentEntries(openedOn)
   const options = useMemo(() => customs && foodOptions(FOODS, customs), [customs])
-  const results = useMemo(() => options && entries && searchFoods(query, options, entries, today), [query, options, entries, today])
+  const results = useMemo(() => options && entries && searchFoods(query, options, entries, openedOn), [query, options, entries, openedOn])
 
   const target = readDayMeal(params, today)
   if (!target) return <Navigate to="/comida" replace />
@@ -62,10 +64,12 @@ export function FoodAdd() {
         className="box-border h-[52px] w-full flex-none rounded-xl border border-line bg-surface px-3.5 text-[17px] text-fg focus:border-accent"
       />
 
+      {/* está siempre: un lector anuncia lo que aparece adentro, no el elemento nuevo */}
+      <p role="status" className="m-0 text-muted empty:sr-only">{results?.length === 0 && written ? 'No encontramos ese alimento.' : ''}</p>
       {!results ? (
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
       ) : results.length === 0 ? (
-        <p className="m-0 text-muted">{written ? 'No encontramos ese alimento.' : 'Escribí qué comiste.'}</p>
+        !written && <p className="m-0 text-muted">Escribí qué comiste.</p>
       ) : (
         <div className="rounded-2xl border border-line bg-surface">
           <p className="m-0 px-3.5 py-2.5 text-sm text-muted">Calorías cada 100 g</p>

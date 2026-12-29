@@ -35,7 +35,10 @@ export function MealCard({ group: { meal, label, entries }, day }: { group: Meal
               <Link to={entryPath(entry.id)} state={nextStep(null)} className="flex min-h-11 items-center gap-3 px-3.5 py-1.5 text-[15px] text-fg">
                 <span className="min-w-0 flex-1 break-words">
                   {entry.name}
-                  <span className="text-muted"> · {amountText(entry)}</span>
+                  <span className="text-muted">
+                    {' · '}
+                    <span className="whitespace-nowrap">{amountText(entry)}</span>
+                  </span>
                 </span>
                 <span className="flex-none">{formatInt(entryKcal(entry))}</span>
               </Link>

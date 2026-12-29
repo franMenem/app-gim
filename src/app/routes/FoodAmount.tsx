@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { BackLink } from '../../components/BackLink'
 import { AmountForm } from '../../components/food/AmountForm'
 import { FoodPage } from '../../components/food/FoodPage'
 import { ScreenHeader } from '../../components/ScreenHeader'
@@ -19,7 +21,9 @@ export function FoodAmount() {
   const { food } = useRepos()
   const goToNotedDay = useGoToNotedDay()
   const customs = useCustomFoods()
-  const entries = useRecentEntries(today)
+  // fijo al abrir: con el de hoy, a la medianoche se volvería a leer y el formulario arrancaría de cero
+  const [openedOn] = useState(today)
+  const entries = useRecentEntries(openedOn)
 
   const target = readDayMeal(params, today)
   const id = params.get('alimento')
@@ -40,12 +44,14 @@ export function FoodAmount() {
       <FoodPage>
         {header('Cantidad')}
         <p className="m-0 text-muted">Ese alimento ya no está.</p>
-        <Link to={addPath(day, meal)} replace className="flex h-12 items-center justify-center font-semibold text-accent">Buscar otro</Link>
+        <BackLink to={addPath(day, meal)} pop={stepsBack(state) > 0} className="flex h-12 items-center justify-center font-semibold text-accent">
+          Buscar otro
+        </BackLink>
       </FoodPage>
     )
   }
 
-  const last = recentOptions(entries, [option], today)[0]?.last
+  const last = recentOptions(entries, [option], openedOn)[0]?.last
   const note = originNote(option.origin, option.measure)
 
   return (

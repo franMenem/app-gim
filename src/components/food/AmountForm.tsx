@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { amountError, entryData, setAmountText, stepAmount, switchMode, type Amount, type AmountMode, type EntryData } from '../../domain/food/amount'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { amountError, entryData, setAmountText, stepAmount, switchMode, unitsText, type Amount, type AmountMode, type EntryData } from '../../domain/food/amount'
 import { formatAmount, formatInt } from '../../domain/food/numbers'
 import type { FoodOption } from '../../domain/food/search'
 import { dayTotals } from '../../domain/food/totals'
@@ -31,9 +31,9 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
   const error = amountError(amount, measure)
   const data = entryData(option, amount)
   const totals = data && dayTotals([data])
-  // "unidades · 200 g"; `unitName` trae el par singular/plural
-  const [one, many] = (option.unitName ?? '/').split('/')
-  const unitWord = data?.units !== undefined && data.units <= 1 ? one : many
+  // "unidades · 200 g": la palabra de `unitsText`, sin el número; sin cantidad que sirva, en plural
+  const unitWord = unitsText(data?.units ?? 2, option.unitName ?? '/').replace(/^\S+ /, '')
+  const errorId = useId()
 
   const change = (next: Amount) => {
     setAmount(next)
@@ -89,6 +89,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
             // lo escrito reemplaza al número que había
             onFocus={(e) => e.target.select()}
             aria-invalid={error !== undefined}
+            aria-describedby={error ? errorId : undefined}
             className="w-full min-w-0 flex-1 bg-transparent text-center font-display text-[60px] font-bold leading-none text-fg"
           />
           <StepButton label="Más" onClick={() => change(stepAmount(amount, 1))}>
@@ -100,7 +101,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
             ? `${unitWord}${data ? ` · ${formatAmount(data.grams)} ${measure}` : ''}`
             : measureName.toLowerCase()}
         </p>
-        {error && <p role="alert" className="m-0 text-center text-sm text-warn">{error}</p>}
+        {error && <p id={errorId} role="alert" className="m-0 text-center text-sm text-warn">{error}</p>}
       </div>
 
       <div role="group" aria-label="Calorías y proteínas" className="flex gap-3">

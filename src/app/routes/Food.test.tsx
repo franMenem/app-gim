@@ -104,6 +104,8 @@ describe('las comidas', () => {
     expect(screen.getByRole('link', { name: /Pan francés/ })).toHaveAttribute('href', `/comida/anotado/${bread.id}`)
     expect(screen.getByRole('link', { name: /Tomate/ })).toHaveTextContent('Tomate · 1 unidad18')
     expect(screen.getByRole('link', { name: /Leche/ })).toHaveTextContent('Leche · 200 ml120')
+    // el número y la medida no se separan de renglón
+    expect(screen.getByText('60 g')).toHaveClass('whitespace-nowrap')
     expect(meal('Almuerzo')).not.toHaveTextContent('kcal')
     for (const [label, slug] of [['desayuno', 'desayuno'], ['almuerzo', 'almuerzo'], ['merienda', 'merienda'], ['cena', 'cena']]) {
       expect(screen.getByRole('link', { name: `Agregar a ${label}` })).toHaveAttribute('href', `/comida/agregar?dia=${TODAY}&comida=${slug}`)
