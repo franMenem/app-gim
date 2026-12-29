@@ -1,0 +1,176 @@
+"""La puerta a Apple: se reemplaza solo la red, con un servidor local, y el mensaje se descifra."""
+
+import base64
+import json
+import logging
+import os
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import http_ece
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from py_vapid import Vapid
+
+from server.reminders import push
+
+ORIGIN = "https://gimnasio.example"
+SECRET_PATH = "/envio/secreto-del-telefono"
+
+
+def b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def public_bytes(key) -> bytes:
+    return key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+
+
+class Phone:
+    def __init__(self):
+        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.auth = os.urandom(16)
+
+
+@pytest.fixture
+def vapid(env):
+    key = ec.generate_private_key(ec.SECP256R1())
+    env.setenv("VAPID_PRIVATE_KEY", b64(key.private_numbers().private_value.to_bytes(32, "big")))
+    return key
+
+
+@pytest.fixture
+def apple():
+    class Apple:
+        answer = 201  # un código, "silencio" o "corta"
+        requests: list = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["content-length"]))
+            Apple.requests.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
+            if Apple.answer == "silencio":
+                time.sleep(1)
+            if Apple.answer in ("silencio", "corta"):
+                self.close_connection = True
+                return
+            self.send_response(Apple.answer)
+            self.send_header("location", "/otro-lado")
+            self.send_header("content-length", "0")
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    Apple.url = f"http://127.0.0.1:{server.server_port}{SECRET_PATH}"
+    yield Apple
+    server.shutdown()
+    server.server_close()
+
+
+def send(url, phone=None, **fields):
+    phone = phone or Phone()
+    values = {"name": "Creatina 5 g", "reminder_id": "a1", "day": "2026-12-21", "ttl": 7200, **fields}
+    return push.send(url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN, **values)
+
+
+def test_el_mensaje_es_declarativo_cifrado_y_firmado(vapid, apple):
+    phone = Phone()
+    before = time.time()
+    result = send(apple.url, phone, reminder_id="un id/raro?&#ñ", ttl=5400)
+    assert result is push.Result.SENT
+    [(path, headers, body)] = apple.requests
+    assert path == SECRET_PATH
+    plain = http_ece.decrypt(body, private_key=phone.key, auth_secret=phone.auth, version="aes128gcm")
+    assert json.loads(plain) == {
+        "web_push": 8030,
+        "notification": {
+            "title": "Creatina 5 g",
+            "body": "Tocá para marcarlo como tomado.",
+            "navigate": f"{ORIGIN}/avisos?aviso=un%20id%2Fraro%3F%26%23%C3%B1&dia=2026-12-21",
+        },
+    }
+    assert headers["ttl"] == "5400"
+    assert headers["urgency"] == "high"
+    assert headers["content-encoding"] == "aes128gcm"
+    scheme, _, rest = headers["authorization"].partition(" ")
+    parts = dict(part.split("=", 1) for part in rest.split(","))
+    claims = json.loads(unb64(parts["t"].split(".")[1]))
+    assert scheme == "vapid"
+    assert claims["sub"] == ORIGIN
+    assert claims["aud"] == apple.url.removesuffix(SECRET_PATH)
+    assert before < claims["exp"] <= before + 24 * 3600
+    assert unb64(parts["k"]) == public_bytes(vapid)
+    assert Vapid.verify(headers["authorization"])
+
+
+@pytest.mark.parametrize(
+    "status, expected",
+    [
+        (200, "SENT"), (201, "SENT"), (204, "SENT"),
+        (404, "GONE"), (410, "GONE"),
+        (429, "RETRY"), (500, "RETRY"), (503, "RETRY"),
+        (400, "REJECTED"), (403, "REJECTED"), (413, "REJECTED"),
+        (301, "REJECTED"), (302, "REJECTED"), (307, "REJECTED"), (308, "REJECTED"),
+    ],
+)
+def test_lo_que_contesta_apple(vapid, apple, status, expected):
+    apple.answer = status
+    assert send(apple.url) is push.Result[expected]
+    assert [path for path, _, _ in apple.requests] == [SECRET_PATH]  # no sigue redirecciones
+
+
+def test_la_respuesta_que_no_llega_no_es_lo_mismo_que_no_conectar(vapid, apple, monkeypatch):
+    monkeypatch.setattr(push, "TIMEOUT", 0.2)
+    apple.answer = "silencio"
+    assert send(apple.url) is push.Result.NO_RESPONSE
+    apple.answer = "corta"  # requests lo llama ConnectionError, pero el pedido ya salió
+    assert send(apple.url) is push.Result.NO_RESPONSE
+
+
+def test_si_no_se_pudo_conectar_se_reintenta(vapid, apple):
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        port = closed.getsockname()[1]
+    assert send(f"http://127.0.0.1:{port}{SECRET_PATH}") is push.Result.RETRY
+    # falla el saludo TLS: el pedido no llegó a salir
+    assert send(apple.url.replace("http://", "https://")) is push.Result.RETRY
+
+
+def test_una_clave_de_telefono_rota_se_rechaza(vapid, apple):
+    assert push.send(apple.url, "no-es-una-clave", "tampoco", ORIGIN, name="x", reminder_id="a", day="2026-12-21", ttl=1) is push.Result.REJECTED
+    assert apple.requests == []
+
+
+def test_nunca_queda_escrita_la_direccion_ni_el_nombre(vapid, apple, caplog):
+    caplog.set_level(logging.INFO)
+    phone = Phone()
+    for answer in [201, 400, 410, 500, "corta"]:
+        apple.answer = answer
+        send(apple.url, phone, name="Nombre privado")
+    send("http://127.0.0.1:1" + SECRET_PATH, phone, name="Nombre privado")
+    for secret in ["secreto-del-telefono", "Nombre privado", b64(phone.auth), b64(public_bytes(phone.key))]:
+        assert secret not in caplog.text
+
+
+def test_un_rechazo_queda_en_el_registro_con_su_codigo(vapid, apple, caplog):
+    apple.answer = 403
+    send(apple.url)
+    assert "403" in caplog.text
+
+
+def test_sin_clave_no_esta_prendido(env):
+    assert not push.enabled()
+    env.setenv("VAPID_PRIVATE_KEY", "  ")
+    assert not push.enabled()
+    env.setenv("VAPID_PRIVATE_KEY", "x")
+    assert push.enabled()

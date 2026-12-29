@@ -29,6 +29,7 @@ def env(monkeypatch):
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("VAPID_PRIVATE_KEY", raising=False)
     return monkeypatch
 
 

@@ -15,6 +15,7 @@ from server.accounts import routes as account_routes
 from server.accounts.store import Account
 from server.db import request_db
 from server.errors import ApiError
+from server.reminders import service as reminders
 from server.sync import service
 from server.sync.models import SyncRequest
 
@@ -107,5 +108,6 @@ def sync(
     result = service.sync(
         conn, account.id, request.cursor, request.changes, request.server_id, account.session_version
     )
+    reminders.enqueue(conn, account.id, reminders.utcnow())  # repone lo que haya quedado sin encolar; nunca lanza
     auth.set_session_cookie(response, account)
     return result
