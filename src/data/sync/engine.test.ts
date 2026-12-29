@@ -10,8 +10,9 @@ import { createPost } from './http'
 import { isSyncing, syncNow } from './engine'
 import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
+import type { Change } from './protocol'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES } from './track'
+import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -830,7 +831,7 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
     await settle()
     await expectSame()
     expect(await snapshot(compu)).toEqual(before)
-    expect(await compu.meta.get('serverId')).toBe(server.id)
+    expect(await compu.meta.get(SERVER_KEY)).toBe(server.id)
   })
 
   test('vuelta atrás: se entera también el que sincroniza después, aunque el primero ya haya adelantado los rev', async () => {
@@ -1187,5 +1188,277 @@ describe('avisos', () => {
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
     expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
     expect(await iphone.db.outbox.count()).toBe(0)
+  })
+})
+
+describe('el servidor conocido es de cada versión', () => {
+  const rice = {
+    foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
+    day: '2026-12-26', meal: 'lunch' as const,
+  }
+  const OLD_TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
+  const newestRev = () => Math.max(0, ...[...server.rows.values()].map(s => s.rev))
+  const foodNames = (rows: object[]) => (rows as Array<{ name: string }>).map(r => r.name).sort()
+
+  /**
+   * Lo que hace una página vieja (sin comida) sobre la misma base: usa la marca compartida y su propio cursor, y si el
+   * servidor le pide empezar de cero vuelve a subir solo sus tablas.
+   */
+  async function oldPageSyncs(device: Device) {
+    const api = server.api()
+    const serverId = await device.meta.get('serverId')
+    let response = await api.sync({ schema: 1, cursor: Number(await device.meta.get('syncCursor')) || 0, changes: [], serverId })
+    if (response.reset) {
+      const changes: Change[] = []
+      for (const table of OLD_TABLES) for (const row of await device.db.table(table).toArray()) changes.push({ table, op: 'put', row })
+      response = await api.sync({ schema: 1, cursor: 0, changes, serverId: response.serverId })
+    }
+    await device.meta.set('syncCursor', String(response.cursor))
+    await device.meta.set('serverId', response.serverId)
+  }
+
+  /** La copia se saca antes de que el iPhone anote comida; la página vieja ya había sincronizado. */
+  async function beforeRestoring() {
+    const { routine } = await startWorkout(iphone)
+    for (let week = 1; week <= 8; week++) {
+      later()
+      await iphone.routines.setDuration(routine.id, week)
+      await sync(iphone)
+    }
+    await sync(compu)
+    const point = server.checkpoint()
+    later()
+    await iphone.food.addEntry(rice)
+    expect(await sync(iphone)).toBe('ok')
+    await iphone.meta.set('serverId', server.id)
+    await iphone.meta.set('syncCursor', String(newestRev()))
+    return point
+  }
+
+  /** La compu anota mucho: el `rev` de la base restaurada pasa el cursor del iPhone y ya no lo delata. */
+  async function compuMovesOn() {
+    for (let i = 0; i < 30; i++) {
+      later()
+      await compu.food.addEntry({ ...rice, name: `Compu ${i}` })
+    }
+    expect(await sync(compu)).toBe('ok')
+    expect(await sync(compu)).toBe('ok')
+  }
+
+  async function expectNothingLost() {
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(foodNames(server.live('foodEntries'))).toContain('Arroz')
+    expect(server.live('foodEntries')).toHaveLength(31)
+    expect(await iphone.meta.get(SERVER_KEY)).toBe(server.id)
+  }
+
+  test.each(['restaurada', 'vaciada'])('base %s y una página vieja sincroniza primero: no se saltea ni se pierde nada', async how => {
+    const point = await beforeRestoring()
+    if (how === 'vaciada') server.wipe()
+    else server.rollback(point)
+    later()
+    await oldPageSyncs(iphone)
+    await compuMovesOn()
+    await expectNothingLost()
+  })
+
+  test('primera apertura tras actualizar, con la marca compartida ya cambiada por la página vieja', async () => {
+    await beforeRestoring()
+    server.wipe()
+    later()
+    await oldPageSyncs(iphone)
+    await compuMovesOn()
+    await iphone.db.meta.delete(SERVER_KEY) // como queda un teléfono con la versión anterior
+    await expectNothingLost()
+  })
+
+  test('sin marca propia vuelve a subir y bajar todo una sola vez', async () => {
+    await startWorkout(iphone)
+    await settle()
+    await iphone.db.meta.delete(SERVER_KEY)
+    await iphone.meta.set('serverId', server.id)
+
+    iphone.api.requests.length = 0
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests[0].cursor).toBe(0)
+    expect(iphone.api.requests[0].changes.length).toBeGreaterThan(0)
+    expect(await iphone.db.outbox.count()).toBe(0)
+
+    later()
+    iphone.api.requests.length = 0
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests[0].cursor).toBeGreaterThan(0)
+    expect(iphone.api.requests[0].changes).toEqual([])
+  })
+})
+
+describe('sumar una tabla sincronizada después (claves con otro sufijo)', () => {
+  const rice = {
+    foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
+    day: '2026-12-26', meal: 'lunch' as const,
+  }
+
+  /** Al sumar una tabla las claves cambian de nombre: lo guardado pasa a ser de la versión anterior. */
+  async function updateApp(device: Device) {
+    for (const key of [CURSOR_KEY, SERVER_KEY]) {
+      const value = await device.meta.get(key)
+      if (value === undefined) continue
+      await device.db.meta.delete(key)
+      await device.meta.set(`${key},anterior`, value)
+    }
+  }
+
+  /** La pestaña de la versión anterior, ante el `reset`: vuelve a subir y guarda la marca con su propio nombre. */
+  async function previousTabSyncs(device: Device) {
+    const api = server.api()
+    const serverId = await device.meta.get(SERVER_KEY)
+    let response = await api.sync({ schema: 1, cursor: Number(await device.meta.get(CURSOR_KEY)) || 0, changes: [], serverId })
+    expect(response.reset).toBe(true)
+    const changes: Change[] = []
+    for (const table of SYNCED_TABLES) for (const row of await device.db.table(table).toArray()) changes.push({ table, op: 'put', row })
+    response = await api.sync({ schema: 1, cursor: 0, changes, serverId: response.serverId })
+    await device.meta.set(SERVER_KEY, response.serverId)
+    await device.meta.set(CURSOR_KEY, String(response.cursor))
+  }
+
+  test.each([
+    ['vaciada', 'instalado después', false],
+    ['restaurada', 'instalado después', false],
+    ['vaciada', 'instalado antes', false],
+    ['restaurada', 'instalado antes', false],
+    ['vaciada', 'instalado después', true],
+    ['restaurada', 'instalado después', true],
+  ])('base %s, %s, pestaña anterior primero: %s', async (how, installed, previousTab) => {
+    await startWorkout(iphone)
+    await settle()
+    // quien viene de la versión de hoy conserva además la marca común, con el servidor de entonces
+    if (installed === 'instalado antes') await iphone.meta.set('serverId', server.id)
+    else await iphone.db.meta.delete('serverId')
+    const point = server.checkpoint()
+    later()
+    await iphone.food.addEntry(rice)
+    expect(await sync(iphone)).toBe('ok')
+    if (how === 'vaciada') server.wipe()
+    else server.rollback(point)
+    later()
+    if (previousTab) {
+      await previousTabSyncs(iphone)
+    }
+    await updateApp(iphone)
+
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(server.live('foodEntries')).toHaveLength(1)
+    expect(server.live('sessions')).toHaveLength(1)
+  })
+})
+
+describe('sin la marca de servidor de esta versión', () => {
+  const forget = async (device: Device) => {
+    await device.db.meta.delete(SERVER_KEY)
+    await device.db.meta.delete(CURSOR_KEY)
+  }
+
+  test('ninguna marca ajena se usa: ni la común ni la de otra versión, ni un cursor que dejó otro', async () => {
+    await startWorkout(iphone)
+    await settle()
+    await iphone.db.meta.delete(SERVER_KEY)
+    await iphone.db.meta.bulkPut([
+      { key: 'serverId', value: server.id }, { key: 'serverId:routines', value: server.id }, { key: CURSOR_KEY, value: '999' },
+    ])
+    iphone.api.requests.length = 0
+
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests[0].serverId).toBeUndefined()
+    expect(iphone.api.requests[0].cursor).toBe(0)
+    expect(iphone.api.requests[0].changes.length).toBeGreaterThan(0)
+  })
+
+  test('lo que no se había subido (cambio, borrado y alta) llega igual, aun con la primera corrida cortada', async () => {
+    const { routine, tree, session } = await startWorkout(iphone)
+    const gone = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+    const edited = await tick(iphone, session.id, tree.days[0].items[0].id, 2, { weightKg: 60 })
+    await settle()
+    later()
+    await iphone.sessions.removeSet(gone.id)
+    await iphone.sessions.updateSet({ ...edited, weightKg: 80 })
+    await iphone.routines.setDuration(routine.id, 7)
+    const added = await iphone.maxes.add({ exerciseName: 'Remo', weightKg: 40, source: 'manual' })
+    await forget(iphone)
+
+    iphone.api.faults = ['before']
+    expect(await sync(iphone)).toBe('offline')
+    iphone.api.faults = ['after']
+    expect(await sync(iphone)).toBe('offline')
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(await compu.db.setLogs.get(gone.id)).toBeUndefined()
+    expect((await compu.db.setLogs.get(edited.id))?.weightKg).toBe(80)
+    expect((await compu.db.routines.get(routine.id))?.durationWeeks).toBe(7)
+    expect(await compu.db.exerciseMaxes.get(added.id)).toEqual(added)
+  })
+
+  test('actualizar sin restauración: no revive lo borrado, no cambia datos y después vuelve a bajar solo lo nuevo', async () => {
+    const { tree, session } = await startWorkout(iphone)
+    const gone = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+    await settle()
+    later()
+    await compu.sessions.removeSet(gone.id) // el iPhone todavía no se enteró
+    expect(await sync(compu)).toBe('ok')
+    const before = await snapshot(compu)
+    await forget(iphone)
+
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(await snapshot(compu)).toEqual(before)
+    later()
+    iphone.api.requests.length = 0
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests).toHaveLength(1)
+    expect(iphone.api.requests[0].changes).toEqual([])
+    expect(iphone.api.requests[0].cursor).toBeGreaterThan(0)
+  })
+
+  test('una corrida que falla no vuelve a anotar lo que ya estaba anotado', async () => {
+    await startWorkout(iphone)
+    await settle()
+    await forget(iphone)
+    iphone.api.faults = ['before']
+    expect(await sync(iphone)).toBe('offline')
+    const queued = await iphone.db.outbox.orderBy('key').toArray()
+    expect(queued.length).toBeGreaterThan(0)
+
+    iphone.api.faults = ['before']
+    expect(await sync(iphone)).toBe('offline')
+    expect(await iphone.db.outbox.orderBy('key').toArray()).toEqual(queued)
+  })
+
+  test('lo que el servidor había rechazado sigue apartado', async () => {
+    const { session } = await startWorkout(iphone)
+    await settle()
+    server.rejects = table => (table === 'sessions' ? 'campo inválido' : undefined)
+    later()
+    await iphone.sessions.setOverrides(session.id, { swaps: { x: 'y' }, joins: [] })
+    expect(await sync(iphone)).toBe('ok')
+    const blocked = await iphone.db.outbox.get(`sessions:${session.id}`)
+    expect(blocked?.blocked).toBeDefined()
+
+    await forget(iphone)
+    expect(await sync(iphone)).toBe('ok')
+    expect(await iphone.db.outbox.get(`sessions:${session.id}`)).toEqual(blocked)
+  })
+
+  test('una instalación nueva no manda nada de más', async () => {
+    await clearDevice(iphone)
+    iphone.api.requests.length = 0
+    await connect(iphone)
+    expect(iphone.api.requests[0].changes).toEqual([])
+    expect(iphone.api.requests[0].serverId).toBeUndefined()
+    expect(await iphone.meta.get(SERVER_KEY)).toBe(server.id)
   })
 })

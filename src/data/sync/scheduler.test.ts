@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db } from '../db'
 import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
+import { ApiError } from './client'
+import { syncNow } from './engine'
 import type { SyncOutcome } from './protocol'
 import { startScheduler } from './scheduler'
 
@@ -210,5 +212,50 @@ describe('startScheduler', () => {
     await flush()
     await advance(3_600_000)
     expect(sync).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('startScheduler sin la marca de servidor (primera corrida de una versión)', () => {
+  test.each(['offline', 'no_access'] as const)('con una sesión terminada y %s los pedidos quedan acotados', async problem => {
+    const routine = await routines.importDraft(sampleDraft(), 'R')
+    const session = await sessions.start(routine.id, (await routines.getTree(routine.id))!.days[0].id)
+    await sessions.finish(session.id, {})
+    await db.meta.put({ key: 'cloudConnectedAt', value: '2026-12-28T10:00:00.000Z' })
+    const api = { sync: vi.fn(async (): Promise<never> => { throw new ApiError(problem) }) }
+    const finished: SyncOutcome[] = []
+    const run = async () => {
+      const result = await syncNow(db, api)
+      finished.push(result)
+      return result
+    }
+    /** Hasta que terminen `count` llamadas; con el bucle no termina ninguna. */
+    const until = async (count: number) => {
+      for (let i = 0; i < 100 && finished.length < count; i++) await advance(0)
+      await flush()
+    }
+
+    stop = startScheduler(run, db)
+    await until(1)
+    expect(finished.length).toBeGreaterThan(0)
+    // la del arranque y, a lo sumo, una repetición por la primera anotación
+    const first = api.sync.mock.calls.length
+    expect(first).toBeLessThanOrEqual(2)
+
+    let done = finished.length
+    await advance(9_000)
+    expect(api.sync).toHaveBeenCalledTimes(first)
+    if (problem === 'no_access') {
+      await advance(3_600_000)
+      expect(api.sync).toHaveBeenCalledTimes(first)
+      return
+    }
+    await advance(1_000)
+    await until(++done)
+    expect(api.sync).toHaveBeenCalledTimes(first + 1)
+    await advance(29_000)
+    expect(api.sync).toHaveBeenCalledTimes(first + 1)
+    await advance(1_000)
+    await until(++done)
+    expect(api.sync).toHaveBeenCalledTimes(first + 2)
   })
 })

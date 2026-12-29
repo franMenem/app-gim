@@ -14,7 +14,7 @@ import type { SetLog } from '../../domain/types'
 import { syncNow } from './engine'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES, type SyncedTable } from './track'
+import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES, type SyncedTable } from './track'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const RUNS = Number(env.AZAR_RUNS ?? 200)
@@ -485,7 +485,7 @@ async function run(seed: number): Promise<void> {
     let ahead: Device | undefined
     for (const d of devices) {
       // (y de esta misma base: si no, se le pide empezar de cero sin que nadie note la vuelta atrás)
-      const same = point?.id === server.id && (await d.meta.get('serverId')) === server.id
+      const same = point?.id === server.id && (await d.meta.get(SERVER_KEY)) === server.id
       if (point && same && (await d.meta.get('cloudConnectedAt')) && Number(await d.meta.get(CURSOR_KEY)) > point.rev) ahead = d
     }
     points.length = 0

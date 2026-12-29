@@ -3,7 +3,7 @@ import { findOpenSession, type GymDb } from '../db'
 import { readRoutineWeek } from '../dexie/week'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
 import type { Change, Row } from './protocol'
-import { CURSOR_KEY, sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
+import { CURSOR_KEY, sawStamp, SERVER_KEY, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
 
 /** Una anotación que viajó en esta corrida. */
 export type Flight = {
@@ -103,7 +103,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
 
     if ((await openSessionIds(db)) !== openBefore) await db.meta.bulkDelete(['restEndAt', 'restFor'])
     await db.meta.put({ key: CURSOR_KEY, value: String(cursor) })
-    if (options.serverId !== undefined) await db.meta.put({ key: 'serverId', value: options.serverId })
+    if (options.serverId !== undefined) await db.meta.put({ key: SERVER_KEY, value: options.serverId })
   })
 }
 

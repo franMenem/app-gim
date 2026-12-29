@@ -5,7 +5,7 @@ import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
 import type { FoodRepo, MaxRepo, ReminderRepo, RoutineRepo, SessionRepo } from '../repositories'
 import type { Routine, RoutineTree } from '../../domain/types'
-import { CLOUD_META_KEYS, CURSOR_KEY, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
+import { CLOUD_META_KEYS, CURSOR_KEY, SERVER_KEY, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
 
 const repos = createRepos()
 const { routines, sessions, maxes, meta, reminders, food } = repos
@@ -455,8 +455,12 @@ describe('anotaciones', () => {
     expect(CURSOR_KEY).not.toBe('syncCursor')
   })
 
+  test('la marca de servidor cambia junto con el cursor al sumar una tabla: nadie tiene que acordarse', () => {
+    expect(SERVER_KEY.slice('serverId'.length)).toBe(CURSOR_KEY.slice('syncCursor'.length))
+  })
+
   test('las claves de la nube incluyen lastStamp', () => {
-    expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'])
+    expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId', SERVER_KEY])
   })
 })
 
