@@ -6,7 +6,8 @@ const URL = `http://localhost:${PORT}`
 
 export default defineConfig({
   testDir: 'e2e',
-  fullyParallel: true,
+  // cada archivo usa puertos fijos propios: corren varios archivos a la vez, pero las pruebas de uno, de a una
+  fullyParallel: false,
   reporter: 'list',
   use: {
     baseURL: URL,
