@@ -248,7 +248,8 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   expect(await count(page, 'sessions')).toBe(0)
   const ofBeto = await dump(page)
   const left = await dump(page, GUEST)
-  for (const table of TABLES) {
+  // sin cuenta no hay Comida: sus tablas están vacías
+  for (const table of ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const) {
     // cuáles son de ana sale de lo que había antes de todo traspaso, no de lo que hizo el de beto
     const anas = new Set(ofAna[table].map((r) => r.id))
     expect(anas.size, table).toBeGreaterThan(0)
