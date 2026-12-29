@@ -46,6 +46,15 @@ def _validate(model: type[models.Wire], data: dict) -> models.Wire:
         raise Rejected(f"campo inválido: {location[0]}" if location else "cambio mal formado") from None
 
 
+def _record(row: models.Row) -> dict:
+    """La fila como se guarda: las columnas con su nombre y lo de adentro de una columna JSON, como viaja (camelCase).
+
+    Se renombra solo el primer nivel: las claves de un diccionario son datos y no se tocan.
+    """
+    names = {field.alias: name for name, field in type(row).model_fields.items()}
+    return {names[key]: value for key, value in row.model_dump(mode="json", exclude_none=True, by_alias=True).items()}
+
+
 def _parse(change: Any) -> Incoming:
     if not isinstance(change, dict):
         raise Rejected("cambio mal formado")
@@ -57,7 +66,7 @@ def _parse(change: Any) -> Incoming:
         if not isinstance(change.get("row"), dict):
             raise Rejected("falta la fila")
         row = _validate(table.model, change["row"])
-        return Incoming((name, row.id), row.updated_at, row.model_dump(mode="json", exclude_none=True))
+        return Incoming((name, row.id), row.updated_at, _record(row))
     if change.get("op") == "delete":
         gone = _validate(models.Delete, change)
         return Incoming((name, gone.id), gone.updated_at, None)
