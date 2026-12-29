@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { db } from '../data/db'
 import type { FoodEntry } from '../domain/types'
 import { renderApp } from '../test/renderApp'
@@ -44,6 +44,8 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(document.documentElement, 'clientHeight')
 })
 
 describe('buscar', () => {
@@ -108,6 +110,40 @@ describe('buscar', () => {
 
     await user.type(searchBox(), ' b')
     expect(scroller().scrollTop).toBe(0)
+  })
+
+  test('con el teclado abierto y resultados, "No está" deja el lugar a la lista; sin resultados o sin teclado, está', async () => {
+    const listeners: Record<string, () => void> = {}
+    const viewport = {
+      offsetTop: 0, height: 714, scale: 1,
+      addEventListener: (type: string, listener: () => void) => { listeners[type] = listener },
+      removeEventListener: () => undefined,
+    }
+    vi.stubGlobal('visualViewport', viewport)
+    // propia del elemento y borrable: `spyOn` no sabe devolver un getter heredado
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 714 })
+    const resize = (height: number, scale = 1) => act(() => { Object.assign(viewport, { height, scale }); listeners.resize() })
+    const other = () => screen.queryByRole('link', { name: 'No está: cargarlo desde la etiqueta' })
+
+    const { user } = await openDay(ADD())
+    await user.type(searchBox(), 'arroz')
+    await result(/^Arroz blanco/)
+    expect(other()).toBeInTheDocument()
+
+    resize(381)
+    expect(other()).not.toBeInTheDocument()
+    await user.type(searchBox(), ' zzz')
+    expect(screen.getByText('No encontramos ese alimento.')).toBeInTheDocument()
+    expect(other()).toBeInTheDocument()
+
+    await user.clear(searchBox())
+    await user.type(searchBox(), 'arroz')
+    await result(/^Arroz blanco/)
+    expect(other()).not.toBeInTheDocument()
+    resize(714)
+    expect(other()).toBeInTheDocument()
+    resize(357, 2) // acercar la página con los dedos no es el teclado
+    expect(other()).toBeInTheDocument()
   })
 })
 

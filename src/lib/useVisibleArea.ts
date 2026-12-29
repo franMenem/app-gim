@@ -24,3 +24,12 @@ export function useVisibleArea(): CSSProperties | undefined {
   }, [])
   return area
 }
+
+/**
+ * El teclado en pantalla está abierto: achica lo visible pero no la página. Por la escala, acercar con los dedos no cuenta.
+ * Se lee al dibujar; quien use `useVisibleArea` se vuelve a dibujar cuando cambia.
+ */
+export function keyboardOpen(): boolean {
+  const viewport = window.visualViewport
+  return !!viewport && document.documentElement.clientHeight - viewport.height * viewport.scale > 120
+}

@@ -9,7 +9,7 @@ import { dayTitle } from '../../domain/food/days'
 import { formatAmount, formatInt } from '../../domain/food/numbers'
 import { foodOptions, searchFoods, type SearchResult } from '../../domain/food/search'
 import { MEALS } from '../../domain/food/totals'
-import { useVisibleArea } from '../../lib/useVisibleArea'
+import { keyboardOpen, useVisibleArea } from '../../lib/useVisibleArea'
 import { amountPath, customFoodPath, dayPath, nextStep, readDayMeal, stepsBack } from '../foodPaths'
 
 /** Debajo del nombre: lo que se comió la última vez o, si nunca, qué es. */
@@ -108,7 +108,8 @@ export function FoodAdd() {
           </div>
         )}
 
-        <Link
+        {/* con el teclado abierto casi no queda lugar: si hay resultados, se lo deja a la lista */}
+        {!(results?.length && keyboardOpen()) && <Link
           to={customFoodPath(day, meal)}
           // sin resultados, el alimento nuevo arranca con lo escrito como nombre
           state={{ ...nextStep(state), ...(written && results?.length === 0 && { nombre: query.trim() }) }}
@@ -119,7 +120,7 @@ export function FoodAdd() {
             <path d="M12 5v14M5 12h14" />
           </svg>
           No está: cargarlo desde la etiqueta
-        </Link>
+        </Link>}
       </div>
     </main>
   )
