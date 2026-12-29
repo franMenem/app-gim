@@ -1,0 +1,8 @@
+[
+{"id":"banana","name":"Banana","synonyms":["plátano"],"origin":"direct","unitName":"banana/bananas","unitGrams":118,"kcal":89,"protein":1.1,"measure":"g"},
+{"id":"cafe-con-leche","name":"Café con leche","origin":"recipe","unitName":"taza/tazas","unitGrams":200,"kcal":16,"protein":0.9,"measure":"ml"},
+{"id":"huevo-duro","name":"Huevo duro","synonyms":["huevo hervido"],"origin":"direct","unitName":"huevo/huevos","unitGrams":50,"kcal":155,"protein":12.6,"measure":"g"},
+{"id":"leche-entera","name":"Leche entera","origin":"direct","unitName":"vaso/vasos","unitGrams":200,"kcal":61,"protein":3.2,"measure":"ml"},
+{"id":"medialuna-manteca","name":"Medialuna de manteca","synonyms":["factura"],"origin":"similar","unitName":"medialuna/medialunas","unitGrams":40,"kcal":406,"protein":8.2,"measure":"g"},
+{"id":"merluza-cocida","name":"Merluza, cocida","origin":"similar","unitName":"filet/filets","unitGrams":120,"kcal":116,"protein":23.5,"measure":"g"}
+]

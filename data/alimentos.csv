@@ -1,0 +1,7 @@
+id,nombre,sinonimos,origen,fuente,unidad,gramos_unidad,medida,nota
+banana,Banana,plátano,directo,173944,banana/bananas,118,g,
+huevo-duro,Huevo duro,huevo hervido,directo,173424,huevo/huevos,50,g,
+leche-entera,Leche entera,,directo,171265,vaso/vasos,200,ml,
+merluza-cocida,"Merluza, cocida",,parecido,175161,filet/filets,120,g,"Merluza con whiting, del mismo grupo de pescados."
+medialuna-manteca,Medialuna de manteca,factura,parecido,174987,medialuna/medialunas,40,g,Medialuna con croissant de manteca.
+cafe-con-leche,Café con leche,,receta,2710375:150;171265:50=200,taza/tazas,200,ml,Tres partes de café de filtro y una de leche entera.
