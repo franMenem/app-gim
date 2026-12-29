@@ -40,6 +40,14 @@ function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
   const current = rm.max
   const line = rmLine(rm)
   const outline = 'flex h-11 flex-none items-center rounded-xl border border-line2 px-4 text-sm font-semibold'
+  if (rm.unknown) {
+    return (
+      <section aria-label="Tu RM" className="flex flex-col rounded-2xl border border-line bg-surface p-3.5">
+        <span className="text-[13px] text-muted">Tu RM</span>
+        <span className="text-[15px] font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular tu RM.</span>
+      </section>
+    )
+  }
   return (
     <section aria-label="Tu RM" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5">
       <div className="flex items-center justify-between gap-3">
@@ -180,7 +188,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
 
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
         {/* sin poder leer los RM no se sabe si hay uno: no se dice ni se ofrece nada */}
-        <BodyweightSwitch name={name} marked={info.marked} />
+        {info.body !== 'unknown' && <BodyweightSwitch name={name} marked={info.marked} />}
         {maxes && (
           <MaxCard
             rm={rm}
@@ -220,7 +228,13 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
               >
                 {showEstimates && (
                   <div className="flex flex-col gap-1 text-sm text-muted">
-                    {info.body && <p className="m-0">{`Con tu peso de hoy (${formatWeight(info.body.nowKg)} kg).`}</p>}
+                    {typeof info.body === 'object' && (
+                      <p className="m-0">
+                        {info.body.since === undefined
+                          ? `Con tu peso de hoy (${formatWeight(info.body.nowKg)} kg).`
+                          : `Con tu último peso (${formatWeight(info.body.nowKg)} kg, del ${formatDayMonth(`${info.body.since}T12:00:00`)}).`}
+                      </p>
+                    )}
                     <p className="m-0">Si en la serie te sobraban repeticiones, tu RM real es más alto.</p>
                     {estimates.some((p) => p.rough) && <p className="m-0">{ROUGH_ESTIMATE}</p>}
                   </div>

@@ -20,11 +20,15 @@ const line = 'm-0 text-[15px] text-soft'
 
 const list = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`)
 
+/** "80 kg"; contando el cuerpo, "0 kg de lastre (80 kg en total)". */
+const rmText = (kg: number, totalKg?: number) =>
+  totalKg === undefined ? `${formatWeight(kg)} kg` : `${formatWeight(kg)} kg de lastre (${formatWeight(totalKg)} kg en total)`
+
 /** "12 sesiones y un RM de 80 kg"; undefined si no hay nada anotado. */
-function describeStats({ sessions, maxKg }: NameStats): string | undefined {
+function describeStats({ sessions, maxKg, totalKg }: NameStats): string | undefined {
   const parts = [
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
-    ...(maxKg !== undefined ? [`un RM de ${formatWeight(maxKg)} kg`] : []),
+    ...(maxKg !== undefined ? [`un RM de ${rmText(maxKg, totalKg)}`] : []),
   ]
   return parts.length ? list(parts) : undefined
 }
@@ -40,7 +44,7 @@ function describePlaces(places: RenamePlace[], routineId: string, detailed: bool
 
 /** La pregunta antes de guardar un ejercicio con otro nombre. Ninguna opción viene elegida. */
 export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
-  const { kind, from, to, current, old, next, joinedMaxKg } = question
+  const { kind, from, to, current, old, next, joinedMaxKg, joinedTotalKg } = question
   const reserved = kind === 'reserved'
   const nextStats = describeStats(next)
   const taken = !reserved && nextStats !== undefined
@@ -95,7 +99,7 @@ export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
       {places && <p className={line}>{places}</p>}
       {taken && (
         <p className={line}>
-          {['Si los juntás se ven como uno solo.', ...(joinedMaxKg !== undefined ? [`Vale el RM cargado más nuevo: ${formatWeight(joinedMaxKg)} kg.`] : []), 'Podés separarlos después.'].join(' ')}
+          {['Si los juntás se ven como uno solo.', ...(joinedMaxKg !== undefined ? [`Vale el RM cargado más nuevo: ${rmText(joinedMaxKg, joinedTotalKg)}.`] : []), 'Podés separarlos después.'].join(' ')}
         </p>
       )}
     </Sheet>

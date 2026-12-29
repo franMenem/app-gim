@@ -13,11 +13,14 @@ import { OPEN_SESSION_TEXT } from './OpenSessionNote'
 type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
 type Message = { kind: 'ok' | 'error'; text: string }
 
-/** "1 rutina, 2 sesiones y 3 series"; con `maxes` y `entries`, también los RM y las comidas anotadas. */
-function countsText({ routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number): string {
+/** "1 rutina, 2 sesiones y 3 series"; con `maxes`, `entries` y `health`, también los RM, las comidas, las lesiones y los pesos. */
+function countsText(
+  { routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number, health?: { injuries: number; weights: number },
+): string {
   const parts = [plural(routines, 'rutina', 'rutinas'), plural(sessions, 'sesión', 'sesiones'), plural(sets, 'serie', 'series')]
   if (maxes !== undefined) parts.push(`${maxes} RM`)
   if (entries !== undefined) parts.push(`${formatInt(entries)} ${entries === 1 ? 'comida anotada' : 'comidas anotadas'}`)
+  if (health) parts.push(plural(health.injuries, 'lesión', 'lesiones'), plural(health.weights, 'peso corporal', 'pesos corporales'))
   const last = parts.pop()
   return `${parts.join(', ')} y ${last}`
 }
@@ -104,6 +107,13 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   // lo mismo con los avisos, si acá hay alguno
   const keepsReminders = pending !== undefined && remindersIn(pending.backup) === '' && (current?.reminders ?? 0) > 0
 
+  // lo mismo con las lesiones y el peso corporal
+  const hereHealth = (current?.injuries ?? 0) + (current?.weights ?? 0) > 0
+  const health = pending?.backup.injuries && { injuries: pending.backup.injuries.length, weights: pending.backup.bodyWeights?.length ?? 0 }
+  const countsHealth = !!health && (health.injuries + health.weights > 0 || hereHealth)
+  const keepsHealth = pending !== undefined && health === undefined && hereHealth
+  const keeps = keepsFood || keepsHealth
+
   const detail =
     backupFile === undefined
       ? 'Preparando…'
@@ -153,25 +163,26 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       {pending && (
         <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
           <p className="m-0 text-sm font-semibold text-warn">
-            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined)}.
+            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined, countsHealth ? health : undefined)}.
           </p>
           {restoredMaxes === undefined && hasMaxes && (
             <p className="m-0 text-sm font-semibold text-warn">Este respaldo no trae RM: los de este dispositivo se conservan.</p>
           )}
           {current && (
             <p className="m-0 text-sm font-semibold text-warn">
-              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined)}.
+              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined, countsHealth ? current : undefined)}.
             </p>
           )}
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
           {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
+          {keepsHealth && <p className="m-0 text-sm font-semibold text-warn">Las lesiones y el peso corporal quedan como están.</p>}
           <p className="m-0 text-[13px] text-warn/80">
-            {keepsFood
+            {keeps
               ? `Se reemplazan los demás datos${remindersIn(pending.backup)} en todos tus dispositivos.`
               : `Al restaurarlo se reemplazan los datos${remindersIn(pending.backup)} en todos tus dispositivos. No se mezclan.`}
           </p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
-            {keepsFood ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
+            {keeps ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
           </button>
           <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">
             Cancelar

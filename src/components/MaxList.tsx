@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useRepos } from '../data/ReposProvider'
-import { rmOf, type Body } from '../domain/bodyweight'
+import { rmOf, type BodyState } from '../domain/bodyweight'
 import { formatWeight } from '../domain/text'
 import type { ExerciseMax } from '../domain/types'
 import { formatShortDate } from '../lib/format'
@@ -8,7 +8,7 @@ import { formatShortDate } from '../lib/format'
 const DELETE_FAILED = 'No se pudo borrar el RM. Probá de nuevo.'
 
 /** Los RM cargados de un ejercicio, el vigente primero. Borrar pide un segundo toque en la misma fila. */
-export function MaxList({ maxes, marked, body }: { maxes: ExerciseMax[]; marked?: boolean; body?: Body }) {
+export function MaxList({ maxes, marked, body }: { maxes: ExerciseMax[]; marked?: boolean; body?: BodyState }) {
   const repos = useRepos()
   const [asking, setAsking] = useState<string>()
   const [error, setError] = useState<string>()
@@ -31,7 +31,7 @@ export function MaxList({ maxes, marked, body }: { maxes: ExerciseMax[]; marked?
     if (!marked) return own
     if (!max.countsBody) return `${own} · solo lastre`
     const total = rmOf(max, body).totalKg
-    return total === undefined ? own : `${own} · con ${formatWeight(body!.kgAt(max.setAt))} kg ese día · ${formatWeight(total)} en total`
+    return total === undefined || typeof body !== 'object' ? own : `${own} · con ${formatWeight(body.kgAt(max.setAt))} kg ese día · ${formatWeight(total)} en total`
   }
 
   return (

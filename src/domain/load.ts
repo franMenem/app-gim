@@ -8,11 +8,13 @@ export type Load =
 export type PlannedLoad =
   | { state: 'none' }
   | { state: 'noMax'; percent: Percent; weekly: boolean }
+  /** Hay un RM que cuenta el cuerpo y no se pudo leer el perfil. */
+  | { state: 'unknown'; percent: Percent; weekly: boolean }
   /** `maxKg` es el total si cuenta el cuerpo (`body`); entonces unos kilos bajo 0 son la ayuda que haría falta. */
   | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; body?: BodyBase; lowKg: number; highKg?: number }
-type BodyBase = { totalKg: number; bodyKg: number }
+type BodyBase = { totalKg: number; bodyKg: number; since?: string }
 /** Sobre qué se calcula: el RM de lastre, o el total y el peso actual de un ejercicio con peso corporal. */
-export type RmBase = number | BodyBase
+export type RmBase = number | BodyBase | 'unknown'
 
 const MIN_PERCENT = 1
 const MAX_PERCENT = 120
@@ -94,6 +96,7 @@ export function plannedLoad(targetLoad: string | undefined, week: number | undef
 
   const weekly = load.kind === 'weeks'
   if (base === undefined) return { state: 'noMax', percent, weekly }
+  if (base === 'unknown') return { state: 'unknown', percent, weekly }
   const body = typeof base === 'object' ? base : undefined
   const kgFor = (p: number) => (typeof base === 'object' ? lastreFor(base, p) : roundLoad((base * p) / 100))
   const maxKg = typeof base === 'object' ? base.totalKg : base

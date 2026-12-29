@@ -44,6 +44,8 @@ const maxCases = { removed: 0, oldBackups: 0 }
 const weekCases = { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 }
 /** Y por los nombres: cambios con "Sí" y nombres separados. */
 const nameCases = { renamed: 0, separated: 0 }
+/** Y por lo propio del perfil. */
+const profileCases = { injuriesRemoved: 0, weightsRemoved: 0, weightsAgain: 0, answered: 0 }
 /** Y por lo propio de la comida. */
 const foodCases = { removed: 0, goalsAgain: 0, oldBackups: 0 }
 
@@ -100,6 +102,10 @@ async function run(seed: number): Promise<void> {
   const nameInt = (n: number) => Math.floor(nameRandom() * n)
   const nameOf = <T>(list: T[]): T | undefined => (list.length ? list[nameInt(list.length)] : undefined)
   const log = (text: string) => trace.push(text)
+  // lo del perfil también sale de su propia secuencia
+  const bodyRandom = mulberry32(seed ^ 0x50f1)
+  const bodyInt = (n: number) => Math.floor(bodyRandom() * n)
+  const bodyOfRun = <T>(list: T[]): T | undefined => (list.length ? list[bodyInt(list.length)] : undefined)
 
   const server: FakeServer = createFakeServer({ pageSize: 2 + int(12) })
   const writes = new Map<string, Write[]>() // por `tabla:id`
@@ -232,7 +238,13 @@ async function run(seed: number): Promise<void> {
     } else if (kind <= 15) {
       if (!open) return
       say(`termina la sesión ${open.id.slice(0, 4)}`)
-      await write(d, () => d.sessions.finish(open.id, chance(0.5) ? { heelPain: int(11), notes: `n${int(100)}` } : {}))
+      const closing: Parameters<Device['sessions']['finish']>[1] = chance(0.5) ? { heelPain: int(11), notes: `n${int(100)}` } : {}
+      const injury = bodyOfRun((await d.profile.injuries()).filter((i) => i.id !== 'heel' && i.id !== 'knee'))
+      if (injury && bodyRandom() < 0.6) {
+        closing.pains = { [injury.id]: bodyInt(11) }
+        profileCases.answered++
+      }
+      await write(d, () => d.sessions.finish(open.id, closing))
       if ((await d.db.sessions.get(open.id))?.week !== undefined) weekCases.finished++
     } else if (kind === 16) {
       if (!open || logs.some(l => l.sessionId === open.id)) return
@@ -311,6 +323,46 @@ async function run(seed: number): Promise<void> {
     } else {
       say(`deshace ${reminder.id.slice(0, 4)} el ${day}`)
       await write(d, () => d.reminders.undoTaken(reminder.id, day))
+    }
+  }
+
+  /** Lesiones, pesos y marcas, sobre pocos nombres y días para que los dos se pisen. */
+  async function profile(d: Device): Promise<void> {
+    if (bodyRandom() >= 0.2) return
+    pass()
+    at(d)
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    const injury = bodyOfRun(await d.profile.injuries())
+    const weight = bodyOfRun(await d.profile.weights())
+    const day = `2026-12-2${5 + bodyInt(3)}`
+    const kind = bodyInt(9)
+    if (kind === 0) {
+      say('agrega una lesión')
+      await write(d, () => d.profile.addInjury(`L${bodyInt(4)}`))
+    } else if (kind === 1 && injury) {
+      say(`renombra la lesión ${injury.id.slice(0, 4)}`)
+      await write(d, () => d.profile.renameInjury(injury.id, `L${bodyInt(8)}`))
+    } else if (kind === 2 && injury) {
+      say(`pregunta o no la lesión ${injury.id.slice(0, 4)}`)
+      await write(d, () => d.profile.setInjuryActive(injury.id, !injury.isActive))
+    } else if (kind === 3 && injury) {
+      say(`borra la lesión ${injury.id.slice(0, 4)}`)
+      profileCases.injuriesRemoved++
+      await write(d, () => d.profile.removeInjury(injury.id))
+    } else if (kind === 4) {
+      if (await d.db.bodyWeights.get(day)) profileCases.weightsAgain++
+      say(`peso del ${day}`)
+      await write(d, () => d.profile.setWeight(day, 70 + bodyInt(20)))
+    } else if (kind === 5 && weight) {
+      say(`borra el peso del ${weight.day}`)
+      profileCases.weightsRemoved++
+      await write(d, () => d.profile.removeWeight(weight.day))
+    } else if (kind === 6 && bodyRandom() < 0.3) {
+      say('borra todos los pesos')
+      await write(d, () => d.profile.removeAllWeights())
+    } else if (kind >= 7) {
+      say(`${kind === 7 ? 'marca' : 'desmarca'} un ejercicio`)
+      await write(d, () => d.profile.setMarked(`E${bodyInt(3)}`, kind === 7))
     }
   }
 
@@ -437,6 +489,7 @@ async function run(seed: number): Promise<void> {
       else {
         await operate(who)
         await eat(who)
+        await profile(who)
       }
       at(d)
     }
@@ -568,6 +621,7 @@ async function run(seed: number): Promise<void> {
       } else {
         await operate(d)
         await eat(d)
+        await profile(d)
         await rename(d)
       }
     }
@@ -635,6 +689,10 @@ test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async
     expect(nameCases.renamed, 'nombres cambiados').toBeGreaterThan(50)
     expect(nameCases.separated, 'nombres separados').toBeGreaterThan(5)
     expect(foodCases.removed, 'comida borrada').toBeGreaterThan(50)
+    expect(profileCases.injuriesRemoved, 'lesiones borradas').toBeGreaterThan(20)
+    expect(profileCases.answered, 'lesiones respondidas').toBeGreaterThan(20)
+    expect(profileCases.weightsRemoved, 'pesos borrados').toBeGreaterThan(20)
+    expect(profileCases.weightsAgain, 'pesos puestos de nuevo en un día').toBeGreaterThan(10)
     expect(foodCases.goalsAgain, 'objetivos puestos de nuevo en un día').toBeGreaterThan(20)
     expect(foodCases.oldBackups, 'respaldos sin comida restaurados').toBeGreaterThan(5)
   }

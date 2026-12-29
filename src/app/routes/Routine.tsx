@@ -7,7 +7,7 @@ import { box, outline, primary } from '../../components/accountStyles'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useBody, useExerciseNames, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
 import { moveStep } from '../../domain/editing'
-import { rmLine, rmOf, type Body } from '../../domain/bodyweight'
+import { rmLine, rmOf, type BodyState } from '../../domain/bodyweight'
 import { formatPercent, formatPlannedKg, helpText, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
 import { routineWeek } from '../../domain/schedule'
@@ -47,9 +47,10 @@ const iconButton = 'flex h-11 w-11 items-center justify-center rounded-[10px] te
 const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
 /** Los kilos de esta semana bajo una carga por porcentaje. */
-function PlannedLine({ targetLoad, week, max, body }: { targetLoad?: string; week?: number; max?: ExerciseMax; body?: Body }) {
+function PlannedLine({ targetLoad, week, max, body }: { targetLoad?: string; week?: number; max?: ExerciseMax; body?: BodyState }) {
   const rm = rmOf(max, body)
   const load = plannedLoad(targetLoad, week, rm.base)
+  if (load.state === 'unknown') return <span className="text-[13px] font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular los kilos.</span>
   if (load.state === 'noMax') return <span className="text-[13px] font-semibold text-warn">Falta tu RM: cargalo en Progreso</span>
   if (load.state !== 'ready') return null
   const line = load.body && rmLine(rm, formatPercent(load.percent))

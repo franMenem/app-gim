@@ -74,7 +74,7 @@ export function InjurySheet({ injury, onClose }: { injury?: InjuryEntry; onClose
             <button type="button" onClick={() => void askToRemove()} className={`${action} text-warn`}>Borrar con sus respuestas</button>
           ) : (
             <div role="group" aria-label="Confirmar el borrado" className="flex flex-col gap-2 rounded-xl bg-surface2 p-3.5">
-              <p className="m-0 text-sm font-semibold">{`Se borran el nombre y ${plural(answers, 'respuesta', 'respuestas')}. No se puede deshacer.`}</p>
+              <p className="m-0 text-sm font-semibold">{answers === 0 ? 'Se borra el nombre. No se puede deshacer.' : `Se borran el nombre y ${plural(answers, 'respuesta', 'respuestas')}. No se puede deshacer.`}</p>
               <button
                 type="button"
                 onClick={() => { if (Date.now() - askedAt.current >= DOUBLE_TAP_MS) void run(() => profile.removeInjury(injury.id)) }}

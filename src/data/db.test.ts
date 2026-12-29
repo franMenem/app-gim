@@ -16,6 +16,7 @@ const V2 = { outbox: 'key', snapshots: 'id' }
 const V3 = { exerciseMaxes: 'id, exerciseKey' }
 const V4 = { reminders: 'id', reminderLogs: 'id, day' }
 const V5 = { foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' }
+const V6 = { exerciseAliases: 'id' }
 /** Donde guardaba su cursor cada versión. */
 const CURSORS = {
   1: 'syncCursor',
@@ -23,6 +24,7 @@ const CURSORS = {
   3: 'syncCursor:exerciseMaxes,routineDays,routineItems,routines,sessions,setLogs',
   4: 'syncCursor:exerciseMaxes,reminderLogs,reminders,routineDays,routineItems,routines,sessions,setLogs',
   5: 'syncCursor:calorieGoals,customFoods,exerciseMaxes,foodEntries,reminderLogs,reminders,routineDays,routineItems,routines,sessions,setLogs',
+  6: 'syncCursor:calorieGoals,customFoods,exerciseAliases,exerciseMaxes,foodEntries,reminderLogs,reminders,routineDays,routineItems,routines,sessions,setLogs',
 }
 type Version = keyof typeof CURSORS
 
@@ -35,12 +37,13 @@ const MAX = { id: 'm1', ...stamp, exerciseName: 'Remo', exerciseKey: 'remo', wei
 const REMINDER = { id: 'a1', ...stamp, name: 'Creatina', timeOfDay: '09:00', days: [1, 3], isActive: true }
 const TAKEN = { id: 'a1:2026-10-01', ...stamp, reminderId: 'a1', name: 'Creatina', day: '2026-10-01', takenAt: stamp.createdAt }
 const FOOD = { id: 'f1', ...stamp, day: '2026-10-01', meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' }
+const ALIAS = { id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: stamp.createdAt }
 const COPY = { id: 'copia', createdAt: stamp.createdAt, json: '{}' }
 
 /** Las filas de cada tabla, con la versión que la sumó. */
 const ROWS: Array<[table: string, since: Version, row: { id: string; updatedAt: string }]> = [
   ['routines', 1, ROUTINE], ['sessions', 1, SESSION], ['setLogs', 1, SET],
-  ['exerciseMaxes', 3, MAX], ['reminders', 4, REMINDER], ['reminderLogs', 4, TAKEN], ['foodEntries', 5, FOOD],
+  ['exerciseMaxes', 3, MAX], ['reminders', 4, REMINDER], ['reminderLogs', 4, TAKEN], ['foodEntries', 5, FOOD], ['exerciseAliases', 6, ALIAS],
 ]
 const rowsAt = (version: Version) => ROWS.filter(([, since]) => since <= version)
 
@@ -61,6 +64,7 @@ async function install(version: Version): Promise<void> {
   if (version > 2) old.version(3).stores(V3)
   if (version > 3) old.version(4).stores(V4)
   if (version > 4) old.version(5).stores(V5)
+  if (version > 5) old.version(6).stores(V6)
   await old.open()
   for (const [table, , row] of rowsAt(version)) await old.table(table).add(row)
   await old.table('meta').bulkAdd([
@@ -77,7 +81,7 @@ async function install(version: Version): Promise<void> {
 beforeEach(() => Dexie.delete(NAME))
 
 describe('actualización a la versión 9', () => {
-  test.each([1, 2, 3, 4, 5] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
+  test.each([1, 2, 3, 4, 5, 6] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
     await install(version)
     const db = new GymDb(NAME)
     await db.open()
@@ -99,14 +103,14 @@ describe('actualización a la versión 9', () => {
       expect(await db.exerciseMaxes.where('exerciseKey').equals('remo').count()).toBe(version > 2 ? 1 : 0)
       expect(await db.reminderLogs.where('day').equals('2026-10-01').count()).toBe(version > 3 ? 1 : 0)
       expect(await db.foodEntries.where('day').equals('2026-10-01').count()).toBe(version > 4 ? 1 : 0)
-      expect(await db.exerciseAliases.count()).toBe(0)
+      expect(await db.exerciseAliases.count()).toBe(version > 5 ? 1 : 0)
       expect([await db.injuries.count(), await db.bodyWeights.count(), await db.bodyweightExercises.count()]).toEqual([0, 0, 0])
     } finally {
       db.close()
     }
   })
 
-  test.each([2, 3, 4, 5] as const)('desde la %i: la primera sincronización sube lo pendiente y baja lo que la versión anterior salteó', async version => {
+  test.each([2, 3, 4, 5, 6] as const)('desde la %i: la primera sincronización sube lo pendiente y baja lo que la versión anterior salteó', async version => {
     await install(version)
     const server = createFakeServer()
     const other = createDevice(`${NAME}-otro`, server)

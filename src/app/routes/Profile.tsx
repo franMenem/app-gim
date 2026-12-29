@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom'
 import { InjurySheet } from '../../components/InjurySheet'
 import { ListCard, ListRow } from '../../components/ListCard'
 import { parseBodyKg } from '../../components/MaxSheet'
+import { WeightDoubt } from '../../components/WeightDoubt'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { box, outline, primary, warnBox } from '../../components/accountStyles'
 import { useCloudContext } from '../../data/cloudContext'
 import { useBody, useExerciseNames, useInjuries, useToday } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
+import { farWeight } from '../../domain/bodyweight'
 import type { InjuryEntry } from '../../domain/pains'
 import { formatWeight } from '../../domain/text'
 import type { BodyWeight } from '../../domain/types'
@@ -77,9 +79,23 @@ function Weights() {
   /** El día que se está por borrar, o todos. */
   const [asking, setAsking] = useState<string>()
   const askedAt = useRef(0)
+  /** El peso escrito difiere mucho del más cercano: se pregunta antes de guardarlo. */
+  const [doubt, setDoubt] = useState<{ day: string; kg: number; near: BodyWeight }>()
+  const doubtedAt = useRef(0)
 
   if (!body) return null
   const [latest, ...older] = body.weights
+
+  async function store(at: string, kg: number) {
+    setDoubt(undefined)
+    try {
+      await profile.setWeight(at, kg)
+      setText('')
+      setChosen(undefined)
+    } catch {
+      setError(FAILED)
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -87,13 +103,15 @@ function Weights() {
     if (kg === undefined) return setError('Escribí tu peso en kilos, entre 20 y 400.')
     if (!day || day > today) return setError('Elegí hoy o un día pasado.')
     setError(undefined)
-    try {
-      await profile.setWeight(day, kg)
-      setText('')
-      setChosen(undefined)
-    } catch {
-      setError(FAILED)
-    }
+    const near = farWeight(body!.weights, day, kg)
+    if (!near) return store(day, kg)
+    doubtedAt.current = Date.now()
+    setDoubt({ day, kg, near })
+  }
+
+  /** La pregunta aparece bajo el dedo: un toque doble no la contesta. */
+  const confirmWeight = () => {
+    if (doubt && Date.now() - doubtedAt.current >= DOUBLE_TAP_MS) void store(doubt.day, doubt.kg)
   }
 
   const ask = (which: string) => {
@@ -134,15 +152,16 @@ function Weights() {
         <div className="grid grid-cols-2 gap-2">
           <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-muted">
             Peso (kg)
-            <input value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" className={inputClass} />
+            <input value={text} onChange={(e) => { setText(e.target.value); setDoubt(undefined) }} inputMode="decimal" className={inputClass} />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-muted">
             Fecha
-            <input type="date" value={day} max={today} onChange={(e) => setChosen(e.target.value)} className={inputClass} />
+            <input type="date" value={day} max={today} onChange={(e) => { setChosen(e.target.value); setDoubt(undefined) }} className={inputClass} />
           </label>
         </div>
         <button type="submit" className={primary}>Guardar peso</button>
       </form>
+      {doubt && <WeightDoubt near={doubt.near} kg={doubt.kg} onConfirm={confirmWeight} />}
       {error && <p role="alert" className={warnBox}>{error}</p>}
       {older.length > 0 && (
         <button type="button" aria-expanded={showOlder} onClick={() => setShowOlder((v) => !v)} className={outline}>{`Anteriores (${older.length})`}</button>
@@ -179,7 +198,7 @@ function Marked() {
         <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-2xl bg-surface p-0">
           {rows.map(([key, name]) => (
             <li key={key}>
-              <Link to={`/historial/${encodeURIComponent(key)}`} state={{ name }} className="flex min-h-14 items-center break-words px-4 py-2.5 font-semibold">{name}</Link>
+              <Link to={`/historial/${encodeURIComponent(key)}`} state={{ name }} className="flex min-h-14 min-w-0 items-center px-4 py-2.5 font-semibold [overflow-wrap:anywhere]">{name}</Link>
             </li>
           ))}
         </ul>

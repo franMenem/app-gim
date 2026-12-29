@@ -1,5 +1,5 @@
 import { NO_NAMES, type ExerciseNames } from './aliases'
-import { cleanKg, halfKg, rmOf, type Body, type BodyResolver, type Rm } from './bodyweight'
+import { cleanKg, halfKg, rmOf, type Body, type BodyResolver, type BodyState, type Rm } from './bodyweight'
 import { summarizeHistory } from './history'
 import { hasPercent } from './load'
 import type { ExerciseMax, RoutineItem, SetLog } from './types'
@@ -71,7 +71,9 @@ export function nextSetAt(now: Date, current: ExerciseMax | undefined): string {
 }
 
 /** Solo propone subir: una serie cómoda estima de menos y no prueba que el RM haya bajado. */
-export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, now: Date, body?: Body): Estimate | undefined {
+export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, now: Date, body?: BodyState): Estimate | undefined {
+  // sin saber si cuenta el cuerpo, cualquier número puede estar mal
+  if (body === 'unknown') return undefined
   const rm = rmOf(current, body)
   // un RM solo de lastre no se compara con un estimado que cuenta el cuerpo: primero hay que revisarlo
   if (rm.old) return undefined
@@ -87,7 +89,8 @@ export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, no
   return !rm.max || best.kg > rm.max.weightKg ? best : undefined
 }
 
-export function estimatePoints(logs: SetLog[], body?: Body): Array<{ date: string; value: number; unit: 'kg'; rough: boolean }> {
+export function estimatePoints(logs: SetLog[], body?: BodyState): Array<{ date: string; value: number; unit: 'kg'; rough: boolean }> {
+  if (body === 'unknown') return []
   // de `summarizeHistory` salen las sesiones con su fecha, de la más nueva a la más vieja
   return summarizeHistory(logs, new Date()).sessions
     .flatMap((session) => {
@@ -119,6 +122,7 @@ export function closingProposals({ items, logs, maxes, now, names = NO_NAMES, bo
 
   return [...done].flatMap(([key, { name, targetLoads }]) => {
     const body = bodyOf?.(name).body
+    if (body === 'unknown') return []
     const rm = rmOf(maxes.get(key), body)
     if (!rm.max && !targetLoads.size) return []
     const estimate = proposalFor(logs.filter((l) => names.keyOf(l.exerciseName) === key), maxes.get(key), now, body)

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { exerciseNames, NO_NAMES } from './aliases'
-import { bodyKgOn, bodyResolver, rmLine, rmOf, type Body } from './bodyweight'
+import { bodyKgOn, bodyResolver, farWeight, isStale, rmLine, rmOf, type Body } from './bodyweight'
 import { loadEffects, plannedLoad, formatPlannedKg, helpText } from './load'
 import { prefillFor } from './prefill'
 import { bestEstimate, estimatePoints, proposalFor } from './rm'
@@ -20,7 +20,7 @@ const set = (weightKg: number | undefined, reps: number, doneAt = '2026-12-20T15
 })
 const NOW = new Date(2026, 11, 29, 12)
 /** El cuerpo de un ejercicio marcado, con estos pesos. */
-const bodyOf = (...weights: BodyWeight[]): Body => bodyResolver(weights, [mark('Dominadas')], NO_NAMES, NOW)('Dominadas').body!
+const bodyOf = (...weights: BodyWeight[]): Body => bodyResolver(weights, [mark('Dominadas')], NO_NAMES, NOW)('Dominadas').body as Body
 const at80 = bodyOf(weight('2026-11-01', 80))
 
 describe('peso de un día', () => {
@@ -87,8 +87,8 @@ describe('el RM', () => {
 
   test('la línea del total', () => {
     const rm = rmOf(max(30), bodyOf(weight('2026-11-01', 80), weight('2026-12-15', 90)))
-    expect(rmLine(rm, '85%')).toBe('85% de tu RM: 110 kg en total. Hoy pesás 90 kg.')
-    expect(rmLine(rm)).toBe('RM: 110 kg en total. Hoy pesás 90 kg.')
+    expect(rmLine(rm, '85%')).toMatch(/^85% de tu RM: 110 kg en total\. Tu último peso: 90 kg, del \d+ \w+\.$/)
+    expect(rmLine(rm)).toMatch(/^RM: 110 kg en total\. Tu último peso: 90 kg, del \d+ \w+\.$/)
   })
 })
 
@@ -184,4 +184,33 @@ describe('estimar y proponer con peso corporal', () => {
     expect(estimatePoints([set(0, 1, '2026-12-10T15:00:00.000Z'), set(30, 1, '2026-12-20T15:00:00.000Z')], body).map((p) => p.value))
       .toEqual([0, 10])
   })
+})
+
+describe('de qué día es el peso', () => {
+  test('con el peso de hoy dice "Hoy pesás"; con uno anterior, su fecha', () => {
+    const today = rmOf(max(30), bodyOf(weight('2026-12-29', 80)))
+    expect(rmLine(today)).toBe('RM: 110 kg en total. Hoy pesás 80 kg.')
+    const old = rmOf(max(30), bodyOf(weight('2026-12-03', 80)))
+    expect(rmLine(old)).toBe('RM: 110 kg en total. Tu último peso: 80 kg, del 3 dic.')
+  })
+
+  test('es viejo pasados los 30 días', () => {
+    expect(isStale(weight('2026-11-29', 80), '2026-12-29')).toBe(false)
+    expect(isStale(weight('2026-11-28', 80), '2026-12-29')).toBe(true)
+  })
+
+  test('avisa si difiere más de 10% del cargado más cercano en fecha', () => {
+    const weights = [weight('2026-10-01', 60), weight('2026-12-20', 80)]
+    expect(farWeight(weights, '2026-12-29', 88)).toBeUndefined()
+    expect(farWeight(weights, '2026-12-29', 88.5)?.kg).toBe(80)
+    expect(farWeight(weights, '2026-12-29', 71.5)?.kg).toBe(80)
+    expect(farWeight(weights, '2026-10-05', 80)?.kg).toBe(60)
+    expect(farWeight([], '2026-12-29', 200)).toBeUndefined()
+  })
+})
+
+test('sin poder leer el perfil, un RM que cuenta el cuerpo no se sabe y uno de lastre se lee igual', () => {
+  expect(rmOf(max(30), 'unknown')).toEqual({ max: max(30), old: false, unknown: true, base: 'unknown' })
+  const plain = { ...max(30), countsBody: undefined }
+  expect(rmOf(plain, 'unknown')).toMatchObject({ lastreKg: 30, base: 30 })
 })

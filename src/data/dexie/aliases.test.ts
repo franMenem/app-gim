@@ -295,3 +295,14 @@ describe('con el editor abierto', () => {
     expect(await table()).toEqual([])
   })
 })
+
+describe('renombrar un ejercicio con peso corporal', () => {
+  test('la pregunta trae el RM como se lee: lastre de hoy y total', async () => {
+    const { profile } = createRepos()
+    await profile.setMarked('Sentadila', true)
+    await profile.setWeight('2026-01-01', 80)
+    await maxes.add({ exerciseName: 'Sentadila', weightKg: 0, source: 'manual', countsBody: true })
+    const result = await rename('Lunes', 0, 'Sentadilla')
+    expect(result).toMatchObject({ status: 'question', question: { old: { maxKg: 0, totalKg: 80 } } })
+  })
+})

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { exerciseNames, NO_NAMES, type ExerciseNames } from '../domain/aliases'
-import { bodyResolver, type BodyResolver } from '../domain/bodyweight'
+import { bodyResolver, unreadBody, type BodyResolver } from '../domain/bodyweight'
 import type { InjuryEntry } from '../domain/pains'
 import { localDay, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
@@ -440,7 +440,7 @@ export function useSnapshotFile(): File | null | undefined {
 
 export type BodyData = { weights: BodyWeight[]; of: BodyResolver }
 
-/** El peso corporal y qué ejercicios lo cuentan. Si no se puede leer, como si ninguno lo contara. */
+/** El peso corporal y qué ejercicios lo cuentan. Si no se puede leer, los RM que cuentan el cuerpo quedan sin calcular. */
 export function useBody(): BodyData | undefined {
   const { profile, aliases } = useRepos()
   const today = useToday()
@@ -449,11 +449,13 @@ export function useBody(): BodyData | undefined {
       const [weights, marks, renames] = await Promise.all([profile.weights(), profile.marks(), aliases.list()])
       return { weights, marks, names: exerciseNames(renames) }
     } catch {
-      return { weights: [], marks: [], names: NO_NAMES }
+      return { unread: true as const }
     }
   }, [profile, aliases])
   return useMemo(
-    () => stored && { weights: stored.weights, of: bodyResolver(stored.weights, stored.marks, stored.names, new Date()) },
+    () => stored && ('unread' in stored
+      ? { weights: [], of: unreadBody }
+      : { weights: stored.weights, of: bodyResolver(stored.weights, stored.marks, stored.names, new Date()) }),
     // `today` cambia el peso actual aunque no cambie nada guardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [stored, today],

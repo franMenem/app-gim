@@ -33,6 +33,8 @@ export function prefillFor(reps: string, setNumber: number, lastSessionLogs: Set
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
+  // sin saber cuánto pesa el cuerpo, los kilos de la última vez pueden ser muchos de más
+  if (planned?.state === 'unknown') delete result.weightKg
   // bajo 0 haría falta ayuda, que no se anota como kilos: la casilla queda vacía
   if (planned?.state === 'ready') {
     if (planned.lowKg < 0) delete result.weightKg

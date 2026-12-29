@@ -111,6 +111,9 @@ export function ExerciseCard(props: ExerciseCardProps) {
       {help && <p className="m-0 text-sm font-semibold text-warn">{help}</p>}
       {bodyweight?.needsWeight && <p className={`m-0 ${metaClass}`}>Cargá tu peso para contar tu cuerpo.</p>}
       {askZero && <p className={`m-0 ${metaClass}`}>Sin lastre, anotá 0 para que cuente.</p>}
+      {load?.state === 'unknown' && (
+        <p className="m-0 text-sm font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular los kilos.</p>
+      )}
       {load?.state === 'noMax' && (
         <div className="flex flex-col items-start gap-2">
           <p className={`m-0 ${metaClass}`}>

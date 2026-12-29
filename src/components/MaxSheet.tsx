@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { bodyFrom, rmOf } from '../domain/bodyweight'
+import { bodyFrom, farWeight, isStale, rmOf } from '../domain/bodyweight'
 import { localDay } from '../domain/reminders'
 import { proposalFor } from '../domain/rm'
 import { useRepos } from '../data/ReposProvider'
@@ -7,8 +7,10 @@ import { loadEffects } from '../domain/load'
 import type { Estimate } from '../domain/rm'
 import { formatWeight, parseWeight } from '../domain/text'
 import type { BodyWeight, ExerciseMax, SetLog } from '../domain/types'
+import { formatDayMonth } from '../lib/format'
 import { DOUBLE_TAP_MS } from '../lib/touch'
 import { useVisibleArea } from '../lib/useVisibleArea'
+import { WeightDoubt } from './WeightDoubt'
 
 type Props = {
   exerciseName: string
@@ -35,6 +37,7 @@ type Props = {
 export const ROUGH_ESTIMATE = 'Con más de 10 repeticiones el cálculo es menos preciso.'
 const INVALID = 'Escribí el RM con números, por ejemplo 72,5.'
 const INVALID_WEIGHT = 'Escribí tu peso en kilos, entre 20 y 400.'
+const NEEDS_WEIGHT = 'Poné tu peso de hoy o marcá que sigue igual.'
 const SAVE_FAILED = 'No se pudo guardar el RM. Probá de nuevo.'
 const MAX_KG = 1000
 
@@ -56,9 +59,20 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   // si se abrió sin ningún peso cargado, se puede escribir acá
   const [asksWeight] = useState(() => bodyweight !== undefined && bodyweight.weights.length === 0)
   const [weightText, setWeightText] = useState('')
-  const typedKg = asksWeight ? parseBodyKg(weightText) : undefined
+  // el peso con el que se abrió: si es viejo, antes de guardar se pide el de hoy
+  const [used] = useState(() => {
+    const today = localDay(now)
+    const weights = [...(bodyweight?.weights ?? [])].sort((a, b) => a.day.localeCompare(b.day))
+    return weights.filter((w) => w.day <= today).pop() ?? weights[0]
+  })
+  const [stale] = useState(() => used !== undefined && isStale(used, localDay(now)))
+  const [keeps, setKeeps] = useState(false)
+  const writesWeight = asksWeight || stale
+  const typedKg = keeps ? used?.kg : writesWeight ? parseBodyKg(weightText) : undefined
   const body = bodyweight && bodyFrom(
-    typedKg === undefined ? bodyweight.weights : [{ id: localDay(now), day: localDay(now), kg: typedKg, createdAt: '', updatedAt: '' }],
+    typedKg === undefined
+      ? bodyweight.weights
+      : [...bodyweight.weights, { id: localDay(now), day: localDay(now), kg: typedKg, createdAt: '', updatedAt: '' }],
     now,
   )
   const current = bodyweight?.current
@@ -75,7 +89,12 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   const initial = initialKg === undefined ? '' : formatWeight(initialKg)
   const [typed, setText] = useState<string>()
   const text = typed ?? initial
-  const untouched = typed === undefined && weightText === ''
+  const untouched = typed === undefined && weightText === '' && !keeps
+  const near = bodyweight && !keeps && typedKg !== undefined ? farWeight(bodyweight.weights, localDay(now), typedKg) : undefined
+  /** `asked`: se muestra la pregunta. El peso que ya se confirmó no se vuelve a preguntar. */
+  const [asked, setAsked] = useState(false)
+  const [sure, setSure] = useState<number>()
+  const askedAt = useRef(0)
   const [error, setError] = useState<string>()
   const saving = useRef(false)
   // aparece bajo el dedo: el segundo toque de un toque doble no puede guardar ni cerrar
@@ -104,10 +123,16 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (justOpened()) return
-    if (asksWeight && weightText.trim() !== '' && typedKg === undefined) return setError(INVALID_WEIGHT)
+    if (writesWeight && !keeps && weightText.trim() !== '' && typedKg === undefined) return setError(INVALID_WEIGHT)
+    if (stale && typedKg === undefined) return setError(NEEDS_WEIGHT)
     if (kg === undefined) return setError(INVALID)
     // con estimado, guardar ese número sí es una decisión
     if (same && typedKg === undefined) return onClose()
+    if (near && sure !== typedKg) {
+      askedAt.current = Date.now()
+      setError(undefined)
+      return setAsked(true)
+    }
     // un toque doble no crea dos filas: solo se vuelve a permitir si falló
     if (saving.current) return
     saving.current = true
@@ -154,11 +179,27 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
           {!review && shown.missingKg !== undefined && (
             <p className="m-0 text-sm text-soft">Guardar 0 quiere decir que tu máximo de hoy es tu propio peso.</p>
           )}
+          {used && !writesWeight && (
+            <p className="m-0 text-sm text-soft">{`Calculo con tu peso de ${formatWeight(used.kg)} kg, del ${formatDayMonth(`${used.day}T12:00:00`)}.`}</p>
+          )}
+          {stale && used && (
+            <div className="flex flex-col gap-1.5">
+              <p className="m-0 text-sm text-warn">{`Tu último peso es de ${formatWeight(used.kg)} kg, del ${formatDayMonth(`${used.day}T12:00:00`)}: hace más de un mes.`}</p>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-muted">
+                Tu peso de hoy (kg)
+                <input value={keeps ? formatWeight(used.kg) : weightText} disabled={keeps} onChange={(e) => { setWeightText(e.target.value); setAsked(false) }} inputMode="decimal" className="h-14 rounded-xl border border-line bg-ground px-3 text-xl font-semibold text-fg disabled:opacity-40" />
+              </label>
+              <label className="flex min-h-11 items-center gap-2.5 text-[15px] font-semibold">
+                <input type="checkbox" checked={keeps} onChange={(e) => { setKeeps(e.target.checked); setAsked(false) }} className="h-5 w-5 text-base" />
+                {`Sigue igual: ${formatWeight(used.kg)} kg`}
+              </label>
+            </div>
+          )}
           {asksWeight && (
             <div className="flex flex-col gap-1.5">
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-muted">
                 Tu peso (kg)
-                <input value={weightText} onChange={(e) => setWeightText(e.target.value)} inputMode="decimal" aria-describedby="ayuda-peso" className="h-14 rounded-xl border border-line bg-ground px-3 text-xl font-semibold text-fg" />
+                <input value={weightText} onChange={(e) => { setWeightText(e.target.value); setAsked(false) }} inputMode="decimal" aria-describedby="ayuda-peso" className="h-14 rounded-xl border border-line bg-ground px-3 text-xl font-semibold text-fg" />
               </label>
               <span id="ayuda-peso" className="text-sm text-muted">Opcional. Se guarda también en tu perfil.</span>
             </div>
@@ -182,6 +223,9 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
             <div aria-live="polite" className="flex flex-col gap-1 rounded-xl border border-accent px-3.5 py-3 text-[15px] font-semibold">
               {effects.map((line) => <p key={line} className="m-0">{line}</p>)}
             </div>
+          )}
+          {asked && near && sure !== typedKg && (
+            <WeightDoubt near={near} kg={typedKg!} onConfirm={() => { if (Date.now() - askedAt.current >= DOUBLE_TAP_MS) setSure(typedKg) }} />
           )}
           {error && <p role="alert" className="m-0 text-sm font-semibold text-warn">{error}</p>}
         </div>

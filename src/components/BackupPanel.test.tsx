@@ -134,3 +134,27 @@ describe('BackupPanel y la comida', () => {
     expect(screen.getByText(/^El respaldo tiene .* y 1\.200 comidas anotadas\.$/)).toBeInTheDocument()
   })
 })
+
+describe('BackupPanel y el perfil', () => {
+  async function profile() {
+    await repos.profile.addInjury('Codo')
+    await repos.profile.setWeight('2026-12-27', 80)
+  }
+
+  test('nombra las lesiones y los pesos del respaldo y los del teléfono', async () => {
+    await profile()
+    const backup = await exportBackup()
+    await repos.profile.setWeight('2026-12-28', 81)
+    await choose(backup)
+    expect(screen.getByText('El respaldo tiene 0 rutinas, 0 sesiones, 0 series, 1 lesión y 1 peso corporal.')).toBeInTheDocument()
+    expect(screen.getByText('Hoy tenés en el teléfono 0 rutinas, 0 sesiones, 0 series, 1 lesión y 2 pesos corporales.')).toBeInTheDocument()
+  })
+
+  test('uno de antes del perfil avisa que quedan como están', async () => {
+    const { injuries: _i, bodyWeights: _w, bodyweightExercises: _m, ...old } = await exportBackup()
+    await profile()
+    await choose(old)
+    expect(screen.getByText('Las lesiones y el peso corporal quedan como están.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reemplazar los demás datos' })).toBeInTheDocument()
+  })
+})

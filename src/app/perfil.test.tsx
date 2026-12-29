@@ -12,6 +12,7 @@ import { repos, renderScreen, resetDb } from '../test/renderScreen'
 import { db } from '../data/db'
 import { localDay } from '../domain/reminders'
 import type { RoutineDraft, RoutineTree, Session } from '../domain/types'
+import { formatDayMonth } from '../lib/format'
 import { DOUBLE_TAP_MS } from '../lib/touch'
 
 const item = (name: string, targetLoad?: string) =>
@@ -29,7 +30,7 @@ async function start(...items: ReturnType<typeof item>[]) {
 /** Dominadas marcada, 80 kg y un RM de 30 kg de lastre. */
 async function pullUps({ countsBody = true, weightKg = 30 } = {}) {
   await repos.profile.setMarked('Dominadas', true)
-  await repos.profile.setWeight('2026-01-01', 80)
+  await repos.profile.setWeight(localDay(new Date()), 80)
   await repos.maxes.add({ exerciseName: 'Dominadas', weightKg, source: 'manual', ...(countsBody ? { countsBody } : {}) })
 }
 const LINE = '85% de tu RM: 110 kg en total. Hoy pesás 80 kg.'
@@ -63,7 +64,7 @@ describe('Perfil', () => {
     await user.click(screen.getByRole('button', { name: 'Dejar de preguntar' }))
     await user.click(await screen.findByRole('button', { name: 'Sin preguntar: Muñeca' }))
     await user.click(screen.getByRole('button', { name: 'Borrar con sus respuestas' }))
-    expect(screen.getByText('Se borran el nombre y 0 respuestas. No se puede deshacer.')).toBeInTheDocument()
+    expect(screen.getByText('Se borra el nombre. No se puede deshacer.')).toBeInTheDocument()
     afterDoubleTap()
     await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
     await waitFor(async () => expect(await db.injuries.count()).toBe(0))
@@ -280,6 +281,7 @@ describe('pantalla del ejercicio y progreso', () => {
 
   test('"Cambiar" con el total por debajo del peso guarda 0 y lo aclara', async () => {
     await pullUps({ weightKg: 0 })
+    await repos.profile.setWeight('2026-01-01', 80)
     await repos.profile.setWeight(localDay(new Date()), 90)
     await db.exerciseMaxes.toCollection().modify({ setAt: '2026-01-02T12:00:00.000Z' })
     const { user } = open()
@@ -307,7 +309,7 @@ describe('pantalla del ejercicio y progreso', () => {
       doneAt: new Date(Date.now() - 3_600_000).toISOString(),
     })
     await repos.profile.setMarked('Dominadas', true)
-    await repos.profile.setWeight('2026-01-01', 80)
+    await repos.profile.setWeight(localDay(new Date()), 80)
     await repos.maxes.add({ exerciseName: 'Dominadas', weightKg: 11.5, source: 'estimated' })
     const { user } = open()
     await user.click((await card()).getByRole('button', { name: 'Revisar' }))
@@ -378,9 +380,170 @@ describe('pantalla del ejercicio y progreso', () => {
 
   test('progreso muestra el lastre de hoy', async () => {
     await pullUps()
+    await repos.profile.setWeight('2026-01-01', 80)
     await repos.profile.setWeight(localDay(new Date()), 90)
     await db.exerciseMaxes.toCollection().modify({ setAt: '2026-01-02T12:00:00.000Z' })
     renderScreen('/progreso', { '/progreso': <Progress /> })
     expect(await screen.findByText('20 kg')).toBeInTheDocument()
   })
+})
+
+/** El día de hace `n` días, en este teléfono. */
+const daysAgo = (n: number) => {
+  const d = new Date()
+  return localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n, 12))
+}
+const dayText = (day: string) => formatDayMonth(`${day}T12:00:00`)
+
+describe('un peso que no es de hoy', () => {
+  const open = () => renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
+  const card = async () => within(await screen.findByRole('region', { name: 'Tu RM' }))
+  const save = () => screen.getByRole('button', { name: 'Guardar RM' })
+  async function withWeight(day: string) {
+    await repos.profile.setMarked('Dominadas', true)
+    await repos.profile.setWeight(day, 80)
+    const max = await repos.maxes.add({ exerciseName: 'Dominadas', weightKg: 30, source: 'manual', countsBody: true })
+    await db.exerciseMaxes.update(max.id, { setAt: `${day}T12:00:00.000Z` })
+    const rendered = open()
+    await rendered.user.click((await card()).getByRole('button', { name: 'Cambiar' }))
+    afterDoubleTap()
+    return rendered
+  }
+
+  test('el día dice de cuándo es el último peso', async () => {
+    const day = daysAgo(3)
+    await repos.profile.setMarked('Dominadas', true)
+    await repos.profile.setWeight(day, 80)
+    await repos.maxes.add({ exerciseName: 'Dominadas', weightKg: 30, source: 'manual', countsBody: true })
+    await start(item('Dominadas', '85%'))
+    renderScreen(`/dia/${session.dayId}`, { '/dia/:dayId': <Day /> })
+    expect(await screen.findByText(`85% de tu RM: 110 kg en total. Tu último peso: 80 kg, del ${dayText(day)}.`)).toBeInTheDocument()
+  })
+
+  test('la hoja del RM dice qué peso usa y de cuándo, y si no es viejo no lo pide', async () => {
+    const day = daysAgo(30)
+    await withWeight(day)
+    expect(screen.getByText(`Calculo con tu peso de 80 kg, del ${dayText(day)}.`)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Tu peso de hoy (kg)')).not.toBeInTheDocument()
+  })
+
+  test('con más de 30 días no guarda sin el peso de hoy, y "sigue igual" guarda uno nuevo', async () => {
+    const day = daysAgo(31)
+    const { user } = await withWeight(day)
+    await user.clear(screen.getByLabelText('RM de lastre (kg)'))
+    await user.type(screen.getByLabelText('RM de lastre (kg)'), '35')
+    await user.click(save())
+    expect(screen.getByRole('alert')).toHaveTextContent('Poné tu peso de hoy o marcá que sigue igual.')
+    expect(await repos.maxes.forExercise('dominadas')).toHaveLength(1)
+    await user.click(screen.getByRole('checkbox', { name: 'Sigue igual: 80 kg' }))
+    await user.click(save())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect((await repos.profile.weights()).map((w) => [w.day, w.kg])).toEqual([[localDay(new Date()), 80], [day, 80]])
+    expect((await repos.maxes.forExercise('dominadas'))[0]).toMatchObject({ weightKg: 35, countsBody: true })
+  })
+
+  test('con un peso viejo, escribir el de hoy recalcula lo que no se tocó; muy distinto pide confirmar', async () => {
+    const day = daysAgo(40)
+    const { user } = await withWeight(day)
+    await user.type(screen.getByLabelText('Tu peso de hoy (kg)'), '95')
+    expect(screen.getByLabelText('RM de lastre (kg)')).toHaveValue('15')
+    await user.click(save())
+    expect(screen.getByText(`El ${dayText(day)} anotaste 80 kg y ahora ponés 95 kg. ¿Está bien?`)).toBeInTheDocument()
+    expect(await repos.profile.weights()).toHaveLength(1)
+    afterDoubleTap()
+    await user.click(screen.getByRole('button', { name: 'Sí, está bien' }))
+    await user.click(save())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect((await repos.profile.weights())[0]).toMatchObject({ day: localDay(new Date()), kg: 95 })
+  })
+
+  test('Perfil pide confirmar un peso muy distinto, sin impedirlo', async () => {
+    const day = daysAgo(2)
+    await repos.profile.setWeight(day, 80)
+    const { user } = renderScreen('/perfil', { '/perfil': <Profile /> })
+    await user.type(await screen.findByLabelText('Peso (kg)'), '95')
+    await user.click(screen.getByRole('button', { name: 'Guardar peso' }))
+    expect(screen.getByText(`El ${dayText(day)} anotaste 80 kg y ahora ponés 95 kg. ¿Está bien?`)).toBeInTheDocument()
+    expect(await db.bodyWeights.count()).toBe(1)
+    afterDoubleTap()
+    await user.click(screen.getByRole('button', { name: 'Sí, está bien' }))
+    await waitFor(async () => expect(await db.bodyWeights.count()).toBe(2))
+  })
+})
+
+describe('si no se puede leer el perfil', () => {
+  const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
+  const UNREAD = 'No se pudo leer tu perfil: no puedo calcular los kilos.'
+
+  test('el día no precarga kilos en un RM que cuenta el cuerpo, y lo dice', async () => {
+    await pullUps()
+    await start(item('Dominadas', '85%'))
+    await repos.sessions.logSet({
+      sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 10, reps: 5,
+      doneAt: new Date().toISOString(),
+    })
+    fail()
+    renderScreen(`/dia/${session.dayId}`, { '/dia/:dayId': <Day /> })
+    expect(await screen.findByText(UNREAD)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Serie 2/ })).not.toHaveAccessibleName(/kg/)
+    expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
+  })
+
+  test('la rutina y la pantalla del ejercicio tampoco muestran kilos calculados', async () => {
+    await pullUps()
+    await repos.routines.importDraft(draft(item('Dominadas', '85%')), 'Rutina')
+    fail()
+    renderScreen('/rutina', { '/rutina': <Routine /> })
+    expect(await screen.findByText(UNREAD)).toBeInTheDocument()
+    expect(screen.queryByText(/Con tu RM/)).not.toBeInTheDocument()
+  })
+
+  test('la pantalla del ejercicio no lee el RM como lastre', async () => {
+    await pullUps()
+    fail()
+    renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
+    const max = within(await screen.findByRole('region', { name: 'Tu RM' }))
+    expect(max.getByText('No se pudo leer tu perfil: no puedo calcular tu RM.')).toBeInTheDocument()
+    expect(max.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('borrar en Perfil', () => {
+  const open = () => renderScreen('/perfil', { '/perfil': <Profile /> })
+
+  test('el segundo toque de un toque doble no borra el peso', async () => {
+    await repos.profile.setWeight(localDay(new Date()), 80)
+    const { user } = open()
+    await user.click(await screen.findByRole('button', { name: 'Borrar el peso de 80 kg' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
+    expect(await db.bodyWeights.count()).toBe(1)
+    afterDoubleTap()
+    await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
+    await waitFor(async () => expect(await db.bodyWeights.count()).toBe(0))
+  })
+
+  test('sin respuestas no dice "0 respuestas"', async () => {
+    await repos.profile.addInjury('Codo')
+    const { user } = open()
+    await user.click(await screen.findByRole('button', { name: 'Codo' }))
+    await user.click(screen.getByRole('button', { name: 'Borrar con sus respuestas' }))
+    expect(screen.getByText('Se borra el nombre. No se puede deshacer.')).toBeInTheDocument()
+  })
+})
+
+test('al cambiar el día, la línea deja de decir "Hoy"', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 50))
+    await repos.profile.setMarked('Dominadas', true)
+    await repos.profile.setWeight('2026-12-29', 80)
+    await repos.maxes.add({ exerciseName: 'Dominadas', weightKg: 30, source: 'manual', countsBody: true })
+    renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
+    expect(await screen.findByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeInTheDocument()
+    vi.setSystemTime(new Date(2026, 11, 30, 0, 10))
+    window.dispatchEvent(new Event('pageshow'))
+    expect(await screen.findByText('RM: 110 kg en total. Tu último peso: 80 kg, del 29 dic.')).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
 })

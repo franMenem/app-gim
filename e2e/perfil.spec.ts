@@ -12,6 +12,8 @@ test.setTimeout(120_000)
 test.describe.configure({ mode: 'default' })
 
 const API_PORT = 8360
+/** Un nombre largo y sin espacios, que no puede ensanchar ninguna pantalla. */
+const INJURY = 'Muñecaizquierdaconnombrelarguisimoyxxxxx'
 const API = `http://127.0.0.1:${API_PORT}`
 
 const rutina = {
@@ -65,8 +67,11 @@ test('lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo disp
   await page.goto('/cuenta')
   await page.getByRole('button', { name: 'Perfil' }).click()
   await page.getByRole('button', { name: '+ Agregar lesión' }).click()
-  await page.getByLabel('Nombre').fill('Hombro')
+  await page.getByLabel('Nombre').fill(INJURY)
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await page.getByRole('button', { name: INJURY }).click()
+  await shoot(page, 'hoja-lesion')
+  await page.getByRole('button', { name: 'Cancelar' }).click()
   await page.getByLabel('Peso (kg)').fill('80')
   await page.getByRole('button', { name: 'Guardar peso' }).click()
   await expect.poll(() => count(page, 'bodyWeights')).toBe(1)
@@ -90,7 +95,7 @@ test('lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo disp
   await tickNext(page)
 
   await page.getByRole('link', { name: 'Terminar sesión' }).click()
-  await page.getByRole('button', { name: 'Subir dolor de hombro' }).click()
+  await page.getByRole('button', { name: `Subir dolor de ${INJURY.toLowerCase()}` }).click()
   await shoot(page, 'cierre')
   await page.getByRole('button', { name: 'Guardar y terminar' }).click()
 

@@ -169,6 +169,7 @@ export function Rest() {
   if (next && nextItem && nextName && currentMax && body && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
     const rm = rmOf(currentMax.get(names.keyOf(nextName)), body.of(nextName).body)
     const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, rm.base)
+    if (load.state === 'unknown') nextBody = { help: 'No se pudo leer tu perfil: no puedo calcular los kilos.' }
     if (load.state === 'ready' && load.body) nextBody = { line: rmLine(rm, formatPercent(load.percent)), help: helpText(load) }
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }

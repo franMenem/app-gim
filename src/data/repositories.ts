@@ -39,7 +39,8 @@ export type ItemEdit = {
 }
 /** Un ejercicio de una rutina que va a cambiar de nombre. */
 export type RenamePlace = { routineId: string; routine: string; day: string }
-export type NameStats = { sessions: number; maxKg?: number }
+/** `maxKg` es el RM como se lee hoy; en un ejercicio con peso corporal es el lastre, y `totalKg` el total. */
+export type NameStats = { sessions: number; maxKg?: number; totalKg?: number }
 export type RenameQuestion = {
   kind: AskKind
   from: string
@@ -51,6 +52,7 @@ export type RenameQuestion = {
   next: NameStats
   /** El RM que valdría al juntarlos. */
   joinedMaxKg?: number
+  joinedTotalKg?: number
 }
 /** `changed`: la situación cambió entre la pregunta y la respuesta, y no se escribió nada. */
 export type RenameResult = { status: 'saved' } | { status: 'changed' } | { status: 'question'; question: RenameQuestion }

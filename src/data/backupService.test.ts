@@ -288,7 +288,7 @@ describe('restaurar como cambio nuevo', () => {
     try {
       await importBackup(snapshot, other)
       expect(withoutStamps(await exportBackup(other))).toEqual(withoutStamps(snapshot))
-      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0 })
+      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0, injuries: 0, weights: 0 })
       await markBackupDone(at('2026-10-01T00:00:00.000Z'), other)
       expect(await backupReminderDue(at('2026-10-30T00:00:00.000Z'), other)).toBe(true)
       expect(await meta.get('lastBackupAt')).toBeUndefined()
@@ -630,5 +630,19 @@ describe('avisos en el respaldo', () => {
     await taken('Creatina')
     await importBackup({ ...(await exportBackup()), reminders: [], reminderLogs: [] })
     expect([await names(), await logNames()]).toEqual([[], []])
+  })
+})
+
+describe('recordatorio de respaldo: el perfil', () => {
+  test.each([
+    ['una lesión', () => createRepos().profile.addInjury('Codo')],
+    ['un peso', () => createRepos().profile.setWeight('2026-10-20', 80)],
+  ])('%s cargada después del último respaldo lo pide', async (_, add) => {
+    freezeAt('2026-10-01T10:00:00.000Z')
+    await markBackupDone(new Date())
+    freezeAt('2026-10-20T10:00:00.000Z')
+    expect(await backupReminderDue(new Date())).toBe(false)
+    await add()
+    expect(await backupReminderDue(new Date())).toBe(true)
   })
 })
