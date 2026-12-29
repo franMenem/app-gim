@@ -111,7 +111,7 @@ export function Rest() {
     if (leaving.current) return
     leaving.current = true
     void Promise.all([meta.set('restEndAt', undefined), meta.set('restFor', undefined)]).catch(() => undefined)
-    if (location.key !== 'default') navigate(-1)
+    if (session && location.key !== 'default') navigate(-1)
     else navigate(dayPath, { replace: true })
   }
 
