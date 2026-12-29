@@ -7,7 +7,7 @@ import mainBackup from '../domain/fixtures/respaldo-main.json'
 import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
-const { routines, sessions, maxes, meta } = createRepos()
+const { routines, sessions, maxes, meta, reminders } = createRepos()
 const DAY = 24 * 60 * 60 * 1000
 const at = (iso: string) => new Date(iso)
 
@@ -397,5 +397,62 @@ describe('recordatorio de respaldo', () => {
   test('markBackupDone guarda lastBackupAt', async () => {
     await markBackupDone(at('2026-10-21T12:00:00.000Z'))
     expect(await meta.get('lastBackupAt')).toBe('2026-10-21T12:00:00.000Z')
+  })
+})
+
+describe('avisos en el respaldo', () => {
+  const DAY_OF = '2026-12-28'
+  async function taken(name: string) {
+    const reminder = await reminders.create({ name, timeOfDay: '09:00', days: [1] })
+    await reminders.markTaken(reminder.id, DAY_OF)
+    return reminder
+  }
+  const names = async () => (await db.reminders.toArray()).map(r => r.name).sort()
+  const logNames = async () => (await db.reminderLogs.toArray()).map(l => l.name).sort()
+  const connect = () => meta.set('cloudConnectedAt', '2026-12-01T00:00:00.000Z')
+  /** Como el que guardó una versión anterior a los avisos. */
+  const old = ({ reminders: _r, reminderLogs: _l, ...rest }: BackupV1): BackupV1 => rest
+
+  test('ida y vuelta: exportar los incluye y restaurar los reemplaza', async () => {
+    await taken('Creatina')
+    const file = JSON.parse(JSON.stringify(await exportBackup()))
+    expect([file.version, file.reminders.length, file.reminderLogs.length]).toEqual([1, 1, 1])
+    const validated = validateBackup(file)
+    if (!validated.ok) throw new Error(validated.message)
+
+    await db.delete()
+    await db.open()
+    await connect()
+    await taken('Sobra')
+    await db.outbox.clear()
+    await importBackup(validated.backup)
+    expect(await names()).toEqual(['Creatina'])
+    expect(await logNames()).toEqual(['Creatina'])
+    const ops = (await db.outbox.toArray()).map(o => [o.table, o.op]).sort()
+    expect(ops).toEqual([['reminderLogs', 'delete'], ['reminderLogs', 'put'], ['reminders', 'delete'], ['reminders', 'put']])
+  })
+
+  test.each([true, false])('restaurar uno viejo no toca los avisos, lo tomado ni lo que falta subir de ellos (conectado: %s)', async connected => {
+    await routines.importDraft(sampleDraft(), 'Del archivo')
+    const file = old(await exportBackup())
+    if (connected) await connect()
+    const reminder = await taken('Creatina')
+    await reminders.remove((await taken('Borrado')).id)
+    const rows = async () => [await db.reminders.toArray(), await db.reminderLogs.toArray()]
+    const notes = () => db.outbox.where('key').startsWith('reminder').toArray()
+    const [before, pending] = [await rows(), await notes()]
+    expect(validateBackup(JSON.parse(JSON.stringify(file))).ok).toBe(true)
+
+    await importBackup(file)
+    expect(await rows()).toEqual(before)
+    expect(await notes()).toEqual(pending)
+    expect(await reminders.get(reminder.id)).toBeDefined()
+    expect((await db.routines.toArray()).map(r => r.name)).toEqual(['Del archivo'])
+  })
+
+  test('con las listas vacías sí los borra', async () => {
+    await taken('Creatina')
+    await importBackup({ ...(await exportBackup()), reminders: [], reminderLogs: [] })
+    expect([await names(), await logNames()]).toEqual([[], []])
   })
 })

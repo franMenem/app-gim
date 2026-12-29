@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { ExerciseMax, Routine, RoutineDay, RoutineItem, Session, SetLog } from '../domain/types'
+import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog } from '../domain/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
 
@@ -18,6 +18,8 @@ export class GymDb extends Dexie {
   sessions!: Table<Session, string>
   setLogs!: Table<SetLog, string>
   exerciseMaxes!: Table<ExerciseMax, string>
+  reminders!: Table<Reminder, string>
+  reminderLogs!: Table<ReminderLog, string>
   meta!: Table<MetaRow, string>
   outbox!: Table<OutboxRow, string>
   snapshots!: Table<SnapshotRow, string>
@@ -36,6 +38,7 @@ export class GymDb extends Dexie {
     this.version(2).stores({ outbox: 'key', snapshots: 'id' }).upgrade(annotateExisting)
     // no hay que tocar el cursor: su clave cambia con las tablas que se sincronizan (ver `CURSOR_KEY`)
     this.version(3).stores({ exerciseMaxes: 'id, exerciseKey' })
+    this.version(4).stores({ reminders: 'id', reminderLogs: 'id, day' })
   }
 }
 

@@ -18,7 +18,7 @@ export const rutinaB = {
 export const PASSWORD = 'prueba-local-1' // la de scripts/servidor_prueba.py
 export const GUEST = 'app-gimnasio'
 export const NO_ROUTINES = 'Todavía no tenés rutinas.'
-export const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes'] as const
+export const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs'] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>
 

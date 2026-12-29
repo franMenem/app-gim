@@ -1,10 +1,13 @@
-import type { ExerciseMax, Routine, RoutineDay, RoutineItem, Session, SetLog } from './types'
+import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './reminders'
+import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog } from './types'
 
 export type BackupV1 = {
   app: 'app-gimnasio'; version: 1; exportedAt: string
   routines: Routine[]; routineDays: RoutineDay[]; routineItems: RoutineItem[]; sessions: Session[]; setLogs: SetLog[]
   /** Falta en los respaldos de antes de los RM. */
   exerciseMaxes?: ExerciseMax[]
+  /** Faltan en los respaldos de antes de los avisos. */
+  reminders?: Reminder[]; reminderLogs?: ReminderLog[]
 }
 
 export type BackupValidation =
@@ -58,11 +61,13 @@ const ROW_CHECKS = {
     { itemId: str, weightKg: num, reps: int, durationSeconds: int },
   ),
   exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }),
+  reminders: shape({ ...STAMP, name: isReminderName, timeOfDay: isTimeOfDay, days: isWeekdays, isActive: bool }),
+  reminderLogs: shape({ ...STAMP, reminderId: str, name: isReminderName, day: isCalendarDay, takenAt: date }),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 /** Tablas sumadas después: un respaldo anterior no las trae. */
-const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes'])
+const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs'])
 
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }

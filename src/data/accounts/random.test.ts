@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { GymDb } from '../db'
 import { createMaxRepo } from '../dexie/maxes'
+import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -50,6 +51,7 @@ type Rows = Map<string, Row> // por `tabla:id`
 /** De qué fila cuelga cada una. */
 const PARENT: Partial<Record<SyncedTable, [SyncedTable, string]>> = {
   routineDays: ['routines', 'routineId'], routineItems: ['routineDays', 'dayId'], setLogs: ['sessions', 'sessionId'],
+  reminderLogs: ['reminders', 'reminderId'],
 }
 /** La fila o alguna de las que la tienen colgando está en `keys`. */
 function within(keys: Set<string>, rows: Rows, key: string): boolean {
@@ -61,7 +63,7 @@ function within(keys: Set<string>, rows: Rows, key: string): boolean {
 }
 
 /** Lo que se edita de cada tabla: con eso se comprueba que no se haya perdido el último cambio. */
-const EDITED: Partial<Record<SyncedTable, string>> = { routines: 'name', routineItems: 'name', setLogs: 'weightKg' }
+const EDITED: Partial<Record<SyncedTable, string>> = { routines: 'name', routineItems: 'name', setLogs: 'weightKg', reminders: 'name' }
 
 /** Un dispositivo: su `localStorage`, sus turnos, sus bases y la página abierta. */
 type Phone = {
@@ -284,6 +286,24 @@ async function run(seed: number, directed = false): Promise<void> {
     }))
   }
 
+  async function useReminders(phone: Phone): Promise<void> {
+    const db = phone.page.db
+    const repo = createReminderRepo(db)
+    const reminder = pick(await db.reminders.toArray())
+    const day = pick(['2026-12-26', '2026-12-27'])!
+    if (!reminder || ((await db.reminders.count()) < 3 && chance(0.3))) {
+      log(phone, `crea un aviso (${who(phone)})`)
+      await write(phone, () => repo.create({ name: `${who(phone)} A${int(1000)}`, timeOfDay: '09:00', days: [1] }))
+    } else if (chance(0.3)) {
+      log(phone, `renombra el aviso ${reminder.id.slice(0, 4)}`)
+      await write(phone, () => repo.update(reminder.id, { name: `${who(phone)} A${int(1000)}`, timeOfDay: '10:00', days: [2] }))
+    } else {
+      log(phone, `toma ${reminder.id.slice(0, 4)} el ${day}`)
+      // lo tomado queda con el nombre del aviso: la autoría es la de quien lo marca
+      await write(phone, () => repo.markTaken(reminder.id, day))
+    }
+  }
+
   async function edit(phone: Phone): Promise<void> {
     const db = phone.page.db
     const set = chance(0.5) ? pick(await db.setLogs.toArray()) : undefined
@@ -299,15 +319,17 @@ async function run(seed: number, directed = false): Promise<void> {
 
   async function remove(phone: Phone): Promise<void> {
     const db = phone.page.db
-    const kind = int(4)
-    const row = pick<{ id: string }>(await db.table(['routines', 'routineItems', 'setLogs', 'exerciseMaxes'][kind]).toArray())
+    const kind = int(6)
+    const row = pick<Record<string, string>>(await db.table(['routines', 'routineItems', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs'][kind]).toArray())
     if (!row) return
-    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie', 'el RM'][kind]} ${row.id.slice(0, 4)}`)
+    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie', 'el RM', 'el aviso', 'lo tomado'][kind]} ${row.id.slice(0, 4)}`)
     await write(phone, () =>
       kind === 0 ? createRoutineRepo(db).remove(row.id)
         : kind === 1 ? createRoutineRepo(db).removeItem(row.id)
           : kind === 2 ? createSessionRepo(db).removeSet(row.id)
-            : createMaxRepo(db).remove(row.id))
+            : kind === 3 ? createMaxRepo(db).remove(row.id)
+              : kind === 4 ? createReminderRepo(db).remove(row.id)
+                : createReminderRepo(db).undoTaken(row.reminderId, row.day))
   }
 
   async function sync(phone: Phone, faulty: boolean): Promise<void> {
@@ -424,7 +446,8 @@ async function run(seed: number, directed = false): Promise<void> {
     if (phone.asked) {
       // con la pregunta a la vista: contestarla, irse, o cargar y cambiar cosas desde otra pestaña. Solo no se
       // borra: borrar lo ya copiado es el límite aceptado (vuelve a aparecer en la cuenta)
-      const kind = int(26)
+      const kind = int(29)
+      if (kind >= 26) return useReminders(phone)
       if (kind < 9) return reply(phone, true, true)
       if (kind < 14) return reply(phone, false, true)
       if (kind < 16) {
@@ -439,7 +462,8 @@ async function run(seed: number, directed = false): Promise<void> {
       else await hang(phone)
       return
     }
-    const kind = int(22)
+    const kind = int(26)
+    if (kind >= 22) return useReminders(phone)
     if (kind < 3) await importRoutine(phone)
     else if (kind < 6) await fullSession(phone)
     else if (kind < 8) await edit(phone)

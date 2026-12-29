@@ -58,7 +58,9 @@ const sessionCookie = async (page: Page) => (await page.context().cookies()).fin
 const pendingLogout = (page: Page) => page.evaluate(() => localStorage.getItem('salidaPendiente'))
 const routineNames = async (page: Page, db?: string) => (await rows(page, 'routines', db)).map((r) => r.name).sort()
 const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => String(r.id)))
-const EMPTY: Dump = { routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [] }
+const EMPTY: Dump = {
+  routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
+}
 
 /** El link que muestra Personas, sin el origen: cada dispositivo lo abre en el suyo. */
 async function shownLink(page: Page, title: string): Promise<string> {

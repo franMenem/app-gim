@@ -25,6 +25,8 @@ function validBackup(): BackupV1 {
     exerciseMaxes: [
       { id: 'm1', ...stamp, exerciseName: 'Front Squat', exerciseKey: 'front squat', weightKg: 82.5, source: 'manual', setAt: '2026-10-20T10:30:00.000Z' },
     ],
+    reminders: [{ id: 'a1', ...stamp, name: 'Creatina 5 g', timeOfDay: '09:00', days: [1, 3, 5], isActive: true }],
+    reminderLogs: [{ id: 'a1:2026-10-20', ...stamp, reminderId: 'a1', name: 'Creatina 5 g', day: '2026-10-20', takenAt: '2026-10-20T12:00:00.000Z' }],
   }
 }
 
@@ -55,8 +57,15 @@ describe('validateBackup', () => {
   })
 
   test('acepta un respaldo vacío', () => {
-    const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [] }
+    const empty: BackupV1 = {
+      ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
+    }
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
+  })
+
+  test('acepta un respaldo sin las listas de avisos (anterior a ellos)', () => {
+    const { reminders: _r, reminderLogs: _l, ...old } = validBackup()
+    expect(validateBackup(old).ok).toBe(true)
   })
 
   test.each([
@@ -108,6 +117,11 @@ describe('validateBackup', () => {
     ['RM sin fecha', mutate(b => { delete b.exerciseMaxes[0].setAt }), DAMAGED],
     ['dos RM con el mismo id', mutate(b => { b.exerciseMaxes.push(b.exerciseMaxes[0]) }), DAMAGED],
     ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
+    ['avisos que no son un arreglo', mutate(b => { b.reminders = {} }), DAMAGED],
+    ['lo tomado en null', mutate(b => { b.reminderLogs = null }), DAMAGED],
+    ['aviso sin isActive', mutate(b => { delete b.reminders[0].isActive }), DAMAGED],
+    ['lo tomado sin aviso', mutate(b => { delete b.reminderLogs[0].reminderId }), DAMAGED],
+    ['avisos con el id repetido', mutate(b => { b.reminders.push(b.reminders[0]) }), DAMAGED],
   ])('rechaza %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })

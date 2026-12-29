@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { GymDb } from '../db'
+import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { syncNow } from '../sync/engine'
@@ -678,4 +679,53 @@ test('conectar al arrancar no toca una base que ya lo estaba', async () => {
   const before = await c.db.meta.toArray()
   await connectIfNeeded(c.db)
   expect(await c.db.meta.toArray()).toEqual(before)
+})
+
+test('cambiar de cuenta en el mismo teléfono y volver: cada una ve solo sus avisos y lo que marcó', async () => {
+  const day = '2026-12-28'
+  const addTaken = async (db: GymDb, name: string) => {
+    const repo = createReminderRepo(db)
+    const reminder = await repo.create({ name, timeOfDay: '09:00', days: [1] })
+    await repo.markTaken(reminder.id, day)
+  }
+  const mine = async (db: GymDb) => [(await db.reminders.toArray()).map(r => r.name), (await db.reminderLogs.toArray()).map(l => l.name)]
+  const switchOut = async (c: ReturnType<typeof page>) => {
+    expect(await syncNow(c.db, c.api)).toBe('ok')
+    expect(await leave(c)).toEqual({ kind: 'left' })
+    await settle()
+  }
+
+  let inside = await enteredAs('ana')
+  await addTaken(inside.db, 'de ana')
+  await switchOut(inside)
+  expect(await mine(page().db)).toEqual([[], []])
+
+  inside = await enteredAs('beto')
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+  expect(await mine(inside.db)).toEqual([[], []])
+  await addTaken(inside.db, 'de beto')
+  await switchOut(inside)
+
+  inside = await enteredAs('ana')
+  expect(await syncNow(inside.db, inside.api)).toBe('ok')
+  expect(await mine(inside.db)).toEqual([['de ana'], ['de ana']])
+  for (const [account, name] of [[ana, 'de ana'], [beto, 'de beto']] as const) {
+    expect(cloud.server(account.id).live('reminders').map(r => (r as unknown as { name: string }).name)).toEqual([name])
+  }
+})
+
+test('contestar "sí" pasa los avisos y lo tomado junto con lo demás', async () => {
+  const c = page()
+  await workout(c.db, 'Mía')
+  const repo = createReminderRepo(c.db)
+  const reminder = await repo.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+  await repo.markTaken(reminder.id, '2026-12-28')
+  expect((await enterAs('ana', c)).kind).toBe('ask')
+  expect(await answer(c, ana, true)).toEqual({ kind: 'entered' })
+  await settle()
+  const inside = page()
+  expect(await inside.db.reminders.count()).toBe(1)
+  expect(await inside.db.reminderLogs.count()).toBe(1)
+  expect(await c.db.reminders.count()).toBe(0)
+  expect(await c.db.reminderLogs.count()).toBe(0)
 })

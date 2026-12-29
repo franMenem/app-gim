@@ -56,7 +56,11 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
     const waiting = (await db.outbox.toArray()).filter(o => o.blocked === undefined)
     const sessions = await db.sessions.bulkGet(waiting.filter(o => o.table === 'sessions').map(o => o.id))
     const finished = new Set(sessions.filter(s => s?.finishedAt).map(s => s!.id))
-    return waiting.map(o => ({ token: o.token, closes: o.table === 'sessions' && finished.has(o.id) }))
+    // una sesión terminada, o cualquier cambio en los avisos: se suele bloquear el teléfono enseguida, y ahí iOS frena la app
+    return waiting.map(o => ({
+      token: o.token,
+      urgent: o.table === 'reminders' || o.table === 'reminderLogs' || (o.table === 'sessions' && finished.has(o.id)),
+    }))
   }).subscribe({
     next: waiting => {
       const before = seen
@@ -66,8 +70,7 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
       const fresh = waiting.filter(o => !before.has(o.token))
       if (fresh.length === 0) return
       clearTimeout(debounce)
-      // una sesión terminada se sube enseguida
-      if (fresh.some(o => o.closes)) void run()
+      if (fresh.some(o => o.urgent)) void run()
       else debounce = setTimeout(() => void run(), AFTER_CHANGE_MS)
     },
     error: () => void run(),

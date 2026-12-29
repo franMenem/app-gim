@@ -12,13 +12,15 @@ export function backupOf(tables: Pick<BackupV1, SyncedTable>): BackupV1 {
 
 /** Lee todas las tablas de la app en una sola transacción de lectura (una foto consistente). */
 export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
-  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs, db.exerciseMaxes], async () => backupOf({
+  return db.transaction('r', SYNCED_TABLES.map(t => db.table(t)), async () => backupOf({
     routines: await db.routines.toArray(),
     routineDays: await db.routineDays.toArray(),
     routineItems: await db.routineItems.toArray(),
     sessions: await db.sessions.toArray(),
     setLogs: await db.setLogs.toArray(),
     exerciseMaxes: await db.exerciseMaxes.toArray(),
+    reminders: await db.reminders.toArray(),
+    reminderLogs: await db.reminderLogs.toArray(),
   }))
 }
 

@@ -132,7 +132,7 @@ async function run(seed: number): Promise<void> {
       if (before.get(o.key) === o.token) continue
       const row = o.op === 'put' ? await d.db.table(o.table).get(o.id) : undefined
       const list = writes.get(o.key) ?? []
-      list.push({ stamp: Date.parse(o.updatedAt), device: d, row, strict: strict || o.table === 'setLogs' })
+      list.push({ stamp: Date.parse(o.updatedAt), device: d, row, strict: strict || ['setLogs', 'reminders', 'reminderLogs'].includes(o.table) })
       writes.set(o.key, list)
     }
     return result
@@ -147,10 +147,12 @@ async function run(seed: number): Promise<void> {
     const open = await d.sessions.getOpen()
     const items = await d.db.routineItems.toArray()
     const logs = await d.db.setLogs.toArray()
-    const kind = int(24)
+    const kind = int(30)
     const say = (text: string) => log(`${name(d)}: ${text}`)
 
-    if (routines.length === 0 || kind === 0) {
+    if (kind > 23) {
+      await useReminders(d, kind - 24)
+    } else if (routines.length === 0 || kind === 0) {
       if (routines.length >= 3) return
       say('importa una rutina')
       await write(d, () => d.routines.importDraft(sampleDraft(), `R${int(1000)}`))
@@ -218,8 +220,12 @@ async function run(seed: number): Promise<void> {
     } else if (kind === 17) {
       say('hace un respaldo')
       const backup = await exportBackup(d.db)
-      // a veces como los de antes de los RM, sin la tabla
+      // a veces como los de antes, sin las tablas que se sumaron después
       if (chance(0.3)) delete backup.exerciseMaxes
+      if (chance(0.3)) {
+        delete backup.reminders
+        delete backup.reminderLogs
+      }
       backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
@@ -243,6 +249,34 @@ async function run(seed: number): Promise<void> {
       say(`borra el RM ${max.id.slice(0, 4)} de ${max.exerciseName}`)
       maxCases.removed++
       await write(d, () => d.maxes.remove(max.id), true)
+    }
+  }
+
+  /** Pocos avisos y pocos días, así los dos dispositivos se pisan. */
+  async function useReminders(d: Device, which: number): Promise<void> {
+    const list = await d.reminders.list()
+    const reminder = pick(list)
+    const day = pick(['2026-12-26', '2026-12-27'])!
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    if (!reminder || which === 0) {
+      if (list.length >= 3) return
+      say('crea un aviso')
+      await write(d, () => d.reminders.create({ name: `A${int(1000)}`, timeOfDay: '09:00', days: [1, 2] }))
+    } else if (which === 1) {
+      say(`cambia el aviso ${reminder.id.slice(0, 4)}`)
+      await write(d, () => d.reminders.update(reminder.id, { name: `A${int(1000)}`, timeOfDay: `1${int(10)}:00`, days: [1 + int(7)] }))
+    } else if (which === 2) {
+      say(`pausa o activa ${reminder.id.slice(0, 4)}`)
+      await write(d, () => d.reminders.setActive(reminder.id, !reminder.isActive))
+    } else if (which === 3 && chance(0.4)) {
+      say(`borra el aviso ${reminder.id.slice(0, 4)}`)
+      await write(d, () => d.reminders.remove(reminder.id))
+    } else if (which === 4) {
+      say(`toma ${reminder.id.slice(0, 4)} el ${day}`)
+      await write(d, () => d.reminders.markTaken(reminder.id, day))
+    } else {
+      say(`deshace ${reminder.id.slice(0, 4)} el ${day}`)
+      await write(d, () => d.reminders.undoTaken(reminder.id, day))
     }
   }
 

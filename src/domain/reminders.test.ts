@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest'
+import {
+  formatDays, localDay, monthSummary, normalizeDays, reminderLogId, remindersForDay, validateName, validateReminder,
+} from './reminders'
+import type { Reminder, ReminderLog } from './types'
+
+const stamp = { createdAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z' }
+const reminder = (id: string, fields: Partial<Reminder> = {}): Reminder =>
+  ({ id, ...stamp, name: id, timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7], isActive: true, ...fields })
+const log = (name: string, day: string, reminderId = name): ReminderLog =>
+  ({ id: `${reminderId}:${day}`, ...stamp, reminderId, name, day, takenAt: stamp.createdAt })
+
+describe('validar', () => {
+  test('nombre: sin espacios en las puntas y de 1 a 80 caracteres por code point', () => {
+    for (const name of ['a', 'Creatina 5 g', 'a'.repeat(80), '💊'.repeat(80)]) expect([name, validateName(name)]).toEqual([name, true])
+    for (const name of ['', ' ', ' a', 'a ', 'a'.repeat(81), '💊'.repeat(81), 'a\u0000b', 'a\ud800']) {
+      expect([name, validateName(name)]).toEqual([name, false])
+    }
+  })
+
+  test('el aviso entero: nombre, hora y días', () => {
+    const good = { name: 'Magnesio', timeOfDay: '23:59', days: [7, 1] }
+    expect(validateReminder(good)).toBe(true)
+    for (const bad of [{ name: '' }, { timeOfDay: '24:00' }, { timeOfDay: '9:00' }, { days: [] }, { days: [0] }, { days: [8] }, { days: [1, 1] }, { days: [1.5] }]) {
+      expect([bad, validateReminder({ ...good, ...bad })]).toEqual([bad, false])
+    }
+  })
+
+  test('los días quedan ordenados y sin repetir', () => {
+    expect(normalizeDays([5, 1, 5, 3, 1])).toEqual([1, 3, 5])
+  })
+})
+
+describe('el día', () => {
+  test('es el local del teléfono, no el de UTC', () => {
+    expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+    expect(localDay(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31')
+  })
+
+  test('el id de lo tomado sale del aviso y el día', () => {
+    expect(reminderLogId('abc', '2026-12-28')).toBe('abc:2026-12-28')
+  })
+
+  test('tocan los activos de ese día de la semana, por hora y después nombre', () => {
+    // 2026-12-28 es lunes y 2026-12-27, domingo
+    const list = [
+      reminder('Zinc'),
+      reminder('Magnesio', { timeOfDay: '22:00' }),
+      reminder('Creatina'),
+      reminder('Pausado', { isActive: false }),
+      reminder('Martes', { days: [2] }),
+      reminder('Domingo', { days: [7], timeOfDay: '07:00' }),
+    ]
+    expect(remindersForDay(list, '2026-12-28').map(r => r.name)).toEqual(['Creatina', 'Zinc', 'Magnesio'])
+    expect(remindersForDay(list, '2026-12-27').map(r => r.name)).toEqual(['Domingo', 'Creatina', 'Zinc', 'Magnesio'])
+  })
+})
+
+test('los días para la lista', () => {
+  expect(formatDays([1, 2, 3, 4, 5, 6, 7])).toBe('todos los días')
+  expect(formatDays([5, 1, 3])).toBe('lun, mié y vie')
+  expect(formatDays([7])).toBe('dom')
+  expect(formatDays([6, 7])).toBe('sáb y dom')
+  expect(formatDays([2, 4])).toBe('mar y jue')
+})
+
+test('resumen del mes: por nombre, los días tomados, cuántas veces y el total de días', () => {
+  const logs = [
+    log('Magnesio', '2026-12-02'),
+    log('Creatina', '2026-12-03', 'mañana'),
+    log('Creatina', '2026-12-01', 'mañana'),
+    log('Creatina', '2026-12-03', 'noche'),
+    log('Creatina', '2026-11-30', 'mañana'),
+    log('Creatina', '2027-01-01', 'mañana'),
+  ]
+  expect(monthSummary(logs, '2026-12')).toEqual([
+    { name: 'Creatina', days: [{ day: '2026-12-01', count: 1 }, { day: '2026-12-03', count: 2 }], total: 2 },
+    { name: 'Magnesio', days: [{ day: '2026-12-02', count: 1 }], total: 1 },
+  ])
+  expect(monthSummary([], '2026-12')).toEqual([])
+})

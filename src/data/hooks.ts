@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
-import type { ExerciseMax, Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
 import { useCloudContext } from './cloudContext'
@@ -68,6 +69,48 @@ export function useRoutines(): Routine[] | undefined {
 export function useDayCounts(): Record<string, number> | undefined {
   const { routines } = useRepos()
   return useLiveQuery(() => routines.countDays(), [routines])
+}
+
+/** Todos los avisos, también los pausados, por hora y después nombre. */
+export function useReminders(): Reminder[] | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(() => reminders.list(), [reminders])
+}
+
+export type DayReminder = { reminder: Reminder; log?: ReminderLog }
+
+/** Los que tocan `day` ("AAAA-MM-DD"), con lo tomado. Nunca devuelve los de otro día (ver `useSessionTree`). */
+export function useDayReminders(day: string): DayReminder[] | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => {
+    const [all, logs] = await Promise.all([reminders.list(), reminders.logsForDay(day)])
+    const taken = new Map(logs.map(log => [log.reminderId, log]))
+    const items = remindersForDay(all, day).map((reminder): DayReminder => {
+      const log = taken.get(reminder.id)
+      return log ? { reminder, log } : { reminder }
+    })
+    return { day, items }
+  }, [reminders, day])
+  return result && result.day === day ? result.items : undefined
+}
+
+export function useReminder(id: string): Reminder | null | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => ({ id, reminder: (await reminders.get(id)) ?? null }), [reminders, id])
+  return result && result.id === id ? result.reminder : undefined
+}
+
+/** Lo tomado en un mes ("AAAA-MM"). Se resume con `monthSummary`. */
+export function useMonthReminderLogs(month: string): ReminderLog[] | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => ({ month, logs: await reminders.logsForMonth(month) }), [reminders, month])
+  return result && result.month === month ? result.logs : undefined
+}
+
+/** Ids de los avisos con algo sin subir. */
+export function useUnsyncedReminders(): string[] | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(() => reminders.unsyncedIds(), [reminders])
 }
 
 /** Lo que hay en la base de la página, para mostrar antes de entrar. */

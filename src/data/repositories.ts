@@ -1,4 +1,6 @@
-import type { ExerciseMax, ItemDraft, Routine, RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog } from '../domain/types'
+import type {
+  ExerciseMax, ItemDraft, Reminder, ReminderLog, Routine, RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog,
+} from '../domain/types'
 
 export interface RoutineRepo {
   importDraft(draft: RoutineDraft, name: string, durationWeeks?: number): Promise<Routine>   // queda activa
@@ -57,4 +59,24 @@ export interface MetaRepo {
   set(key: string, value: string | undefined): Promise<void>
 }
 
-export type Repos = { routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo }
+export type ReminderDraft = { name: string; timeOfDay: string; days: number[]; isActive?: boolean }
+
+export interface ReminderRepo {
+  list(): Promise<Reminder[]>                                              // por hora y después nombre
+  get(id: string): Promise<Reminder | undefined>
+  create(draft: ReminderDraft): Promise<Reminder>                          // queda activo salvo que se pida lo contrario
+  update(id: string, draft: ReminderDraft): Promise<void>
+  setActive(id: string, isActive: boolean): Promise<void>
+  remove(id: string): Promise<void>                                        // no borra lo tomado
+  /** Marcarlo de nuevo no cambia nada: queda la primera hora. */
+  markTaken(reminderId: string, day: string): Promise<ReminderLog>
+  undoTaken(reminderId: string, day: string): Promise<void>
+  logsForDay(day: string): Promise<ReminderLog[]>
+  logsForMonth(month: string): Promise<ReminderLog[]>                      // "AAAA-MM"
+  /** Los avisos con algo sin subir, propio o de lo tomado (también lo borrado). */
+  unsyncedIds(): Promise<string[]>
+}
+
+export type Repos = {
+  routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo
+}

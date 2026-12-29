@@ -2,6 +2,7 @@
 import { GymDb } from '../db'
 import { createMaxRepo } from '../dexie/maxes'
 import { createMetaRepo } from '../dexie/meta'
+import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -19,6 +20,7 @@ export function createDevice(name: string, server: FakeServer) {
     routines: createRoutineRepo(db),
     sessions: createSessionRepo(db),
     maxes: createMaxRepo(db),
+    reminders: createReminderRepo(db),
     meta: createMetaRepo(db),
   }
 }
