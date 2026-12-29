@@ -61,6 +61,7 @@ const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => Strin
 const EMPTY: Dump = {
   routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
   foodEntries: [], customFoods: [], calorieGoals: [], exerciseAliases: [],
+  dietDays: [], dietNotes: [], foodMarks: [],
 }
 
 /** Un aviso ya marcado como tomado, para que las dos tablas de avisos tengan filas. */
