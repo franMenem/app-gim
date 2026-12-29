@@ -4,7 +4,7 @@ import { CaloriesChart } from '../../components/food/CaloriesChart'
 import { FoodPage } from '../../components/food/FoodPage'
 import { Segmented } from '../../components/food/Segmented'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { useEntriesBetween, useGoals } from '../../data/foodHooks'
+import { useEntriesBetween, useGoals, useMarksBetween } from '../../data/foodHooks'
 import { useToday } from '../../data/hooks'
 import { formatInt } from '../../domain/food/numbers'
 import { trend, trendStart, weekAverage, type TrendRange } from '../../domain/food/trend'
@@ -21,9 +21,10 @@ export function FoodCalories() {
   const read = useRef<FoodEntry[]>()
   read.current = useEntriesBetween(trendStart(today), today) ?? read.current
   const entries = read.current
+  const readMarks = useRef<FoodMark[]>()
+  readMarks.current = useMarksBetween(trendStart(today), today) ?? readMarks.current
+  const marks = readMarks.current
   const goals = useGoals()
-  // todavía no se lee lo anotado sin cantidad
-  const marks: FoodMark[] = []
 
   return (
     <FoodPage>
@@ -34,7 +35,7 @@ export function FoodCalories() {
         options={[['days', '2 semanas'], ['weeks', '3 meses']]}
         onChange={setRange}
       />
-      {!entries || !goals ? (
+      {!entries || !marks || !goals ? (
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
       ) : (
         <Calories range={range} {...trend(range, entries, goals, today, marks)} average={weekAverage(entries, today, marks)} />
