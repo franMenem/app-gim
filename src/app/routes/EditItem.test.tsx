@@ -412,3 +412,10 @@ describe('ejercicio nuevo', () => {
     expect(await dayItems(0)).toHaveLength(3)
   })
 })
+
+test('la carga objetivo explica que puede ser un porcentaje', async () => {
+  renderEditor(press.id)
+  expect(await screen.findByLabelText('Carga objetivo')).toHaveAccessibleDescription(
+    'Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%.',
+  )
+})

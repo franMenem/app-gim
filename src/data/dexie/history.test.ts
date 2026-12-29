@@ -139,3 +139,15 @@ describe('HistoryRepo', () => {
     expect(await history.doneInstead('Back Squat')).toEqual([{ name: 'Front Squat', count: 1 }])
   })
 })
+
+test('allLogs trae las series de todos los ejercicios, cada uno en el mismo orden que logsForExercise', async () => {
+  const s = await sessions.start(routine.id, tree.days[0].id)
+  await log(s, 'Remo', 2, '2026-10-20T10:10:00.000Z')
+  await log(s, 'Back Squat', 1, '2026-10-20T10:05:00.000Z')
+  await log(s, 'Remo', 1, '2026-10-20T10:00:00.000Z')
+  const all = await history.allLogs()
+  expect(all).toHaveLength(3)
+  for (const key of ['remo', 'back squat']) {
+    expect(all.filter(l => l.exerciseKey === key)).toEqual(await history.logsForExercise(key))
+  }
+})

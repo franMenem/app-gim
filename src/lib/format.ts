@@ -111,3 +111,20 @@ export function dayLabel(name: string): string {
   const key = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   return SHORT_DAYS[key] ?? clean
 }
+
+/** "9:04", en hora local. */
+export function formatTime(value: string | Date): string {
+  const date = toDate(value)
+  return isValid(date) ? `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}` : NO_DATE
+}
+
+/** "09:00" → "9:00". */
+export const formatTimeOfDay = (timeOfDay: string): string => timeOfDay.replace(/^0/, '')
+
+/** "AAAA-MM-DD" como fecha local: `new Date(day)` la tomaría en UTC. */
+export function parseDay(day: string): Date {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(year, month - 1, date)
+}
+
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

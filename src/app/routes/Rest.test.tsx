@@ -303,3 +303,33 @@ describe('con otra rutina activa', () => {
     expect(screen.getByRole('region', { name: 'Lo que sigue' })).toHaveTextContent('Box Jump · serie 1')
   })
 })
+
+describe('carga por porcentaje del RM', () => {
+  /** La última vez se hizo 60 kg × 8. */
+  async function lastTime() {
+    const earlier: Session = { ...session, id: crypto.randomUUID(), startedAt: '2026-10-06T10:00:00.000Z', finishedAt: '2026-10-06T11:00:00.000Z', overrides: { swaps: {}, joins: [] } }
+    await db.sessions.add(earlier)
+    await repos.sessions.logSet({ sessionId: earlier.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 60, reps: 8, doneAt: '2026-10-06T10:30:00.000Z' })
+  }
+
+  test.each([['75%', '75 kg × 5'], ['75 kg', '60 kg × 8']])('con carga "%s", "Lo que sigue" dice %s', async (targetLoad, shown) => {
+    await db.routineItems.update(squat.id, { targetLoad })
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
+    await lastTime()
+    await startRest(60)
+    renderRest()
+    const next = await screen.findByRole('region', { name: 'Lo que sigue' })
+    expect(await within(next).findByText(shown)).toBeInTheDocument()
+  })
+
+  test('"Lo que sigue" muestra los kilos calculados y los recalcula si cambia el RM', async () => {
+    await db.routineItems.update(squat.id, { targetLoad: '75%' })
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    await startRest(60)
+    renderRest()
+    const next = await screen.findByRole('region', { name: 'Lo que sigue' })
+    expect(await within(next).findByText('45 kg × 5')).toBeInTheDocument()
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 64, source: 'manual' })
+    expect(await within(next).findByText('47,5 kg × 5')).toBeInTheDocument()
+  })
+})

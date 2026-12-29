@@ -237,10 +237,10 @@ test.each(['/comida/agregar', '/comida/agregar?dia=2026-03-11&comida=cena', '/co
   },
 )
 
-test('el menú: Comida entre Rutina y Mis rutinas, visible en /comida y no en Agregar', async () => {
+test('el menú: Comida entre Rutina y Progreso, visible en /comida y no en Agregar', async () => {
   const { user } = open('/rutina')
   const names = () => [...screen.getByRole('navigation', { name: 'Secciones' }).querySelectorAll('a')].map((a) => a.textContent)
-  expect(names()).toEqual(['Hoy', 'Rutina', 'Comida', 'Mis rutinas'])
+  expect(names()).toEqual(['Hoy', 'Rutina', 'Comida', 'Progreso', 'Mis rutinas'])
   await user.click(screen.getByRole('link', { name: 'Comida' }))
   expect(screen.getByRole('heading', { level: 1, name: 'Comida' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Comida' })).toHaveAttribute('aria-current', 'page')

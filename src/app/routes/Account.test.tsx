@@ -518,6 +518,40 @@ describe('respaldo', () => {
     expect(await screen.findByText('Último: hoy')).toBeInTheDocument()
   })
 
+  test('cuenta los RM que trae el respaldo', async () => {
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    const backupText = JSON.stringify(await exportBackup())
+    const { user } = renderPanel(ana)
+    await choose(user, 'Archivo de respaldo', jsonFile(backupText))
+    expect(await screen.findByText('El respaldo tiene 0 rutinas, 0 sesiones, 0 series y 1 RM.')).toBeInTheDocument()
+  })
+
+  test('un respaldo de antes de los RM avisa que los de este dispositivo se conservan', async () => {
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    const { exerciseMaxes: _, ...old } = await exportBackup()
+    const { user } = renderPanel(ana)
+    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(old)))
+    expect(await screen.findByText('El respaldo tiene 0 rutinas, 0 sesiones y 0 series.')).toBeInTheDocument()
+    expect(await screen.findByText('Este respaldo no trae RM: los de este dispositivo se conservan.')).toBeInTheDocument()
+  })
+
+  test('si el respaldo trae avisos, dice que también se reemplazan', async () => {
+    await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    const backup = await exportBackup()
+    const { user } = renderPanel(ana)
+    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
+    expect(await screen.findByText(
+      'Al restaurarlo se reemplazan los datos, también los avisos y lo tomado, en todos tus dispositivos. No se mezclan.',
+    )).toBeInTheDocument()
+  })
+
+  test('un respaldo anterior a los avisos no los nombra: no los toca', async () => {
+    const { reminders: _, reminderLogs: __, ...old } = await exportBackup()
+    const { user } = renderPanel(ana)
+    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(old)))
+    expect(await screen.findByText('Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
+  })
+
   test('cancelar la restauración no cambia nada', async () => {
     await seedRoutine()
     const backupText = JSON.stringify(await exportBackup())
@@ -622,7 +656,8 @@ describe('restaurar con una cuenta', () => {
 
   test('restaurar con cuenta sincroniza antes y después, y avisa que cambia todos tus dispositivos', async () => {
     const { user, button } = await chooseBackup()
-    expect(screen.getByText('Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
+    // el respaldo de ahora trae los avisos, aunque estén vacíos: restaurarlo los reemplaza igual
+    expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos y lo tomado, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
     await user.click(button)
     expect(await screen.findByText('Listo: se restauraron tus datos.')).toBeInTheDocument()
     await waitFor(() => expect(server.live('routines')).toMatchObject([{ name: 'Del respaldo' }]))

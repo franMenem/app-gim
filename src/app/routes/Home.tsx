@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
+import { RemindersNotice, RemindersToday } from '../../components/RemindersToday'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useFinishedSessions, useOpenSession, useSessionTree, useStalePending } from '../../data/hooks'
 import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
@@ -44,15 +45,19 @@ export function Home() {
   const openDay = open ? openTree?.days.find((d) => d.id === open.dayId) : undefined
 
   if (tree === null) {
-    if (!open) return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} />
+    if (!open) {
+      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<RemindersToday />} />
+    }
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
+        <RemindersNotice />
         {stalePending && <StaleNotice />}
         {openDay ? (
           <FeaturedDay day={openDay} label="Sesión en curso" action="Seguir" onClick={() => navigate(`/dia/${open.dayId}`)} />
         ) : (
           <StrandedSession sessionId={open.id} />
         )}
+        <RemindersToday />
       </main>
     )
   }
@@ -101,6 +106,7 @@ export function Home() {
         </Link>
       </header>
 
+      <RemindersNotice />
       <InstallNotice>{INSTALL_TEXT}</InstallNotice>
       {stalePending && <StaleNotice />}
       <BackupReminder />
@@ -117,6 +123,8 @@ export function Home() {
       )}
 
       {open && !openDay && <StrandedSession sessionId={open.id} />}
+
+      <RemindersToday />
 
       <section className="flex flex-col gap-2">
         <h2 className={sectionTitle}>O elegí otro día</h2>

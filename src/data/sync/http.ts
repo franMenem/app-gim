@@ -4,7 +4,7 @@ import { ApiError } from './client'
 const TIMEOUT_MS = 30_000
 
 export type Post = (
-  path: string, body?: unknown, options?: { account?: string; method?: 'GET' | 'POST' },
+  path: string, body?: unknown, options?: { account?: string; method?: 'GET' | 'POST' | 'PUT' | 'DELETE' },
 ) => Promise<{ status: number; text: string }>
 
 /**

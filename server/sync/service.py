@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from server.accounts import store
 from server.auth import current_account
+from server.reminders import service as reminders
 from server.sync import models
 from server.sync.tables import TABLES, Table
 
@@ -220,6 +221,8 @@ def sync(
         state = _load(conn, owner_id, incoming)
         changed, stale = _merge(state, incoming)
         _save(conn, owner_id, state, changed)
+        if any(table == "reminders" for table, _ in changed):
+            reminders.plan_after_sync(conn, owner_id)
         if changed:
             state.update(_keep_sessions_with_sets(conn, owner_id))
         found = _news(conn, owner_id, cursor)

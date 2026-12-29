@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { matchPath, NavLink, useLocation } from 'react-router-dom'
 
-const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/']
+const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/', '/avisos/']
 // exactas: en `/cuenta/link` se sigue viendo
 const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta', '/comida/agregar', '/comida/cantidad', '/comida/anotado/:id', '/comida/alimento', '/comida/alimento/:id', '/comida/objetivo', '/comida/calorias']
 
@@ -49,6 +49,16 @@ const tabs: Array<{ to: string; label: string; end?: boolean; icon: ReactNode }>
     ),
   },
   {
+    to: '/progreso',
+    label: 'Progreso',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M4 4v16h16" />
+        <path d="M7 15l4-4 3 3 6-6" />
+      </svg>
+    ),
+  },
+  {
     to: '/rutinas',
     label: 'Mis rutinas',
     icon: (
@@ -75,7 +85,7 @@ export function BottomNav() {
           to={tab.to}
           end={tab.end}
           className={({ isActive }) =>
-            `flex min-h-[56px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${
+            `flex min-h-[56px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap text-xs font-medium ${
               isActive ? 'text-accent' : 'text-muted'
             }`
           }

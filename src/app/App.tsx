@@ -3,13 +3,16 @@ import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
 import { UpdateBanner } from '../components/UpdateBanner'
+import { useCloudContext } from '../data/cloudContext'
 import { useAccount } from '../data/CloudProvider'
+import { useHasActiveReminders } from '../data/hooks'
 import { Account } from './routes/Account'
 import { AccountLink } from './routes/AccountLink'
 import { AddRoutine } from './routes/AddRoutine'
 import { Close } from './routes/Close'
 import { useReturnToDay, useWatchAway } from './foodDay'
 import { Day } from './routes/Day'
+import { EditReminder } from './routes/EditReminder'
 import { EditItem } from './routes/EditItem'
 import { Food } from './routes/Food'
 import { FoodAdd } from './routes/FoodAdd'
@@ -20,6 +23,9 @@ import { FoodGoal } from './routes/FoodGoal'
 import { FoodNoted } from './routes/FoodNoted'
 import { History } from './routes/History'
 import { Home } from './routes/Home'
+import { Progress } from './routes/Progress'
+import { ReminderHistory } from './routes/ReminderHistory'
+import { Reminders } from './routes/Reminders'
 import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
@@ -33,7 +39,43 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
+/** La dirección que manda `avisos-sw.js`, si es de Avisos en esta app. */
+function reminderPath(data: unknown): string | undefined {
+  const { type, url } = (data ?? {}) as { type?: unknown; url?: unknown }
+  if (type !== 'AVISOS_NAVEGAR' || typeof url !== 'string') return
+  try {
+    const { origin, pathname, search } = new URL(url, location.origin)
+    if (origin === location.origin && matchPath('/avisos/*', pathname)) return pathname + search
+  } catch {
+    // no era una dirección
+  }
+}
+
+/** Navega al tocar una notificación con la app abierta, y con avisos activos tiene lista la clave para prenderlos. */
+function useReminderPhone() {
+  const navigate = useNavigate()
+  const { phone } = useCloudContext()
+  const hasActive = useHasActiveReminders()
+
+  useEffect(() => {
+    if (hasActive) void phone.loadKey()
+  }, [hasActive, phone])
+
+  useEffect(() => {
+    const worker = navigator.serviceWorker
+    if (!worker) return
+    const onMessage = (event: Event) => {
+      const path = reminderPath((event as MessageEvent).data)
+      if (path) navigate(path)
+    }
+    worker.addEventListener('message', onMessage)
+    worker.startMessages?.()
+    return () => worker.removeEventListener('message', onMessage)
+  }, [navigate])
+}
+
 export function App() {
+  useReminderPhone()
   // se leyó de `localStorage` al cargar: no hay un "cargando" en el que mostrar Entrar por error
   const { account } = useAccount()
   const { pathname } = useLocation()
@@ -66,6 +108,7 @@ export function App() {
           <Route path="/cierre" element={<Close />} />
           <Route path="/historial/:exerciseKey" element={<History />} />
           <Route path="/rutina" element={<Routine />} />
+          <Route path="/progreso" element={<Progress />} />
           <Route path="/rutinas" element={<Routines />} />
           <Route path="/comida" element={<Food />} />
           <Route path="/comida/agregar" element={<FoodAdd />} />
@@ -77,6 +120,10 @@ export function App() {
           <Route path="/comida/calorias" element={<FoodCalories />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
+          <Route path="/avisos" element={<Reminders />} />
+          <Route path="/avisos/nuevo" element={<EditReminder />} />
+          <Route path="/avisos/historial" element={<ReminderHistory />} />
+          <Route path="/avisos/:id" element={<EditReminder />} />
           <Route path="/cuenta" element={<Account />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />

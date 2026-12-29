@@ -6,8 +6,8 @@ import type { SyncedTable } from './track'
 
 const AFTER_CHANGE_MS = 5_000
 const RETRY_MS = [10_000, 30_000, 120_000, 300_000]
-// anotar y bloquear el teléfono es lo normal, y ahí iOS frena la app: la comida no espera
-const AT_ONCE: ReadonlySet<SyncedTable> = new Set(['foodEntries', 'customFoods', 'calorieGoals'])
+/** Sus cambios no esperan, tampoco los borrados. */
+const URGENT: ReadonlySet<SyncedTable> = new Set(['reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals'])
 
 export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () => void {
   let stopped = false
@@ -59,7 +59,8 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
     const waiting = (await db.outbox.toArray()).filter(o => o.blocked === undefined)
     const sessions = await db.sessions.bulkGet(waiting.filter(o => o.table === 'sessions').map(o => o.id))
     const finished = new Set(sessions.filter(s => s?.finishedAt).map(s => s!.id))
-    return waiting.map(o => ({ token: o.token, atOnce: AT_ONCE.has(o.table) || (o.table === 'sessions' && finished.has(o.id)) }))
+    // una sesión terminada, los avisos y la comida: se suele bloquear el teléfono enseguida, y ahí iOS frena la app
+    return waiting.map(o => ({ token: o.token, urgent: URGENT.has(o.table) || (o.table === 'sessions' && finished.has(o.id)) }))
   }).subscribe({
     next: waiting => {
       const before = seen
@@ -69,8 +70,7 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
       const fresh = waiting.filter(o => !before.has(o.token))
       if (fresh.length === 0) return
       clearTimeout(debounce)
-      // una sesión terminada y la comida se suben enseguida
-      if (fresh.some(o => o.atOnce)) void run()
+      if (fresh.some(o => o.urgent)) void run()
       else debounce = setTimeout(() => void run(), AFTER_CHANGE_MS)
     },
     error: () => void run(),

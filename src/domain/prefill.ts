@@ -1,3 +1,4 @@
+import type { PlannedLoad } from './load'
 import { parseReps } from './text'
 import type { SetLog } from './types'
 
@@ -13,17 +14,25 @@ function referenceLog(setNumber: number, logs: SetLog[]): SetLog | undefined {
   return sorted[0]
 }
 
-/** Peso y repeticiones (o duración) con los que se precarga la serie `setNumber`. `lastSessionLogs` son las series de la última sesión con ese ejercicio. */
-export function prefillFor(reps: string, setNumber: number, lastSessionLogs: SetLog[]): Prefill {
+/**
+ * Peso y repeticiones (o duración) con los que se precarga la serie `setNumber`. `lastSessionLogs` son las series de la
+ * última sesión con ese ejercicio; `planned`, si viene, es la carga de hoy. Con porcentaje, las repeticiones o la duración
+ * salen de la rutina (las de la última sesión solo si `reps` no trae un número) y, si hay RM, el peso sale del RM.
+ */
+export function prefillFor(reps: string, setNumber: number, lastSessionLogs: SetLog[], planned?: PlannedLoad): Prefill {
   const ref = referenceLog(setNumber, lastSessionLogs)
+  const parsed = parseReps(reps)
+  const fromRoutine = planned !== undefined && planned.state !== 'none' && parsed.kind !== 'none'
   const result: Prefill = {}
   if (ref?.weightKg !== undefined) result.weightKg = ref.weightKg
-  if (ref?.reps !== undefined) result.reps = ref.reps
-  if (ref?.durationSeconds !== undefined) result.durationSeconds = ref.durationSeconds
+  if (!fromRoutine) {
+    if (ref?.reps !== undefined) result.reps = ref.reps
+    if (ref?.durationSeconds !== undefined) result.durationSeconds = ref.durationSeconds
+  }
   if (result.reps === undefined && result.durationSeconds === undefined) {
-    const parsed = parseReps(reps)
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
+  if (planned?.state === 'ready') result.weightKg = planned.lowKg
   return result
 }

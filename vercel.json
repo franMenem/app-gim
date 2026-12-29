@@ -1,7 +1,15 @@
 {
   "framework": "vite",
   "regions": ["gru1"],
-  "functions": { "api/index.py": { "maxDuration": 300, "excludeFiles": "{node_modules,dist,src,e2e,public,data,docs,scripts}/**" } },
+  "functions": {
+    "api/index.py": { "maxDuration": 300, "excludeFiles": "{node_modules,dist,src,e2e,public,data,docs,scripts}/**" },
+    "api/cola.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules,dist,src,e2e,public,data,docs,scripts}/**",
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "avisos" }]
+    }
+  },
+  "schedules": { "avisos-plan": { "schedule": "0 */6 * * *", "topic": "avisos" } },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }

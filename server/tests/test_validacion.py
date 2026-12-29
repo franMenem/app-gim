@@ -8,12 +8,15 @@ from pydantic import ValidationError
 
 from server.sync.tables import TABLES
 
-from .rows import calorie_goal, custom_food, food_entry, routine, routine_day, routine_item, session, set_log
+from .rows import (
+    calorie_goal, custom_food, exercise_max, food_entry, reminder, reminder_log, routine, routine_day, routine_item, session, set_log,
+)
 
 FIXTURES = Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures"
 SHARED = json.loads((FIXTURES / "validacion.json").read_text(encoding="utf-8"))
 ROWS = {
     "routines": routine, "routineDays": routine_day, "routineItems": routine_item, "sessions": session, "setLogs": set_log,
+    "exerciseMaxes": exercise_max, "reminders": reminder, "reminderLogs": reminder_log,
     "foodEntries": food_entry, "customFoods": custom_food, "calorieGoals": calorie_goal,
 }
 

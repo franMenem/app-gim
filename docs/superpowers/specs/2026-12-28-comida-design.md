@@ -1,6 +1,6 @@
 # Comida, entrega 1 — diseño y plan
 
-Fecha: 28/12/2026 · Estado: revisado en cinco rondas; falta el OK de Fran para construir · Ticket: FUN-5
+Fecha: 28/12/2026 · Estado: construido e integrado con RM y avisos; sin publicar · Ticket: FUN-5
 Se apoya en: nube (26/12), cuentas (28/12), RM y progresiones (28/12).
 
 ## 1. Qué se busca
@@ -168,7 +168,7 @@ type CalorieGoal = Stamped & { day: string; kcal?: number }   // id = day; sin `
 
 **Tablas locales, versión 5:** `foodEntries: 'id, day'`, `customFoods: 'id'`, `calorieGoals: 'id'`. El cursor de sincronización se guarda en `meta` con una clave que lleva las tablas que se sincronizan (`syncCursor:<tablas>`): una app que conocía menos ignora las filas del resto pero avanza su cursor, y puede seguir escribiéndolo (una página vieja abierta, o una versión anterior publicada de nuevo). Así ese cursor no se usa y, al sumar una tabla, el dispositivo vuelve a bajar todo una vez.
 
-**Migración `006_food.sql`:** `food_entries`, `custom_foods` y `calorie_goals`, con el patrón de las demás (clave `(owner_id, id)`, índice `(owner_id, rev)`, sin claves foráneas). Los números van en `double precision`; `day`, en `text`. El servidor valida lo mismo que el respaldo: `day` es una fecha que existe, `grams`, `units` y `portionGrams` mayores a 0, y calorías y proteínas de 0 o más. Los límites de la sección 5 son solo de la pantalla: un cambio futuro no tiene que trabar filas viejas.
+**Migración `006_food.sql`:** `food_entries`, `custom_foods` y `calorie_goals`, con el patrón de las demás (clave `(owner_id, id)`, índice `(owner_id, rev)`, sin claves foráneas). Los números van en `double precision`; `day`, en `text`. El servidor valida lo mismo que el respaldo: `day` es una fecha que existe, con la misma regla que lo tomado en Avisos (del año 1 al 9999), `grams`, `units` y `portionGrams` mayores a 0, y calorías y proteínas de 0 o más. Los límites de la sección 5 son solo de la pantalla: un cambio futuro no tiene que trabar filas viejas.
 
 **Repositorio `FoodRepo`:** `entriesForDay`, `entriesBetween`, `recentFoods`, `addEntry`, `updateEntry`, `removeEntry`, `customFoods`, `saveCustomFood`, `removeCustomFood`, `goals`, `setGoal`. Los días se leen por índice, nunca la tabla entera (salvo el recordatorio de respaldo, que filtra por `createdAt`).
 
@@ -180,10 +180,10 @@ Lugares que recorren o listan tablas:
 | `apply.ts`, borrados | La rama de rutinas se limita a sus tres tablas |
 | `engine.ts`, `PUT_ORDER` | Las tres al final; el orden entre ellas no importa |
 | `backup.ts` y `backupService.ts` | Opcionales, cada una por separado. "No la trae" es que falta la clave: ahí vale y no se tocan ni sus filas ni sus anotaciones pendientes. Una lista vacía sí la trae, y reemplaza. `exportBackup` las incluye siempre |
-| `BackupPanel.tsx` | Si falta la clave `foodEntries`, la confirmación suma "Lo que anotaste en Comida queda como está.", la frase general pasa a "Se reemplazan los demás datos en todos tus dispositivos" y el botón a "Reemplazar los demás datos". Si está, aunque sea vacía, suma las anotaciones a las dos cuentas: las del respaldo y las que hay hoy en el teléfono |
+| `BackupPanel.tsx` | Si falta la clave `foodEntries`, la confirmación suma "Lo que anotaste en Comida queda como está.", la frase general pasa a "Se reemplazan los demás datos en todos tus dispositivos" y el botón a "Reemplazar los demás datos". Si está, aunque sea vacía, suma las anotaciones a las dos cuentas: las del respaldo y las que hay hoy en el teléfono. Convive con lo de RM y avisos: si el archivo trae avisos, la frase general suma ", también los avisos y lo tomado,"; si no los trae y en el teléfono hay, se agrega "Los avisos y lo tomado quedan como están." |
 | `transfer.ts` | Nada: recorre `SYNCED_TABLES`. `offerFor` mira solo el espacio sin cuenta, donde no se puede usar Comida. Una cuenta creada de nuevo pasa todo sin contar: se prueba con una base que tenga solo comida |
 | `backupReminderDue` | También cuentan las anotaciones de comida hechas después del último respaldo |
-| `scheduler.ts` | Los cambios en las tres tablas se suben enseguida y no a los 5 segundos: anotar y bloquear el teléfono es lo normal, y ahí iOS frena la app. Se usa el mecanismo que agrega FUN-7 |
+| `scheduler.ts` | Los cambios en las tres tablas se suben enseguida y no a los 5 segundos: anotar y bloquear el teléfono es lo normal, y ahí iOS frena la app. Es el mismo mecanismo que usan los avisos |
 | `e2e/apoyo.ts`, `rows.py`, `test_validacion.py`, `validacion.json` | Las tablas nuevas, también en `EMPTY` de `e2e/cuentas.spec.ts`. `validacion.json` suma grupos para `day`, para números mayores a 0 y para números de 0 o más. También las listas escritas a mano de `test_owner.py`, `test_sync.py` y `test_auth.py`: si no se tocan no fallan, pero el borrado de cuenta y el aislamiento quedan sin probar. El respaldo viejo de prueba no se regenera |
 
 El borrado de cuenta usa `TABLES` del servidor y no necesita cambios.
@@ -212,7 +212,7 @@ Cada tarea: prueba primero, solo los archivos de prueba que toca, un commit. Age
 
 1. **Tabla de alimentos.** CSV, script y `foods.json`. Pruebas del script en `server/tests` (es la única carpeta que corre `pytest`), con archivos chicos inventados: cada motivo de falla y los tres orígenes. Prueba de la app: el JSON respeta los límites y todos los `id` son únicos.
 2. **Dominio** (`src/domain/food/`). Días, totales, objetivo vigente, búsqueda, cantidades, etiqueta y evolución. Pruebas: cambio de día, redondeos que tienen que sumar, objetivo que cambia, semanas incompletas, kJ, tildes, "2.200" y "1.500". El trabajo "App" de `.github/workflows/pruebas.yml` pasa a correr con `TZ=America/Argentina/Buenos_Aires`: en UTC, el error de leer mal una fecha sola no se ve.
-3. **Datos en la app.** Tipos, versión 5, sincronización, respaldo, traspaso, repositorio y hooks. Pruebas: abrir bases de la versión 1, de la 2 y, cuando estén integradas, de la 3 y la 4, con datos, cursor y pendientes; cursor de una versión con menos tablas sin usar; respaldo con la lista vacía y datos locales; respaldo viejo y nuevo; cuenta creada de nuevo con solo comida; las tablas en las corridas al azar.
+3. **Datos en la app.** Tipos, versión 5, sincronización, respaldo, traspaso, repositorio y hooks. Pruebas: abrir bases de las versiones 1, 2, 3 y 4, con datos, cursor y pendientes; cursor de una versión con menos tablas sin usar; respaldo con la lista vacía y datos locales; respaldo viejo y nuevo; cuenta creada de nuevo con solo comida; las tablas en las corridas al azar.
 4. **Servidor.** Migración 006, modelos, `TABLES`. Pruebas: ida y vuelta, objetivo sin `kcal`, borrado, aislamiento entre cuentas, filas inválidas.
 5. **El día y el menú.** Pruebas de volver a la app, siempre tocando después una comida y mirando en qué día queda: al día siguiente; al día siguiente habiendo quedado en uno anterior; el mismo día, a los 31 minutos, habiendo quedado en ayer; a los 5 minutos, que sigue en ayer; al día siguiente, habiendo quedado en Agregar de ayer y yendo atrás; recargando `/comida?dia=…` de ayer al día siguiente; y a la mañana, después de guardar a las 0:10 una cena empezada antes de la medianoche.
 6. **Buscar, cantidad y lo anotado.**
@@ -223,7 +223,7 @@ Cada tarea: prueba primero, solo los archivos de prueba que toca, un commit. Age
 
 Después: suite completa, revisión de todo el cambio por alguien que no lo vio, arreglos, y parar antes del push.
 
-**Orden de merge previsto:** cartel y dibujos, RM (base local 3, migración 004), avisos (4 y 005), comida (5 y 006). Si cambia, se renumera antes del PR: un teléfono que ya pasó a una versión más alta no corre después una más baja. Si Comida entra antes que avisos, la subida inmediata se hace acá.
+**Orden de merge previsto:** cartel y dibujos, RM (base local 3, migración 004), avisos (4 y 005), comida (5 y 006). Si cambia, se renumera antes del PR: un teléfono que ya pasó a una versión más alta no corre después una más baja.
 
 **Publicar (con OK de Fran en el momento):** primero la migración 006 en Neon, que no afecta a la versión publicada; después el merge.
 

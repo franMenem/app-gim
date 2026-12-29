@@ -29,8 +29,10 @@ Las capturas usan la rutina de demostración y datos inventados.
 - Muestra un croquis animado y los cuidados de los ejercicios que tiene en su catálogo.
 - Al cerrar la sesión permite anotar dolor de talón y de rodilla (opcional) y una nota.
 - Muestra el historial de cada ejercicio, con un gráfico.
-- Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, comida incluida. Restaurar uno hecho antes de que existiera Comida deja lo de Comida como está.
+- Guarda tu RM de cada ejercicio y propone subirlo. Si la carga es un porcentaje, calcula los kilos. En **Progreso** se ve la última vez, cuánto cambió y el RM.
+- En **Avisos** armás recordatorios de suplementos, con hora y días. Llegan al teléfono con la app cerrada (en iPhone, desde iOS 16.4 y con la app instalada), y lo tomado queda en un historial.
 - En **Comida** se anota lo que comés, se ven las calorías y proteínas del día contra un objetivo que ponés vos y cómo venís en 2 semanas o 3 meses.
+- Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, con los RM, los avisos y la comida. Restaurar uno hecho antes de que existiera alguna de esas partes deja esa parte como está.
 
 ## Comida
 
@@ -71,12 +73,12 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, las rutinas, sesiones y series de cada cuenta, y lo de Comida: lo anotado, los alimentos propios y los objetivos de calorías |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado, y lo de Comida (lo anotado, los alimentos propios y los objetivos de calorías). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 
-- Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos ni la comida. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
-- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos y lo que comés incluidos.
+- Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos, los avisos ni la comida. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
+- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos y lo que comés incluidos.
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
 
@@ -113,7 +115,7 @@ npm run test:api       # pruebas del servidor
 npm run probar-nube    # app y servidor en local, con una base propia
 ```
 
-`npm run e2e` también necesita todo eso: `comida.spec.ts`, `nube.spec.ts`, `cuentas.spec.ts`, `sesion.spec.ts` y `entrar.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `avisos.spec.ts`, `comida.spec.ts`, `cuentas.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 
@@ -143,7 +145,7 @@ Para ver el circuito completo: entrá como `duenia`, abrí **Cuenta** y ahí **P
 
 ## Secretos y comandos de cuentas
 
-Para usar una base de verdad hacen falta `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `COOKIE_SECRET` (ver `.env.example`). Los cargás vos, a mano: en Vercel para la app publicada y en `.env.local` en tu máquina, que git ignora. Nunca van al código ni se pegan en un chat.
+Para usar una base de verdad hacen falta `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `COOKIE_SECRET`; para que los avisos lleguen al teléfono, además `VAPID_PRIVATE_KEY` (ver `.env.example`). Los cargás vos, a mano: en Vercel para la app publicada y en `.env.local` en tu máquina, que git ignora. Nunca van al código ni se pegan en un chat.
 
 Lo que no se puede hacer desde la app se hace con un comando, que muestra a qué base va y pide confirmación:
 
@@ -168,7 +170,7 @@ Una fila por ejercicio, con encabezados. Ejemplo completo: [`data/rutina-demo.cs
 | `series` | sí | Entero, 1 o más |
 | `reps` | sí | Repeticiones o tiempo: `5`, `8-10`, `30 seg` |
 | `tempo` | no | Tempo |
-| `carga` | no | Carga objetivo, texto libre |
+| `carga` | no | Carga objetivo: texto libre, o un porcentaje de tu RM (el máximo de una repetición) para que la app calcule los kilos: `75%` o `Sem 1-2: 70% · Sem 3-4: 75%` |
 | `descanso_seg` | no | Segundos; vacío es sin cronómetro |
 | `grupo` | no | Filas seguidas con el mismo valor forman un par o superserie |
 | `notas` | no | Notas técnicas |

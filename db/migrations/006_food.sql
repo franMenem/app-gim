@@ -1,5 +1,4 @@
 -- Comida: lo anotado, los alimentos propios y el objetivo de calorías. El `id` de un objetivo es su día.
--- Los números 004 y 005 son de otras funciones; las migraciones se aplican por nombre.
 
 create table food_entries (
   owner_id text not null,

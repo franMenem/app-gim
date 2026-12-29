@@ -5,6 +5,7 @@ import {
   importRoutine, kill, leave, NO_ROUTINES, PASSWORD, ROUTINE_CSV, rows, rutinaB, sections, seedGuest, signedOut, signIn,
   slowSync, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
 } from './apoyo'
+import { DOUBLE_TAP_MS } from '../src/lib/touch'
 
 /*
  * Las cuentas de punta a punta: `duenia`, `ana` y `beto` son las de prueba (cómo se arma, en `apoyo.ts`). Van en serie
@@ -58,7 +59,18 @@ const pendingLogout = (page: Page) => page.evaluate(() => localStorage.getItem('
 const routineNames = async (page: Page, db?: string) => (await rows(page, 'routines', db)).map((r) => r.name).sort()
 const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => String(r.id)))
 const EMPTY: Dump = {
-  routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], foodEntries: [], customFoods: [], calorieGoals: [],
+  routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
+  foodEntries: [], customFoods: [], calorieGoals: [],
+}
+
+/** Un aviso ya marcado como tomado, para que las dos tablas de avisos tengan filas. */
+async function addTakenReminder(page: Page): Promise<void> {
+  await page.goto('/avisos/nuevo')
+  await page.getByRole('button', { name: 'Creatina' }).click()
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('link', { name: 'Volver a Hoy' }).click()
+  await page.getByRole('button', { name: 'Tomado', exact: true }).click()
+  await expect.poll(() => count(page, 'reminderLogs')).toBe(1)
 }
 
 /** El link que muestra Personas, sin el origen: cada dispositivo lo abre en el suyo. */
@@ -201,6 +213,13 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
     await startDay(page, 'lunes')
     await tickNext(page)
     await finishSession(page)
+    await page.goto('/historial/back%20squat')
+    await page.getByRole('button', { name: 'Cargar RM' }).click()
+    await page.getByLabel('RM (kg)').fill('100')
+    await page.waitForTimeout(DOUBLE_TAP_MS) // recién abierta la hoja ignora "Guardar RM"
+    await page.getByRole('button', { name: 'Guardar RM' }).click()
+    await expect.poll(() => count(page, 'exerciseMaxes')).toBe(1)
+    await addTakenReminder(page)
   })
   const ofAna = await dump(page, GUEST)
 
@@ -263,7 +282,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   await enterAs(page, 'ana') // sin preguntar: ya había dicho que sí
   expect(await routineNames(page)).toEqual(['Rutina demo'])
   const moved = await dump(page)
-  for (const table of ['routineDays', 'routineItems', 'sessions', 'setLogs'] as const) expect(moved[table], table).toEqual(ofAna[table])
+  for (const table of TABLES.filter((t) => t !== 'routines')) expect(moved[table], table).toEqual(ofAna[table])
   expect(await dump(page, GUEST)).toEqual(EMPTY)
   expect(await dump(page, betoDb)).toEqual(ofBeto)
 })

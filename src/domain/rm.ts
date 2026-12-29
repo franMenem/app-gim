@@ -1,0 +1,110 @@
+import { summarizeHistory } from './history'
+import { hasPercent } from './load'
+import { exerciseKey } from './text'
+import type { ExerciseMax, RoutineItem, SetLog } from './types'
+
+export type Estimate = { kg: number; weightKg: number; reps: number; doneAt: string; rough: boolean }
+
+const MAX_REPS = 20
+const MAX_PRECISE_REPS = 10
+const RECENT_DAYS = 90
+const DAY_MS = 24 * 60 * 60 * 1000
+const MAX_POINTS = 12
+
+/** Epley, hacia abajo al medio kilo. Con 1 repetición el peso es el máximo. */
+export function estimateMax(weightKg: number, reps: number): number | undefined {
+  if (!(weightKg > 0) || reps < 1 || reps > MAX_REPS) return undefined
+  if (reps === 1) return weightKg
+  const raw = Math.round(((weightKg * (30 + reps)) / 30) * 1e6) / 1e6
+  return Math.floor(raw * 2) / 2
+}
+
+/** La más alta; a igualdad, la más reciente. */
+function highest(estimates: Estimate[]): Estimate | undefined {
+  return estimates.reduce<Estimate | undefined>(
+    (best, e) => (!best || e.kg > best.kg || (e.kg === best.kg && Date.parse(e.doneAt) > Date.parse(best.doneAt)) ? e : best),
+    undefined)
+}
+
+export function bestEstimate(sets: SetLog[]): Estimate | undefined {
+  const estimates = sets.flatMap((s): Estimate[] => {
+    const { weightKg, reps, durationSeconds, doneAt } = s
+    if (weightKg === undefined || reps === undefined || durationSeconds !== undefined) return []
+    const kg = estimateMax(weightKg, reps)
+    return kg === undefined ? [] : [{ kg, weightKg, reps, doneAt, rough: reps > MAX_PRECISE_REPS }]
+  })
+  const precise = highest(estimates.filter((e) => !e.rough))
+  const rough = estimates.filter((e) => e.rough)
+  if (!precise) return highest(rough)
+  // Si en una serie larga se levantó más que el máximo que da la corta, la corta fue liviana y no sirve.
+  return highest(rough.filter((e) => e.weightKg > precise.kg)) ?? precise
+}
+
+/** Primero el de `setAt` más nuevo y, a igualdad, el de `id` mayor. */
+export const newestFirst = (a: ExerciseMax, b: ExerciseMax): number =>
+  Date.parse(b.setAt) - Date.parse(a.setAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+
+/** El vigente. */
+export function currentMax(rows: ExerciseMax[]): ExerciseMax | undefined {
+  return [...rows].sort(newestFirst)[0]
+}
+
+export function currentMaxes(rows: ExerciseMax[]): Map<string, ExerciseMax> {
+  const byKey = new Map<string, ExerciseMax[]>()
+  for (const row of rows) byKey.set(row.exerciseKey, [...(byKey.get(row.exerciseKey) ?? []), row])
+  return new Map([...byKey].map(([key, keyRows]) => [key, currentMax(keyRows)!]))
+}
+
+/** Siempre posterior al vigente: corregir un RM tiene efecto aunque el reloj del otro dispositivo adelante. */
+export function nextSetAt(now: Date, current: ExerciseMax | undefined): string {
+  const after = current ? Date.parse(current.setAt) + 1 : 0
+  return new Date(Math.max(now.getTime(), after)).toISOString()
+}
+
+/** Solo propone subir: una serie cómoda estima de menos y no prueba que el RM haya bajado. */
+export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, now: Date): Estimate | undefined {
+  const counts = current
+    ? (s: SetLog) => Date.parse(s.doneAt) > Date.parse(current.setAt)
+    : (s: SetLog) => now.getTime() - Date.parse(s.doneAt) <= RECENT_DAYS * DAY_MS
+  const best = bestEstimate(sets.filter(counts))
+  return best && (!current || best.kg > current.weightKg) ? best : undefined
+}
+
+export function estimatePoints(logs: SetLog[]): Array<{ date: string; value: number; unit: 'kg'; rough: boolean }> {
+  // de `summarizeHistory` salen las sesiones con su fecha, de la más nueva a la más vieja
+  return summarizeHistory(logs, new Date()).sessions
+    .flatMap((session) => {
+      const best = bestEstimate(session.sets)
+      return best ? [{ date: session.date, value: best.kg, unit: 'kg' as const, rough: best.rough }] : []
+    })
+    .slice(0, MAX_POINTS)
+    .reverse()
+}
+
+export type ClosingProposal = { key: string; name: string; current?: ExerciseMax; estimate: Estimate; targetLoads: string[] }
+
+/** Lo que se pregunta al terminar: `logs` son las series de la sesión que se cierra. */
+export function closingProposals({ items, logs, maxes, now }: {
+  items: RoutineItem[]; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date
+}): ClosingProposal[] {
+  const sorted = [...items].sort((a, b) => a.position - b.position)
+  // Cuenta lo que se hizo, no lo que decía la rutina: así entra la alternativa con la carga del ejercicio que reemplazó.
+  const done = new Map<string, { name: string; targetLoads: Set<string> }>()
+  const add = (log: SetLog, targetLoad?: string) => {
+    const key = exerciseKey(log.exerciseName)
+    const entry = done.get(key) ?? { name: log.exerciseName, targetLoads: new Set<string>() }
+    if (targetLoad !== undefined && hasPercent(targetLoad)) entry.targetLoads.add(targetLoad)
+    done.set(key, entry)
+  }
+  for (const item of sorted) for (const log of logs) if (log.itemId === item.id) add(log, item.targetLoad)
+  const inRoutine = new Set(sorted.map((item) => item.id))
+  for (const log of logs) if (log.itemId === undefined || !inRoutine.has(log.itemId)) add(log)
+
+  return [...done].flatMap(([key, { name, targetLoads }]) => {
+    const current = maxes.get(key)
+    if (!current && !targetLoads.size) return []
+    const estimate = proposalFor(logs.filter((l) => exerciseKey(l.exerciseName) === key), current, now)
+    if (!estimate || estimate.rough) return []
+    return [{ key, name, current, estimate, targetLoads: [...targetLoads] }]
+  })
+}

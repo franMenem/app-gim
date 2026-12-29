@@ -36,8 +36,11 @@ function mulberry32(seed: number) {
  * hicieron el mismo arreglo automático (+1 ms) con datos distintos. Las corridas tienen que pasar por ese caso.
  */
 let ties = 0
-const FOOD: ReadonlySet<string> = new Set(['foodEntries', 'customFoods', 'calorieGoals'])
-/** Que las corridas pasen por lo propio de la comida. */
+/** Lo que se sumó después de los entrenamientos: nada lo arregla ni lo revive solo. */
+const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals'])
+/** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
+const maxCases = { removed: 0, oldBackups: 0 }
+/** Y por lo propio de la comida. */
 const foodCases = { removed: 0, goalsAgain: 0, oldBackups: 0 }
 
 const content = (row: object) => JSON.stringify(Object.entries(row).sort(([x], [y]) => (x < y ? -1 : 1)))
@@ -104,8 +107,8 @@ async function run(seed: number): Promise<void> {
       const before = stored.get(`${change.table}:${id}`)
       if (change.op === 'delete') {
         if (!before) ghosts.add(`${change.table}:${id}@${stamp}`)
-      // la comida no tiene arreglos automáticos: sus empates no cuentan
-      } else if (before && !before.deleted && stamp === before.updatedAt && content(change.row) !== content(before.row) && !FOOD.has(change.table)) ties++
+      // sin arreglos automáticos, un empate no cuenta
+      } else if (before && !before.deleted && stamp === before.updatedAt && content(change.row) !== content(before.row) && !ADDED.has(change.table)) ties++
     }
     // el servidor solo, sin ayuda de los dispositivos: se mira después de cada pedido
     for (const s of server.live('setLogs') as unknown as SetLog[]) if (server.rows.get(`sessions:${s.sessionId}`)?.deleted) orphaned.add(s.id)
@@ -134,8 +137,8 @@ async function run(seed: number): Promise<void> {
       if (before.get(o.key) === o.token) continue
       const row = o.op === 'put' ? await d.db.table(o.table).get(o.id) : undefined
       const list = writes.get(o.key) ?? []
-      // nada revive lo borrado de comida
-      list.push({ stamp: Date.parse(o.updatedAt), device: d, row, strict: strict || o.table === 'setLogs' || FOOD.has(o.table) })
+      // nada revive lo borrado de una tabla sin arreglos automáticos
+      list.push({ stamp: Date.parse(o.updatedAt), device: d, row, strict: strict || o.table === 'setLogs' || ADDED.has(o.table) })
       writes.set(o.key, list)
     }
     return result
@@ -150,10 +153,12 @@ async function run(seed: number): Promise<void> {
     const open = await d.sessions.getOpen()
     const items = await d.db.routineItems.toArray()
     const logs = await d.db.setLogs.toArray()
-    const kind = int(21)
+    const kind = int(30)
     const say = (text: string) => log(`${name(d)}: ${text}`)
 
-    if (routines.length === 0 || kind === 0) {
+    if (kind > 23) {
+      await useReminders(d, kind - 24)
+    } else if (routines.length === 0 || kind === 0) {
       if (routines.length >= 3) return
       say('importa una rutina')
       await write(d, () => d.routines.importDraft(sampleDraft(), `R${int(1000)}`))
@@ -221,10 +226,15 @@ async function run(seed: number): Promise<void> {
     } else if (kind === 17) {
       say('hace un respaldo')
       const backup = await exportBackup(d.db)
-      // a veces como los de antes de la comida, sin alguna de sus tablas
-      if (chance(0.2)) delete backup.foodEntries
-      if (chance(0.2)) delete backup.customFoods
-      if (chance(0.2)) delete backup.calorieGoals
+      // a veces como los de antes, sin las tablas que se sumaron después
+      if (chance(0.3)) delete backup.exerciseMaxes
+      if (chance(0.3)) {
+        delete backup.reminders
+        delete backup.reminderLogs
+      }
+      if (chance(0.4)) delete backup.foodEntries
+      if (chance(0.4)) delete backup.customFoods
+      if (chance(0.4)) delete backup.calorieGoals
       backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
@@ -237,6 +247,45 @@ async function run(seed: number): Promise<void> {
         // a veces restaura algo viejo antes de volver a conectar
         if (chance(0.6)) await restore(d)
       } else if (!running.has(d)) await reconnect(d) // con una corrida suya en curso, conectar la esperaría para siempre
+    } else if (kind === 21 || kind === 22) {
+      const exerciseName = `E${int(3)}`
+      const weightKg = 20 + int(80)
+      say(`carga un RM de ${weightKg} en ${exerciseName}`)
+      await write(d, () => d.maxes.add({ exerciseName, weightKg, source: chance(0.5) ? 'manual' : 'estimated' }))
+    } else if (kind === 23) {
+      const max = pick(await d.db.exerciseMaxes.toArray())
+      if (!max) return
+      say(`borra el RM ${max.id.slice(0, 4)} de ${max.exerciseName}`)
+      maxCases.removed++
+      await write(d, () => d.maxes.remove(max.id), true)
+    }
+  }
+
+  /** Pocos avisos y pocos días, así los dos dispositivos se pisan. */
+  async function useReminders(d: Device, which: number): Promise<void> {
+    const list = await d.reminders.list()
+    const reminder = pick(list)
+    const day = pick(['2026-12-26', '2026-12-27'])!
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    if (!reminder || which === 0) {
+      if (list.length >= 3) return
+      say('crea un aviso')
+      await write(d, () => d.reminders.create({ name: `A${int(1000)}`, timeOfDay: '09:00', days: [1, 2] }))
+    } else if (which === 1) {
+      say(`cambia el aviso ${reminder.id.slice(0, 4)}`)
+      await write(d, () => d.reminders.update(reminder.id, { name: `A${int(1000)}`, timeOfDay: `1${int(10)}:00`, days: [1 + int(7)] }))
+    } else if (which === 2) {
+      say(`pausa o activa ${reminder.id.slice(0, 4)}`)
+      await write(d, () => d.reminders.setActive(reminder.id, !reminder.isActive))
+    } else if (which === 3 && chance(0.4)) {
+      say(`borra el aviso ${reminder.id.slice(0, 4)}`)
+      await write(d, () => d.reminders.remove(reminder.id))
+    } else if (which === 4) {
+      say(`toma ${reminder.id.slice(0, 4)} el ${day}`)
+      await write(d, () => d.reminders.markTaken(reminder.id, day))
+    } else {
+      say(`deshace ${reminder.id.slice(0, 4)} el ${day}`)
+      await write(d, () => d.reminders.undoTaken(reminder.id, day))
     }
   }
 
@@ -393,6 +442,7 @@ async function run(seed: number): Promise<void> {
     if (connected && (await sync(d, false)) !== 'ok') return
     if (await d.sessions.getOpen()) return
     at(d)
+    if (backup.exerciseMaxes === undefined) maxCases.oldBackups++
     if (backup.foodEntries === undefined) foodCases.oldBackups++
     log(`${name(d)}: restaura ${connected ? 'conectado' : 'sin conectar'} un respaldo de ${backup.sessions.length} sesiones y ${backup.setLogs.length} series`)
     if (connected) {
@@ -402,7 +452,7 @@ async function run(seed: number): Promise<void> {
     }
     const after = await losing(() => importBackup(backup, d.db))
     for (const [key, list] of writes) {
-      // un respaldo sin una tabla de comida no la toca, ni a lo que tiene pendiente
+      // un respaldo sin una de las tablas no la toca, ni a lo que tiene pendiente
       if (backup[key.split(':')[0] as keyof BackupV1] === undefined) continue
       // lo que nunca salió de acá (aunque otro cambio ya lo hubiera pisado) se descarta, salvo que sea lo del archivo;
       // con un borrado descartado, también se va la fila si además no está en ningún lado
@@ -457,7 +507,8 @@ async function run(seed: number): Promise<void> {
     await reconnect(a)
     if (chance(0.7)) await reconnect(b)
 
-    const steps = 15 + int(35)
+    // cada función que se suma reparte los turnos entre más casos: más pasos, para que ninguno quede sin probar
+    const steps = 22 + int(50)
     for (let step = 0; step < steps; step++) {
       const d = pick(devices)!
       if (chance(0.03)) await breakServer()
@@ -513,10 +564,13 @@ async function run(seed: number): Promise<void> {
 
 test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async () => {
   ties = 0
+  Object.assign(maxCases, { removed: 0, oldBackups: 0 })
   Object.assign(foodCases, { removed: 0, goalsAgain: 0, oldBackups: 0 })
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
   if (RUNS >= 200) {
     expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
+    expect(maxCases.removed, 'RM borrados').toBeGreaterThan(0)
+    expect(maxCases.oldBackups, 'respaldos sin RM restaurados').toBeGreaterThan(0)
     expect(foodCases.removed, 'comida borrada').toBeGreaterThan(50)
     expect(foodCases.goalsAgain, 'objetivos puestos de nuevo en un día').toBeGreaterThan(20)
     expect(foodCases.oldBackups, 'respaldos sin comida restaurados').toBeGreaterThan(5)

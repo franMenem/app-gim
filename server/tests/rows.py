@@ -34,6 +34,21 @@ def set_log(id="l1", updated=T0, **fields):
     return _row(id, updated, {**base, **fields})
 
 
+def exercise_max(id="m1", updated=T0, **fields):
+    base = {"exerciseName": "Sentadilla", "exerciseKey": "sentadilla", "weightKg": 61.0, "source": "manual", "setAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
+def reminder(id="a1", updated=T0, **fields):
+    base = {"name": "Creatina 5 g", "timeOfDay": "09:00", "days": [1, 2, 3, 4, 5, 6, 7], "isActive": True}
+    return _row(id, updated, {**base, **fields})
+
+
+def reminder_log(id="a1:2026-12-21", updated=T0, **fields):
+    base = {"reminderId": "a1", "name": "Creatina 5 g", "day": "2026-12-21", "takenAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
 def food_entry(id="f1", updated=T0, **fields):
     base = {"day": "2026-12-21", "meal": "lunch", "foodId": "arroz", "name": "Arroz", "grams": 150.0, "kcalPer100": 130.0, "measure": "g"}
     return _row(id, updated, {**base, **fields})

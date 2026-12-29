@@ -176,3 +176,35 @@ describe('modo edición', () => {
     expect(screen.queryByRole('button', { name: 'Subir Box Jump' })).not.toBeInTheDocument()
   })
 })
+
+describe('carga por porcentaje', () => {
+  const setLoad = async (targetLoad: string) => {
+    await repos.routines.updateItem({ ...tree.days[0].items[0], targetLoad })
+  }
+  const squatRow = async () => within((await screen.findByText('Back Squat')).closest('li')!)
+  const addMax = () => repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+
+  test('fija con RM: "Con tu RM"', async () => {
+    await setLoad('75%')
+    await addMax()
+    renderRoutine()
+    const row = await squatRow()
+    expect(row.getByText('75%')).toBeInTheDocument()
+    expect(await row.findByText('Con tu RM: 45 kg')).toBeInTheDocument()
+  })
+
+  test('por semanas con RM: "Esta semana"', async () => {
+    await repos.routines.setDuration(tree.routine.id, 6)
+    await setLoad('Sem 1-2: 70-75% · Sem 3-4: 80%')
+    await addMax()
+    renderRoutine()
+    expect(await (await squatRow()).findByText('Esta semana: 42,5 a 45 kg')).toBeInTheDocument()
+  })
+
+  test('sin RM avisa dónde cargarlo, y lo que no es porcentaje queda como está', async () => {
+    await setLoad('75%')
+    renderRoutine()
+    expect(await (await squatRow()).findByText('Falta tu RM: cargalo en Progreso')).toBeInTheDocument()
+    expect(screen.queryAllByText(/Falta tu RM|Con tu RM|Esta semana/)).toHaveLength(1)
+  })
+})

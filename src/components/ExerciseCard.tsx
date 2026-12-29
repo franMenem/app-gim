@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { formatPercent, formatPlannedKg, type PlannedLoad } from '../domain/load'
 import type { RoutineItem } from '../domain/types'
+import { formatWeight } from '../domain/text'
 import { formatDose } from '../lib/format'
 import { SetCell, type SetState, type SetValues } from './SetCell'
 
@@ -14,6 +16,9 @@ export type ExerciseCardProps = {
   /** Estilo de transferencia explosiva (segundo ejercicio de un grupo del archivo). */
   power?: boolean
   sets: SetView[]
+  /** Carga calculada desde el porcentaje y el RM; sin ella se muestra el texto del objetivo. */
+  load?: PlannedLoad
+  onLoadMax?: () => void
   lastTimeText?: string
   restText?: string
   canJoin: boolean
@@ -37,11 +42,14 @@ const icon = (path: string) => (
 )
 
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { item, name, label, power, sets, lastTimeText, restText, canJoin } = props
+  const { item, name, label, power, sets, load, lastTimeText, restText, canJoin } = props
   const [noteOpen, setNoteOpen] = useState(false)
   const swapped = name !== item.name
 
-  const meta = [item.tempo && `Tempo ${item.tempo}`, item.targetLoad && `Objetivo ${item.targetLoad}`, restText].filter(Boolean).join(' · ')
+  // con los kilos calculados (o a la espera del RM) el objetivo va en su propio renglón
+  const target = load?.state === 'ready' || load?.state === 'noMax' ? undefined : item.targetLoad && `Objetivo ${item.targetLoad}`
+  const meta = [item.tempo && `Tempo ${item.tempo}`, target, restText].filter(Boolean).join(' · ')
+  const metaClass = `text-sm ${power ? 'text-powersoft' : 'text-muted'}`
 
   return (
     <article aria-label={name} className={`flex flex-col gap-2.5 p-3.5 ${power ? 'bg-powerbg' : ''}`}>
@@ -75,7 +83,30 @@ export function ExerciseCard(props: ExerciseCardProps) {
           )}
         </div>
       )}
-      {meta && <span className={`text-sm ${power ? 'text-powersoft' : 'text-muted'}`}>{meta}</span>}
+      {meta && <span className={metaClass}>{meta}</span>}
+      {load?.state === 'ready' && (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2.5">
+          <span className={`font-display text-2xl font-bold ${power ? 'text-power' : 'text-fg'}`}>{formatPlannedKg(load)}</span>
+          <span className={metaClass}>{`${formatPercent(load.percent)} de tu RM de ${formatWeight(load.maxKg)} kg`}</span>
+        </p>
+      )}
+      {load?.state === 'noWeek' && <span className={metaClass}>Poné la duración de la rutina en Mis rutinas para saber qué semana es</span>}
+      {load?.state === 'noMax' && (
+        <div className="flex flex-col items-start gap-2">
+          <p className={`m-0 ${metaClass}`}>
+            <span>{`Objetivo ${item.targetLoad}`}</span>
+            <span aria-hidden="true">{' · '}</span>
+            <span>Falta tu RM para calcular los kilos</span>
+          </p>
+          <button
+            type="button"
+            onClick={props.onLoadMax}
+            className={`flex h-11 items-center rounded-[10px] border px-4 text-sm font-semibold ${power ? 'border-power text-power' : 'border-line text-accent'}`}
+          >
+            Cargar RM
+          </button>
+        </div>
+      )}
       {lastTimeText && <span className="text-sm text-soft">{lastTimeText}</span>}
 
       <div className="grid grid-cols-4 gap-2">

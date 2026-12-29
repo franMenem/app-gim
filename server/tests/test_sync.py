@@ -6,7 +6,7 @@ import pytest
 
 from server.sync.tables import TABLES
 
-from .rows import T0, delete, put, routine, routine_day, routine_item, session, set_log, stamp
+from .rows import T0, delete, exercise_max, put, routine, routine_day, routine_item, session, set_log, stamp
 
 
 def post(api, cursor=0, changes=(), schema=1):
@@ -75,6 +75,7 @@ FULL = [
         session(finishedAt=stamp(60), heelPain=0, kneePain=3, notes="bien", overrides={"swaps": {"i1": "Prensa"}, "joins": [["i1", "i2"]]}),
     ),
     put("setLogs", set_log(itemId="i1", weightKg=72.5, reps=8, durationSeconds=30)),
+    put("exerciseMaxes", exercise_max(weightKg=82.5, source="estimated", setAt=stamp(45, 1))),
 ]
 
 
@@ -86,7 +87,7 @@ def test_dos_dispositivos_terminan_iguales(api):
     compu.sync()
     iphone.sync()
     assert iphone.rows == compu.rows
-    assert len(iphone.rows) == 6
+    assert len(iphone.rows) == 7
     for change in FULL:
         assert iphone.rows[change["table"], change["row"]["id"]] == change["row"]
 
@@ -470,6 +471,29 @@ def test_un_owner_no_ve_datos_de_otro(service, make_account):
     service(other_id, changes=[put("routines", routine(name="de otra", updated=stamp(1)))])
     service(other_id, changes=[delete("routines", "r1", stamp(9))])
     assert service(fran)["changes"] == [put("routines", routine(name="de Fran", updated=stamp(5)))]
+
+
+def test_un_rm_borrado_llega_al_otro_y_vuelve_a_valer_el_anterior(api):
+    iphone, compu = Device(api), Device(api)
+    first = exercise_max("m1", stamp(1), setAt=stamp(1))
+    second = exercise_max("m2", stamp(2), setAt=stamp(2), weightKg=64.0)
+    iphone.sync([put("exerciseMaxes", first), put("exerciseMaxes", second)])
+    compu.sync()
+    compu.sync([delete("exerciseMaxes", "m2", stamp(10))])
+    body = iphone.sync()
+    assert body["changes"] == [delete("exerciseMaxes", "m2", stamp(10))]
+    assert iphone.rows == everything(api) == {("exerciseMaxes", "m1"): first}
+
+
+def test_dos_cuentas_no_se_ven_los_rm(api, api_for):
+    other = api_for("beto")
+    mine = [put("exerciseMaxes", exercise_max(updated=stamp(5), weightKg=100.0))]
+    theirs = [put("exerciseMaxes", exercise_max(updated=stamp(1), weightKg=40.0))]
+    sync(api, 0, mine)
+    assert sync(other)["changes"] == []
+    assert sync(other, 0, theirs)["changes"] == theirs
+    sync(other, 0, [delete("exerciseMaxes", "m1", stamp(9))])
+    assert sync(api)["changes"] == mine
 
 
 def test_dos_cuentas_con_los_mismos_ids_no_se_ven_ni_se_pisan(api, api_for):

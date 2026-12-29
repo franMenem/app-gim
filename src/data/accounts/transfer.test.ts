@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup, OpenSessionError } from '../backupService'
 import { GymDb } from '../db'
 import { createFoodRepo } from '../dexie/food'
+import { createMaxRepo } from '../dexie/maxes'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -104,6 +105,19 @@ describe('traspaso', () => {
     expect(keysOf(await rowsOf(source))).toEqual([])
     expect(await source.outbox.count()).toBe(0)
     expect(await reserveOf(source, ANA)).toBeUndefined()
+  })
+
+  test('los RM viajan con lo demás, y la copia de seguridad los incluye', async () => {
+    const source = open()
+    const target = open()
+    await workout(source)
+    const saved = await createMaxRepo(source).add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
+
+    await move(source, target)
+
+    expect(await createMaxRepo(target).list()).toEqual([saved])
+    expect(await source.exerciseMaxes.count()).toBe(0)
+    expect((await copies(target))[0].backup.exerciseMaxes).toEqual([saved])
   })
 
   test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {

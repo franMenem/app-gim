@@ -1,10 +1,10 @@
-/** El aviso de que hay una versión nueva, sobre el menú, en las cuatro secciones. */
+/** El aviso de que hay una versión nueva, sobre el menú, en las secciones del menú. */
 import { matchPath, useLocation } from 'react-router-dom'
 import { useOpenSession } from '../data/hooks'
 import { applyUpdate, useUpdateState } from '../lib/pwa'
 import { RouteErrorBoundary } from './ErrorBoundary'
 
-const SECTIONS = ['/', '/rutina', '/comida', '/rutinas']
+const SECTIONS = ['/', '/rutina', '/comida', '/progreso', '/rutinas']
 const TEXT = {
   waiting: 'Hay una versión nueva',
   applying: 'Actualizando…',

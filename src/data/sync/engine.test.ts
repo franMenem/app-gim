@@ -287,6 +287,20 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await compu.db.setLogs.count()).toBe(1)
   })
 
+  test('un RM cargado en uno aparece en el otro, y su borrado también llega', async () => {
+    const first = await iphone.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    later()
+    const second = await iphone.maxes.add({ exerciseName: 'Back Squat', weightKg: 64, source: 'estimated' })
+    await settle()
+    expect(await compu.maxes.forExercise('back squat')).toEqual([second, first])
+
+    later()
+    await compu.maxes.remove(second.id)
+    await settle()
+    expect(await iphone.maxes.forExercise('back squat')).toEqual([first])
+    await expectSame()
+  })
+
   const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' as const }
 
   test('lo anotado, los propios y el objetivo aparecen en el otro, y los borrados también llegan', async () => {
@@ -580,6 +594,32 @@ describe('syncNow entre dos dispositivos', () => {
     await iphone.routines.setDuration(first.id, 8)
     const real8 = (await iphone.db.routines.get(first.id))!
     expect(Date.parse(real8.updatedAt) - Date.parse(row.updatedAt)).toBeGreaterThan(1)
+  })
+})
+
+describe('el cursor que dejó una versión con menos tablas', () => {
+  test('aunque la página vieja lo vuelva a escribir después de actualizar la base, los RM bajan igual', async () => {
+    await startWorkout(iphone)
+    await settle()
+    const max = await compu.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    expect(await sync(compu)).toBe('ok')
+    // el iPhone recién actualizado: nada de lo que dejó la versión nueva, y algo propio sin subir
+    await iphone.db.meta.where('key').startsWith('syncCursor').delete()
+    later()
+    const pending = await iphone.maxes.add({ exerciseName: 'Remo', weightKg: 40, source: 'manual' })
+    // la página vieja que quedó abierta abre la base ya actualizada y guarda su cursor, más allá del RM que ignoró
+    const old = new Dexie(iphone.db.name)
+    old.version(2).stores({ meta: 'key' })
+    await old.open()
+    await old.table('meta').put({ key: 'syncCursor', value: String(Math.max(...[...server.rows.values()].map(s => s.rev))) })
+    old.close()
+
+    expect(await sync(iphone)).toBe('ok')
+    expect(await iphone.maxes.forExercise('back squat')).toEqual([max])
+    expect(await iphone.maxes.forExercise('remo')).toEqual([pending])
+    await settle()
+    await expectSame()
+    expect(await iphone.db.exerciseMaxes.count()).toBe(2)
   })
 })
 
@@ -1017,5 +1057,38 @@ describe('sin conectar', () => {
     expect(await syncNow(lone.db, lone.api)).toBe('not_connected')
     expect(lone.api.requests).toEqual([])
     expect(await lone.meta.get('syncProblem')).toBeUndefined()
+  })
+})
+
+describe('avisos', () => {
+  test('viajan de un dispositivo al otro; marcar en los dos deja un solo registro', async () => {
+    const reminder = await iphone.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    await iphone.reminders.markTaken(reminder.id, '2026-12-28')
+    await compu.reminders.markTaken(reminder.id, '2026-12-28')
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    await syncNow(iphone.db, iphone.api)
+    expect(await compu.db.reminderLogs.count()).toBe(1)
+    expect(await snapshot(iphone)).toEqual(await snapshot(compu))
+    await compu.reminders.undoTaken(reminder.id, '2026-12-28')
+    await syncNow(compu.db, compu.api)
+    await syncNow(iphone.db, iphone.api)
+    expect(await iphone.db.reminderLogs.count()).toBe(0)
+  })
+
+  test('el borrado remoto de un aviso no toca las rutinas ni lo tomado', async () => {
+    await startWorkout(iphone)
+    const reminder = await iphone.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    await iphone.reminders.markTaken(reminder.id, '2026-12-28')
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    const before = await snapshot(iphone)
+    await compu.reminders.remove(reminder.id)
+    await syncNow(compu.db, compu.api)
+    expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
+    expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
+    expect(await iphone.db.outbox.count()).toBe(0)
   })
 })

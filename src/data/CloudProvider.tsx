@@ -6,9 +6,11 @@ import { retrySync } from './sync/cloud'
 
 export function CloudProvider({
   db = appCloud.db, api = appCloud.api, accounts = appCloud.accounts, account = appCloud.account, reload = appCloud.reload,
-  children,
+  phone = appCloud.phone, children,
 }: Partial<Cloud> & { children: ReactNode }) {
-  const value = useMemo(() => ({ db, api, accounts, account, reload }), [db, api, accounts, account, reload])
+  const value = useMemo(
+    () => ({ db, api, accounts, account, reload, phone }), [db, api, accounts, account, reload, phone],
+  )
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>
 }
 
@@ -17,9 +19,9 @@ export const useAccountsApi = () => useCloudContext().accounts
 
 /** La cuenta de la página y lo que se puede hacer con ella (ver `accounts/session.ts`). */
 export function useAccount() {
-  const { db, api, accounts, account, reload } = useCloudContext()
+  const { db, api, accounts, account, reload, phone } = useCloudContext()
   return useMemo(() => {
-    const context: Context = { db, api, accounts, account, reload }
+    const context: Context = { db, api, accounts, account, reload, phone }
     return {
       account,
       enter: (username: string, password: string) => enter(context, username, password),
@@ -31,5 +33,5 @@ export function useAccount() {
       noticeNoAccess: (error: unknown) => noticeNoAccess(context, error),
       syncNow: () => retrySync(db, api),
     }
-  }, [db, api, accounts, account, reload])
+  }, [db, api, accounts, account, reload, phone])
 }

@@ -1,7 +1,8 @@
 import type { EntryData } from '../domain/food/amount'
 import type { CustomFoodData } from '../domain/food/customFood'
 import type {
-  CalorieGoal, CustomFood, FoodEntry, ItemDraft, Routine, RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog,
+  CalorieGoal, CustomFood, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
+  SessionOverrides, SetLog,
 } from '../domain/types'
 
 export interface RoutineRepo {
@@ -46,11 +47,37 @@ export interface HistoryRepo {
   logsForExercise(exerciseKey: string): Promise<SetLog[]>
   lastSessionLogs(exerciseKey: string, excludeSessionId?: string): Promise<SetLog[]>
   doneInstead(itemName: string): Promise<Array<{ name: string; count: number }>>   // alternativas hechas en su lugar
+  allLogs(): Promise<SetLog[]>                                             // las de cada ejercicio, en orden de hora
+}
+
+export interface MaxRepo {
+  list(): Promise<ExerciseMax[]>
+  forExercise(exerciseKey: string): Promise<ExerciseMax[]>                 // el vigente primero
+  add(max: Pick<ExerciseMax, 'exerciseName' | 'weightKg' | 'source'>): Promise<ExerciseMax>
+  remove(id: string): Promise<void>
 }
 
 export interface MetaRepo {
   get(key: string): Promise<string | undefined>
   set(key: string, value: string | undefined): Promise<void>
+}
+
+export type ReminderDraft = { name: string; timeOfDay: string; days: number[]; isActive?: boolean }
+
+export interface ReminderRepo {
+  list(): Promise<Reminder[]>                                              // por hora y después nombre
+  get(id: string): Promise<Reminder | undefined>
+  create(draft: ReminderDraft): Promise<Reminder>                          // queda activo salvo que se pida lo contrario
+  update(id: string, draft: ReminderDraft): Promise<void>
+  setActive(id: string, isActive: boolean): Promise<void>
+  remove(id: string): Promise<void>                                        // no borra lo tomado
+  /** Marcarlo de nuevo no cambia nada: queda la primera hora. */
+  markTaken(reminderId: string, day: string): Promise<ReminderLog>
+  undoTaken(reminderId: string, day: string): Promise<void>
+  logsForDay(day: string): Promise<ReminderLog[]>
+  logsForMonth(month: string): Promise<ReminderLog[]>                      // "AAAA-MM"
+  /** Los avisos con algo sin subir, propio o de lo tomado (también lo borrado). */
+  unsyncedIds(): Promise<string[]>
 }
 
 export interface FoodRepo {
@@ -70,4 +97,6 @@ export interface FoodRepo {
   setGoal(day: string, kcal?: number): Promise<void>                          // sin `kcal`, desde ese día no hay objetivo
 }
 
-export type Repos = { routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; meta: MetaRepo; food: FoodRepo }
+export type Repos = {
+  routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo
+}

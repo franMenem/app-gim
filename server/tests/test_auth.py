@@ -67,7 +67,10 @@ def everything(url):
     with psycopg.connect(url) as conn:
         return {
             table: conn.execute(f"select * from {table} order by 1, 2").fetchall()
-            for table in ["accounts", "routines", "sessions", "set_logs", "food_entries", "custom_foods", "calorie_goals"]
+            for table in [
+                "accounts", "routines", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
+                "food_entries", "custom_foods", "calorie_goals",
+            ]
         }
 
 

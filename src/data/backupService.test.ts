@@ -7,7 +7,7 @@ import mainBackup from '../domain/fixtures/respaldo-main.json'
 import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
-const { routines, sessions, food, meta } = createRepos()
+const { routines, sessions, maxes, meta, reminders, food } = createRepos()
 const DAY = 24 * 60 * 60 * 1000
 const at = (iso: string) => new Date(iso)
 
@@ -54,7 +54,8 @@ const withoutStamps = (backup: BackupV1) => {
     rows.map(({ updatedAt: _ignored, ...row }) => row).sort((a, b) => a.id.localeCompare(b.id))
   return {
     routines: clean(backup.routines), routineDays: clean(backup.routineDays), routineItems: clean(backup.routineItems),
-    sessions: clean(backup.sessions), setLogs: clean(backup.setLogs),
+    sessions: clean(backup.sessions), setLogs: clean(backup.setLogs), exerciseMaxes: clean(backup.exerciseMaxes ?? []),
+    reminders: clean(backup.reminders ?? []), reminderLogs: clean(backup.reminderLogs ?? []),
     foodEntries: clean(backup.foodEntries ?? []), customFoods: clean(backup.customFoods ?? []),
     calorieGoals: clean(backup.calorieGoals ?? []),
   }
@@ -271,13 +272,111 @@ describe('restaurar como cambio nuevo', () => {
     try {
       await importBackup(snapshot, other)
       expect(withoutStamps(await exportBackup(other))).toEqual(withoutStamps(snapshot))
-      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0 })
+      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0 })
       await markBackupDone(at('2026-10-01T00:00:00.000Z'), other)
       expect(await backupReminderDue(at('2026-10-30T00:00:00.000Z'), other)).toBe(true)
       expect(await meta.get('lastBackupAt')).toBeUndefined()
     } finally {
       await other.delete()
     }
+  })
+})
+
+describe('restaurar un archivo de cada época', () => {
+  const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
+  const REMINDERS = ['reminders', 'reminderLogs'] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD] as const
+
+  /** Algo en cada una de las tablas. */
+  async function addOfEach(name: string) {
+    await maxes.add({ exerciseName: name, weightKg: 61, source: 'manual' })
+    const reminder = await reminders.create({ name, timeOfDay: '09:00', days: [1] })
+    await reminders.markTaken(reminder.id, '2026-10-19')
+    await food.addEntry({ foodId: 'arroz', name, grams: 100, kcalPer100: 130, measure: 'g', day: '2026-10-19', meal: 'lunch' })
+    await food.saveCustomFood({ name, basis: 'hundred', kcal: 100, measure: 'g' })
+    await food.setGoal('2026-10-19', name === 'Antes' ? 2000 : 2500)
+  }
+
+  test.each([
+    ['sin RM, avisos ni comida', [...ADDED]],
+    ['sin avisos ni comida', [...REMINDERS, ...FOOD]],
+    ['sin comida', [...FOOD]],
+    ['con todo', []],
+  ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
+    await seed()
+    await finishOpen()
+    await addOfEach('Antes')
+    const file = JSON.parse(JSON.stringify(await exportBackup()))
+    for (const table of missing) delete file[table]
+    await routines.importDraft(sampleDraft(), 'Rutina nueva')
+    await addOfEach('Después')
+    const now = await exportBackup()
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    await db.outbox.clear()
+
+    const validated = validateBackup(file)
+    if (!validated.ok) throw new Error(validated.message)
+    await importBackup(validated.backup)
+
+    const after = await exportBackup()
+    // lo que quedó no cambió ni en la fecha; lo restaurado sí lleva una nueva
+    for (const table of missing) expect(after[table], table).toEqual(now[table])
+    const kept = Object.fromEntries(missing.map(table => [table, now[table]]))
+    expect(withoutStamps(after)).toEqual(withoutStamps({ ...file, ...kept }))
+    // y solo viaja lo de las tablas que el archivo trae
+    const sent = new Set((await db.outbox.toArray()).map(o => o.table))
+    expect([...sent].sort()).toEqual(SYNCED_TABLES.filter(table => !missing.some(m => m === table)).sort())
+  })
+})
+
+describe('respaldo y RM', () => {
+  const add = (weightKg: number) => maxes.add({ exerciseName: 'Back Squat', weightKg, source: 'manual' })
+  const oldBackup = () => {
+    const result = validateBackup(JSON.parse(JSON.stringify(mainBackup)))
+    if (!result.ok) throw new Error(result.message)
+    return result.backup
+  }
+
+  test('exportar incluye los RM y restaurar los devuelve, reemplazando los de ahora', async () => {
+    const saved = await add(61)
+    const exported = await exportBackup()
+    expect(exported.exerciseMaxes).toEqual([saved])
+    const validated = validateBackup(JSON.parse(JSON.stringify(exported)))
+    if (!validated.ok) throw new Error(validated.message)
+
+    await add(90)
+    await importBackup(validated.backup)
+
+    expect(await maxes.list()).toEqual([saved])
+    expect((await db.outbox.toArray()).map(o => o.key)).toEqual([`exerciseMaxes:${saved.id}`])
+  })
+
+  test('sin RM el respaldo lleva la tabla vacía, y restaurarlo los borra', async () => {
+    const empty = await exportBackup()
+    expect(empty.exerciseMaxes).toEqual([])
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    const saved = await add(61)
+    await importBackup(empty)
+    expect(await maxes.list()).toEqual([])
+    expect((await db.outbox.toArray()).map(o => [o.key, o.op])).toEqual([[`exerciseMaxes:${saved.id}`, 'delete']])
+  })
+
+  test.each([
+    ['con cuenta', true],
+    ['sin cuenta', false],
+  ])('un respaldo anterior a los RM, %s, no toca ni sus filas ni sus anotaciones', async (_name, connected) => {
+    if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    await add(61)
+    const gone = await add(64)
+    await maxes.remove(gone.id) // queda un borrado pendiente
+    const rows = await maxes.list()
+    const notes = await db.outbox.toArray()
+
+    await importBackup(oldBackup())
+
+    expect(await maxes.list()).toEqual(rows)
+    expect((await db.outbox.toArray()).filter(o => o.table === 'exerciseMaxes')).toEqual(notes)
+    expect(await db.setLogs.count()).toBe(mainBackup.setLogs.length)
   })
 })
 
@@ -451,5 +550,62 @@ describe('recordatorio de respaldo', () => {
   test('markBackupDone guarda lastBackupAt', async () => {
     await markBackupDone(at('2026-10-21T12:00:00.000Z'))
     expect(await meta.get('lastBackupAt')).toBe('2026-10-21T12:00:00.000Z')
+  })
+})
+
+describe('avisos en el respaldo', () => {
+  const DAY_OF = '2026-12-28'
+  async function taken(name: string) {
+    const reminder = await reminders.create({ name, timeOfDay: '09:00', days: [1] })
+    await reminders.markTaken(reminder.id, DAY_OF)
+    return reminder
+  }
+  const names = async () => (await db.reminders.toArray()).map(r => r.name).sort()
+  const logNames = async () => (await db.reminderLogs.toArray()).map(l => l.name).sort()
+  const connect = () => meta.set('cloudConnectedAt', '2026-12-01T00:00:00.000Z')
+  /** Como el que guardó una versión anterior a los avisos. */
+  const old = ({ reminders: _r, reminderLogs: _l, ...rest }: BackupV1): BackupV1 => rest
+
+  test('ida y vuelta: exportar los incluye y restaurar los reemplaza', async () => {
+    await taken('Creatina')
+    const file = JSON.parse(JSON.stringify(await exportBackup()))
+    expect([file.version, file.reminders.length, file.reminderLogs.length]).toEqual([1, 1, 1])
+    const validated = validateBackup(file)
+    if (!validated.ok) throw new Error(validated.message)
+
+    await db.delete()
+    await db.open()
+    await connect()
+    await taken('Sobra')
+    await db.outbox.clear()
+    await importBackup(validated.backup)
+    expect(await names()).toEqual(['Creatina'])
+    expect(await logNames()).toEqual(['Creatina'])
+    const ops = (await db.outbox.toArray()).map(o => [o.table, o.op]).sort()
+    expect(ops).toEqual([['reminderLogs', 'delete'], ['reminderLogs', 'put'], ['reminders', 'delete'], ['reminders', 'put']])
+  })
+
+  test.each([true, false])('restaurar uno viejo no toca los avisos, lo tomado ni lo que falta subir de ellos (conectado: %s)', async connected => {
+    await routines.importDraft(sampleDraft(), 'Del archivo')
+    const file = old(await exportBackup())
+    if (connected) await connect()
+    const reminder = await taken('Creatina')
+    await reminders.remove((await taken('Borrado')).id)
+    const rows = async () => [await db.reminders.toArray(), await db.reminderLogs.toArray()]
+    const notes = () => db.outbox.where('key').startsWith('reminder').toArray()
+    const [before, pending] = [await rows(), await notes()]
+    expect(validateBackup(JSON.parse(JSON.stringify(file))).ok).toBe(true)
+
+    await importBackup(file)
+    expect(await rows()).toEqual(before)
+    expect(await notes()).toEqual(pending)
+    expect(await reminders.get(reminder.id)).toBeDefined()
+    expect((await db.routines.toArray()).map(r => r.name)).toEqual(['Del archivo'])
+  })
+
+  test('con las listas vacías sí los borra', async () => {
+    await taken('Creatina')
+    await importBackup({ ...(await exportBackup()), reminders: [], reminderLogs: [] })
+    expect([await names(), await logNames()]).toEqual([[], []])
   })
 })

@@ -5,7 +5,7 @@ import { sampleDraft } from '../testFixtures'
 import type { SyncOutcome } from './protocol'
 import { startScheduler } from './scheduler'
 
-const { routines, sessions, food } = createRepos()
+const { routines, sessions, reminders, food } = createRepos()
 let outcome: SyncOutcome
 let sync: ReturnType<typeof vi.fn<() => Promise<SyncOutcome>>>
 let stop: (() => void) | undefined
@@ -84,6 +84,30 @@ describe('startScheduler', () => {
     await flush()
     await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
     expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  test('crear, cambiar, pausar, marcar, deshacer y borrar un aviso se sube enseguida', async () => {
+    await start()
+    sync.mockClear()
+    const soon = async () => {
+      await flush()
+      await advance(100) // muy lejos de los 5 s
+    }
+    const { id } = await reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    const actions = [
+      () => reminders.update(id, { name: 'Zinc', timeOfDay: '10:00', days: [2] }),
+      () => reminders.setActive(id, false),
+      () => reminders.markTaken(id, '2026-12-28'),
+      () => reminders.undoTaken(id, '2026-12-28'),
+      () => reminders.remove(id),
+    ]
+    await soon()
+    expect(sync).toHaveBeenCalledTimes(1)
+    for (const [i, action] of actions.entries()) {
+      await action()
+      await soon()
+      expect(sync).toHaveBeenCalledTimes(i + 2)
+    }
   })
 
   const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
