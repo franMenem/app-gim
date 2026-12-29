@@ -433,23 +433,28 @@ test('sin la clave en el servidor, la pantalla dice que todavía no están dispo
 
 /** La pantalla no se corre de costado y todo lo que se toca mide 44 px de alto o más. */
 async function measure(page: Page, screen: string, width: number): Promise<void> {
-  const found = await page.evaluate(() => {
+  const found = await page.evaluate((width) => {
     const controls = Array.from(document.querySelectorAll<HTMLElement>('button, a[href], input, [role="switch"]'))
     return {
       scroll: document.documentElement.scrollWidth,
       inner: window.innerWidth,
       outside: Array.from(document.querySelectorAll<HTMLElement>('body *'))
-        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5)
-        .map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`),
+        // contra el ancho pedido: si algo desborda, `innerWidth` se estira con eso y no lo muestra
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+        .map((el) => {
+          const { left, right } = el.getBoundingClientRect()
+          return `${el.tagName}.${el.getAttribute('class')} ${Math.round(left)}-${Math.round(right)} (${el.scrollWidth}) ${el.textContent?.slice(0, 30)}`
+        }),
+      view: `${window.innerWidth}x${window.innerHeight}, escala ${window.visualViewport?.scale}`,
       short: controls
         // los enlaces metidos en una oración son texto, no botones
         .filter((el) => !(el.tagName === 'A' && el.parentElement?.tagName === 'P'))
         .map((el) => ({ label: el.getAttribute('aria-label') ?? el.textContent?.slice(0, 30), height: el.getBoundingClientRect().height }))
         .filter((c) => c.height > 0 && c.height < 43.5),
     }
-  })
+  }, width)
   const where = `${screen} a ${width} px`
-  expect.soft(found.inner, where).toBe(width)
+  expect.soft(found.inner, `${where}: ${found.view}`).toBe(width)
   expect.soft(found.scroll, `${where}: desborde horizontal`).toBeLessThanOrEqual(width)
   expect.soft(found.outside, `${where}: se sale de la pantalla`).toEqual([])
   expect.soft(found.short, `${where}: menos de 44 px de alto`).toEqual([])
