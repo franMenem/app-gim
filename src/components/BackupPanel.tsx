@@ -4,6 +4,7 @@ import { importBackup, OpenSessionError } from '../data/backupService'
 import { useAccount } from '../data/CloudProvider'
 import { useBackupFile, useDataCounts, useMetaValue } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
+import { formatInt } from '../domain/food/numbers'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
 import { NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
 import { ListCard, ListRow } from './ListCard'
@@ -11,6 +12,14 @@ import { OPEN_SESSION_TEXT } from './OpenSessionNote'
 
 type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
 type Message = { kind: 'ok' | 'error'; text: string }
+
+/** "1 rutina, 2 sesiones y 3 series"; con `entries`, las comidas anotadas al final. */
+function countsText({ routines, sessions, sets }: Pending['counts'], entries?: number): string {
+  const parts = [plural(routines, 'rutina', 'rutinas'), plural(sessions, 'sesión', 'sesiones'), plural(sets, 'serie', 'series')]
+  if (entries !== undefined) parts.push(`${formatInt(entries)} ${entries === 1 ? 'comida anotada' : 'comidas anotadas'}`)
+  const last = parts.pop()
+  return `${parts.join(', ')} y ${last}`
+}
 
 /** Por qué no se puede restaurar si la sincronización previa no salió. */
 const RESTORE_BLOCKED = {
@@ -80,6 +89,11 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     }
   }
 
+  // un respaldo de antes de Comida no la trae, y entonces no se toca; sin comida en ningún lado no hace falta nombrarla
+  const brought = pending?.backup.foodEntries
+  const keepsFood = pending !== undefined && brought === undefined
+  const countsFood = brought !== undefined && (brought.length > 0 || (current?.entries ?? 0) > 0)
+
   const detail =
     backupFile === undefined
       ? 'Preparando…'
@@ -125,16 +139,19 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       {pending && (
         <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
           <p className="m-0 text-sm font-semibold text-warn">
-            El respaldo tiene {plural(pending.counts.routines, 'rutina', 'rutinas')}, {plural(pending.counts.sessions, 'sesión', 'sesiones')} y {plural(pending.counts.sets, 'serie', 'series')}.
+            El respaldo tiene {countsText(pending.counts, countsFood ? brought.length : undefined)}.
           </p>
           {current && (
             <p className="m-0 text-sm font-semibold text-warn">
-              Hoy tenés en el teléfono {plural(current.routines, 'rutina', 'rutinas')}, {plural(current.sessions, 'sesión', 'sesiones')} y {plural(current.sets, 'serie', 'series')}.
+              Hoy tenés en el teléfono {countsText(current, countsFood ? current.entries : undefined)}.
             </p>
           )}
-          <p className="m-0 text-[13px] text-warn/80">Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.</p>
+          {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
+          <p className="m-0 text-[13px] text-warn/80">
+            {keepsFood ? 'Se reemplazan los demás datos en todos tus dispositivos.' : 'Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.'}
+          </p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
-            Reemplazar todos mis datos
+            {keepsFood ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
           </button>
           <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">
             Cancelar
