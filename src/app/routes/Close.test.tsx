@@ -256,3 +256,87 @@ describe('con otra rutina activa', () => {
     expect((await db.sessions.get(session.id))?.finishedAt).toBeDefined()
   })
 })
+
+describe('propuesta de RM', () => {
+  const lift = async (item: RoutineItem, weightKg: number, reps = 5) => {
+    await repos.sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: item.name, setNumber: 1, weightKg, reps, doneAt: new Date().toISOString() })
+  }
+  const card = async (name: string) => within(await screen.findByRole('listitem', { name }))
+  const cardNames = () => within(screen.getByRole('region', { name: '¿Actualizás tu RM?' })).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))
+  const stored = () => db.exerciseMaxes.toArray()
+
+  beforeEach(async () => {
+    await repos.routines.updateItem({ ...squat, targetLoad: '75%' })
+    // cargado antes de las series de hoy, si no la propuesta no las mira
+    await db.exerciseMaxes.add({
+      id: 'viejo', exerciseName: 'Back Squat', exerciseKey: 'back squat', weightKg: 61, source: 'manual',
+      setAt: '2020-01-01T00:00:00.000Z', createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z',
+    })
+    await lift(squat, 55)
+  })
+
+  test('muestra el RM de antes y el nuevo, de qué serie sale y cuánto cambia la carga', async () => {
+    renderClose()
+    const squatCard = await card('Back Squat')
+    expect(squatCard.getByText('61 → 64 kg')).toBeInTheDocument()
+    expect(squatCard.getByText('Estimado con 55 kg × 5')).toBeInTheDocument()
+    expect(squatCard.getByText('Tu carga (75%) pasa de 45 a 47,5 kg.')).toBeInTheDocument()
+    expect(screen.getByText('Los kilos de tu rutina cambian solo si actualizás.')).toBeInTheDocument()
+    expect(await stored()).toHaveLength(1)
+  })
+
+  test('actualizar guarda una sola fila, la tarjeta se queda en su lugar y deshacer la borra', async () => {
+    await repos.routines.updateItem({ ...jump, targetLoad: '50%' })
+    await lift(jump, 40)
+    const { user } = renderClose()
+    const squatCard = await card('Back Squat')
+    expect((await card('Box Jump')).getByText('46,5 kg')).toBeInTheDocument()
+
+    await user.dblClick(squatCard.getByRole('button', { name: 'Actualizar' }))
+    expect(await squatCard.findByText('RM actualizado a 64 kg')).toBeInTheDocument()
+    expect(cardNames()).toEqual(['Back Squat', 'Box Jump'])
+    const rows = await stored()
+    expect(rows).toHaveLength(2)
+    expect(rows.find((r) => r.id !== 'viejo')).toMatchObject({ weightKg: 64, source: 'estimated', exerciseName: 'Back Squat' })
+
+    await user.click(squatCard.getByRole('button', { name: 'Deshacer' }))
+    expect(await squatCard.findByText('61 → 64 kg')).toBeInTheDocument()
+    expect((await stored()).map((r) => r.id)).toEqual(['viejo'])
+    expect(cardNames()).toEqual(['Back Squat', 'Box Jump'])
+  })
+
+  test('ahora no saca la tarjeta sin guardar nada, y sin tarjetas se va la sección', async () => {
+    const { user } = renderClose()
+    await user.click((await card('Back Squat')).getByRole('button', { name: 'Ahora no' }))
+    expect(screen.queryByRole('region', { name: '¿Actualizás tu RM?' })).not.toBeInTheDocument()
+    expect(await stored()).toHaveLength(1)
+  })
+
+  test('si no se puede guardar lo avisa y deja reintentar', async () => {
+    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('falla'))
+    const { user } = renderClose()
+    const squatCard = await card('Back Squat')
+    await user.click(squatCard.getByRole('button', { name: 'Actualizar' }))
+    expect(await squatCard.findByRole('alert')).toHaveTextContent('No se pudo guardar el RM. Probá de nuevo.')
+    await user.click(squatCard.getByRole('button', { name: 'Actualizar' }))
+    expect(await squatCard.findByText('RM actualizado a 64 kg')).toBeInTheDocument()
+    add.mockRestore()
+  })
+
+  test('se puede terminar sin responder', async () => {
+    const { user, ubicacion } = renderClose()
+    await card('Back Squat')
+    await user.click(screen.getByRole('button', { name: 'Terminar sin responder' }))
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect(await stored()).toHaveLength(1)
+  })
+
+  test('si los RM no se pueden leer, no propone nada y el cierre anda igual', async () => {
+    const list = vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('falla'))
+    const { user, ubicacion } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Guardar y terminar' }))
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect(screen.queryByText('¿Actualizás tu RM?')).not.toBeInTheDocument()
+    list.mockRestore()
+  })
+})

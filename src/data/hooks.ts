@@ -123,15 +123,23 @@ export function useAllLogs(): SetLog[] | undefined {
   return useLiveQuery(() => history.allLogs(), [history])
 }
 
-/** El RM vigente de cada ejercicio, por su clave. */
+const NO_MAXES = new Map<string, ExerciseMax>()
+
+/** El RM vigente de cada ejercicio, por su clave. Si no se pueden leer, como si no hubiera ninguno. */
 export function useCurrentMaxes(): Map<string, ExerciseMax> | undefined {
+  const current = useReadableMaxes()
+  return current === null ? NO_MAXES : current
+}
+
+/** Como `useCurrentMaxes`, pero `null` si no se pudieron leer: para no decir ni proponer nada sobre lo que no se sabe. */
+export function useReadableMaxes(): Map<string, ExerciseMax> | null | undefined {
   const { maxes } = useRepos()
   return useLiveQuery(async () => {
     // `useLiveQuery` relanza el error al dibujar: sin RM la pantalla tiene que abrir igual, sin kilos calculados
     try {
       return currentMaxes(await maxes.list())
     } catch {
-      return new Map<string, ExerciseMax>()
+      return null
     }
   }, [maxes])
 }
