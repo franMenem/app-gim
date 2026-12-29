@@ -1,6 +1,7 @@
 import Dexie from 'dexie'
 import type { GymDb } from '../db'
 import type { HistoryRepo } from '../repositories'
+import { hasValues } from '../../domain/history'
 import type { SetLog } from '../../domain/types'
 import { readNames } from './aliases'
 
@@ -14,6 +15,15 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
     if (keys.length === 1) return logsForKey(keys[0])
     const logs = (await Promise.all(keys.map(logsForKey))).flat()
     return logs.sort((a, b) => (a.doneAt < b.doneAt ? -1 : a.doneAt > b.doneAt ? 1 : 0))
+  }
+
+  /** Las de la sesión más reciente entre las series de ese ejercicio que cumplen `counts`, en orden de serie. */
+  async function lastSession(key: string, excludeSessionId: string | undefined, counts: (log: SetLog) => boolean): Promise<SetLog[]> {
+    const logs = (await logsForExercise(key)).filter(l => l.sessionId !== excludeSessionId && counts(l))
+    if (logs.length === 0) return []
+    // vienen ordenadas por hora: la última serie hecha pertenece a la sesión más reciente
+    const lastSessionId = logs[logs.length - 1].sessionId
+    return logs.filter(l => l.sessionId === lastSessionId).sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
   }
 
   return {
@@ -36,13 +46,9 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
         : resolved
     },
 
-    async lastSessionLogs(key, excludeSessionId) {
-      const logs = (await logsForExercise(key)).filter(l => l.sessionId !== excludeSessionId)
-      if (logs.length === 0) return []
-      // vienen ordenadas por hora: la última serie hecha pertenece a la sesión más reciente
-      const lastSessionId = logs[logs.length - 1].sessionId
-      return logs.filter(l => l.sessionId === lastSessionId).sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
-    },
+    lastSessionLogs: (key, excludeSessionId) => lastSession(key, excludeSessionId, () => true),
+
+    lastValuedLogs: (key, excludeSessionId) => lastSession(key, excludeSessionId, hasValues),
 
     async doneInstead(itemName) {
       const names = await readNames(db)

@@ -491,7 +491,7 @@ describe('cuando algo falla', () => {
   afterEach(() => vi.restoreAllMocks())
 
   test('si falla la precarga del historial, el día igual se abre y precarga desde "reps"', async () => {
-    vi.spyOn(repos.history, 'lastSessionLogs').mockRejectedValue(new Error('sin historial'))
+    vi.spyOn(repos.history, 'lastValuedLogs').mockRejectedValue(new Error('sin historial'))
     await finish(mobility)
     renderDay()
     expect(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' })).toBeInTheDocument()
@@ -958,5 +958,23 @@ describe('carreras', () => {
     renderDay()
     const date = formatShortDate('2026-10-06T10:00:00.000Z')
     expect(await screen.findByText(`La vez anterior (${date}): ${shown}`)).toBeInTheDocument()
+  })
+
+  test('después de una vez tildada sin valores, precarga y tilda con los kilos de la anterior', async () => {
+    const weighted = await earlierSession()
+    await log(press, 1, { weightKg: 30, reps: 8, doneAt: '2026-09-29T10:00:00.000Z' }, weighted)
+    const ticked = await earlierSession()
+    await log(press, 1, { reps: undefined, doneAt: '2026-10-06T10:00:00.000Z' }, ticked)
+    await finish(mobility)
+    await finish(squat)
+    await finish(jump)
+    const { user } = renderDay()
+
+    const set = await within(await card('Press Militar')).findByRole('button', { name: 'Serie 1, la que sigue: 30 kg por 8' })
+    // lo que se cuenta de la vez anterior sigue siendo la última, aunque no tenga valores
+    expect(screen.getByText(`La vez anterior (${formatShortDate('2026-10-06T10:00:00.000Z')}): Hecho`)).toBeInTheDocument()
+    await user.click(set)
+    await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === press.id))
+      .toMatchObject([{ setNumber: 1, weightKg: 30, reps: 8 }]))
   })
 })

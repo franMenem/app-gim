@@ -52,11 +52,12 @@ function useNow(everyMs: number): Date {
 }
 
 /** Series de la última sesión anterior de cada ejercicio (con el nombre que se está haciendo hoy). */
+/** De cada ejercicio, la última vez (para contarla) y la última con valores (para precargar). */
 function useLastLogs(
   items: RoutineItem[] | undefined, overrides: SessionOverrides | undefined, sessionId: string | undefined, names: ExerciseNames | undefined,
 ) {
   const { history } = useRepos()
-  const [loaded, setLoaded] = useState<Map<string, SetLog[]>>()
+  const [loaded, setLoaded] = useState<Map<string, { last: SetLog[]; valued: SetLog[] }>>()
   // con las claves de cada grupo: un cambio de nombre que llega con la sesión abierta cambia qué historial se lee
   const signature = overrides && items && names
     ? items.map((i) => `${i.id}=${names.keysOf(effectiveName(i, overrides, names)).join()}`).join('\n')
@@ -66,11 +67,15 @@ function useLastLogs(
     if (!overrides || !sessionId || !items || !names) return
     let cancelled = false
     Promise.all(
-      items.map(async (i) => [i.id, await history.lastSessionLogs(names.keyOf(effectiveName(i, overrides, names)), sessionId)] as const),
+      items.map(async (i) => {
+        const key = names.keyOf(effectiveName(i, overrides, names))
+        const [last, valued] = await Promise.all([history.lastSessionLogs(key, sessionId), history.lastValuedLogs(key, sessionId)])
+        return [i.id, { last, valued }] as const
+      }),
     )
       .then((entries) => new Map(entries))
       // si el historial no se puede leer, el día se abre igual y precarga desde `reps`
-      .catch(() => new Map<string, SetLog[]>())
+      .catch(() => new Map<string, { last: SetLog[]; valued: SetLog[] }>())
       .then((result) => { if (!cancelled) setLoaded(result) })
     return () => { cancelled = true }
     // `signature` resume los ejercicios y sus nombres; el resto de las entradas no cambia durante la sesión
@@ -170,7 +175,7 @@ export function Day() {
 
   const shownValues = (item: RoutineItem, setNumber: number): SetValues => {
     const log = doneByKey.get(keyOf(item.id, setNumber))
-    return log ? valuesOfLog(log) : prefillOf(item, setNumber, previousLogs.get(item.id) ?? [])
+    return log ? valuesOfLog(log) : prefillOf(item, setNumber, previousLogs.get(item.id)?.valued ?? [])
   }
 
   /** Todo lo que toca la base pasa por esta fila: una operación por vez, así un toque doble nunca duplica una serie. */
@@ -189,7 +194,7 @@ export function Day() {
 
       const name = nameOf(item)
       // el RM es el que muestra la casilla (ya en `prefillOf`); el historial se lee de la base al tildar
-      const values = chosen ?? prefillOf(item, setNumber, await history.lastSessionLogs(keyOfName(name), session!.id))
+      const values = chosen ?? prefillOf(item, setNumber, await history.lastValuedLogs(keyOfName(name), session!.id))
       await sessions.logSet({ sessionId: session!.id, itemId: item.id, exerciseName: name, setNumber, ...values, doneAt: new Date().toISOString() })
 
       const rest = restAfter({ itemId: item.id, setNumber }, unit, itemsById)
@@ -269,7 +274,7 @@ export function Day() {
           : `${formatRest(item.restSeconds)} de descanso`
       }
 
-      const previous = previousLogs.get(item.id) ?? []
+      const previous = previousLogs.get(item.id)?.last ?? []
       const sets: SetView[] = Array.from({ length: item.sets }, (_, i) => {
         const setNumber = i + 1
         const done = doneByKey.has(keyOf(item.id, setNumber))

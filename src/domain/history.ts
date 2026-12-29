@@ -45,9 +45,12 @@ export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
   return { last: sessions[0], monthAgo, sessions, points }
 }
 
+/** Si la serie tiene algo anotado: peso, repeticiones o tiempo. */
+export const hasValues = ({ weightKg, reps, durationSeconds }: SetLog): boolean =>
+  weightKg !== undefined || reps !== undefined || durationSeconds !== undefined
+
 /** Si ninguna serie tiene peso, repeticiones ni tiempo (hechas sin valores, como las que tilda una carrera). */
-export const haveNoValues = (sets: SetLog[]): boolean =>
-  sets.every((s) => s.weightKg === undefined && s.reps === undefined && s.durationSeconds === undefined)
+export const haveNoValues = (sets: SetLog[]): boolean => !sets.some(hasValues)
 
 /** Lo que se muestra de una sesión cuyas series no tienen valores. */
 export const DONE_WITHOUT_VALUES = 'Hecho'

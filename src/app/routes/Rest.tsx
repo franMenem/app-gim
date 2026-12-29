@@ -99,7 +99,7 @@ export function Rest() {
   useEffect(() => {
     if (!nextKey || !nextItem || !next || !nextName || !session) return
     let cancelled = false
-    history.lastSessionLogs(names!.keyOf(nextName), session.id).then(
+    history.lastValuedLogs(names!.keyOf(nextName), session.id).then(
       (last) => { if (!cancelled) setLastSession({ key: nextKey, logs: last }) },
       () => undefined,
     )

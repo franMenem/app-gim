@@ -284,6 +284,20 @@ describe('contexto y lo que sigue', () => {
     expect(await within(next).findByText('Excéntrico 3 seg.')).toBeInTheDocument()
   })
 
+  test('lo que sigue saltea la vez tildada sin valores y anuncia los kilos de la anterior', async () => {
+    for (const [doneAt, values] of [['2026-09-29T10:00:00.000Z', { weightKg: 72.5, reps: 5 }], ['2026-10-06T10:00:00.000Z', {}]] as const) {
+      const earlier: Session = { ...session, id: crypto.randomUUID(), startedAt: doneAt, finishedAt: doneAt, overrides: { swaps: {}, joins: [] } }
+      await db.sessions.add(earlier)
+      await repos.sessions.logSet({ sessionId: earlier.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 1, doneAt, ...values })
+    }
+    for (const n of [1, 2, 3]) { await logSet(squat, n); await logSet(jump, n) }
+    await startRest(107, 180)
+    renderRest()
+
+    const next = await screen.findByRole('region', { name: 'Lo que sigue' })
+    expect(await within(next).findByText('72,5 kg × 5')).toBeInTheDocument()
+  })
+
   test('en la mitad de una vuelta no dice que está completa y lo que sigue es el otro ejercicio', async () => {
     await logSet(squat, 1)
     await startRest(20, 20)

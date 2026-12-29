@@ -73,6 +73,27 @@ describe('HistoryRepo', () => {
     expect(await history.lastSessionLogs('nunca hecho', current.id)).toEqual([])
   })
 
+  test('lastValuedLogs saltea las series sin ningún valor: usa la última sesión que anotó algo', async () => {
+    const weighted = await finishedSession()
+    const bodyweight = await finishedSession()
+    const mixed = await finishedSession()
+    const ticked = await finishedSession()
+    await log(weighted, 'Back Squat', 1, '2026-10-06T10:00:00.000Z', 70, 5)
+    await log(weighted, 'Dominadas', 1, '2026-10-06T10:01:00.000Z', 10, 5)
+    await log(bodyweight, 'Dominadas', 1, '2026-10-13T10:00:00.000Z', undefined, 8)
+    await log(mixed, 'Plancha', 1, '2026-10-13T10:01:00.000Z')
+    await sessions.logSet({ sessionId: mixed.id, exerciseName: 'Plancha', setNumber: 2, durationSeconds: 30, doneAt: '2026-10-13T10:02:00.000Z' })
+    for (const name of ['Back Squat', 'Dominadas', 'Plancha']) await log(ticked, name, 1, '2026-10-20T10:00:00.000Z')
+
+    const valued = async (key: string) => (await history.lastValuedLogs(key)).map(l => [l.sessionId, l.setNumber, l.weightKg, l.reps, l.durationSeconds])
+    expect(await valued('back squat')).toEqual([[weighted.id, 1, 70, 5, undefined]])
+    // con peso corporal o por tiempo no hay kilos, y esa sigue siendo la última vez
+    expect(await valued('dominadas')).toEqual([[bodyweight.id, 1, undefined, 8, undefined]])
+    expect(await valued('plancha')).toEqual([[mixed.id, 2, undefined, undefined, 30]])
+    expect((await history.lastSessionLogs('back squat')).map(l => l.sessionId)).toEqual([ticked.id])
+    expect(await history.lastValuedLogs('back squat', weighted.id)).toEqual([])
+  })
+
   test('lastSessionLogs elige la sesión por hora de la serie y no por orden de creación', async () => {
     const a = await finishedSession()
     const b = await finishedSession()

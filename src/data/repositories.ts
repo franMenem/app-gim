@@ -94,6 +94,8 @@ export interface SessionRepo {
 export interface HistoryRepo {
   logsForExercise(exerciseKey: string): Promise<SetLog[]>
   lastSessionLogs(exerciseKey: string, excludeSessionId?: string): Promise<SetLog[]>
+  /** Para precargar: como `lastSessionLogs`, pero sin contar las series hechas sin ningún valor (las que tilda una carrera). */
+  lastValuedLogs(exerciseKey: string, excludeSessionId?: string): Promise<SetLog[]>
   doneInstead(itemName: string): Promise<Array<{ name: string; count: number }>>   // alternativas hechas en su lugar
   allLogs(): Promise<SetLog[]>                                             // las de cada ejercicio, en orden de hora
 }
