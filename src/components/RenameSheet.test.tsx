@@ -106,3 +106,16 @@ describe('un ejercicio con peso corporal', () => {
     expect(dialog.getByText(/Vale el RM cargado más nuevo: 30 kg de lastre \(110 kg en total\)\./)).toBeInTheDocument()
   })
 })
+
+describe('juntar uno que cuenta el peso corporal con uno que no', () => {
+  const WARNING = 'Uno cuenta tu peso corporal y el otro no: juntos lo cuentan y los kilos pueden cambiar, también subir. Revisalos antes de entrenar.'
+  const taken = { next: { sessions: 8, maxKg: 100 }, joinedMaxKg: 100 }
+
+  test('avisa', () => {
+    expect(show({ ...taken, mixedBody: true }).dialog.getByText(WARNING)).toBeInTheDocument()
+  })
+
+  test('si no hay mezcla, no', () => {
+    expect(show(taken).dialog.queryByText(WARNING)).not.toBeInTheDocument()
+  })
+})

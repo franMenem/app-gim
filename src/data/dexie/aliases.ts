@@ -15,15 +15,36 @@ export function createAliasRepo(db: GymDb): AliasRepo {
     list: () => db.exerciseAliases.toArray(),
 
     async separate(key) {
-      await db.transaction('rw', db.exerciseAliases, db.outbox, db.meta, async () => {
+      await db.transaction('rw', db.exerciseAliases, db.bodyweightExercises, db.outbox, db.meta, async () => {
         const all = await db.exerciseAliases.toArray()
         const gone = separationIds(all, key).filter((id) => all.some((a) => a.id === id))
         if (gone.length === 0) return
+        const together = exerciseNames(all).keysOf(key)
+        const marked = await isMarked(db, together)
         await db.exerciseAliases.bulkDelete(gone)
         const updatedAt = await nextStamp(db)
         await trackDelete(db, 'exerciseAliases', gone.map((id) => ({ id, updatedAt })))
+        if (marked) await markEach(db, together, all)
       })
     },
+  }
+}
+
+const isMarked = async (db: GymDb, keys: string[]) => (await db.bodyweightExercises.bulkGet(keys)).some(Boolean)
+
+/**
+ * Lo que se separa sigue contando el peso corporal: la marca pudo quedar solo del lado del otro nombre, y sin ella un
+ * RM que cuenta el cuerpo se leería como todo lastre, con muchos más kilos.
+ */
+async function markEach(db: GymDb, keys: string[], before: ExerciseAlias[]): Promise<void> {
+  const after = await readNames(db)
+  for (const root of new Set(keys.map((key) => after.keyOf(key)))) {
+    if (await isMarked(db, after.keysOf(root))) continue
+    const exerciseName = before.find((a) => exerciseKey(a.toName) === root)?.toName ?? before.find((a) => a.id === root)?.fromName ?? root
+    const stamp = await nextStamp(db)
+    const row = { id: root, exerciseName, createdAt: stamp, updatedAt: stamp }
+    await db.bodyweightExercises.put(row)
+    await trackPut(db, 'bodyweightExercises', [row])
   }
 }
 
@@ -36,7 +57,7 @@ async function statsOf(db: GymDb, keys: string[]): Promise<NameStats> {
   const logs = (await Promise.all(keys.map((key) =>
     db.setLogs.where('[exerciseKey+doneAt]').between([key, ''], [key, '￿']).toArray()))).flat()
   const max = currentMax(await db.exerciseMaxes.where('exerciseKey').anyOf(keys).toArray())
-  const marked = (await db.bodyweightExercises.bulkGet(keys)).some(Boolean)
+  const marked = await isMarked(db, keys)
   const rm = rmOf(max, marked ? bodyFrom(await db.bodyWeights.toArray(), new Date()) : undefined)
   return {
     sessions: new Set(logs.map((l) => l.sessionId)).size,
@@ -92,6 +113,7 @@ export async function saveRenamedItem(
     const keys = new Set(joinedKeys)
     const others = (await db.routineItems.toArray()).filter((i) => i.id !== item.id && renameItem(i, keys, target) !== i)
     const { maxKg: joinedMax, totalKg: joinedTotal } = await statsOf(db, joinedKeys)
+    const mixed = (await isMarked(db, names.keysOf(openedWith))) !== (await isMarked(db, names.keysOf(typed)))
     const question: RenameQuestion = {
       kind, from: openedWith, to: typed, current: names.show(typed),
       places: await placesOf(db, [stored, ...others]),
@@ -99,6 +121,7 @@ export async function saveRenamedItem(
       next: await statsOf(db, names.keysOf(typed)),
       ...(joinedMax !== undefined ? { joinedMaxKg: joinedMax } : {}),
       ...(joinedTotal !== undefined ? { joinedTotalKg: joinedTotal } : {}),
+      ...(mixed ? { mixedBody: true as const } : {}),
     }
     return { status: 'question', question }
   }

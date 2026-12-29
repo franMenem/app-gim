@@ -4,8 +4,9 @@ import { createRepos } from '../createRepos'
 import type { ItemEdit, RenameResult } from '../repositories'
 import type { RoutineDraft, RoutineItem } from '../../domain/types'
 import { exerciseNames } from '../../domain/aliases'
+import { bodyResolver } from '../../domain/bodyweight'
 
-const { routines, sessions, history, maxes, aliases } = createRepos()
+const { routines, sessions, history, maxes, aliases, meta } = createRepos()
 
 const item = (name: string, alternatives: string[] = []) =>
   ({ block: 'A', name, sets: 3, reps: '5', alternatives: alternatives.map((alternative) => ({ name: alternative })) })
@@ -377,5 +378,44 @@ describe('renombrar un ejercicio con peso corporal', () => {
     await maxes.add({ exerciseName: 'Sentadila', weightKg: 0, source: 'manual', countsBody: true })
     const result = await rename('Lunes', 0, 'Sentadilla')
     expect(result).toMatchObject({ status: 'question', question: { old: { maxKg: 0, totalKg: 80 } } })
+  })
+
+  test.each([
+    ['uno marcado y el otro no', true, false, true],
+    ['los dos marcados', true, true, false],
+    ['ninguno', false, false, false],
+  ])('al juntar %s la pregunta lo sabe', async (_, old, next, mixed) => {
+    const { profile } = createRepos()
+    await profile.setMarked('Sentadila', old)
+    await profile.setMarked('Prensa', next)
+    await addMax('Sentadila', 30)
+    await addMax('Prensa', 100)
+    const result = await rename('Lunes', 0, 'Prensa')
+    if (result.status !== 'question') throw new Error(result.status)
+    expect(result.question.mixedBody ?? false).toBe(mixed)
+  })
+
+  test.each(['marcado antes de renombrar', 'marcado después'])('%s: al separar, los dos siguen contando el cuerpo', async (when) => {
+    const { profile } = createRepos()
+    await profile.setWeight('2026-01-01', 80)
+    await addMax('Sentadila', 30)
+    if (when === 'marcado antes de renombrar') await profile.setMarked('Sentadila', true)
+    await rename('Lunes', 0, 'Sentadilla', 'same')
+    if (when === 'marcado después') await profile.setMarked('Sentadilla', true)
+    await db.outbox.clear()
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+
+    await aliases.separate('sentadila')
+
+    const resolve = bodyResolver(await profile.weights(), await profile.marks(), await names(), new Date())
+    expect([resolve('Sentadila').marked, resolve('Sentadilla').marked]).toEqual([true, true])
+    expect((await db.outbox.toArray()).map((o) => o.table).sort()).toEqual(['bodyweightExercises', 'exerciseAliases'])
+  })
+
+  test('separar sin marcas no marca nada', async () => {
+    await addMax('Sentadila', 30)
+    await rename('Lunes', 0, 'Sentadilla', 'same')
+    await aliases.separate('sentadila')
+    expect(await db.bodyweightExercises.count()).toBe(0)
   })
 })

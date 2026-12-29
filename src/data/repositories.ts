@@ -57,6 +57,8 @@ export type RenameQuestion = {
   /** El RM que valdría al juntarlos. */
   joinedMaxKg?: number
   joinedTotalKg?: number
+  /** Uno de los dos cuenta el peso corporal y el otro no. */
+  mixedBody?: true
 }
 /** `changed`: la situación cambió entre la pregunta y la respuesta, y no se escribió nada. */
 export type RenameResult = { status: 'saved' } | { status: 'changed' } | { status: 'question'; question: RenameQuestion }

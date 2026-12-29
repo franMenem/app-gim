@@ -44,7 +44,7 @@ function describePlaces(places: RenamePlace[], routineId: string, detailed: bool
 
 /** La pregunta antes de guardar un ejercicio con otro nombre. Ninguna opción viene elegida. */
 export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
-  const { kind, from, to, current, old, next, joinedMaxKg, joinedTotalKg } = question
+  const { kind, from, to, current, old, next, joinedMaxKg, joinedTotalKg, mixedBody } = question
   const reserved = kind === 'reserved'
   const nextStats = describeStats(next)
   const taken = !reserved && nextStats !== undefined
@@ -98,6 +98,9 @@ export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
         </>
       )}
       {places && <p className={line}>{places}</p>}
+      {mixedBody && (reserved || taken) && (
+        <p className="m-0 text-[15px] font-semibold text-warn">Uno cuenta tu peso corporal y el otro no: juntos lo cuentan y los kilos pueden cambiar, también subir. Revisalos antes de entrenar.</p>
+      )}
       {taken && (
         <p className={line}>
           {['Si los juntás se ven como uno solo.', ...(joinedMaxKg !== undefined ? [`Vale el RM cargado más nuevo: ${rmText(joinedMaxKg, joinedTotalKg)}.`] : []), 'Podés separarlos después.'].join(' ')}
