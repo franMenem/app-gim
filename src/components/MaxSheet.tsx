@@ -77,7 +77,7 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
         className="mx-auto flex max-h-full w-full max-w-[480px] flex-col gap-3 rounded-b-3xl border border-line bg-surface px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]"
       >
-        <div data-scroll className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+        <div data-scroll className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
           <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{title}</h2>
           <p className="m-0 text-[15px] text-muted">
             Es el peso máximo que podés levantar una sola vez. Usá los mismos kilos que anotás en las series. Si no lo sabés, usá el estimado: no hace falta probar tu máximo.

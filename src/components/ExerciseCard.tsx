@@ -93,9 +93,9 @@ export function ExerciseCard(props: ExerciseCardProps) {
       {load?.state === 'noWeek' && <span className={metaClass}>Poné la duración de la rutina en Mis rutinas para saber qué semana es</span>}
       {load?.state === 'noMax' && (
         <div className="flex flex-col items-start gap-2">
-          <p className={`m-0 flex flex-wrap gap-x-1.5 ${metaClass}`}>
+          <p className={`m-0 ${metaClass}`}>
             <span>{`Objetivo ${item.targetLoad}`}</span>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true">{' · '}</span>
             <span>Falta tu RM para calcular los kilos</span>
           </p>
           <button
