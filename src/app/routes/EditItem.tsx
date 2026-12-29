@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { OpenSessionNote } from '../../components/OpenSessionNote'
+import { RenameSheet } from '../../components/RenameSheet'
 import { useRepos } from '../../data/ReposProvider'
+import type { ItemEdit, RenameQuestion } from '../../data/repositories'
 import { useActiveTree, useOpenSession } from '../../data/hooks'
 import { groupOptions, regroup, REST_PRESETS, type GroupChoice, type Regroup } from '../../domain/editing'
 import type { Alternative, RoutineDay, RoutineItem } from '../../domain/types'
@@ -19,6 +21,7 @@ const errorClass = 'm-0 text-sm text-warn'
 
 type RestMode = 'none' | 'other' | number
 type Errors = { name?: string; reps?: string; rest?: string }
+type Pending = { fields: RoutineItem; edit: ItemEdit; toPosition?: number }
 
 function Page({ children }: { children: ReactNode }) {
   return <main className="mx-auto flex max-w-[480px] flex-col gap-4 px-4 pb-24 pt-6">{children}</main>
@@ -103,6 +106,10 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
   const { routines } = useRepos()
   const navigate = useNavigate()
   const saving = useRef(false)
+  /** Con lo que se abrió el editor: lo que no se toque queda como esté guardado al momento de guardar. */
+  const [openedWith] = useState(() => ({ name: item.name, alternatives: item.alternatives }))
+  /** La pregunta del cambio de nombre, con lo que se iba a guardar. */
+  const [renaming, setRenaming] = useState<{ question: RenameQuestion; pending: Pending }>()
 
   const [name, setName] = useState(item.name)
   const [sets, setSets] = useState(item.sets)
@@ -150,6 +157,7 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
     if (saving.current) return
     const found: Errors = {}
     if (!name.trim()) found.name = 'Poné un nombre'
+    else if (name !== openedWith.name && (name.includes('|') || name.includes('::'))) found.name = 'El nombre no puede llevar "|" ni "::"'
     if (!reps.trim()) found.reps = 'Poné las repeticiones'
     let restSeconds: number | undefined
     if (rest.mode === 'other') {
@@ -184,12 +192,43 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
       if (isNew) {
         const { id: _id, dayId: _day, position: _position, createdAt: _c, updatedAt: _u, ...draft } = fields
         await routines.addItem(day.id, draft, placement.toPosition ?? day.items.length)
+        navigate('/rutina', { replace: true })
       } else {
-        await routines.updateItem(fields)
-        if (placement.toPosition !== undefined) await routines.moveItem(item.id, placement.toPosition)
+        await write({
+          fields,
+          toPosition: placement.toPosition,
+          edit: {
+            ...(name !== openedWith.name ? { name: { openedWith: openedWith.name } } : {}),
+            keepAlternatives: alternatives === openedWith.alternatives,
+          },
+        })
       }
-      navigate('/rutina', { replace: true })
     } catch {
+      setSaveFailed(true)
+    } finally {
+      saving.current = false
+    }
+  }
+
+  /** Guarda un ejercicio que ya existe, o abre la pregunta si cambió de nombre. */
+  async function write(pending: Pending, same?: { kind: RenameQuestion['kind']; same: boolean }): Promise<void> {
+    const { fields, edit, toPosition } = pending
+    const result = await routines.updateItem(fields, same && edit.name ? { ...edit, name: { ...edit.name, answer: same } } : edit)
+    // lo que se contestó ya no vale: se vuelve a mirar qué hay que preguntar
+    if (result.status === 'changed') return write(pending)
+    if (result.status === 'question') return setRenaming({ question: result.question, pending })
+    setRenaming(undefined)
+    if (toPosition !== undefined) await routines.moveItem(item.id, toPosition)
+    navigate('/rutina', { replace: true })
+  }
+
+  async function answer(same: boolean) {
+    if (saving.current || !renaming) return
+    saving.current = true
+    try {
+      await write(renaming.pending, { kind: renaming.question.kind, same })
+    } catch {
+      setRenaming(undefined)
       setSaveFailed(true)
     } finally {
       saving.current = false
@@ -419,6 +458,16 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
           Guardar cambios
         </button>
       </div>
+      {renaming && (
+        <RenameSheet
+          // una pregunta nueva empieza de cero: el toque que contestó la anterior no contesta esta
+          key={renaming.question.kind}
+          question={renaming.question}
+          routineId={day.routineId}
+          onAnswer={(same) => void answer(same)}
+          onClose={() => setRenaming(undefined)}
+        />
+      )}
     </form>
   )
 }

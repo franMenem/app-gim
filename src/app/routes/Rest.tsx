@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useMetaValue, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useCurrentMaxes, useExerciseNames, useMetaValue, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import type { ExerciseNames } from '../../domain/aliases'
 import { plannedLoad } from '../../domain/load'
 import { effectiveName } from '../../domain/overrides'
 import { buildUnits, nextSet, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor, type Prefill } from '../../domain/prefill'
-import { exerciseKey, formatWeight } from '../../domain/text'
+import { formatWeight } from '../../domain/text'
 import { remainingSeconds, shiftEnd } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
 import { formatClock, minutesSince, splitDayTitle } from '../../lib/format'
@@ -47,12 +48,12 @@ function labelOf(unit: Unit | undefined, item: RoutineItem): string | undefined 
 
 /** "Par A · vuelta 3 de 4 completa" para grupos; "Press Militar · serie 1 de 3 hecha" para ejercicios sueltos. */
 function describeJustDone(
-  last: SetLog, units: Unit[], itemsById: Map<string, RoutineItem>, overrides: SessionOverrides, done: Set<string>,
+  last: SetLog, units: Unit[], itemsById: Map<string, RoutineItem>, overrides: SessionOverrides, done: Set<string>, names: ExerciseNames,
 ): string | undefined {
   const item = last.itemId === undefined ? undefined : itemsById.get(last.itemId)
   const unit = item && units.find((u) => u.itemIds.includes(item.id))
   if (!item || !unit) return undefined
-  if (unit.kind === 'single') return `${effectiveName(item, overrides)} · serie ${last.setNumber} de ${item.sets} hecha`
+  if (unit.kind === 'single') return `${effectiveName(item, overrides, names)} · serie ${last.setNumber} de ${item.sets} hecha`
 
   const members = unit.itemIds.map((id) => itemsById.get(id)).filter((m): m is RoutineItem => m !== undefined)
   const rounds = Math.max(...members.map((m) => m.sets))
@@ -74,6 +75,7 @@ export function Rest() {
   const shownWeek = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
+  const names = useExerciseNames()
   const now = useNow(TICK_MS)
   const leaving = useRef(false)
   const vibrated = useRef(false)
@@ -87,13 +89,14 @@ export function Rest() {
   const units = session && day ? buildUnits(items, session.overrides) : []
   const next = session && logs ? nextSet(units, itemsById, logs) : null
   const nextItem = next ? itemsById.get(next.itemId) : undefined
-  const nextName = nextItem && session ? effectiveName(nextItem, session.overrides) : undefined
-  const nextKey = next && nextName ? `${next.itemId}#${next.setNumber}#${nextName}` : undefined
+  const nextName = nextItem && session && names ? effectiveName(nextItem, session.overrides, names) : undefined
+  // con las claves del grupo: un cambio de nombre que llega durante el descanso cambia qué historial se lee
+  const nextKey = next && nextName && names ? `${next.itemId}#${next.setNumber}#${nextName}#${names.keysOf(nextName).join()}` : undefined
 
   useEffect(() => {
     if (!nextKey || !nextItem || !next || !nextName || !session) return
     let cancelled = false
-    history.lastSessionLogs(exerciseKey(nextName), session.id).then(
+    history.lastSessionLogs(names!.keyOf(nextName), session.id).then(
       (last) => { if (!cancelled) setLastSession({ key: nextKey, logs: last }) },
       () => undefined,
     )
@@ -147,21 +150,21 @@ export function Rest() {
   )
   if (endAt === undefined || restFor === undefined || session === undefined || tree === undefined) return loading
   if (session === null || !day) return <Navigate to="/" replace />
-  if (logs === undefined) return loading
+  if (logs === undefined || names === undefined) return loading
   if (endAt === null) return <Navigate to={dayPath} replace />
 
   const total = Math.max(Number(restFor) || 0, remaining, 1)
   const finished = remaining === 0
   const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))
   const lastLog = logs.filter((l) => l.itemId !== undefined).reduce<SetLog | undefined>((a, l) => (!a || l.doneAt >= a.doneAt ? l : a), undefined)
-  const context = lastLog && describeJustDone(lastLog, units, itemsById, session.overrides, done)
+  const context = lastLog && describeJustDone(lastLog, units, itemsById, session.overrides, done, names)
   const nextUnit = nextItem && units.find((u) => u.itemIds.includes(nextItem.id))
   const nextLabel = nextItem && labelOf(nextUnit, nextItem)
   // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
   let nextValues: string | undefined
   // sin saber la semana no se anuncian kilos: podrían ser los de otra
   if (next && nextItem && nextName && currentMax && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
-    const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, currentMax.get(exerciseKey(nextName))?.weightKg)
+    const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, currentMax.get(names.keyOf(nextName))?.weightKg)
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }
   const head = splitDayTitle(day.title).head

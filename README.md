@@ -32,6 +32,7 @@ Las capturas usan la rutina de demostración y datos inventados.
 - Guarda tu RM de cada ejercicio y propone subirlo. Si la carga es un porcentaje, calcula los kilos. En **Progreso** se ve la última vez, cuánto cambió y el RM.
 - En **Avisos** armás recordatorios de suplementos, con hora y días. Llegan al teléfono con la app cerrada (en iPhone, desde iOS 16.4 y con la app instalada), y lo tomado queda en un historial.
 - En **Comida** se anota lo que comés, se ven las calorías y proteínas del día contra un objetivo que ponés vos y cómo venís en 2 semanas o 3 meses.
+- Al cambiar el nombre de un ejercicio pregunta si es el mismo. Si lo es, se cambia en todas las rutinas y el historial, el RM y el dibujo siguen con el nombre nuevo, sin tocar ninguna serie anotada; en la pantalla del ejercicio, **Separar** lo deshace.
 - Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, con los RM, los avisos y la comida. Restaurar uno hecho antes de que existiera alguna de esas partes deja esa parte como está.
 
 ## Comida

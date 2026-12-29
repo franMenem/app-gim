@@ -8,13 +8,14 @@ import { SetEditor } from '../../components/SetEditor'
 import { SwapSheet } from '../../components/SwapSheet'
 import { UnitCard } from '../../components/UnitCard'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useCurrentMaxes, useExerciseNames, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import type { ExerciseNames } from '../../domain/aliases'
 import { plannedLoad } from '../../domain/load'
 import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../../domain/overrides'
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor } from '../../domain/prefill'
 import { proposalFor, type Estimate } from '../../domain/rm'
-import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
+import { formatWeight, parseReps } from '../../domain/text'
 import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
 import { useWakeLock } from '../../lib/wakeLock'
@@ -48,16 +49,21 @@ function useNow(everyMs: number): Date {
 }
 
 /** Series de la última sesión anterior de cada ejercicio (con el nombre que se está haciendo hoy). */
-function useLastLogs(items: RoutineItem[] | undefined, overrides: SessionOverrides | undefined, sessionId: string | undefined) {
+function useLastLogs(
+  items: RoutineItem[] | undefined, overrides: SessionOverrides | undefined, sessionId: string | undefined, names: ExerciseNames | undefined,
+) {
   const { history } = useRepos()
   const [loaded, setLoaded] = useState<Map<string, SetLog[]>>()
-  const signature = overrides && items ? items.map((i) => `${i.id}=${effectiveName(i, overrides)}`).join('\n') : ''
+  // con las claves de cada grupo: un cambio de nombre que llega con la sesión abierta cambia qué historial se lee
+  const signature = overrides && items && names
+    ? items.map((i) => `${i.id}=${names.keysOf(effectiveName(i, overrides, names)).join()}`).join('\n')
+    : ''
 
   useEffect(() => {
-    if (!overrides || !sessionId || !items) return
+    if (!overrides || !sessionId || !items || !names) return
     let cancelled = false
     Promise.all(
-      items.map(async (i) => [i.id, await history.lastSessionLogs(exerciseKey(effectiveName(i, overrides)), sessionId)] as const),
+      items.map(async (i) => [i.id, await history.lastSessionLogs(names.keyOf(effectiveName(i, overrides, names)), sessionId)] as const),
     )
       .then((entries) => new Map(entries))
       // si el historial no se puede leer, el día se abre igual y precarga desde `reps`
@@ -95,13 +101,14 @@ export function Day() {
   const shownWeek = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
+  const names = useExerciseNames()
   const now = useNow(30_000)
 
   useWakeLock(session != null)
 
   const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
   const items = day?.items ?? []
-  const lastLogs = useLastLogs(day?.items, session?.overrides, session?.id)
+  const lastLogs = useLastLogs(day?.items, session?.overrides, session?.id, names)
 
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const activeCard = useRef<HTMLElement | null>(null)
@@ -135,7 +142,7 @@ export function Day() {
   if (tree === undefined || session === undefined) return loading
   if (session === null || !day) return <Navigate to="/" replace />
   if (dayId !== session.dayId) return <Navigate to={`/dia/${session.dayId}`} replace />
-  if (logs === undefined || lastLogs === undefined || currentMax === undefined || shownWeek === undefined) return loading
+  if (logs === undefined || lastLogs === undefined || currentMax === undefined || shownWeek === undefined || names === undefined) return loading
   const previousLogs = lastLogs
 
   const doneByKey = new Map<string, SetLog>()
@@ -144,10 +151,12 @@ export function Day() {
   }
   const isItemDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => doneByKey.has(keyOf(item.id, n)))
   const doneItems = items.filter(isItemDone).length
-  const nameOf = (item: RoutineItem) => effectiveName(item, session.overrides)
+  const nameOf = (item: RoutineItem) => effectiveName(item, session.overrides, names)
+  const keyOfName = names.keyOf
+  const sameExercise = (a: string, b: string) => keyOfName(a) === keyOfName(b)
   // la semana es la de la rutina de la sesión
   const week = shownWeek?.week
-  const maxOf = (item: RoutineItem) => currentMax.get(exerciseKey(nameOf(item)))?.weightKg
+  const maxOf = (item: RoutineItem) => currentMax.get(keyOfName(nameOf(item)))?.weightKg
   const loadOf = (item: RoutineItem, maxKg = maxOf(item)) => plannedLoad(item.targetLoad, week, maxKg)
   const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[], maxKg = maxOf(item)) =>
     prefillFor(item.reps, setNumber, lastSession, loadOf(item, maxKg))
@@ -173,7 +182,7 @@ export function Day() {
 
       const name = nameOf(item)
       // el RM es el que muestra la casilla (ya en `prefillOf`); el historial se lee de la base al tildar
-      const values = chosen ?? prefillOf(item, setNumber, await history.lastSessionLogs(exerciseKey(name), session!.id))
+      const values = chosen ?? prefillOf(item, setNumber, await history.lastSessionLogs(keyOfName(name), session!.id))
       await sessions.logSet({ sessionId: session!.id, itemId: item.id, exerciseName: name, setNumber, ...values, doneAt: new Date().toISOString() })
 
       const rest = restAfter({ itemId: item.id, setNumber }, unit, itemsById)
@@ -218,7 +227,7 @@ export function Day() {
     const shown = session!.id
     const name = nameOf(item)
     // sin historial la hoja abre igual, sin propuesta
-    const all = await history.logsForExercise(exerciseKey(name)).catch(() => [])
+    const all = await history.logsForExercise(keyOfName(name)).catch(() => [])
     setSheet({ sessionId: shown, itemId: item.id, kind: 'max', name, estimate: proposalFor(all, undefined, new Date()) })
   }
 
@@ -263,6 +272,7 @@ export function Day() {
       return {
         item,
         name: nameOf(item),
+        swapped: !sameExercise(nameOf(item), item.name),
         label,
         power: unit.kind === 'fileGroup' && index === 1,
         sets,
@@ -279,7 +289,7 @@ export function Day() {
         onSwap: () => setSheet({ sessionId: session!.id, kind: 'swap', itemId: item.id }),
         onJoin: () => setSheet({ sessionId: session!.id, kind: 'join', itemId: item.id }),
         onUnswap: () => void changeOverrides((o) => unswap(o, item.id), SWAP_FAILED),
-        onHistory: () => navigate(`/historial/${encodeURIComponent(exerciseKey(nameOf(item)))}`, { state: { name: nameOf(item) } }),
+        onHistory: () => navigate(`/historial/${encodeURIComponent(keyOfName(nameOf(item)))}`, { state: { name: nameOf(item) } }),
       }
     })
   }
@@ -416,8 +426,9 @@ export function Day() {
         <Suspense fallback={null}>
           <HowToSheet
             name={nameOf(sheetItem)}
+            names={names}
             note={sheetItem.notes}
-            noteFor={nameOf(sheetItem) === sheetItem.name ? undefined : sheetItem.name}
+            noteFor={sameExercise(nameOf(sheetItem), sheetItem.name) ? undefined : sheetItem.name}
             onClose={() => setSheet(undefined)}
           />
         </Suspense>
@@ -426,19 +437,20 @@ export function Day() {
         <SwapSheet
           item={sheetItem}
           currentName={nameOf(sheetItem)}
+          names={names}
           onClose={() => setSheet(undefined)}
           onChoose={(name) => {
             setSheet(undefined)
-            void changeOverrides((o) => (name === sheetItem.name ? unswap(o, sheetItem.id) : swap(o, sheetItem.id, name)), SWAP_FAILED)
+            void changeOverrides((o) => (sameExercise(name, sheetItem.name) ? unswap(o, sheetItem.id) : swap(o, sheetItem.id, name)), SWAP_FAILED)
           }}
         />
       )}
-      {sheet?.kind === 'max' && sheetItem && nameOf(sheetItem) === sheet.name && (
+      {sheet?.kind === 'max' && sheetItem && sameExercise(nameOf(sheetItem), sheet.name) && (
         <MaxSheet
           exerciseName={sheet.name}
           currentKg={maxOf(sheetItem)}
           estimate={sheet.estimate}
-          targetLoads={items.filter((i) => exerciseKey(nameOf(i)) === exerciseKey(sheet.name)).map((i) => i.targetLoad)}
+          targetLoads={items.filter((i) => sameExercise(nameOf(i), sheet.name)).map((i) => i.targetLoad)}
           week={week}
           onClose={() => setSheet(undefined)}
         />

@@ -1,6 +1,6 @@
+import { NO_NAMES, type ExerciseNames } from './aliases'
 import { summarizeHistory, type SessionSummary } from './history'
 import { hasPercent } from './load'
-import { exerciseKey } from './text'
 import type { ExerciseMax, RoutineTree, SetLog } from './types'
 
 export type ProgressRow = {
@@ -15,7 +15,7 @@ export type ProgressGroups = { inRoutine: ProgressRow[]; others: ProgressRow[]; 
 
 /** Los tres grupos de Progreso. Sin rutina en uso (`tree` nulo) va todo a `others`. */
 export function progressGroups(
-  tree: RoutineTree | null, logs: SetLog[], maxes: Map<string, ExerciseMax>, now: Date,
+  tree: RoutineTree | null, logs: SetLog[], maxes: Map<string, ExerciseMax>, now: Date, names: ExerciseNames = NO_NAMES,
 ): ProgressGroups {
   // una sola pasada: hay miles de series
   const byKey = new Map<string, SetLog[]>()
@@ -43,7 +43,7 @@ export function progressGroups(
   const routine = new Map<string, { name: string; percent: boolean }>()
   for (const day of [...(tree?.days ?? [])].sort((a, b) => a.position - b.position)) {
     for (const item of [...day.items].sort((a, b) => a.position - b.position)) {
-      const key = exerciseKey(item.name)
+      const key = names.keyOf(item.name)
       const entry = routine.get(key)
       if (entry) entry.percent ||= hasPercent(item.targetLoad)
       else routine.set(key, { name: item.name, percent: hasPercent(item.targetLoad) })
@@ -60,7 +60,7 @@ export function progressGroups(
   const recency = (row: ProgressRow) => Date.parse(row.last?.date ?? maxes.get(row.key)!.setAt)
   const others = [...new Set([...byKey.keys(), ...maxes.keys()])]
     .filter((key) => !routine.has(key) && hasData(key))
-    .map((key) => rowOf(key, latestName(key)))
+    .map((key) => rowOf(key, names.show(latestName(key))))
     .sort((a, b) => recency(b) - recency(a))
 
   return { inRoutine, others, withoutWeights }

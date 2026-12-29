@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { EditItem } from './EditItem'
 import { Routine } from './Routine'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
+import { db } from '../../data/db'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 import type { RoutineItem, RoutineTree } from '../../domain/types'
 
 let tree: RoutineTree
@@ -16,6 +18,14 @@ function renderEditor(itemId: string) {
     '/rutina': <div>Pantalla de la rutina</div>,
     '/dia/:dayId': <div>Pantalla del día</div>,
   })
+}
+
+/** Lo que tarda una persona en leer la hoja: antes de eso, un toque es el segundo de un toque doble. */
+async function answer(user: ReturnType<typeof renderEditor>['user'], name: RegExp) {
+  const button = within(await screen.findByRole('dialog')).getByRole('button', { name })
+  vi.spyOn(Date, 'now').mockReturnValue(new Date().getTime() + DOUBLE_TAP_MS + 1)
+  await user.click(button)
+  vi.mocked(Date.now).mockRestore()
 }
 
 beforeEach(async () => {
@@ -86,6 +96,7 @@ describe('editar un ejercicio', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Press militar de pie')
     expect(screen.queryByText('Poné un nombre')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await answer(user, /No, es otro ejercicio/)
     await waitFor(() => expect(ubicacion()).toBe('/rutina'))
     expect((await stored(press.id)).name).toBe('Press militar de pie')
   })
@@ -418,4 +429,85 @@ test('la carga objetivo explica que puede ser un porcentaje', async () => {
   expect(await screen.findByLabelText('Carga objetivo')).toHaveAccessibleDescription(
     'Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.',
   )
+})
+
+describe('cambiar el nombre', () => {
+  let second: RoutineItem
+
+  beforeEach(async () => {
+    second = await repos.routines.addItem(tree.days[1].id, { block: 'Pierna', name: 'Back Squat', sets: 3, reps: '5', alternatives: [] }, 0)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  async function typeName(itemId: string, name: string) {
+    const screenOf = renderEditor(itemId)
+    const field = await screen.findByLabelText('Nombre')
+    await screenOf.user.clear(field)
+    await screenOf.user.type(field, name)
+    await screenOf.user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    return screenOf
+  }
+
+  const aliasTable = async () => (await repos.aliases.list()).map((a) => `${a.id}>${a.toName}`)
+
+  test('pregunta, y con "Sí" cambia en todos los días y conserva el historial', async () => {
+    const { user, ubicacion } = await typeName(squat.id, 'Sentadilla trasera')
+    expect(await screen.findByRole('dialog', { name: 'Cambiaste el nombre' })).toBeInTheDocument()
+    expect(screen.getByText('Se cambia en 2 lugares: Lunes y Martes.')).toBeInTheDocument()
+    expect((await stored(squat.id)).name).toBe('Back Squat')
+    await answer(user, /Sí, solo cambia el nombre/)
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await stored(squat.id)).name).toBe('Sentadilla trasera')
+    expect((await stored(second.id)).name).toBe('Sentadilla trasera')
+    expect(await aliasTable()).toEqual(['back squat>Sentadilla trasera'])
+  })
+
+  test('con "No, es otro" cambia solo ese ejercicio', async () => {
+    const { user, ubicacion } = await typeName(squat.id, 'Hack')
+    await answer(user, /No, es otro ejercicio/)
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await stored(squat.id)).name).toBe('Hack')
+    expect((await stored(second.id)).name).toBe('Back Squat')
+    expect(await aliasTable()).toEqual([])
+  })
+
+  test('cancelar no guarda nada y deja lo escrito', async () => {
+    const { user, ubicacion } = await typeName(squat.id, 'Hack')
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Hack')
+    expect(ubicacion()).toBe(`/editar/${squat.id}`)
+    expect((await stored(squat.id)).name).toBe('Back Squat')
+  })
+
+  test('cambiar solo mayúsculas no pregunta', async () => {
+    const { ubicacion } = await typeName(squat.id, 'back squat')
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await stored(squat.id)).name).toBe('back squat')
+    expect((await stored(second.id)).name).toBe('Back Squat')
+  })
+
+  test.each(['Uno | Dos', 'Uno :: Dos'])('rechaza el nombre "%s"', async (name) => {
+    await typeName(squat.id, name)
+    expect(await screen.findByText('El nombre no puede llevar "|" ni "::"')).toBeInTheDocument()
+    expect((await stored(squat.id)).name).toBe('Back Squat')
+  })
+
+  test('sin tocar el nombre conserva el que llegó con el editor abierto', async () => {
+    const { user, ubicacion } = renderEditor(squat.id)
+    await screen.findByLabelText('Nombre')
+    await repos.routines.updateItem({ ...squat, name: 'Sentadilla', alternatives: [] })
+    await user.click(screen.getByRole('button', { name: 'Una serie más' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect(await stored(squat.id)).toMatchObject({ name: 'Sentadilla', alternatives: [], sets: 5 })
+  })
+
+  test('volver al nombre anterior no pregunta', async () => {
+    const at = '2026-10-01T10:00:00.000Z'
+    await db.exerciseAliases.add({ id: 'sentadila', fromName: 'Sentadila', toName: 'Back Squat', renamedAt: at, createdAt: at, updatedAt: at })
+    const { ubicacion } = await typeName(squat.id, 'Sentadila')
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await stored(second.id)).name).toBe('Sentadila')
+  })
 })

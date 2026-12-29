@@ -1,9 +1,12 @@
+import { NO_NAMES, type ExerciseNames } from './aliases'
 import type { RoutineItem, SessionOverrides, SetLog } from './types'
 
 export const emptyOverrides: SessionOverrides = { swaps: {}, joins: [] }
 
-export function effectiveName(item: RoutineItem, o: SessionOverrides): string {
-  return o.swaps[item.id] ?? item.name
+/** El nombre con el que se hace hoy. El de la alternativa elegida puede haber cambiado desde que se eligió. */
+export function effectiveName(item: RoutineItem, o: SessionOverrides, names: ExerciseNames = NO_NAMES): string {
+  const swapped = o.swaps[item.id]
+  return swapped === undefined ? item.name : names.show(swapped)
 }
 
 export function swap(o: SessionOverrides, itemId: string, alternativeName: string): SessionOverrides {

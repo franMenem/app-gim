@@ -60,7 +60,7 @@ const routineNames = async (page: Page, db?: string) => (await rows(page, 'routi
 const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => String(r.id)))
 const EMPTY: Dump = {
   routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
-  foodEntries: [], customFoods: [], calorieGoals: [],
+  foodEntries: [], customFoods: [], calorieGoals: [], exerciseAliases: [],
 }
 
 /** Un aviso ya marcado como tomado, para que las dos tablas de avisos tengan filas. */

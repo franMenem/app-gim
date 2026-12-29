@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { FormerNames } from '../../components/FormerNames'
 import { HistoryChart } from '../../components/HistoryChart'
 import { MaxSheet, ROUGH_ESTIMATE } from '../../components/MaxSheet'
 import { MaxList } from '../../components/MaxList'
-import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes, useRoutineWeek } from '../../data/hooks'
+import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes, useExerciseNames, useRoutineWeek } from '../../data/hooks'
 import { headline, summarizeHistory } from '../../domain/history'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
 import { exerciseKey, formatWeight } from '../../domain/text'
@@ -78,6 +79,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const location = useLocation()
   const navigate = useNavigate()
   const logs = useExerciseLogs(key)
+  const names = useExerciseNames()
 
   const maxes = useExerciseMaxes(key)
   const tree = useActiveTree()
@@ -87,10 +89,11 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
 
   const latest = logs?.reduce<SetLog | undefined>((a, l) => (!a || l.doneAt >= a.doneAt ? l : a), undefined)
   const fromState = (location.state as { name?: unknown } | null)?.name
-  const name = latest?.exerciseName ?? maxes?.[0]?.exerciseName ?? (typeof fromState === 'string' && fromState !== '' ? fromState : capitalized(key))
-  const instead = useDoneInstead(logs === undefined || maxes === undefined ? undefined : name)
+  const recorded = latest?.exerciseName ?? maxes?.[0]?.exerciseName ?? (typeof fromState === 'string' && fromState !== '' ? fromState : capitalized(key))
+  const name = names?.displayName(key) ?? recorded
+  const instead = useDoneInstead(logs === undefined || maxes === undefined || !names ? undefined : name)
 
-  if (logs === undefined || maxes === undefined) {
+  if (logs === undefined || maxes === undefined || names === undefined) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -102,10 +105,11 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const count = summary.sessions.length
   const monthAgo = summary.monthAgo && summary.monthAgo.sessionId !== summary.last?.sessionId ? summary.monthAgo : undefined
   const current = maxes?.[0]
+  const former = names.formerNames(key)
   const proposal = proposalFor(logs, current, new Date())
   const estimates = estimatePoints(logs)
   const showEstimates = chart === 'max' && estimates.length > 0
-  const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => exerciseKey(i.name) === key).map((i) => i.targetLoad)
+  const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => names.keyOf(i.name) === names.keyOf(key)).map((i) => i.targetLoad)
   const tab = (value: 'weight' | 'max', text: string) => {
     const active = (value === 'max') === showEstimates
     return (
@@ -205,6 +209,8 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA8B6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
           </button>
         ))}
+
+        {former.length > 0 && <FormerNames names={former} />}
       </main>
 
       {sheet && (

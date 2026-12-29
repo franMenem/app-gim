@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ExerciseNames } from '../domain/aliases'
 import { findFigure } from '../domain/figures/find'
 import { frameAt, stillFrame } from '../domain/figures/timeline'
 import type { Figure } from '../domain/figures/types'
@@ -12,6 +13,8 @@ type Props = {
   note?: string
   /** Si hoy se cambió por una alternativa, el ejercicio de la rutina al que pertenece la nota. */
   noteFor?: string
+  /** Para heredar el dibujo de un nombre anterior. */
+  names?: ExerciseNames
   onClose: () => void
 }
 
@@ -73,8 +76,8 @@ function Animation({ figure }: { figure: Figure }) {
 }
 
 /** Hoja "Cómo se hace": croquis animado, cuidados y la nota de la rutina. */
-export default function HowToSheet({ name, note, noteFor, onClose }: Props) {
-  const figure = findFigure(name)
+export default function HowToSheet({ name, note, noteFor, names, onClose }: Props) {
+  const figure = findFigure(name, names)
 
   return (
     <Sheet

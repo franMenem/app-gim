@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useReadableMaxes } from '../data/hooks'
+import { useExerciseNames, useReadableMaxes } from '../data/hooks'
 import { useRepos } from '../data/ReposProvider'
 import { loadEffects } from '../domain/load'
 import { closingProposals, type ClosingProposal } from '../domain/rm'
@@ -17,6 +17,7 @@ const UNDO_FAILED = 'No se pudo deshacer. Probá de nuevo.'
 export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs: SetLog[]; week?: number }) {
   const { maxes } = useRepos()
   const current = useReadableMaxes()
+  const names = useExerciseNames()
   const [answers, setAnswers] = useState(() => new Map<string, Answer>())
   const [errors, setErrors] = useState(() => new Map<string, string>())
   // un toque doble no crea dos filas
@@ -25,8 +26,8 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const order = useRef<string[]>([])
   const lastAnswer = useRef<{ key: string; at: number }>()
 
-  if (!current) return null
-  const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date() }).map((p) => [p.key, p]))
+  if (!current || !names) return null
+  const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date(), names }).map((p) => [p.key, p]))
   for (const key of live.keys()) if (!order.current.includes(key)) order.current.push(key)
 
   const cards = order.current.flatMap((key) => {
