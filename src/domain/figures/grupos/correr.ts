@@ -474,7 +474,20 @@ const openCut: SketchFigure = {
   cues: ['Bajá la cadera y dá pasos cortos antes de girar.', 'Girá abierto: 45°, no más cerrado.', 'Empujá con el pie de afuera.'],
 }
 
+/* ── caminar con pendiente ── */
+
+const climbing = cycle(
+  { name: 'Caminata rápida en cinta inclinada', cues: ['Paso largo, sin llegar a trotar.', 'Tronco apenas adelante, desde los tobillos.', 'No te cuelgues de la baranda.'] },
+  uphill(briskWalk, 1), 1, 'Caminá rápido en subida', TREADMILL,
+)
+
+const powerWalk = cycle(
+  { name: 'Caminata muy rápida en cinta inclinada', cues: ['Lo más rápido que puedas sin trotar.', 'Brazos a 90°, marcando el ritmo.', 'No te cuelgues de la baranda.'] },
+  uphill({ ...briskWalk, land: 31, off: -35, swingArm: 52, torso: 10 }, 2), 0.72, 'Muy rápido, sin trotar', TREADMILL,
+)
+
 export const CORRER: Figure[] = [
+  climbing, powerWalk,
   easyJog, jogWalk, stroll, brisk, treadmillSprint, hillSprint, accelerations, wallMarch,
   rhythmChanges, flatAccelerations, flatSprint, shortSprints, fifteens, openCut,
 ]

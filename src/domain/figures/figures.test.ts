@@ -327,6 +327,31 @@ describe('catálogo', () => {
     expect(heading(turn, to) - heading(from, turn)).toBeCloseTo(45, 4)
   })
 
+  const slopeAt = (x: number) => 152 - (x - 120) / 4
+
+  test.each(['Caminata rápida en cinta inclinada', 'Caminata muy rápida en cinta inclinada'])('en %s siempre hay un pie apoyado en la cinta', (name) => {
+    for (const s of skeletons(body(name))) {
+      const gaps = [[s.nearAnkle, s.nearToe], [s.farAnkle, s.farToe]].map((foot) => Math.min(...foot.map(([x, y]) => slopeAt(x) - y)))
+      expect(Math.min(...gaps)).toBeLessThan(5)
+      expect(Math.min(...gaps)).toBeGreaterThan(-0.5)
+    }
+  })
+
+  test('en los fondos con tronco inclinado el hombro no baja del codo y el tronco va adelante', () => {
+    const dips = body('Fondos en paralelas con tronco inclinado')
+    for (const s of skeletons(dips)) {
+      expect(s.nearShoulder[1]).toBeLessThanOrEqual(s.nearElbow[1] + 0.001)
+      expect(s.shoulder[0]).toBeGreaterThan(s.hip[0])
+    }
+  })
+
+  test('en la sentadilla goblet profunda la cadera sí baja de la rodilla', () => {
+    const squat = body('Sentadilla goblet profunda en pausa de 5 seg')
+    const bottom = solve(squat, squat.poses[squat.still])
+    expect(bottom.hip[1]).toBeGreaterThan(bottom.nearKnee[1] + 8)
+    expect(squat.phases.some((p) => p.seconds === 5)).toBe(true)
+  })
+
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
     const squat = body('Back Squat')
     for (const frame of frames(squat)) {

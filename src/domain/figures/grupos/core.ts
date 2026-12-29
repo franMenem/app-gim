@@ -104,6 +104,49 @@ const twistCrunch: BodyFigure = {
   cues: ['Girá las costillas, no solo los codos.', 'No tires del cuello.'],
 }
 
+/* ── plancha deslizando los antebrazos sobre una toalla ── */
+
+const slidePlank = (torso: number, upper: number): Pose => ({ anchor: [34, 177], torso, leg: [torso, torso], foot: 170, arm: [upper, 90] })
+const towelPlank: BodyFigure = {
+  name: 'Plancha larga deslizando los antebrazos sobre una toalla',
+  aliases: [],
+  view: 'side',
+  anchor: 'nearToe',
+  fixed: ['nearToe', 'farToe'],
+  poses: [slidePlank(83.8, 180), slidePlank(85.2, 154), slidePlank(88, 130)],
+  phases: [
+    { to: 1, seconds: 1.5, text: 'Deslizá los antebrazos adelante', linear: true },
+    { to: 2, seconds: 1.5, text: 'Deslizá los antebrazos adelante', linear: true },
+    { to: 2, seconds: 0.6, text: 'Sin hundir la cintura' },
+    { to: 1, seconds: 1, text: 'Volvé con el abdomen', linear: true },
+    { to: 0, seconds: 1, text: 'Volvé con el abdomen', linear: true },
+    { to: 0, seconds: 0.8, text: 'Codos bajo los hombros' },
+  ],
+  still: 2,
+  gear: [{ kind: 'path', points: [{ at: 'nearElbow', dx: -8, dy: 2 }, { at: 'nearElbow', dx: 20, dy: 2 }], width: 4, front: true }],
+  zone: lower,
+  cues: ['De la cabeza a los talones en una línea.', 'Andá solo hasta donde puedas volver sin arquear.', 'Glúteo y abdomen apretados.'],
+}
+
+/* ── espinales boca abajo en el piso ── */
+
+const superman: BodyFigure = {
+  name: 'Espinales en el piso (Superman)',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip'],
+  poses: [
+    { anchor: [112, 171], torso: 90, leg: [90, 90], foot: 270, arm: [90, 90] },
+    { anchor: [112, 171], torso: 62, neck: 54, leg: [117, 117], foot: 297, arm: [64, 64] },
+  ],
+  phases: reps(1.5, 2, 1.5, ['Despegá brazos y piernas', 'Sostené 2 segundos', 'Bajá controlado']),
+  still: 1,
+  gear: [],
+  zone: lower,
+  cues: ['Subí poco: estirate largo, no alto.', 'Mirá el piso, sin torcer el cuello.', 'Apretá el glúteo.'],
+}
+
 /* ── espinales en banco a 45° ── */
 
 const ROMAN_CHAIR: Gear[] = [
@@ -421,6 +464,6 @@ const bentHollow = variant(hollow, {
 })
 
 export const CORE: Figure[] = [
-  declineCrunch, floorCrunch, plateCrunch, twistCrunch, backExtension, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
+  towelPlank, superman, declineCrunch, floorCrunch, plateCrunch, twistCrunch, backExtension, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
   plankSide, kneePlank, twistRaise, kneeRaise, vUps, tuckUps, hollow, bentHollow,
 ]

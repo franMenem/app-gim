@@ -312,7 +312,104 @@ const columnCossack = variant(cossack, {
   cues: ['Agarrate de la columna con las dos manos.', 'La rodilla sigue la punta del pie.'],
 })
 
+/* ── dos ejercicios en un mismo bucle: primero la cadera, después el tobillo ── */
+
+/** Sentado en el piso con una pierna estirada, apoyado en las manos: el pie dibuja en el aire. */
+const seatedFoot = (foot: number): Pose => ({
+  anchor: [92, 170], torso: -20, neck: -8, leg: [-98, -98], foot, farLeg: [30, -135], farFoot: 90, arm: [198, 198],
+})
+
+/** En cuatro apoyos, moviendo la pierna de acá. */
+const onAllFours = (leg: [number, number], thigh = 1): Pose => ({
+  anchor: [92, 132], torso: 77, neck: 82, leg, legShort: [1, thigh], foot: -90, farLeg: [90, 0], farLegShort: [1, 1], farFoot: -90, arm: [180, 180],
+})
+const fourPoses = [onAllFours([90, 0]), onAllFours([72, -50]), onAllFours([82, 8], 0.35), onAllFours([130, 80])]
+const fourCircle = (seconds: number): BodyFigure['phases'] => [
+  { to: 1, seconds, text: 'Rodilla al pecho', linear: true },
+  { to: 2, seconds, text: 'Abrila al costado', linear: true },
+  { to: 3, seconds, text: 'Llevala atrás', linear: true },
+  { to: 0, seconds, text: 'Bajala y repetí', linear: true },
+]
+
+/** Cuatro posiciones del pie, desde el índice `first`. */
+const footTurns = (first: number, seconds: number, text: string, times: number): BodyFigure['phases'] =>
+  Array.from({ length: 4 * times }, (_, i) => ({ to: first + ((i + 1) % 4), seconds, text, linear: true }))
+
+const quadAndAnkle: BodyFigure = {
+  name: 'CARs de cadera en cuadrupedia y círculos de tobillo sentado',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: [],
+  poses: [...fourPoses, ...[40, 90, 140, 90].map(seatedFoot)],
+  phases: [
+    ...fourCircle(1.4),
+    { to: 4, seconds: 0, text: 'Ahora sentado' },
+    ...footTurns(4, 0.6, 'Ahora sentado: círculos de tobillo', 2),
+    { to: 0, seconds: 0, text: 'Volvé a cuatro apoyos' },
+  ],
+  still: 2,
+  gear: [],
+  zone: { joint: 'hip' },
+  cues: ['Primero la cadera: círculos grandes sin mover la pelvis.', 'Después sentado: solo se mueve el tobillo.', 'Lento y en los dos sentidos.'],
+}
+
+/** Acostado de costado: la pierna de arriba dibuja un círculo grande. */
+const onSide = (shin: number, thigh: number): Pose => ({
+  anchor: [104, 160], torso: -90, leg: [shin, thigh], foot: shin + 160, farLeg: [-80, -80], farFoot: 100,
+  arm: [108, 108], farArm: [270, 270],
+})
+const sidePoses = [onSide(263, 263), onSide(292, 122), onSide(282, 205)]
+
+const ABC: Gear[] = [
+  line([168, 112], [174, 96], [180, 112]), line([171, 106], [177, 106]),
+  line([187, 112], [187, 96], [193, 98], [193, 102], [187, 104], [194, 106], [194, 110], [187, 112]),
+  line([212, 98], [206, 96], [201, 101], [201, 108], [206, 112], [212, 110]),
+]
+
+const sideAndAlphabet: BodyFigure = {
+  name: 'CARs de cadera acostado de lado y alfabeto con el pie',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: [],
+  poses: [...sidePoses, ...[35, 120, 75, 150].map(seatedFoot)],
+  phases: [
+    { to: 1, seconds: 1.6, text: 'Rodilla hacia el pecho', linear: true },
+    { to: 2, seconds: 1.6, text: 'Subila al techo', linear: true },
+    { to: 0, seconds: 1.8, text: 'Llevala atrás y bajá', linear: true },
+    { to: 3, seconds: 0, text: 'Ahora sentado' },
+    ...footTurns(3, 0.5, 'Ahora escribí el abecedario con el pie', 3),
+    { to: 0, seconds: 0, text: 'Volvé a acostarte' },
+  ],
+  still: 2,
+  gear: ABC,
+  zone: { joint: 'hip' },
+  cues: ['Acostado: círculo grande sin rodar la pelvis.', 'Sentado: el abecedario moviendo solo el tobillo.', 'Lento y sin dolor.'],
+}
+
+/* ── flexor de cadera de pie, con el pie de atrás en un banco ── */
+
+const rearUp = { farLeg: { to: [72, 140] as Pt, bend: -1 as const }, farFoot: -95, arm: { rel: [3, 40] as Pt, bend: 1 as const } }
+const standingFlexor: BodyFigure = {
+  name: 'Estiramiento de flexor de cadera de pie con el pie atrás sobre un banco',
+  aliases: [],
+  view: 'side',
+  anchor: 'nearAnkle',
+  fixed: ['nearAnkle', 'farAnkle'],
+  poses: [
+    { anchor: [140, 176], torso: 3, leg: [8, -26], ...rearUp },
+    { anchor: [140, 176], torso: -5, leg: [24, -46], ...rearUp },
+  ],
+  phases: reps(3, 5, 2, ['Meté la pelvis y bajá', 'Sostené 45 segundos', 'Aflojá']),
+  still: 1,
+  gear: [{ kind: 'bench', from: [40, 146], to: [82, 146] }],
+  zone: { joint: 'farHip' },
+  cues: ['Glúteo de atrás apretado y pelvis hacia adentro.', 'No arquees la espalda baja.', 'Tené algo cerca para agarrarte.'],
+}
+
 export const MOVILIDAD: Figure[] = [
+  quadAndAnkle, sideAndAlphabet, standingFlexor,
   ...releases,
   hipCars('CARs de cadera y tobillo', true, ['Rango máximo y controlado, sin mover la pelvis.', 'Sumá un círculo de tobillo.', 'Agarrate de la pared.']),
   hipCars('CARs de cadera', false, ['Rango máximo y controlado, sin mover la pelvis.', 'Agarrate de la pared.']),
