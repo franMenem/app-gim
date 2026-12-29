@@ -1,6 +1,6 @@
 import type { CalorieGoal, CustomFood, FoodEntry } from '../domain/types'
 import { useRepos } from './ReposProvider'
-import { useLiveQuery } from './useLiveQuery'
+import { useLiveQuery } from 'dexie-react-hooks'
 
 /*
  * Como en `hooks.ts`: `undefined` mientras se lee; `null` si lo pedido no está.

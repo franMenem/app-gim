@@ -162,6 +162,7 @@ describe('useSessionLogs al cambiar de sesión', () => {
   })
 })
 
+// Falla con dexie anterior a 4.4.1.
 describe('un cambio que llega durante la primera lectura de la pantalla', () => {
   test('el historial no se queda vacío si la sesión llega entre la lectura de las series y la de las sesiones', async () => {
     let read!: () => void

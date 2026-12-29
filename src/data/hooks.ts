@@ -11,7 +11,7 @@ import type { PhoneState } from './reminders/phone'
 import { useRepos } from './ReposProvider'
 import { isSyncing, subscribeSyncing } from './sync/engine'
 import type { SyncOutcome } from './sync/protocol'
-import { useLiveQuery } from './useLiveQuery'
+import { useLiveQuery } from 'dexie-react-hooks'
 
 /*
  * Hooks reactivos para las pantallas. Todos devuelven `undefined` mientras cargan; los que pueden
