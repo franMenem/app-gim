@@ -4,7 +4,7 @@ import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -39,6 +39,12 @@ def format_stamp(value: datetime) -> str:
     return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _existing_day(value: str) -> str:
+    """Un día `AAAA-MM-DD` que existe. Se mira como una fecha completa, igual que en el respaldo."""
+    wire_stamp(f"{value}T00:00:00Z")
+    return value
+
+
 def _storable(value: Any) -> bool:
     """Postgres no guarda el carácter nulo ni mitades sueltas de un carácter."""
     if isinstance(value, str):
@@ -57,6 +63,9 @@ Ref = Annotated[str, Field(max_length=500)]
 Text = Annotated[str, Field(max_length=10_000)]
 Int = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
 Float = Annotated[float, Field(allow_inf_nan=False)]
+Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+NotNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+Day = Annotated[str, AfterValidator(_existing_day)]
 
 
 class Wire(BaseModel):
@@ -143,6 +152,33 @@ class SetLog(Row):
     reps: Int | None = None
     duration_seconds: Int | None = None
     done_at: Stamp
+
+
+class FoodEntry(Row):
+    day: Day
+    meal: Text  # `meal`, `measure` y `basis` son texto libre, para poder sumar valores sin actualizar el servidor
+    food_id: Ref
+    name: Text
+    grams: Positive
+    kcal_per100: NotNegative
+    protein_per100: NotNegative | None = None
+    units: Positive | None = None
+    unit_name: Text | None = None
+    measure: Text
+
+
+class CustomFood(Row):
+    name: Text
+    basis: Text
+    kcal: NotNegative
+    protein: NotNegative | None = None
+    portion_grams: Positive | None = None
+    measure: Text
+
+
+class CalorieGoal(Row):
+    day: Day
+    kcal: NotNegative | None = None
 
 
 class Delete(Wire):

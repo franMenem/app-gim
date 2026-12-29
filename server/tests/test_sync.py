@@ -4,6 +4,8 @@ import time
 import psycopg
 import pytest
 
+from server.sync.tables import TABLES
+
 from .rows import T0, delete, put, routine, routine_day, routine_item, session, set_log, stamp
 
 
@@ -54,7 +56,7 @@ def table_state(url):
     with psycopg.connect(url) as conn:
         return {
             table: conn.execute(f"select * from {table} order by owner_id, id").fetchall()
-            for table in ["routines", "routine_days", "routine_items", "sessions", "set_logs"]
+            for table in [t.sql_name for t in TABLES.values()]
         }
 
 

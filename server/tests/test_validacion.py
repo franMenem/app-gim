@@ -8,11 +8,14 @@ from pydantic import ValidationError
 
 from server.sync.tables import TABLES
 
-from .rows import routine, routine_day, routine_item, session, set_log
+from .rows import calorie_goal, custom_food, food_entry, routine, routine_day, routine_item, session, set_log
 
 FIXTURES = Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures"
 SHARED = json.loads((FIXTURES / "validacion.json").read_text(encoding="utf-8"))
-ROWS = {"routines": routine, "routineDays": routine_day, "routineItems": routine_item, "sessions": session, "setLogs": set_log}
+ROWS = {
+    "routines": routine, "routineDays": routine_day, "routineItems": routine_item, "sessions": session, "setLogs": set_log,
+    "foodEntries": food_entry, "customFoods": custom_food, "calorieGoals": calorie_goal,
+}
 
 CASES = [(kind, table, field) for kind, group in SHARED.items() for table, fields in group["campos"].items() for field in fields]
 
@@ -35,7 +38,10 @@ def test_cada_campo_acepta_lo_mismo_que_el_respaldo(kind, table, field):
 
 def test_el_servidor_acepta_todas_las_filas_de_un_respaldo_de_la_rama_main():
     backup = json.loads((FIXTURES / "respaldo-main.json").read_text(encoding="utf-8"))
-    for table in TABLES:
+    # el archivo no se regenera: trae las tablas que había entonces
+    brought = [table for table in TABLES if table in backup]
+    assert brought == ["routines", "routineDays", "routineItems", "sessions", "setLogs"]
+    for table in brought:
         assert backup[table], table
         for row in backup[table]:
             assert accepted(table, row), (table, row)

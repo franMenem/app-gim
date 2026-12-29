@@ -39,5 +39,8 @@ TABLES = {
         Table("routineItems", "routine_items", models.RoutineItem),
         Table("sessions", "sessions", models.Session),
         Table("setLogs", "set_logs", models.SetLog),
+        Table("foodEntries", "food_entries", models.FoodEntry),
+        Table("customFoods", "custom_foods", models.CustomFood),
+        Table("calorieGoals", "calorie_goals", models.CalorieGoal),
     )
 }
