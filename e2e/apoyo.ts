@@ -105,19 +105,21 @@ export class Device {
 
   private readonly port: number
   private readonly api: string
+  private readonly outDir: string | undefined
 
-  private constructor(port: number, api: string) {
+  private constructor(port: number, api: string, outDir?: string) {
     this.port = port
     this.api = api
+    this.outDir = outDir
   }
 
   get origin(): string {
     return `http://localhost:${this.port}`
   }
 
-  /** `api` es a dónde manda `/api` su `vite preview`. */
-  static async open(browser: Browser, kind: 'iphone' | 'compu', port: number, api: string): Promise<Device> {
-    const device = new Device(port, api)
+  /** `api` es a dónde manda `/api` su `vite preview`; `outDir`, qué carpeta sirve en lugar de `dist`. */
+  static async open(browser: Browser, kind: 'iphone' | 'compu', port: number, api: string, outDir?: string): Promise<Device> {
+    const device = new Device(port, api, outDir)
     devicesInUse.push(device)
     await device.online()
     const context = await browser.newContext({
@@ -138,7 +140,8 @@ export class Device {
   async online(): Promise<void> {
     this.server = spawn(
       process.execPath,
-      ['node_modules/vite/bin/vite.js', 'preview', '--port', String(this.port), '--strictPort'],
+      ['node_modules/vite/bin/vite.js', 'preview', '--port', String(this.port), '--strictPort',
+        ...(this.outDir ? ['--outDir', this.outDir] : [])],
       { stdio: 'ignore', env: { ...process.env, API_TARGET: this.api } },
     )
     await expect.poll(() => isUp(this.origin), { timeout: 20_000 }).toBe(true)
