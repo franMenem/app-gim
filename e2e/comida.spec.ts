@@ -157,6 +157,9 @@ test('al buscar se desplaza la lista: el título, el buscador y "No está" queda
 
   for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { width: 320, height: 400 }]) {
     await page.setViewportSize(size) // más bajo: lo que queda con el teclado abierto
+    // en Linux, WebKit deja la página con el zoom del tamaño anterior hasta que se recarga
+    await page.reload()
+    await search.fill('c')
     await list.evaluate((el) => { el.scrollTop = 0 })
     const before = [await search.boundingBox(), await other.boundingBox()]
     expect(before[1]!.y + before[1]!.height).toBeLessThanOrEqual(size.height)
