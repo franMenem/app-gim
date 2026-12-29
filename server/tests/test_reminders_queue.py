@@ -1,49 +1,20 @@
 """La puerta a la cola, contra un servidor local que hace de Vercel Queues."""
 
+import base64
 import json
-import threading
+import time
 from datetime import UTC, datetime, timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from vercel.headers import get_headers
 
 from server.reminders import queue
 
 NOW = datetime(2026, 12, 21, 11, 0, tzinfo=UTC)
 
 
-@pytest.fixture
-def broker(env):
-    class Broker:
-        status = 201
-        requests: list = []
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            body = self.rfile.read(int(self.headers["content-length"]))
-            Broker.requests.append((self.path, {k.lower(): v for k, v in self.headers.items()}, json.loads(body)))
-            answer = json.dumps({"messageId": "m1"}).encode()
-            self.send_response(Broker.status)
-            self.send_header("content-length", str(len(answer)))
-            self.end_headers()
-            self.wfile.write(answer)
-
-        def log_message(self, *_):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    env.setenv("VERCEL_QUEUE_BASE_URL", f"http://127.0.0.1:{server.server_port}")
-    env.setenv("VERCEL_QUEUE_TOKEN", "token-de-prueba")
-    env.setenv("VERCEL_REGION", "gru1")
-    env.setenv("VERCEL_DEPLOYMENT_ID", "dpl_prueba")
-    yield Broker
-    server.shutdown()
-    server.server_close()
-
-
 def sent(broker):
-    path, headers, body = broker.requests[-1]
+    path, headers, body, _ = broker.requests[-1]
     assert "avisos" in path
     return headers, body
 
@@ -75,3 +46,18 @@ def test_una_falla_de_la_cola_se_avisa_a_quien_llama(broker):
     broker.status = 500
     with pytest.raises(Exception):
         queue.publish("cuenta", NOW + timedelta(minutes=1), NOW, timeout=3)
+
+
+def oidc_token(label: str) -> str:
+    """Un token con la forma de los de Vercel; no está firmado ni sirve afuera."""
+    parts = [{"alg": "none"}, {"exp": int(time.time()) + 3600, "sub": label}]
+    return ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).decode().rstrip("=") for p in parts) + ".x"
+
+
+def test_el_token_del_pedido_llega_a_la_cola_y_no_queda_para_el_siguiente(broker, env):
+    env.delenv("VERCEL_QUEUE_TOKEN")
+    token = oidc_token("pedido")
+    with queue.request_headers({"x-vercel-oidc-token": token}):
+        queue.publish("cuenta", NOW + timedelta(minutes=1), NOW, timeout=3)
+    assert sent(broker)[0]["authorization"] == f"Bearer {token}"
+    assert get_headers() is None

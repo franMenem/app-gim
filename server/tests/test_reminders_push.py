@@ -113,6 +113,24 @@ def test_el_mensaje_es_declarativo_cifrado_y_firmado(vapid, apple):
     assert Vapid.verify(headers["authorization"])
 
 
+def test_el_aviso_de_prueba_abre_avisos(vapid, apple):
+    phone = Phone()
+    result = push.send_test(apple.url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN)
+    assert result is push.Result.SENT
+    [(_, headers, body)] = apple.requests
+    plain = http_ece.decrypt(body, private_key=phone.key, auth_secret=phone.auth, version="aes128gcm")
+    assert json.loads(plain) == {
+        "web_push": 8030,
+        "notification": {
+            "title": "Aviso de prueba",
+            "body": "Así te van a llegar los avisos.",
+            "navigate": f"{ORIGIN}/avisos",
+        },
+    }
+    assert headers["urgency"] == "high"
+    assert headers["ttl"] == "300"
+
+
 @pytest.mark.parametrize(
     "status, expected",
     [

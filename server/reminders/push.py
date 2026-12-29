@@ -3,6 +3,7 @@
 Nada de acá escribe en el registro la dirección, las claves ni el nombre del aviso.
 """
 
+import base64
 import json
 import logging
 import os
@@ -11,6 +12,7 @@ from urllib.parse import quote
 
 TIMEOUT = 10.0  # segundos por envío
 BODY = "Tocá para marcarlo como tomado."
+TEST_TTL = 300  # la prueba se mira en el momento
 
 log = logging.getLogger(__name__)
 
@@ -27,24 +29,55 @@ def enabled() -> bool:
     return bool(os.environ.get("VAPID_PRIVATE_KEY", "").strip())
 
 
+def public_key() -> str | None:
+    """La clave pública con la que el teléfono se suscribe, o `None` si no hay una privada que sirva."""
+    private = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    if not private:
+        return None
+    from cryptography.hazmat.primitives import serialization
+    from py_vapid import Vapid
+
+    try:
+        point = Vapid.from_string(private).public_key.public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+        )
+    except Exception:  # el detalle del error podría repetir la clave
+        log.error("VAPID_PRIVATE_KEY está mal formada")
+        return None
+    return base64.urlsafe_b64encode(point).rstrip(b"=").decode()
+
+
 def send(
     endpoint: str, p256dh: str, auth: str, origin: str, *, name: str, reminder_id: str, day: str, ttl: int
 ) -> Result:
     """Manda un aviso. No lanza: todo lo que puede pasar es un `Result`."""
+    navigate = f"{origin}/avisos?aviso={quote(reminder_id, safe='')}&dia={day}"
+    return _push(endpoint, p256dh, auth, origin, title=name, body=BODY, navigate=navigate, ttl=ttl)
+
+
+def send_test(endpoint: str, p256dh: str, auth: str, origin: str) -> Result:
+    return _push(
+        endpoint,
+        p256dh,
+        auth,
+        origin,
+        title="Aviso de prueba",
+        body="Así te van a llegar los avisos.",
+        navigate=f"{origin}/avisos",
+        ttl=TEST_TTL,
+    )
+
+
+def _push(
+    endpoint: str, p256dh: str, auth: str, origin: str, *, title: str, body: str, navigate: str, ttl: int
+) -> Result:
     # se importan recién acá: la sincronización no paga su arranque
     from pywebpush import WebPushException, webpush
     from py_vapid import Vapid
     from urllib3 import Timeout
 
     # Formato declarativo: el sistema muestra la notificación sin pasar por el service worker.
-    message = {
-        "web_push": 8030,
-        "notification": {
-            "title": name,
-            "body": BODY,
-            "navigate": f"{origin}/avisos?aviso={quote(reminder_id, safe='')}&dia={day}",
-        },
-    }
+    message = {"web_push": 8030, "notification": {"title": title, "body": body, "navigate": navigate}}
     session = None
     try:
         session = _session()

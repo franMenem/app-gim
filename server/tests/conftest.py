@@ -2,12 +2,15 @@
 
 import contextlib
 import itertools
+import json
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import psycopg
@@ -41,6 +44,51 @@ def client(env):
 
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def broker(env):
+    """Un servidor local que hace de Vercel Queues. Anota cada pedido: (ruta, encabezados, cuerpo, método)."""
+    from vercel.oidc.token import _clear_cached_oidc_token
+
+    class Broker:
+        status = 201  # lo que contesta al publicar
+        requests: list = []
+
+        def calls(self, method: str) -> list:
+            return [request for request in self.requests if request[3] == method]
+
+    state = Broker()
+
+    class Handler(BaseHTTPRequestHandler):
+        def handle_any(self):
+            body = self.rfile.read(int(self.headers.get("content-length") or 0))
+            headers = {k.lower(): v for k, v in self.headers.items()}
+            state.requests.append((self.path, headers, json.loads(body) if body else None, self.command))
+            answer = json.dumps({"messageId": "m1"}).encode()
+            self.send_response(state.status if self.command == "POST" else 200)
+            self.send_header("content-length", str(len(answer)))
+            self.end_headers()
+            self.wfile.write(answer)
+
+        do_POST = do_PATCH = do_DELETE = handle_any
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env.setenv("VERCEL_QUEUE_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+    env.setenv("VERCEL_QUEUE_TOKEN", "token-de-prueba")
+    env.setenv("VERCEL_REGION", "gru1")
+    env.setenv("VERCEL_DEPLOYMENT_ID", "dpl_prueba")
+    env.delenv("VERCEL_OIDC_TOKEN", raising=False)
+    env.delenv("VERCEL_OIDC_TOKEN_FILE", raising=False)
+    _clear_cached_oidc_token()  # la librería lo guarda para todo el proceso
+    yield state
+    _clear_cached_oidc_token()
+    server.shutdown()
+    server.server_close()
 
 
 # --- Postgres temporal ---------------------------------------------------------------------------

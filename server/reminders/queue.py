@@ -1,12 +1,21 @@
 """La puerta a Vercel Queues. Quién despierta al servidor se cambia acá y en ningún otro lado."""
 
+from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from datetime import datetime, timedelta
 from math import ceil
+
+from vercel.headers import HeadersContext
 
 from server.sync.models import format_stamp
 
 TOPIC = "avisos"
 KEEP_AFTER = timedelta(hours=3)  # cuánto se guarda el mensaje pasada su hora
+
+
+def request_headers(headers: Mapping[str, str]) -> AbstractContextManager[None]:
+    """Mientras dura, la librería saca de ahí el token de la cola, que Vercel manda en cada pedido."""
+    return HeadersContext(dict(headers)).use()
 
 
 def publish(owner_id: str, at: datetime, now: datetime, *, timeout: float) -> None:
@@ -20,7 +29,6 @@ def publish(owner_id: str, at: datetime, now: datetime, *, timeout: float) -> No
     if not delay:
         # Una hora que ya pasó (cambió la zona) puede tener su mensaje ya atendido: con la misma clave se perdería.
         key += f":{format_stamp(now)}"
-    # El token lo resuelve la librería. En las rutas comunes llega en los encabezados del pedido: falta pasárselo.
     client = QueueClient(timeout=timeout)
     try:
         client.send(

@@ -579,6 +579,34 @@ def test_la_falla_de_una_cuenta_no_frena_a_las_demas(world, gates, make_account,
     assert "falla" in caplog.text or "RuntimeError" in caplog.text
 
 
+def test_el_tope_de_la_cola_en_la_corrida_es_uno_solo_para_todas_las_cuentas(world, gates, make_account, monkeypatch):
+    monkeypatch.setattr(service, "RUN_BUDGET", 0.3)
+    world.device()
+    world.reminder()
+    for number in range(5):
+        other = make_account(f"cuenta{number}")
+        world.device(f"otro{number}", owner=other.id)
+        world.reminder(owner=other.id)
+    gates.queue_delay = 0.2
+    world.run_all(at("08:00"))
+    assert len(gates.published) == 2
+    assert gates.timeouts[1] < gates.timeouts[0] <= 0.3
+
+
+def test_en_la_corrida_el_tiempo_de_planear_se_descuenta_del_de_mandar(ready, gates, monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(service.time, "monotonic", clock)
+
+    def slow(*args, **options):
+        clock.seconds += service.CLAIM_FOR  # encolar se llevó todo el tiempo
+
+    ready.reminder("a2", "12:00")
+    monkeypatch.setattr(queue, "publish", slow)
+    ready.run_all(at("09:00"))
+    assert gates.sent == []
+    assert ("a1", MONDAY, "09:00") in ready.states()
+
+
 def test_un_dispositivo_con_zona_rota_no_frena_a_los_demas(world, gates):
     world.device("roto", zone="Marte/Olympus")
     world.device("sano")

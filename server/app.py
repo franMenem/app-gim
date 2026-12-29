@@ -15,6 +15,8 @@ from server.accounts import routes as account_routes
 from server.accounts.store import Account
 from server.db import request_db
 from server.errors import ApiError
+from server.reminders import queue
+from server.reminders import routes as reminder_routes
 from server.reminders import service as reminders
 from server.sync import service
 from server.sync.models import SyncRequest
@@ -81,6 +83,7 @@ def server_error(_: Request, __: Exception):
 
 
 app.include_router(account_routes.router)
+app.include_router(reminder_routes.router)
 
 
 @app.get("/api/health")
@@ -90,6 +93,7 @@ def health():
 
 @app.post("/api/sync")
 def sync(
+    incoming: Request,
     response: Response,
     body: Any = Body(),
     account: Account = Depends(auth.require_account),
@@ -108,6 +112,7 @@ def sync(
     result = service.sync(
         conn, account.id, request.cursor, request.changes, request.server_id, account.session_version
     )
-    reminders.enqueue(conn, account.id, reminders.utcnow())  # repone lo que haya quedado sin encolar; nunca lanza
+    with queue.request_headers(incoming.headers):
+        reminders.enqueue(conn, account.id, reminders.utcnow())  # repone lo que haya quedado sin encolar; nunca lanza
     auth.set_session_cookie(response, account)
     return result

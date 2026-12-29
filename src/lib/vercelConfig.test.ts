@@ -20,3 +20,18 @@ test.each(['/', '/rutina', '/rutinas/agregar', '/cuenta/link', '/historial/press
 
 test.each(['/assets/index-abc123.js', '/assets/barlow-latin-400-normal.woff2'])(
   '%s no cae en index.html', (path) => expect(toApp(path)).toBe(false))
+
+const excluded = '{node_modules,dist,src,e2e,public,data,docs,scripts}/**'
+
+test('la función de la cola dura como mucho 60 s y la despierta la cola `avisos`, sin tope de simultáneos', () => {
+  expect(config.functions['api/cola.py']).toEqual({
+    maxDuration: 60,
+    excludeFiles: excluded,
+    experimentalTriggers: [{ type: 'queue/v2beta', topic: 'avisos' }],
+  })
+  expect(config.functions['api/index.py'].excludeFiles).toBe(excluded)
+})
+
+test('cada 6 horas el horario publica en la misma cola', () => {
+  expect(config.schedules).toEqual({ 'avisos-plan': { schedule: '0 */6 * * *', topic: 'avisos' } })
+})

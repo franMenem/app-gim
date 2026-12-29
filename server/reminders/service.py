@@ -17,7 +17,7 @@ from server.reminders import occurrences, push, queue
 
 MAX_REMINDERS = 50
 REQUEST_BUDGET = 3.0  # segundos para todos los envíos a la cola de un pedido
-RUN_BUDGET = 10.0  # los de una cuenta en la corrida de cada 6 horas
+RUN_BUDGET = 15.0  # los de todas las cuentas juntas en la corrida de cada 6 horas
 BATCH = 10
 CLAIM_FOR = 40.0  # pasado esto no se toma ni se manda más: la función vive 60
 STALE_CLAIM = timedelta(minutes=5)
@@ -280,21 +280,26 @@ def _send(conn: psycopg.Connection, send: dict, now: datetime) -> push.Result | 
             log.error("Rechazaron el envío al dispositivo %s", send["device_id"])
             _record(conn, send, "skipped")
         case push.Result.GONE:
-            with conn.transaction():
-                # por dirección: si mientras tanto se registró una nueva, esa sigue viva
-                marked = conn.execute(
-                    "update push_devices set gone_at = %s where id = %s and endpoint = %s returning id",
-                    [now, send["device_id"], send["endpoint"]],
-                ).fetchone()
-                _record(conn, send, "skipped" if marked else "pending")
-                if not marked:
-                    return None
-                conn.execute(
-                    "update reminder_sends set state = 'skipped' "
-                    "where device_id = %s and state in ('pending', 'sending')",
-                    [send["device_id"]],
-                )
+            if not mark_gone(conn, send["device_id"], send["endpoint"], now):
+                _record(conn, send, "pending")
+                return None
     return result
+
+
+def mark_gone(conn: psycopg.Connection, device_id: int, endpoint: str, now: datetime) -> bool:
+    """La suscripción ya no existe: el dispositivo queda dado de baja y sin nada por mandar."""
+    with conn.transaction():
+        # por dirección: si mientras tanto se registró una nueva, esa sigue viva
+        marked = conn.execute(
+            "update push_devices set gone_at = %s where id = %s and endpoint = %s returning id",
+            [now, device_id, endpoint],
+        ).fetchone()
+        if marked:
+            conn.execute(
+                "update reminder_sends set state = 'skipped' where device_id = %s and state in ('pending', 'sending')",
+                [device_id],
+            )
+    return marked is not None
 
 
 # --- cada 6 horas --------------------------------------------------------------------------------
@@ -304,6 +309,9 @@ def run_all(conn: psycopg.Connection, now: datetime) -> None:
     """La red de seguridad: planea y encola todas las cuentas, manda lo atrasado y limpia."""
     if not push.enabled():
         return
+    # desde el arranque: lo que tarde en planear y encolar se le descuenta a mandar, y todo entra en la función
+    started = time.monotonic()
+    queue_left = RUN_BUDGET
     owners = [owner for (owner,) in conn.execute("select distinct owner_id from push_devices order by 1")]
     # primero queda todo planeado y encolado: mandar es lo que puede agotar el tiempo de la función
     for owner_id in owners:
@@ -313,8 +321,9 @@ def run_all(conn: psycopg.Connection, now: datetime) -> None:
                 plan_rows(conn, owner_id, now)
         except Exception as error:
             log.error("Falló el plan de una cuenta: %s", type(error).__name__)
-        enqueue(conn, owner_id, now, RUN_BUDGET)
-    started = time.monotonic()
+        before = time.monotonic()
+        enqueue(conn, owner_id, now, queue_left)
+        queue_left -= time.monotonic() - before
     for owner_id in owners:
         try:
             elapsed = time.monotonic() - started
