@@ -1,4 +1,5 @@
 /** Una corrida de sincronización: sube lo pendiente, baja las novedades y las aplica de una vez. */
+import { checkForUpdate } from '../../lib/pwa'
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
@@ -164,6 +165,8 @@ export function syncNow(db: GymDb, api: SyncApi, { batchSize = BATCH_SIZE }: { b
         // sin turno a tiempo cuenta como falta de señal
         outcome = await locked<SyncOutcome>(db, () => syncOnce(db, api, batchSize), () => 'offline')
       } while (run.again)
+      // acá pasan todas las sincronizaciones: la automática, la del botón y la de restaurar un respaldo
+      if (outcome === 'update_required') void checkForUpdate()
       return outcome
     } finally {
       running.delete(db)

@@ -5,6 +5,7 @@ import { validateBackup } from '../../domain/backup'
 import { createSyncApi } from './client'
 import { createPost } from './http'
 import { isSyncing, syncNow } from './engine'
+import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
 import { SYNCED_TABLES } from './track'
@@ -436,6 +437,14 @@ describe('syncNow entre dos dispositivos', () => {
 
     expect({ tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get('syncCursor') }).toEqual(before)
   })
+
+  test.each([[409, '{"code":"update_required","message":""}', 1], [500, '{"code":"server_error","message":""}', 0]])(
+    'con un %i busca la versión nueva de la app si el servidor la pide', async (status, body, searches) => {
+      const sw = fakeServiceWorker()
+      await syncNow(iphone.db, createSyncApi(createPost(undefined, async () => new Response(body, { status }))))
+      expect(sw.registration.update).toHaveBeenCalledTimes(searches)
+      sw.stop()
+    })
 
   test('sin respuesta del servidor, el acceso vencido se sigue avisando; con una buena, se va', async () => {
     const respond = (status: number, body: string) => async () => new Response(body, { status })

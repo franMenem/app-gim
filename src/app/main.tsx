@@ -16,13 +16,13 @@ import { ReposProvider } from '../data/ReposProvider'
 import { retryAfterUpdate } from '../data/sync/cloud'
 import { syncNow } from '../data/sync/engine'
 import { startScheduler } from '../data/sync/scheduler'
-import { markUpdatePending, requestPersistentStorage, setUpdateApplier } from '../lib/pwa'
+import { requestPersistentStorage, watchUpdates } from '../lib/pwa'
 import { App } from './App'
 
 const repos = createRepos()
 
-// La versión nueva se descarga en segundo plano y queda esperando; Inicio la aplica (ver `applyPendingUpdate`).
-setUpdateApplier(registerSW({ onNeedRefresh: () => markUpdatePending(repos.meta) }))
+// La versión nueva se descarga en segundo plano y queda esperando a que se toque Actualizar.
+registerSW({ onRegisteredSW: (_url, registration) => registration && watchUpdates(registration) })
 void requestPersistentStorage()
 const { db, api, accounts, account, reload } = appCloud
 if (account) {

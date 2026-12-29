@@ -4,7 +4,7 @@ import { Home } from './Home'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
 import { db } from '../../data/db'
 import { shareOrDownload } from '../../lib/share'
-import { PENDING_UPDATE_KEY, setUpdateApplier } from '../../lib/pwa'
+import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { formatShortDate, formatWeekday } from '../../lib/format'
 import type { Routine, RoutineTree } from '../../domain/types'
 
@@ -300,35 +300,14 @@ describe('recordatorio de respaldo', () => {
 })
 
 describe('versión nueva de la app', () => {
-  const apply = vi.fn()
-  beforeEach(() => {
-    apply.mockReset().mockResolvedValue(undefined)
-    setUpdateApplier(apply)
-  })
-  afterEach(() => setUpdateApplier(undefined))
-
-  test('al abrir Inicio sin sesión abierta aplica la versión pendiente y borra la marca', async () => {
-    await repos.meta.set(PENDING_UPDATE_KEY, '1')
-    renderHome()
-    await waitFor(() => expect(apply).toHaveBeenCalledWith(true))
-    expect(apply).toHaveBeenCalledTimes(1)
-    expect(await repos.meta.get(PENDING_UPDATE_KEY)).toBeUndefined()
-  })
-
-  test('con una sesión abierta no la aplica y la marca queda para la próxima vez', async () => {
-    await repos.sessions.start(routine.id, tree.days[0].id)
-    await repos.meta.set(PENDING_UPDATE_KEY, '1')
-    renderHome()
-    await screen.findByText('Sesión en curso')
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(apply).not.toHaveBeenCalled()
-    expect(await repos.meta.get(PENDING_UPDATE_KEY)).toBe('1')
-  })
-
-  test('sin versión pendiente no recarga nada', async () => {
+  test('Inicio no la aplica sola, aunque no haya nada en curso', async () => {
+    const sw = fakeServiceWorker({ setup: (r) => void r.newVersion() })
     renderHome()
     await screen.findByText('Te toca')
-    expect(apply).not.toHaveBeenCalled()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(sw.registration.waiting!.postMessage).not.toHaveBeenCalled()
+    expect(sw.reload).not.toHaveBeenCalled()
+    sw.stop()
   })
 })
 

@@ -15,7 +15,7 @@ import { db, GymDb } from '../../data/db'
 import { ApiError } from '../../data/sync/client'
 import { markConnected } from '../../data/sync/cloud'
 import { sampleDraft } from '../../data/testFixtures'
-import { markUpdatePending, setUpdateApplier } from '../../lib/pwa'
+import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { shareOrDownload } from '../../lib/share'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { renderScreen, repos, resetDb } from '../../test/renderScreen'
@@ -51,11 +51,14 @@ afterEach(async () => {
   cleanup()
   await settle()
   uninstall()
-  setUpdateApplier(undefined)
+  sw?.stop()
+  sw = undefined
   Reflect.deleteProperty(nav, 'standalone')
   vi.restoreAllMocks()
   for (const name of await Dexie.getDatabaseNames()) if (name !== db.name) await Dexie.delete(name)
 })
+
+let sw: ReturnType<typeof fakeServiceWorker> | undefined
 
 const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 30)))
 
@@ -444,38 +447,37 @@ describe('los avisos', () => {
 })
 
 describe('una versión nueva esperando', () => {
+  /** `apply` cuenta las veces que se manda a activar una versión. */
   const applier = () => {
-    const apply = vi.fn(async () => undefined)
-    setUpdateApplier(apply)
-    return apply
+    sw = fakeServiceWorker()
+    return vi.fn()
   }
-  const mark = () => act(async () => {
-    markUpdatePending(repos.meta)
+  const newVersion = (apply: ReturnType<typeof vi.fn>) => act(async () => {
+    sw!.registration.newVersion().postMessage.mockImplementation(apply)
     await new Promise<void>(resolve => setTimeout(resolve, 30))
   })
 
-  test('se aplica al abrir, y de nuevo si la marca vuelve', async () => {
+  test('la que ya esperaba se aplica al abrir', async () => {
     const apply = applier()
-    await repos.meta.set('pendingUpdate', '1')
+    await newVersion(apply)
     renderSignIn()
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
-    await mark()
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(2))
+    expect(apply).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   })
 
-  test('se aplica si la marca llega después del montaje', async () => {
+  test('se aplica si llega después del montaje', async () => {
     const apply = applier()
     renderSignIn()
     await settle()
     expect(apply).not.toHaveBeenCalled()
-    await mark()
+    await newVersion(apply)
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
   })
 
   test('no con un entrenamiento abierto; al descartarlo, sí', async () => {
     const apply = applier()
     await openSession()
-    await repos.meta.set('pendingUpdate', '1')
+    await newVersion(apply)
     const view = renderSignIn()
     const discard = await screen.findByRole('button', { name: 'Descartarlo' })
     await settle()
@@ -488,7 +490,7 @@ describe('una versión nueva esperando', () => {
     const apply = applier()
     const view = renderSignIn()
     await view.user.type(screen.getByLabelText(field), 'a')
-    await mark()
+    await newVersion(apply)
     await settle()
     expect(apply).not.toHaveBeenCalled()
   })
@@ -500,7 +502,7 @@ describe('una versión nueva esperando', () => {
     vi.mocked(shareOrDownload).mockReturnValueOnce(new Promise(resolve => { shared = resolve }))
     const view = renderSignIn()
     await view.user.click(await screen.findByRole('button', { name: 'Bajar un respaldo' }))
-    await mark()
+    await newVersion(apply)
     expect(apply).not.toHaveBeenCalled()
     await act(async () => shared('downloaded'))
     expect(await screen.findByText(/Se descargó el respaldo/)).toBeInTheDocument()
@@ -511,7 +513,7 @@ describe('una versión nueva esperando', () => {
   test.each([true, false])('mientras se lee la base no, y después solo si no se escribió (escribió: %s)', async types => {
     nav.standalone = false
     const apply = applier()
-    await repos.meta.set('pendingUpdate', '1')
+    await newVersion(apply)
     let release!: (count: number) => void
     const held = new Promise<number>(resolve => { release = resolve })
     const count = vi.spyOn(db.routines, 'count').mockReturnValue(held as ReturnType<typeof db.routines.count>)
@@ -533,7 +535,7 @@ describe('una versión nueva esperando', () => {
     const view = renderSignIn()
     await enterAs(view)
     await question()
-    await mark()
+    await newVersion(apply)
     await settle()
     expect(apply).not.toHaveBeenCalled()
     await view.user.click(screen.getByRole('button', { name: 'Cancelar' }))

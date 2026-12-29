@@ -1,38 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import type { MetaRepo } from '../data/repositories'
 
-/** Clave de `meta` que avisa que hay una versión nueva de la app esperando. */
-export const PENDING_UPDATE_KEY = 'pendingUpdate'
-
-type Applier = (reloadPage?: boolean) => Promise<void>
-
-let applier: Applier | undefined
-
-/** Registra cómo aplicar la versión nueva del service worker (lo conecta `main.tsx`). */
-export function setUpdateApplier(fn: Applier | undefined): void {
-  applier = fn
-}
-
-/** Cuando el service worker descargó una versión nueva, la deja anotada; no se aplica sola. */
-export function markUpdatePending(meta: MetaRepo): void {
-  void meta.set(PENDING_UPDATE_KEY, '1').catch(() => undefined)
-}
-
-/**
- * Aplica la versión nueva (el service worker toma el control y la página se recarga).
- * Borra la marca antes, así una falla no deja a Inicio recargando en bucle.
- */
-export async function applyPendingUpdate(meta: MetaRepo): Promise<void> {
-  if (!applier) return
-  try {
-    await meta.set(PENDING_UPDATE_KEY, undefined)
-    await applier(true)
-  } catch {
-    // si no se pudo aplicar, la app sigue con la versión que tiene
-  }
-}
-
-/* Lo que sigue mira el registro del navegador: es el dato real de si hay una versión en espera y no queda viejo. */
+/* La versión nueva: se mira el registro del navegador, que es el dato real de si hay una en espera y no queda viejo. */
 
 export type UpdateState = 'none' | 'waiting' | 'applying' | 'failed'
 
@@ -105,6 +73,11 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     if (controlled) reloadOnce()
   }
 
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') void check()
+  }
+  const onOnline = () => void check()
+
   async function check() {
     look()
     if (lastCheck !== undefined && Date.now() - lastCheck < CHECK_EVERY_MS) return
@@ -142,6 +115,8 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     clearTimeout(timer)
     tracked.forEach((worker) => worker.removeEventListener('statechange', onStateChange))
     registration.removeEventListener('updatefound', onUpdateFound)
+    document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('online', onOnline)
     container.removeEventListener('controllerchange', onControllerChange)
     watcher = undefined
     setState('none')
@@ -150,6 +125,9 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   watcher = { check, apply, stop }
   registration.addEventListener('updatefound', onUpdateFound)
   container.addEventListener('controllerchange', onControllerChange)
+  // con la app abierta de fondo el navegador no busca: hay que hacerlo al volver
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('online', onOnline)
   track(registration.installing)
   track(registration.waiting)
   look()

@@ -17,7 +17,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // La versión nueva espera: se aplica desde Inicio y solo si no hay una sesión abierta.
+      // La versión nueva espera: la app no se recarga sola con un entrenamiento de por medio (ver `lib/pwa.ts`).
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icono.svg'],
       manifest: {

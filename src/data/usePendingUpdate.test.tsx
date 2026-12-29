@@ -1,91 +1,63 @@
-import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import { markUpdatePending, PENDING_UPDATE_KEY, setUpdateApplier } from '../lib/pwa'
-import { createRepos } from './createRepos'
-import { db } from './db'
-import { ReposProvider } from './ReposProvider'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { fakeServiceWorker } from '../test/fakeServiceWorker'
 import { usePendingUpdate } from './usePendingUpdate'
 
-const repos = createRepos()
-const apply = vi.fn()
+let sw: ReturnType<typeof fakeServiceWorker>
 
-beforeEach(async () => {
-  await db.delete()
-  await db.open()
-  apply.mockReset().mockResolvedValue(undefined)
-  setUpdateApplier(apply)
-})
 afterEach(() => {
   cleanup()
-  setUpdateApplier(undefined)
+  sw.stop()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
-const wait = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 50)))
-const render = (ready: boolean | undefined, repeat = false) =>
-  renderHook((props: { ready: boolean | undefined }) => usePendingUpdate(props.ready, { repeat }), {
-    initialProps: { ready },
-    wrapper: ({ children }: { children: ReactNode }) => <ReposProvider repos={repos}>{children}</ReposProvider>,
-  })
-const mark = () => act(async () => void markUpdatePending(repos.meta))
+const render = (ready: boolean | undefined) =>
+  renderHook((props: { ready: boolean | undefined }) => usePendingUpdate(props.ready), { initialProps: { ready } })
+const newVersion = () => {
+  let worker!: ReturnType<typeof sw.registration.newVersion>
+  act(() => void (worker = sw.registration.newVersion()))
+  return worker
+}
 
 describe('usePendingUpdate', () => {
-  test('sin repeat mira una sola vez: espera a saber si se puede y después no vuelve a aplicar', async () => {
-    await mark()
+  test('aplica la que ya esperaba apenas se sabe que se puede', () => {
+    sw = fakeServiceWorker()
+    const worker = newVersion()
     const view = render(undefined)
-    await wait()
-    expect(apply).not.toHaveBeenCalled()
+    expect(worker.postMessage).not.toHaveBeenCalled()
     view.rerender({ ready: true })
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
-    await mark()
-    await wait()
-    expect(apply).toHaveBeenCalledTimes(1)
+    expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  test('sin repeat, si al mirar no se podía no insiste', async () => {
-    await mark()
+  test('nunca la aplica si no se puede', () => {
+    sw = fakeServiceWorker()
     const view = render(false)
-    await wait()
+    const worker = newVersion()
+    expect(worker.postMessage).not.toHaveBeenCalled()
     view.rerender({ ready: true })
-    await wait()
-    expect(apply).not.toHaveBeenCalled()
+    expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  test('con repeat la aplica cada vez que aparece la marca', async () => {
-    await mark()
-    render(true, true)
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
-    await waitFor(async () => expect(await repos.meta.get(PENDING_UPDATE_KEY)).toBeUndefined())
-    await wait()
-    await mark()
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(2))
-  })
-
-  test('con repeat nunca la aplica si no se puede', async () => {
-    const view = render(false, true)
-    await mark()
-    await wait()
-    expect(apply).not.toHaveBeenCalled()
+  test('si falla no insiste', () => {
+    vi.useFakeTimers()
+    sw = fakeServiceWorker()
+    const worker = newVersion()
+    const view = render(true)
+    act(() => void vi.advanceTimersByTime(15_000))
+    view.rerender({ ready: false })
     view.rerender({ ready: true })
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+    expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  test('si la base no se puede leer, no aplica ni rompe', async () => {
-    vi.spyOn(repos.meta, 'get').mockRejectedValue(new Error('rota'))
-    render(true, true)
-    await wait()
-    expect(apply).not.toHaveBeenCalled()
-  })
-
-  test('con repeat espera a que la página esté a la vista', async () => {
+  test('espera a que la página esté a la vista', () => {
+    sw = fakeServiceWorker()
     const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
-    await mark()
-    render(true, true)
-    await wait()
-    expect(apply).not.toHaveBeenCalled()
+    const worker = newVersion()
+    render(true)
+    expect(worker.postMessage).not.toHaveBeenCalled()
     state.mockReturnValue('visible')
     act(() => void document.dispatchEvent(new Event('visibilitychange')))
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+    expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 })

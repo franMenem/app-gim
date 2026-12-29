@@ -1,43 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import {
-  applyPendingUpdate, applyUpdate, checkForUpdate, markUpdatePending, PENDING_UPDATE_KEY, requestPersistentStorage,
-  setUpdateApplier, useUpdateState,
-} from './pwa'
+import { applyUpdate, checkForUpdate, requestPersistentStorage, useUpdateState } from './pwa'
 import { activeWorker, fakeServiceWorker } from '../test/fakeServiceWorker'
-import { repos, resetDb } from '../test/renderScreen'
 
-beforeEach(resetDb)
 afterEach(() => {
-  setUpdateApplier(undefined)
   Reflect.deleteProperty(navigator, 'storage')
-})
-
-describe('versión nueva', () => {
-  test('markUpdatePending deja la marca en meta', async () => {
-    markUpdatePending(repos.meta)
-    await vi.waitFor(async () => expect(await repos.meta.get(PENDING_UPDATE_KEY)).toBe('1'))
-  })
-
-  test('applyPendingUpdate borra la marca y aplica la versión recargando la página', async () => {
-    const apply = vi.fn().mockResolvedValue(undefined)
-    setUpdateApplier(apply)
-    await repos.meta.set(PENDING_UPDATE_KEY, '1')
-    await applyPendingUpdate(repos.meta)
-    expect(apply).toHaveBeenCalledWith(true)
-    expect(await repos.meta.get(PENDING_UPDATE_KEY)).toBeUndefined()
-  })
-
-  test('sin aplicador registrado no hace nada y conserva la marca', async () => {
-    await repos.meta.set(PENDING_UPDATE_KEY, '1')
-    await applyPendingUpdate(repos.meta)
-    expect(await repos.meta.get(PENDING_UPDATE_KEY)).toBe('1')
-  })
-
-  test('si el aplicador falla no lanza error', async () => {
-    setUpdateApplier(vi.fn().mockRejectedValue(new Error('sin red')))
-    await expect(applyPendingUpdate(repos.meta)).resolves.toBeUndefined()
-  })
 })
 
 describe('almacenamiento persistente', () => {
@@ -235,6 +202,23 @@ describe('saber si hay versión nueva', () => {
     await expect(checkForUpdate()).resolves.toBeUndefined()
     expect(() => applyUpdate()).not.toThrow()
     expect(renderHook(() => useUpdateState()).result.current).toBe('none')
+  })
+
+  test('busca al volver a verse la app y al recuperar la señal, no al esconderse', async () => {
+    const { registration } = start()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(registration.update).not.toHaveBeenCalled()
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(registration.update).toHaveBeenCalledTimes(1)
+    visibility.mockRestore()
+  })
+
+  test('al recuperar la señal busca', () => {
+    const { registration } = start()
+    window.dispatchEvent(new Event('online'))
+    expect(registration.update).toHaveBeenCalledTimes(1)
   })
 
   test('cuando cambia el service worker de una página que ya tenía uno, recarga', () => {

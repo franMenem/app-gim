@@ -113,13 +113,13 @@ describe('exportBackup / importBackup', () => {
     await finishOpen()
     const snapshot = await exportBackup()
     await meta.set('lastBackupAt', '2026-01-01T00:00:00.000Z')
-    await meta.set('pendingUpdate', '1')
+    await meta.set('restEndAt', '2026-10-25T11:00:00.000Z')
     freezeAt('2026-10-25T12:00:00.000Z')
 
     await importBackup(snapshot)
 
     expect(await meta.get('lastBackupAt')).toBe('2026-10-25T12:00:00.000Z')
-    expect(await meta.get('pendingUpdate')).toBeUndefined()
+    expect(await meta.get('restEndAt')).toBeUndefined()
     expect((await db.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'lastStamp'])
   })
 

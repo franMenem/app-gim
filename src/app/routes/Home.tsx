@@ -8,7 +8,6 @@ import { useActiveTree, useFinishedSessions, useOpenSession, useSessionTree, use
 import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
 import type { RoutineTree } from '../../domain/types'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
-import { usePendingUpdate } from '../../data/usePendingUpdate'
 
 const INSTALL_TEXT = 'Instalá la app: Compartir → Agregar a inicio. La primera vez te va a pedir que entres de nuevo; tu historial aparece solo.'
 
@@ -33,9 +32,6 @@ export function Home() {
   const stalePending = useStalePending()
   const starting = useRef(false)
   const [startError, setStartError] = useState(false)
-
-  // Una versión nueva de la app se aplica al abrir Inicio, y solo si no hay una sesión abierta.
-  usePendingUpdate(open === undefined ? undefined : open === null)
 
   if (tree === undefined || open === undefined || openTree === undefined || finished === undefined) {
     return (

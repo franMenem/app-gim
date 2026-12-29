@@ -23,7 +23,7 @@ export function SignIn() {
   const [forgot, setForgot] = useState(false)
 
   // Aplicar la versión nueva recarga la página: solo si no hay nada que se pueda perder.
-  usePendingUpdate(space && !open && !touched && !question && !doing, { repeat: true })
+  usePendingUpdate(space && !open && !touched && !question && !doing)
 
   // al cerrarse la pregunta o el entrenamiento se va el botón tocado: que el foco no quede en la nada
   const title = useRef<HTMLHeadingElement>(null)

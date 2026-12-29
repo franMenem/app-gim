@@ -1,7 +1,5 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyPendingUpdate, PENDING_UPDATE_KEY } from '../lib/pwa'
-import { useRepos } from './ReposProvider'
+import { useEffect, useSyncExternalStore } from 'react'
+import { applyUpdate, useUpdateState } from '../lib/pwa'
 
 const isVisible = () => document.visibilityState !== 'hidden'
 function onVisibility(listener: () => void) {
@@ -10,25 +8,14 @@ function onVisibility(listener: () => void) {
 }
 
 /**
- * `ready`: se puede recargar ahora (`undefined`: todavía no se sabe). Sin `repeat`, se mira una sola vez por
- * montaje. Con `repeat`, solo con la página a la vista: aplicarla recarga también las otras pestañas.
+ * Aplica sola la versión en espera. `ready`: se puede recargar ahora (`undefined`: todavía no se sabe).
+ * Solo con la página a la vista: aplicarla recarga también las otras pestañas. Si falla no insiste.
  */
-export function usePendingUpdate(ready: boolean | undefined, { repeat = false }: { repeat?: boolean } = {}): void {
-  const { meta } = useRepos()
-  const pending = useLiveQuery(async () => {
-    // en Entrar la base puede fallar, y `useLiveQuery` relanzaría el error al dibujar
-    try {
-      return (await meta.get(PENDING_UPDATE_KEY)) ?? null
-    } catch {
-      return undefined
-    }
-  }, [meta])
-  const checked = useRef(false)
+export function usePendingUpdate(ready: boolean | undefined): void {
+  const state = useUpdateState()
   const visible = useSyncExternalStore(onVisibility, isVisible)
 
   useEffect(() => {
-    if (pending === undefined || ready === undefined || (repeat ? !visible : checked.current)) return
-    checked.current = true
-    if (pending !== null && ready) void applyPendingUpdate(meta)
-  }, [pending, ready, repeat, visible, meta])
+    if (ready && visible && state === 'waiting') applyUpdate()
+  }, [ready, visible, state])
 }
