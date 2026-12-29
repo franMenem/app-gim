@@ -8,7 +8,7 @@ import type { SyncOutcome } from './protocol'
 import { startScheduler } from './scheduler'
 import { nextStamp, trackDelete, trackPut } from './track'
 
-const { routines, sessions, reminders, food } = createRepos()
+const { routines, sessions, reminders, food, profile } = createRepos()
 let outcome: SyncOutcome
 let sync: ReturnType<typeof vi.fn<() => Promise<SyncOutcome>>>
 let stop: (() => void) | undefined
@@ -152,6 +152,9 @@ describe('startScheduler', () => {
     ['poner un objetivo', async () => () => food.setGoal('2026-12-28', 2200)],
     ['sumar un vaso de agua', async () => () => waterWrite('waterLogs', { day: '2026-12-28', ml: 250 })],
     ['guardar el objetivo de agua', async () => () => waterWrite('waterGoals', { day: '2026-12-28', ml: 2000 })],
+    ['cargar una lesión', async () => () => profile.addInjury('Codo')],
+    ['cargar el peso', async () => () => profile.setWeight('2026-12-28', 80)],
+    ['marcar un ejercicio con peso corporal', async () => () => profile.setMarked('Dominadas', true)],
   ] as Array<[string, () => Promise<() => Promise<unknown>>]>)('%s sincroniza enseguida', async (_name, prepare) => {
     const change = await prepare()
     await start()

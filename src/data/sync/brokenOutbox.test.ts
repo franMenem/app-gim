@@ -11,6 +11,7 @@ import { createFakeServer } from './fakeServer'
 import { readNotes } from './outbox'
 import { clearDevice, connect, createDevice, disconnect, startWorkout, type Device } from './testDevices'
 import { retryAfterUpdate } from './cloud'
+import { SYNCED_TABLES, trackDelete, trackPut } from './track'
 
 let broken = new Set<string>()
 let server: ReturnType<typeof createFakeServer>
@@ -117,4 +118,20 @@ describe('una anotación sin valor', () => {
     await expect(importBackup(await exportBackup(phone.db), phone.db)).resolves.toBeUndefined()
     expect((await readNotes(phone.db)).every(Boolean)).toBe(true)
   })
+})
+
+test('rearma la anotación de cualquier tabla que se sincronice, guardada o borrada', async () => {
+  const updatedAt = '2026-12-01T12:00:00.000Z'
+  await phone.db.outbox.clear()
+  for (const table of SYNCED_TABLES) {
+    await phone.db.table(table).put({ id: 'fila:1', updatedAt })
+    await trackPut(phone.db, table, [{ id: 'fila:1', updatedAt }])
+    await trackDelete(phone.db, table, [{ id: 'otra', updatedAt }])
+    broken.add(`${table}:fila:1`).add(`${table}:otra`)
+  }
+
+  const notes = await readNotes(phone.db)
+
+  expect(notes.map((n) => `${n.key} ${n.op}`).sort())
+    .toEqual(SYNCED_TABLES.flatMap((t) => [`${t}:fila:1 put`, `${t}:otra delete`]).sort())
 })
