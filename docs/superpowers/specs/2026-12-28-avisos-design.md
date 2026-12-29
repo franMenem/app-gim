@@ -69,9 +69,9 @@ Dos tablas nuevas, por el mismo camino que las otras cinco (`outbox`, `rev`, gan
 
 Borrar un aviso no borra lo tomado. El servidor valida las mismas formas que la app.
 
-**Versión 4 de la base local.** Suma las dos tablas y pone `syncCursor` en 0. Hace falta: una app vieja ignora las filas de
-tablas que no conoce pero igual avanza el cursor, y al actualizarse no las volvería a pedir. `annotateExisting` (el paso de
-la 1 a la 2) pasa a usar la lista fija de las cinco tablas originales: en ese momento las nuevas no existen.
+**Versión 4 de la base local.** Suma las dos tablas. El cursor no se toca: desde los RM, su clave cambia con la lista de
+tablas que se sincronizan (`CURSOR_KEY`), así que al sumar tablas se vuelve a bajar todo. Hace falta: una app vieja ignora
+las filas de tablas que no conoce pero igual avanza su cursor.
 
 **Respaldo.** Las dos listas son opcionales en el archivo (sigue siendo versión 1). Si faltan, porque el respaldo es viejo,
 restaurar no toca los avisos ni lo tomado.
@@ -253,10 +253,8 @@ El menú de abajo no cambia; en `/avisos` se esconde, como en Cuenta.
 
 Prueba primero y un commit por tarea. Antes de empezar, traer `main`; si `cartel-actualizar` ya entró, partir de ahí.
 
-**Orden de merge previsto:** cartel y dibujos, RM (base local 3), avisos (4), comida (5). Si avisos sale antes que RM, se
-renumera antes del PR (la 3 y la migración 004 todavía no están en `main`: son de RM): un teléfono que ya pasó a la 4 no
-corre después una versión 3 agregada. Las migraciones del servidor no tienen ese problema (se aplican por nombre), pero
-también se ajustan. RM y comida suman pestañas al menú; avisos, ninguna.
+**Orden de merge:** cartel, dibujos y RM (base local 3, migración 004) ya están en `main`; siguen avisos (4 y 005) y comida
+(5). RM y comida suman pestañas al menú; avisos, ninguna.
 
 **Tarea 1. Tablas en el servidor.** `005_reminders.sql`, modelos y `TABLES`, `fixtures/validacion.json`. Pruebas: ida y
 vuelta, formas inválidas (hora 24:00, día 8, repetidos, lista vacía), marcar dos veces, borrar.
@@ -273,7 +271,7 @@ permitidas, dispositivo ajeno, dispositivo 11, sin clave, que `vercel.json` teng
 `api/cola.py` con los encabezados de Vercel y el grupo `api_Scola_Dpy`, que tiene que llegar a nuestro código.
 
 **Tarea 4. Datos en la app.** Tipos, versión 4, sincronización, respaldo, repositorio y hooks. Pruebas: pasar de la 1, la 2 y
-la 3 a la 4; el cursor en 0; un aviso cambiado o borrado y un "tomado" deshecho se suben sin esperar; respaldo viejo y nuevo;
+la 3 a la 4; que se vuelva a bajar todo; un aviso cambiado o borrado y un "tomado" deshecho se suben sin esperar; respaldo viejo y nuevo;
 los casos al azar que ya existen, con las tablas nuevas.
 
 **Tarea 5. Teléfono.** `src/lib/push.ts`, `public/avisos-sw.js`, `importScripts`, prender, mantener, apagar y salir. Pruebas
