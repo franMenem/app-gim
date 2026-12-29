@@ -90,6 +90,31 @@ const towelCurl: BodyFigure = {
   cues: ['La cadera no toca el piso en ningún momento.', 'Estirá lento: 4 segundos.', 'Si no llegás, estirá menos.'],
 }
 
+/* Caída a posición de freno: de puntas con los brazos arriba a media sentadilla, con la punta del pie quieta. */
+const BRAKE_TOE: Pt = [126, 177]
+const brakeDrop: BodyFigure = {
+  name: 'Caída a posición de freno',
+  aliases: [],
+  view: 'side',
+  scale: 0.8,
+  anchor: 'nearToe',
+  fixed: ['nearToe', 'farToe'],
+  poses: [
+    { anchor: BRAKE_TOE, torso: 2, leg: [8, -2], foot: 148, arm: [24, 14], farArm: [8, 0] },
+    { anchor: BRAKE_TOE, torso: 36, neck: 22, leg: [17, -62], foot: 90, arm: [236, 214], farArm: [224, 200] },
+  ],
+  phases: [
+    { to: 0, seconds: 1.2, text: 'En puntas, brazos arriba' },
+    { to: 1, seconds: 0.3, text: 'Caé rápido' },
+    { to: 1, seconds: 2, text: 'Quieto 2 segundos' },
+    { to: 0, seconds: 1.2, text: 'Volvé a las puntas' },
+  ],
+  still: 1,
+  gear: [],
+  zone: { joint: 'nearKnee' },
+  cues: ['Frená con la cadera atrás y la espalda larga.', 'Las rodillas no se pasan hacia adelante ni se meten adentro.', 'Los pies casi no se despegan del piso.'],
+}
+
 const thrust = base('Hip Thrust')
 const thrustBox = [thrust.gear[0]]
 
@@ -582,7 +607,7 @@ const variants: BodyFigure[] = [
 ]
 
 export const RODILLA: BodyFigure[] = [
-  clamshell, bridge, bandBridge, oneLegBridge, towelCurl, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
+  clamshell, bridge, bandBridge, oneLegBridge, towelCurl, brakeDrop, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
   legExtension, bandExtension, legPress, tke, cableTke, ...monsters, stepDown, wallStepDown, peterson,
   sideLunge, shortLunge, sled, treadmill, copenhagen, kneeCopenhagen, ...variants,
 ]

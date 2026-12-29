@@ -289,6 +289,44 @@ describe('catálogo', () => {
     }
   })
 
+  const FLAT_BATCH = [
+    'Cambios de ritmo', 'Aceleraciones progresivas en llano', 'Pasadas en llano', 'Piques cortos en llano',
+    'Carrera intermitente 15-15', 'Caída a posición de freno', 'Pique con cambio de dirección abierto',
+  ]
+
+  test('los 7 de carrera en llano y frenado encuentran su croquis', () => {
+    for (const name of FLAT_BATCH) expect(findFigure(name)?.name, name).toBe(name)
+  })
+
+  test('en la caída a posición de freno termina con los talones apoyados y sin bajar del paralelo', () => {
+    const drop = body('Caída a posición de freno')
+    const end = solve(drop, drop.poses[1])
+    expect(end.nearAnkle[1]).toBeCloseTo(end.nearToe[1], 4)
+    expect(end.farAnkle[1]).toBeCloseTo(end.farToe[1], 4)
+    expect(end.nearKnee[0]).toBeLessThanOrEqual(end.nearToe[0])
+    for (const s of skeletons(drop)) expect(s.hip[1]).toBeLessThan(s.nearKnee[1])
+  })
+
+  test('en los piques cortos el tronco sale más inclinado que en las pasadas y se endereza', () => {
+    const start = body('Piques cortos en llano')
+    const pushing = start.poses[start.still]
+    const flying = body('Pasadas en llano').poses[body('Pasadas en llano').still]
+    expect(pushing.torso).toBeGreaterThan(flying.torso + 20)
+    const last = frames(start).filter((f) => f.text === 'Enderezate de a poco')
+    for (const frame of last) expect(frame.pose!.torso).toBeLessThan(20)
+  })
+
+  test('en el cambio de dirección el giro es de 45° y no más cerrado', () => {
+    const cut = findFigure('Pique con cambio de dirección abierto')!
+    expect(cut).toMatchObject({ view: 'sketch', viewLabel: 'Visto desde arriba' })
+    if (cut.view !== 'sketch') return
+    const route = cut.poses[0][0]
+    if (route.type !== 'line') throw new Error('Falta el recorrido')
+    const [from, turn, to] = route.points
+    const heading = (a: Pt, b: Pt) => (Math.atan2(b[0] - a[0], a[1] - b[1]) * 180) / Math.PI
+    expect(heading(turn, to) - heading(from, turn)).toBeCloseTo(45, 4)
+  })
+
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
     const squat = body('Back Squat')
     for (const frame of frames(squat)) {
