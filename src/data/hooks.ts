@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { remindersForDay } from '../domain/reminders'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { localDay, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
@@ -112,6 +112,66 @@ export function useMonthReminderLogs(month: string): ReminderLog[] | undefined {
 export function useUnsyncedReminders(): string[] | undefined {
   const { reminders } = useRepos()
   return useLiveQuery(() => reminders.unsyncedIds(), [reminders])
+}
+
+const LINGER_MS = 3000
+
+/** Los avisos sin subir hace más de 3 segundos: antes, el cartel parpadearía en cada toque. */
+export function useLingeringUnsynced(): ReadonlySet<string> {
+  const ids = useUnsyncedReminders()
+  const [late, setLate] = useState<ReadonlySet<string>>(new Set())
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+
+  useEffect(() => {
+    if (!ids) return
+    for (const [id, timer] of timers.current) {
+      if (ids.includes(id)) continue
+      clearTimeout(timer)
+      timers.current.delete(id)
+    }
+    for (const id of ids) {
+      if (!timers.current.has(id)) timers.current.set(id, setTimeout(() => setLate(before => new Set(before).add(id)), LINGER_MS))
+    }
+    setLate(before => ([...before].every(id => ids.includes(id)) ? before : new Set([...before].filter(id => ids.includes(id)))))
+  }, [ids])
+
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      pending.forEach(clearTimeout)
+      pending.clear()
+    }
+  }, [])
+
+  return late
+}
+
+/**
+ * El día de hoy ("AAAA-MM-DD") del teléfono. iOS suele retomar la app sin recargarla: se mira de nuevo al volver y a la
+ * medianoche.
+ */
+export function useToday(): string {
+  const [day, setDay] = useState(() => localDay(new Date()))
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    function update() {
+      clearTimeout(timer)
+      const now = new Date()
+      setDay(localDay(now))
+      timer = setTimeout(update, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime())
+    }
+    update()
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('pageshow', update)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('pageshow', update)
+    }
+  }, [])
+
+  return day
 }
 
 /**

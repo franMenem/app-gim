@@ -20,6 +20,12 @@ const RESTORE_BLOCKED = {
   server_error: 'El servidor no respondió. No se cambió nada. Probá de nuevo.',
 }
 
+/** Lo que además se reemplaza: un archivo anterior a los avisos no los trae y no los toca. */
+function remindersIn({ reminders, reminderLogs }: BackupV1): string {
+  const names = [reminders && 'los avisos', reminderLogs && 'lo tomado'].filter(Boolean)
+  return names.length ? `, también ${names.join(' y ')},` : ''
+}
+
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
   const lastBackupAt = useMetaValue('lastBackupAt')
   const current = useDataCounts()
@@ -147,7 +153,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
               Hoy tenés en el teléfono {plural(current.routines, 'rutina', 'rutinas')}, {plural(current.sessions, 'sesión', 'sesiones')} y {plural(current.sets, 'serie', 'series')}.
             </p>
           )}
-          <p className="m-0 text-[13px] text-warn/80">Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.</p>
+          <p className="m-0 text-[13px] text-warn/80">Al restaurarlo se reemplazan los datos{remindersIn(pending.backup)} en todos tus dispositivos. No se mezclan.</p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
             Reemplazar todos mis datos
           </button>

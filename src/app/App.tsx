@@ -11,10 +11,13 @@ import { AccountLink } from './routes/AccountLink'
 import { AddRoutine } from './routes/AddRoutine'
 import { Close } from './routes/Close'
 import { Day } from './routes/Day'
+import { EditReminder } from './routes/EditReminder'
 import { EditItem } from './routes/EditItem'
 import { History } from './routes/History'
 import { Home } from './routes/Home'
 import { Progress } from './routes/Progress'
+import { ReminderHistory } from './routes/ReminderHistory'
+import { Reminders } from './routes/Reminders'
 import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
@@ -98,6 +101,10 @@ export function App() {
           <Route path="/rutinas" element={<Routines />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
+          <Route path="/avisos" element={<Reminders />} />
+          <Route path="/avisos/nuevo" element={<EditReminder />} />
+          <Route path="/avisos/historial" element={<ReminderHistory />} />
+          <Route path="/avisos/:id" element={<EditReminder />} />
           <Route path="/cuenta" element={<Account />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />

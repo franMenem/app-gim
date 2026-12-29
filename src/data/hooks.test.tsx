@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import { Dexie } from 'dexie'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { db } from './db'
 import { applyRemote } from './sync/apply'
 import { createRepos } from './createRepos'
 import { ReposProvider, useRepos } from './ReposProvider'
 import {
-  useActiveTree, useAllLogs, useCurrentMaxes, useDayReminders, useExerciseMaxes, useFinishedSessions, useMonthReminderLogs, useOpenSession,
-  useReminder, useReminders, useRoutines, useSessionLogs, useSessionTree, useUnsyncedReminders,
+  useActiveTree, useAllLogs, useCurrentMaxes, useDayReminders, useExerciseMaxes, useFinishedSessions, useLingeringUnsynced,
+  useMonthReminderLogs, useOpenSession, useReminder, useReminders, useRoutines, useSessionLogs, useSessionTree, useToday, useUnsyncedReminders,
 } from './hooks'
 import { sampleDraft } from './testFixtures'
 import type { Routine, Session, SetLog } from '../domain/types'
@@ -291,3 +291,40 @@ describe('hooks de avisos', () => {
     await waitFor(() => expect(result.current.logs).toEqual([]))
   })
 })
+
+describe('useToday', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  test('cambia a la medianoche con la app abierta, y la siguiente también', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 30, 23, 59, 59))
+    const { result } = renderHook(() => useToday())
+    expect(result.current).toBe('2026-12-30')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(result.current).toBe('2026-12-31')
+    act(() => void vi.advanceTimersByTime(24 * 60 * 60 * 1000))
+    expect(result.current).toBe('2027-01-01')
+  })
+
+  test.each([
+    ['visibilitychange', document],
+    ['pageshow', window],
+  ] as const)('se mira de nuevo con %s', (type, target) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 28, 23, 0))
+    const { result } = renderHook(() => useToday())
+    vi.setSystemTime(new Date(2026, 11, 29, 8, 0))
+    act(() => void target.dispatchEvent(new Event(type)))
+    expect(result.current).toBe('2026-12-29')
+  })
+})
+
+test('useLingeringUnsynced avisa a los 3 segundos y deja de avisar apenas sube', async () => {
+  const { result } = renderHook(() => useLingeringUnsynced(), { wrapper })
+  const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+  await new Promise(resolve => setTimeout(resolve, 1500))
+  expect(result.current.size).toBe(0)
+  await waitFor(() => expect([...result.current]).toEqual([created.id]), { timeout: 2500 })
+  await act(() => db.outbox.clear())
+  await waitFor(() => expect(result.current.size).toBe(0))
+}, 10_000)
