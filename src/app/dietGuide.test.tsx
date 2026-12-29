@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { db } from '../data/db'
+import { CURSOR_KEY } from '../data/sync/track'
+import type { DietItem } from '../domain/types'
+import { renderApp } from '../test/renderApp'
+import { repos, resetDb } from '../test/renderScreen'
+import { clearDietView } from './dietView'
+
+/* Datos inventados. */
+const TODAY = '2026-03-10' // martes
+const BREAD: DietItem = { id: 'pan', name: 'Pan integral', foodId: 'pan-x', grams: 60, kcalPer100: 250, measure: 'g' }
+const FRUIT: DietItem = { id: 'fruta', name: 'Fruta' }
+const OATS: DietItem = { id: 'avena', name: 'Avena' }
+
+beforeEach(async () => {
+  await resetDb()
+  localStorage.clear()
+  clearDietView()
+  await db.meta.put({ key: 'lastSyncAt', value: new Date(2026, 2, 10, 8).toISOString() })
+  await db.meta.put({ key: CURSOR_KEY, value: '1' })
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 2, 10, 12, 0))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+/** Pasa el bloqueo de 600 ms que evita el doble toque. */
+const later = () => vi.setSystemTime(Date.now() + 1000)
+const breakfast = () => screen.getByRole('region', { name: 'Desayuno' })
+const guide = () => within(breakfast()).findByRole('button', { name: 'De tu dieta' })
+const seed = (items: DietItem[] = [BREAD, FRUIT]) => repos.diet.addItems('new', 'breakfast', 'new', items)
+const names = async () => [
+  ...(await db.foodEntries.toArray()).map((e) => e.name),
+  ...(await db.foodMarks.toArray()).map((m) => m.name),
+].sort()
+
+async function open(path = '/comida') {
+  const app = renderApp(path)
+  await screen.findByRole('region', { name: 'Desayuno' })
+  return app
+}
+
+describe('sin dieta', () => {
+  test('lo único distinto es el enlace para cargarla', async () => {
+    await open()
+    expect(await screen.findByRole('link', { name: 'Cargar tu dieta' })).toHaveAttribute('href', '/comida/dieta')
+    expect(screen.queryByRole('button', { name: 'De tu dieta' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Pautas/ })).toBeNull()
+    expect(screen.getByText('Tocá el + de una comida para anotar lo que comiste.')).toBeInTheDocument()
+  })
+
+  test('las pautas solas se abren con un toque', async () => {
+    await repos.diet.setNote('Agua')
+    await open()
+    expect(await screen.findByRole('link', { name: /Pautas de tu dieta/ })).toHaveAttribute('href', '/comida/dieta/pautas')
+    expect(await screen.findByRole('link', { name: 'Cargar tu dieta' })).toBeInTheDocument()
+  })
+})
+
+describe('la guía', () => {
+  test('abierta si no había nada anotado; "Anotar todo" anota los que faltan, una sola vez', async () => {
+    await seed()
+    const app = await open()
+    expect(await guide()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Editar tu dieta' })).toBeInTheDocument()
+    expect(screen.queryByText(/Tu dieta:/)).toBeNull()
+    const all = within(breakfast()).getByRole('button', { name: 'Anotar todo' })
+    await app.user.dblClick(all)
+    await waitFor(async () => expect(await names()).toEqual(['Fruta', 'Pan integral']))
+    expect(await within(breakfast()).findAllByText('Anotado')).toHaveLength(2)
+    expect(within(breakfast()).getByRole('button', { name: 'Anotar todo' })).toBeDisabled()
+    expect(within(breakfast()).getByRole('button', { name: 'De tu dieta' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(breakfast()).getByText('al menos 150 kcal')).toBeInTheDocument()
+    expect(within(breakfast()).getByText('sin kcal')).toBeInTheDocument()
+    expect(screen.getByText('1 sin calorías').closest('a')).toHaveTextContent('Al menos 150 kcal')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  test('con varias opciones, "Anotar opción" no toca las otras', async () => {
+    const id = await seed()
+    await repos.diet.addItems(id, 'breakfast', 'new', [OATS, { id: 'leche', name: 'Leche' }])
+    const app = await open()
+    const [, second] = await within(breakfast()).findAllByRole('button', { name: 'Anotar opción' })
+    await app.user.click(second)
+    await waitFor(async () => expect(await names()).toEqual(['Avena', 'Leche']))
+    expect(await screen.findByText('2 anotados sin calorías')).toBeInTheDocument()
+    expect(within(breakfast()).getAllByRole('button', { name: /^Anotar (Pan integral|Fruta)$/ })).toHaveLength(2)
+    expect(within(breakfast()).queryByText(/faltan/i)).toBeNull()
+  })
+
+  test('el "+" anota uno; borrarlo de lo anotado lo devuelve', async () => {
+    await seed()
+    const app = await open()
+    await app.user.click(await within(await screen.findByRole('region', { name: 'Desayuno' })).findByRole('button', { name: 'Anotar Fruta' }))
+    expect(await screen.findByText('1 anotado sin calorías')).toBeInTheDocument()
+    later()
+    await app.user.click(within(breakfast()).getByRole('link', { name: /Fruta.*sin kcal/ }))
+    expect(await screen.findByRole('heading', { name: 'Hoy · Desayuno' })).toBeInTheDocument()
+    await app.user.click(screen.getByRole('button', { name: 'Borrar' }))
+    await app.user.click(screen.getByRole('button', { name: 'Tocá otra vez para borrar' }))
+    await waitFor(() => expect(app.location()).toBe('/comida'))
+    expect(await within(breakfast()).findByRole('button', { name: 'Anotar Fruta' })).toBeInTheDocument()
+  })
+
+  test('cerrada si ya había algo en la comida, y queda como se deja al ir y volver', async () => {
+    await seed()
+    await repos.food.addNoted([{ day: TODAY, meal: 'breakfast', name: 'Mate', itemId: 'z' }])
+    const app = await open()
+    expect(await guide()).toHaveAttribute('aria-expanded', 'false')
+    await app.user.click(await guide())
+    await app.go('/comida/agregar?dia=2026-03-10&comida=desayuno')
+    await app.go('/comida')
+    expect(await guide()).toHaveAttribute('aria-expanded', 'true')
+    // otra sección: se vuelve a calcular
+    await app.go('/rutina')
+    await app.go('/comida')
+    expect(await guide()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('tocar un renglón sin cantidad deja escribir lo que se comió, sin cambiar la dieta', async () => {
+    await seed()
+    const app = await open()
+    await app.user.click(await within(breakfast()).findByRole('link', { name: /^Fruta/ }))
+    const field = await screen.findByRole('textbox', { name: 'Alimento' })
+    await app.user.clear(field)
+    await app.user.type(field, 'Banana')
+    await app.user.click(screen.getByRole('button', { name: 'Anotar' }))
+    await waitFor(() => expect(app.location()).toBe('/comida'))
+    expect(await within(breakfast()).findByText('Anotado')).toBeInTheDocument()
+    expect(await names()).toEqual(['Banana'])
+    expect((await repos.diet.list())[0].meals.breakfast![0].items[1].name).toBe('Fruta')
+  })
+
+  test('tocar un renglón con cantidad abre la cantidad planeada y vuelve a Comida', async () => {
+    await seed()
+    const app = await open()
+    await app.user.click(await within(breakfast()).findByRole('link', { name: /^Pan integral/ }))
+    expect(await screen.findByRole('textbox', { name: 'Cantidad' })).toHaveValue('60')
+    // el alimento no existe: se usa la copia y no se puede editar
+    expect(screen.queryByRole('link', { name: 'Editar este alimento' })).toBeNull()
+    await app.user.click(screen.getByRole('button', { name: 'Anotar' }))
+    await waitFor(() => expect(app.location()).toBe('/comida'))
+    expect(await names()).toEqual(['Pan integral'])
+  })
+
+  test('en un día anterior anota en ese día', async () => {
+    await seed()
+    const app = await open('/comida?dia=2026-03-09')
+    await app.user.click(await within(breakfast()).findByRole('button', { name: 'Anotar Fruta' }))
+    await waitFor(async () => expect((await db.foodMarks.toArray()).map((m) => m.day)).toEqual(['2026-03-09']))
+  })
+
+  test('con dos tipos de día se elige cuál, o ninguno', async () => {
+    await seed([FRUIT])
+    const second = await repos.diet.create()
+    await repos.diet.addItems(second, 'breakfast', 'new', [OATS])
+    await repos.diet.toggleWeekday(second, 2)
+    const app = await open()
+    const choose = await screen.findByRole('combobox', { name: 'Tu dieta:' })
+    expect(choose).toHaveDisplayValue('Día 2')
+    await app.user.selectOptions(choose, 'Mi dieta')
+    expect(await within(breakfast()).findByRole('button', { name: 'Anotar Fruta' })).toBeInTheDocument()
+    await app.user.selectOptions(choose, 'Ninguno hoy')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'De tu dieta' })).toBeNull())
+  })
+})
+
+describe('el alto de más, para que anotar no mueva el botón', () => {
+  const tall = () => screen.getByRole('main').style.minHeight
+
+  test('solo con alguna guía abierta', async () => {
+    await seed()
+    const app = await open()
+    expect(await guide()).toHaveAttribute('aria-expanded', 'true')
+    expect(tall()).toBe('calc(100dvh + 120px)')
+    await app.user.click(await guide())
+    expect(tall()).toBe('')
+  })
+
+  test('sin dieta no se agrega', async () => {
+    await open()
+    await screen.findByRole('link', { name: 'Cargar tu dieta' })
+    expect(tall()).toBe('')
+  })
+})
+
+describe('Tus calorías', () => {
+  test('lee lo anotado sin cantidad', async () => {
+    await repos.food.addNoted([{ day: '2026-03-09', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
+    renderApp('/comida/calorias')
+    expect(await screen.findByRole('button', { name: /anotado, sin total de calorías/ })).toBeInTheDocument()
+    expect(screen.getByTestId('punto')).toBeInTheDocument()
+    expect(screen.getByText('0 de 7 días con total')).toBeInTheDocument()
+  })
+})

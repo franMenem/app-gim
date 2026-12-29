@@ -3,9 +3,10 @@ import type { CustomFoodData } from '../domain/food/customFood'
 import type { ReminderTime } from '../domain/reminders'
 import type { RenameKind } from '../domain/rename'
 import type { Stock } from '../domain/stock'
+import type { NewNoted } from '../domain/food/diet'
 import type {
-  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
-  SessionOverrides, SetLog, StockEvent, WaterGoal, WaterLog,
+  CalorieGoal, CustomFood, DietDay, DietItem, DietNote, ExerciseAlias, ExerciseMax, FoodEntry, FoodMark, ItemDraft, Reminder, ReminderLog, ReminderPlan, Routine,
+  RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog, StockEvent, WaterGoal, WaterLog,
 } from '../domain/types'
 import type { Sizes } from '../domain/water'
 
@@ -152,6 +153,30 @@ export interface FoodRepo {
   removeCustomFood(id: string): Promise<void>
   goals(): Promise<CalorieGoal[]>
   setGoal(day: string, kcal?: number): Promise<void>                          // sin `kcal`, desde ese día no hay objetivo
+  marksForDay(day: string): Promise<FoodMark[]>                               // lo anotado sin cantidad
+  marksBetween(from: string, to: string): Promise<FoodMark[]>
+  mark(id: string): Promise<FoodMark | undefined>
+  removeMark(id: string): Promise<void>
+  addNoted(noted: NewNoted[]): Promise<void>                                  // todo junto y en ese orden, o nada
+}
+
+/** Cada cambio lee y escribe en la misma transacción, y si la fila queda igual no la escribe. */
+export interface DietRepo {
+  list(): Promise<DietDay[]>                                                  // en su orden
+  get(id: string): Promise<DietDay | undefined>
+  /** `dietId` y `optionId` en `'new'` crean; un id que ya no está es un error. Devuelve dónde quedó. */
+  addItems(dietId: string, meal: FoodEntry['meal'], optionId: string, items: DietItem[]): Promise<string>
+  addMeals(dietId: string, meals: DietDay['meals']): Promise<string>          // suma esas opciones
+  create(copyOf?: string): Promise<string>
+  updateItem(id: string, item: DietItem): Promise<void>
+  removeItem(id: string, itemId: string): Promise<void>                       // la opción vacía se va
+  setOptionName(id: string, optionId: string, name: string): Promise<void>
+  removeOption(id: string, optionId: string): Promise<void>
+  setName(id: string, name: string): Promise<void>
+  toggleWeekday(id: string, weekday: number): Promise<void>                   // cada día queda en uno solo
+  remove(id: string): Promise<void>
+  note(): Promise<DietNote | undefined>
+  setNote(text: string): Promise<void>
 }
 
 /** Lo que se guarda desde Ajustes: solo lo que cambió. `goal: null` es sin objetivo. */
@@ -167,5 +192,5 @@ export interface WaterRepo {
 }
 
 export type Repos = {
-  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo
+  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo; diet: DietRepo
 }

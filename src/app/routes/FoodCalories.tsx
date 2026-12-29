@@ -4,11 +4,11 @@ import { CaloriesChart } from '../../components/food/CaloriesChart'
 import { FoodPage } from '../../components/food/FoodPage'
 import { Segmented } from '../../components/food/Segmented'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { useEntriesBetween, useGoals } from '../../data/foodHooks'
+import { useEntriesBetween, useGoals, useMarksBetween } from '../../data/foodHooks'
 import { useToday } from '../../data/hooks'
 import { formatInt } from '../../domain/food/numbers'
 import { trend, trendStart, weekAverage, type TrendRange } from '../../domain/food/trend'
-import type { FoodEntry } from '../../domain/types'
+import type { FoodEntry, FoodMark } from '../../domain/types'
 import { stepsBack } from '../foodPaths'
 
 const card = 'rounded-2xl border border-line bg-surface'
@@ -21,6 +21,9 @@ export function FoodCalories() {
   const read = useRef<FoodEntry[]>()
   read.current = useEntriesBetween(trendStart(today), today) ?? read.current
   const entries = read.current
+  const readMarks = useRef<FoodMark[]>()
+  readMarks.current = useMarksBetween(trendStart(today), today) ?? readMarks.current
+  const marks = readMarks.current
   const goals = useGoals()
 
   return (
@@ -32,10 +35,10 @@ export function FoodCalories() {
         options={[['days', '2 semanas'], ['weeks', '3 meses']]}
         onChange={setRange}
       />
-      {!entries || !goals ? (
+      {!entries || !marks || !goals ? (
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
       ) : (
-        <Calories range={range} {...trend(range, entries, goals, today)} average={weekAverage(entries, today)} />
+        <Calories range={range} {...trend(range, entries, goals, today, marks)} average={weekAverage(entries, today, marks)} />
       )}
       <p className="m-0 text-sm text-muted">Valores de USDA FoodData Central.</p>
     </FoodPage>
@@ -44,7 +47,7 @@ export function FoodCalories() {
 
 type Props = ReturnType<typeof trend> & { range: TrendRange; average: ReturnType<typeof weekAverage> }
 
-function Calories({ range, bars, reference, emptyText, average }: Props) {
+function Calories({ range, bars, reference, emptyText, incomplete, average }: Props) {
   const captionId = useId()
 
   return (
@@ -78,7 +81,7 @@ function Calories({ range, bars, reference, emptyText, average }: Props) {
           </>
         )}
       </div>
-      <p className="m-0 text-sm text-muted">Los días sin anotar no cuentan en el promedio. Hoy tampoco, hasta que termine.</p>
+      <p className="m-0 text-sm text-muted">{`Los días sin anotar${incomplete ? ' o con algo sin calorías' : ''} no cuentan en el promedio. Hoy tampoco, hasta que termine.`}</p>
     </>
   )
 }

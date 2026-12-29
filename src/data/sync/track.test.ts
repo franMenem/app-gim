@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db, GymDb } from '../db'
 import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
-import type { FoodRepo, MaxRepo, ReminderRepo, RoutineRepo, SessionRepo } from '../repositories'
+import type { DietRepo, FoodRepo, MaxRepo, ReminderRepo, RoutineRepo, SessionRepo } from '../repositories'
 import type { Routine, RoutineTree } from '../../domain/types'
 import { CLOUD_META_KEYS, CURSOR_KEY, SERVER_KEY, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
 
 const repos = createRepos()
-const { routines, sessions, maxes, meta, reminders, food } = repos
+const { routines, sessions, maxes, meta, reminders, food, diet } = repos
 let routine: Routine
 let tree: RoutineTree
 
@@ -304,6 +304,49 @@ const FOOD_CASES: Record<keyof FoodRepo, Case[]> = {
       return () => food.setGoal('2026-12-28')
     },
   ],
+  marksForDay: [async () => () => food.marksForDay('2026-12-28')],
+  marksBetween: [async () => () => food.marksBetween('2026-12-01', '2026-12-28')],
+  mark: [async () => () => food.mark('no-existe')],
+  removeMark: [
+    async () => {
+      await aMark()
+      const [row] = await food.marksForDay('2026-12-28')
+      return () => food.removeMark(row.id)
+    },
+    async () => () => food.removeMark('no-existe'),
+  ],
+  addNoted: [async () => () => food.addNoted([{ ...RICE, day: '2026-12-28', meal: 'lunch' }, { day: '2026-12-28', meal: 'lunch', name: 'Fruta', itemId: 'x' }])],
+}
+
+const aMark = () => food.addNoted([{ day: '2026-12-28', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
+const aDiet = async () => {
+  const id = await diet.addItems('new', 'lunch', 'new', [{ id: 'x', name: 'Fruta' }])
+  return { id, option: (await diet.get(id))!.meals.lunch![0].id }
+}
+/** Arma una dieta y deja la llamada lista. */
+const onDiet = (call: (id: string, option: string) => Promise<unknown>): Case => async () => {
+  const { id, option } = await aDiet()
+  return () => call(id, option)
+}
+
+const DIET_CASES: Record<keyof DietRepo, Case[]> = {
+  list: [async () => () => diet.list()],
+  get: [async () => () => diet.get('no-existe')],
+  addItems: [
+    async () => () => aDiet(),
+    onDiet((id, option) => diet.addItems(id, 'lunch', option, [{ id: 'y', name: 'Pan' }])),
+  ],
+  addMeals: [async () => () => diet.addMeals('new', { lunch: [{ id: 'o', items: [{ id: 'x', name: 'Fruta' }] }] })],
+  create: [async () => () => diet.create(), onDiet((id) => diet.create(id))],
+  updateItem: [onDiet((id) => diet.updateItem(id, { id: 'x', name: 'Pera' })), onDiet((id) => diet.updateItem(id, { id: 'x', name: 'Fruta' }))],
+  removeItem: [onDiet((id) => diet.removeItem(id, 'x')), onDiet((id) => diet.removeItem(id, 'no-está'))],
+  setOptionName: [onDiet((id, option) => diet.setOptionName(id, option, 'Bol'))],
+  removeOption: [onDiet((id, option) => diet.removeOption(id, option))],
+  setName: [onDiet((id) => diet.setName(id, 'Otra')), onDiet((id) => diet.setName(id, 'Mi dieta'))],
+  toggleWeekday: [onDiet((id) => diet.toggleWeekday(id, 3))],
+  remove: [onDiet((id) => diet.remove(id)), async () => () => diet.remove('no-existe')],
+  note: [async () => () => diet.note()],
+  setNote: [async () => () => diet.setNote('De base: verduras.'), async () => () => diet.setNote('')],
 }
 
 const ALL_CASES = [
@@ -312,6 +355,7 @@ const ALL_CASES = [
   ...Object.entries(ROUTINE_CASES).flatMap(([name, list]) => list.map((c, i) => [`routines.${name} #${i + 1}`, c] as const)),
   ...Object.entries(SESSION_CASES).flatMap(([name, list]) => list.map((c, i) => [`sessions.${name} #${i + 1}`, c] as const)),
   ...Object.entries(REMINDER_CASES).flatMap(([name, list]) => list.map((c, i) => [`reminders.${name} #${i + 1}`, c] as const)),
+  ...Object.entries(DIET_CASES).flatMap(([name, list]) => list.map((c, i) => [`diet.${name} #${i + 1}`, c] as const)),
 ]
 
 describe('cada método que escribe en los repositorios anota exactamente las filas que cambió', () => {
@@ -321,7 +365,8 @@ describe('cada método que escribe en los repositorios anota exactamente las fil
     expect(Object.keys(MAX_CASES).sort()).toEqual(Object.keys(repos.maxes).sort())
     expect(Object.keys(REMINDER_CASES).sort()).toEqual(Object.keys(repos.reminders).sort())
     expect(Object.keys(FOOD_CASES).sort()).toEqual(Object.keys(repos.food).sort())
-    const all = [ROUTINE_CASES, SESSION_CASES, MAX_CASES, REMINDER_CASES, FOOD_CASES].flatMap(cases => Object.values(cases))
+    expect(Object.keys(DIET_CASES).sort()).toEqual(Object.keys(repos.diet).sort())
+    const all = [ROUTINE_CASES, SESSION_CASES, MAX_CASES, REMINDER_CASES, FOOD_CASES, DIET_CASES].flatMap(cases => Object.values(cases))
     expect(all.every(list => list.length > 0)).toBe(true)
   })
 
@@ -516,7 +561,7 @@ describe('actualización de una base ya instalada', () => {
   /** Las que existían antes de la versión 3. */
   const OLD = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
   /** Las que sumaron la 3 y las siguientes. */
-  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'waterLogs', 'waterGoals'] as const
+  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks'] as const
 
   beforeEach(async () => {
     await Dexie.delete(NAME)
@@ -531,7 +576,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(8)
+      expect(upgraded.verno).toBe(10)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)
@@ -612,7 +657,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(8)
+      expect(upgraded.verno).toBe(10)
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)

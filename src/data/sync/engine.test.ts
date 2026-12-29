@@ -1735,7 +1735,7 @@ describe('las tablas de suplementos al actualizar la app', () => {
   const stock = { unit: 'g', dose: 5, warnDays: 3, count: 300 }
   const DAY = '2026-12-26'
   /** Las que una pestaña en la versión 6 no conoce. */
-  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals']
+  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks']
 
   test.each(['restaurada', 'vaciada'])('base %s justo al actualizar: lo de antes y lo de las tablas nuevas llega entero', async how => {
     const { id } = await iphone.reminders.create(draft)

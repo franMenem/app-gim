@@ -4,12 +4,16 @@ import { box, link, outline } from './accountStyles'
 import type { Actions, Question } from './useAccountActions'
 
 /** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
-function countsText({ routines, sessions, sets }: Extract<Question, { kind: 'ask' }>['counts']): string {
+function countsText({ routines, sessions, sets, diet, marks = 0 }: Extract<Question, { kind: 'ask' }>['counts']): string {
   const parts = [
     ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
+    ...(diet ? ['una dieta'] : []),
+    ...(marks > 0 ? [plural(marks, 'anotado sin calorías', 'anotados sin calorías')] : []),
   ]
-  return `En este teléfono hay ${parts.join(' y ') || plural(sets, 'serie', 'series')} sin cuenta.`
+  const last = parts.pop()
+  const named = last === undefined ? plural(sets, 'serie', 'series') : parts.length ? `${parts.join(', ')} y ${last}` : last
+  return `En este teléfono hay ${named} sin cuenta.`
 }
 
 /** Sin opción elegida de antemano: las dos respuestas son iguales y el foco queda en la pregunta. */
@@ -19,6 +23,8 @@ export function QuestionBox({ question, actions: { cloud, doing, run }, onCancel
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
   const ask = question.kind === 'ask'
+  // con algo de la dieta la pregunta va en singular: ya no son solo "ellas"
+  const diet = question.kind === 'ask' && Boolean(question.counts.diet || question.counts.marks)
   const answer = (join: boolean) => void run('answer', () => cloud.answer(question.account, join))
 
   return (
@@ -27,17 +33,17 @@ export function QuestionBox({ question, actions: { cloud, doing, run }, onCancel
         {question.kind === 'ask' ? (
           <>
             <p className="m-0">{countsText(question.counts)}</p>
-            <p className="m-0">¿Son tuyas?</p>
+            <p className="m-0">{diet ? '¿Es tuyo?' : '¿Son tuyas?'}</p>
           </>
         ) : (
           <p className="m-0">Tu cuenta se creó de nuevo. ¿Sumarle lo que hay en este teléfono?</p>
         )}
       </div>
       <button type="button" disabled={Boolean(doing)} onClick={() => answer(true)} className={outline}>
-        {ask ? 'Sí, sumarlas a mi cuenta' : 'Sí'}
+        {diet ? 'Sí, sumarlo a mi cuenta' : ask ? 'Sí, sumarlas a mi cuenta' : 'Sí'}
       </button>
       <button type="button" disabled={Boolean(doing)} onClick={() => answer(false)} className={outline}>
-        {ask ? 'No, dejarlas aparte' : 'No'}
+        {diet ? 'No, dejarlo aparte' : ask ? 'No, dejarlas aparte' : 'No'}
       </button>
       {onCancel && (
         <button type="button" disabled={Boolean(doing)} onClick={onCancel} className={`${link} disabled:opacity-40`}>Cancelar</button>

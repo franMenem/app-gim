@@ -50,5 +50,8 @@ TABLES = {
         Table("stockEvents", "stock_events", models.StockEvent),
         Table("waterLogs", "water_logs", models.WaterLog),
         Table("waterGoals", "water_goals", models.WaterGoal),
+        Table("dietDays", "diet_days", models.DietDay),
+        Table("dietNotes", "diet_notes", models.DietNote),
+        Table("foodMarks", "food_marks", models.FoodMark),
     )
 }

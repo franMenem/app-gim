@@ -1,6 +1,7 @@
 /** Dos dispositivos de prueba, cada uno con su base, contra el mismo servidor falso. */
 import { GymDb } from '../db'
 import { createAliasRepo } from '../dexie/aliases'
+import { createDietRepo } from '../dexie/diet'
 import { createFoodRepo } from '../dexie/food'
 import { createMaxRepo } from '../dexie/maxes'
 import { createMetaRepo } from '../dexie/meta'
@@ -27,6 +28,7 @@ export function createDevice(name: string, server: FakeServer) {
     reminders: createReminderRepo(db),
     food: createFoodRepo(db),
     water: createWaterRepo(db),
+    diet: createDietRepo(db),
     meta: createMetaRepo(db),
   }
 }

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { DIET_PATH } from '../../app/foodPaths'
+import { DIET_GONE, DietError, OPTION_GONE } from '../../domain/food/diet'
 import { primaryButton } from '../Sheet'
 
 const FAILED = 'No se pudo guardar. Probá de nuevo.'
@@ -26,9 +29,9 @@ export function useSaving() {
     try {
       const leave = await action()
       if (shown.current) leave?.()
-    } catch {
+    } catch (error) {
       busy.current = false
-      setFailure((await explain?.()) ?? FAILED)
+      setFailure(error instanceof DietError ? error.message : (await explain?.()) ?? FAILED)
     }
   }
 
@@ -41,15 +44,20 @@ type Props = {
   disabled?: boolean
   /** Con esto aparece "Borrar". */
   onRemove?(): void
+  removeText?: string
+  confirmText?: string
   /** Debajo de todo. */
   children?: ReactNode
 }
 
 /** El pie de un formulario de Comida: el aviso de falla, el botón que guarda y, si va, el que borra. */
-export function SaveFooter({ saving, submitLabel, disabled, onRemove, children }: Props) {
+export function SaveFooter({ saving, submitLabel, disabled, onRemove, removeText = 'Borrar', confirmText = 'Tocá otra vez para borrar', children }: Props) {
   return (
     <div className="mt-auto flex flex-col gap-2">
       {saving.failure && <p role="alert" className="m-0 text-sm font-semibold text-warn">{saving.failure}</p>}
+      {(saving.failure === DIET_GONE || saving.failure === OPTION_GONE) && (
+        <Link to={DIET_PATH} replace className="flex h-11 items-center justify-center font-semibold text-accent">Ir a tu dieta</Link>
+      )}
       <button type="submit" disabled={disabled} className={primaryButton}>{submitLabel}</button>
       {onRemove && (
         <button
@@ -57,7 +65,7 @@ export function SaveFooter({ saving, submitLabel, disabled, onRemove, children }
           onClick={() => (saving.confirming ? onRemove() : saving.setConfirming(true))}
           className="flex h-12 items-center justify-center font-semibold text-warn"
         >
-          {saving.confirming ? 'Tocá otra vez para borrar' : 'Borrar'}
+          {saving.confirming ? confirmText : removeText}
         </button>
       )}
       {children}

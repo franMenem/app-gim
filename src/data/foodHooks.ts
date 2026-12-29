@@ -1,4 +1,4 @@
-import type { CalorieGoal, CustomFood, FoodEntry } from '../domain/types'
+import type { CalorieGoal, CustomFood, FoodEntry, FoodMark } from '../domain/types'
 import { useRepos } from './ReposProvider'
 import { useLiveQuery } from 'dexie-react-hooks'
 
@@ -48,4 +48,20 @@ export function useCustomFoods(): CustomFood[] | undefined {
 export function useGoals(): CalorieGoal[] | undefined {
   const { food } = useRepos()
   return useLiveQuery(() => food.goals(), [food])
+}
+
+/** Lo anotado sin cantidad ese día. */
+export function useDayMarks(day: string): FoodMark[] | undefined {
+  const { food } = useRepos()
+  return useKeyed(day, () => food.marksForDay(day))
+}
+
+export function useMarksBetween(from: string, to: string): FoodMark[] | undefined {
+  const { food } = useRepos()
+  return useKeyed(`${from}/${to}`, () => food.marksBetween(from, to))
+}
+
+export function useFoodMark(id: string): FoodMark | null | undefined {
+  const { food } = useRepos()
+  return useKeyed(id, async () => (await food.mark(id)) ?? null)
 }

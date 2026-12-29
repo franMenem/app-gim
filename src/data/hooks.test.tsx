@@ -24,7 +24,7 @@ beforeEach(async () => {
 describe('ReposProvider', () => {
   test('sin repos usa los de la base real y entrega todos los repositorios', () => {
     const { result } = renderHook(() => useRepos(), { wrapper: ({ children }) => <ReposProvider>{children}</ReposProvider> })
-    expect(Object.keys(result.current).sort()).toEqual(['aliases', 'food', 'history', 'maxes', 'meta', 'reminders', 'routines', 'sessions', 'water'])
+    expect(Object.keys(result.current).sort()).toEqual(['aliases', 'diet', 'food', 'history', 'maxes', 'meta', 'reminders', 'routines', 'sessions', 'water'])
   })
 
   test('con repos propios entrega esos mismos', () => {

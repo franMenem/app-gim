@@ -45,6 +45,11 @@ function validBackup(): BackupV1 {
       { id: '2026-10-21', ...stamp, day: '2026-10-21' },
     ],
     exerciseAliases: [{ id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: '2026-10-20T10:40:00.000Z' }],
+    dietDays: [{ id: 'dd1', ...stamp, name: 'Mi dieta', position: 0, weekdays: [], meals: { breakfast: [{ id: 'o1', items: [
+      { id: 'x1', name: 'Pan', foodId: 'pan', grams: 60, kcalPer100: 250, measure: 'g' }, { id: 'x2', name: 'Fruta' },
+    ] }] } }],
+    dietNotes: [{ id: 'pautas', ...stamp, text: 'De base: verduras.' }],
+    foodMarks: [{ id: 'k1', ...stamp, day: '2026-10-20', meal: 'lunch', name: 'Fruta', itemId: 'x2' }],
   }
 }
 
@@ -250,5 +255,39 @@ describe('backupFileName', () => {
   test('respaldo-gimnasio-AAAA-MM-DD.json con la fecha local', () => {
     expect(backupFileName(new Date(2026, 9, 21, 8, 30))).toBe('respaldo-gimnasio-2026-10-21.json')
     expect(backupFileName(new Date(2026, 0, 5, 23, 59))).toBe('respaldo-gimnasio-2026-01-05.json')
+  })
+})
+
+describe('la dieta en el respaldo', () => {
+  const withDay = (change: (day: Record<string, any>) => void) => mutate((b) => change(b.dietDays[0]))
+  const ok = (json: unknown) => validateBackup(json).ok
+  const items = (day: Record<string, any>) => day.meals.breakfast[0].items
+
+  test('un respaldo anterior no trae ninguna de las tres tablas', () => {
+    expect(ok(mutate((b) => { delete b.dietDays; delete b.dietNotes; delete b.foodMarks }))).toBe(true)
+  })
+
+  test('acepta textos y cantidades por encima de los topes de pantalla, y una lista de días vacía o completa', () => {
+    expect(ok(withDay((d) => {
+      d.name = 'x'.repeat(200)
+      d.weekdays = [1, 2, 3, 4, 5, 6, 7]
+      d.meals.breakfast[0].items = Array.from({ length: 250 }, (_, i) => ({ id: `i${i}`, name: 'y'.repeat(300) }))
+    }))).toBe(true)
+    expect(ok(mutate((b) => { b.dietNotes[0].text = 'z'.repeat(9000) }))).toBe(true)
+  })
+
+  test.each<[string, (day: Record<string, any>) => void]>([
+    ['un renglón con solo parte de la cantidad', (d) => { delete items(d)[0].measure }],
+    ['gramos sin alimento', (d) => { items(d)[1].grams = 10 }],
+    ['unidades en un renglón sin cantidad', (d) => { items(d)[1].units = 1 }],
+    ['gramos en cero', (d) => { items(d)[0].grams = 0 }],
+    ['kcal negativas', (d) => { items(d)[0].kcalPer100 = -1 }],
+    ['un renglón sin id', (d) => { delete items(d)[1].id }],
+    ['una opción sin renglones', (d) => { delete d.meals.breakfast[0].items }],
+    ['un día de semana 8', (d) => { d.weekdays = [8] }],
+    ['un día repetido', (d) => { d.weekdays = [2, 2] }],
+    ['sin comidas', (d) => { delete d.meals }],
+  ])('rechaza %s', (_name, change) => {
+    expect(ok(withDay(change))).toBe(false)
   })
 })

@@ -1,5 +1,6 @@
 import { db } from './db'
 import { createAliasRepo } from './dexie/aliases'
+import { createDietRepo } from './dexie/diet'
 import { createFoodRepo } from './dexie/food'
 import { createHistoryRepo } from './dexie/history'
 import { createMaxRepo } from './dexie/maxes'
@@ -22,5 +23,6 @@ export function createRepos(): Repos {
     reminders: createReminderRepo(db),
     food: createFoodRepo(db),
     water: createWaterRepo(db),
+    diet: createDietRepo(db),
   }
 }

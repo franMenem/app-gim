@@ -219,3 +219,28 @@ describe('BackupPanel y el objetivo de agua sin nada anotado', () => {
     expect(await screen.findByText(named)).toBeInTheDocument()
   })
 })
+
+describe('BackupPanel y la dieta', () => {
+  const KEPT_DIET = 'Tu dieta y lo anotado sin calorías quedan como están.'
+  async function withDiet() {
+    await seedRoutine()
+    await repos.diet.addItems('new', 'lunch', 'new', [{ id: 'x', name: 'Fruta' }])
+    return exportBackup()
+  }
+
+  test('un respaldo anterior a la dieta no la toca, y lo dice', async () => {
+    const { dietDays: _d, dietNotes: _n, foodMarks: _m, ...old } = await withDiet()
+    const { user } = await choose(old)
+    expect(screen.getByText(KEPT_DIET)).toBeInTheDocument()
+    expect(screen.getByText('Se reemplazan los demás datos, también los avisos y lo tomado, en todos tus dispositivos.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar los demás datos' }))
+    expect(await screen.findByText('Listo: se restauraron tus datos.')).toBeInTheDocument()
+    expect(await db.dietDays.count()).toBe(1)
+  })
+
+  test('si el archivo la trae, la nombra entre lo que se reemplaza', async () => {
+    await choose(await withDiet())
+    expect(screen.queryByText(KEPT_DIET)).toBeNull()
+    expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos, lo tomado, tu dieta y lo anotado sin calorías, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
+  })
+})

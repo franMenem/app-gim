@@ -9,6 +9,7 @@ const RETRY_MS = [10_000, 30_000, 120_000, 300_000]
 /** Sus cambios no esperan, tampoco los borrados. */
 const URGENT: ReadonlySet<SyncedTable> = new Set([
   'reminders', 'reminderLogs', 'reminderPlans', 'stockEvents', 'foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals',
+  'dietDays', 'dietNotes', 'foodMarks',
 ])
 
 export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () => void {

@@ -12,8 +12,10 @@ type Props = {
   initial: Amount
   submitLabel: string
   /** Los dos dejan la pantalla si salen bien; si fallan, lanzan. */
-  onSubmit(data: EntryData): Promise<void>
-  onRemove?(): Promise<void>
+  onSubmit(data: EntryData): Promise<void | (() => void)>
+  onRemove?(): Promise<void | (() => void)>
+  removeText?: string
+  confirmText?: string
   /** Debajo de las calorías; recibe la cantidad solo si la persona la cambió. */
   children?: ReactNode | ((typed: Amount | undefined) => ReactNode)
 }
@@ -21,7 +23,7 @@ type Props = {
 const card = 'rounded-2xl border border-line bg-surface'
 
 /** Unidades o gramos, − y +, lo que suma esa cantidad y el botón que la guarda. */
-export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, children }: Props) {
+export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, removeText, confirmText, children }: Props) {
   const [amount, setAmount] = useState(initial)
   const [typed, setTyped] = useState(false)
   const saving = useSaving()
@@ -96,7 +98,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
 
       {typeof children === 'function' ? children(typed ? amount : undefined) : children}
 
-      <SaveFooter saving={saving} submitLabel={submitLabel} disabled={!data} onRemove={onRemove && (() => void saving.run(onRemove))} />
+      <SaveFooter saving={saving} submitLabel={submitLabel} disabled={!data} onRemove={onRemove && (() => void saving.run(onRemove))} removeText={removeText} confirmText={confirmText} />
     </form>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'reac
 import { useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router-dom'
 import { useToday } from '../data/hooks'
 import { awayTooLong, localDay, resolveDay } from '../domain/food/days'
+import { clearDietView } from './dietView'
 import { dayPath, stepsBack } from './foodPaths'
 
 /*
@@ -57,6 +58,7 @@ function record(): void {
   if (awayTooLong(since, Date.now())) {
     goBackToToday = true
     store(BACK_TO_TODAY, '1')
+    clearDietView()
   }
 }
 
@@ -81,7 +83,7 @@ export function useWatchAway(): void {
 // dónde está la persona ahora: guardar tarda, y mientras puede haberse ido de la pantalla que guarda
 let here: Location
 const FOOD = /^\/comida(\/|$)/
-const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento)(\/|$)/
+const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento|renglon|marca)(\/|$)/
 // con qué reemplazar la entrada a la que se llega, mientras el historial retrocede; `noted`: es el día de lo anotado
 let returning: { path: string; noted: boolean } | undefined
 

@@ -80,13 +80,13 @@ async function install(version: Version): Promise<void> {
 
 beforeEach(() => Dexie.delete(NAME))
 
-describe('actualización a la versión 8', () => {
+describe('actualización a la versión 10', () => {
   test.each([1, 2, 3, 4, 5, 6] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
     await install(version)
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(8)
+      expect(db.verno).toBe(10)
       const there = new Map(rowsAt(version).map(([table, , row]) => [table, [row]]))
       for (const table of SYNCED_TABLES) expect(await db.table(table).toArray(), table).toEqual(there.get(table) ?? [])
       // la 1 no anotaba: al pasar por la 2 se anota lo que había. Las demás conservan lo suyo tal cual
@@ -107,6 +107,7 @@ describe('actualización a la versión 8', () => {
       expect(await db.waterLogs.where('day').equals('2026-10-01').count()).toBe(0)
       expect(await db.waterGoals.count()).toBe(0)
       expect(await db.stockEvents.where('reminderId').equals('a1').count()).toBe(0)
+      expect(await db.foodMarks.where('day').equals('2026-10-01').count()).toBe(0)
     } finally {
       db.close()
     }
@@ -164,9 +165,9 @@ describe('actualización a la versión 8', () => {
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(8)
+      expect(db.verno).toBe(10)
       expect(db.tables.map(t => t.name)).toEqual(expect.arrayContaining([...SYNCED_TABLES, 'meta', 'outbox', 'snapshots']))
-      expect(SYNCED_TABLES).toHaveLength(16)
+      expect(SYNCED_TABLES).toHaveLength(19)
       expect(await db.meta.count()).toBe(0)
       expect(await db.outbox.count()).toBe(0)
     } finally {

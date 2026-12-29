@@ -33,7 +33,7 @@ Las capturas usan la rutina de demostración y datos inventados.
 - En **Avisos** armás recordatorios de suplementos, con días y hasta 6 horas por aviso. Llegan al teléfono con la app cerrada (en iPhone, desde iOS 16.4 y con la app instalada), y lo tomado queda en un historial, que dice 2/3 si faltó una toma. Si activás la cuenta, con la dosis y lo que tenés, descuenta cada toma, muestra para cuántos días alcanza y avisa cuando queda poco.
 - En **Comida** se anota lo que comés, se ven las calorías y proteínas del día contra un objetivo que ponés vos y cómo venís en 2 semanas o 3 meses.
 - Al cambiar el nombre de un ejercicio pregunta si es el mismo. Si lo es, se cambia en todas las rutinas y el historial, el RM y el dibujo siguen con el nombre nuevo, sin tocar ninguna serie anotada; en la pantalla del ejercicio, **Separar** lo deshace.
-- Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, con los RM, los avisos y la comida. Restaurar uno hecho antes de que existiera alguna de esas partes deja esa parte como está.
+- Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, con los RM, los avisos, la comida y la dieta. Restaurar uno hecho antes de que existiera alguna de esas partes deja esa parte como está.
 
 ## Comida
 
@@ -42,6 +42,7 @@ Se busca en una tabla de 300 alimentos que viaja con la app, o se carga uno prop
 - Los valores salen de [USDA FoodData Central](https://fdc.nal.usda.gov/) (dominio público), de dos de sus bases: **SR Legacy** (abril de 2018) y **FNDDS** (octubre de 2024). Los nombres son de acá; donde USDA no tiene el alimento, se usa uno parecido o una receta casera, y la app lo dice.
 - Son promedios: cambian según la receta y el tamaño. No reemplazan a un profesional.
 - La app no calcula ni recomienda un objetivo de calorías. Se usa con el que ponés o sin ninguno.
+- **Tu dieta:** se puede cargar la propia (opciones por comida y pautas en texto libre) y anotar desde ahí con un toque. La app no arma dietas ni da indicaciones. Lo que se anota sin cantidad no tiene calorías: ese día el total dice "al menos" y no dice cuánto falta.
 
 La tabla se arma desde `data/alimentos.csv`, que es la lista elegida a mano. Para regenerarla hay que bajar de la [página de descargas de USDA](https://fdc.nal.usda.gov/download-datasets) el ZIP de SR Legacy en CSV (abril de 2018) y el de FNDDS en JSON (octubre de 2024, el que trae `surveyDownload.json`), sin descomprimirlos ni agregarlos al repo:
 
@@ -81,7 +82,7 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios y los objetivos de calorías). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 
@@ -135,7 +136,7 @@ npm run probar-nube    # app y servidor en local, con una base propia
 
 Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
-`npm run e2e` también necesita todo eso: `avisos.spec.ts`, `comida.spec.ts`, `cuentas.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `avisos.spec.ts`, `comida.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 

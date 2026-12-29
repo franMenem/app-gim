@@ -192,6 +192,9 @@ describe('traspaso', () => {
     await source.foodEntries.add({ id: 'f1', ...stamp, day, meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' })
     await source.customFoods.add({ id: 'c1', ...stamp, name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
     await source.calorieGoals.add({ id: day, ...stamp, day, kcal: 2200 })
+    await source.dietDays.add({ id: 'd1', ...stamp, name: 'Mi dieta', position: 0, weekdays: [], meals: { lunch: [{ id: 'o', items: [{ id: 'i', name: 'Fruta' }] }] } })
+    await source.dietNotes.add({ id: 'pautas', ...stamp, text: 'De base: verduras.' })
+    await source.foodMarks.add({ id: 'k1', ...stamp, day, meal: 'lunch', name: 'Fruta', itemId: 'i' })
     await source.exerciseAliases.add({ id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: at })
     await source.waterLogs.add({ id: 'w1', ...stamp, day, ml: 250 })
     await source.waterGoals.add({ id: day, ...stamp, day, ml: 2000 })
@@ -709,3 +712,26 @@ test('6.000 series pasan en menos de 5 s', async () => {
   expect(await target.setLogs.count()).toBe(6000)
   expect(await source.setLogs.count()).toBe(0)
 }, 30_000)
+
+describe('un teléfono que solo tiene cosas de la dieta', () => {
+  const ROW = { id: 'x', createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z' }
+
+  test.each([
+    ['la dieta', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [], meals: { lunch: [{ id: 'o', items: [{ id: 'i', name: 'Fruta' }] }] } }, { diet: true }],
+    ['las pautas', 'dietNotes', { ...ROW, text: 'De base: verduras.' }, { diet: true }],
+    ['lo anotado sin cantidad', 'foodMarks', { ...ROW, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'i' }, { marks: 1 }],
+  ] as const)('con solo %s se ofrece sumarlo', async (_name, table, row, extra) => {
+    const source = open()
+    await source.table(table).add(row)
+    expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: { routines: 0, sessions: 0, sets: 0, ...extra } })
+  })
+
+  test.each([
+    ['una dieta sin alimentos', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [1], meals: {} }],
+    ['unas pautas vacías', 'dietNotes', { ...ROW, text: '  \n' }],
+  ] as const)('con solo %s no hay nada que ofrecer', async (_name, table, row) => {
+    const source = open()
+    await source.table(table).add(row)
+    expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: null })
+  })
+})

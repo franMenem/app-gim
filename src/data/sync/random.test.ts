@@ -42,6 +42,7 @@ let strandedCases = 0
 const ADDED: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
+  'dietDays', 'dietNotes', 'foodMarks',
 ])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
 const maxCases = { removed: 0, oldBackups: 0 }

@@ -417,7 +417,8 @@ export type FirstSync = 'waiting' | 'failed' | 'done'
 
 const GRACE_MS = 10_000 // desde que cargó la página: `performance.now()` cuenta desde ahí
 
-export function useFirstSync(): FirstSync | undefined {
+/** `arrived` en false: hubo una sincronización pero todavía no trajo lo que se espera (ver `useDietSync`). */
+export function useFirstSync(arrived = true): FirstSync | undefined {
   const status = useCloudStatus()
   const [inGrace, setInGrace] = useState(() => performance.now() < GRACE_MS)
 
@@ -428,8 +429,9 @@ export function useFirstSync(): FirstSync | undefined {
   }, [inGrace])
 
   if (!status) return undefined
-  if (!status.connected || status.lastSyncAt !== undefined) return 'done'
-  if (status.problem) return 'failed' // aunque se esté reintentando
+  if (!status.connected || (status.lastSyncAt !== undefined && arrived)) return 'done'
+  // aunque se esté reintentando; salvo que falte algo que ese intento puede estar trayendo
+  if (status.problem && (arrived || !status.syncing)) return 'failed'
   return status.syncing || inGrace ? 'waiting' : 'failed'
 }
 

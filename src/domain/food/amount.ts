@@ -98,7 +98,7 @@ export function entryData(option: FoodOption, amount: Amount): EntryData | undef
 }
 
 /** Lo anotado como alimento, con los valores guardados; el peso de la unidad sale de `grams / units`. */
-export function entryOption(entry: FoodEntry): FoodOption {
+export function entryOption(entry: EntryData): FoodOption {
   return {
     id: entry.foodId,
     name: entry.name,
@@ -110,6 +110,6 @@ export function entryOption(entry: FoodEntry): FoodOption {
 }
 
 /** La cantidad anotada, con sus gramos exactos. */
-export function entryAmount(entry: FoodEntry): Amount {
+export function entryAmount(entry: EntryData): Amount {
   return build(entry.units === undefined ? 'grams' : 'units', entry.grams, entryOption(entry).unitGrams)
 }

@@ -215,3 +215,31 @@ test('el mismo objetivo después del corte son dos tramos: la línea no cruza lo
   const spans = lines.map((line) => ['x1', 'x2'].map((name) => Math.round(parseFloat(line.getAttribute(name)!))))
   expect(spans).toEqual([[14, 36], [64, 100]])
 })
+
+describe('con anotaciones sin calorías', () => {
+  const written = (day: string) => repos.food.addNoted([{ day, meal: 'lunch', name: 'Fruta', itemId: 'i1' }])
+  const FOOT = 'Los días sin anotar o con algo sin calorías no cuentan en el promedio. Hoy tampoco, hasta que termine.'
+
+  test('con todo sin total la figura se ve, con un punto, y cada día dice lo suyo', async () => {
+    await written('2026-03-09')
+    const { user } = renderApp('/comida/calorias')
+    await list()
+    expect(screen.getAllByTestId('punto')).toHaveLength(1)
+    expect(screen.queryByTestId('barra')).not.toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+    await user.click(bar(/^lun 9 mar/))
+    expect(detail()).toHaveTextContent('lun 9 mar: anotado, sin total de calorías')
+    expect(screen.getByText('0 de 7 días con total')).toBeInTheDocument()
+    expect(screen.getByText(FOOT)).toBeInTheDocument()
+  })
+
+  test('el promedio cuenta solo los días con total', async () => {
+    await ate('2026-03-08', 2000)
+    await ate('2026-03-09', 500)
+    await written('2026-03-09')
+    renderApp('/comida/calorias')
+    await list()
+    expect(screen.getByText('1 de 7 días con total')).toBeInTheDocument()
+    expect(heights()).toHaveLength(1)
+  })
+})

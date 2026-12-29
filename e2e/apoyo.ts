@@ -22,6 +22,8 @@ export const TABLES = [
   'routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs',
   'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
+  'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases',
+  'dietDays', 'dietNotes', 'foodMarks',
 ] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>

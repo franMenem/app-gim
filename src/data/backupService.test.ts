@@ -305,7 +305,8 @@ describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
   const WATER = ['waterLogs', 'waterGoals'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER] as const
+  const DIET = ['dietDays', 'dietNotes', 'foodMarks'] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER, ...DIET] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -322,14 +323,18 @@ describe('restaurar un archivo de cada época', () => {
     await db.exerciseAliases.put({ id: exerciseKey(name), fromName: name, toName: `${name} nuevo`, renamedAt: at, createdAt: at, updatedAt: at })
     await db.waterLogs.add({ id: `agua-${name}`, day: '2026-10-19', ml: 250, createdAt: at, updatedAt: at })
     await db.waterGoals.put({ id: '2026-10-19', day: '2026-10-19', ml: name === 'Antes' ? 2000 : 2500, createdAt: at, updatedAt: at })
+    await db.dietDays.put({ id: name, name, position: 0, weekdays: [], meals: {}, createdAt: at, updatedAt: at })
+    await db.dietNotes.put({ id: 'pautas', text: name, createdAt: at, updatedAt: at })
+    await db.foodMarks.put({ id: name, day: '2026-10-19', meal: 'lunch', name, itemId: 'x', createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos, comida ni nombres anteriores', [...ADDED]],
-    ['sin avisos, comida ni nombres anteriores', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER]],
-    ['sin comida ni nombres anteriores', [...FOOD, 'exerciseAliases' as const, ...WATER]],
-    ['sin nombres anteriores', ['exerciseAliases' as const, ...WATER]],
-    ['sin agua', [...WATER]],
+    ['sin RM, avisos, comida, nombres anteriores, agua ni dieta', [...ADDED]],
+    ['sin avisos, comida, nombres anteriores, agua ni dieta', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET]],
+    ['sin comida, nombres anteriores, agua ni dieta', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET]],
+    ['sin nombres anteriores, agua ni dieta', ['exerciseAliases' as const, ...WATER, ...DIET]],
+    ['sin agua ni dieta', [...WATER, ...DIET]],
+    ['sin dieta', [...DIET]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
@@ -568,6 +573,19 @@ describe('recordatorio de respaldo', () => {
     freezeAt('2026-10-19T11:00:00.000Z')
     await eat('2026-10-01') // de un día anterior al respaldo, anotada después
     expect(await backupReminderDue(now)).toBe(true)
+  })
+
+  test('lo anotado sin cantidad también son datos sin respaldar', async () => {
+    await food.addNoted([{ day: '2026-12-28', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
+    expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(true)
+    expect((await countData()).diet).toBe(1)
+  })
+
+  test('una dieta sin alimentos y unas pautas vacías no cuentan como datos', async () => {
+    const at = '2026-12-28T10:00:00.000Z'
+    await db.dietDays.put({ id: 'd', name: 'Mi dieta', position: 0, weekdays: [], meals: {}, createdAt: at, updatedAt: at })
+    await db.dietNotes.put({ id: 'pautas', text: ' ', createdAt: at, updatedAt: at })
+    expect((await countData()).diet).toBeUndefined()
   })
 
   test('un alimento propio o un objetivo solos no lo disparan', async () => {

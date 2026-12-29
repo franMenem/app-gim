@@ -8,10 +8,9 @@ import { useCustomFoods } from '../../data/foodHooks'
 import { useToday } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
 import { customDraft, validateCustomFood, type CustomDraft, type CustomFoodData } from '../../domain/food/customFood'
-import type { Meal } from '../../domain/food/totals'
 import type { CustomFood } from '../../domain/types'
 import { useGoToSearch } from '../foodDay'
-import { addPath, amountPath, readDayMeal, stepsBack } from '../foodPaths'
+import { readTarget, stepsBack, targetAddPath, targetAmountPath, type Target } from '../foodPaths'
 
 const GONE = 'Ese alimento ya no está.'
 
@@ -19,22 +18,21 @@ export function FoodCustom() {
   const today = useToday()
   const [params] = useSearchParams()
   const { id } = useParams()
-  const { state } = useLocation()
+  const { pathname, state } = useLocation()
   const customs = useCustomFoods()
   const goToSearch = useGoToSearch()
   // se queda con lo primero que leyó: lo que cambie o se borre debajo no pisa lo escrito
   const opened = useRef<CustomFood>()
 
-  const target = readDayMeal(params, today)
+  const target = readTarget(pathname, params, today)
   if (!target) return <Navigate to="/comida" replace />
-  const { day, meal } = target
   const pop = stepsBack(state) > 0
 
   if (id === undefined) {
     return (
       <FoodPage>
-        <ScreenHeader title="Alimento nuevo" back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={pop} />
-        <CustomForm day={day} meal={meal} />
+        <ScreenHeader title="Alimento nuevo" back={targetAddPath(target)} backLabel="Volver a la búsqueda" pop={pop} />
+        <CustomForm target={target} />
       </FoodPage>
     )
   }
@@ -43,20 +41,20 @@ export function FoodCustom() {
   if (opened.current?.id !== id) opened.current = customs?.find((food) => food.id === id)
   return (
     <FoodPage>
-      <ScreenHeader title="Editar alimento" back={amountPath(day, meal, id)} backLabel="Volver a la cantidad" pop={pop} />
+      <ScreenHeader title="Editar alimento" back={targetAmountPath(target, id)} backLabel="Volver a la cantidad" pop={pop} />
       {opened.current ? (
-        <CustomForm key={id} day={day} meal={meal} food={opened.current} />
+        <CustomForm key={id} target={target} food={opened.current} />
       ) : !customs ? (
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
       ) : (
         <>
           <p className="m-0 text-muted">{GONE}</p>
           <Link
-            to={addPath(day, meal)}
+            to={targetAddPath(target)}
             replace
             onClick={(e) => {
               e.preventDefault()
-              goToSearch(addPath(day, meal))
+              goToSearch(targetAddPath(target))
             }}
             className="flex h-12 items-center justify-center font-semibold text-accent"
           >
@@ -71,7 +69,7 @@ export function FoodCustom() {
 type Field = 'name' | 'portion' | 'kcal' | 'protein'
 
 /** El formulario de la etiqueta. Sin `food`, es uno nuevo. */
-function CustomForm({ day, meal, food }: { day: string; meal: Meal; food?: CustomFood }) {
+function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
   const repo = useRepos().food
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -99,12 +97,12 @@ function CustomForm({ day, meal, food }: { day: string; meal: Meal; food?: Custo
     // en los dos casos "atrás" no vuelve al formulario
     return food && pasos > 0
       ? () => navigate(-1)
-      : () => navigate(amountPath(day, meal, id), { replace: true, state: { pasos } })
+      : () => navigate(targetAmountPath(target, id), { replace: true, state: { pasos } })
   }
 
   async function remove(id: string) {
     await repo.removeCustomFood(id)
-    return () => goToSearch(addPath(day, meal))
+    return () => goToSearch(targetAddPath(target))
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {

@@ -6,16 +6,17 @@ import { dayTotals } from '../../domain/food/totals'
 import type { CalorieGoal, FoodEntry } from '../../domain/types'
 
 /** El resumen del día; toda la tarjeta lleva a Objetivo. */
-export function DayCard({ entries, goals, day, today }: { entries: FoodEntry[]; goals: CalorieGoal[]; day: string; today: string }) {
-  const { headline, bar, detail, link } = daySummary(entries, goals, day, today)
-  const { protein } = dayTotals(entries)
-  // el número va grande; "No anotaste nada" no tiene
-  const [, number, rest] = /^([\d.]+) (.*)$/.exec(headline) ?? []
+export function DayCard({ entries, goals, day, today, marks }: { entries: FoodEntry[]; goals: CalorieGoal[]; day: string; today: string; marks: number }) {
+  const { headline, bar, detail, link } = daySummary(entries, goals, day, today, marks)
+  const { protein } = dayTotals(entries, marks)
+  // el número de calorías va grande, con su "Al menos"; "No anotaste nada" y "2 anotados sin calorías" no
+  const [, lead, number, rest] = /^(Al menos )?([\d.]+) (kcal.*|sobre tu objetivo|te faltan)$/.exec(headline) ?? []
 
   return (
     <Link to={GOAL_PATH} state={nextStep(null)} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4 text-fg">
       {number ? (
         <p className="m-0">
+          {lead && <span className="text-soft">{lead}</span>}
           <span className="font-display text-5xl font-bold leading-none">{number}</span> <span className="text-soft">{rest}</span>
         </p>
       ) : (

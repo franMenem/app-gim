@@ -2,7 +2,7 @@ import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './remind
 import { isDose } from './stock'
 import type {
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem, Session, SetLog,
-  StockEvent, WaterGoal, WaterLog,
+  StockEvent, WaterGoal, WaterLog, DietDay, DietNote, FoodMark,
 } from './types'
 
 export type BackupV1 = {
@@ -20,6 +20,8 @@ export type BackupV1 = {
   reminderPlans?: ReminderPlan[]; stockEvents?: StockEvent[]
   /** Faltan en los respaldos de antes del agua; cada una por separado. */
   waterLogs?: WaterLog[]; waterGoals?: WaterGoal[]
+  /** Faltan en los respaldos de antes de la dieta. */
+  dietDays?: DietDay[]; dietNotes?: DietNote[]; foodMarks?: FoodMark[]
 }
 
 export type BackupValidation =
@@ -59,6 +61,17 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
 
 const STAMP = { id: str, createdAt: date, updatedAt: date }
 
+/** Con cantidad van el alimento, los gramos, las kcal y la medida; sin cantidad, ninguno de esos ni lo demás. */
+const QUANTITY = ['foodId', 'grams', 'kcalPer100', 'measure']
+const dietItemShape = shape(
+  { id: str, name: str },
+  { foodId: str, grams: positive, kcalPer100: notNegative, proteinPer100: notNegative, units: positive, unitName: str, measure: str },
+)
+const dietItem: Check = v => dietItemShape(v)
+  && (QUANTITY.every(key => key in (v as Obj)) || ![...QUANTITY, 'proteinPer100', 'units', 'unitName'].some(key => key in (v as Obj)))
+/** De 0 a 7 días, sin repetir: no es `isWeekdays`, que es de los avisos y pide al menos uno. */
+const dietWeekdays: Check = v => Array.isArray(v) && v.every(d => Number.isInteger(d) && d >= 1 && d <= 7) && new Set(v).size === v.length
+
 const ROW_CHECKS = {
   routines: shape({ ...STAMP, name: str, formatVersion: int, isActive: bool }, { durationWeeks: int, activatedAt: date, currentWeek: int, weekCutAt: date }),
   routineDays: shape({ ...STAMP, routineId: str, position: int, name: str }, { title: str, notice: str }),
@@ -95,6 +108,12 @@ const ROW_CHECKS = {
   exerciseAliases: shape({ ...STAMP, fromName: str, toName: str, renamedAt: date }),
   waterLogs: shape({ ...STAMP, day: isCalendarDay, ml: positive }),
   waterGoals: shape({ ...STAMP, day: isCalendarDay }, { ml: positive, glassMl: positive, bottleMl: positive }),
+  dietDays: shape({
+    ...STAMP, name: str, position: int, weekdays: dietWeekdays,
+    meals: objectOf(arrayOf(shape({ id: str, items: arrayOf(dietItem) }, { name: str }))),
+  }),
+  dietNotes: shape({ ...STAMP, text: str }),
+  foodMarks: shape({ ...STAMP, day: isCalendarDay, meal: str, name: str, itemId: str }),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
@@ -102,6 +121,7 @@ const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 const OPTIONAL: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
+  'dietDays', 'dietNotes', 'foodMarks',
 ])
 
 export function validateBackup(json: unknown): BackupValidation {

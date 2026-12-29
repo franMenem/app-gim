@@ -43,6 +43,8 @@ function alsoText(names: string[]): string {
   return `, también ${rest ? `${rest} y ${last}` : last},`
 }
 
+const bringsDiet = ({ dietDays, dietNotes, foodMarks }: BackupV1): boolean => Boolean(dietDays ?? dietNotes ?? foodMarks)
+
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
   const lastBackupAt = useMetaValue('lastBackupAt')
   const current = useDataCounts()
@@ -116,8 +118,12 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const keepsWater = pending !== undefined && water === undefined && (current?.water ?? 0) > 0
   const inFile = (water?.length ?? 0) + (pending?.backup.waterGoals?.length ?? 0)
   const bringsWater = water !== undefined && (inFile > 0 || (current?.water ?? 0) > 0)
-  const also = pending ? alsoText([...remindersIn(pending.backup), ...(bringsWater ? ['el agua'] : [])]) : ''
-  const keepsSomething = keepsFood || keepsWater
+  // y con la dieta: si el archivo la trae y acá hay algo, se nombra entre lo que se reemplaza
+  const hasDiet = (current?.diet ?? 0) > 0
+  const keepsDiet = pending !== undefined && hasDiet && !bringsDiet(pending.backup)
+  const dietNames = hasDiet && pending && bringsDiet(pending.backup) ? ['tu dieta', 'lo anotado sin calorías'] : []
+  const also = pending ? alsoText([...remindersIn(pending.backup), ...(bringsWater ? ['el agua'] : []), ...dietNames]) : ''
+  const keepsSomething = keepsFood || keepsWater || keepsDiet
 
   const detail =
     backupFile === undefined
@@ -181,6 +187,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
           {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
           {keepsWater && <p className="m-0 text-sm font-semibold text-warn">El agua anotada queda como está.</p>}
+          {keepsDiet && <p className="m-0 text-sm font-semibold text-warn">Tu dieta y lo anotado sin calorías quedan como están.</p>}
           {(tracked || pending.backup.reminderPlans?.some(p => p.unit !== undefined)) && (
             <p className="m-0 text-sm font-semibold text-warn">Después revisá las cantidades de tus suplementos.</p>
           )}

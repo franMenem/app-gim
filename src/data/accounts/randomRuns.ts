@@ -9,8 +9,11 @@
  * Para explorar: `AZAR_RUNS=2000 AZAR_SEED=1000 npx vitest run src/data/accounts/random`.
  */
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { dietWritten } from '../../domain/food/diet'
+import type { DietDay, DietNote } from '../../domain/types'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { GymDb } from '../db'
+import { createDietRepo } from '../dexie/diet'
 import { createFoodRepo } from '../dexie/food'
 import { createMaxRepo } from '../dexie/maxes'
 import { createReminderRepo } from '../dexie/reminders'
@@ -25,7 +28,7 @@ import { cleanGuest, finishPending, retryLogout } from './boot'
 import { ACTIVE_ACCOUNT_KEY, activeAccount, dbNameFor, GUEST_DB, type Account } from './device'
 import { createFakeCloud, type FakeCloud, type FakeDevice } from './fakeCloud'
 import { answer, cancelQuestion, enter, leave, type Context, type Entered } from './session'
-import type { Reserve } from './transfer'
+import type { Offer, Reserve } from './transfer'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const RUNS = Number(env.AZAR_RUNS ?? 200)
@@ -70,7 +73,7 @@ function within(keys: Set<string>, rows: Rows, key: string): boolean {
 /** Lo que se edita de cada tabla: con eso se comprueba que no se haya perdido el último cambio. */
 const EDITED: Partial<Record<SyncedTable, string>> = {
   routines: 'name', routineItems: 'name', setLogs: 'weightKg', reminders: 'name', foodEntries: 'grams', customFoods: 'name',
-  calorieGoals: 'kcal', waterLogs: 'ml', waterGoals: 'ml',
+  calorieGoals: 'kcal', waterLogs: 'ml', waterGoals: 'ml', dietDays: 'name', dietNotes: 'text', foodMarks: 'name',
 }
 
 /** Un dispositivo: su `localStorage`, sus turnos, sus bases y la página abierta. */
@@ -166,7 +169,7 @@ function newLocks(): LockManager {
 }
 const use = (phone: Phone) => Object.defineProperty(navigator, 'locks', { configurable: true, value: phone.locks })
 
-let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0 }
+let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0, diet: 0 }
 
 async function run(seed: number, directed = false): Promise<void> {
   const random = mulberry32(seed)
@@ -397,6 +400,41 @@ async function run(seed: number, directed = false): Promise<void> {
     seen.water++
   }
 
+  /**
+   * Dieta, pautas y anotados sin cantidad: viajan con lo demás y la pregunta los cuenta. Con su propio azar, para no
+   * correr la secuencia del resto. Las pautas son una sola fila para todos: en cada corrida las escribe solo Ana, o solo
+   * el espacio sin cuenta y una vez, o dos personas compartirían la fila.
+   */
+  const dietRandom = mulberry32(seed ^ 0xd1e7)
+  const dietInt = (n: number) => Math.floor(dietRandom() * n)
+  const noteOwner = dietInt(2) === 0 ? NOBODY : 'ana'
+  let guestNoted = false
+  async function followDiet(phone: Phone): Promise<void> {
+    if (dietRandom() >= 0.3) return
+    use(phone)
+    pass()
+    const db = phone.page.db
+    const repo = createDietRepo(db)
+    const days = await db.dietDays.toArray()
+    const own = days[dietInt(days.length || 1)]
+    const first = own && Object.values(own.meals).flatMap((options) => options ?? [])[0]?.items[0]
+    const name = `${who(phone)} D${dietInt(1000)}`
+    const kind = dietInt(7)
+    log(phone, `dieta ${kind} (${who(phone)})`)
+    await write(phone, async () => {
+      if (kind <= 1) await repo.addItems('new', 'lunch', 'new', [{ id: `${name}-r`, name }])
+      else if (kind === 2) await (own && days.length < 3 ? repo.setName(own.id, name) : repo.create())
+      else if (kind === 3 && first) await repo.removeItem(own.id, first.id)
+      else if (kind === 4 && own) await repo.remove(own.id)
+      else if (kind === 5) await createFoodRepo(db).addNoted([{ day: '2026-12-01', meal: 'lunch', name, itemId: name }])
+      else if (kind === 6 && who(phone) === noteOwner && !(noteOwner === NOBODY && guestNoted)) {
+        guestNoted = true
+        await repo.setNote(name)
+      }
+    })
+    seen.diet++
+  }
+
   async function sync(phone: Phone, faulty: boolean): Promise<void> {
     if (!phone.page.account) return
     phone.net.faults = faulty ? Array.from({ length: 3 }, () => (chance(0.2) ? (chance(0.5) ? 'before' as const : 'after' as const) : undefined)) : []
@@ -473,11 +511,18 @@ async function run(seed: number, directed = false): Promise<void> {
     await settle(phone)
   }
 
-  async function checkQuestion(phone: Phone, counts: { routines: number; sessions: number; sets: number }): Promise<void> {
+  async function checkQuestion(phone: Phone, counts: NonNullable<Offer['free']>): Promise<void> {
     const taken = new Set([...(await reservedIn(phone)).values()].flatMap(keys => [...keys]))
-    const free = [...(await rowsOf(guestOf(phone))).keys()].filter(key => !taken.has(key))
+    const guest = await rowsOf(guestOf(phone))
+    const free = [...guest.keys()].filter(key => !taken.has(key))
     const count = (table: SyncedTable) => free.filter(key => key.startsWith(`${table}:`)).length
-    expect(counts, 'lo que cuenta la pregunta').toEqual({ routines: count('routines'), sessions: count('sessions'), sets: count('setLogs') })
+    const rows = <T>(table: SyncedTable) => free.filter(key => key.startsWith(`${table}:`)).map(key => guest.get(key) as unknown as T)
+    const diet = dietWritten(rows<DietDay>('dietDays'), rows<DietNote>('dietNotes')) > 0
+    const marks = count('foodMarks')
+    expect(counts, 'lo que cuenta la pregunta').toEqual({
+      routines: count('routines'), sessions: count('sessions'), sets: count('setLogs'),
+      ...(diet && { diet: true }), ...(marks > 0 && { marks }),
+    })
     for (const account of accounts) {
       const held = new Set(cloud.server(account.id).rows.keys())
       for (const other of phones) for (const key of (await rowsOf(accountDb(other, account))).keys()) held.add(key)
@@ -613,6 +658,7 @@ async function run(seed: number, directed = false): Promise<void> {
       await operate(phone)
       await eat(phone)
       await drink(phone)
+      await followDiet(phone)
       await checkOwners()
     }
 
@@ -678,7 +724,7 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
   const share = (total: number) => Math.floor(total / SHARDS)
 
   test(`corridas al azar (parte ${part} de ${SHARDS}: ${random.length} libres y ${directed.length} con guion) no mezclan datos entre personas ni pierden nada`, async () => {
-    seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0 }
+    seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0, diet: 0 }
     for (const seed of random) await run(seed)
     for (const seed of directed) await run(seed, true)
     expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(directed.length)
@@ -690,6 +736,7 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
       expect(seen.delivered, 'filas entregadas').toBeGreaterThan(share(100))
       expect(seen.food, 'cambios de comida').toBeGreaterThan(share(500))
       expect(seen.water, 'cambios de agua').toBeGreaterThan(share(300))
+      expect(seen.diet, 'cambios de la dieta').toBeGreaterThan(share(500))
     }
   }, 600_000)
 }

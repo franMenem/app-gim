@@ -10,7 +10,14 @@ import { Account } from './routes/Account'
 import { AccountLink } from './routes/AccountLink'
 import { AddRoutine } from './routes/AddRoutine'
 import { Close } from './routes/Close'
+import { clearDietView } from './dietView'
 import { useReturnToDay, useWatchAway } from './foodDay'
+import { Diet } from './routes/Diet'
+import { DietDay } from './routes/DietDay'
+import { DietItem } from './routes/DietItem'
+import { DietNotes } from './routes/DietNotes'
+import { FoodLine } from './routes/FoodLine'
+import { FoodMark } from './routes/FoodMark'
 import { Day } from './routes/Day'
 import { EditReminder } from './routes/EditReminder'
 import { EditItem } from './routes/EditItem'
@@ -87,6 +94,10 @@ export function App() {
   // acá y no en Comida: la app se puede ocultar en cualquier pantalla
   useWatchAway()
   useReturnToDay()
+  // en otra sección, la guía de la dieta se olvida de qué había abierto
+  useEffect(() => {
+    if (!matchPath('/comida/*', pathname)) clearDietView()
+  }, [pathname])
 
   // así al entrar se llega a Hoy
   useEffect(() => {
@@ -123,6 +134,16 @@ export function App() {
           <Route path="/comida/calorias" element={<FoodCalories />} />
           <Route path="/agua" element={<Water />} />
           <Route path="/agua/ajustes" element={<WaterSettings />} />
+          <Route path="/comida/dieta" element={<Diet />} />
+          <Route path="/comida/dieta/:id" element={<DietDay />} />
+          <Route path="/comida/dieta/renglon" element={<DietItem />} />
+          <Route path="/comida/dieta/pautas" element={<DietNotes />} />
+          <Route path="/comida/dieta/agregar" element={<FoodAdd />} />
+          <Route path="/comida/dieta/cantidad" element={<FoodAmount />} />
+          <Route path="/comida/dieta/alimento" element={<FoodCustom />} />
+          <Route path="/comida/dieta/alimento/:id" element={<FoodCustom />} />
+          <Route path="/comida/renglon" element={<FoodLine />} />
+          <Route path="/comida/marca/:id" element={<FoodMark />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
           <Route path="/avisos" element={<Reminders />} />
