@@ -12,6 +12,7 @@ import { Day } from './routes/Day'
 import { EditItem } from './routes/EditItem'
 import { History } from './routes/History'
 import { Home } from './routes/Home'
+import { Progress } from './routes/Progress'
 import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
@@ -55,6 +56,7 @@ export function App() {
           <Route path="/cierre" element={<Close />} />
           <Route path="/historial/:exerciseKey" element={<History />} />
           <Route path="/rutina" element={<Routine />} />
+          <Route path="/progreso" element={<Progress />} />
           <Route path="/rutinas" element={<Routines />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />

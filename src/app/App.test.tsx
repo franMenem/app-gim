@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { CloudProvider } from '../data/CloudProvider'
@@ -52,4 +52,14 @@ test.each(['/cuenta/link', '/cuenta/link/'])('sin cuenta, %s muestra la página 
   )
   expect(await screen.findByText('Este link ya no sirve. Pedí uno nuevo.')).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
+})
+
+test('Progreso está entre Rutina y Mis rutinas', async () => {
+  const user = userEvent.setup()
+  at('/')
+  const tabs = within(screen.getByRole('navigation', { name: 'Secciones' })).getAllByRole('link')
+  expect(tabs.map((t) => t.textContent)).toEqual(['Hoy', 'Rutina', 'Progreso', 'Mis rutinas'])
+  await user.click(screen.getByRole('link', { name: 'Progreso' }))
+  expect(await screen.findByRole('heading', { name: 'Progreso', level: 1 })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('aria-current', 'page')
 })

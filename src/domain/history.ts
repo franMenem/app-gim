@@ -1,3 +1,4 @@
+import { formatWeight } from './text'
 import type { SetLog } from './types'
 
 export type SessionSummary = { sessionId: string; date: string; topWeightKg?: number; sets: SetLog[] }
@@ -42,6 +43,21 @@ export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
     .slice(0, MAX_POINTS).reverse()
 
   return { last: sessions[0], monthAgo, sessions, points }
+}
+
+/** "72,5 kg × 5" con el peso más alto de la sesión y las repeticiones más altas hechas con ese peso. */
+export function headline(session: SessionSummary): string {
+  const top = session.topWeightKg
+  const pool = top === undefined ? session.sets : session.sets.filter((s) => s.weightKg === top)
+  const best = (pick: (l: SetLog) => number | undefined) => {
+    const values = pool.flatMap((l) => (pick(l) === undefined ? [] : [pick(l)!]))
+    return values.length ? Math.max(...values) : undefined
+  }
+  const reps = best((l) => l.reps)
+  const seconds = best((l) => l.durationSeconds)
+  const amount = reps !== undefined ? `${reps}` : seconds !== undefined ? `${seconds} s` : undefined
+  if (top === undefined) return amount === undefined ? '–' : reps !== undefined ? `${amount} reps` : amount
+  return amount === undefined ? `${formatWeight(top)} kg` : `${formatWeight(top)} kg × ${amount}`
 }
 
 /** Pasos "redondos" para el eje: 1, 2, 2,5 y 5 por cada potencia de 10. */

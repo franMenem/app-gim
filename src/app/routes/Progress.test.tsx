@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, test } from 'vitest'
+import { screen, within } from '@testing-library/react'
+import { History } from './History'
+import { Progress } from './Progress'
+import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
+import { db } from '../../data/db'
+import { exerciseKey } from '../../domain/text'
+import { formatDayMonth, formatShortDate } from '../../lib/format'
+
+const DAY = 24 * 60 * 60 * 1000
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
+
+// derecho a la base: estas series son de sesiones viejas que la prueba no necesita armar
+async function logSet(exerciseName: string, sessionId: string, days: number, weightKg: number) {
+  const doneAt = ago(days)
+  await db.setLogs.add({
+    id: `${exerciseName}-${sessionId}`, sessionId, exerciseName, exerciseKey: exerciseKey(exerciseName), setNumber: 1,
+    weightKg, reps: 5, doneAt, createdAt: doneAt, updatedAt: doneAt,
+  })
+}
+
+const renderProgress = () => renderScreen('/progreso', { '/progreso': <Progress />, '/historial/:exerciseKey': <History /> })
+
+beforeEach(resetDb)
+
+describe('con rutina en uso', () => {
+  beforeEach(async () => {
+    await seedRoutine()
+    await logSet('Back Squat', 'a', 30, 70)
+    await logSet('Back Squat', 'b', 1, 75)
+    await logSet('Hip thrust', 'a', 30, 95)
+    await logSet('Hip thrust', 'b', 2, 90)
+    await repos.maxes.add({ exerciseName: 'Press Banca', weightKg: 61.5, source: 'manual' })
+  })
+
+  test('agrupa, muestra la última vez, el cambio y el RM, y cada fila es un enlace al ejercicio', async () => {
+    renderProgress()
+    const routine = within(await screen.findByRole('region', { name: 'En tu rutina' }))
+    const [squat, bench] = routine.getAllByRole('link')
+    expect(squat).toHaveAttribute('href', '/historial/back%20squat')
+    expect(squat).toHaveTextContent(`75 kg × 5 · ${formatShortDate(ago(1))}`)
+    expect(within(squat).getByText(`+5 kg desde el ${formatDayMonth(ago(30))}`)).toHaveClass('text-done')
+    expect(squat).toHaveTextContent('Cargar RM')
+    expect(bench).toHaveTextContent('Press Banca')
+    expect(bench).toHaveTextContent('Todavía no lo hiciste')
+    expect(bench).toHaveTextContent('RM 61,5 kg')
+
+    const others = within(screen.getByRole('region', { name: 'Otros que hiciste' }))
+    expect(others.getByText(`−5 kg desde el ${formatDayMonth(ago(30))}`)).toHaveClass('text-muted')
+  })
+
+  test('lo que no tiene pesos queda plegado y también lleva al ejercicio', async () => {
+    const { user } = renderProgress()
+    const toggle = await screen.findByRole('button', { name: 'Sin pesos todavía · 3 ejercicios' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: /Box Jump/ })).not.toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: /Box Jump/ })).toHaveAttribute('href', '/historial/box%20jump')
+  })
+
+  test('volver desde un ejercicio regresa a Progreso', async () => {
+    const { user, ubicacion } = renderProgress()
+    await user.click(await screen.findByRole('link', { name: /Back Squat/ }))
+    expect(await screen.findByRole('heading', { name: 'Back Squat', level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Volver' }))
+    expect(ubicacion()).toBe('/progreso')
+  })
+})
+
+test('sin rutina en uso hay un solo grupo, sin plegado, y dice cuando no cambió', async () => {
+  await logSet('Curl', 'a', 30, 12)
+  await logSet('Curl', 'b', 1, 12)
+  renderProgress()
+  const only = within(await screen.findByRole('region', { name: 'Tus ejercicios' }))
+  expect(only.getByText(`Igual que el ${formatDayMonth(ago(30))}`)).toHaveClass('text-muted')
+  expect(screen.queryByRole('region', { name: 'En tu rutina' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Sin pesos todavía/ })).not.toBeInTheDocument()
+})
+
+test('sin nada anotado lo explica, después de cargar', async () => {
+  renderProgress()
+  expect(screen.getByText('Cargando…')).toBeInTheDocument()
+  expect(await screen.findByText('Cuando anotes pesos en tus series, acá vas a ver cómo progresa cada ejercicio.')).toBeInTheDocument()
+})

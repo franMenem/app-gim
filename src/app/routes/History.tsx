@@ -4,7 +4,7 @@ import { HistoryChart } from '../../components/HistoryChart'
 import { MaxSheet, ROUGH_ESTIMATE } from '../../components/MaxSheet'
 import { MaxList } from '../../components/MaxList'
 import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes } from '../../data/hooks'
-import { summarizeHistory, type SessionSummary } from '../../domain/history'
+import { headline, summarizeHistory } from '../../domain/history'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
 import { planWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight } from '../../domain/text'
@@ -15,21 +15,6 @@ const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase track
 
 const amountOf = (l: SetLog): string | undefined =>
   l.durationSeconds !== undefined ? `${l.durationSeconds} s` : l.reps !== undefined ? String(l.reps) : undefined
-
-/** "72,5 kg × 5" con el peso más alto de la sesión y las repeticiones más altas hechas con ese peso. */
-function headline(session: SessionSummary): string {
-  const top = session.topWeightKg
-  const pool = top === undefined ? session.sets : session.sets.filter((s) => s.weightKg === top)
-  const best = (pick: (l: SetLog) => number | undefined) => {
-    const values = pool.flatMap((l) => (pick(l) === undefined ? [] : [pick(l)!]))
-    return values.length ? Math.max(...values) : undefined
-  }
-  const reps = best((l) => l.reps)
-  const seconds = best((l) => l.durationSeconds)
-  const amount = reps !== undefined ? `${reps}` : seconds !== undefined ? `${seconds} s` : undefined
-  if (top === undefined) return amount === undefined ? '–' : reps !== undefined ? `${amount} reps` : amount
-  return amount === undefined ? `${formatWeight(top)} kg` : `${formatWeight(top)} kg × ${amount}`
-}
 
 /** "75 kg · 5 5 5 5"; si cambió el peso entre series: "72,5 kg · 5 5; 70 kg · 6". */
 function describeSets(sets: SetLog[]): string {
