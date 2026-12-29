@@ -1,10 +1,10 @@
 """Modelos de cada tabla. En el cable los campos van en camelCase, como en `src/domain/types.ts`."""
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -39,6 +39,36 @@ def format_stamp(value: datetime) -> str:
     return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("no puede ser solo espacios")
+    return value
+
+
+# `[0-9]` y no `\d`, que también acepta dígitos de otros alfabetos.
+TIME_FORM = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+DAY_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _time_of_day(value: str) -> str:
+    if not TIME_FORM.fullmatch(value):
+        raise ValueError("la hora tiene que ser HH:MM")
+    return value
+
+
+def _calendar_day(value: str) -> str:
+    if not DAY_FORM.fullmatch(value):
+        raise ValueError("el día tiene que ser AAAA-MM-DD")
+    date.fromisoformat(value)  # rechaza las fechas que no existen
+    return value
+
+
+def _no_repeats(value: list[int]) -> list[int]:
+    if len(set(value)) != len(value):
+        raise ValueError("hay días repetidos")
+    return value
+
+
 def _storable(value: Any) -> bool:
     """Postgres no guarda el carácter nulo ni mitades sueltas de un carácter."""
     if isinstance(value, str):
@@ -57,6 +87,11 @@ Ref = Annotated[str, Field(max_length=500)]
 Text = Annotated[str, Field(max_length=10_000)]
 Int = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
 Float = Annotated[float, Field(allow_inf_nan=False)]
+ReminderName = Annotated[str, Field(min_length=1, max_length=80), AfterValidator(_not_blank)]
+TimeOfDay = Annotated[str, AfterValidator(_time_of_day)]
+CalendarDay = Annotated[str, AfterValidator(_calendar_day)]
+# 1 es lunes y 7 es domingo.
+Weekdays = Annotated[list[Annotated[int, Field(ge=1, le=7)]], Field(min_length=1), AfterValidator(_no_repeats)]
 
 
 class Wire(BaseModel):
@@ -151,6 +186,20 @@ class ExerciseMax(Row):
     weight_kg: Float
     source: Text  # texto libre, para poder sumar valores sin actualizar el servidor
     set_at: Stamp
+
+
+class Reminder(Row):
+    name: ReminderName
+    time_of_day: TimeOfDay
+    days: Weekdays
+    is_active: bool
+
+
+class ReminderLog(Row):
+    reminder_id: Ref
+    name: ReminderName
+    day: CalendarDay
+    taken_at: Stamp
 
 
 class Delete(Wire):

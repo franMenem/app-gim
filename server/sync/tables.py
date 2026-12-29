@@ -40,5 +40,7 @@ TABLES = {
         Table("sessions", "sessions", models.Session),
         Table("setLogs", "set_logs", models.SetLog),
         Table("exerciseMaxes", "exercise_maxes", models.ExerciseMax),
+        Table("reminders", "reminders", models.Reminder),
+        Table("reminderLogs", "reminder_logs", models.ReminderLog),
     )
 }

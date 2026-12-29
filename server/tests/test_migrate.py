@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import psycopg
+import pytest
 
 from server.migrate import migrate
 from server.sync.tables import TABLES
@@ -43,6 +44,49 @@ def test_no_hay_claves_foraneas_y_estan_los_indices(pg):
     for table in TABLES.values():
         assert f"ON public.{table.sql_name} USING btree (owner_id, rev)" in indexes
     assert "ON public.set_logs USING btree (owner_id, exercise_key, done_at)" in indexes
+
+
+def add_device(conn, owner="ana", endpoint="https://push.test/1"):
+    query = (
+        "insert into push_devices (owner_id, endpoint, p256dh, auth, timezone, origin, session_version) "
+        "values (%s, %s, 'p', 'a', 'UTC', 'https://app.test', 1) returning id"
+    )
+    return conn.execute(query, [owner, endpoint]).fetchone()[0]
+
+
+def add_send(conn, device, state="pending", due="2026-12-21T12:00:00Z", time_of_day="09:00"):
+    conn.execute(
+        "insert into reminder_sends (device_id, reminder_id, day, time_of_day, due_at, state) "
+        "values (%s, 'a1', '2026-12-21', %s, %s, %s)",
+        [device, time_of_day, due, state],
+    )
+
+
+def test_las_tablas_de_envio_cuidan_sus_reglas(pg):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute(
+            "insert into accounts (id, username, username_key, password_hash) values ('ana', 'ana', 'ana', 'x')"
+        )
+        device = add_device(conn)
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            add_device(conn)
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            add_device(conn, "nadie", "https://push.test/2")
+
+        for time_of_day, state in enumerate(["pending", "sending", "sent", "skipped"]):
+            add_send(conn, device, state, time_of_day=f"0{time_of_day}:00")
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            add_send(conn, device, time_of_day="00:00")
+        with pytest.raises(psycopg.errors.CheckViolation):
+            add_send(conn, device, "otro")
+        with pytest.raises(psycopg.errors.NotNullViolation):
+            add_send(conn, device, due=None)
+
+        index = "select count(*) from pg_indexes where tablename = 'reminder_sends' and indexdef like %s"
+        assert conn.execute(index, ["%(due_at) WHERE%"]).fetchone() == (1,)
+
+        conn.execute("delete from push_devices where id = %s", [device])
+        assert conn.execute("select count(*) from reminder_sends").fetchone() == (0,)
 
 
 def run(env_vars, *args, stdin=""):

@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from .conftest import PASSWORD, enter, forbid_database, while_queued
-from .rows import exercise_max, put, routine, routine_day, routine_item, session, set_log
+from .rows import exercise_max, put, reminder, reminder_log, routine, routine_day, routine_item, session, set_log
 
 OWNER_ROUTES = [
     ("GET", "/api/people"),
@@ -15,7 +15,9 @@ OWNER_ROUTES = [
     ("POST", "/api/people/{id}/reset"),
     ("POST", "/api/people/{id}/access"),
 ]
-TRAINING = ["routines", "routine_days", "routine_items", "sessions", "set_logs", "exercise_maxes"]
+SYNCED = [
+    "routines", "routine_days", "routine_items", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
+]
 ALL_ROWS = [
     put("routines", routine()),
     put("routineDays", routine_day()),
@@ -23,6 +25,8 @@ ALL_ROWS = [
     put("sessions", session()),
     put("setLogs", set_log()),
     put("exerciseMaxes", exercise_max()),
+    put("reminders", reminder()),
+    put("reminderLogs", reminder_log()),
 ]
 SYNC = {"schema": 1, "cursor": 0, "changes": []}
 
@@ -36,7 +40,7 @@ def snapshot(url):
     with psycopg.connect(url) as conn:
         return {
             table: sorted(map(str, conn.execute(f"select * from {table}").fetchall()))
-            for table in ["accounts", "account_links", *TRAINING]
+            for table in ["accounts", "account_links", *SYNCED]
         }
 
 
@@ -44,7 +48,7 @@ def owners_of_rows(url):
     with psycopg.connect(url) as conn:
         return {
             table: sorted(owner for (owner,) in conn.execute(f"select owner_id from {table}").fetchall())
-            for table in TRAINING
+            for table in SYNCED
         }
 
 
@@ -188,7 +192,33 @@ def test_borrar_quita_la_cuenta_y_sus_filas_y_no_las_de_otra(api, api_for, pg):
     with connect(pg) as conn:
         assert [account.id for account in store.all_accounts(conn)] == [api.account.id]
         assert conn.execute("select count(*) from account_links").fetchone() == (0,)
-    assert owners_of_rows(pg) == {table: [api.account.id] for table in TRAINING}
+    assert owners_of_rows(pg) == {table: [api.account.id] for table in SYNCED}
+
+
+def test_borrar_quita_sus_dispositivos_y_envios_y_no_los_de_otra(api, api_for, pg):
+    from server.accounts import store
+    from server.db import connect
+
+    beto = api_for("beto")
+    with connect(pg) as conn:
+        for who in [api, beto]:
+            (device,) = conn.execute(
+                "insert into push_devices (owner_id, endpoint, p256dh, auth, timezone, origin, session_version) "
+                "values (%s, %s, 'p', 'a', 'UTC', 'https://app.test', 1) returning id",
+                [who.account.id, f"https://push.test/{who.account.id}"],
+            ).fetchone()
+            conn.execute(
+                "insert into reminder_sends (device_id, reminder_id, day, time_of_day, due_at, state) "
+                "values (%s, 'a1', '2026-12-21', '09:00', now(), 'pending')",
+                [device],
+            )
+    with connect(pg) as conn:
+        store.delete(conn, beto.account.id)
+    with connect(pg) as conn:
+        assert conn.execute("select owner_id from push_devices").fetchall() == [(api.account.id,)]
+        query = "select d.owner_id from reminder_sends s join push_devices d on d.id = s.device_id"
+        assert conn.execute(query).fetchall() == [(api.account.id,)]
+        assert conn.execute("select count(*) from reminder_sends").fetchone() == (1,)
 
 
 def test_borrar_espera_a_la_sincronizacion_en_curso(api, pg):

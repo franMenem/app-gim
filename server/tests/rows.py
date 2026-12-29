@@ -39,6 +39,16 @@ def exercise_max(id="m1", updated=T0, **fields):
     return _row(id, updated, {**base, **fields})
 
 
+def reminder(id="a1", updated=T0, **fields):
+    base = {"name": "Creatina 5 g", "timeOfDay": "09:00", "days": [1, 2, 3, 4, 5, 6, 7], "isActive": True}
+    return _row(id, updated, {**base, **fields})
+
+
+def reminder_log(id="a1:2026-12-21", updated=T0, **fields):
+    base = {"reminderId": "a1", "name": "Creatina 5 g", "day": "2026-12-21", "takenAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
 def put(table: str, row: dict) -> dict:
     return {"table": table, "op": "put", "row": row}
 
