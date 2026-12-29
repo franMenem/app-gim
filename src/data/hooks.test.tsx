@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
+import { Dexie } from 'dexie'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { db } from './db'
+import { applyRemote } from './sync/apply'
 import { createRepos } from './createRepos'
 import { ReposProvider, useRepos } from './ReposProvider'
 import { useActiveTree, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs, useSessionTree } from './hooks'
 import { sampleDraft } from './testFixtures'
-import type { Routine, Session } from '../domain/types'
+import type { Routine, Session, SetLog } from '../domain/types'
 
 const repos = createRepos()
 const wrapper = ({ children }: { children: ReactNode }) => <ReposProvider repos={repos}>{children}</ReposProvider>
@@ -154,5 +156,41 @@ describe('useSessionLogs al cambiar de sesión', () => {
     rerender({ id: second.id })
     await waitFor(() => expect(result.current).toEqual([]))
     for (const { asked, got } of seen) for (const sessionId of got ?? []) expect(sessionId).toBe(asked)
+  })
+})
+
+describe('un cambio que llega durante la primera lectura de la pantalla', () => {
+  test('el historial no se queda vacío si la sesión llega entre la lectura de las series y la de las sesiones', async () => {
+    let read!: () => void
+    let release!: () => void
+    const reading = new Promise<void>(done => { read = done })
+    const gate = new Promise<void>(done => { release = done })
+    const orderBy = db.setLogs.orderBy.bind(db.setLogs)
+    // la primera lectura de las series queda detenida con lo que había antes del cambio
+    const slow = vi.spyOn(db.setLogs, 'orderBy').mockImplementationOnce(index => {
+      const collection = orderBy(index)
+      const uniqueKeys = collection.uniqueKeys.bind(collection)
+      collection.uniqueKeys = (async () => {
+        const keys = await uniqueKeys()
+        setTimeout(read, 0) // en otra tarea: el que escribe no puede heredar el contexto de `liveQuery`
+        await Dexie.Promise.resolve(gate)
+        return keys
+      }) as typeof collection.uniqueKeys
+      return collection
+    })
+    try {
+      const { result } = renderHook(() => useFinishedSessions(), { wrapper })
+      await reading
+      const at = '2026-10-20T10:00:00.000Z'
+      const stamps = { createdAt: at, updatedAt: at }
+      const session: Session = { id: 's1', routineId: 'r1', dayId: 'd1', startedAt: at, finishedAt: at, overrides: { swaps: {}, joins: [] }, ...stamps }
+      const log: SetLog = { id: 'l1', sessionId: 's1', exerciseName: 'Plancha', exerciseKey: 'plancha', setNumber: 1, doneAt: at, ...stamps }
+      // como lo aplica la sincronización: todo en una sola transacción
+      await applyRemote(db, [{ table: 'sessions', op: 'put', row: session }, { table: 'setLogs', op: 'put', row: log }], 1)
+      release()
+      await waitFor(() => expect(result.current?.map(s => s.id)).toEqual(['s1']))
+    } finally {
+      slow.mockRestore()
+    }
   })
 })

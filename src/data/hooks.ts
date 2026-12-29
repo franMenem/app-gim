@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
@@ -8,6 +7,7 @@ import { findOpenSession } from './db'
 import { useRepos } from './ReposProvider'
 import { isSyncing, subscribeSyncing } from './sync/engine'
 import type { SyncOutcome } from './sync/protocol'
+import { useLiveQuery } from './useLiveQuery'
 
 /*
  * Hooks reactivos para las pantallas. Todos devuelven `undefined` mientras cargan; los que pueden
