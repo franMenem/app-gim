@@ -4,7 +4,7 @@ import { GymDb } from '../db'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { syncNow } from '../sync/engine'
-import { SYNCED_TABLES } from '../sync/track'
+import { CURSOR_KEY, SYNCED_TABLES } from '../sync/track'
 import { sampleDraft } from '../testFixtures'
 import { connectIfNeeded, finishPending, keepRetryingLogout, retryLogout } from './boot'
 import { activeAccount, dbNameFor, GUEST_DB, pendingLogout, setActiveAccount, setPendingLogout, type Account } from './device'
@@ -486,7 +486,7 @@ test('reenter con la misma cuenta no recarga y conserva el cursor, también con 
   const c = await enteredAs('ana')
   await workout(c.db, 'Mía')
   expect(await syncNow(c.db, c.api)).toBe('ok')
-  const cursor = (await c.db.meta.get('syncCursor'))!.value
+  const cursor = (await c.db.meta.get(CURSOR_KEY))!.value
   const connected = (await c.db.meta.get('cloudConnectedAt'))!.value
   cloud.account(ana.id).version++
   cloud.account(ana.id).account = { ...ana, isOwner: true }
@@ -500,7 +500,7 @@ test('reenter con la misma cuenta no recarga y conserva el cursor, también con 
   expect(activeAccount()).toEqual({ ...ana, isOwner: true })
   expect((await c.db.meta.get('cloudConnectedAt'))!.value).toBe(connected)
   await vi.waitFor(async () => expect(await c.db.outbox.count()).toBe(0))
-  expect(Number((await c.db.meta.get('syncCursor'))!.value)).toBeGreaterThanOrEqual(Number(cursor))
+  expect(Number((await c.db.meta.get(CURSOR_KEY))!.value)).toBeGreaterThanOrEqual(Number(cursor))
   expect(await c.db.meta.get('syncProblem')).toBeUndefined()
 })
 

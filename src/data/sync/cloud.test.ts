@@ -4,6 +4,7 @@ import { markConnected, retryAfterUpdate, retrySync } from './cloud'
 import { syncNow } from './engine'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
+import { CURSOR_KEY } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -24,7 +25,7 @@ describe('conectar y desconectar', () => {
     const data = await snapshot(iphone)
     await disconnect(iphone)
     expect(await snapshot(iphone)).toEqual(data)
-    for (const key of ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem']) expect(await iphone.meta.get(key)).toBeUndefined()
+    for (const key of ['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem']) expect(await iphone.meta.get(key)).toBeUndefined()
     expect(await iphone.meta.get('lastStamp')).toBeDefined()
 
     await iphone.routines.importDraft(sampleDraft(), 'Desconectado')
@@ -56,7 +57,7 @@ describe('conectar y desconectar', () => {
     await connect(iphone)
     iphone.api.afterServer = () => disconnect(iphone)
     await syncNow(iphone.db, iphone.api)
-    expect(await iphone.meta.get('syncCursor')).toBeUndefined()
+    expect(await iphone.meta.get(CURSOR_KEY)).toBeUndefined()
     expect(await iphone.meta.get('lastSyncAt')).toBeUndefined()
   })
 })

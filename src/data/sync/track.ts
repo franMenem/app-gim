@@ -21,8 +21,17 @@ export type OutboxRow = {
 }
 export type SnapshotRow = { id: string; createdAt: string; json: string }
 
+/** Con esto empiezan las claves de todos los cursores, también los de versiones anteriores de la app. */
+export const CURSOR_PREFIX = 'syncCursor'
+/**
+ * Dónde se guarda hasta dónde se bajó. La clave lleva las tablas que se sincronizan: una app que conocía menos ignora
+ * las filas del resto pero avanza su cursor, y puede seguir escribiéndolo (una página vieja abierta) después de
+ * actualizar. Así ese cursor no se usa nunca y, al sumar una tabla, se vuelve a bajar todo una vez.
+ */
+export const CURSOR_KEY = `${CURSOR_PREFIX}:${[...SYNCED_TABLES].sort().join()}`
+
 /** Claves de `meta` que pertenecen a la sincronización. */
-export const CLOUD_META_KEYS = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'] as const
+export const CLOUD_META_KEYS = ['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'] as const
 
 /** Traspaso entre bases (ver `accounts/transfer.ts`): la reserva de cada cuenta en el origen, y el origen en el destino. */
 export const TRANSFER_PREFIX = 'transfer:'

@@ -2,7 +2,7 @@
 import { GymDb } from '../db'
 import { markConnected } from '../sync/cloud'
 import { inLine, syncTurn } from '../sync/lock'
-import { CLOUD_META_KEYS } from '../sync/track'
+import { CLOUD_META_KEYS, CURSOR_PREFIX } from '../sync/track'
 import type { AccountsApi } from './client'
 import { activeAccount, dbNameFor, pendingLogout, setPendingLogout, type Account } from './device'
 import { finishTransfer } from './transfer'
@@ -100,5 +100,6 @@ export function keepRetryingLogout(accounts: AccountsApi): () => void {
  */
 export async function cleanGuest(db: GymDb): Promise<void> {
   // `logoutPending` era la salida pendiente de las conexiones por código
-  await db.meta.bulkDelete([...CLOUD_META_KEYS.filter(key => key !== 'lastStamp'), 'logoutPending'])
+  const cursors = await db.meta.where('key').startsWith(CURSOR_PREFIX).primaryKeys()
+  await db.meta.bulkDelete([...CLOUD_META_KEYS.filter(key => key !== 'lastStamp'), ...cursors, 'logoutPending'])
 }
