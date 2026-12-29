@@ -134,3 +134,35 @@ describe('BackupPanel y la comida', () => {
     expect(screen.getByText(/^El respaldo tiene .* y 1\.200 comidas anotadas\.$/)).toBeInTheDocument()
   })
 })
+
+describe('BackupPanel y el agua', () => {
+  const drink = () => repos.water.add('2026-10-19', 250)
+  const WATER_KEPT = 'El agua anotada queda como está.'
+
+  test('un respaldo de antes del agua, con agua en el teléfono: dice que queda, y queda', async () => {
+    await drink()
+    const { waterLogs: _w, waterGoals: _o, ...old } = await exportBackup()
+    const { user } = await choose(old)
+
+    expect(await screen.findByText(WATER_KEPT)).toBeInTheDocument()
+    expect(screen.getByText('Se reemplazan los demás datos, también los avisos y lo tomado, en todos tus dispositivos.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar los demás datos' }))
+    await screen.findByText('Listo: se restauraron tus datos.')
+    expect(await db.waterLogs.count()).toBe(1)
+  })
+
+  test('con el agua en el respaldo, la frase la nombra y no dice que quede', async () => {
+    await drink()
+    await choose(await exportBackup())
+
+    expect(await screen.findByText(/también los avisos, lo tomado y el agua, en todos tus dispositivos/)).toBeInTheDocument()
+    expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
+  })
+
+  test('sin agua en ningún lado no la nombra', async () => {
+    await choose(await exportBackup())
+
+    expect(await screen.findByText(ALL)).toBeInTheDocument()
+    expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
+  })
+})

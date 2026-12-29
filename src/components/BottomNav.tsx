@@ -3,7 +3,7 @@ import { matchPath, NavLink, useLocation } from 'react-router-dom'
 
 const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/', '/avisos/']
 // exactas: en `/cuenta/link` se sigue viendo
-const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta', '/comida/agregar', '/comida/cantidad', '/comida/anotado/:id', '/comida/alimento', '/comida/alimento/:id', '/comida/objetivo', '/comida/calorias']
+const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta', '/comida/agregar', '/comida/cantidad', '/comida/anotado/:id', '/comida/alimento', '/comida/alimento/:id', '/comida/objetivo', '/comida/calorias', '/agua', '/agua/ajustes']
 
 const iconProps = {
   width: 24,

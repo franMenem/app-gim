@@ -30,6 +30,8 @@ import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
 import { SignIn } from './routes/SignIn'
+import { Water } from './routes/Water'
+import { WaterSettings } from './routes/WaterSettings'
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -118,6 +120,8 @@ export function App() {
           <Route path="/comida/alimento/:id" element={<FoodCustom />} />
           <Route path="/comida/objetivo" element={<FoodGoal />} />
           <Route path="/comida/calorias" element={<FoodCalories />} />
+          <Route path="/agua" element={<Water />} />
+          <Route path="/agua/ajustes" element={<WaterSettings />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
           <Route path="/avisos" element={<Reminders />} />

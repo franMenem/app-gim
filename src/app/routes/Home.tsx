@@ -4,6 +4,7 @@ import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { RemindersNotice, RemindersToday } from '../../components/RemindersToday'
+import { WaterCard } from '../../components/water/WaterCard'
 import { WeekPicker } from '../../components/WeekPicker'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useOpenSession, useRoutineSessions, useRoutineWeek, useSessionTree, useStalePending } from '../../data/hooks'
@@ -50,7 +51,7 @@ export function Home() {
 
   if (tree === null) {
     if (!open) {
-      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<RemindersToday />} />
+      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<><WaterCard more /><RemindersToday /></>} />
     }
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
@@ -61,6 +62,7 @@ export function Home() {
         ) : (
           <StrandedSession sessionId={open.id} />
         )}
+        <WaterCard more />
         <RemindersToday />
       </main>
     )
@@ -143,6 +145,8 @@ export function Home() {
       )}
 
       {open && !openDay && <StrandedSession sessionId={open.id} />}
+
+      <WaterCard more />
 
       <RemindersToday />
 

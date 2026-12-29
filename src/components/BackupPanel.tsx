@@ -31,9 +31,16 @@ const RESTORE_BLOCKED = {
 }
 
 /** Lo que además se reemplaza: un archivo anterior a los avisos no los trae y no los toca. */
-function remindersIn({ reminders, reminderLogs }: BackupV1): string {
-  const names = [reminders && 'los avisos', reminderLogs && 'lo tomado'].filter(Boolean)
-  return names.length ? `, también ${names.join(' y ')},` : ''
+function remindersIn({ reminders, reminderLogs }: BackupV1): string[] {
+  return [reminders && 'los avisos', reminderLogs && 'lo tomado'].flatMap((name) => (name ? [name] : []))
+}
+
+/** ", también los avisos, lo tomado y el agua,"; sin nada que sumar, vacío. */
+function alsoText(names: string[]): string {
+  if (names.length === 0) return ''
+  const last = names[names.length - 1]
+  const rest = names.slice(0, -1).join(', ')
+  return `, también ${rest ? `${rest} y ${last}` : last},`
 }
 
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
@@ -102,7 +109,13 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const keepsFood = pending !== undefined && brought === undefined
   const countsFood = brought !== undefined && (brought.length > 0 || (current?.entries ?? 0) > 0)
   // lo mismo con los avisos, si acá hay alguno
-  const keepsReminders = pending !== undefined && remindersIn(pending.backup) === '' && (current?.reminders ?? 0) > 0
+  const keepsReminders = pending !== undefined && remindersIn(pending.backup).length === 0 && (current?.reminders ?? 0) > 0
+  // y con el agua: se la nombra solo si hay en el archivo o acá
+  const water = pending?.backup.waterLogs
+  const keepsWater = pending !== undefined && water === undefined && (current?.water ?? 0) > 0
+  const bringsWater = water !== undefined && (water.length > 0 || (current?.water ?? 0) > 0)
+  const also = pending ? alsoText([...remindersIn(pending.backup), ...(bringsWater ? ['el agua'] : [])]) : ''
+  const keepsSomething = keepsFood || keepsWater
 
   const detail =
     backupFile === undefined
@@ -165,13 +178,14 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           )}
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
           {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
+          {keepsWater && <p className="m-0 text-sm font-semibold text-warn">El agua anotada queda como está.</p>}
           <p className="m-0 text-[13px] text-warn/80">
-            {keepsFood
-              ? `Se reemplazan los demás datos${remindersIn(pending.backup)} en todos tus dispositivos.`
-              : `Al restaurarlo se reemplazan los datos${remindersIn(pending.backup)} en todos tus dispositivos. No se mezclan.`}
+            {keepsSomething
+              ? `Se reemplazan los demás datos${also} en todos tus dispositivos.`
+              : `Al restaurarlo se reemplazan los datos${also} en todos tus dispositivos. No se mezclan.`}
           </p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
-            {keepsFood ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
+            {keepsSomething ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
           </button>
           <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">
             Cancelar
