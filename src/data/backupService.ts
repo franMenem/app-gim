@@ -1,4 +1,5 @@
 import { db as appDb, findOpenSession, type GymDb } from './db'
+import { readNotes } from './sync/outbox'
 import { createMetaRepo } from './dexie/meta'
 import type { BackupV1 } from '../domain/backup'
 import { isKeptMetaKey, nextStamp, sawStamp, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './sync/track'
@@ -79,7 +80,7 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
     }
     // sin cuenta, lo anotado de una fila que ya no está viajaría como borrado: se descarta
     if (!connected) {
-      const gone = await db.outbox.filter(o => brought.includes(o.table) && !restored.has(o.key)).primaryKeys()
+      const gone = (await readNotes(db, brought)).filter(o => !restored.has(o.key)).map(o => o.key)
       await db.outbox.bulkDelete(gone)
     }
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })

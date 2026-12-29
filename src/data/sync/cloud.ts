@@ -22,7 +22,8 @@ export async function markConnected(db: GymDb): Promise<void> {
 
 /** Lo apartado porque el servidor lo rechazó vuelve a la cola: el servidor o la app pudieron haberse arreglado. */
 async function unblock(db: GymDb): Promise<void> {
-  await db.outbox.toCollection().modify(annotation => void delete annotation.blocked)
+  // solo lo apartado: `modify` sobre todo fallaría en una anotación sin valor
+  await db.outbox.filter(annotation => annotation?.blocked !== undefined).modify(annotation => void delete annotation.blocked)
 }
 
 /** "Sincronizar ahora": reintenta también lo rechazado. */

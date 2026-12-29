@@ -2,6 +2,7 @@
 import { findOpenSession, type GymDb } from '../db'
 import { readRoutineWeek } from '../dexie/week'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
+import { readNote } from './outbox'
 import type { Change, Row } from './protocol'
 import { CURSOR_KEY, sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
 
@@ -64,7 +65,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
 
     for (const change of known) {
       const key = changeKey(change)
-      const annotation = await db.outbox.get(key)
+      const annotation = await readNote(db, key)
       if (annotation) {
         const flight = sent.get(key)
         // si ya viajó y el servidor contestó después de recibirla, ya no hay nada local que defender
@@ -90,7 +91,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
 
     // lo que viajó y no cambió mientras tanto deja de estar pendiente; lo rechazado queda apartado
     for (const [key, flight] of sent) {
-      const annotation = await db.outbox.get(key)
+      const annotation = await readNote(db, key)
       if (annotation?.token !== flight.token) continue
       if (flight.rejected === undefined) await db.outbox.delete(key)
       else await db.outbox.put({ ...annotation, blocked: flight.rejected })

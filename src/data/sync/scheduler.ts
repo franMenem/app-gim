@@ -1,4 +1,5 @@
 /** Cuándo sincronizar. Nada de esto bloquea una pantalla: las corridas van por detrás. */
+import { readNotes } from './outbox'
 import { liveQuery } from 'dexie'
 import type { GymDb } from '../db'
 import type { SyncOutcome } from './protocol'
@@ -56,7 +57,7 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
   // Lo nuevo por subir: cada anotación tiene un `token` propio. Lo apartado no cuenta.
   let seen: Set<string> | undefined
   const subscription = liveQuery(async () => {
-    const waiting = (await db.outbox.toArray()).filter(o => o.blocked === undefined)
+    const waiting = (await readNotes(db)).filter(o => o.blocked === undefined)
     const sessions = await db.sessions.bulkGet(waiting.filter(o => o.table === 'sessions').map(o => o.id))
     const finished = new Set(sessions.filter(s => s?.finishedAt).map(s => s!.id))
     // una sesión terminada, los avisos y la comida: se suele bloquear el teléfono enseguida, y ahí iOS frena la app

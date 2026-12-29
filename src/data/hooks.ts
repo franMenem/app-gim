@@ -8,6 +8,7 @@ import { routineWeek, type RoutineWeek } from '../domain/schedule'
 import type { BodyWeight, ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
+import { readNotes } from './sync/outbox'
 import { useCloudContext } from './cloudContext'
 import { findOpenSession } from './db'
 import type { PhoneState } from './reminders/phone'
@@ -373,7 +374,7 @@ export function useCloudStatus(): CloudStatus | undefined {
   const syncing = useSyncExternalStore(subscribeSyncing, () => isSyncing(db))
   const stored = useLiveQuery(async () => {
     const [lastSyncAt, problem] = await db.meta.bulkGet(['lastSyncAt', 'syncProblem'])
-    const outbox = await db.outbox.toArray()
+    const outbox = await db.transaction('r', db.tables, () => readNotes(db))
     const blocked = outbox.filter(o => o.blocked !== undefined).length
     return {
       pending: outbox.length - blocked,
@@ -414,7 +415,8 @@ export function useStalePending(): boolean {
   return useLiveQuery(async () => {
     if (!(await db.meta.get('cloudConnectedAt'))) return false
     const limit = Date.now() - STALE_AFTER_MS
-    return (await db.outbox.filter(o => Date.parse(o.queuedAt) < limit).count()) > 0
+    const notes = await db.transaction('r', db.tables, () => readNotes(db))
+    return notes.some(o => Date.parse(o.queuedAt) < limit)
   }, [db]) ?? false
 }
 

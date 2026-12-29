@@ -1,4 +1,5 @@
 /** Una corrida de sincronización: sube lo pendiente, baja las novedades y las aplica de una vez. */
+import { readNotes } from './outbox'
 import { checkForUpdate } from '../../lib/pwa'
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
@@ -30,8 +31,8 @@ const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table ==
 
 /** Lo anotado que todavía no viajó en esta corrida (ni está apartado), armado con la fila como está ahora. */
 async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]> {
-  return db.transaction('r', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox], async () => {
-    const waiting = (await db.outbox.toArray())
+  return db.transaction('r', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
+    const waiting = (await readNotes(db))
       .filter(o => o.blocked === undefined && sent.get(o.key)?.token !== o.token)
       .sort((a, b) => rank(a) - rank(b) || a.queuedAt.localeCompare(b.queuedAt))
       .slice(0, size)

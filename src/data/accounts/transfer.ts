@@ -8,6 +8,7 @@
  * origen anota qué filas son de quién (`transfer:<cuenta>`) y el destino de dónde vinieron (`transferFrom`). Se puede
  * repetir cualquier paso.
  */
+import { readNotes } from '../sync/outbox'
 import { backupOf, OpenSessionError } from '../backupService'
 import { findOpenSession, type GymDb } from '../db'
 import type { BackupV1 } from '../../domain/backup'
@@ -128,9 +129,10 @@ async function reservedRows(source: GymDb, reserved: Reserve): Promise<Rows> {
 async function merge(target: GymDb, table: SyncedTable, rows: Row[]): Promise<void> {
   const store = target.table<Row, string>(table)
   const local = await store.bulkGet(rows.map(r => r.id))
-  const notes = await target.outbox.bulkGet(rows.map(r => rowKey(table, r.id)))
+  const notes = new Map((await readNotes(target, [table])).map(note => [note.id, note]))
   const wins = rows.filter((row, i) => {
-    const kept = local[i]?.updatedAt ?? (notes[i]?.op === 'delete' ? notes[i].updatedAt : undefined)
+    const note = notes.get(row.id)
+    const kept = local[i]?.updatedAt ?? (note?.op === 'delete' ? note.updatedAt : undefined)
     return kept === undefined || Date.parse(row.updatedAt) > Date.parse(kept)
   })
   await store.bulkPut(wins)
