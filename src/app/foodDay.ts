@@ -102,8 +102,8 @@ export function useToday(): string {
 let here: Location
 const FOOD = /^\/comida(\/|$)/
 const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento)(\/|$)/
-// el día al que se está volviendo, mientras el historial retrocede
-let returningTo: string | undefined
+// con qué reemplazar la entrada a la que se llega, mientras el historial retrocede; `noted`: es el día de lo anotado
+let returning: { path: string; noted: boolean } | undefined
 
 /** A nivel de la app: sigue dónde está la persona y, al llegar a la primera entrada, la reemplaza por el día anotado. */
 export function useReturnToDay(): void {
@@ -114,13 +114,13 @@ export function useReturnToDay(): void {
     here = location
   })
   useEffect(() => {
-    const path = returningTo
-    returningTo = undefined
+    const target = returning
+    returning = undefined
     // solo vale para la llegada que pidió: retrocediendo, a la primera entrada
     // ni fuera de Comida: desarmando de más no se pisa otra sección
-    if (path === undefined || type !== 'POP' || stepsBack(location.state) > 0 || !FOOD.test(location.pathname)) return
-    noted = true
-    navigate(path, { replace: true })
+    if (!target || type !== 'POP' || stepsBack(location.state) > 0 || !FOOD.test(location.pathname)) return
+    noted = target.noted
+    navigate(target.path, { replace: true })
   }, [location.key])
 }
 
@@ -144,8 +144,25 @@ export function useGoToNotedDay(): (day: string) => void {
       navigate(path, { replace: true })
       return
     }
-    returningTo = path
+    returning = { path, noted: true }
     navigate(-steps)
+  }
+}
+
+/**
+ * Sale a la búsqueda desde la edición de un alimento que ya no está. Con dos entradas o más debajo, son su cantidad y
+ * la búsqueda. Con una, es la cantidad: se vuelve a ella para reemplazarla, así no queda atrás.
+ */
+export function useGoToSearch(): (path: string) => void {
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  return (path) => {
+    const steps = stepsBack(state)
+    if (steps >= 2) navigate(-2)
+    else if (steps === 1) {
+      returning = { path, noted: false }
+      navigate(-1)
+    } else navigate(path, { replace: true })
   }
 }
 

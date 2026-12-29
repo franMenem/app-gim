@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { BackLink } from '../../components/BackLink'
 import { AmountForm } from '../../components/food/AmountForm'
 import { FoodPage } from '../../components/food/FoodPage'
@@ -7,7 +7,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { useCustomFoods, useRecentEntries } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useRepos } from '../../data/ReposProvider'
-import { originNote, startAmount } from '../../domain/food/amount'
+import { keptAmount, originNote, startAmount, type Amount } from '../../domain/food/amount'
 import { dayTitle } from '../../domain/food/days'
 import { foodOptions, recentOptions } from '../../domain/food/search'
 import { MEALS } from '../../domain/food/totals'
@@ -17,7 +17,8 @@ import { addPath, customFoodPath, nextStep, readDayMeal, stepsBack } from '../fo
 export function FoodAmount() {
   const today = useToday()
   const [params] = useSearchParams()
-  const { state } = useLocation()
+  const { pathname, search, state } = useLocation()
+  const navigate = useNavigate()
   const { food } = useRepos()
   const goToNotedDay = useGoToNotedDay()
   const customs = useCustomFoods()
@@ -53,6 +54,9 @@ export function FoodAmount() {
 
   const last = recentOptions(entries, [option], openedOn)[0]?.last
   const note = originNote(option.origin, option.measure)
+  // lo escrito queda en la entrada del historial mientras se edita el alimento
+  const kept = (state as { cantidad?: Amount } | null)?.cantidad
+  const keep = (cantidad: Amount) => navigate(pathname + search, { replace: true, state: { pasos: stepsBack(state), cantidad } })
 
   return (
     <FoodPage>
@@ -62,18 +66,27 @@ export function FoodAmount() {
         // si a un propio le cambian la porción, la cantidad se arma de nuevo
         key={`${option.id}/${option.unitGrams}`}
         option={option}
-        initial={startAmount(option, last)}
+        initial={(kept && keptAmount(kept, option)) ?? startAmount(option, last)}
         submitLabel="Anotar"
         onSubmit={async (data) => {
           await food.addEntry({ ...data, day, meal })
           goToNotedDay(day)
         }}
       >
-        {note && <p className="m-0 text-sm text-muted">{note}</p>}
-        {!option.origin && (
-          <Link to={customFoodPath(day, meal, option.id)} state={nextStep(state)} className="flex h-12 items-center justify-center font-semibold text-accent">
-            Editar este alimento
-          </Link>
+        {(typed) => (
+          <>
+            {note && <p className="m-0 text-sm text-muted">{note}</p>}
+            {!option.origin && (
+              <Link
+                to={customFoodPath(day, meal, option.id)}
+                state={nextStep(state)}
+                onClick={() => typed && keep(typed)}
+                className="flex h-12 items-center justify-center font-semibold text-accent"
+              >
+                Editar este alimento
+              </Link>
+            )}
+          </>
         )}
       </AmountForm>
     </FoodPage>

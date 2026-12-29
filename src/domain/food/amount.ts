@@ -30,6 +30,14 @@ export function setAmountText(amount: Amount, text: string): Amount {
   return { ...amount, text, grams: typeof value === 'number' ? value * factor(amount) : undefined }
 }
 
+/** La cantidad escrita, contada con la unidad de ahora; `undefined` si era por unidades y ya no se puede. */
+export function keptAmount(kept: Amount, option: FoodOption): Amount | undefined {
+  const { unitGrams } = option
+  if (kept.mode === 'grams') return { ...kept, unitGrams }
+  if (unitGrams === undefined) return undefined
+  return { ...kept, unitGrams, grams: kept.grams === undefined ? undefined : (kept.grams / kept.unitGrams!) * unitGrams }
+}
+
 /** Convierte lo que se ve y deja los gramos exactos como estaban. `'units'` solo si hay unidad. */
 export function switchMode(amount: Amount, mode: AmountMode): Amount {
   if (amount.grams === undefined) return setAmountText({ ...amount, mode }, amount.text)

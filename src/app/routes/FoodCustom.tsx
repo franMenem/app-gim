@@ -1,19 +1,17 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { BackLink } from '../../components/BackLink'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FoodPage } from '../../components/food/FoodPage'
+import { SaveFooter, useSaving } from '../../components/food/Saving'
 import { Segmented } from '../../components/food/Segmented'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { primaryButton } from '../../components/Sheet'
 import { useCustomFoods } from '../../data/foodHooks'
 import { useRepos } from '../../data/ReposProvider'
 import { customDraft, validateCustomFood, type CustomDraft, type CustomFoodData } from '../../domain/food/customFood'
 import type { Meal } from '../../domain/food/totals'
 import type { CustomFood } from '../../domain/types'
-import { useToday } from '../foodDay'
+import { useGoToSearch, useToday } from '../foodDay'
 import { addPath, amountPath, readDayMeal, stepsBack } from '../foodPaths'
 
-const FAILED = 'No se pudo guardar. Probá de nuevo.'
 const GONE = 'Ese alimento ya no está.'
 
 export function FoodCustom() {
@@ -22,6 +20,7 @@ export function FoodCustom() {
   const { id } = useParams()
   const { state } = useLocation()
   const customs = useCustomFoods()
+  const goToSearch = useGoToSearch()
   // se queda con lo primero que leyó: lo que cambie o se borre debajo no pisa lo escrito
   const opened = useRef<CustomFood>()
 
@@ -39,20 +38,29 @@ export function FoodCustom() {
     )
   }
 
-  opened.current ??= customs?.find((food) => food.id === id)
+  // al pasar de editar uno a editar otro, el primero no vale
+  if (opened.current?.id !== id) opened.current = customs?.find((food) => food.id === id)
   return (
     <FoodPage>
       <ScreenHeader title="Editar alimento" back={amountPath(day, meal, id)} backLabel="Volver a la cantidad" pop={pop} />
       {opened.current ? (
-        <CustomForm day={day} meal={meal} food={opened.current} />
+        <CustomForm key={id} day={day} meal={meal} food={opened.current} />
       ) : !customs ? (
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
       ) : (
         <>
           <p className="m-0 text-muted">{GONE}</p>
-          <BackLink to={addPath(day, meal)} pop={false} className="flex h-12 items-center justify-center font-semibold text-accent">
+          <Link
+            to={addPath(day, meal)}
+            replace
+            onClick={(e) => {
+              e.preventDefault()
+              goToSearch(addPath(day, meal))
+            }}
+            className="flex h-12 items-center justify-center font-semibold text-accent"
+          >
             Buscar otro
-          </BackLink>
+          </Link>
         </>
       )}
     </FoodPage>
@@ -71,39 +79,18 @@ function CustomForm({ day, meal, food }: { day: string; meal: Meal; food?: Custo
     // arranca por porción: si no se mira el selector, pide el tamaño en vez de tomar los números por cada 100
     : { name: (state as { nombre?: string } | null)?.nombre ?? '', basis: 'portion', portion: '', kcal: '', protein: '', measure: 'g' }))
   const [error, setError] = useState<{ field: Field; error: string }>()
-  const [failure, setFailure] = useState<string>()
-  const [confirming, setConfirming] = useState(false)
-  const busy = useRef(false)
-  // guardar tarda: si mientras tanto se salió, no se navega
-  const shown = useRef(true)
-  useEffect(() => {
-    shown.current = true
-    return () => {
-      shown.current = false
-    }
-  }, [])
+  const saving = useSaving()
+  const goToSearch = useGoToSearch()
 
   const change = (more: Partial<CustomDraft>) => {
     setDraft({ ...draft, ...more })
     setError(undefined)
-    setConfirming(false)
+    saving.setConfirming(false)
   }
 
-  /** `action` devuelve a dónde salir. */
-  async function run(action: () => Promise<() => void>) {
-    if (busy.current) return
-    busy.current = true
-    setFailure(undefined)
-    try {
-      const leave = await action()
-      if (shown.current) leave()
-    } catch {
-      busy.current = false
-      // borrado en otro dispositivo: probar de nuevo no sirve
-      const gone = food && (await repo.customFood(food.id).then((found) => !found, () => false))
-      setFailure(gone ? GONE : FAILED)
-    }
-  }
+  // borrado en otro dispositivo: probar de nuevo no sirve
+  const explain = async () =>
+    (food && (await repo.customFood(food.id).then((found) => !found, () => false)) ? GONE : undefined)
 
   async function save(data: CustomFoodData) {
     const { id } = await repo.saveCustomFood(data, food?.id)
@@ -116,14 +103,14 @@ function CustomForm({ day, meal, food }: { day: string; meal: Meal; food?: Custo
 
   async function remove(id: string) {
     await repo.removeCustomFood(id)
-    // debajo están la cantidad del que se borró y la búsqueda
-    return stepsBack(state) > 1 ? () => navigate(-2) : () => navigate(addPath(day, meal), { replace: true })
+    return () => goToSearch(addPath(day, meal))
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    saving.clearFailure()
     const result = validateCustomFood(draft)
-    if (result.ok) return void run(() => save(result.food))
+    if (result.ok) return void saving.run(() => save(result.food), explain)
     setError(result)
     ;(event.currentTarget.elements.namedItem(result.field) as HTMLInputElement).focus()
   }
@@ -158,19 +145,7 @@ function CustomForm({ day, meal, food }: { day: string; meal: Meal; food?: Custo
       <TextField label={`Proteínas ${per} (opcional)`} unit="g" decimal {...field('protein')} />
       <p className="m-0 text-sm text-muted">Queda guardado en tu cuenta para la próxima.</p>
 
-      <div className="mt-auto flex flex-col gap-2">
-        {failure && <p role="alert" className="m-0 text-sm font-semibold text-warn">{failure}</p>}
-        <button type="submit" className={primaryButton}>Guardar</button>
-        {food && (
-          <button
-            type="button"
-            onClick={() => (confirming ? void run(() => remove(food.id)) : setConfirming(true))}
-            className="flex h-12 items-center justify-center font-semibold text-warn"
-          >
-            {confirming ? 'Tocá otra vez para borrar' : 'Borrar'}
-          </button>
-        )}
-      </div>
+      <SaveFooter saving={saving} submitLabel="Guardar" onRemove={food && (() => void saving.run(() => remove(food.id), explain))} />
     </form>
   )
 }

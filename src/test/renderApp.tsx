@@ -34,5 +34,6 @@ export function renderApp(path: string) {
     go: (to: string) => act(() => void router.navigate(to)),
     /** El gesto de atrás del teléfono. */
     back: () => act(() => void router.navigate(-1)),
+    forward: () => act(() => void router.navigate(1)),
   }
 }

@@ -141,6 +141,9 @@ describe('nuevo', () => {
     expect(screen.getByText('porción · 1.500 ml')).toBeInTheDocument()
     expect(label((await stored())[0])).toStrictEqual({ name: 'Jugo', basis: 'portion', kcal: 600, portionGrams: 1500, measure: 'ml' })
     expect(app.location()).toBe(AMOUNT((await stored())[0].id))
+    await user.click(button('Anotar'))
+    await waitFor(() => expect(app.location()).toBe('/comida'))
+    expect((await db.foodEntries.toArray())[0]).toMatchObject({ name: 'Jugo', measure: 'ml', grams: 1500, kcalPer100: 40 })
   })
 
   test('cambiar los selectores no convierte los números', async () => {
@@ -306,6 +309,31 @@ describe('editar', () => {
     expect((await stored())[0].name).toBe('Mía')
   })
 
+  test('al tocar Guardar se va el aviso de la falla anterior', async () => {
+    const food = await save()
+    const app = renderApp(EDIT(food.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    vi.spyOn(db.customFoods, 'put').mockRejectedValue(new Error('sin lugar'))
+    await app.user.click(button('Guardar'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
+    await app.user.clear(field('Nombre'))
+    await app.user.click(button('Guardar'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribí un nombre.')
+  })
+
+  test('pasar de editar uno a editar otro no muestra ni guarda el primero', async () => {
+    const first = await save({ name: 'Primero' })
+    const second = await save({ name: 'Segundo' })
+    const app = renderApp(EDIT(first.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    await replace(app, 'Nombre', 'A medias')
+    await app.go(EDIT(second.id))
+    await waitFor(() => expect(field('Nombre')).toHaveValue('Segundo'))
+    await app.user.click(button('Guardar'))
+    await amountBox()
+    expect((await stored()).map((f) => f.name).sort()).toEqual(['Primero', 'Segundo'])
+  })
+
   test('un :id que no existe', async () => {
     const app = renderApp(EDIT('no-esta'))
     expect(await screen.findByText(GONE)).toBeInTheDocument()
@@ -352,4 +380,141 @@ describe('borrar', () => {
     await app.user.click(button('Tocá otra vez para borrar'))
     await waitFor(() => expect(app.location()).toBe(ADD()))
   })
+})
+
+/* Desde dónde se puede haber llegado a editar, según cuántas entradas quedan debajo. */
+const ARRIVALS: Array<[string, (id: string) => Promise<ReturnType<typeof renderApp>>, string]> = [
+  ['día, búsqueda, cantidad (3 debajo)', async () => {
+    const app = await openDay()
+    await toEdit(app, 'Turroncito')
+    return app
+  }, '/comida'],
+  ['búsqueda abierta a mano (2 debajo)', async () => {
+    const app = await openDay(ADD())
+    await app.user.type(screen.getByRole('searchbox'), 'Turroncito')
+    await app.user.click(await link(/Turroncito/))
+    await app.user.click(await link('Editar este alimento'))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    return app
+  }, '/rutina'],
+  ['cantidad abierta a mano (1 debajo)', async (id) => {
+    const app = await openDay(AMOUNT(id))
+    await app.user.click(await link('Editar este alimento'))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    return app
+  }, '/rutina'],
+  ['edición abierta a mano (ninguna)', async (id) => {
+    const app = await openDay(EDIT(id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    return app
+  }, '/rutina'],
+]
+
+/** Anota algo desde la búsqueda a la que se salió: queda el día y nada de Comida atrás. */
+async function noteFromSearch(app: ReturnType<typeof renderApp>) {
+  await app.user.clear(screen.getByRole('searchbox'))
+  await app.user.type(screen.getByRole('searchbox'), 'banana')
+  await app.user.click((await screen.findAllByRole('link', { name: /Banana/ }))[0])
+  await amountBox()
+  await app.user.click(button('Anotar'))
+  await waitFor(() => expect(app.location()).toBe('/comida'))
+  await app.back()
+  expect(app.location()).toBe('/rutina')
+}
+
+describe.each(ARRIVALS)('salir a la búsqueda: %s', (_name, arrive, below) => {
+  const WAYS: Array<[string, (app: ReturnType<typeof renderApp>, id: string) => Promise<void>]> = [
+    ['borrando', async (app) => {
+      await app.user.click(button('Borrar'))
+      await app.user.click(button('Tocá otra vez para borrar'))
+    }],
+    ['con "Buscar otro"', async (app, id) => {
+      // borrado en otro lado: al volver a entrar a la edición ya no está
+      await repos.food.removeCustomFood(id)
+      await app.back()
+      await app.forward()
+      await app.user.click(await link('Buscar otro'))
+    }],
+  ]
+
+  test.each(WAYS)('%s: atrás', async (_way, leave) => {
+    const food = await save()
+    const app = await arrive(food.id)
+    await leave(app, food.id)
+    await waitFor(() => expect(app.location()).toBe(ADD()))
+    await settle()
+    await app.back()
+    expect(app.location()).toBe(below)
+  })
+
+  test.each(WAYS)('%s: anotar desde ahí', async (_way, leave) => {
+    const food = await save()
+    const app = await arrive(food.id)
+    await leave(app, food.id)
+    await waitFor(() => expect(app.location()).toBe(ADD()))
+    await settle()
+    await noteFromSearch(app)
+  })
+})
+
+describe('la cantidad escrita, al ir a editar el alimento', () => {
+  /** Desde la cantidad: escribir, editar el alimento, cambiar lo que sea y guardar. */
+  async function editAndReturn(write: (app: ReturnType<typeof renderApp>) => Promise<void>, change?: (app: ReturnType<typeof renderApp>) => Promise<void>) {
+    const food = await save()
+    const app = await openDay(AMOUNT(food.id))
+    await amountBox()
+    await write(app)
+    await app.user.click(await link('Editar este alimento'))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    await change?.(app)
+    await app.user.click(button('Guardar'))
+    await amountBox()
+    return app
+  }
+  const three = (app: ReturnType<typeof renderApp>) => replace(app, 'Cantidad', '3')
+
+  test('sin cambiar nada sigue ahí', async () => {
+    await editAndReturn(three)
+    expect(await amountBox()).toHaveValue('3')
+    expect(screen.getByText('porciones · 90 g')).toBeInTheDocument()
+  })
+
+  test('con otra porción quedan las unidades y cambian los gramos', async () => {
+    await editAndReturn(three, (app) => replace(app, 'Tamaño de la porción', '40'))
+    expect(await amountBox()).toHaveValue('3')
+    expect(screen.getByText('porciones · 120 g')).toBeInTheDocument()
+    expect(sums()).toHaveTextContent('396kcal')
+  })
+
+  test('escrita en gramos quedan los gramos', async () => {
+    await editAndReturn(async (app) => {
+      await app.user.click(button('Gramos'))
+      await replace(app, 'Cantidad', '50')
+    }, (app) => replace(app, 'Tamaño de la porción', '40'))
+    expect(await amountBox()).toHaveValue('50')
+    expect(button('Gramos')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('si ya no se puede contar por unidades, arranca de nuevo', async () => {
+    await editAndReturn(three, async (app) => {
+      await app.user.click(button('Cada 100 g'))
+      await app.user.clear(field('Tamaño de la porción (opcional)'))
+    })
+    expect(await amountBox()).toHaveValue('100')
+  })
+})
+
+test('cambiar la porción de algo ya comido por unidades: las mismas unidades, con el peso nuevo', async () => {
+  const food = await save()
+  await repos.food.addEntry({
+    day: YESTERDAY, meal: 'dinner', foodId: food.id, name: 'Turroncito', grams: 60, kcalPer100: 440, units: 2,
+    unitName: 'porción/porciones', measure: 'g',
+  })
+  const app = await openDay()
+  await toEdit(app, 'Turroncito')
+  await replace(app, 'Tamaño de la porción', '40')
+  await app.user.click(button('Guardar'))
+  expect(await amountBox()).toHaveValue('2')
+  expect(screen.getByText('porciones · 80 g')).toBeInTheDocument()
+  expect(sums()).toHaveTextContent('264kcal')
 })

@@ -1,9 +1,9 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { amountError, entryData, setAmountText, stepAmount, switchMode, unitsText, type Amount, type AmountMode, type EntryData } from '../../domain/food/amount'
 import { formatAmount, formatInt } from '../../domain/food/numbers'
 import type { FoodOption } from '../../domain/food/search'
 import { dayTotals } from '../../domain/food/totals'
-import { primaryButton } from '../Sheet'
+import { SaveFooter, useSaving } from './Saving'
 import { Segmented } from './Segmented'
 
 type Props = {
@@ -13,8 +13,8 @@ type Props = {
   /** Los dos dejan la pantalla si salen bien; si fallan, lanzan. */
   onSubmit(data: EntryData): Promise<void>
   onRemove?(): Promise<void>
-  /** Debajo de las calorías. */
-  children?: ReactNode
+  /** Debajo de las calorías; recibe la cantidad solo si la persona la cambió. */
+  children?: ReactNode | ((typed: Amount | undefined) => ReactNode)
 }
 
 const card = 'rounded-2xl border border-line bg-surface'
@@ -22,10 +22,8 @@ const card = 'rounded-2xl border border-line bg-surface'
 /** Unidades o gramos, − y +, lo que suma esa cantidad y el botón que la guarda. */
 export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, children }: Props) {
   const [amount, setAmount] = useState(initial)
-  const [failed, setFailed] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  // sigue puesto después de guardar: un segundo toque no anota dos veces mientras se sale
-  const busy = useRef(false)
+  const [typed, setTyped] = useState(false)
+  const saving = useSaving()
 
   const { measure } = option
   const measureName = measure === 'ml' ? 'Mililitros' : 'Gramos'
@@ -38,24 +36,13 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
 
   const change = (next: Amount) => {
     setAmount(next)
-    setConfirming(false)
-  }
-
-  async function run(action: () => Promise<void>) {
-    if (busy.current) return
-    busy.current = true
-    setFailed(false)
-    try {
-      await action()
-    } catch {
-      busy.current = false
-      setFailed(true)
-    }
+    setTyped(true)
+    saving.setConfirming(false)
   }
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (data) void run(() => onSubmit(data))
+    if (data) void saving.run(() => onSubmit(data))
   }
 
   return (
@@ -110,21 +97,9 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
         )}
       </div>
 
-      {children}
+      {typeof children === 'function' ? children(typed ? amount : undefined) : children}
 
-      <div className="mt-auto flex flex-col gap-2">
-        {failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo guardar. Probá de nuevo.</p>}
-        <button type="submit" disabled={!data} className={primaryButton}>{submitLabel}</button>
-        {onRemove && (
-          <button
-            type="button"
-            onClick={() => (confirming ? void run(onRemove) : setConfirming(true))}
-            className="flex h-12 items-center justify-center font-semibold text-warn"
-          >
-            {confirming ? 'Tocá otra vez para borrar' : 'Borrar'}
-          </button>
-        )}
-      </div>
+      <SaveFooter saving={saving} submitLabel={submitLabel} disabled={!data} onRemove={onRemove && (() => void saving.run(onRemove))} />
     </form>
   )
 }
