@@ -344,12 +344,6 @@ const quadCars: BodyFigure = {
   zone: { joint: 'hip' },
   cues: ['Círculo lo más grande posible y lento.', 'La pelvis no rota ni se hunde.', 'Hacé los dos sentidos.'],
 }
-const hydrants = variant(quadCars, {
-  name: 'Círculos de rodilla en cuadrupedia (fire hydrants)',
-  phases: fourCircle(1.2).map((p, i) => ({ ...p, text: ['Rodilla adelante', 'Abrila al costado, como una tapa', 'Dibujá el círculo atrás', 'Volvé al piso'][i] })),
-  cues: ['La rodilla sigue doblada a 90°.', 'Brazos estirados y pelvis quieta.', 'Hacé los dos sentidos.'],
-})
-
 /** Cuatro posiciones del pie, desde el índice `first`. */
 const footTurns = (first: number, seconds: number, text: string, times: number): BodyFigure['phases'] =>
   Array.from({ length: 4 * times }, (_, i) => ({ to: first + ((i + 1) % 4), seconds, text, linear: true }))
@@ -590,6 +584,44 @@ const topViews: SketchFigure[] = [
   fromTop('Y-T-W boca abajo en banco con mancuernas livianas', [REST, Y, T, W].map(letters), ytwPhases,
     ['Mancuernas livianas.', 'Juntá las escápulas sin encoger los hombros.', 'La frente mira al piso.'], 2),
 ]
+
+/* ── en cuatro apoyos, visto desde atrás: la rodilla se abre al costado ── */
+
+/** La cadera y los hombros no se mueven; `knee`, `ankle` y `toe` son de la pierna que trabaja. */
+function fromBehind(knee: Pt, ankle: Pt, toe: Pt): Shape[] {
+  return [
+    stroke('floor', 2, [24, 182], [216, 182]),
+    { type: 'line', points: [[56, 116], [208, 116]], tone: 'care', width: 2, dash: '4 5' },
+    stroke('far', 5, [100, 80], [78, 140], [72, 178]), stroke('far', 5, [140, 80], [162, 140], [168, 178]),
+    ring('far', 4, [120, 58], 13, 'surface'),
+    stroke('far', 5, [100, 80], [140, 80]),
+    stroke('body', 6, [120, 80], [120, 116]),
+    stroke('body', 6, [102, 116], [100, 172]), stroke('body', 8, [100, 172], [101, 179]),
+    stroke('body', 6, [102, 116], [138, 116]),
+    stroke('body', 6, [138, 116], knee, ankle), stroke('body', 8, ankle, toe),
+  ]
+}
+
+const hydrants: SketchFigure = {
+  name: 'Círculos de rodilla en cuadrupedia (fire hydrants)',
+  aliases: [],
+  view: 'sketch',
+  viewLabel: 'Visto desde atrás',
+  poses: [
+    fromBehind([140, 172], [139, 176], [139, 180]),
+    fromBehind([192, 136], [186, 162], [187, 170]),
+    fromBehind([184, 104], [182, 132], [183, 140]),
+    fromBehind([160, 154], [156, 172], [156, 179]),
+  ],
+  phases: [
+    { to: 1, seconds: 1.4, text: 'Abrí la rodilla al costado' },
+    { to: 2, seconds: 1.2, text: 'Dibujá el círculo arriba', linear: true },
+    { to: 3, seconds: 1.2, text: 'Seguí el círculo al bajar', linear: true },
+    { to: 0, seconds: 1, text: 'Volvé al piso' },
+  ],
+  still: 1,
+  cues: ['La rodilla sigue doblada a 90°.', 'La cadera nivelada, sin volcarte al otro lado.', 'Hacé los dos sentidos.'],
+}
 
 /* ── rotación externa acostado de lado, mirando de frente a la persona ── */
 

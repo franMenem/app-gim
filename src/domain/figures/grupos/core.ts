@@ -198,13 +198,13 @@ const superman: BodyFigure = {
   fixed: ['hip'],
   poses: [
     { anchor: [112, 171], torso: 90, leg: [90, 90], foot: 270, arm: [90, 90] },
-    { anchor: [112, 171], torso: 62, neck: 54, leg: [117, 117], foot: 297, arm: [64, 64] },
+    { anchor: [112, 171], torso: 78, neck: 82, leg: [102, 102], foot: 282, arm: [78, 78] },
   ],
-  phases: reps(1.5, 2, 1.5, ['Despegá brazos y piernas', 'Sostené 2 segundos', 'Bajá controlado']),
+  phases: reps(1.5, 2, 1.5, ['Despegá apenas brazos y piernas', 'Sostené 2 segundos', 'Bajá controlado']),
   still: 1,
   gear: [],
   zone: lower,
-  cues: ['Subí poco: estirate largo, no alto.', 'Mirá el piso, sin torcer el cuello.', 'Apretá el glúteo.'],
+  cues: ['Se sube poco: estirate largo, no alto.', 'Mirá el piso, sin tirar la cabeza atrás.', 'Cadera y panza apoyadas.'],
 }
 
 /* ── espinales en banco a 45° ── */
@@ -468,9 +468,16 @@ const twistRaise: BodyFigure = {
 const hanging = base('Hanging Leg Raises')
 const kneeRaise = variant(hanging, {
   name: 'Elevación de pelvis colgado con rodillas flexionadas',
-  aliases: ['Elevación de rodillas colgado'],
   poses: [hanging.poses[0], { ...hanging.poses[1], torso: -28, leg: [6, -122], foot: 100 }],
   cues: ['Rodillas flexionadas; lo que sube es la pelvis.', 'Sin balanceo.'],
+})
+
+/* La versión básica: las rodillas llegan a la altura de la cadera y la pelvis casi no se mueve. */
+const basicKneeRaise = variant(hanging, {
+  name: 'Elevación de rodillas colgado',
+  poses: [hanging.poses[0], { ...hanging.poses[1], torso: -6, neck: 18, leg: [4, -90], foot: 110 }],
+  phases: reps(1.5, 0.5, 2.5, ['Subí las rodillas', 'Hasta la altura de la cadera', 'Bajá lento']),
+  cues: ['Subí sin balancearte.', 'Rodillas hasta la altura de la cadera.', 'Bajá lento, sin dejarte caer.'],
 })
 
 /* ── V-ups y hollow ── */
@@ -526,5 +533,5 @@ const bentHollow = variant(hollow, {
 
 export const CORE: Figure[] = [
   obliqueFloor, plateFloor, floorLegRaise, towelPlank, superman, declineCrunch, floorCrunch, plateCrunch, twistCrunch, backExtension, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
-  plankSide, kneePlank, twistRaise, kneeRaise, vUps, tuckUps, hollow, bentHollow,
+  plankSide, kneePlank, twistRaise, kneeRaise, basicKneeRaise, vUps, tuckUps, hollow, bentHollow,
 ]

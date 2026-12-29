@@ -151,7 +151,7 @@ describe('catálogo', () => {
   test('toda figura dibujada a mano dice desde dónde se mira', () => {
     const sketches = FIGURES.filter((f) => f.view === 'sketch')
     expect(sketches.length).toBeGreaterThan(0)
-    for (const figure of sketches) expect([figure.name, figure.viewLabel]).toEqual([figure.name, expect.stringMatching(/^(Visto desde arriba|Primer plano del pie)$/)])
+    for (const figure of sketches) expect([figure.name, figure.viewLabel]).toEqual([figure.name, expect.stringMatching(/^(Visto desde arriba|Visto desde atrás|Primer plano del pie)$/)])
     expect(findFigure('90/90 transitions')).toMatchObject({ viewLabel: 'Visto desde arriba' })
     expect(findFigure('CARs de tobillo')).toMatchObject({ viewLabel: 'Primer plano del pie' })
   })
@@ -431,6 +431,44 @@ describe('catálogo', () => {
 
   test('el step-down frontal avisa que la rodilla no se va hacia adentro', () => {
     expect(body('Step-down frontal desde un cajón de 15 cm').cues.join(' ')).toContain('hacia adentro')
+  })
+
+  /** Grados que se levanta el segmento desde la horizontal. */
+  const lift = (from: Pt, to: Pt) => (Math.atan2(from[1] - to[1], Math.abs(to[0] - from[0])) * 180) / Math.PI
+
+  test('en los espinales en el piso se sube poco: brazos, pecho y piernas entre 0 y 15 grados', () => {
+    const superman = body('Espinales en el piso (Superman)')
+    const parts = (s: Skeleton) => [lift(s.hip, s.shoulder), lift(s.hip, s.nearAnkle), lift(s.nearShoulder, s.nearHand)]
+    for (const s of skeletons(superman)) {
+      for (const angle of parts(s)) {
+        expect(angle).toBeGreaterThan(-0.5)
+        expect(angle).toBeLessThanOrEqual(15)
+      }
+      // la cabeza sigue al tronco o mira al piso: nunca tirada atrás
+      expect(lift(s.shoulder, s.head)).toBeLessThanOrEqual(lift(s.hip, s.shoulder) + 0.5)
+    }
+    for (const angle of parts(solve(superman, superman.poses[superman.still]))) expect(angle).toBeGreaterThanOrEqual(10)
+  })
+
+  test('en la elevación de rodillas básica las rodillas llegan a la cadera y el tronco casi no se mueve', () => {
+    const raise = body('Elevación de rodillas colgado')
+    const top = solve(raise, raise.poses[raise.still])
+    expect(Math.abs(top.nearKnee[1] - top.hip[1])).toBeLessThan(4)
+    for (const s of skeletons(raise)) {
+      expect(s.nearKnee[1]).toBeGreaterThan(s.hip[1] - 4)
+      expect(Math.abs(90 - lift(s.hip, s.shoulder))).toBeLessThanOrEqual(7)
+    }
+  })
+
+  test('los fire hydrants se ven desde atrás, con la cadera nivelada y la rodilla abriéndose al costado', () => {
+    const hydrants = findFigure('Círculos de rodilla en cuadrupedia (fire hydrants)')!
+    if (hydrants.view !== 'sketch') throw new Error('se esperaba un dibujo desde atrás')
+    expect(hydrants.viewLabel).toBe('Visto desde atrás')
+    const lines = hydrants.poses.map((pose) => pose.flatMap((s) => (s.type === 'line' && s.tone === 'body' ? [s.points] : [])))
+    const pelvis = lines.map((pose) => pose.find((p) => p.length === 2 && p[0][1] === p[1][1])!)
+    for (const p of pelvis) expect(p).toEqual(pelvis[0])
+    const knee = lines.map((pose) => pose.find((p) => p.length === 3)![1])
+    expect(knee[hydrants.still][0] - knee[0][0]).toBeGreaterThan(40)
   })
 
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
