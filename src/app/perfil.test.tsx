@@ -666,3 +666,45 @@ test('al cambiar el día, la línea deja de decir "Hoy"', async () => {
     vi.useRealTimers()
   }
 })
+
+describe('un porcentaje distinto en cada serie, con peso corporal', () => {
+  const three = (targetLoad: string, sets = 3) => ({ ...item('Dominadas', targetLoad), sets })
+  const openDay = () => renderScreen(`/dia/${session.dayId}`, { '/dia/:dayId': <Day />, '/descanso': <div>Descanso</div> })
+  const set = (n: number) => screen.getByRole('button', { name: new RegExp(`^Serie ${n}\\b`) })
+
+  test('el día muestra los kilos de cada serie, deja vacía la que pide ayuda y repite la última en las de más', async () => {
+    await pullUps()
+    await start(three('70/75/85%', 4))
+    openDay()
+    expect(await screen.findByText('sin lastre · 3 kg · 12,5 kg')).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Dominadas' })).toHaveTextContent('70/75/85% de tu RM: 110 kg en total. Hoy pesás 80 kg.')
+    expect(screen.getByText('Necesitarías hasta 3 kg de ayuda (banda o máquina)')).toBeInTheDocument()
+    expect(screen.queryByText(ZERO)).not.toBeInTheDocument()
+    expect(set(1)).not.toHaveAccessibleName(/kg/)
+    expect(set(2)).toHaveAccessibleName(/\b3 kg/)
+    expect(set(3)).toHaveAccessibleName(/12,5 kg/)
+    expect(set(4)).toHaveAccessibleName(/12,5 kg/)
+  })
+
+  test('sin poder leer el perfil no precarga ninguna serie', async () => {
+    await pullUps()
+    await start(three('70/75/85%'))
+    await repos.sessions.logSet({
+      sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 40, reps: 5,
+      doneAt: new Date().toISOString(),
+    })
+    vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
+    openDay()
+    expect(await screen.findByText('No se pudo leer tu perfil: no puedo calcular los kilos.')).toBeInTheDocument()
+    expect(set(2)).not.toHaveAccessibleName(/kg/)
+    expect(set(3)).not.toHaveAccessibleName(/kg/)
+  })
+
+  test('la rutina muestra los mismos kilos y la línea del total', async () => {
+    await pullUps()
+    await repos.routines.importDraft(draft(three('70/75/85%')), 'Rutina')
+    renderScreen('/rutina', { '/rutina': <Routine /> })
+    expect(await screen.findByText(/sin lastre · 3 kg · 12,5 kg/)).toBeInTheDocument()
+    expect(screen.getByText('Necesitarías hasta 3 kg de ayuda (banda o máquina)')).toBeInTheDocument()
+  })
+})
