@@ -57,8 +57,10 @@ export function parseLoad(text: string | undefined): Load {
     const percent = parsePercent(body)
     return percent ? { from, to, percent } : { from, to }
   })
-  // Un rango al revés es un error de tipeo: no se sabe qué semanas quiso decir, así que no se calcula ninguna.
-  if (weeks.some((w) => w.from > w.to) || !weeks.some((w) => w.percent)) return { kind: 'text' }
+  // Un rango al revés o dos tramos que pisan la misma semana son un error de tipeo: no se sabe qué quiso decir,
+  // así que no se calcula ninguna.
+  const overlaps = weeks.some((a, i) => weeks.some((b, j) => i < j && a.from <= b.to && b.from <= a.to))
+  if (overlaps || weeks.some((w) => w.from > w.to) || !weeks.some((w) => w.percent)) return { kind: 'text' }
   return { kind: 'weeks', weeks }
 }
 

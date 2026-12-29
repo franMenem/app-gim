@@ -228,7 +228,7 @@ test('las filas en blanco no corren la numeración de la planilla', () => {
 describe('avisos de porcentaje', () => {
   const warningsFor = (values: Partial<Record<string, string>>) => ok(csv([HEADER, row({ ...base, ejercicio: 'Sentadilla', ...values })])).warnings
 
-  test.each(['bajar 10%', 'RPE 8 (75%)', '130%', 'Sem 1-2: 70% · Sem 3-4: 75% y bajar'])('avisa que no entendió "%s"', (carga) => {
+  test.each(['bajar 10%', 'RPE 8 (75%)', '130%', 'Sem 1-2: 70% · Sem 3-4: 75% y bajar', 'Sem 1-4: 70% · Sem 4-6: 80%'])('avisa que no entendió "%s"', (carga) => {
     expect(warningsFor({ carga })).toEqual([`Fila 2 · No entendí el porcentaje de "${carga}". Se muestra como texto.`])
   })
 

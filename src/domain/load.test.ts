@@ -31,6 +31,7 @@ test.each([
   '0%', '0,5%', '121%', '70-130%', '0-50%', '70%-75', '%', '75% 80%',
   'Sem 1-2: 60 kg · Sem 3-4: 65 kg', 'RPE 7 · Sem 1: 70%', '70% Sem 3: 75%',
   'Sem 4-3: 70%', 'Sem 1-2: 70% · Sem 4-3: 75%',
+  'Sem 1-4: 70% · Sem 4-6: 80%', 'Sem 3-4: 75% · Sem 1-3: 70%', 'Sem 2: 70% · Sem 2: 75%', 'Sem 1-4: 70% · Sem 2: 60 kg',
 ])('no hay nada que calcular: %j', (input) => {
   expect(parseLoad(input)).toEqual(text)
 })
@@ -114,11 +115,6 @@ test('plannedLoad con RM da los kilos', () => {
     { state: 'ready', percent: { low: 70, high: 75 }, weekly: true, maxKg: 61, lowKg: 42.5, highKg: 45 })
 })
 
-test('con semanas superpuestas gana la primera que contiene la semana', () => {
-  expect(plannedLoad('Sem 1-3: 70% · Sem 3-4: 80%', 3, 100)).toMatchObject({ lowKg: 70 })
-  expect(plannedLoad('Sem 3: 60 kg · Sem 3-4: 80%', 3, 100)).toEqual({ state: 'none' })
-})
-
 test('formatPercent usa coma decimal', () => {
   expect(formatPercent({ low: 75 })).toBe('75%')
   expect(formatPercent({ low: 72.5, high: 75 })).toBe('72,5-75%')
@@ -158,7 +154,7 @@ test('loadEffects escribe los rangos con guion', () => {
 })
 
 describe('hasUnreadPercent', () => {
-  test.each(['bajar 10%', 'RPE 8 (75%)', 'Sem 1: 70% · Sem 2: 75% suave'])('"%s" tiene un porcentaje sin entender', (text) => {
+  test.each(['bajar 10%', 'RPE 8 (75%)', 'Sem 1: 70% · Sem 2: 75% suave', 'Sem 1-4: 70% · Sem 4-6: 80%'])('"%s" tiene un porcentaje sin entender', (text) => {
     expect(hasUnreadPercent(text)).toBe(true)
   })
   test.each([undefined, '75%', '75 kg', 'Sem 1: 70% · Sem 2: 60 kg'])('"%s" no', (text) => {

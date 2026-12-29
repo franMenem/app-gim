@@ -45,6 +45,7 @@ RM: el peso máximo que se puede levantar una sola vez en un ejercicio.
 - Porcentaje: `75%`, `72,5 %`, `70-75%`, `70%-75%`, con "RM" o "1RM" opcional al final, solo o con "de" o "del" ("75% del 1RM"). De 1 a 120. Nada más en el tramo.
 - Semanas: `Sem 1:`, `Sem 1-2:`, `Semana 3:`, `Semanas 3-4:`, sin distinguir mayúsculas. Entre tramos vale `·`, `;`, `|`, `/`, `,`, espacio o salto de línea. En rangos y semanas, `-` y `–` valen igual.
 - Si ningún tramo es un porcentaje ("Sem 1-2: 60 kg · Sem 3-4: 65 kg"), todo es `text`.
+- Un rango al revés (`Sem 4-3`) o dos tramos que pisan la misma semana (`Sem 1-4` y `Sem 4-6`) dejan todo como `text`: no se sabe qué se quiso decir.
 - Un tramo que no es un porcentaje ("Sem 5: 70 kg") vale como texto solo para esa semana.
 - "RPE 7", "75 kg", "bajar 10%", "RPE 8 (75%)": texto. Se prefiere no calcular antes que calcular mal.
 - Rango: se muestran los dos ("42,5 a 45 kg") y se precarga el más bajo.
