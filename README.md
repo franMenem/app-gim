@@ -107,13 +107,25 @@ npx playwright install webkit     # una sola vez
 npm run build && npm run e2e      # recorrido completo en un navegador sin interfaz
 ```
 
+Para ir más rápido mientras se trabaja:
+
+```bash
+npm test -- src/data/sync         # solo los archivos cuya ruta coincida
+npm run e2e -- comida             # un solo recorrido (después de `npm run build`)
+npm run e2e -- --workers=2        # si la máquina está cargada: más lento y con menos memoria
+```
+
+Las corridas al azar de cuentas están repartidas en `src/data/accounts/random1.test.ts` a `random4.test.ts`. Para explorar otras semillas: `AZAR_RUNS=2000 AZAR_SEED=1000 npm test -- src/data/accounts/random`.
+
 Para el servidor hacen falta además [uv](https://docs.astral.sh/uv/), Python 3.14 y PostgreSQL 15:
 
 ```bash
 uv sync
-npm run test:api       # pruebas del servidor
+npm run test:api       # pruebas del servidor, en 4 procesos
 npm run probar-nube    # app y servidor en local, con una base propia
 ```
+
+Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
 `npm run e2e` también necesita todo eso: `avisos.spec.ts`, `comida.spec.ts`, `cuentas.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
