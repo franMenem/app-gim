@@ -51,6 +51,13 @@ python3 -I scripts/alimentos.py <zip de SR Legacy> <zip de FNDDS>
 
 El script comprueba que sean esos archivos y, si algo no cierra, lista los errores y no escribe nada. Si sale bien, escribe `src/data/foods.json` y `data/alimentos-revision.md`. Antes de publicar, en esa lista hay que mirar que cada nombre corresponda a la descripción de USDA que tiene al lado, que el origen (directo, parecido o receta) sea cierto y que las kcal y el peso de la unidad sean razonables.
 
+## Agua
+
+En Hoy se suma un vaso o una botella con un toque y se puede deshacer lo último. En `/agua` están lo de hoy y los últimos 14 días, y en Ajustes el objetivo por día y el tamaño del vaso y de la botella. Anda sin señal y se sincroniza con tu cuenta.
+
+- La app no calcula ni recomienda cuánta agua tomar. Se usa con el objetivo que ponés o sin ninguno.
+- Se guarda lo que anotás: cuántos mililitros, qué día y a qué hora.
+
 ## Cómo está hecha
 
 React, TypeScript, Vite, Tailwind, Dexie (IndexedDB), Papa Parse y vite-plugin-pwa. Las pruebas usan Vitest y Playwright.
