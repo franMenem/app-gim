@@ -1,4 +1,5 @@
 import { db } from './db'
+import { createAliasRepo } from './dexie/aliases'
 import { createFoodRepo } from './dexie/food'
 import { createHistoryRepo } from './dexie/history'
 import { createMaxRepo } from './dexie/maxes'
@@ -11,6 +12,7 @@ import type { Repos } from './repositories'
 /** Arma los repositorios sobre la única instancia `db`. */
 export function createRepos(): Repos {
   return {
+    aliases: createAliasRepo(db),
     routines: createRoutineRepo(db),
     sessions: createSessionRepo(db),
     history: createHistoryRepo(db),
