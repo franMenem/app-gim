@@ -48,7 +48,7 @@ async function rename(day: string, position: number, to: string, answer?: 'same'
   const edit: ItemEdit = { name: { openedWith: stored.name }, keepAlternatives: true }
   const result = await routines.updateItem({ ...stored, name: to }, edit)
   if (result.status !== 'question' || answer === undefined) return result
-  return routines.updateItem({ ...stored, name: to }, { ...edit, name: { openedWith: stored.name, answer: { kind: result.question.kind, same: answer === 'same' } } })
+  return routines.updateItem({ ...stored, name: to }, { ...edit, name: { openedWith: stored.name, answer: { kind: result.question.kind, same: answer === 'same', current: result.question.current } } })
 }
 
 let setNumber = 0
@@ -158,7 +158,9 @@ describe('con equivalencias', () => {
     expect(await picture()).toEqual([
       'Jueves 0: Sentadila', 'Jueves 1: Press (Fondos)', 'Lunes 0: Sentadila', 'Lunes 1: Remo (Sentadila, Jalón)', 'Viernes 0: Sentadila',
     ])
-    expect(await table()).toEqual(['sentadilla>Sentadila'])
+    // la equivalencia vieja queda, ignorada: un cambio hecho sin señal desde el otro nombre no puede soltar la historia
+    expect(await table()).toEqual(['sentadila>Sentadilla', 'sentadilla>Sentadila'])
+    expect((await names()).show('Sentadilla')).toBe('Sentadila')
     expect(await weights('Sentadilla')).toEqual([70])
   })
 
@@ -207,6 +209,74 @@ describe('con equivalencias', () => {
     expect(await table()).toEqual(['press>Sentadilla', 'sentadila>Sentadilla'])
   })
 
+  test('"Sí" desde un ejercicio que quedó con el nombre viejo mueve todo el grupo', async () => {
+    const jueves = await find('Jueves', 0)
+    await routines.updateItem({ ...jueves, name: 'Sentadila' })
+    await rename('Jueves', 0, 'Hack', 'same')
+    for (const [day, position] of [['Jueves', 0], ['Lunes', 0], ['Viernes', 0]] as const) {
+      expect((await find(day, position)).name).toBe('Hack')
+    }
+    expect((await names()).show('Sentadilla')).toBe('Hack')
+    expect(await weights('Hack')).toEqual([70])
+  })
+
+  test('"Juntar" renombra también los del otro grupo escritos de otra forma', async () => {
+    const at = '2026-10-01T09:00:00.000Z'
+    await db.exerciseAliases.add({ id: 'hack viejo', fromName: 'Hack viejo', toName: 'Hack', renamedAt: at, createdAt: at, updatedAt: at })
+    const remo = await find('Lunes', 1)
+    await routines.updateItem({ ...remo, name: 'Hack Viejo', alternatives: [] })
+    const press = await find('Jueves', 1)
+    await routines.updateItem({ ...press, name: 'HACK', alternatives: [] })
+    await rename('Lunes', 0, 'Hack', 'same')
+    expect((await find('Lunes', 1)).name).toBe('Hack')
+    expect((await find('Jueves', 1)).name).toBe('Hack')
+  })
+
+  test('un RM cargado después de juntar es posterior a todos los del grupo, aunque este reloj atrase', async () => {
+    await addMax('Sentadila', 80)
+    const [max] = await db.exerciseMaxes.toArray()
+    await db.exerciseMaxes.put({ ...max, setAt: '2099-01-01T00:00:00.000Z' })
+    const saved = await addMax('Sentadilla', 85)
+    expect(Date.parse(saved.setAt)).toBeGreaterThan(Date.parse('2099-01-01T00:00:00.000Z'))
+    expect((await maxes.forExercise('sentadilla')).map((m) => m.weightKg)).toEqual([85, 80])
+  })
+
+  test('un cambio nuevo queda después de los ya vistos, aunque este reloj atrase', async () => {
+    const [first] = await aliases.list()
+    await db.exerciseAliases.put({ ...first, renamedAt: '2099-01-01T00:00:00.000Z' })
+    await rename('Lunes', 0, 'Hack', 'same')
+    const newest = (await db.exerciseAliases.get('sentadilla'))!
+    expect(Date.parse(newest.renamedAt)).toBeGreaterThan(Date.parse('2099-01-01T00:00:00.000Z'))
+    expect((await names()).show('Sentadila')).toBe('Hack')
+  })
+
+  test('corregir acentos de un nombre anterior alcanza los que quedaron con ese nombre, y no los actuales', async () => {
+    for (const day of ['Jueves', 'Viernes']) await routines.updateItem({ ...(await find(day, 0)), name: 'Sentadila' })
+    await rename('Jueves', 0, 'Sentadíla')
+    expect((await find('Viernes', 0)).name).toBe('Sentadíla')
+    expect((await find('Lunes', 0)).name).toBe('Sentadilla')
+  })
+
+  test('si el nombre actual del otro cambió entre la hoja y la respuesta, no escribe nada', async () => {
+    const press = await find('Jueves', 1)
+    const edit: ItemEdit = { name: { openedWith: press.name }, keepAlternatives: true }
+    const asked = await routines.updateItem({ ...press, name: 'Sentadila' }, edit)
+    if (asked.status !== 'question') throw new Error('tenía que preguntar')
+    await rename('Lunes', 0, 'Hack', 'same')
+    const before = await picture()
+    const result = await routines.updateItem({ ...press, name: 'Sentadila' },
+      { ...edit, name: { openedWith: press.name, answer: { kind: 'reserved', same: true, current: asked.question.current } } })
+    expect(result.status).toBe('changed')
+    expect(await picture()).toEqual(before)
+  })
+
+  test('al quitar una alternativa repetida, su nota pasa a la que queda', async () => {
+    const press = await find('Jueves', 1)
+    await routines.updateItem({ ...press, alternatives: [{ name: 'Sentadilla' }, { name: 'Sentadila', note: 'Con pausa' }, { name: 'Fondos' }] })
+    await rename('Jueves', 0, 'Sentadila')
+    expect((await find('Jueves', 1)).alternatives).toEqual([{ name: 'Sentadila', note: 'Con pausa' }, { name: 'Fondos' }])
+  })
+
   test('separar después de juntar deja series y RM como estaban', async () => {
     await log('Press', 40, '2026-10-02T10:00:00.000Z')
     await addMax('Press', 50)
@@ -252,7 +322,7 @@ describe('con el editor abierto', () => {
     const edit: ItemEdit = { name: { openedWith: opened.name }, keepAlternatives: true }
     const result = await routines.updateItem({ ...opened, name: 'Sentadilla trasera' }, edit)
     expect(result).toMatchObject({ status: 'question', question: { kind: 'ask' } })
-    await routines.updateItem({ ...opened, name: 'Sentadilla trasera' }, { ...edit, name: { openedWith: opened.name, answer: { kind: 'ask', same: true } } })
+    await routines.updateItem({ ...opened, name: 'Sentadilla trasera' }, { ...edit, name: { openedWith: opened.name, answer: { kind: 'ask', same: true, current: 'Sentadilla trasera' } } })
     expect((await find('Jueves', 0)).name).toBe('Sentadilla trasera')
     expect((await names()).show('Sentadila')).toBe('Sentadilla trasera')
   })
@@ -260,7 +330,7 @@ describe('con el editor abierto', () => {
   test('tocado cuando del otro lado respondieron "No": el otro nombre queda aparte', async () => {
     const opened = await find('Lunes', 0)
     await routines.updateItem({ ...opened, name: 'Hack' })
-    await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: true } } })
+    await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: true, current: 'Sentadilla' } } })
     expect((await find('Lunes', 0)).name).toBe('Sentadilla')
     expect((await names()).keyOf('Hack')).toBe('hack')
   })
@@ -271,9 +341,12 @@ describe('con el editor abierto', () => {
     // la hoja era la 1; mientras tanto el nombre nuevo pasó a ser un nombre anterior de otro ejercicio
     const at = '2026-10-01T10:00:00.000Z'
     await db.exerciseAliases.add({ id: 'sentadilla', fromName: 'Sentadilla', toName: 'Prensa', renamedAt: at, createdAt: at, updatedAt: at })
-    const result = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: true } } })
-    expect(result).toMatchObject({ status: 'question', question: { kind: 'reserved' } })
+    const result = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: true, current: 'Sentadilla' } } })
+    expect(result.status).toBe('changed')
     expect(await picture()).toEqual(before)
+    // sin la respuesta vieja, el editor recibe la pregunta que corresponde ahora
+    const asked = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name } })
+    expect(asked).toMatchObject({ status: 'question', question: { kind: 'reserved' } })
     expect(await table()).toEqual(['sentadilla>Prensa'])
   })
 
@@ -282,7 +355,7 @@ describe('con el editor abierto', () => {
     const at = '2026-10-01T10:00:00.000Z'
     await db.exerciseAliases.add({ id: 'sentadilla', fromName: 'Sentadilla', toName: 'Sentadila', renamedAt: at, createdAt: at, updatedAt: at })
     const before = await picture()
-    const result = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: false } } })
+    const result = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: false, current: 'Sentadilla' } } })
     expect(result.status).toBe('changed')
     expect(await picture()).toEqual(before)
   })

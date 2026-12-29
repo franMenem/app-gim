@@ -24,15 +24,18 @@ export function renameKind(names: ExerciseNames, openedWith: string, typed: stri
   return names.keyOf(typed) === after ? 'ask' : 'reserved'
 }
 
-/** Sin alternativas repetidas ni iguales al ejercicio. */
+/** Sin alternativas repetidas ni iguales al ejercicio. La nota de una repetida pasa a la que queda, si no tenía. */
 function cleanAlternatives(name: string, alternatives: RoutineItem['alternatives']): RoutineItem['alternatives'] {
-  const seen = new Set([exerciseKey(name)])
-  return alternatives.filter((alternative) => {
+  const own = exerciseKey(name)
+  const kept = new Map<string, RoutineItem['alternatives'][number]>()
+  for (const alternative of alternatives) {
     const key = exerciseKey(alternative.name)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+    if (key === own) continue
+    const first = kept.get(key)
+    if (!first) kept.set(key, alternative)
+    else if (!first.note && alternative.note) kept.set(key, { ...first, note: alternative.note })
+  }
+  return [...kept.values()]
 }
 
 /**

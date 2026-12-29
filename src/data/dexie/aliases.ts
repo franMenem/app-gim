@@ -72,6 +72,8 @@ export async function saveRenamedItem(
   const kind = renameKind(names, openedWith, typed)
   const asks = kind === 'ask' || kind === 'reserved'
   if (answer && answer.kind !== kind && !asks) return { status: 'changed' }
+  // la hoja nombraba a este ejercicio de otra forma: lo que se contestó no era sobre lo que hay ahora
+  if (answer && answer.current !== names.show(typed)) return { status: 'changed' }
 
   const joinedKeys = [...new Set([...names.keysOf(openedWith), ...names.keysOf(typed)])]
   const join = asks && answer?.kind === kind && answer.same
@@ -131,10 +133,8 @@ export async function saveRenamedItem(
   if (join) await moveRoot()
   else if (kind === 'respell') await respellCurrent()
   else if (kind === 'revert' && after === root) await respellCurrent()
-  else if (kind === 'revert') {
-    await db.exerciseAliases.delete(after)
-    await trackDelete(db, 'exerciseAliases', [{ id: after, updatedAt: stamp }])
-    await moveRoot()
-  }
+  // La equivalencia de `after` queda: la nueva es más nueva y la regla de círculos la ignora. Borrarla soltaría la
+  // historia si otro dispositivo, sin señal, está cambiando este mismo nombre por un tercero.
+  else if (kind === 'revert') await moveRoot()
   return { status: 'saved' }
 }

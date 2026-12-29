@@ -370,7 +370,7 @@ async function run(seed: number): Promise<void> {
       const result = await d.routines.updateItem(changed, edit)
       if (result.status !== 'question') return
       nameCases.renamed++
-      await d.routines.updateItem(changed, { ...edit, name: { openedWith: item.name, answer: { kind: result.question.kind, same: true } } })
+      await d.routines.updateItem(changed, { ...edit, name: { openedWith: item.name, answer: { kind: result.question.kind, same: true, current: result.question.current } } })
     })
   }
 

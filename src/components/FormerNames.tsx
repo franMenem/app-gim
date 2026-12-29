@@ -21,7 +21,7 @@ export function FormerNames({ names }: { names: ExerciseAlias[] }) {
   }
 
   return (
-    <section aria-labelledby="nombres-anteriores" className="flex flex-col gap-2">
+    <section aria-labelledby="nombres-anteriores" className="flex flex-col gap-2 [overflow-wrap:anywhere]">
       <h2 id="nombres-anteriores" className={sectionTitle}>Nombres anteriores</h2>
       <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-[14px] border border-line bg-surface p-0">
         {names.map((alias) => (

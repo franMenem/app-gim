@@ -40,12 +40,23 @@ test.afterEach(async () => {
 
 async function fits(page: Page, box: Locator): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-  expect(await box.evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(true)
+  const cut = await box.evaluate((root) => {
+    const edge = root.getBoundingClientRect()
+    return [root, ...Array.from(root.querySelectorAll('*'))]
+      .filter((el) => {
+        const { left, right, width } = el.getBoundingClientRect()
+        if (width === 0) return false
+        // un texto que no parte no agranda su caja: se ve en que su contenido no entra
+        return left < edge.left - 0.5 || right > edge.right + 0.5 || (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+      })
+      .map((el) => `${el.tagName} ${el.textContent}`)
+  })
+  expect(cut).toEqual([])
 }
 
 /** Desde Rutina: abre el editor del primer ejercicio con ese nombre y guarda el nuevo. */
 async function rename(page: Page, from: string, to: string): Promise<void> {
-  await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
+  await page.goto('/rutina')
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await page.getByRole('link', { name: `Editar ${from}` }).first().click()
   await page.getByLabel('Nombre').fill(to)
@@ -129,4 +140,41 @@ test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser 
   await page.setViewportSize({ width: 320, height: 568 })
   await fits(page, sheet)
   await page.screenshot({ path: info.outputPath('juntar-320.png') })
+})
+
+test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se puede ver entero', async ({ browser }, info) => {
+  const long = 'Sentadillabulgaraconmancuernasydeficitenescalon'
+  const { page } = await Device.open(browser, 'iphone', 4340, API)
+  await enterAs(page, 'ana')
+  await importRoutine(page, rutina)
+  await startDay(page, 'lunes')
+  await tickNext(page)
+  await finishSession(page)
+
+  await rename(page, 'Sentadila', long)
+  const sheet = page.getByRole('dialog', { name: 'Cambiaste el nombre' })
+  await page.setViewportSize({ width: 320, height: 568 })
+  await fits(page, sheet)
+  await answer(page, sheet, /Sí, solo cambia el nombre/)
+  await page.goto('/progreso')
+  await page.getByRole('link', { name: new RegExp(long) }).click()
+  await page.getByRole('button', { name: 'Separar Sentadila' }).click()
+  const former = page.getByRole('region', { name: 'Nombres anteriores' })
+  await fits(page, former)
+
+  // el caso largo: juntar con un nombre que ya tiene historial
+  await rename(page, 'Press banca', long)
+  const join = page.getByRole('dialog', { name: `Ya tenés "${long}"` })
+  await fits(page, join)
+  const warning = join.getByText(/^Si los juntás/)
+  await warning.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('juntar-largo-320.png') })
+  // el título se desplaza con el resto: si quedara fijo, en esta pantalla no quedaría lugar para leer
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  const shown = await warning.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const scroller = el.parentElement!.getBoundingClientRect()
+    return box.top >= scroller.top - 0.5 && box.bottom <= scroller.bottom + 0.5 && scroller.height >= 150
+  })
+  expect(shown).toBe(true)
 })

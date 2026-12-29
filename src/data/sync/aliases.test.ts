@@ -49,7 +49,7 @@ async function rename(device: Device, id: string, to: string): Promise<void> {
   const item: RoutineItem = { ...stored, name: to }
   const result = await device.routines.updateItem(item, edit)
   if (result.status === 'question') {
-    await device.routines.updateItem(item, { ...edit, name: { openedWith: stored.name, answer: { kind: result.question.kind, same: true } } })
+    await device.routines.updateItem(item, { ...edit, name: { openedWith: stored.name, answer: { kind: result.question.kind, same: true, current: result.question.current } } })
   }
 }
 const names = async (device: Device) => exerciseNames(await device.aliases.list())
@@ -91,6 +91,22 @@ describe('dos dispositivos', () => {
     await sync(iphone, 1)
     expect(sent.indexOf('exerciseAliases')).toBeGreaterThanOrEqual(0)
     expect(sent.indexOf('exerciseAliases')).toBeLessThan(sent.indexOf('routineItems'))
+  })
+
+  test('uno vuelve al nombre anterior mientras el otro, sin señal, lo cambia por un tercero: la historia no se corta', async () => {
+    const { tree, session } = await both()
+    const item = tree.days[0].items[0]
+    later()
+    await tick(iphone, session.id, item.id, 1, { exerciseName: item.name, reps: 7 })
+    await rename(iphone, item.id, 'Sentadilla')
+    await settle()
+    await rename(iphone, item.id, item.name)
+    await rename(compu, item.id, 'Hack')
+    await settle()
+    for (const device of [iphone, compu]) {
+      expect((await names(device)).show(item.name)).toBe('Hack')
+      expect(await reps(device, 'Hack')).toEqual([7])
+    }
   })
 
   test('X por Y contra X por Z: gana el cambio más nuevo', async () => {

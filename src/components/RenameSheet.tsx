@@ -57,6 +57,7 @@ export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
     <Sheet
       label={title}
       title={title}
+      longNames
       footer={
         <>
           <button type="button" onClick={answer(true)} className={`${primaryButton} flex-col`}>

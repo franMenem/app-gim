@@ -32,7 +32,7 @@ export interface RoutineRepo {
 export type AskKind = Extract<RenameKind, 'ask' | 'reserved'>
 export type ItemEdit = {
   /** Sin esto no se tocó el campo nombre y queda el guardado, aunque haya cambiado con el editor abierto. */
-  name?: { openedWith: string; answer?: { kind: AskKind; same: boolean } }
+  name?: { openedWith: string; answer?: { kind: AskKind; same: boolean; current: string } }
   keepAlternatives?: boolean
 }
 /** Un ejercicio de una rutina que va a cambiar de nombre. */

@@ -211,7 +211,7 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
   }
 
   /** Guarda un ejercicio que ya existe, o abre la pregunta si cambió de nombre. */
-  async function write(pending: Pending, same?: { kind: RenameQuestion['kind']; same: boolean }): Promise<void> {
+  async function write(pending: Pending, same?: NonNullable<NonNullable<ItemEdit['name']>['answer']>): Promise<void> {
     const { fields, edit, toPosition } = pending
     const result = await routines.updateItem(fields, same && edit.name ? { ...edit, name: { ...edit.name, answer: same } } : edit)
     // lo que se contestó ya no vale: se vuelve a mirar qué hay que preguntar
@@ -226,7 +226,7 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
     if (saving.current || !renaming) return
     saving.current = true
     try {
-      await write(renaming.pending, { kind: renaming.question.kind, same })
+      await write(renaming.pending, { kind: renaming.question.kind, same, current: renaming.question.current })
     } catch {
       setRenaming(undefined)
       setSaveFailed(true)
