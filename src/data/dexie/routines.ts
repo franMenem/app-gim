@@ -109,6 +109,16 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
       })
     },
 
+    async setWeek(routineId, week, startedAt) {
+      await db.transaction('rw', db.routines, db.outbox, db.meta, async () => {
+        const routine = await db.routines.get(routineId)
+        if (!routine) throw new Error('La rutina no existe')
+        const changed = { ...routine, currentWeek: week, weekStartedAt: startedAt ?? now(), updatedAt: await nextStamp(db) }
+        await db.routines.put(changed)
+        await trackPut(db, 'routines', [changed])
+      })
+    },
+
     async remove(routineId) {
       await db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.outbox, db.meta], async () => {
         const dayIds = (await db.routineDays.where('routineId').equals(routineId).primaryKeys()) as string[]

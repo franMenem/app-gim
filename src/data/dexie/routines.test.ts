@@ -94,6 +94,35 @@ describe('RoutineRepo', () => {
     expect((await routines.getActiveTree())?.routine.id).toBe(a.id)
   })
 
+  test('setWeek guarda la semana y su comienzo: ahora o el que se pase', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const r = await routines.importDraft(sampleDraft(), 'A')
+    expect('currentWeek' in r || 'weekStartedAt' in r).toBe(false)
+
+    freezeAt('2026-10-28T10:00:00.000Z')
+    await routines.setWeek(r.id, 2)
+    expect((await routines.getTree(r.id))?.routine).toMatchObject(
+      { currentWeek: 2, weekStartedAt: '2026-10-28T10:00:00.000Z', updatedAt: '2026-10-28T10:00:00.000Z' })
+
+    freezeAt('2026-10-29T10:00:00.000Z')
+    await routines.setWeek(r.id, 1, '2026-10-20T10:00:00.000Z')
+    expect((await routines.getTree(r.id))?.routine).toMatchObject({ currentWeek: 1, weekStartedAt: '2026-10-20T10:00:00.000Z' })
+
+    await expect(routines.setWeek('no-existe', 2)).rejects.toThrow('La rutina no existe')
+  })
+
+  test('volver a una rutina conserva su semana', async () => {
+    freezeAt('2026-10-20T10:00:00.000Z')
+    const a = await routines.importDraft(sampleDraft(), 'A')
+    await routines.setWeek(a.id, 3)
+    freezeAt('2026-10-21T10:00:00.000Z')
+    const b = await routines.importDraft(sampleDraft(), 'B')
+    expect('currentWeek' in b).toBe(false)
+    freezeAt('2026-10-22T10:00:00.000Z')
+    await routines.activate(a.id)
+    expect((await routines.getTree(a.id))?.routine).toMatchObject({ currentWeek: 3, weekStartedAt: '2026-10-20T10:00:00.000Z' })
+  })
+
   test('setDuration fija y quita la duración en semanas', async () => {
     const r = await routines.importDraft(sampleDraft(), 'A')
     await routines.setDuration(r.id, 8)

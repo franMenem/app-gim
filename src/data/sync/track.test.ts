@@ -73,6 +73,7 @@ const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
       return () => routines.setDuration(routine.id, undefined)
     },
   ],
+  setWeek: [async () => () => routines.setWeek(routine.id, 2)],
   remove: [async () => () => routines.remove(routine.id), async () => () => routines.remove('no-existe')],
   countDays: [async () => () => routines.countDays()],
   getItem: [async () => () => routines.getItem(item().id)],

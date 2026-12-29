@@ -142,6 +142,20 @@ describe('syncNow entre dos dispositivos', () => {
     expect((await compu.db.routines.get(routine.id))?.durationWeeks).toBe(8)
   })
 
+  test('la semana elegida viaja al otro dispositivo, y una fila sin ella sigue valiendo', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    expect('currentWeek' in (await compu.db.routines.get(routine.id))!).toBe(false)
+
+    later()
+    await iphone.routines.setWeek(routine.id, 3)
+    await settle()
+    await expectSame()
+    const chosen = await iphone.db.routines.get(routine.id)
+    expect(await compu.db.routines.get(routine.id)).toMatchObject({ currentWeek: 3, weekStartedAt: chosen!.weekStartedAt })
+    expect(server.live('routines')[0]).toMatchObject({ currentWeek: 3, weekStartedAt: chosen!.weekStartedAt })
+  })
+
   test('la misma serie tildada en los dos queda una sola vez, con el valor más nuevo', async () => {
     const { tree, session } = await startWorkout(iphone)
     const item = tree.days[0].items[0]
