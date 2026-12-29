@@ -149,10 +149,12 @@ avena,"Avena, cruda",avena arrollada,directo,2708489,cucharada/cucharadas,10,g,p
 granola,Granola,,directo,2708461,cucharada/cucharadas,12,g,peso estimado
 copos-maiz,Copos de maíz,corn flakes,directo,2708453,taza/tazas,30,g,peso estimado
 harina,Harina de trigo,harina 000,directo,168894,cucharada/cucharadas,10,g,peso estimado
-empanada-carne,Empanada de carne,,directo,2708711,unidad/unidades,80,g,peso estimado
-empanada-pollo,Empanada de pollo,,directo,2708713,unidad/unidades,80,g,peso estimado
-empanada-jyq,Empanada de jamón y queso,jyq,receta,168894:30;171401:5;173864:25;170845:30=80,unidad/unidades,80,g,"Tapa casera, jamón y mozzarella. peso estimado"
-empanada-verdura,Empanada de verdura o humita,humita,parecido,2708710,unidad/unidades,80,g,Con empanada sin carne. peso estimado
+empanada-carne,"Empanada de carne, al horno",empanada,receta,168894:22;171401:3;2705854:24;170000:18;173424:5;2710192:2=80,unidad/unidades,80,g,"Tapa, carne picada, cebolla, huevo y aceite. La de USDA lleva masa de tarta, queso y papa. peso estimado"
+empanada-carne-frita,"Empanada de carne, frita",empanada,receta,168894:22;171401:3;2705854:24;170000:18;173424:5;2710192:8=80,unidad/unidades,80,g,"La misma con 6 g de aceite de la fritura. peso estimado"
+empanada-pollo,"Empanada de pollo, al horno",empanada,receta,168894:22;171401:3;171054:24;170000:18;173424:5;2710192:2=80,unidad/unidades,80,g,"Tapa, pollo, cebolla, huevo y aceite. peso estimado"
+empanada-jyq,"Empanada de jamón y queso, al horno",jyq,receta,168894:22;171401:3;173864:22;170845:28=80,unidad/unidades,80,g,"Tapa, jamón y mozzarella. peso estimado"
+empanada-verdura,"Empanada de verdura, al horno",acelga|espinaca,receta,168894:22;171401:3;170401:35;170845:8;170000:10;2710192:2=80,unidad/unidades,80,g,"Tapa, acelga, mozzarella, cebolla y aceite. peso estimado"
+empanada-humita,"Empanada de humita, al horno",choclo,receta,168894:22;171401:3;169999:30;170845:8;170000:5;2710192:2=80,unidad/unidades,80,g,"Tapa, choclo, mozzarella, cebolla y aceite. peso estimado"
 pizza-muzzarella,Pizza muzzarella,muzza|mozzarella,parecido,170317,porción/porciones,120,g,Con pizza de queso congelada cocida. peso estimado
 pizza-napolitana,Pizza napolitana,,receta,170317:250;170457:80;169230:5=335,porción/porciones,140,g,Muzzarella con tomate y ajo. peso estimado
 pizza-jamon,Pizza de jamón y morrones,especial,receta,170317:250;173864:50;170108:40=340,porción/porciones,140,g,Muzzarella con jamón y morrón. peso estimado
@@ -218,7 +220,6 @@ ciruela,Ciruela,,directo,169949,unidad/unidades,70,g,peso estimado
 uva,Uvas,,directo,2709237,taza/tazas,150,g,peso estimado
 frutilla,Frutillas,fresas,directo,167762,taza/tazas,150,g,peso estimado
 cereza,Cerezas,,directo,171719,taza/tazas,140,g,peso estimado
-damasco,Damasco,albaricoque,directo,171697,unidad/unidades,35,g,peso estimado
 kiwi,Kiwi,,directo,168153,unidad/unidades,75,g,peso estimado
 melon,Melón,,directo,169092,porción/porciones,200,g,peso estimado
 sandia,Sandía,,directo,167765,porción/porciones,250,g,peso estimado
@@ -235,7 +236,6 @@ nueces,Nueces,,directo,170187,nuez/nueces,5,g,peso estimado
 castanas-caju,Castañas de cajú,anacardos,directo,169421,puñado/puñados,30,g,peso estimado
 pasta-mani,Pasta de maní,mantequilla de maní,directo,2707537,cucharada/cucharadas,16,g,peso estimado
 semillas-chia,Semillas de chía,,directo,170554,cucharada/cucharadas,10,g,sin-control: mucha fibra. peso estimado
-coco-rallado,Coco rallado,,directo,170170,cucharada/cucharadas,6,g,peso estimado
 azucar,Azúcar,,directo,169655,cucharadita/cucharaditas,5,g,peso estimado
 miel,Miel,,directo,169640,cucharada/cucharadas,20,g,peso estimado
 mermelada,Mermelada,jalea,directo,169641,cucharada/cucharadas,20,g,peso estimado

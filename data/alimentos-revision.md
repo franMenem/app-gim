@@ -68,7 +68,6 @@ Lo genera `scripts/alimentos.py`: no se edita a mano. Valores cada 100 g.
 | Churros | Churros | directo | 419 | 6,1 | unidad/unidades | 40 |
 | Ciruela | Plums, raw | directo | 46 | 0,7 | unidad/unidades | 70 |
 | Clara de huevo, cruda | Egg, white, raw, fresh | directo | 52 | 10,9 | clara/claras | 33 |
-| Coco rallado | Nuts, coconut meat, dried (desiccated), not sweetened | directo | 660 | 6,9 | cucharada/cucharadas | 6 |
 | Coliflor, cocida | Cauliflower, fresh, cooked, no added fat | directo | 26 | 2,0 | taza/tazas | 125 |
 | Colita de cuadril, cocida | Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, all grades, cooked, roasted | directo | 211 | 26,1 | porción/porciones | 150 |
 | Copos de maíz | Cereal, corn flakes, plain | directo | 365 | 6,4 | taza/tazas | 30 |
@@ -77,16 +76,17 @@ Lo genera `scripts/alimentos.py`: no se edita a mano. Valores cada 100 g.
 | Crema de leche | Cream, fluid, heavy whipping | directo | 340 | 2,8 | cucharada/cucharadas | 15 |
 | Cuadril, cocido | Beef, top sirloin, steak, separable lean only, trimmed to 0" fat, all grades, cooked, broiled | parecido | 183 | 30,6 | porción/porciones | 150 |
 | Cuscús, cocido | Couscous, cooked | directo | 112 | 3,8 | taza/tazas | 160 |
-| Damasco | Apricots, raw | directo | 48 | 1,4 | unidad/unidades | 35 |
 | Dulce de batata | Sweet potato paste | directo | 305 | 0,5 | porción/porciones | 50 |
 | Dulce de leche | Dulce de Leche | directo | 315 | 6,8 | cucharada/cucharadas | 20 |
 | Dulce de membrillo | Guava paste | parecido | 292 | 0,1 | porción/porciones | 50 |
 | Durazno | Peaches, yellow, raw | directo | 39 | 0,9 | unidad/unidades | 150 |
 | Durazno en almíbar | Peaches, canned, heavy syrup, drained | directo | 72 | 0,5 | mitad/mitades | 60 |
-| Empanada de carne | Empanada, beef | directo | 333 | 12,1 | unidad/unidades | 80 |
-| Empanada de jamón y queso | 30 g Wheat flour, white, all-purpose, enriched, bleached + 5 g Lard + 25 g Ham, sliced, regular (approximately 11% fat) + 30 g Cheese, mozzarella, whole milk = 80 g | receta | 356 | 17,4 | unidad/unidades | 80 |
-| Empanada de pollo | Empanada, chicken | directo | 309 | 12,6 | unidad/unidades | 80 |
-| Empanada de verdura o humita | Empanada, no meat | parecido | 265 | 5,8 | unidad/unidades | 80 |
+| Empanada de carne, al horno | 22 g Wheat flour, white, all-purpose, enriched, bleached + 3 g Lard + 24 g Beef, ground + 18 g Onions, raw + 5 g Egg, whole, cooked, hard-boiled + 2 g Sunflower oil = 80 g | receta | 253 | 11,6 | unidad/unidades | 80 |
+| Empanada de carne, frita | 22 g Wheat flour, white, all-purpose, enriched, bleached + 3 g Lard + 24 g Beef, ground + 18 g Onions, raw + 5 g Egg, whole, cooked, hard-boiled + 8 g Sunflower oil = 80 g | receta | 321 | 11,6 | unidad/unidades | 80 |
+| Empanada de humita, al horno | 22 g Wheat flour, white, all-purpose, enriched, bleached + 3 g Lard + 30 g Corn, sweet, yellow, cooked, boiled, drained, without salt + 8 g Cheese, mozzarella, whole milk + 5 g Onions, raw + 2 g Sunflower oil = 80 g | receta | 225 | 6,4 | unidad/unidades | 80 |
+| Empanada de jamón y queso, al horno | 22 g Wheat flour, white, all-purpose, enriched, bleached + 3 g Lard + 22 g Ham, sliced, regular (approximately 11% fat) + 28 g Cheese, mozzarella, whole milk = 80 g | receta | 284 | 15,2 | unidad/unidades | 80 |
+| Empanada de pollo, al horno | 22 g Wheat flour, white, all-purpose, enriched, bleached + 3 g Lard + 24 g Chicken, broilers or fryers, meat only, cooked, roasted + 18 g Onions, raw + 5 g Egg, whole, cooked, hard-boiled + 2 g Sunflower oil = 80 g | receta | 232 | 12,6 | unidad/unidades | 80 |
+| Empanada de verdura, al horno | 22 g Wheat flour, white, all-purpose, enriched, bleached + 3 g Lard + 35 g Chard, swiss, cooked, boiled, drained, without salt + 8 g Cheese, mozzarella, whole milk + 10 g Onions, raw + 2 g Sunflower oil = 80 g | receta | 200 | 6,0 | unidad/unidades | 80 |
 | Energizante | Energy Drink | directo | 43 | 0,5 | lata/latas | 250 |
 | Ensalada de frutas sin agregados | Fruit salad, fresh or raw, including citrus fruits, no dressing | directo | 56 | 0,7 | porción/porciones | 200 |
 | Ensalada rusa | 300 g Potatoes, boiled, cooked without skin, flesh, without salt + 100 g Carrots, cooked, boiled, drained, without salt + 100 g Peas, green (includes baby and lesuer types), canned, drained solids, unprepared + 100 g Mayonnaise, regular = 600 g | receta | 174 | 1,9 | porción/porciones | 150 |
