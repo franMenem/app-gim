@@ -40,5 +40,6 @@ export function Sheet({ label, title, description, children, footer, onClose }: 
   )
 }
 
-export const primaryButton = 'flex h-14 items-center justify-center rounded-xl bg-accent text-[17px] font-bold text-onaccent disabled:opacity-40'
+// crece con el texto: un nombre largo de ejercicio ocupa varias líneas en pantallas angostas
+export const primaryButton = 'flex min-h-14 flex-none items-center justify-center rounded-xl bg-accent px-3 py-2 text-center text-[17px] font-bold leading-tight text-onaccent disabled:opacity-40'
 export const cancelButton = 'flex h-12 items-center justify-center font-semibold text-soft'

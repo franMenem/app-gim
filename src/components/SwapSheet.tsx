@@ -62,7 +62,7 @@ export function SwapSheet({ item, currentName, onChoose, onClose }: Props) {
             type="button"
             aria-pressed={on}
             onClick={() => setSelected(alt.name)}
-            className={`flex min-h-[72px] items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? 'border-2 border-accent bg-ground' : 'border border-line'}`}
+            className={`flex min-h-[72px] flex-none items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? 'border-2 border-accent bg-ground' : 'border border-line'}`}
           >
             {radio(on)}
             <span className="flex flex-1 flex-col gap-0.5">
@@ -76,7 +76,7 @@ export function SwapSheet({ item, currentName, onChoose, onClose }: Props) {
         type="button"
         aria-pressed={selected === item.name}
         onClick={() => setSelected(item.name)}
-        className={`flex min-h-14 items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${selected === item.name ? 'border-2 border-accent bg-ground' : 'border border-line'}`}
+        className={`flex min-h-14 flex-none items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${selected === item.name ? 'border-2 border-accent bg-ground' : 'border border-line'}`}
       >
         {radio(selected === item.name)}
         <span className="flex-1 text-base font-semibold text-soft">{originalLabel}</span>
