@@ -31,10 +31,13 @@ const RESTORE_BLOCKED = {
 }
 
 /** Lo que además se reemplaza: un archivo anterior a los avisos no los trae y no los toca. */
-function remindersIn({ reminders, reminderLogs }: BackupV1): string {
-  const names = [reminders && 'los avisos', reminderLogs && 'lo tomado'].filter(Boolean)
-  return names.length ? `, también ${names.join(' y ')},` : ''
+function remindersIn({ reminders, reminderLogs }: BackupV1, diet = false): string {
+  const names = [reminders && 'los avisos', reminderLogs && 'lo tomado', diet && 'tu dieta', diet && 'lo anotado sin calorías'].filter(Boolean)
+  const last = names.pop()
+  return last ? `, también ${names.length ? `${names.join(', ')} y ${last}` : last},` : ''
 }
+
+const bringsDiet = ({ dietDays, dietNotes, foodMarks }: BackupV1): boolean => Boolean(dietDays ?? dietNotes ?? foodMarks)
 
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
   const lastBackupAt = useMetaValue('lastBackupAt')
@@ -104,6 +107,12 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   // lo mismo con los avisos, si acá hay alguno
   const keepsReminders = pending !== undefined && remindersIn(pending.backup) === '' && (current?.reminders ?? 0) > 0
 
+  // y con la dieta: si el archivo la trae y acá hay algo, se nombra entre lo que se reemplaza
+  const hasDiet = (current?.diet ?? 0) > 0
+  const keepsDiet = pending !== undefined && hasDiet && !bringsDiet(pending.backup)
+  const also = pending ? remindersIn(pending.backup, hasDiet && bringsDiet(pending.backup)) : ''
+  const keeps = keepsFood || keepsDiet
+
   const detail =
     backupFile === undefined
       ? 'Preparando…'
@@ -165,13 +174,14 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           )}
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
           {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
+          {keepsDiet && <p className="m-0 text-sm font-semibold text-warn">Tu dieta y lo anotado sin calorías quedan como están.</p>}
           <p className="m-0 text-[13px] text-warn/80">
-            {keepsFood
-              ? `Se reemplazan los demás datos${remindersIn(pending.backup)} en todos tus dispositivos.`
-              : `Al restaurarlo se reemplazan los datos${remindersIn(pending.backup)} en todos tus dispositivos. No se mezclan.`}
+            {keeps
+              ? `Se reemplazan los demás datos${also} en todos tus dispositivos.`
+              : `Al restaurarlo se reemplazan los datos${also} en todos tus dispositivos. No se mezclan.`}
           </p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
-            {keepsFood ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
+            {keeps ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
           </button>
           <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">
             Cancelar

@@ -92,7 +92,7 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 
 /**
  * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas
- * o comida anotada.
+ * o comida anotada (con o sin cantidad).
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -107,18 +107,23 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   const finished = await db.sessions.where('finishedAt').aboveOrEqual('').toArray()
   if (finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))) return true
   // por cuándo se anotó, no por el día: se puede anotar en días anteriores
-  return (await db.foodEntries.filter(e => last === undefined || new Date(e.createdAt) > last).limit(1).count()) > 0
+  if ((await db.foodEntries.filter(e => last === undefined || new Date(e.createdAt) > last).limit(1).count()) > 0) return true
+  return (await db.foodMarks.filter(m => last === undefined || new Date(m.createdAt) > last).limit(1).count()) > 0
 }
 
-export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number }
+export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number }
 
 /** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
 export async function countData(db: GymDb = appDb): Promise<DataCounts> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs], async () => ({
-    routines: await db.routines.count(),
-    sessions: await db.sessions.count(),
-    sets: await db.setLogs.count(),
-    entries: await db.foodEntries.count(),
-    reminders: (await db.reminders.count()) + (await db.reminderLogs.count()),
-  }))
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.dietDays, db.dietNotes, db.foodMarks], async () => {
+    const diet = (await db.dietDays.count()) + (await db.dietNotes.count()) + (await db.foodMarks.count())
+    return {
+      routines: await db.routines.count(),
+      sessions: await db.sessions.count(),
+      sets: await db.setLogs.count(),
+      entries: await db.foodEntries.count(),
+      reminders: (await db.reminders.count()) + (await db.reminderLogs.count()),
+      ...(diet > 0 && { diet }),
+    }
+  })
 }

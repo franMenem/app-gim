@@ -3,13 +3,14 @@ import { newId } from '../../lib/id'
 import type { FoodRepo } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import { addDays } from '../../domain/food/days'
+import { isMark } from '../../domain/food/diet'
 import { RECENT_DAYS } from '../../domain/food/search'
-import type { CalorieGoal, CustomFood, FoodEntry } from '../../domain/types'
+import type { CalorieGoal, CustomFood, FoodEntry, FoodMark } from '../../domain/types'
 
 const now = () => new Date().toISOString()
 
 export function createFoodRepo(db: GymDb): FoodRepo {
-  async function remove(table: 'foodEntries' | 'customFoods', id: string): Promise<void> {
+  async function remove(table: 'foodEntries' | 'customFoods' | 'foodMarks', id: string): Promise<void> {
     await db.transaction('rw', db.table(table), db.outbox, db.meta, async () => {
       if (!(await db.table(table).get(id))) return
       await db.table(table).delete(id)
@@ -27,7 +28,28 @@ export function createFoodRepo(db: GymDb): FoodRepo {
     recentEntries: today => db.foodEntries.where('day').aboveOrEqual(addDays(today, 1 - RECENT_DAYS)).toArray(),
 
     async hasEntries() {
-      return (await db.foodEntries.count()) > 0
+      return (await db.foodEntries.count()) > 0 || (await db.foodMarks.count()) > 0
+    },
+
+    marksForDay: day => db.foodMarks.where('day').equals(day).toArray(),
+
+    marksBetween: (from, to) => db.foodMarks.where('day').between(from, to, true, true).toArray(),
+
+    mark: id => db.foodMarks.get(id),
+
+    removeMark: id => remove('foodMarks', id),
+
+    async addNoted(noted) {
+      await db.transaction('rw', db.foodEntries, db.foodMarks, db.outbox, db.meta, async () => {
+        // un milisegundo por cada uno: así se muestran en el orden en que vinieron
+        const start = Date.now()
+        for (const [index, data] of noted.entries()) {
+          const row = { ...data, id: newId(), createdAt: new Date(start + index).toISOString(), updatedAt: await nextStamp(db) }
+          const table = isMark(data) ? 'foodMarks' : 'foodEntries'
+          await db.table<FoodEntry | FoodMark>(table).add(row as FoodEntry | FoodMark)
+          await trackPut(db, table, [row])
+        }
+      })
     },
 
     async addEntry(data) {

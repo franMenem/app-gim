@@ -565,6 +565,12 @@ describe('recordatorio de respaldo', () => {
     expect(await backupReminderDue(now)).toBe(true)
   })
 
+  test('lo anotado sin cantidad también son datos sin respaldar', async () => {
+    await food.addNoted([{ day: '2026-12-28', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
+    expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(true)
+    expect((await countData()).diet).toBe(1)
+  })
+
   test('un alimento propio o un objetivo solos no lo disparan', async () => {
     await food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
     await food.setGoal('2026-12-28', 2200)

@@ -621,3 +621,17 @@ test('6.000 series pasan en menos de 5 s', async () => {
   expect(await target.setLogs.count()).toBe(6000)
   expect(await source.setLogs.count()).toBe(0)
 }, 30_000)
+
+describe('un teléfono que solo tiene cosas de la dieta', () => {
+  const ROW = { id: 'x', createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z' }
+
+  test.each([
+    ['la dieta', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [], meals: {} }, { diet: true }],
+    ['las pautas', 'dietNotes', { ...ROW, text: 'De base: verduras.' }, { diet: true }],
+    ['lo anotado sin cantidad', 'foodMarks', { ...ROW, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'i' }, { marks: 1 }],
+  ] as const)('con solo %s se ofrece sumarlo', async (_name, table, row, extra) => {
+    const source = open()
+    await source.table(table).add(row)
+    expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: { routines: 0, sessions: 0, sets: 0, ...extra } })
+  })
+})
