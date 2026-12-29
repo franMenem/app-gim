@@ -5,7 +5,9 @@ import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
 import { inLine, syncTurn } from './lock'
 import type { Change, Row, SyncOutcome } from './protocol'
-import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES, trackPut, trackUntracked, type OutboxRow, type SyncedTable } from './track'
+import {
+  CURSOR_KEY, CURSOR_PREFIX, SERVER_KEY, SERVER_PREFIX, SYNCED_TABLES, trackPut, trackUntracked, type OutboxRow, type SyncedTable,
+} from './track'
 
 export type { SyncOutcome } from './protocol'
 
@@ -65,6 +67,23 @@ async function queueUntracked(db: GymDb, connectedAt: string): Promise<void> {
 }
 
 /**
+ * Bajar desde 0 no deja ver que este dispositivo había recibido más de lo que el servidor tiene, y eso es lo único que
+ * delata una base restaurada con el mismo identificador. Por eso, antes, cada cursor guardado se le muestra junto con el
+ * servidor que lo entregó; de la respuesta no se usa nada. Como va el identificador, repetir la consulta (respuesta
+ * perdida, corrida cortada) no lo vuelve a cambiar: ya no coincide.
+ */
+async function showOldCursors(db: GymDb, api: SyncApi, connectedAt: string): Promise<void> {
+  for (const { key, value } of await db.meta.where('key').startsWith(CURSOR_PREFIX).toArray()) {
+    // la marca de la misma versión que el cursor; las versiones anteriores a las marcas propias usaban la común
+    const mark = (await db.meta.get(SERVER_PREFIX + key.slice(CURSOR_PREFIX.length))) ?? (await db.meta.get(SERVER_PREFIX))
+    const cursor = Number(value) || 0
+    if (mark === undefined || cursor === 0) continue
+    if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
+    await api.sync({ schema: 1, cursor, changes: [], serverId: mark.value })
+  }
+}
+
+/**
  * Las anotaciones no se borran hasta aplicar las novedades: si algo se corta antes, la próxima corrida las manda de
  * nuevo (repetir no duplica nada) y así vuelve a recibir la versión del servidor de lo que había llegado viejo.
  */
@@ -73,7 +92,10 @@ async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize:
   // sin marca de esta versión no se sabe qué tiene el servidor (ver `SERVER_KEY`): hasta que una corrida termine bien,
   // todo lo de acá queda anotado y se baja desde 0, sin mirar el cursor guardado
   const unmarked = serverId === undefined
-  if (unmarked) await queueUntracked(db, connectedAt)
+  if (unmarked) {
+    await queueUntracked(db, connectedAt)
+    await showOldCursors(db, api, connectedAt)
+  }
   let cursor = unmarked ? 0 : Number((await db.meta.get(CURSOR_KEY))?.value) || 0
   let restarted = false
   const sent: Sent = new Map()

@@ -71,6 +71,16 @@ async function expectSame(): Promise<void> {
 
 const sets = async (device: Device) => (await device.db.setLogs.toArray()).sort((a, b) => a.setNumber - b.setNumber)
 
+/** Al sumar una tabla las claves cambian de nombre: lo guardado pasa a ser de la versión anterior. */
+async function updateApp(device: Device) {
+  for (const key of [CURSOR_KEY, SERVER_KEY]) {
+    const value = await device.meta.get(key)
+    if (value === undefined) continue
+    await device.db.meta.delete(key)
+    await device.meta.set(`${key},anterior`, value)
+  }
+}
+
 describe('syncNow entre dos dispositivos', () => {
   test('lo hecho en uno aparece en el otro: rutina, sesión, series, cambios y cierre', async () => {
     const { tree, session, routine } = await startWorkout(iphone)
@@ -1282,8 +1292,11 @@ describe('el servidor conocido es de cada versión', () => {
 
     iphone.api.requests.length = 0
     expect(await sync(iphone)).toBe('ok')
-    expect(iphone.api.requests[0].cursor).toBe(0)
-    expect(iphone.api.requests[0].changes.length).toBeGreaterThan(0)
+    const [probe, first] = iphone.api.requests
+    expect(probe.changes).toEqual([])
+    expect(probe.cursor).toBeGreaterThan(0)
+    expect(first.cursor).toBe(0)
+    expect(first.changes.length).toBeGreaterThan(0)
     expect(await iphone.db.outbox.count()).toBe(0)
 
     later()
@@ -1298,16 +1311,6 @@ describe('sumar una tabla sincronizada después (claves con otro sufijo)', () =>
   const rice = {
     foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
     day: '2026-12-26', meal: 'lunch' as const,
-  }
-
-  /** Al sumar una tabla las claves cambian de nombre: lo guardado pasa a ser de la versión anterior. */
-  async function updateApp(device: Device) {
-    for (const key of [CURSOR_KEY, SERVER_KEY]) {
-      const value = await device.meta.get(key)
-      if (value === undefined) continue
-      await device.db.meta.delete(key)
-      await device.meta.set(`${key},anterior`, value)
-    }
   }
 
   /** La pestaña de la versión anterior, ante el `reset`: vuelve a subir y guarda la marca con su propio nombre. */
@@ -1372,9 +1375,12 @@ describe('sin la marca de servidor de esta versión', () => {
     iphone.api.requests.length = 0
 
     expect(await sync(iphone)).toBe('ok')
-    expect(iphone.api.requests[0].serverId).toBeUndefined()
-    expect(iphone.api.requests[0].cursor).toBe(0)
-    expect(iphone.api.requests[0].changes.length).toBeGreaterThan(0)
+    // las marcas ajenas solo sirven para mostrar el cursor viejo: la corrida va desde 0 y sin identificador
+    const [probe, first] = iphone.api.requests
+    expect(probe).toMatchObject({ cursor: 999, changes: [] })
+    expect(first.serverId).toBeUndefined()
+    expect(first.cursor).toBe(0)
+    expect(first.changes.length).toBeGreaterThan(0)
   })
 
   test('lo que no se había subido (cambio, borrado y alta) llega igual, aun con la primera corrida cortada', async () => {
@@ -1402,7 +1408,7 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(await compu.db.exerciseMaxes.get(added.id)).toEqual(added)
   })
 
-  test('actualizar sin restauración: no revive lo borrado, no cambia datos y después vuelve a bajar solo lo nuevo', async () => {
+  test.each(['sin ningún cursor', 'como al publicar'])('actualizar sin restauración, %s: no revive lo borrado, no cambia datos y después vuelve a bajar solo lo nuevo', async how => {
     const { tree, session } = await startWorkout(iphone)
     const gone = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     await settle()
@@ -1410,12 +1416,17 @@ describe('sin la marca de servidor de esta versión', () => {
     await compu.sessions.removeSet(gone.id) // el iPhone todavía no se enteró
     expect(await sync(compu)).toBe('ok')
     const before = await snapshot(compu)
-    await forget(iphone)
+    if (how === 'como al publicar') {
+      await iphone.meta.set('serverId', server.id)
+      await iphone.db.meta.delete(SERVER_KEY)
+    } else await forget(iphone)
+    const id = server.id
 
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
     expect(await snapshot(compu)).toEqual(before)
+    expect(server.id).toBe(id)
     later()
     iphone.api.requests.length = 0
     expect(await sync(iphone)).toBe('ok')
@@ -1460,5 +1471,133 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(iphone.api.requests[0].changes).toEqual([])
     expect(iphone.api.requests[0].serverId).toBeUndefined()
     expect(await iphone.meta.get(SERVER_KEY)).toBe(server.id)
+  })
+})
+
+describe('sin marca y con un cursor guardado: la restauración que conserva el identificador se sigue notando', () => {
+  const rice = {
+    foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
+    day: '2026-12-26', meal: 'lunch' as const,
+  }
+
+  /** Como queda un teléfono al publicar: cursor guardado, la marca común y ninguna propia. */
+  async function asToday(device: Device) {
+    await device.meta.set('serverId', (await device.meta.get(SERVER_KEY))!)
+    await device.db.meta.delete(SERVER_KEY)
+  }
+
+  async function eat(device: Device, times: number, name = 'Pan') {
+    for (let i = 0; i < times; i++) {
+      later()
+      await device.food.addEntry({ ...rice, name: `${name} ${i}` })
+    }
+    expect(await sync(device)).toBe('ok')
+  }
+
+  /** Copia; la compu (versión de hoy) avanza; el iPhone (ya con marca) anota arroz; se restaura sin el paso manual. */
+  async function restoredKeepingId() {
+    await startWorkout(iphone)
+    await settle()
+    const point = server.checkpoint()
+    await eat(compu, 5)
+    later()
+    await iphone.food.addEntry(rice)
+    expect(await sync(iphone)).toBe('ok')
+    server.rollback(point)
+    await asToday(compu)
+  }
+
+  async function expectRiceBack() {
+    await eat(compu, 30, 'Compu') // el `rev` pasa el cursor del iPhone
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect((server.live('foodEntries') as unknown as Array<{ name: string }>).map(r => r.name)).toContain('Arroz')
+  }
+
+  test('el que se actualiza muestra su cursor y todos se enteran', async () => {
+    await restoredKeepingId()
+    const before = server.id
+    expect(await sync(compu)).toBe('ok')
+    await expectRiceBack()
+    expect(server.id).not.toBe(before)
+  })
+
+  test('con la marca de la versión anterior, sin la común, también se nota', async () => {
+    await startWorkout(iphone)
+    await settle()
+    expect(await compu.meta.get('serverId')).toBeUndefined() // instalada después de las marcas propias
+    const point = server.checkpoint()
+    await eat(compu, 5)
+    later()
+    await iphone.food.addEntry(rice)
+    expect(await sync(iphone)).toBe('ok')
+    server.rollback(point)
+    await updateApp(compu) // la versión que suma una tabla
+    const before = server.id
+    expect(await sync(compu)).toBe('ok')
+    await expectRiceBack()
+    expect(server.id).not.toBe(before)
+  })
+
+  test('con respuestas perdidas el identificador cambia una sola vez y nadie se reinicia sin fin', async () => {
+    await restoredKeepingId()
+    const before = server.id
+    compu.api.faults = ['after']
+    expect(await sync(compu)).toBe('offline')
+    const changed = server.id
+    expect(changed).not.toBe(before)
+    for (let i = 0; i < 2; i++) {
+      compu.api.faults = ['after']
+      expect(await sync(compu)).toBe('offline')
+    }
+    compu.api.faults = [undefined, 'before'] // entra la consulta y se corta el primer envío
+    expect(await sync(compu)).toBe('offline')
+    expect(await sync(compu)).toBe('ok')
+    await expectRiceBack()
+    expect(server.id).toBe(changed)
+    for (const device of [iphone, compu]) {
+      device.api.requests.length = 0
+      expect(await sync(device)).toBe('ok')
+      expect(device.api.requests).toHaveLength(1)
+    }
+  })
+
+  test('de la consulta no se aplica nada ni se mueve ningún cursor, tampoco el de una pestaña vieja', async () => {
+    await startWorkout(iphone)
+    await settle()
+    await iphone.meta.set('syncCursor:routines', '1')
+    await eat(compu, 3)
+    await asToday(iphone)
+    const meta = await iphone.db.meta.toArray()
+    const rows = await snapshot(iphone)
+    const before = server.id
+    iphone.api.requests.length = 0
+
+    iphone.api.faults = [undefined, undefined, 'before'] // entran las dos consultas y se corta el envío
+    expect(await sync(iphone)).toBe('offline')
+    expect(iphone.api.requests.slice(0, 2).map(r => r.changes)).toEqual([[], []])
+    expect(iphone.api.requests[2].cursor).toBe(0)
+    expect(await snapshot(iphone)).toEqual(rows)
+    expect((await iphone.db.meta.toArray()).filter(m => m.key !== 'syncProblem')).toEqual(meta)
+    expect(server.id).toBe(before)
+  })
+
+  test('un cursor viejo de una base ya reemplazada cuesta a lo sumo un reinicio de más', async () => {
+    await startWorkout(iphone)
+    await settle()
+    await iphone.meta.set('syncCursor:routines', '999') // lo dejó una versión vieja y su marca es la común
+    await asToday(iphone)
+    const before = server.id
+    expect(await sync(iphone)).toBe('ok')
+    const changed = server.id
+    expect(changed).not.toBe(before)
+    await settle()
+
+    await iphone.db.meta.delete(SERVER_KEY) // la próxima vez que falte la marca propia
+    expect(await sync(iphone)).toBe('ok')
+    await settle()
+    await expectSame()
+    expect(server.id).toBe(changed)
   })
 })

@@ -485,7 +485,8 @@ async function run(seed: number): Promise<void> {
     let ahead: Device | undefined
     for (const d of devices) {
       // (y de esta misma base: si no, se le pide empezar de cero sin que nadie note la vuelta atrás)
-      const same = point?.id === server.id && (await d.meta.get(SERVER_KEY)) === server.id
+      // sin marca propia la vuelta atrás se nota igual, por el cursor y la marca común
+      const same = point?.id === server.id && ((await d.meta.get(SERVER_KEY)) ?? (await d.meta.get('serverId'))) === server.id
       if (point && same && (await d.meta.get('cloudConnectedAt')) && Number(await d.meta.get(CURSOR_KEY)) > point.rev) ahead = d
     }
     points.length = 0
