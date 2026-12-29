@@ -8,8 +8,8 @@ import { ReposProvider } from '../../data/ReposProvider'
 import { exerciseKey } from '../../domain/text'
 import { swap } from '../../domain/overrides'
 import { repos, resetDb } from '../../test/renderScreen'
-import { formatShortDate } from '../../lib/format'
-import type { SetLog } from '../../domain/types'
+import { formatDayMonth, formatShortDate } from '../../lib/format'
+import type { ExerciseMax, SetLog } from '../../domain/types'
 
 const DAY = 24 * 60 * 60 * 1000
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
@@ -297,5 +297,215 @@ describe('en su lugar', () => {
     renderHistory('back squat')
     await screen.findByRole('img', { name: /Peso de trabajo/ })
     expect(screen.queryByRole('button', { name: /En su lugar hiciste/ })).not.toBeInTheDocument()
+  })
+})
+
+let maxCounter = 0
+/** Un RM con la fecha que haga falta: el repositorio siempre pone la de ahora. */
+async function addMax(name: string, weightKg: number, days: number, source: ExerciseMax['source'] = 'manual') {
+  maxCounter += 1
+  const at = ago(days)
+  await db.exerciseMaxes.add({
+    id: `max-${maxCounter}`, createdAt: at, updatedAt: at, exerciseName: name, exerciseKey: exerciseKey(name), weightKg, source, setAt: at,
+  })
+}
+
+const maxCard = () => screen.findByRole('region', { name: 'Tu RM' })
+const ROUGH = 'Con más de 10 repeticiones el cálculo es menos preciso.'
+
+describe('tarjeta "Tu RM"', () => {
+  beforeEach(async () => {
+    await addSession('Press banca', 's1', 14, [[50, 5]])
+    await addSession('Press banca', 's2', 3, [[55, 5]])
+  })
+
+  test('sin RM lo dice, propone el estimado y deja cargarlo', async () => {
+    const { user } = renderHistory('press banca')
+    const tarjeta = within(await maxCard())
+    expect(tarjeta.getByText('Todavía no cargaste tu RM')).toBeInTheDocument()
+    expect(tarjeta.getByText(`Con tu serie de 55 kg × 5 del ${formatShortDate(ago(3))}, tu RM sería de 64 kg.`)).toBeInTheDocument()
+
+    await user.click(tarjeta.getByRole('button', { name: 'Cargar RM' }))
+    const hoja = within(screen.getByRole('dialog', { name: 'Tu RM de Press banca' }))
+    expect(hoja.getByLabelText('RM (kg)')).toHaveValue('64')
+    await user.click(hoja.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('con RM muestra los kilos, desde cuándo y cómo se cargó; "Cambiar" trae el vigente sin estimado', async () => {
+    await addMax('Press banca', 70, 10, 'estimated')
+    const { user } = renderHistory('press banca')
+    const tarjeta = within(await maxCard())
+    expect(tarjeta.getByText('70 kg')).toBeInTheDocument()
+    expect(tarjeta.getByText(`Desde el ${formatDayMonth(ago(10))} · estimado`)).toBeInTheDocument()
+    expect(tarjeta.queryByText(/Con tu serie/)).not.toBeInTheDocument()
+
+    await user.click(tarjeta.getByRole('button', { name: 'Cambiar' }))
+    const hoja = within(screen.getByRole('dialog'))
+    expect(hoja.getByLabelText('RM (kg)')).toHaveValue('70')
+    expect(hoja.queryByText(/Estimado con/)).not.toBeInTheDocument()
+  })
+
+  test('"Usar N kg" guarda el estimado y la tarjeta se actualiza', async () => {
+    await addMax('Press banca', 61, 10)
+    const { user } = renderHistory('press banca')
+    const tarjeta = within(await maxCard())
+    expect(tarjeta.getByText(`Desde el ${formatDayMonth(ago(10))} · a mano`)).toBeInTheDocument()
+    await user.click(tarjeta.getByRole('button', { name: 'Usar 64 kg' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar RM' }))
+    expect(await tarjeta.findByText(/· estimado/)).toBeInTheDocument()
+    expect(tarjeta.getByText('64 kg')).toBeInTheDocument()
+    expect(tarjeta.queryByRole('button', { name: /Usar/ })).not.toBeInTheDocument()
+    expect((await repos.maxes.forExercise('press banca'))[0]).toMatchObject({ exerciseName: 'Press banca', weightKg: 64, source: 'estimated' })
+  })
+
+  test('una propuesta con más de 10 repeticiones lo avisa', async () => {
+    await addSession('Curl', 'c1', 2, [[20, 12]])
+    renderHistory('curl')
+    expect(within(await maxCard()).getByText(ROUGH)).toBeInTheDocument()
+  })
+
+  test('la hoja cuenta qué cambia en las cargas de la rutina en uso', async () => {
+    const routine = await repos.routines.importDraft({
+      days: [{ name: 'Lunes', items: [{ block: 'Fuerza', name: 'PRESS  Banca', sets: 3, reps: '5', targetLoad: '75%', alternatives: [] }] }],
+    }, 'Rutina')
+    expect(routine.id).toBeTruthy()
+    await addMax('Press banca', 61, 10)
+    const { user } = renderHistory('press banca')
+    await user.click(within(await maxCard()).getByRole('button', { name: 'Usar 64 kg' }))
+    expect(await within(screen.getByRole('dialog')).findByText('Tu carga (75%) pasa de 45 a 47,5 kg.')).toBeInTheDocument()
+  })
+
+  test('sin pesos igual está, con "Cargar RM"', async () => {
+    await addSession('Dominadas', 'd1', 3, [[undefined, 8]])
+    const { user } = renderHistory('dominadas')
+    await user.click(within(await maxCard()).getByRole('button', { name: 'Cargar RM' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('RM (kg)')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'RM estimado' })).not.toBeInTheDocument()
+  })
+
+  test('anda sin sesiones y toma el nombre del último RM', async () => {
+    await addMax('Peso Muerto', 100, 40)
+    await addMax('Peso muerto', 110, 2)
+    renderHistory('peso muerto')
+    expect(await screen.findByRole('heading', { name: 'Peso muerto', level: 1 })).toBeInTheDocument()
+    expect(within(await maxCard()).getByText('110 kg')).toBeInTheDocument()
+    expect(screen.getByText('Todavía no registraste este ejercicio.')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Tus RM' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+})
+
+describe('gráfico de RM estimado', () => {
+  beforeEach(async () => {
+    await addSession('Press banca', 's1', 14, [[50, 5]])
+    await addSession('Press banca', 's2', 3, [[55, 5]])
+  })
+
+  test('arranca en Peso y al pasar a RM muestra la estimación, la línea del RM y la nota', async () => {
+    await addMax('Press banca', 61, 10)
+    const { user } = renderHistory('press banca')
+    const peso = await screen.findByRole('button', { name: 'Peso' })
+    const rm = screen.getByRole('button', { name: 'RM estimado' })
+    expect(peso).toHaveAttribute('aria-pressed', 'true')
+    expect(rm).toHaveAttribute('aria-pressed', 'false')
+    expect(peso).toHaveClass('h-11')
+    expect(rm).toHaveClass('h-11')
+    expect(screen.queryByTestId('linea-referencia')).not.toBeInTheDocument()
+
+    await user.click(rm)
+    expect(rm).toHaveAttribute('aria-pressed', 'true')
+    const chart = screen.getByRole('img', { name: /RM estimado por sesión/ })
+    expect(chart.getAttribute('aria-label')).toContain('64 kg')
+    expect(chart.getAttribute('aria-label')).toMatch(/Tu RM: 61 kg$/)
+    expect(screen.getByTestId('linea-referencia')).toHaveAttribute('stroke-dasharray')
+    expect(screen.getByText('Tu RM 61')).toBeInTheDocument()
+    expect(screen.getByText('Si en la serie te sobraban repeticiones, tu RM real es más alto.')).toBeInTheDocument()
+    expect(screen.queryByText(ROUGH)).not.toBeInTheDocument()
+  })
+
+  test('sin RM no hay línea de referencia', async () => {
+    const { user } = renderHistory('press banca')
+    await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
+    expect(screen.queryByTestId('linea-referencia')).not.toBeInTheDocument()
+  })
+
+  test('el eje incluye la referencia y la etiqueta del último punto no queda cortada', async () => {
+    await addMax('Press banca', 90, 1)
+    const { user } = renderHistory('press banca')
+    await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
+    const ticks = screen.getAllByTestId('marca-y').map((t) => Number((t.textContent ?? '').replace(',', '.')))
+    expect(ticks[3]).toBeGreaterThanOrEqual(90)
+    const chart = screen.getByRole('img', { name: /RM estimado/ })
+    // la altura de la letra entra por encima de la base
+    expect(Number(chart.querySelector('text.etiqueta-ultimo')!.getAttribute('y'))).toBeGreaterThanOrEqual(11)
+  })
+
+  test('si la referencia queda a la altura del último punto, su etiqueta baja', async () => {
+    await addMax('Press banca', 64, 1)
+    const { user } = renderHistory('press banca')
+    await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
+    const line = Number(screen.getByTestId('linea-referencia').getAttribute('y1'))
+    expect(Number(screen.getByText('Tu RM 64').getAttribute('y'))).toBeGreaterThan(line)
+  })
+
+  test('avisa si algún punto sale de más de 10 repeticiones', async () => {
+    await addSession('Press banca', 's3', 1, [[30, 15]])
+    const { user } = renderHistory('press banca')
+    await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
+    const chart = screen.getByRole('img', { name: /RM estimado/ }).closest('figure')!
+    expect(within(chart).getByText(ROUGH)).toBeInTheDocument()
+  })
+
+  test('dos sesiones con la misma fecha no chocan', async () => {
+    const error = vi.spyOn(console, 'error')
+    const at = ago(20)
+    await addLog('Remo', 'a', 1, at, { reps: 5, weightKg: 40 })
+    await addLog('Remo', 'b', 1, at, { reps: 5, weightKg: 45 })
+    renderHistory('remo')
+    await screen.findByRole('img', { name: /Peso de trabajo/ })
+    expect(error).not.toHaveBeenCalledWith(expect.stringContaining('same key'), expect.anything(), expect.anything())
+  })
+})
+
+describe('lista "Tus RM"', () => {
+  beforeEach(async () => {
+    await addMax('Press banca', 58, 40)
+    await addMax('Press banca', 61, 10, 'estimated')
+  })
+
+  const rows = () => within(screen.getByRole('list', { name: 'Tus RM' })).getAllByRole('listitem')
+
+  test('muestra cada RM, el vigente primero', async () => {
+    renderHistory('press banca')
+    await maxCard()
+    expect(rows()).toHaveLength(2)
+    expect(rows()[0]).toHaveTextContent(`${formatShortDate(ago(10))} · estimado61 kg`)
+    expect(rows()[1]).toHaveTextContent(`${formatShortDate(ago(40))} · a mano58 kg`)
+  })
+
+  test('borra en dos toques en la misma fila, y vuelve el anterior', async () => {
+    const { user } = renderHistory('press banca')
+    await maxCard()
+    const trash = within(rows()[0]).getByRole('button', { name: /Borrar RM de 61 kg/ })
+    expect(trash).toHaveClass('h-11', 'w-11')
+    await user.click(trash)
+    expect(within(rows()[0]).getByText('¿Borrar este RM?')).toBeInTheDocument()
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Cancelar' }))
+    expect(await repos.maxes.forExercise('press banca')).toHaveLength(2)
+
+    await user.click(within(rows()[0]).getByRole('button', { name: /Borrar RM de 61 kg/ }))
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Borrar' }))
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(within(await maxCard()).getByText('58 kg')).toBeInTheDocument()
+  })
+
+  test('si no se puede borrar lo avisa y la fila queda', async () => {
+    vi.spyOn(repos.maxes, 'remove').mockRejectedValue(new Error('base rota'))
+    const { user } = renderHistory('press banca')
+    await maxCard()
+    await user.click(within(rows()[0]).getByRole('button', { name: /Borrar RM de/ }))
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Borrar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar el RM. Probá de nuevo.')
+    expect(rows()).toHaveLength(2)
   })
 })
