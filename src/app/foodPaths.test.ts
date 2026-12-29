@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { addPath, amountPath, customFoodPath, dayPath, entryPath, readDayMeal } from './foodPaths'
+import { describe, expect, test } from 'vitest'
+import { addPath, amountPath, customFoodPath, dayPath, entryPath, readDayMeal, readTarget, targetAddPath, targetAmountPath, targetCustomPath } from './foodPaths'
 
 const TODAY = '2026-03-10'
 const read = (query: string) => readDayMeal(new URLSearchParams(query), TODAY)
@@ -23,4 +23,29 @@ test('lee dia y comida', () => {
 test.each(['', 'comida=cena', 'dia=2026-03-09', 'dia=2026-03-11&comida=cena', 'dia=2026-02-30&comida=cena', 'dia=ayer&comida=cena',
   'dia=2026-03-09&comida=dinner', 'dia=2026-03-09&comida=postre'])('"%s" no vale', (query) => {
   expect(read(query)).toBeUndefined()
+})
+
+describe('destino en la dieta', () => {
+  const target = { kind: 'diet', dietId: 'new', meal: 'lunch', optionId: 'new' } as const
+  const read = (path: string) => {
+    const [pathname, search] = path.split('?')
+    return readTarget(pathname, new URLSearchParams(search), '2026-12-29')
+  }
+
+  test('las tres direcciones se leen como el mismo destino, sin día', () => {
+    for (const path of [targetAddPath(target), targetAmountPath(target, 'arroz'), targetCustomPath(target), targetCustomPath(target, 'c1')]) {
+      expect(path.startsWith('/comida/dieta/')).toBe(true)
+      expect(path).not.toContain('dia=')
+      expect(read(path)).toEqual(target)
+    }
+  })
+
+  test('si falta algo no hay destino', () => {
+    expect(read('/comida/dieta/agregar?dieta=a&comida=almuerzo')).toBeUndefined()
+    expect(read('/comida/dieta/agregar?dieta=a&comida=brunch&opcion=new')).toBeUndefined()
+  })
+
+  test('fuera de la dieta sigue valiendo el día y la comida', () => {
+    expect(read('/comida/agregar?dia=2026-12-29&comida=cena')).toEqual({ kind: 'entry', day: '2026-12-29', meal: 'dinner' })
+  })
 })

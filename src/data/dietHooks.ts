@@ -28,3 +28,11 @@ export function useDietSync(): FirstSync | undefined {
   const first = useFirstSync(pulled?.done)
   return pulled && first
 }
+
+/** `null` si ese tipo de día no está; con `id` vacío no se busca ninguno. */
+export function useDietDay(id: string): DietDay | null | undefined {
+  const { diet } = useRepos()
+  // solo vale lo leído para el id pedido (ver `useKeyed` en `foodHooks.ts`)
+  const found = useLiveQuery(async () => ({ id, day: (id && (await diet.get(id))) || null }), [diet, id])
+  return found?.id === id ? found.day : undefined
+}

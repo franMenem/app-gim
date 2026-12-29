@@ -38,3 +38,51 @@ export function readDayMeal(params: URLSearchParams, today: string): { day: stri
   const meal = (Object.keys(MEAL_SLUGS) as Meal[]).find((id) => MEAL_SLUGS[id] === slug)
   return day !== null && parseDay(day) && day <= today && meal ? { day, meal } : undefined
 }
+
+/* La dieta. */
+
+export const DIET_PATH = '/comida/dieta'
+export const DIET_NOTES_PATH = '/comida/dieta/pautas'
+export const dietDayPath = (id: string) => `/comida/dieta/${encodeURIComponent(id)}`
+export const dietItemPath = (dietId: string, itemId: string) => `/comida/dieta/renglon?${new URLSearchParams({ dieta: dietId, item: itemId })}`
+export const markPath = (id: string) => `/comida/marca/${encodeURIComponent(id)}`
+/** Desde la guía: un renglón sin cantidad, para escribir lo que se comió. */
+export const linePath = (day: string, meal: Meal, dietId: string, itemId: string) =>
+  withMeal('/comida/renglon', day, meal, { dieta: dietId, item: itemId })
+/** Desde la guía: la cantidad de siempre, con la planeada puesta. */
+export const plannedAmountPath = (day: string, meal: Meal, foodId: string, dietId: string, itemId: string) =>
+  withMeal('/comida/cantidad', day, meal, { alimento: foodId, dieta: dietId, item: itemId })
+
+/**
+ * Para qué se busca un alimento: anotarlo en un día o sumarlo a la dieta. En `dietId` y `optionId`, `'new'` es
+ * "todavía no existe": se crea al agregar el primer alimento.
+ */
+export type Target =
+  | { kind: 'entry'; day: string; meal: Meal }
+  | { kind: 'diet'; dietId: string; meal: Meal; optionId: string }
+
+const withDiet = (path: string, { dietId, meal, optionId }: Extract<Target, { kind: 'diet' }>, more?: Record<string, string>) =>
+  `${path}?${new URLSearchParams({ dieta: dietId, comida: MEAL_SLUGS[meal], opcion: optionId, ...more })}`
+
+export const targetAddPath = (target: Target) =>
+  (target.kind === 'entry' ? addPath(target.day, target.meal) : withDiet('/comida/dieta/agregar', target))
+
+export const targetAmountPath = (target: Target, foodId: string) => (target.kind === 'entry'
+  ? amountPath(target.day, target.meal, foodId)
+  : withDiet('/comida/dieta/cantidad', target, { alimento: foodId }))
+
+export const targetCustomPath = (target: Target, id?: string) => (target.kind === 'entry'
+  ? customFoodPath(target.day, target.meal, id)
+  : withDiet(id === undefined ? '/comida/dieta/alimento' : `/comida/dieta/alimento/${encodeURIComponent(id)}`, target))
+
+/** El destino de agregar, cantidad y alimento, según la dirección. `undefined` si faltan datos o no valen. */
+export function readTarget(pathname: string, params: URLSearchParams, today: string): Target | undefined {
+  if (!pathname.startsWith(`${DIET_PATH}/`)) {
+    const read = readDayMeal(params, today)
+    return read && { kind: 'entry', ...read }
+  }
+  const dietId = params.get('dieta')
+  const optionId = params.get('opcion')
+  const meal = (Object.keys(MEAL_SLUGS) as Meal[]).find((id) => MEAL_SLUGS[id] === params.get('comida'))
+  return dietId && optionId && meal ? { kind: 'diet', dietId, meal, optionId } : undefined
+}

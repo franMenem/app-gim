@@ -5,12 +5,11 @@ import { useCustomFoods, useRecentEntries } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useToday } from '../../data/hooks'
 import { startAmount, unitsText } from '../../domain/food/amount'
-import { dayTitle } from '../../domain/food/days'
 import { formatAmount, formatInt } from '../../domain/food/numbers'
 import { foodOptions, searchFoods, type SearchResult } from '../../domain/food/search'
-import { MEALS } from '../../domain/food/totals'
 import { keyboardOpen, useVisibleArea } from '../../lib/useVisibleArea'
-import { amountPath, customFoodPath, dayPath, nextStep, readDayMeal, stepsBack } from '../foodPaths'
+import { nextStep, readTarget, stepsBack, targetAmountPath, targetCustomPath } from '../foodPaths'
+import { targetBack, targetTitle } from '../useTarget'
 
 /** Debajo del nombre: lo que se comió la última vez o, si nunca, qué es. */
 function hint(food: SearchResult): string | undefined {
@@ -45,9 +44,9 @@ export function FoodAdd() {
     if (loaded && list.current) list.current.scrollTop = kept?.lista ?? 0
   }, [loaded, kept])
 
-  const target = readDayMeal(params, today)
+  const target = readTarget(pathname, params, today)
   if (!target) return <Navigate to="/comida" replace />
-  const { day, meal } = target
+  const back = targetBack(target, today)
   const written = /[\p{L}\p{N}]/u.test(query)
   const keepQuery = () => navigate(pathname + search, { replace: true, state: { pasos: stepsBack(state), buscado: query, lista: list.current?.scrollTop } })
   const changeQuery = (text: string) => {
@@ -61,9 +60,9 @@ export function FoodAdd() {
     <main className="fixed inset-x-0 top-0 h-dvh overflow-y-auto" style={area}>
       <div className="mx-auto flex h-full max-w-[480px] flex-col gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
         <ScreenHeader
-          title={`${dayTitle(day, today)} · ${MEALS.find(({ id }) => id === meal)!.label}`}
-          back={dayPath(day, today)}
-          backLabel="Volver a Comida"
+          title={targetTitle(target, today)}
+          back={back.to}
+          backLabel={back.label}
           pop={stepsBack(state) > 0}
         />
         <input
@@ -83,7 +82,7 @@ export function FoodAdd() {
         {!results ? (
           <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
         ) : results.length === 0 ? (
-          !written && <p className="m-0 text-muted">Escribí qué comiste.</p>
+          !written && <p className="m-0 text-muted">{target.kind === 'entry' ? 'Escribí qué comiste.' : 'Escribí qué alimento buscás.'}</p>
         ) : (
           <div className={`flex flex-col overflow-hidden rounded-2xl border border-line bg-surface ${results.length > 2 ? 'min-h-[120px]' : 'flex-none'}`}>
             <p className="m-0 flex-none border-b border-line px-3.5 py-2.5 text-sm text-muted">Calorías cada 100 g</p>
@@ -91,7 +90,7 @@ export function FoodAdd() {
               {results.map((food) => (
                 <li key={food.id} className="border-t border-line first:border-t-0">
                   <Link
-                    to={amountPath(day, meal, food.id)}
+                    to={targetAmountPath(target, food.id)}
                     state={nextStep(state)}
                     onClick={keepQuery}
                     className="flex min-h-[60px] items-center gap-3 px-3.5 py-2 text-fg"
@@ -110,7 +109,7 @@ export function FoodAdd() {
 
         {/* con el teclado abierto casi no queda lugar: si hay resultados, se lo deja a la lista */}
         {!(results?.length && keyboardOpen()) && <Link
-          to={customFoodPath(day, meal)}
+          to={targetCustomPath(target)}
           // sin resultados, el alimento nuevo arranca con lo escrito como nombre
           state={{ ...nextStep(state), ...(written && results?.length === 0 && { nombre: query.trim() }) }}
           onClick={keepQuery}
