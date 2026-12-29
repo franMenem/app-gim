@@ -1,0 +1,515 @@
+import { devices, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import type { ChildProcess } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import {
+  closeDevices, count, Device, enterAs, importRoutine, kill, ROUTINE_CSV, rows, startApi, uploaded,
+} from './apoyo'
+
+/*
+ * Los avisos de punta a punta, con las cuentas y el armado de `apoyo.ts`. Van en serie porque comparten los puertos; cada
+ * uno arranca con una base vacía. El reloj de cada teléfono arranca en un miércoles fijo y de ahí corre solo: con el
+ * reloj detenido no avanzarían los reintentos ni la espera de "Sin subir todavía".
+ */
+test.describe.configure({ mode: 'serial' })
+test.setTimeout(120_000)
+
+const APP_PORT = 4320
+const API_PORT = 8320
+const API = `http://127.0.0.1:${API_PORT}`
+
+const NOW = new Date(2026, 11, 16, 10, 0) // miércoles
+const TODAY = '2026-12-16'
+const YESTERDAY = '2026-12-15'
+const AT_NOW = /10:0\d/
+const UNSYNCED = 'Sin subir todavía'
+const UNSYNCED_LINE = 'Lo que falta subir todavía no cambia lo que suena.'
+
+// el servidor de prueba hereda el entorno: acá tiene que estar sin la clave
+delete process.env.VAPID_PRIVATE_KEY
+
+let api: ChildProcess | undefined
+const extra: BrowserContext[] = []
+
+test.beforeEach(async () => {
+  api = await startApi(API_PORT)
+})
+
+test.afterEach(async () => {
+  await Promise.all(extra.splice(0).map((c) => c.close()))
+  await closeDevices()
+  await kill(api)
+})
+
+async function phone(browser: Browser, username = 'ana'): Promise<Device> {
+  const device = await Device.open(browser, 'iphone', APP_PORT, API)
+  await device.page.clock.install({ time: NOW })
+  await enterAs(device.page, username)
+  return device
+}
+
+/** Otro teléfono contra el mismo `vite preview`: cada contexto tiene su base, sus cookies y su service worker. */
+async function anotherPhone(browser: Browser, first: Device, username: string): Promise<Page> {
+  const context = await browser.newContext({ ...devices['iPhone 13'], baseURL: first.origin })
+  extra.push(context)
+  const page = await context.newPage()
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await page.clock.install({ time: NOW })
+  await enterAs(page, username)
+  return page
+}
+
+const mine = (page: Page) => page.getByRole('region', { name: 'Mis avisos' })
+const today = (page: Page) => page.getByRole('region', { name: 'Avisos de hoy' })
+const takenButton = (scope: Page | ReturnType<typeof today>) => scope.getByRole('button', { name: 'Tomado', exact: true })
+const undoButton = (scope: Page | ReturnType<typeof today>) => scope.getByRole('button', { name: /^Tomado a las .*deshacer$/ })
+const row = (page: Page, name: string) => mine(page).getByRole('listitem').filter({ hasText: name })
+
+/** Desde Avisos, por los botones de la app: sirve igual sin señal. */
+async function addReminder(page: Page, name: string, time = '09:00'): Promise<void> {
+  await page.getByRole('link', { name: 'Agregar aviso' }).click()
+  await page.getByLabel('Qué te recuerdo').fill(name)
+  await page.getByLabel('A qué hora').fill(time)
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(row(page, name)).toBeVisible()
+}
+
+/** Crea uno y lo deja subido, parado en Avisos. */
+async function withReminder(page: Page, name: string): Promise<string> {
+  await page.goto('/avisos')
+  await addReminder(page, name)
+  await uploaded(page)
+  return String((await rows(page, 'reminders')).find((r) => r.name === name)!.id)
+}
+
+const toToday = (page: Page) => page.getByRole('link', { name: 'Volver a Hoy' }).click()
+const toList = (page: Page) => page.getByRole('link', { name: 'Ver todos' }).click()
+
+/** Vuelve a la app, que al verse sincroniza. */
+async function comeBack(page: Page): Promise<void> {
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+}
+
+/**
+ * Un teléfono que sabe de notificaciones: el WebKit de Playwright no puede suscribirse. El service worker es el de
+ * verdad; solo se le cambia el `pushManager`.
+ */
+async function fakePush(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let permission: NotificationPermission = 'default'
+    let subscription: unknown = null
+    const manager = {
+      getSubscription: async () => subscription,
+      subscribe: async ({ applicationServerKey }: { applicationServerKey: Uint8Array }) => {
+        const endpoint = 'https://web.push.apple.com/sub-de-prueba'
+        subscription ??= {
+          endpoint,
+          options: { applicationServerKey: applicationServerKey.slice().buffer },
+          toJSON: () => ({ endpoint, keys: { p256dh: 'p256dh-de-prueba', auth: 'auth-de-prueba' } }),
+          unsubscribe: async () => {
+            subscription = null
+            Object.assign(window, { dadaDeBaja: true })
+            return true
+          },
+        }
+        return subscription
+      },
+    }
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { configurable: true, get: () => manager })
+    Object.defineProperty(window, 'PushManager', { configurable: true, value: class {} })
+    Object.defineProperty(window, 'Notification', {
+      configurable: true,
+      value: {
+        get permission() { return permission },
+        requestPermission: async () => (permission = 'granted'),
+      },
+    })
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+  })
+}
+
+type Sent = { method: string; path: string; body: unknown }
+
+/**
+ * Contesta las rutas de avisos como si el servidor tuviera la clave, y anota lo que le llega. Se envuelve `fetch` en la
+ * página porque con el service worker activo `page.route` no intercepta (ver `apoyo.ts`).
+ */
+async function fakeRoutes(page: Page): Promise<() => Promise<Sent[]>> {
+  await page.addInitScript((publicKey) => {
+    const real = window.fetch.bind(window)
+    const sent: Sent[] = []
+    Object.assign(window, { pedidosDeAvisos: sent })
+    window.fetch = async (input, init) => {
+      const path = String(input)
+      if (!path.startsWith('/api/avisos/')) return real(input, init)
+      if (path === '/api/avisos/clave') return new Response(JSON.stringify({ publicKey }), { status: 200 })
+      sent.push({ method: init!.method!, path, body: JSON.parse(String(init!.body)) })
+      return new Response(null, { status: 204 })
+    }
+  }, randomBytes(65).toString('base64url'))
+  /** Lo que llegó desde la última vez que se miró. */
+  return () => page.evaluate(() => (window as unknown as { pedidosDeAvisos: Sent[] }).pedidosDeAvisos.splice(0))
+}
+
+test('desde Hoy: agregar un aviso, marcarlo tomado, deshacer, volver a marcar y verlo en el historial', async ({ browser }) => {
+  const { page } = await phone(browser)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Avisos y suplementos' }).click()
+  await expect(page.getByText('Todavía no creaste ninguno.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Agregar aviso' }).click()
+  await expect(page.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Creatina' }).click()
+  await page.getByLabel('A qué hora').fill('08:30')
+  await page.getByRole('button', { name: 'sábado' }).click()
+  await page.getByRole('button', { name: 'domingo' }).click()
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(row(page, 'Creatina')).toContainText('8:30 · lun, mar, mié, jue y vie')
+
+  await toToday(page)
+  await expect(today(page)).toContainText('Creatina')
+  await expect(today(page)).toContainText('8:30')
+  await takenButton(today(page)).click()
+  await expect(undoButton(today(page))).toHaveText(AT_NOW)
+  await expect.poll(() => count(page, 'reminderLogs')).toBe(1)
+  await undoButton(today(page)).click()
+  await expect(takenButton(today(page))).toBeVisible()
+  await expect.poll(() => count(page, 'reminderLogs')).toBe(0)
+  await takenButton(today(page)).click()
+  await expect(undoButton(today(page))).toBeVisible()
+  expect(await rows(page, 'reminderLogs')).toMatchObject([{ name: 'Creatina', day: TODAY }])
+
+  await toList(page)
+  await page.getByRole('link', { name: /^Historial/ }).click()
+  await expect(page.getByRole('button', { name: 'Creatina' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'Diciembre' })).toBeVisible()
+  await expect(page.getByText('Tomado 1 día en diciembre')).toBeVisible()
+  await expect(page.getByRole('img', { name: '16: hoy, tomado' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Últimos' })).toContainText(/Hoy\s*Tomado a las 10:0\d/)
+  await uploaded(page)
+})
+
+test('cambiar nombre y hora, pausar, reactivar y borrar: lo tomado queda en el historial', async ({ browser }) => {
+  const { page } = await phone(browser)
+  await withReminder(page, 'Omega 3')
+  await toToday(page)
+  await takenButton(today(page)).click()
+  await expect(undoButton(today(page))).toBeVisible()
+
+  await toList(page)
+  await row(page, 'Omega 3').getByRole('link').click()
+  await page.getByLabel('Qué te recuerdo').fill('Magnesio')
+  await page.getByLabel('A qué hora').fill('21:15')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(row(page, 'Magnesio')).toContainText('21:15')
+  await expect(row(page, 'Omega 3')).toHaveCount(0)
+  await toToday(page)
+  await expect(today(page)).toContainText('Magnesio')
+  await expect(undoButton(today(page))).toBeVisible() // lo marcado sigue siendo de ese aviso
+
+  await toList(page)
+  const active = mine(page).getByRole('switch', { name: 'Magnesio' })
+  await active.click()
+  await expect(active).not.toBeChecked()
+  await expect(row(page, 'Magnesio')).toContainText('en pausa')
+  await toToday(page)
+  await expect(today(page).getByText('Hoy no tenés ninguno.')).toBeVisible()
+  await expect(today(page).getByText('Magnesio')).toHaveCount(0)
+  await toList(page)
+  await active.click()
+  await expect(active).toBeChecked()
+  await toToday(page)
+  await expect(today(page)).toContainText('Magnesio')
+
+  await toList(page)
+  await row(page, 'Magnesio').getByRole('link').click()
+  await page.getByRole('button', { name: 'Borrar aviso' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Borrar aviso' })
+  await sheet.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(sheet).toHaveCount(0)
+  expect(await count(page, 'reminders')).toBe(1)
+  await page.getByRole('button', { name: 'Borrar aviso' }).click()
+  await sheet.getByRole('button', { name: 'Sí, borrar' }).click()
+  await expect(page.getByText('Todavía no creaste ninguno.')).toBeVisible()
+
+  await page.getByRole('link', { name: /^Historial/ }).click()
+  await expect(page.getByRole('button', { name: 'Omega 3' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Tomado 1 día en diciembre')).toBeVisible()
+  await uploaded(page)
+  expect(await count(page, 'reminders')).toBe(0)
+  expect(await count(page, 'reminderLogs')).toBe(1)
+})
+
+test('dos teléfonos de la misma cuenta se ven lo creado, lo tomado y lo borrado; otra cuenta no ve nada', async ({ browser }) => {
+  const first = await phone(browser)
+  const a = first.page
+  const b = await anotherPhone(browser, first, 'ana')
+  const other = await anotherPhone(browser, first, 'beto')
+
+  await withReminder(a, 'Creatina')
+  await b.goto('/avisos')
+  await expect(row(b, 'Creatina')).toBeVisible({ timeout: 20_000 })
+
+  await toToday(b)
+  await takenButton(today(b)).click()
+  await uploaded(b)
+  await toToday(a)
+  await comeBack(a)
+  await expect(undoButton(today(a))).toBeVisible({ timeout: 20_000 })
+
+  // deshacer también viaja
+  await undoButton(today(a)).click()
+  await uploaded(a)
+  await comeBack(b)
+  await expect(takenButton(today(b))).toBeVisible({ timeout: 20_000 })
+  await takenButton(today(b)).click()
+  await uploaded(b)
+
+  await other.goto('/')
+  await expect(other.getByRole('link', { name: 'Avisos y suplementos' })).toBeVisible()
+  await expect(other.getByText('Creatina')).toHaveCount(0)
+  await withReminder(other, 'Vitamina D')
+  expect((await rows(other, 'reminders')).map((r) => r.name)).toEqual(['Vitamina D'])
+  expect(await count(other, 'reminderLogs')).toBe(0)
+
+  await toList(a)
+  await row(a, 'Creatina').getByRole('link').click()
+  await a.getByRole('button', { name: 'Borrar aviso' }).click()
+  await a.getByRole('button', { name: 'Sí, borrar' }).click()
+  await uploaded(a)
+  await comeBack(b)
+  await expect.poll(() => count(b, 'reminders'), { timeout: 20_000 }).toBe(0)
+  await b.getByRole('link', { name: 'Avisos y suplementos' }).click() // sin ninguno, Hoy vuelve a esa fila
+  await expect(b.getByText('Todavía no creaste ninguno.')).toBeVisible()
+  await expect(b.getByText('Vitamina D')).toHaveCount(0)
+  expect(await rows(b, 'reminderLogs')).toMatchObject([{ name: 'Creatina', day: TODAY }])
+})
+
+test('sin señal se crea y se marca, se avisa que falta subir y al volver la señal se sube', async ({ browser }) => {
+  const device = await phone(browser)
+  const { page } = device
+  await page.goto('/avisos')
+  await expect(page.getByText('Todavía no creaste ninguno.')).toBeVisible()
+  await device.offline()
+
+  await addReminder(page, 'Creatina')
+  await expect(row(page, 'Creatina')).toContainText(UNSYNCED, { timeout: 15_000 })
+  await expect(page.getByText(UNSYNCED_LINE)).toBeVisible()
+  await toToday(page)
+  await takenButton(today(page)).click()
+  await expect(undoButton(today(page))).toBeVisible()
+  await expect(today(page)).toContainText(UNSYNCED, { timeout: 15_000 })
+  expect(await count(page, 'outbox')).toBe(2)
+
+  await device.online()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await uploaded(page)
+  await expect(page.getByText(UNSYNCED)).toHaveCount(0)
+  await toList(page)
+  await expect(row(page, 'Creatina')).toBeVisible()
+  await expect(page.getByText(UNSYNCED)).toHaveCount(0)
+  await expect(page.getByText(UNSYNCED_LINE)).toHaveCount(0)
+})
+
+test('lo que abre la notificación muestra ese aviso y marca el día que dice, aunque sea el de ayer', async ({ browser }) => {
+  const { page } = await phone(browser)
+  const id = await withReminder(page, 'Creatina')
+
+  await page.goto(`/avisos?aviso=${id}&dia=${YESTERDAY}`)
+  await expect(page.getByRole('heading', { name: 'Creatina', level: 2 })).toBeVisible()
+  await expect(page.getByText('Ayer a las 9:00')).toBeVisible()
+  await expect(mine(page)).toHaveCount(0)
+  await takenButton(page).click()
+  await expect(undoButton(page)).toBeVisible()
+  expect(await rows(page, 'reminderLogs')).toMatchObject([{ reminderId: id, day: YESTERDAY }])
+  await uploaded(page)
+
+  // el de hoy es otro: sigue sin marcar
+  await page.goto(`/avisos?aviso=${id}&dia=${TODAY}`)
+  await expect(page.getByText('Hoy a las 9:00')).toBeVisible()
+  await expect(takenButton(page)).toBeVisible()
+
+  await page.goto(`/avisos?aviso=no-existe&dia=${TODAY}`)
+  await expect(row(page, 'Creatina')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Agregar aviso' })).toBeVisible()
+  await expect(takenButton(page)).toHaveCount(0)
+})
+
+test('la app armada: el service worker suma avisos-sw.js, navega al recibir el mensaje y abre Avisos sin conexión', async ({ browser }) => {
+  const device = await phone(browser)
+  const { page } = device
+  const id = await withReminder(page, 'Creatina')
+  await toToday(page)
+
+  const worker = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    const text = async (url: string) => {
+      const response = await fetch(url)
+      return { status: response.status, body: await response.text() }
+    }
+    return { state: registration.active?.state, sw: await text('/sw.js'), avisos: await text('/avisos-sw.js') }
+  })
+  // si `importScripts` no hubiera podido cargar el archivo, no se habría instalado
+  expect(worker.state).toBe('activated')
+  expect(worker.sw.body).toMatch(/importScripts\(["']avisos-sw\.js["']\)/)
+  expect(worker.avisos.status).toBe(200)
+  expect(worker.avisos.body).toContain('AVISOS_NAVEGAR')
+
+  // el mensaje lo arma acá la prueba: el `notificationclick` de verdad no se puede disparar en este navegador
+  const send = (url: string) => page.evaluate((target) => {
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'AVISOS_NAVEGAR', url: target } }))
+  }, url)
+  await page.evaluate(() => Object.assign(window, { misma: true }))
+  await send(`https://otro.example/avisos?aviso=${id}&dia=${TODAY}`)
+  await expect(page).toHaveURL(`${device.origin}/`)
+  await send(`${device.origin}/avisos?aviso=${id}&dia=${TODAY}`)
+  await expect(page).toHaveURL(`${device.origin}/avisos?aviso=${id}&dia=${TODAY}`)
+  await expect(page.getByRole('heading', { name: 'Creatina', level: 2 })).toBeVisible()
+  expect(await page.evaluate(() => 'misma' in window)).toBe(true)
+
+  await device.offline()
+  await page.goto('/avisos')
+  await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
+  await expect(row(page, 'Creatina')).toBeVisible()
+  expect(await page.evaluate(() => 'misma' in window)).toBe(false) // cargó de nuevo, del service worker
+})
+
+test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browser }) => {
+  const { page } = await phone(browser)
+  await fakePush(page)
+  const sent = await fakeRoutes(page)
+  await page.goto('/avisos')
+
+  const onPhone = page.getByRole('switch', { name: 'Avisos en este teléfono' })
+  const probe = page.getByRole('button', { name: 'Mandar uno de prueba' })
+  await expect(onPhone).toBeEnabled()
+  await expect(onPhone).not.toBeChecked()
+  await expect(probe).toHaveCount(0)
+
+  await onPhone.click()
+  await expect(onPhone).toBeChecked()
+  await expect(page.getByText('Prendidos. Llegan con la app cerrada.')).toBeVisible()
+  const endpoint = 'https://web.push.apple.com/sub-de-prueba'
+  const timezone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+  expect(await sent()).toEqual([{
+    method: 'PUT', path: '/api/avisos/dispositivo',
+    body: { endpoint, p256dh: 'p256dh-de-prueba', auth: 'auth-de-prueba', timezone },
+  }])
+
+  await probe.click()
+  await expect(page.getByText('Listo: salió. Tiene que llegar en un momento.')).toBeVisible()
+  expect(await sent()).toEqual([{ method: 'POST', path: '/api/avisos/prueba', body: { endpoint } }])
+
+  await onPhone.click()
+  await expect(onPhone).not.toBeChecked()
+  await expect(probe).toHaveCount(0)
+  const later: Sent[] = []
+  await expect.poll(async () => (later.push(...await sent()), later))
+    .toEqual([{ method: 'DELETE', path: '/api/avisos/dispositivo', body: { endpoint } }])
+  expect(await page.evaluate(() => 'dadaDeBaja' in window)).toBe(true)
+})
+
+test('sin la clave en el servidor, la pantalla dice que todavía no están disponibles', async ({ browser }) => {
+  const { page } = await phone(browser)
+  await fakePush(page) // sin esto no llega a preguntar: este navegador no puede recibir avisos
+  const key = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/avisos/clave')
+  await page.goto('/avisos')
+  const response = await key
+  expect(response.status()).toBe(503)
+  expect(await response.json()).toMatchObject({ code: 'reminders_off' })
+  await expect(page.getByText('Todavía no están disponibles')).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Avisos en este teléfono' })).toHaveCount(0)
+
+  // igual se pueden cargar y marcar
+  await addReminder(page, 'Creatina')
+  await toToday(page)
+  await takenButton(today(page)).click()
+  await expect(undoButton(today(page))).toBeVisible()
+  await expect(page.getByText('Apagados en este teléfono.')).toHaveCount(0)
+  await uploaded(page)
+})
+
+/** La pantalla no se corre de costado y todo lo que se toca mide 44 px de alto o más. */
+async function measure(page: Page, screen: string, width: number): Promise<void> {
+  const found = await page.evaluate(() => {
+    const controls = Array.from(document.querySelectorAll<HTMLElement>('button, a[href], input, [role="switch"]'))
+    return {
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+      outside: Array.from(document.querySelectorAll<HTMLElement>('body *'))
+        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5)
+        .map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`),
+      short: controls
+        // los enlaces metidos en una oración son texto, no botones
+        .filter((el) => !(el.tagName === 'A' && el.parentElement?.tagName === 'P'))
+        .map((el) => ({ label: el.getAttribute('aria-label') ?? el.textContent?.slice(0, 30), height: el.getBoundingClientRect().height }))
+        .filter((c) => c.height > 0 && c.height < 43.5),
+    }
+  })
+  const where = `${screen} a ${width} px`
+  expect.soft(found.inner, where).toBe(width)
+  expect.soft(found.scroll, `${where}: desborde horizontal`).toBeLessThanOrEqual(width)
+  expect.soft(found.outside, `${where}: se sale de la pantalla`).toEqual([])
+  expect.soft(found.short, `${where}: menos de 44 px de alto`).toEqual([])
+}
+
+test('a 390 y 320 px, un nombre de 80 caracteres sin espacios no desborda y los botones miden 44 px', async ({ browser }) => {
+  const NAME = 'W'.repeat(80)
+  const { page } = await phone(browser)
+  await fakePush(page)
+  await fakeRoutes(page)
+  const id = await withReminder(page, NAME)
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    const visit = async (screen: string, path: string, ready: () => Promise<unknown>) => {
+      await page.goto(path)
+      await ready()
+      await measure(page, screen, width)
+    }
+    const name = () => expect(page.getByText(NAME).first()).toBeVisible()
+    const onPhone = page.getByRole('switch', { name: 'Avisos en este teléfono' })
+
+    // sin rutina y con el cartel de apagados
+    await visit('Hoy', '/', async () => {
+      await name()
+      await expect(page.getByText('Apagados en este teléfono.')).toBeVisible()
+    })
+    await takenButton(today(page)).click()
+    await expect(undoButton(today(page))).toBeVisible()
+    await measure(page, 'Hoy, ya tomado', width)
+
+    await visit('Avisos', '/avisos', async () => {
+      await name()
+      await expect(onPhone).toBeEnabled()
+    })
+    await onPhone.click()
+    await expect(page.getByRole('button', { name: 'Mandar uno de prueba' })).toBeVisible()
+    await measure(page, 'Avisos prendidos', width)
+    await onPhone.click()
+    await expect(onPhone).not.toBeChecked()
+
+    await visit('El aviso de la notificación', `/avisos?aviso=${id}&dia=${TODAY}`, name)
+    await visit('Nuevo aviso', '/avisos/nuevo', () => expect(page.getByLabel('Qué te recuerdo')).toBeVisible())
+    await page.getByLabel('Qué te recuerdo').fill(NAME)
+    await measure(page, 'Nuevo aviso, escrito', width)
+    await visit('Cambiar aviso', `/avisos/${id}`, () => expect(page.getByLabel('Qué te recuerdo')).toHaveValue(NAME))
+    await page.getByRole('button', { name: 'Borrar aviso' }).click()
+    await expect(page.getByRole('dialog', { name: 'Borrar aviso' })).toBeVisible()
+    await measure(page, 'Confirmar el borrado', width)
+    await visit('Historial', '/avisos/historial', () => expect(page.getByText('Tomado 1 día en diciembre')).toBeVisible())
+
+    await page.goto('/')
+    await undoButton(today(page)).click()
+    await expect(takenButton(today(page))).toBeVisible()
+  }
+
+  // Hoy con rutina cargada
+  await importRoutine(page, ROUTINE_CSV)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/')
+    await expect(today(page)).toContainText(NAME)
+    await measure(page, 'Hoy con rutina', width)
+  }
+})

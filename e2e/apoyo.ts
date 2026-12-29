@@ -187,7 +187,7 @@ export async function rows(page: Page, table: string, db?: string): Promise<Arra
 
 export const count = async (page: Page, table: string, db?: string) => (await rows(page, table, db)).length
 
-/** Las tablas que se sincronizan, enteras, ordenadas por id para poder compararlas. */
+/** Las tablas que se sincronizan (`TABLES`), enteras y ordenadas por id para poder compararlas. */
 export async function dump(page: Page, db?: string): Promise<Dump> {
   const entries = await Promise.all(
     TABLES.map(async (t) => [t, (await rows(page, t, db)).sort((a, b) => String(a.id).localeCompare(String(b.id)))] as const),
