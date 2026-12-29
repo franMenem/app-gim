@@ -13,11 +13,12 @@ import { OPEN_SESSION_TEXT } from './OpenSessionNote'
 type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
 type Message = { kind: 'ok' | 'error'; text: string }
 
-/** "1 rutina, 2 sesiones y 3 series"; con `maxes` y `entries`, también los RM y las comidas anotadas. */
-function countsText({ routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number): string {
+/** "1 rutina, 2 sesiones y 3 series"; con `maxes`, `entries` y `runs`, también los RM, las comidas anotadas y las carreras. */
+function countsText({ routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number, runs?: number): string {
   const parts = [plural(routines, 'rutina', 'rutinas'), plural(sessions, 'sesión', 'sesiones'), plural(sets, 'serie', 'series')]
   if (maxes !== undefined) parts.push(`${maxes} RM`)
   if (entries !== undefined) parts.push(`${formatInt(entries)} ${entries === 1 ? 'comida anotada' : 'comidas anotadas'}`)
+  if (runs !== undefined) parts.push(plural(runs, 'carrera', 'carreras'))
   const last = parts.pop()
   return `${parts.join(', ')} y ${last}`
 }
@@ -111,7 +112,12 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const hasDiet = (current?.diet ?? 0) > 0
   const keepsDiet = pending !== undefined && hasDiet && !bringsDiet(pending.backup)
   const also = pending ? remindersIn(pending.backup, hasDiet && bringsDiet(pending.backup)) : ''
-  const keeps = keepsFood || keepsDiet
+  // y con las carreras
+  const broughtRuns = pending?.backup.runs
+  const hereRuns = current?.runs ?? 0
+  const countsRuns = broughtRuns !== undefined && (broughtRuns.length > 0 || hereRuns > 0)
+  const keepsRuns = pending !== undefined && broughtRuns === undefined && hereRuns > 0
+  const keeps = keepsFood || keepsDiet || keepsRuns
 
   const detail =
     backupFile === undefined
@@ -162,19 +168,20 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       {pending && (
         <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
           <p className="m-0 text-sm font-semibold text-warn">
-            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined)}.
+            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined, countsRuns ? broughtRuns.length : undefined)}.
           </p>
           {restoredMaxes === undefined && hasMaxes && (
             <p className="m-0 text-sm font-semibold text-warn">Este respaldo no trae RM: los de este dispositivo se conservan.</p>
           )}
           {current && (
             <p className="m-0 text-sm font-semibold text-warn">
-              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined)}.
+              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined, countsRuns ? hereRuns : undefined)}.
             </p>
           )}
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
           {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
           {keepsDiet && <p className="m-0 text-sm font-semibold text-warn">Tu dieta y lo anotado sin calorías quedan como están.</p>}
+          {keepsRuns && <p className="m-0 text-sm font-semibold text-warn">Las carreras quedan como están.</p>}
           <p className="m-0 text-[13px] text-warn/80">
             {keeps
               ? `Se reemplazan los demás datos${also} en todos tus dispositivos.`

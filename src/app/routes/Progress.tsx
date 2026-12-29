@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FETCHING_TEXT } from '../../components/cloudTexts'
-import { useActiveTree, useAllLogs, useCurrentMaxes, useExerciseNames, useFirstSync } from '../../data/hooks'
+import { useActiveTree, useAllLogs, useCurrentMaxes, useExerciseNames, useFirstSync, useRuns, useToday } from '../../data/hooks'
 import { headline } from '../../domain/history'
 import { progressGroups, type ProgressRow } from '../../domain/progress'
+import { weekText, weekTotals } from '../../domain/run'
 import { formatWeight } from '../../domain/text'
 import { formatDayMonth, formatShortDate, plural } from '../../lib/format'
 
@@ -45,6 +46,19 @@ function Row({ row }: { row: ProgressRow }) {
   )
 }
 
+/** Con alguna carrera anotada: la semana, y la entrada a Carrera. */
+function RunsCard() {
+  const runs = useRuns()
+  const today = useToday()
+  if (!runs?.length) return null
+  return (
+    <Link to="/correr" className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 font-semibold">
+      <span>{`Carrera · ${weekText(weekTotals(runs, today).current)} esta semana`}</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-muted"><path d="M9 6l6 6-6 6" /></svg>
+    </Link>
+  )
+}
+
 function Group({ id, title, rows }: { id: string; title: string; rows: ProgressRow[] }) {
   if (!rows.length) return null
   return (
@@ -79,6 +93,7 @@ export function Progress() {
       </header>
 
       <main className="flex flex-col gap-5 px-4 pt-4">
+        <RunsCard />
         {!groups || waiting ? (
           <p aria-busy="true" className="m-0 text-muted">{groups && firstSync ? FETCHING_TEXT : 'Cargando…'}</p>
         ) : (

@@ -1,5 +1,6 @@
 import { useRef, useState, type MutableRefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AddRunLink } from '../../components/AddRunLink'
 import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
@@ -50,7 +51,7 @@ export function Home() {
 
   if (tree === null) {
     if (!open) {
-      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<RemindersToday />} />
+      return <NoRoutine top={<InstallNotice>{INSTALL_TEXT}</InstallNotice>} notice={<RemindersNotice />} bottom={<><AddRunLink /><RemindersToday /></>} />
     }
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-4 pb-24 pt-6">
@@ -61,6 +62,7 @@ export function Home() {
         ) : (
           <StrandedSession sessionId={open.id} />
         )}
+        <AddRunLink />
         <RemindersToday />
       </main>
     )
@@ -143,6 +145,8 @@ export function Home() {
       )}
 
       {open && !openDay && <StrandedSession sessionId={open.id} />}
+
+      <AddRunLink />
 
       <RemindersToday />
 

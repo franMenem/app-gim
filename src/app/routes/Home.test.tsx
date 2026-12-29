@@ -654,3 +654,19 @@ describe('nube', () => {
     expect(await screen.findByText('Todavía no hiciste ningún respaldo')).toBeInTheDocument()
   })
 })
+
+describe('anotar carrera', () => {
+  test('con rutina', async () => {
+    await seedRoutine()
+    renderHome()
+    expect(await screen.findByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
+  })
+
+  test('también sin rutina', async () => {
+    await db.routines.clear()
+    await db.routineDays.clear()
+    await db.routineItems.clear()
+    renderHome()
+    expect(await screen.findByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
+  })
+})

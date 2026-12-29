@@ -159,3 +159,27 @@ describe('BackupPanel y la dieta', () => {
     expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos, lo tomado, tu dieta y lo anotado sin calorías, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
   })
 })
+
+describe('BackupPanel y las carreras', () => {
+  const KEPT_RUNS = 'Las carreras quedan como están.'
+  async function withRuns() {
+    await repos.runs.save({ day: '2026-12-28', name: 'Rodaje', distanceMeters: 1000 })
+    return exportBackup()
+  }
+
+  test('un respaldo anterior no las toca, y lo dice', async () => {
+    const { runs: _r, ...old } = await withRuns()
+    const { user } = await choose(old)
+    expect(screen.getByText(KEPT_RUNS)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar los demás datos' }))
+    await screen.findByRole('status')
+    expect(await db.runs.count()).toBe(1)
+  })
+
+  test('cuenta las del respaldo y las del teléfono', async () => {
+    await choose(await withRuns())
+    expect(screen.getByText(/El respaldo tiene .* y 1 carrera\./)).toBeInTheDocument()
+    expect(screen.getByText(/Hoy tenés en el teléfono .* y 1 carrera\./)).toBeInTheDocument()
+    expect(screen.queryByText(KEPT_RUNS)).not.toBeInTheDocument()
+  })
+})

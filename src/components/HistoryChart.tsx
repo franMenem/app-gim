@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { axisTicks, type HistorySummary } from '../domain/history'
 import { formatWeight } from '../domain/text'
-import { formatDayMonth, formatDayMonthNumeric, formatShortDate } from '../lib/format'
+import { formatClock, formatDayMonth, formatDayMonthNumeric, formatShortDate } from '../lib/format'
 
 type Point = HistorySummary['points'][number]
 
@@ -15,10 +15,12 @@ const TOUCH = 44
 const MIN_WIDTH = 290
 const AXIS_WIDTH = 32
 
-const captions = { kg: 'Peso de trabajo por sesión', reps: 'Repeticiones por sesión', s: 'Duración por sesión' } as const
+const captions = { kg: 'Peso de trabajo por sesión', reps: 'Repeticiones por sesión', s: 'Duración por sesión', pace: 'Ritmo por salida' } as const
 
 export function formatValue(value: number, unit: Point['unit']): string {
   if (unit === 'kg') return `${formatWeight(value)} kg`
+  // segundos por kilómetro: "5:50"
+  if (unit === 'pace') return formatClock(value)
   return unit === 'reps' ? `${value} reps` : `${value} s`
 }
 
@@ -89,7 +91,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
         <svg width={AXIS_WIDTH} height={HEIGHT} viewBox={`0 0 ${AXIS_WIDTH} ${HEIGHT}`} aria-hidden="true" className="flex-none">
           <g fontFamily="Barlow, sans-serif" fontSize="12" className="fill-muted">
             {ticks.map((t) => (
-              <text key={t} data-testid="marca-y" x="0" y={yOf(t) + 4}>{formatWeight(t)}</text>
+              <text key={t} data-testid="marca-y" x="0" y={yOf(t) + 4}>{unit === 'pace' ? formatClock(Math.round(t)) : formatWeight(t)}</text>
             ))}
           </g>
         </svg>

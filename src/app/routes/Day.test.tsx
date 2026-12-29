@@ -882,3 +882,24 @@ describe('carga por porcentaje del RM', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
+
+describe('carreras', () => {
+  test('ofrece anotar una arriba de "Terminar sesión"', async () => {
+    renderDay()
+    const link = await screen.findByRole('link', { name: 'Anotar carrera' })
+    expect(link).toHaveAttribute('href', '/correr/nueva?de=dia')
+    expect(link.compareDocumentPosition(screen.getByRole('link', { name: 'Terminar sesión' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test.each([
+    [{}, 'Hecho'],
+    [{ reps: 4 }, '– · 4'],
+  ])('las series sin valores de la última vez: con %o en la segunda dice "%s"', async (second, shown) => {
+    const earlier = await earlierSession()
+    await log(mobility, 1, { reps: undefined, doneAt: '2026-10-06T10:00:00.000Z' }, earlier)
+    await log(mobility, 2, { reps: undefined, doneAt: '2026-10-06T10:01:00.000Z', ...second }, earlier)
+    renderDay()
+    const date = formatShortDate('2026-10-06T10:00:00.000Z')
+    expect(await screen.findByText(`La vez anterior (${date}): ${shown}`)).toBeInTheDocument()
+  })
+})
