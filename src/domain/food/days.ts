@@ -1,18 +1,15 @@
 import { formatShortDate } from '../../lib/format'
+import { isCalendarDay, localDay } from '../reminders'
+
+export { localDay }
 
 /* Los días son texto `AAAA-MM-DD` local y se convierten por partes: `new Date(texto)` los leería en UTC. */
 
-export function localDay(date: Date): string {
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
-}
-
 /** Las partes de una fecha que existe; si no, `undefined`. */
 export function parseDay(text: string): { y: number; m: number; d: number } | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
-  if (!match) return undefined
-  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  return localDay(new Date(y, m - 1, d)) === text ? { y, m, d } : undefined
+  if (!isCalendarDay(text)) return undefined
+  const [y, m, d] = text.split('-').map(Number)
+  return { y, m, d }
 }
 
 /** La medianoche local del día, más `offset` días. */

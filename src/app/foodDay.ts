@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router-dom'
+import { useToday } from '../data/hooks'
 import { awayTooLong, localDay, resolveDay } from '../domain/food/days'
 import { dayPath, stepsBack } from './foodPaths'
 
@@ -75,27 +76,6 @@ export function useWatchAway(): void {
     document.addEventListener('visibilitychange', onChange)
     return () => document.removeEventListener('visibilitychange', onChange)
   }, [])
-}
-
-/** El día de hoy, al día también después de la medianoche y al volver a la app. */
-export function useToday(): string {
-  const [today, setToday] = useState(() => localDay(new Date()))
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
-    const refresh = () => {
-      const now = new Date()
-      setToday(localDay(now))
-      clearTimeout(timer)
-      timer = setTimeout(refresh, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime())
-    }
-    refresh()
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [])
-  return today
 }
 
 // dónde está la persona ahora: guardar tarda, y mientras puede haberse ido de la pantalla que guarda

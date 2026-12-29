@@ -4,12 +4,12 @@ import { FoodPage } from '../../components/food/FoodPage'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useCustomFoods, useRecentEntries } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
+import { useToday } from '../../data/hooks'
 import { startAmount, unitsText } from '../../domain/food/amount'
 import { dayTitle } from '../../domain/food/days'
 import { formatAmount, formatInt } from '../../domain/food/numbers'
 import { foodOptions, searchFoods, type SearchResult } from '../../domain/food/search'
 import { MEALS } from '../../domain/food/totals'
-import { useToday } from '../foodDay'
 import { amountPath, customFoodPath, dayPath, nextStep, readDayMeal, stepsBack } from '../foodPaths'
 
 /** Debajo del nombre: lo que se comió la última vez o, si nunca, qué es. */

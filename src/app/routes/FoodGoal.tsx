@@ -6,11 +6,11 @@ import { StepButton } from '../../components/food/StepButton'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { cancelButton } from '../../components/Sheet'
 import { useGoals } from '../../data/foodHooks'
+import { useToday } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
 import { localDay } from '../../domain/food/days'
 import { GOAL_ERROR, goalFor, parseGoal, stepGoal } from '../../domain/food/goal'
 import { formatInt } from '../../domain/food/numbers'
-import { useToday } from '../foodDay'
 import { stepsBack } from '../foodPaths'
 
 export function FoodGoal() {
