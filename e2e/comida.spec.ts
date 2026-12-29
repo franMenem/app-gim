@@ -146,6 +146,30 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
   expect(await names(page)).toEqual(['Arroz blanco, cocido', 'Galletitas de prueba'])
 })
 
+test('al buscar se desplaza la lista: el título, el buscador y "No está" quedan quietos', async ({ browser }) => {
+  const { page } = await connected(browser, 'iphone')
+  await page.getByRole('link', { name: 'Agregar a almuerzo' }).click()
+  const search = page.getByRole('searchbox', { name: 'Buscar alimento' })
+  const other = page.getByRole('link', { name: 'No está: cargarlo desde la etiqueta' })
+  const list = page.locator('ul[data-scroll]')
+  await search.fill('c')
+  const last = list.getByRole('link').last()
+
+  for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { width: 320, height: 400 }]) {
+    await page.setViewportSize(size) // más bajo: lo que queda con el teclado abierto
+    await list.evaluate((el) => { el.scrollTop = 0 })
+    const before = [await search.boundingBox(), await other.boundingBox()]
+    expect(before[1]!.y + before[1]!.height).toBeLessThanOrEqual(size.height)
+    expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100)
+
+    await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    await expect(last).toBeInViewport({ ratio: 0.9 })
+    expect([await search.boundingBox(), await other.boundingBox()]).toEqual(before)
+    // ni la página ni la pantalla se desplazan
+    expect(await page.evaluate(() => [document.documentElement, document.querySelector('main')!].map((el) => el.scrollHeight - el.clientHeight))).toEqual([0, 0])
+  }
+})
+
 test('lo anotado sin señal sigue al recargar y, cuando vuelve, se ve en la compu', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const compu = await connected(browser, 'compu')

@@ -87,6 +87,28 @@ describe('buscar', () => {
     expect(screen.getByText('No encontramos ese alimento.')).toHaveAttribute('role', 'status')
     expect(screen.getByRole('link', { name: 'No está: cargarlo desde la etiqueta' })).toBeInTheDocument()
   })
+
+  test('se desplaza la lista y no el buscador; al volver de la cantidad sigue a la misma altura, y al escribir vuelve arriba', async () => {
+    const { user, back } = await openDay(ADD())
+    await user.type(searchBox(), 'arroz')
+    const row = await result(/^Arroz blanco/)
+    const scroller = () => screen.getByRole('list')
+    expect(scroller()).toHaveAttribute('data-scroll')
+    expect(scroller()).toContainElement(row)
+    expect(scroller()).not.toContainElement(searchBox())
+    expect(scroller()).not.toContainElement(screen.getByRole('link', { name: 'No está: cargarlo desde la etiqueta' }))
+
+    scroller().scrollTop = 120
+    await user.click(row)
+    await amountBox()
+    await back()
+    await result(/^Arroz blanco/)
+    expect(searchBox()).toHaveValue('arroz')
+    expect(scroller().scrollTop).toBe(120)
+
+    await user.type(searchBox(), ' b')
+    expect(scroller().scrollTop).toBe(0)
+  })
 })
 
 describe('anotar', () => {
