@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom'
+import { MemoryRouter, parsePath, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom'
 import { CloudProvider } from '../data/CloudProvider'
 import { db } from '../data/db'
 import { ReposProvider } from '../data/ReposProvider'
@@ -25,12 +25,12 @@ function Probe() {
   return null
 }
 
-function open(path: string) {
+function open(path: string, below: string[] = [], state?: unknown) {
   const user = userEvent.setup()
   const view = render(
     <CloudProvider account={account}>
       <ReposProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter initialEntries={[...below, { ...parsePath(path), state }]} initialIndex={below.length}>
           <App />
           <Probe />
         </MemoryRouter>
@@ -190,6 +190,12 @@ test('la excepción de lo recién anotado vale una sola vez', async () => {
   goBack()
   expect(location).toBe('/comida')
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
+})
+
+test('volver al día nunca pisa otra sección', async () => {
+  open('/comida/agregar?dia=2026-03-09&comida=cena', ['/rutina'], { pasos: 1 })
+  await finishNoting('2026-03-09')
+  expect(location).toBe('/rutina')
 })
 
 test('si el almacenamiento falla, la app sigue andando', async () => {

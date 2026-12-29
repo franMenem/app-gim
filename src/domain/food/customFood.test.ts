@@ -64,7 +64,7 @@ describe('alimento propio', () => {
   })
 
   it('proteínas opcionales y hasta 100 cada 100', () => {
-    const over = ['protein', 'No puede haber más de 100 g de proteína cada 100.']
+    const over = ['protein', 'No puede haber más de 100 g de proteína cada 100 g.']
     expect(errorOf({ basis: 'hundred', protein: '100' })).toBeUndefined()
     expect(errorOf({ basis: 'hundred', protein: '100,1' })).toEqual(over)
     expect(errorOf({ protein: '31' })).toEqual(over)

@@ -1,0 +1,355 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { act, screen, waitFor } from '@testing-library/react'
+import { db } from '../data/db'
+import type { CustomFood } from '../domain/types'
+import { renderApp } from '../test/renderApp'
+import { repos, resetDb } from '../test/renderScreen'
+
+/* Cargar, editar y borrar un alimento propio. Con la app entera: importa dónde queda "atrás". */
+
+const TODAY = '2026-03-10' // martes
+const YESTERDAY = '2026-03-09'
+const FAILED = 'No se pudo guardar. Probá de nuevo.'
+const GONE = 'Ese alimento ya no está.'
+const KJ = 'Es más que el aceite puro. Fijate de copiar las kcal y no los kJ.'
+const ADD = (day = TODAY) => `/comida/agregar?dia=${day}&comida=cena`
+const AMOUNT = (id: string, day = TODAY) => `/comida/cantidad?dia=${day}&comida=cena&alimento=${id}`
+const NEW = `/comida/alimento?dia=${TODAY}&comida=cena`
+const EDIT = (id: string, day = TODAY) => `/comida/alimento/${id}?dia=${day}&comida=cena`
+
+type Data = Parameters<typeof repos.food.saveCustomFood>[0]
+const save = (data: Partial<Data> = {}) =>
+  repos.food.saveCustomFood({ name: 'Turroncito', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g', ...data })
+const stored = () => db.customFoods.toArray()
+/** Lo que dice la etiqueta, sin fechas ni id. */
+const label = ({ id: _id, createdAt: _c, updatedAt: _u, ...data }: CustomFood) => data
+
+const field = (name: string) => screen.getByRole('textbox', { name })
+const button = (name: string) => screen.getByRole('button', { name })
+const link = (name: string | RegExp) => screen.findByRole('link', { name })
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+/** Deja que la base avise a la pantalla. */
+const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 50)))
+const amountBox = () => screen.findByRole('textbox', { name: 'Cantidad' })
+const sums = () => screen.getByRole('group', { name: 'Calorías y proteínas' })
+
+beforeEach(async () => {
+  await resetDb()
+  localStorage.clear()
+  await db.meta.put({ key: 'lastSyncAt', value: new Date(2026, 2, 10, 8).toISOString() })
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 2, 10, 12, 0))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+/** Abre Rutina y después el día, para ver qué queda atrás. */
+async function openDay(path = '/comida') {
+  const app = renderApp('/rutina')
+  await app.go(path)
+  return app
+}
+
+/** Desde el día, por los botones, hasta editar el alimento. */
+async function toEdit(app: Awaited<ReturnType<typeof openDay>>, name: string) {
+  await app.user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
+  await app.user.type(screen.getByRole('searchbox'), name)
+  await app.user.click(await link(new RegExp(name)))
+  await app.user.click(await link('Editar este alimento'))
+  await heading('Editar alimento')
+  await screen.findByRole('textbox', { name: 'Nombre' })
+}
+
+async function replace(app: { user: ReturnType<typeof renderApp>['user'] }, name: string, text: string) {
+  await app.user.clear(field(name))
+  if (text) await app.user.type(field(name), text)
+}
+
+describe('nuevo', () => {
+  test('desde una búsqueda sin resultados, cada 100 g: trae el nombre y lleva a su cantidad', async () => {
+    const app = await openDay()
+    const { user, location, back } = app
+    await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
+    await screen.findByText('Escribí qué comiste.')
+    await user.type(screen.getByRole('searchbox'), 'qwerty ')
+    await user.click(await link('No está: cargarlo desde la etiqueta'))
+
+    await heading('Alimento nuevo')
+    expect(field('Nombre')).toHaveValue('qwerty')
+    expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
+    expect(button('Por porción')).toHaveAttribute('aria-pressed', 'true')
+    expect(button('Sólido (g)')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+
+    await user.click(button('Cada 100 g'))
+    expect(field('Tamaño de la porción (opcional)')).toHaveAttribute('inputMode', 'decimal')
+    expect(field('Calorías cada 100 g')).toHaveAttribute('inputMode', 'decimal')
+    expect(field('Calorías cada 100 g')).toHaveAccessibleDescription('Usá kcal, no kJ.')
+    await user.type(field('Calorías cada 100 g'), '1,5')
+    await replace(app, 'Calorías cada 100 g', '450')
+    await user.type(field('Proteínas cada 100 g (opcional)'), '6,5')
+    await user.click(button('Guardar'))
+
+    await amountBox()
+    const [food] = await stored()
+    expect(label(food)).toStrictEqual({ name: 'qwerty', basis: 'hundred', kcal: 450, protein: 6.5, measure: 'g' })
+    expect(location()).toBe(AMOUNT(food.id))
+    expect(await amountBox()).toHaveValue('100')
+    expect(sums()).toHaveTextContent('450kcal7 gproteínas')
+
+    await back() // no al formulario
+    expect(location()).toBe(ADD())
+    expect(screen.getByRole('searchbox')).toHaveValue('qwerty ')
+  })
+
+  test('por porción: se guarda lo que dice la etiqueta, y anotarlo vuelve al día sin pasar por el formulario', async () => {
+    const app = await openDay()
+    const { user, location, back } = app
+    await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
+    await user.click(await link('No está: cargarlo desde la etiqueta'))
+    expect(field('Nombre')).toHaveValue('')
+    await user.type(field('Nombre'), '  Alfajor ')
+    await user.type(field('Tamaño de la porción'), '30')
+    await user.type(field('Calorías por porción'), '132')
+    await user.type(field('Proteínas por porción (opcional)'), '2,4')
+    await user.click(button('Guardar'))
+
+    expect(await amountBox()).toHaveValue('1')
+    expect(screen.getByText('porción · 30 g')).toBeInTheDocument()
+    expect(sums()).toHaveTextContent('132kcal2 gproteínas')
+    expect(label((await stored())[0])).toStrictEqual({ name: 'Alfajor', basis: 'portion', kcal: 132, protein: 2.4, portionGrams: 30, measure: 'g' })
+
+    await user.click(button('Anotar'))
+    await waitFor(() => expect(location()).toBe('/comida'))
+    expect((await db.foodEntries.toArray())[0]).toMatchObject({ day: TODAY, meal: 'dinner', grams: 30, kcalPer100: 440, proteinPer100: 8 })
+    await back()
+    expect(location()).toBe('/rutina')
+  })
+
+  test('líquido: se carga y se anota en ml, con punto de miles', async () => {
+    const app = renderApp(NEW)
+    const { user } = app
+    await user.type(field('Nombre'), 'Jugo')
+    await user.click(button('Líquido (ml)'))
+    expect(button('Cada 100 ml')).toBeInTheDocument()
+    await user.type(field('Tamaño de la porción'), '1.500')
+    await user.type(field('Calorías por porción'), '600')
+    await user.click(button('Guardar'))
+    await amountBox()
+    expect(screen.getByText('porción · 1.500 ml')).toBeInTheDocument()
+    expect(label((await stored())[0])).toStrictEqual({ name: 'Jugo', basis: 'portion', kcal: 600, portionGrams: 1500, measure: 'ml' })
+    expect(app.location()).toBe(AMOUNT((await stored())[0].id))
+  })
+
+  test('cambiar los selectores no convierte los números', async () => {
+    const { user } = renderApp(NEW)
+    await user.type(field('Tamaño de la porción'), '30')
+    await user.type(field('Calorías por porción'), '132')
+    await user.type(field('Proteínas por porción (opcional)'), '2,4')
+    await user.click(button('Cada 100 g'))
+    await user.click(button('Líquido (ml)'))
+    expect(field('Tamaño de la porción (opcional)')).toHaveValue('30')
+    expect(field('Calorías cada 100 ml')).toHaveValue('132')
+    expect(field('Proteínas cada 100 ml (opcional)')).toHaveValue('2,4')
+  })
+
+  test('los errores salen al tocar Guardar, junto al campo, con el foco ahí y sin perder lo escrito', async () => {
+    const app = renderApp(NEW)
+    const { user } = app
+    const fails = async (name: string, error: string) => {
+      await user.click(button('Guardar'))
+      expect(screen.getByRole('alert')).toHaveTextContent(error)
+      expect(field(name)).toHaveFocus()
+      expect(field(name)).toHaveAttribute('aria-invalid', 'true')
+      expect(field(name).getAttribute('aria-describedby')).toContain(screen.getByRole('alert').id)
+    }
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await fails('Nombre', 'Escribí un nombre.')
+    await user.type(field('Nombre'), 'Aceite')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await fails('Tamaño de la porción', 'Escribí el tamaño de la porción.')
+    await user.click(button('Cada 100 g'))
+    await fails('Calorías cada 100 g', 'Escribí las calorías.')
+    await user.type(field('Calorías cada 100 g'), '903')
+    await fails('Calorías cada 100 g', KJ)
+    await replace(app, 'Calorías cada 100 g', '3.700') // los kJ del aceite
+    await fails('Calorías cada 100 g', KJ)
+    await replace(app, 'Calorías cada 100 g', '884')
+    await user.type(field('Proteínas cada 100 g (opcional)'), '101')
+    await fails('Proteínas cada 100 g (opcional)', 'No puede haber más de 100 g de proteína cada 100 g.')
+    expect(field('Nombre')).toHaveValue('Aceite')
+    expect(field('Calorías cada 100 g')).toHaveValue('884')
+    expect(await stored()).toHaveLength(0)
+  })
+
+  test('tocar dos veces no guarda dos alimentos', async () => {
+    const { user } = renderApp(NEW)
+    await user.type(field('Nombre'), 'Pan')
+    await user.click(button('Cada 100 g'))
+    await user.type(field('Calorías cada 100 g'), '270')
+    await user.dblClick(button('Guardar'))
+    await amountBox()
+    expect(await stored()).toHaveLength(1)
+  })
+
+  test.each(['/comida/alimento', '/comida/alimento/x?comida=cena'])('%s va al día', (path) => {
+    const { location } = renderApp(path)
+    expect(location()).toBe('/comida')
+  })
+})
+
+describe('editar', () => {
+  test.each([
+    ['portion', 'Calorías por porción', '330'],
+    ['hundred', 'Calorías cada 100 g', '132'],
+  ] as const)('corregir solo la porción (%s): los números quedan y 100 g son %s kcal', async (basis, kcalField, per100) => {
+    const food = await save({ basis, protein: 3 })
+    const app = await openDay()
+    const { user, location, back } = app
+    await toEdit(app, 'Turroncito')
+    await replace(app, basis === 'portion' ? 'Tamaño de la porción' : 'Tamaño de la porción (opcional)', '40')
+    expect(field(kcalField)).toHaveValue('132')
+    await user.click(button('Guardar'))
+
+    await amountBox()
+    expect(location()).toBe(AMOUNT(food.id))
+    expect(screen.getByText('porción · 40 g')).toBeInTheDocument()
+    await user.click(button('Gramos'))
+    await replace(app, 'Cantidad', '100')
+    expect(sums()).toHaveTextContent(`${per100}kcal`)
+    expect(label((await stored())[0])).toStrictEqual({ name: 'Turroncito', basis, kcal: 132, protein: 3, portionGrams: 40, measure: 'g' })
+    await back() // a la búsqueda, no al formulario
+    expect(location()).toBe(ADD())
+  })
+
+  test('sin tocar nada no cambia nada', async () => {
+    const food = await save({ name: 'Mezcla', kcal: 1234.5, protein: 0.125, portionGrams: 1500, measure: 'ml' })
+    const app = renderApp(EDIT(food.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    expect(field('Tamaño de la porción')).toHaveValue('1.500')
+    expect(field('Calorías por porción')).toHaveValue('1.234,5')
+    expect(field('Proteínas por porción (opcional)')).toHaveValue('0,125')
+    expect(button('Líquido (ml)')).toHaveAttribute('aria-pressed', 'true')
+    await app.user.click(button('Guardar'))
+    await amountBox()
+    const [after] = await stored()
+    expect(label(after)).toStrictEqual(label(food))
+    expect([after.id, after.createdAt]).toEqual([food.id, food.createdAt])
+    expect(app.location()).toBe(AMOUNT(food.id)) // abierta a mano: se reemplaza
+  })
+
+  test('en medio de una cena de ayer vuelve a la cena de ayer', async () => {
+    const food = await save()
+    const app = await openDay(`/comida?dia=${YESTERDAY}`)
+    const { user, location, back } = app
+    await toEdit(app, 'Turroncito')
+    expect(location()).toBe(EDIT(food.id, YESTERDAY))
+    await replace(app, 'Calorías por porción', '150')
+    await user.click(button('Guardar'))
+    await amountBox()
+    expect(location()).toBe(AMOUNT(food.id, YESTERDAY))
+    expect(screen.getByText('Ayer · Cena')).toBeInTheDocument()
+    expect(sums()).toHaveTextContent('150kcal')
+    await user.click(button('Anotar'))
+    await waitFor(() => expect(location()).toBe(`/comida?dia=${YESTERDAY}`))
+    expect((await db.foodEntries.toArray())[0]).toMatchObject({ day: YESTERDAY, meal: 'dinner', grams: 30, kcalPer100: 500 })
+    await back()
+    expect(location()).toBe('/rutina')
+  })
+
+  test('lo que cambia debajo no borra lo escrito', async () => {
+    const food = await save()
+    const app = renderApp(EDIT(food.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    await replace(app, 'Nombre', 'Mía')
+    await repos.food.saveCustomFood({ ...label(food), name: 'De otro lado' }, food.id)
+    await settle()
+    expect(field('Nombre')).toHaveValue('Mía')
+  })
+
+  test('borrado en otro dispositivo mientras se edita: guardar no lo revive', async () => {
+    const food = await save()
+    const app = renderApp(EDIT(food.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    await repos.food.removeCustomFood(food.id)
+    await settle()
+    await replace(app, 'Nombre', 'Mía')
+    await app.user.click(button('Guardar'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(GONE)
+    expect(field('Nombre')).toHaveValue('Mía')
+    expect(await stored()).toHaveLength(0)
+    expect(app.location()).toBe(EDIT(food.id))
+  })
+
+  test('si no se puede guardar ni borrar lo dice, sin perder lo escrito, y se puede volver a probar', async () => {
+    const food = await save()
+    const app = renderApp(EDIT(food.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    await replace(app, 'Nombre', 'Mía')
+    const put = vi.spyOn(db.customFoods, 'put').mockRejectedValue(new Error('sin lugar'))
+    await app.user.click(button('Guardar'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
+    expect(field('Nombre')).toHaveValue('Mía')
+
+    const del = vi.spyOn(db.table('customFoods'), 'delete').mockRejectedValue(new Error('sin lugar'))
+    await app.user.click(button('Borrar'))
+    await app.user.click(button('Tocá otra vez para borrar'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
+    expect(app.location()).toBe(EDIT(food.id))
+
+    put.mockRestore()
+    del.mockRestore()
+    await app.user.click(button('Guardar'))
+    await amountBox()
+    expect((await stored())[0].name).toBe('Mía')
+  })
+
+  test('un :id que no existe', async () => {
+    const app = renderApp(EDIT('no-esta'))
+    expect(await screen.findByText(GONE)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    await app.user.click(screen.getByRole('link', { name: 'Buscar otro' }))
+    expect(app.location()).toBe(ADD())
+  })
+})
+
+describe('borrar', () => {
+  test('pide un segundo toque, lo anotado queda igual y vuelve a la búsqueda', async () => {
+    const food = await save()
+    const entry = await repos.food.addEntry({
+      day: YESTERDAY, meal: 'dinner', foodId: food.id, name: 'Turroncito', grams: 30, kcalPer100: 440, units: 1,
+      unitName: 'porción/porciones', measure: 'g',
+    })
+    const app = await openDay(`/comida?dia=${YESTERDAY}`)
+    const { user, location, back } = app
+    await toEdit(app, 'Turroncito')
+
+    await user.click(button('Borrar'))
+    expect(await stored()).toHaveLength(1)
+    await replace(app, 'Nombre', 'Otra') // seguir escribiendo desarma el primer toque
+    await user.click(button('Borrar'))
+    await user.click(button('Tocá otra vez para borrar'))
+
+    await waitFor(() => expect(location()).toBe(ADD(YESTERDAY)))
+    expect(await stored()).toHaveLength(0)
+    expect(await db.foodEntries.toArray()).toEqual([entry])
+    expect(screen.getByRole('searchbox')).toHaveValue('Turroncito')
+    await back()
+    expect(location()).toBe(`/comida?dia=${YESTERDAY}`)
+
+    await user.click(await link(/Turroncito/))
+    expect(await amountBox()).toHaveValue('1')
+    expect(button('Guardar')).toBeEnabled()
+  })
+
+  test('abierto a mano, va a la búsqueda', async () => {
+    const food = await save()
+    const app = renderApp(EDIT(food.id))
+    await screen.findByRole('textbox', { name: 'Nombre' })
+    await app.user.click(button('Borrar'))
+    await app.user.click(button('Tocá otra vez para borrar'))
+    await waitFor(() => expect(app.location()).toBe(ADD()))
+  })
+})

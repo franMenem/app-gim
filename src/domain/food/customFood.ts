@@ -57,6 +57,6 @@ export function validateCustomFood(draft: CustomDraft): CustomFoodResult {
   if (values.kcal > KCAL_MAX + EPSILON)
     return fail('kcal', 'Es más que el aceite puro. Fijate de copiar las kcal y no los kJ.')
   if (values.protein !== undefined && values.protein > PROTEIN_MAX + EPSILON)
-    return fail('protein', 'No puede haber más de 100 g de proteína cada 100.')
+    return fail('protein', 'No puede haber más de 100 g de proteína cada 100 g.')
   return { ok: true, food }
 }

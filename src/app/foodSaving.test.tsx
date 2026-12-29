@@ -43,7 +43,7 @@ const link = (name: string | RegExp) => screen.findByRole('link', { name })
 const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
 /** El guardado queda esperando hasta que se llama a la función devuelta, con un error o sin él. */
-function hold(method: 'addEntry' | 'updateEntry' | 'removeEntry') {
+function hold(method: 'addEntry' | 'updateEntry' | 'removeEntry' | 'saveCustomFood' | 'removeCustomFood') {
   let release!: (error?: Error) => void
   const gate = new Promise<void>((done, fail) => {
     release = (error) => (error ? fail(error) : done())
@@ -171,4 +171,40 @@ test.each([
   await release()
   expect(path()).toBe(`/comida?dia=${YESTERDAY}`)
   await back('/rutina')
+})
+
+const turroncito = () => repos.food.saveCustomFood({ name: 'Turroncito', basis: 'hundred', kcal: 100, measure: 'g' })
+
+test('atrás mientras se guarda un alimento nuevo: queda en la búsqueda', async () => {
+  const user = open('/comida')
+  await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
+  await user.click(await link('No está: cargarlo desde la etiqueta'))
+  await user.type(screen.getByRole('textbox', { name: 'Nombre' }), 'Pan')
+  tap('Cada 100 g')
+  await user.type(screen.getByRole('textbox', { name: 'Calorías cada 100 g' }), '270')
+  const release = hold('saveCustomFood')
+  tap('Guardar')
+  await back(ADD)
+  await release()
+  expect(path()).toBe(ADD)
+  expect(await db.customFoods.count()).toBe(1)
+})
+
+test.each([
+  ['saveCustomFood', ['Guardar']],
+  ['removeCustomFood', ['Borrar', 'Tocá otra vez para borrar']],
+] as const)('atrás enseguida al %s uno que se edita: no se navega de más', async (method, buttons) => {
+  const food = await turroncito()
+  const user = open('/comida')
+  await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
+  await user.type(screen.getByRole('searchbox'), 'turroncito')
+  await user.click(await link(/Turroncito/))
+  await user.click(await link('Editar este alimento'))
+  await screen.findByRole('textbox', { name: 'Nombre' })
+  const release = hold(method)
+  buttons.forEach(tap)
+  const amountUrl = `/comida/cantidad?dia=2026-03-10&comida=cena&alimento=${food.id}`
+  await back(amountUrl)
+  await release()
+  expect(path()).toBe(amountUrl)
 })

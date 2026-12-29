@@ -100,6 +100,7 @@ export function useToday(): string {
 
 // dónde está la persona ahora: guardar tarda, y mientras puede haberse ido de la pantalla que guarda
 let here: Location
+const FOOD = /^\/comida(\/|$)/
 const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento)(\/|$)/
 // el día al que se está volviendo, mientras el historial retrocede
 let returningTo: string | undefined
@@ -116,7 +117,8 @@ export function useReturnToDay(): void {
     const path = returningTo
     returningTo = undefined
     // solo vale para la llegada que pidió: retrocediendo, a la primera entrada
-    if (path === undefined || type !== 'POP' || stepsBack(location.state) > 0) return
+    // ni fuera de Comida: desarmando de más no se pisa otra sección
+    if (path === undefined || type !== 'POP' || stepsBack(location.state) > 0 || !FOOD.test(location.pathname)) return
     noted = true
     navigate(path, { replace: true })
   }, [location.key])

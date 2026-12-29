@@ -4,6 +4,7 @@ import { formatAmount, formatInt } from '../../domain/food/numbers'
 import type { FoodOption } from '../../domain/food/search'
 import { dayTotals } from '../../domain/food/totals'
 import { primaryButton } from '../Sheet'
+import { Segmented } from './Segmented'
 
 type Props = {
   option: FoodOption
@@ -60,19 +61,11 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
       {amount.unitGrams !== undefined && (
-        <div className="flex gap-1 rounded-xl border border-line bg-surface p-1">
-          {([['units', 'Unidades'], ['grams', measureName]] as Array<[AmountMode, string]>).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={amount.mode === mode}
-              onClick={() => change(switchMode(amount, mode))}
-              className={`h-11 flex-1 rounded-[10px] font-semibold ${amount.mode === mode ? 'bg-surface2 text-fg' : 'text-muted'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented<AmountMode>
+          value={amount.mode}
+          options={[['units', 'Unidades'], ['grams', measureName]]}
+          onChange={(mode) => change(switchMode(amount, mode))}
+        />
       )}
 
       <div className={`${card} flex flex-col gap-1 px-4 py-5`}>
