@@ -7,7 +7,6 @@ export type Load =
   | { kind: 'weeks'; weeks: Array<{ from: number; to: number; percent?: Percent }> }
 export type PlannedLoad =
   | { state: 'none' }
-  | { state: 'noWeek' }
   | { state: 'noMax'; percent: Percent; weekly: boolean }
   | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; lowKg: number; highKg?: number }
 
@@ -77,12 +76,10 @@ export function plannedLoad(targetLoad: string | undefined, week: number | undef
   const load = parseLoad(targetLoad)
   if (load.kind === 'text') return { state: 'none' }
 
-  let percent: Percent | undefined
-  if (load.kind === 'fixed') percent = load.percent
-  else {
-    if (week === undefined) return { state: 'noWeek' }
-    percent = load.weeks.find((w) => w.from <= week && week <= w.to)?.percent
-  }
+  // sin semana no hay tramo que valga; una rutina con cargas por semana siempre tiene una (`routineWeek`)
+  const percent = load.kind === 'fixed'
+    ? load.percent
+    : load.weeks.find((w) => week !== undefined && w.from <= week && week <= w.to)?.percent
   if (!percent) return { state: 'none' }
 
   const weekly = load.kind === 'weeks'

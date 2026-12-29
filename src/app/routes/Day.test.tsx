@@ -810,14 +810,6 @@ describe('carga por porcentaje del RM', () => {
     expect(await front.findByText('75% de tu RM de 40 kg')).toBeInTheDocument()
   })
 
-  test('por semanas sin duración de la rutina avisa cómo saber la semana', async () => {
-    await load(squat, 'Sem 1-2: 75%')
-    renderDay()
-    const squatCard = within(await card('Back Squat'))
-    expect(squatCard.getByText('Tempo 3-1-X · Objetivo Sem 1-2: 75%')).toBeInTheDocument()
-    expect(squatCard.getByText('Poné la duración de la rutina en Mis rutinas para saber qué semana es')).toBeInTheDocument()
-  })
-
   test('la semana se cuenta con el inicio de la sesión', async () => {
     await load(squat, 'Sem 1: 50% · Sem 2-4: 80%')
     await db.routines.update(tree.routine.id, { durationWeeks: 4, activatedAt: daysAgo(10) })

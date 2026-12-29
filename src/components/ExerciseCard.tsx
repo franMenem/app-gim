@@ -90,7 +90,6 @@ export function ExerciseCard(props: ExerciseCardProps) {
           <span className={metaClass}>{`${formatPercent(load.percent)} de tu RM de ${formatWeight(load.maxKg)} kg`}</span>
         </p>
       )}
-      {load?.state === 'noWeek' && <span className={metaClass}>Poné la duración de la rutina en Mis rutinas para saber qué semana es</span>}
       {load?.state === 'noMax' && (
         <div className="flex flex-col items-start gap-2">
           <p className={`m-0 ${metaClass}`}>

@@ -1,6 +1,8 @@
 export type Alternative = { name: string; note?: string }
 type Stamped = { id: string; createdAt: string; updatedAt: string }
-export type Routine = Stamped & { name: string; formatVersion: 1; durationWeeks?: number; isActive: boolean; activatedAt?: string }
+export type Routine = Stamped & { name: string; formatVersion: 1; durationWeeks?: number; isActive: boolean; activatedAt?: string
+  /** La semana elegida (sin elegir, la 1) y cuándo empezó. No cambian solas. */
+  currentWeek?: number; weekStartedAt?: string }
 export type RoutineDay = Stamped & { routineId: string; position: number; name: string; title?: string; notice?: string }
 export type RoutineItem = Stamped & { dayId: string; position: number; block: string; name: string; sets: number; reps: string;
   tempo?: string; targetLoad?: string; restSeconds?: number; groupKey?: string; notes?: string; alternatives: Alternative[] }
