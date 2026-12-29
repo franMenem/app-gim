@@ -45,14 +45,17 @@ export function bodyKgOn(weights: BodyWeight[], day: string): number | undefined
   return (sorted.filter((w) => w.day <= day).pop() ?? sorted[0])?.kg
 }
 
+/** Sin ningún peso cargado no hay cuerpo que contar. */
+export function bodyFrom(weights: BodyWeight[], now: Date): Body | undefined {
+  const nowKg = bodyKgOn(weights, localDay(now))
+  return nowKg === undefined ? undefined : { nowKg, kgAt: (stamp) => bodyKgOn(weights, localDay(new Date(stamp)))! }
+}
+
 export function bodyResolver(
   weights: BodyWeight[], marks: BodyweightExercise[], names: ExerciseNames, now: Date,
 ): BodyResolver {
   const marked = new Set(marks.map((mark) => mark.id))
-  const nowKg = bodyKgOn(weights, localDay(now))
-  const body: Body | undefined = nowKg === undefined
-    ? undefined
-    : { nowKg, kgAt: (stamp) => bodyKgOn(weights, localDay(new Date(stamp)))! }
+  const body = bodyFrom(weights, now)
   return (exerciseName) => {
     // con un nombre anterior marcado, el ejercicio está marcado
     const isMarked = names.keysOf(exerciseName).some((key) => marked.has(key))

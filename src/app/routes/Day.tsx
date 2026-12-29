@@ -8,9 +8,10 @@ import { SetEditor } from '../../components/SetEditor'
 import { SwapSheet } from '../../components/SwapSheet'
 import { UnitCard } from '../../components/UnitCard'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useExerciseNames, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useBody, useCurrentMaxes, useExerciseNames, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { ExerciseNames } from '../../domain/aliases'
-import { plannedLoad } from '../../domain/load'
+import { rmOf } from '../../domain/bodyweight'
+import { plannedLoad, type RmBase } from '../../domain/load'
 import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../../domain/overrides'
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor } from '../../domain/prefill'
@@ -102,6 +103,7 @@ export function Day() {
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
   const names = useExerciseNames()
+  const body = useBody()
   const now = useNow(30_000)
 
   useWakeLock(session != null)
@@ -117,7 +119,7 @@ export function Day() {
   const [openBlocks, setOpenBlocks] = useState<Set<string>>(() => new Set())
   const [problem, setProblem] = useState<string>()
   const [sheet, setSheet] = useState<
-    { sessionId: string; itemId: string } & ({ kind: 'swap' | 'join' | 'howto' } | { kind: 'max'; name: string; estimate?: Estimate })
+    { sessionId: string; itemId: string } & ({ kind: 'swap' | 'join' | 'howto' } | { kind: 'max'; name: string; estimate?: Estimate; review?: boolean; logs: SetLog[] })
   >()
 
   const itemsById = new Map(items.map((i) => [i.id, i]))
@@ -142,8 +144,9 @@ export function Day() {
   if (tree === undefined || session === undefined) return loading
   if (session === null || !day) return <Navigate to="/" replace />
   if (dayId !== session.dayId) return <Navigate to={`/dia/${session.dayId}`} replace />
-  if (logs === undefined || lastLogs === undefined || currentMax === undefined || shownWeek === undefined || names === undefined) return loading
+  if (logs === undefined || lastLogs === undefined || currentMax === undefined || shownWeek === undefined || names === undefined || body === undefined) return loading
   const previousLogs = lastLogs
+  const bodyData = body
 
   const doneByKey = new Map<string, SetLog>()
   for (const l of logs) {
@@ -156,10 +159,11 @@ export function Day() {
   const sameExercise = (a: string, b: string) => keyOfName(a) === keyOfName(b)
   // la semana es la de la rutina de la sesión
   const week = shownWeek?.week
-  const maxOf = (item: RoutineItem) => currentMax.get(keyOfName(nameOf(item)))?.weightKg
-  const loadOf = (item: RoutineItem, maxKg = maxOf(item)) => plannedLoad(item.targetLoad, week, maxKg)
-  const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[], maxKg = maxOf(item)) =>
-    prefillFor(item.reps, setNumber, lastSession, loadOf(item, maxKg))
+  const maxOf = (item: RoutineItem) => currentMax.get(keyOfName(nameOf(item)))
+  const rmFor = (item: RoutineItem) => rmOf(maxOf(item), bodyData.of(nameOf(item)).body)
+  const loadOf = (item: RoutineItem, base: RmBase | undefined = rmFor(item).base) => plannedLoad(item.targetLoad, week, base)
+  const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[]) =>
+    prefillFor(item.reps, setNumber, lastSession, loadOf(item))
 
   const shownValues = (item: RoutineItem, setNumber: number): SetValues => {
     const log = doneByKey.get(keyOf(item.id, setNumber))
@@ -223,12 +227,13 @@ export function Day() {
     openEditor(item, setNumber)
   }
 
-  async function openMaxSheet(item: RoutineItem) {
+  async function openMaxSheet(item: RoutineItem, review = false) {
     const shown = session!.id
     const name = nameOf(item)
     // sin historial la hoja abre igual, sin propuesta
     const all = await history.logsForExercise(keyOfName(name)).catch(() => [])
-    setSheet({ sessionId: shown, itemId: item.id, kind: 'max', name, estimate: proposalFor(all, undefined, new Date()) })
+    const estimate = review ? undefined : proposalFor(all, undefined, new Date(), bodyData.of(name).body)
+    setSheet({ sessionId: shown, itemId: item.id, kind: 'max', name, estimate, review, logs: all })
   }
 
   function updateLog(log: SetLog, values: SetValues) {
@@ -278,6 +283,9 @@ export function Day() {
         sets,
         load: loadOf(item),
         onLoadMax: () => void openMaxSheet(item),
+        bodyweight: bodyData.of(nameOf(item)).marked
+          ? { needsWeight: bodyData.weights.length === 0, oldRm: rmFor(item).old, onReview: () => void openMaxSheet(item, true) }
+          : undefined,
         lastTimeText: previous.length
           ? `La vez anterior (${formatShortDate(previous.reduce((min, l) => (l.doneAt < min ? l.doneAt : min), previous[0].doneAt))}): ${describeLastTime(previous)}`
           : undefined,
@@ -448,7 +456,8 @@ export function Day() {
       {sheet?.kind === 'max' && sheetItem && sameExercise(nameOf(sheetItem), sheet.name) && (
         <MaxSheet
           exerciseName={sheet.name}
-          currentKg={maxOf(sheetItem)}
+          currentKg={rmFor(sheetItem).lastreKg}
+          bodyweight={bodyData.of(sheet.name).marked ? { weights: bodyData.weights, current: maxOf(sheetItem), review: sheet.review, logs: sheet.logs } : undefined}
           estimate={sheet.estimate}
           targetLoads={items.filter((i) => sameExercise(nameOf(i), sheet.name)).map((i) => i.targetLoad)}
           week={week}

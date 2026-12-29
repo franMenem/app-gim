@@ -5,12 +5,13 @@ import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { WeekPicker } from '../../components/WeekPicker'
 import { box, outline, primary } from '../../components/accountStyles'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useExerciseNames, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
+import { useActiveTree, useBody, useExerciseNames, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
 import { moveStep } from '../../domain/editing'
-import { formatPlannedKg, plannedLoad } from '../../domain/load'
+import { rmLine, rmOf, type Body } from '../../domain/bodyweight'
+import { formatPercent, formatPlannedKg, helpText, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
 import { routineWeek } from '../../domain/schedule'
-import type { RoutineDay, RoutineItem } from '../../domain/types'
+import type { ExerciseMax, RoutineDay, RoutineItem } from '../../domain/types'
 import { formatDose, plural, splitDayTitle } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
 
@@ -46,11 +47,20 @@ const iconButton = 'flex h-11 w-11 items-center justify-center rounded-[10px] te
 const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
 /** Los kilos de esta semana bajo una carga por porcentaje. */
-function PlannedLine({ targetLoad, week, maxKg }: { targetLoad?: string; week?: number; maxKg?: number }) {
-  const load = plannedLoad(targetLoad, week, maxKg)
+function PlannedLine({ targetLoad, week, max, body }: { targetLoad?: string; week?: number; max?: ExerciseMax; body?: Body }) {
+  const rm = rmOf(max, body)
+  const load = plannedLoad(targetLoad, week, rm.base)
   if (load.state === 'noMax') return <span className="text-[13px] font-semibold text-warn">Falta tu RM: cargalo en Progreso</span>
   if (load.state !== 'ready') return null
-  return <span className="text-[13px] font-semibold text-accent">{`${load.weekly ? 'Esta semana' : 'Con tu RM'}: ${formatPlannedKg(load)}`}</span>
+  const line = load.body && rmLine(rm, formatPercent(load.percent))
+  const help = load.body && helpText(load)
+  return (
+    <>
+      <span className="text-[13px] font-semibold text-accent">{`${load.weekly ? 'Esta semana' : 'Con tu RM'}: ${formatPlannedKg(load)}`}</span>
+      {line && <span className="text-[13px] text-muted">{line}</span>}
+      {help && <span className="text-[13px] font-semibold text-warn">{help}</span>}
+    </>
+  )
 }
 
 export function Routine() {
@@ -60,6 +70,7 @@ export function Routine() {
   const open = useOpenSession()
   const maxes = useReadableMaxes()
   const names = useExerciseNames()
+  const body = useBody()
   const [selectedDayId, setSelectedDayId] = useState<string>()
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -220,7 +231,7 @@ export function Routine() {
                             </span>
                             {editMode && <span className={`text-[13px] font-semibold ${transfer ? 'text-power' : ''}`}>{formatDose(item.sets, item.reps)}</span>}
                             {item.targetLoad && <span className="text-[13px] text-muted">{item.targetLoad}</span>}
-                            {maxes && names && <PlannedLine targetLoad={item.targetLoad} week={week?.week} maxKg={maxes.get(names.keyOf(item.name))?.weightKg} />}
+                            {maxes && names && body && <PlannedLine targetLoad={item.targetLoad} week={week?.week} max={maxes.get(names.keyOf(item.name))} body={body.of(item.name).body} />}
                           </span>
                           {editMode ? (
                             <span className="-mr-2 flex flex-none items-center">

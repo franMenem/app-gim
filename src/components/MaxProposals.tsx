@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { useExerciseNames, useReadableMaxes } from '../data/hooks'
+import { useBody, useExerciseNames, useReadableMaxes } from '../data/hooks'
 import { useRepos } from '../data/ReposProvider'
+import { cleanKg } from '../domain/bodyweight'
 import { loadEffects } from '../domain/load'
 import { closingProposals, type ClosingProposal } from '../domain/rm'
 import { formatWeight } from '../domain/text'
@@ -18,6 +19,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const { maxes } = useRepos()
   const current = useReadableMaxes()
   const names = useExerciseNames()
+  const body = useBody()
   const [answers, setAnswers] = useState(() => new Map<string, Answer>())
   const [errors, setErrors] = useState(() => new Map<string, string>())
   // un toque doble no crea dos filas
@@ -26,8 +28,8 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const order = useRef<string[]>([])
   const lastAnswer = useRef<{ key: string; at: number }>()
 
-  if (!current || !names) return null
-  const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date(), names }).map((p) => [p.key, p]))
+  if (!current || !names || !body) return null
+  const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date(), names, bodyOf: body.of }).map((p) => [p.key, p]))
   for (const key of live.keys()) if (!order.current.includes(key)) order.current.push(key)
 
   const cards = order.current.flatMap((key) => {
@@ -64,7 +66,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   }
 
   const accept = (proposal: ClosingProposal) => once(proposal.key, SAVE_FAILED, async () => {
-    const row = await maxes.add({ exerciseName: proposal.name, weightKg: proposal.estimate.kg, source: 'estimated' })
+    const row = await maxes.add({ exerciseName: proposal.name, weightKg: proposal.estimate.kg, source: 'estimated', countsBody: !!proposal.body })
     answer(proposal.key, { proposal, savedId: row.id })
   })
   const undo = (proposal: ClosingProposal, id: string) => once(proposal.key, UNDO_FAILED, async () => {
@@ -78,7 +80,12 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {cards.map(({ proposal, savedId }) => {
           const { key, name, estimate } = proposal
-          const before = proposal.current?.weightKg
+          // el lastre de hoy y, contando el cuerpo, sobre qué se van a calcular los porcentajes
+          const before = proposal.rm ? proposal.rm.lastreKg : proposal.current?.weightKg
+          const base = proposal.rm ? proposal.rm.base : proposal.current?.weightKg
+          const after = proposal.body
+            ? { totalKg: cleanKg(estimate.kg + proposal.body.nowKg), bodyKg: proposal.body.nowKg }
+            : estimate.kg
           const error = errors.get(key)
           return (
             <li key={key} aria-label={name} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3.5">
@@ -99,7 +106,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                     </span>
                     <span className="text-sm text-muted">{`Estimado con ${formatWeight(estimate.weightKg)} kg × ${estimate.reps}`}</span>
                   </div>
-                  {loadEffects(proposal.targetLoads, week, before, estimate.kg).map((line) => (
+                  {loadEffects(proposal.targetLoads, week, base, after).map((line) => (
                     <p key={line} className="m-0 text-[15px] font-semibold">{line}</p>
                   ))}
                   <div className="grid grid-cols-2 gap-2">

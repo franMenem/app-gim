@@ -1,5 +1,6 @@
 /** Cuenta: ver si todo está guardado, sincronizar, administrar personas, el respaldo y salir. */
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { LoginForm, PasswordForm } from '../../components/AccountForms'
 import { box, outline, primary, powerBox, warnBox } from '../../components/accountStyles'
 import { Avatar } from '../../components/Avatar'
@@ -45,6 +46,7 @@ export function Account() {
         ))
       )}
       {error && <p role="alert" className={warnBox}>{error}</p>}
+      {account && !question && <ProfileRow />}
       {openSession && (
         <OpenSessionNote dayId={openSession.dayId} id={NOTE_ID} text="Terminá o descartá el entrenamiento para salir o restaurar un respaldo." />
       )}
@@ -65,6 +67,15 @@ export function Account() {
 
       <p className="m-0 text-center text-sm text-muted">Versión del {formatDateTime(__APP_VERSION__)}</p>
     </main>
+  )
+}
+
+function ProfileRow() {
+  const navigate = useNavigate()
+  return (
+    <ListCard>
+      <ListRow label="Perfil" detail="Lesiones y peso" chevron onClick={() => navigate('/perfil')} />
+    </ListCard>
   )
 }
 

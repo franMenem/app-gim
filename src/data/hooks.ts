@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { exerciseNames, NO_NAMES, type ExerciseNames } from '../domain/aliases'
+import { bodyResolver, type BodyResolver } from '../domain/bodyweight'
+import type { InjuryEntry } from '../domain/pains'
 import { localDay, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
-import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import type { BodyWeight, ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
 import { useCloudContext } from './cloudContext'
@@ -432,4 +434,32 @@ export function useSnapshotFile(): File | null | undefined {
       return null
     }
   }, [db])
+}
+
+export type BodyData = { weights: BodyWeight[]; of: BodyResolver }
+
+/** El peso corporal y qué ejercicios lo cuentan. Si no se puede leer, como si ninguno lo contara. */
+export function useBody(): BodyData | undefined {
+  const { profile, aliases } = useRepos()
+  const today = useToday()
+  const stored = useLiveQuery(async () => {
+    try {
+      const [weights, marks, renames] = await Promise.all([profile.weights(), profile.marks(), aliases.list()])
+      return { weights, marks, names: exerciseNames(renames) }
+    } catch {
+      return { weights: [], marks: [], names: NO_NAMES }
+    }
+  }, [profile, aliases])
+  return useMemo(
+    () => stored && { weights: stored.weights, of: bodyResolver(stored.weights, stored.marks, stored.names, new Date()) },
+    // `today` cambia el peso actual aunque no cambie nada guardado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stored, today],
+  )
+}
+
+/** Las lesiones, también las que no se preguntan. Si no se pueden leer, ninguna: se puede cerrar igual. */
+export function useInjuries(): InjuryEntry[] | undefined {
+  const { profile } = useRepos()
+  return useLiveQuery(async () => profile.injuries().catch(() => []), [profile])
 }
