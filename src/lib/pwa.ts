@@ -28,10 +28,13 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   let offered: ServiceWorker | null = null // la que se está ofreciendo o aplicando
   let target: ServiceWorker | undefined // la que se mandó a activar
   let lastCheck: number | undefined
+  let checking: Promise<void> | undefined // la búsqueda en curso
+  let failedDownloads = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let reloaded = false
   let stopped = false
   const tracked = new Set<ServiceWorker>()
+  const downloading = new Set<ServiceWorker>()
 
   function reloadOnce() {
     if (reloaded) return
@@ -53,7 +56,15 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     offered = pending
   }
 
-  function onStateChange() {
+  /** Descartado sin haber llegado a esperar: la descarga falló, así que no gasta el tope. */
+  function noteDownload(worker: ServiceWorker) {
+    if (worker.state === 'installing' || !downloading.delete(worker) || worker.state !== 'redundant') return
+    failedDownloads++
+    lastCheck = undefined
+  }
+
+  function onStateChange(event: Event) {
+    noteDownload(event.target as ServiceWorker)
     if (target?.state === 'activated') reloadOnce()
     else look()
   }
@@ -61,6 +72,7 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   function track(worker: ServiceWorker | null) {
     if (!worker || tracked.has(worker)) return
     tracked.add(worker)
+    if (worker.state === 'installing') downloading.add(worker)
     worker.addEventListener('statechange', onStateChange)
   }
 
@@ -81,12 +93,21 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   async function check() {
     look()
     if (lastCheck !== undefined && Date.now() - lastCheck < CHECK_EVERY_MS) return
+    // volver a la app y recuperar la señal suelen llegar juntos
+    checking ??= search().finally(() => {
+      checking = undefined
+    })
+    await checking
+  }
+
+  async function search() {
+    const failedBefore = failedDownloads
     try {
       await registration.update()
     } catch {
       return // sin señal: no gasta el tope
     }
-    lastCheck = Date.now()
+    if (failedDownloads === failedBefore) lastCheck = Date.now()
     look()
   }
 

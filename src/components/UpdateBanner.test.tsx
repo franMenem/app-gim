@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter } from 'react-router-dom'
 import { App } from '../app/App'
 import { CloudProvider } from '../data/CloudProvider'
 import { ReposProvider } from '../data/ReposProvider'
 import { fakeServiceWorker } from '../test/fakeServiceWorker'
 import { repos, resetDb, seedRoutine } from '../test/renderScreen'
+import { UpdateBanner } from './UpdateBanner'
 
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 const TEXT = 'Hay una versión nueva'
+const ALL_TEXTS = [TEXT, 'Actualizando…', 'No se pudo. Cerrá la app y volvé a abrirla.']
 
 let sw: ReturnType<typeof fakeServiceWorker>
 
@@ -32,6 +34,16 @@ const at = (path: string) =>
         </MemoryRouter>
       </ReposProvider>
     </CloudProvider>,
+  )
+
+const alone = () =>
+  render(
+    <ReposProvider repos={repos}>
+      <MemoryRouter initialEntries={['/rutinas']}>
+        <UpdateBanner />
+        <Link to="/">Hoy</Link>
+      </MemoryRouter>
+    </ReposProvider>,
   )
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)))
@@ -57,17 +69,18 @@ describe('el cartel de versión nueva', () => {
     expect(button()).not.toBeInTheDocument()
   })
 
-  test('sin cuenta no hay cartel', async () => {
+  // en Entrar la versión se aplica sola: un cartel ahí diría "Actualizando…"
+  test.each(['/', '/cuenta/link'])('sin cuenta no hay cartel en %s', async (path) => {
     withNewVersion()
     render(
       <ReposProvider repos={repos}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <App />
         </MemoryRouter>
       </ReposProvider>,
     )
     await settle()
-    expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
+    for (const text of ALL_TEXTS) expect(screen.queryByText(text)).not.toBeInTheDocument()
   })
 
   test('el lugar donde se anuncia está antes de que haya algo que decir, y no roba el foco', async () => {
@@ -123,17 +136,31 @@ describe('el cartel de versión nueva', () => {
     expect(sw.registration.waiting!.postMessage).toHaveBeenCalledTimes(2)
   })
 
-  test('con la base rota no hay cartel y la pantalla sigue en pie; al cambiar de sección vuelve a probar', async () => {
+  test('con la base rota no dibuja nada, ni un aviso de error; al cambiar de sección vuelve a probar', async () => {
     withNewVersion()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const broken = vi.spyOn(repos.sessions, 'getOpen').mockRejectedValue(new Error('rota'))
     const user = userEvent.setup()
-    at('/rutinas')
+    // solo el cartel: si no, la pantalla de la sección también se cae y tapa lo que hace el suyo
+    alone()
     await settle()
-    expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
+    expect(logged).toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Recargar' })).not.toBeInTheDocument()
+    for (const text of ALL_TEXTS) expect(screen.queryByText(text)).not.toBeInTheDocument()
     broken.mockRestore()
     await user.click(screen.getByRole('link', { name: 'Hoy' }))
     expect(await screen.findByText(TEXT)).toBeInTheDocument()
+  })
+
+  test('deja lugar al final de la página solo cuando hay cartel', async () => {
+    sw = fakeServiceWorker()
+    const { container } = alone()
+    const space = () => container.querySelector('div[aria-hidden="true"]')
+    await settle()
+    expect(space()).not.toBeInTheDocument()
+    act(() => void sw.registration.newVersion())
+    await screen.findByText(TEXT)
+    expect(space()).toBeInTheDocument()
   })
 })

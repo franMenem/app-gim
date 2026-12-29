@@ -188,6 +188,55 @@ describe('saber si hay versión nueva', () => {
     expect(state()).toBe('none')
   })
 
+  test('una descarga que falla a mitad de camino tampoco gasta el tope', async () => {
+    const { registration } = start()
+    await checkForUpdate()
+    act(() => {
+      registration.install()
+      registration.failInstall()
+    })
+    await checkForUpdate()
+    expect(registration.update).toHaveBeenCalledTimes(2)
+  })
+
+  test('ni si falla antes de que termine la búsqueda', async () => {
+    const { registration } = start()
+    registration.update.mockImplementationOnce(async () => {
+      registration.install()
+      registration.failInstall()
+    })
+    await act(() => checkForUpdate())
+    await checkForUpdate()
+    expect(registration.update).toHaveBeenCalledTimes(2)
+  })
+
+  test('que una versión en espera sea reemplazada por otra no es una falla: el tope sigue', async () => {
+    const { registration } = start({ setup: (r) => void r.newVersion() })
+    await checkForUpdate()
+    act(() => void registration.newVersion())
+    await checkForUpdate()
+    expect(registration.update).toHaveBeenCalledTimes(1)
+  })
+
+  test('dos búsquedas a la vez hacen un solo pedido', async () => {
+    const { registration } = start()
+    let finish!: () => void
+    registration.update.mockReturnValueOnce(new Promise<undefined>((resolve) => void (finish = () => resolve(undefined))))
+    const both = [checkForUpdate(), checkForUpdate()]
+    expect(registration.update).toHaveBeenCalledTimes(1)
+    finish()
+    await Promise.all(both)
+  })
+
+  test('si ese pedido falla, la siguiente búsqueda hace otro', async () => {
+    const { registration } = start()
+    registration.update.mockRejectedValueOnce(new TypeError('sin señal'))
+    await Promise.all([checkForUpdate(), checkForUpdate()])
+    expect(registration.update).toHaveBeenCalledTimes(1)
+    await checkForUpdate()
+    expect(registration.update).toHaveBeenCalledTimes(2)
+  })
+
   test('aunque el tope no deje buscar, se mira si hay una en espera', async () => {
     const { registration, state } = start()
     await checkForUpdate()
