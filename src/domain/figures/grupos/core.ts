@@ -104,6 +104,66 @@ const twistCrunch: BodyFigure = {
   cues: ['Girá las costillas, no solo los codos.', 'No tires del cuello.'],
 }
 
+/* ── en el piso: crunch con giro y elevación de piernas ── */
+
+const floorSit = { anchor: [128, 171] as Pt, leg: { to: [168, 176] as Pt, bend: -1 as const } }
+/** La misma pose del declinado, pero acostado en el piso. */
+const onFloor = (pose: Pose): Pose => ({ ...pose, ...floorSit })
+
+const obliqueFloor: BodyFigure = {
+  name: 'Crunch oblicuo en el piso',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', ...feet],
+  poses: [
+    onFloor(behindNeck(-91, -86, 0, resting, resting)),
+    onFloor(behindNeck(-62, -34, -9, cross, open)),
+    onFloor(behindNeck(-62, -34, -9, open, cross)),
+  ],
+  phases: [
+    { to: 1, seconds: 1.4, text: 'Codo hacia la rodilla opuesta' },
+    { to: 1, seconds: 0.5, text: 'Apretá' },
+    { to: 0, seconds: 1.6, text: 'Bajá controlado' },
+    { to: 2, seconds: 1.4, text: 'Ahora al otro lado' },
+    { to: 2, seconds: 0.5, text: 'Apretá' },
+    { to: 0, seconds: 1.6, text: 'Bajá controlado' },
+  ],
+  still: 1,
+  gear: [],
+  zone: lower,
+  cues: ['Girá las costillas, no solo los codos.', 'No tires del cuello.', 'La lumbar queda en el piso.'],
+}
+
+const plateFloor: BodyFigure = {
+  name: 'Crunch en el piso con disco en el pecho',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', ...feet],
+  poses: [onFloor(situp(-91, -86, 0)), onFloor(situp(-60, -30, -10))],
+  phases: reps(1.5, 0.8, 2, ['Subí enrollando la espalda', 'Apretá el abdomen', 'Bajá de a poco']),
+  still: 1,
+  gear: [{ kind: 'disc', at: 'nearHand', r: 11, width: 5, front: true }, { kind: 'disc', at: 'nearHand', r: 2, solid: true, front: true }],
+  zone: lower,
+  cues: ['Disco abrazado contra el pecho.', 'La lumbar queda apoyada.', 'Enrollá la columna, sin tirones.'],
+}
+
+const legsAt = (leg: number, foot: number): Pose => ({ anchor: [112, 171], torso: -90, neck: -88, leg: [leg, leg], foot, arm: [93, 90] })
+const floorLegRaise: BodyFigure = {
+  name: 'Elevación de piernas acostado en el piso',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'shoulder'],
+  poses: [legsAt(-95, 25), legsAt(-176, -55)],
+  phases: reps(2, 0.5, 3, ['Subí las piernas', 'Sin despegar la lumbar', 'Bajá en 3 segundos']),
+  still: 1,
+  gear: [],
+  zone: lower,
+  cues: ['La lumbar pegada al piso.', 'Si se despega, bajá menos o flexioná las rodillas.', 'Bajá lento, sin tocar el piso.'],
+}
+
 /* ── plancha deslizando los antebrazos sobre una toalla ── */
 
 const slidePlank = (torso: number, upper: number): Pose => ({ anchor: [34, 177], torso, leg: [torso, torso], foot: 170, arm: [upper, 90] })
@@ -385,7 +445,7 @@ function raise(sign: 1 | -1): Pose {
 }
 const twistRaise: BodyFigure = {
   name: 'Hanging Knee Raises con giro',
-  aliases: ['Hanging Knee Raises'],
+  aliases: ['Hanging Knee Raises', 'Elevación de rodillas colgado con giro'],
   view: 'front',
   scale: 0.78,
   anchor: 'shoulder',
@@ -408,6 +468,7 @@ const twistRaise: BodyFigure = {
 const hanging = base('Hanging Leg Raises')
 const kneeRaise = variant(hanging, {
   name: 'Elevación de pelvis colgado con rodillas flexionadas',
+  aliases: ['Elevación de rodillas colgado'],
   poses: [hanging.poses[0], { ...hanging.poses[1], torso: -28, leg: [6, -122], foot: 100 }],
   cues: ['Rodillas flexionadas; lo que sube es la pelvis.', 'Sin balanceo.'],
 })
@@ -464,6 +525,6 @@ const bentHollow = variant(hollow, {
 })
 
 export const CORE: Figure[] = [
-  towelPlank, superman, declineCrunch, floorCrunch, plateCrunch, twistCrunch, backExtension, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
+  obliqueFloor, plateFloor, floorLegRaise, towelPlank, superman, declineCrunch, floorCrunch, plateCrunch, twistCrunch, backExtension, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
   plankSide, kneePlank, twistRaise, kneeRaise, vUps, tuckUps, hollow, bentHollow,
 ]

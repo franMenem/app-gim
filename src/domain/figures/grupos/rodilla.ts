@@ -115,6 +115,49 @@ const brakeDrop: BodyFigure = {
   cues: ['Frená con la cadera atrás y la espalda larga.', 'Las rodillas no se pasan hacia adelante ni se meten adentro.', 'Los pies casi no se despegan del piso.'],
 }
 
+/* Elevación de talón con la punta en el borde de un escalón: el talón baja más que el apoyo. */
+const onStep = (foot: number): Pose => ({
+  anchor: [128, 148], torso: 0, leg: [0, 0], foot, farLeg: [78, -8], farFoot: 150, arm: { rel: [46, 16], bend: 1 }, farArm: [202, 196],
+})
+const stepRaise: BodyFigure = {
+  name: 'Elevación de talón unipodal en escalón con toalla bajo los dedos, sin lastre',
+  aliases: [],
+  view: 'side',
+  scale: 0.85,
+  anchor: 'nearToe',
+  fixed: ['nearToe'],
+  poses: [onStep(52), onStep(134)],
+  phases: [
+    { to: 1, seconds: 3, text: 'Subí en 3 segundos' },
+    { to: 1, seconds: 2, text: 'Aguantá 2 segundos arriba' },
+    { to: 0, seconds: 3, text: 'Bajá más allá del escalón en 3' },
+    { to: 0, seconds: 0.6, text: 'Bajá más allá del escalón en 3' },
+  ],
+  still: 1,
+  gear: [{ kind: 'wall', x: 170 }, { kind: 'box', x: 124, y: 153, width: 34 }, { kind: 'towel', at: [130, 151] }],
+  zone: { joint: 'nearAnkle' },
+  cues: ['Toalla enrollada bajo los dedos y sin peso.', 'El talón baja por debajo del escalón, controlado.', 'Hasta 3/10 de dolor está permitido.'],
+}
+
+/* Step-down hacia adelante desde un cajón bajo: el talón libre apenas toca. */
+const frontStep: BodyFigure = {
+  name: 'Step-down frontal desde un cajón de 15 cm',
+  aliases: [],
+  view: 'side',
+  scale: 0.85,
+  anchor: 'nearAnkle',
+  fixed: ['nearAnkle'],
+  poses: [
+    { anchor: [112, 157], torso: 4, leg: [3, -6], farLeg: [-20, -20], farFoot: 80, arm: [112, 96] },
+    { anchor: [112, 157], torso: 22, leg: [30, -76], farLeg: [-34, -28], farFoot: 66, arm: [104, 90] },
+  ],
+  phases: reps(3, 0.3, 1, ['Bajá en 3 segundos', 'El talón apenas toca', 'Subí con la de arriba']),
+  still: 1,
+  gear: [{ kind: 'box', x: 84, y: 161, width: 42 }],
+  zone: { joint: 'nearKnee' },
+  cues: ['La rodilla apunta al pie, sin irse hacia adentro.', 'El talón apenas toca: no descargues peso.', 'Bajá lento, con la cadera pareja.'],
+}
+
 const thrust = base('Hip Thrust')
 const thrustBox = [thrust.gear[0]]
 
@@ -607,7 +650,7 @@ const variants: BodyFigure[] = [
 ]
 
 export const RODILLA: BodyFigure[] = [
-  clamshell, bridge, bandBridge, oneLegBridge, towelCurl, brakeDrop, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
+  clamshell, bridge, bandBridge, oneLegBridge, towelCurl, brakeDrop, stepRaise, frontStep, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
   legExtension, bandExtension, legPress, tke, cableTke, ...monsters, stepDown, wallStepDown, peterson,
   sideLunge, shortLunge, sled, treadmill, copenhagen, kneeCopenhagen, ...variants,
 ]

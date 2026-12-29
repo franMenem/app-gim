@@ -1,7 +1,7 @@
 /* Tanda 4: movilidad, liberación y respiración. */
-import type { BodyFigure, Figure, Gear, Pose, Pt } from '../types'
+import type { BodyFigure, Figure, Gear, Phase, Pose, Pt, Shape, SketchFigure } from '../types'
 import { anchoredBand, feet, legThrough, lower, reps, variant } from './comun'
-import { PRIMEROS_PLANOS, under, type Roller } from './primerplano'
+import { arrow, FROM_ABOVE, PRIMEROS_PLANOS, ring, stroke, under, type Roller } from './primerplano'
 import { side, SIDE_STAND } from './rodilla'
 
 const line = (...points: Pt[]): Gear => ({ kind: 'path', points, width: 3 })
@@ -408,7 +408,160 @@ const standingFlexor: BodyFigure = {
   cues: ['Glúteo de atrás apretado y pelvis hacia adentro.', 'No arquees la espalda baja.', 'Tené algo cerca para agarrarte.'],
 }
 
+/* ── vistas desde arriba ── */
+
+function fromTop(name: string, poses: Shape[][], phases: Phase[], cues: string[], still = 1): SketchFigure {
+  return { name, aliases: [], view: 'sketch', viewLabel: FROM_ABOVE, poses, phases, still, cues }
+}
+
+/** Mariposa: plantas juntas adelante y el tronco va hacia los pies (hacia arriba en el dibujo). `out` de 0 a 1. */
+function butterfly(out: number): Shape[] {
+  const chest = 140 - out * 36
+  const knee = 62 - out * 8
+  return [
+    stroke('body', 6, [110, 152], [knee, 122], [113, 92]), stroke('body', 6, [130, 152], [240 - knee, 122], [127, 92]),
+    stroke('body', 8, [113, 92], [116, 76]), stroke('body', 8, [127, 92], [124, 76]),
+    stroke('body', 6, [110, 152], [130, 152]),
+    stroke('body', 6, [120, 152], [120, chest]),
+    stroke('body', 5, [98, chest], [142, chest]),
+    stroke('body', 4, [98, chest], [92, (chest + 92) / 2], [112, 92]), stroke('body', 4, [142, chest], [148, (chest + 92) / 2], [128, 92]),
+    ring('body', 4, [120, chest - 12], 13, 'surface'),
+    arrow([196, 160], [196, 112]),
+  ]
+}
+
+/** Posición del niño con las rodillas abiertas: la cadera va hacia los talones y las manos quedan adelante. */
+function child(back: number): Shape[] {
+  const hip = 112 + back * 40
+  const chest = hip - 46
+  return [
+    stroke('body', 6, [108, hip], [62, 112], [113, 170]), stroke('body', 6, [132, hip], [178, 112], [127, 170]),
+    stroke('body', 8, [113, 170], [118, 180]), stroke('body', 8, [127, 170], [122, 180]),
+    stroke('body', 6, [108, hip], [132, hip]),
+    stroke('body', 6, [120, hip], [120, chest]),
+    stroke('body', 5, [100, chest], [140, chest]),
+    stroke('body', 4, [100, chest], [95, (chest + 20) / 2], [102, 20]), stroke('body', 4, [140, chest], [145, (chest + 20) / 2], [138, 20]),
+    ring('body', 4, [120, chest - 16], 13, 'surface'),
+    arrow([204, 112], [204, 156]),
+  ]
+}
+
+/** Boca arriba a lo largo del rodillo: los brazos pasan de apuntar al techo a abrirse hacia el piso. `open` de 0 a 1. */
+function rollerChest(open: number): Shape[] {
+  const arm = (side: 1 | -1) => {
+    const hand: Pt = [120 + side * (8 + 84 * open), 78 - 2 * open]
+    return [
+      stroke('body', 4, [120 + side * 20, 78], [120 + side * (16 + 36 * open), 80 + 6 * open], hand),
+      ring('body', 3, hand, 4, 'tone'),
+    ]
+  }
+  return [
+    stroke('gear', 3, [108, 30], [132, 30], [132, 148], [108, 148], [108, 30]),
+    stroke('body', 6, [110, 140], [96, 164], [100, 188]), stroke('body', 6, [130, 140], [144, 164], [140, 188]),
+    stroke('body', 6, [110, 140], [130, 140]),
+    stroke('body', 6, [120, 140], [120, 78]),
+    stroke('body', 5, [100, 78], [140, 78]),
+    ...arm(-1), ...arm(1),
+    ring('body', 4, [120, 52], 14, 'surface'),
+  ]
+}
+
+/** Boca arriba con las rodillas flexionadas apretando una pelota. `press` de 0 a 1. */
+function ballSqueeze(press: number): Shape[] {
+  const half = 19 - press * 5
+  return [
+    stroke('floor', 3, [66, 12], [174, 12], [174, 197], [66, 197], [66, 12]),
+    ring('gear', 3, [120, 146], 18 - press * 4),
+    stroke('body', 6, [108, 102], [120 - half, 146], [103, 186]), stroke('body', 6, [132, 102], [120 + half, 146], [137, 186]),
+    stroke('body', 8, [103, 186], [102, 193]), stroke('body', 8, [137, 186], [138, 193]),
+    stroke('body', 6, [108, 102], [132, 102]),
+    stroke('body', 6, [120, 102], [120, 56]),
+    stroke('body', 5, [100, 56], [140, 56]),
+    stroke('body', 4, [100, 56], [86, 82], [84, 110]), stroke('body', 4, [140, 56], [154, 82], [156, 110]),
+    ring('body', 4, [120, 34], 14, 'surface'),
+    arrow([62, 146], [82 + press * 8, 146]), arrow([178, 146], [158 - press * 8, 146]),
+  ]
+}
+
+/* Boca abajo en el banco, dibujando letras con los brazos: [codo, mano] del lado derecho. */
+type Arm = [Pt, Pt]
+const [REST, Y, T, W]: Arm[] = [
+  [[144, 96], [142, 110]],
+  [[162, 52], [180, 24]],
+  [[174, 76], [208, 76]],
+  [[166, 100], [184, 64]],
+]
+function letters([elbow, [x, y]]: Arm): Shape[] {
+  const arm = (side: 1 | -1): Shape[] => {
+    const at = ([px, py]: Pt): Pt => [120 + side * (px - 120), py]
+    const hand = at([x, y])
+    return [
+      stroke('body', 4, at([140, 76]), at(elbow), hand),
+      stroke('gear', 4, [hand[0] - 7, hand[1]], [hand[0] + 7, hand[1]]),
+      stroke('gear', 7, [hand[0] - 7, hand[1] - 3], [hand[0] - 7, hand[1] + 3]), stroke('gear', 7, [hand[0] + 7, hand[1] - 3], [hand[0] + 7, hand[1] + 3]),
+    ]
+  }
+  return [
+    stroke('gear', 3, [107, 66], [133, 66], [133, 150], [107, 150], [107, 66]),
+    stroke('body', 6, [111, 134], [106, 164], [104, 190]), stroke('body', 6, [129, 134], [134, 164], [136, 190]),
+    stroke('body', 6, [111, 134], [129, 134]),
+    stroke('body', 6, [120, 134], [120, 76]),
+    stroke('body', 5, [100, 76], [140, 76]),
+    ...arm(-1), ...arm(1),
+    ring('body', 4, [120, 52], 14, 'surface'),
+  ]
+}
+const ytwPhases: Phase[] = ['Subí en Y', 'Subí en T', 'Subí en W'].flatMap((text, i) => [
+  { to: i + 1, seconds: 1.2, text },
+  { to: i + 1, seconds: 1, text },
+  { to: 0, seconds: 1.2, text: 'Bajá despacio' },
+])
+
+const topViews: SketchFigure[] = [
+  fromTop('Postura de la mariposa con inclinación', [butterfly(0), butterfly(1)], reps(3, 5, 2, ['Plantas juntas, pecho adelante', 'Respirá y sostené', 'Volvé despacio']),
+    ['Inclinate desde la cadera, con la espalda larga.', 'Las rodillas caen solas: no las empujes.']),
+  fromTop('Aductores en posición del niño con las rodillas abiertas', [child(0), child(1)], reps(3, 5, 2, ['Cadera hacia los talones', 'Sentí los aductores y respirá', 'Volvé adelante']),
+    ['Rodillas abiertas y los dedos gordos juntos.', 'Brazos largos adelante.', 'Sin dolor en la rodilla.']),
+  fromTop('Apertura de pecho acostado sobre un foam roller a lo largo', [rollerChest(0), rollerChest(1)], reps(3, 6, 3, ['Abrí los brazos', 'Respirá y dejalos caer', 'Juntá arriba']),
+    ['Cabeza y cadera apoyadas en el rodillo.', 'La lumbar no se arquea.', 'Si tira el hombro, abrí menos.']),
+  fromTop('Aducción de cadera acostado apretando una pelota entre las rodillas', [ballSqueeze(0), ballSqueeze(1)], reps(1, 5, 1.5, ['Apretá la pelota', 'Sostené 5 segundos', 'Aflojá']),
+    ['Apretá con las rodillas, sin aguantar el aire.', 'Espalda apoyada y pies quietos.']),
+  fromTop('Y-T-W boca abajo en banco con mancuernas livianas', [REST, Y, T, W].map(letters), ytwPhases,
+    ['Mancuernas livianas.', 'Juntá las escápulas sin encoger los hombros.', 'La frente mira al piso.'], 2),
+]
+
+/* ── rotación externa acostado de lado, mirando de frente a la persona ── */
+
+const lyingArm = (angle: number, fore: number): Pose => ({
+  anchor: [134, 162], torso: -90, leg: [-84, -92], foot: 100, farLeg: [-80, -84], farFoot: 100,
+  arm: [72, angle], armShort: [1, fore], farArm: [270, 270],
+})
+const sideRotation: BodyFigure = {
+  name: 'Rotación externa con mancuerna liviana acostado de lado',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'shoulder', 'nearElbow'],
+  // el antebrazo pasa de delante de la panza (se ve corto) a apuntar al techo
+  poses: [lyingArm(180, 0.32), lyingArm(180, 0.05), lyingArm(0, 0.05), lyingArm(0, 1)],
+  phases: [
+    { to: 1, seconds: 0.6, text: 'Girá hacia arriba', linear: true },
+    { to: 2, seconds: 0, text: 'Girá hacia arriba' },
+    { to: 3, seconds: 1.2, text: 'Girá hacia arriba', linear: true },
+    { to: 3, seconds: 0.5, text: 'Codo pegado' },
+    { to: 2, seconds: 1.4, text: 'Bajá despacio', linear: true },
+    { to: 1, seconds: 0, text: 'Bajá despacio' },
+    { to: 0, seconds: 0.7, text: 'Bajá despacio', linear: true },
+    { to: 0, seconds: 0.4, text: 'Bajá despacio' },
+  ],
+  still: 3,
+  gear: [{ kind: 'dumbbells', only: 'near' }],
+  zone: { joint: 'nearShoulder' },
+  cues: ['Codo doblado a 90° y pegado al costado.', 'Solo gira el antebrazo.', 'Mancuerna liviana y sin dolor.'],
+}
+
 export const MOVILIDAD: Figure[] = [
+  ...topViews, sideRotation,
   quadAndAnkle, sideAndAlphabet, standingFlexor,
   ...releases,
   hipCars('CARs de cadera y tobillo', true, ['Rango máximo y controlado, sin mover la pelvis.', 'Sumá un círculo de tobillo.', 'Agarrate de la pared.']),

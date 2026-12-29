@@ -654,6 +654,48 @@ const deepGoblet = variant(base('Back Squat'), {
   cues: ['Bajá todo lo que puedas sin despegar los talones.', 'Los codos empujan suave las rodillas hacia afuera.', 'Pecho alto, sin dolor.'],
 })
 
+/* Press sentado con respaldo: los brazos hacen lo mismo que de pie. */
+const seatedPress = variant(base('Press militar'), {
+  name: 'Press militar con mancuernas sentado',
+  anchor: 'hip',
+  fixed: ['hip', ...feet],
+  poses: base('Press militar').poses.map((p) => ({ ...p, anchor: [106, 134], torso: p.torso - 2, leg: [0, -90] })),
+  gear: [
+    { kind: 'bench', from: [88, 140], to: [128, 140] },
+    { kind: 'path', points: [[95, 140], [93, 96]], width: 7 },
+    { kind: 'dumbbells' },
+  ],
+  cues: ['Espalda apoyada en el respaldo.', 'No arquees la espalda baja.', 'Subí sin trabar los codos.'],
+})
+
+/* Curl sentado en banco inclinado, un brazo por vez. */
+const reclined = { anchor: [112, 134] as [number, number], torso: -28, neck: -20, leg: { to: [156, 174] as [number, number], bend: -1 as const } }
+const inclineArms = (near: number, far: number): Pose => ({ ...reclined, arm: [180, near], farArm: [180, far] })
+const inclineCurl: BodyFigure = {
+  name: 'Curl alterno sentado en banco inclinado',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'shoulder', 'nearElbow', 'farElbow', ...feet],
+  poses: [inclineArms(178, 178), inclineArms(32, 178), inclineArms(178, 32)],
+  phases: [
+    { to: 1, seconds: 1.2, text: 'Subí un brazo' },
+    { to: 1, seconds: 0.3, text: 'Girá la palma hacia arriba' },
+    { to: 0, seconds: 2, text: 'Bajá en 2 segundos' },
+    { to: 2, seconds: 1.2, text: 'Ahora el otro' },
+    { to: 2, seconds: 0.3, text: 'Girá la palma hacia arriba' },
+    { to: 0, seconds: 2, text: 'Bajá en 2 segundos' },
+  ],
+  still: 1,
+  gear: [
+    { kind: 'path', points: [[104, 142], [76, 88]], width: 7 },
+    { kind: 'bench', from: [104, 142], to: [134, 142] },
+    { kind: 'dumbbells' },
+  ],
+  zone: { joint: 'nearElbow' },
+  cues: ['Espalda y cabeza apoyadas en el banco.', 'Codos quietos, apuntando al piso.', 'Sin impulso.'],
+}
+
 export const FUERZA: BodyFigure[] = [
   slam, landmine, rotationalThrow, oneArmRow, lateralRaise, facePull, pullApart, externalRotation, chinUp, ringCurl,
   hammer, supinating, barCurl, pulldown, seatedJump, inclineBarbell, stepUp, bike, seatedCalf,
@@ -666,5 +708,5 @@ export const FUERZA: BodyFigure[] = [
     phases: pedalling(0.4, '25 minutos pudiendo charlar'),
     cues: ['Si no podés hablar de corrido, aflojá.', 'Asiento alto: rodilla apenas flexionada abajo.'],
   }),
-  inclineRow, reverseLunge, leanDip, goodMorning, deepGoblet,
+  inclineRow, reverseLunge, leanDip, goodMorning, deepGoblet, seatedPress, inclineCurl,
 ]
