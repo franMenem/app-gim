@@ -8,7 +8,7 @@ import { useEntriesBetween, useGoals } from '../../data/foodHooks'
 import { useToday } from '../../data/hooks'
 import { formatInt } from '../../domain/food/numbers'
 import { trend, trendStart, weekAverage, type TrendRange } from '../../domain/food/trend'
-import type { FoodEntry } from '../../domain/types'
+import type { FoodEntry, FoodMark } from '../../domain/types'
 import { stepsBack } from '../foodPaths'
 
 const card = 'rounded-2xl border border-line bg-surface'
@@ -22,6 +22,8 @@ export function FoodCalories() {
   read.current = useEntriesBetween(trendStart(today), today) ?? read.current
   const entries = read.current
   const goals = useGoals()
+  // todavía no se lee lo anotado sin cantidad
+  const marks: FoodMark[] = []
 
   return (
     <FoodPage>
@@ -35,7 +37,7 @@ export function FoodCalories() {
       {!entries || !goals ? (
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
       ) : (
-        <Calories range={range} {...trend(range, entries, goals, today)} average={weekAverage(entries, today)} />
+        <Calories range={range} {...trend(range, entries, goals, today, marks)} average={weekAverage(entries, today, marks)} />
       )}
       <p className="m-0 text-sm text-muted">Valores de USDA FoodData Central.</p>
     </FoodPage>
@@ -44,7 +46,7 @@ export function FoodCalories() {
 
 type Props = ReturnType<typeof trend> & { range: TrendRange; average: ReturnType<typeof weekAverage> }
 
-function Calories({ range, bars, reference, emptyText, average }: Props) {
+function Calories({ range, bars, reference, emptyText, incomplete, average }: Props) {
   const captionId = useId()
 
   return (
@@ -78,7 +80,7 @@ function Calories({ range, bars, reference, emptyText, average }: Props) {
           </>
         )}
       </div>
-      <p className="m-0 text-sm text-muted">Los días sin anotar no cuentan en el promedio. Hoy tampoco, hasta que termine.</p>
+      <p className="m-0 text-sm text-muted">{`Los días sin anotar${incomplete ? ' o con algo sin calorías' : ''} no cuentan en el promedio. Hoy tampoco, hasta que termine.`}</p>
     </>
   )
 }

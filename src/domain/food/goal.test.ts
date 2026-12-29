@@ -81,3 +81,32 @@ test('− y + del objetivo: de a 50 sin pasar de los límites; apagados si no ha
   for (const [text, direction] of [['', 1], ['', -1], ['abc', 1], ['2200,5', -1], ['1200', -1], ['6000', 1]] as const)
     expect(stepGoal(text, direction)).toBeUndefined()
 })
+
+describe('el día con anotaciones sin calorías', () => {
+  const goals = [goal('2026-12-01', 2000)]
+
+  it('con y sin calorías dice "al menos", sin barra ni lo que falta', () => {
+    expect(daySummary(ate(850), goals, TODAY, TODAY, 2)).toEqual(
+      { headline: 'Al menos 850 kcal', detail: '2 sin calorías · Tu objetivo: 2.000' })
+    expect(daySummary(ate(2500), goals, TODAY, TODAY, 1)).toEqual(
+      { headline: 'Al menos 2.500 kcal', detail: '1 sin calorías · Tu objetivo: 2.000' })
+  })
+
+  it('solo sin calorías no muestra ningún número de calorías', () => {
+    expect(daySummary([], goals, TODAY, TODAY, 2)).toEqual({ headline: '2 anotados sin calorías', detail: 'Tu objetivo: 2.000' })
+    expect(daySummary([], goals, '2026-12-27', TODAY, 1)).toEqual({ headline: '1 anotado sin calorías', detail: 'Tu objetivo: 2.000' })
+  })
+
+  it('sin objetivo, el mismo enlace de siempre', () => {
+    expect(daySummary([], [], TODAY, TODAY, 2)).toEqual(
+      { headline: '2 anotados sin calorías', link: { lead: 'Todavía sin objetivo', label: 'Poner uno' } })
+    expect(daySummary(ate(850), [goal('2026-12-01')], TODAY, TODAY, 2)).toEqual(
+      { headline: 'Al menos 850 kcal', detail: '2 sin calorías', link: { label: 'Poner un objetivo' } })
+    expect(daySummary([], [], '2026-12-27', TODAY, 2)).toEqual({ headline: '2 anotados sin calorías' })
+  })
+
+  it('sin marcas queda como siempre', () => {
+    expect(daySummary(ate(850), goals, TODAY, TODAY, 0)).toEqual(daySummary(ate(850), goals, TODAY, TODAY))
+    expect(daySummary([], [], '2026-12-27', TODAY, 0)).toEqual({ headline: 'No anotaste nada' })
+  })
+})

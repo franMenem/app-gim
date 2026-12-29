@@ -53,7 +53,10 @@ export function CaloriesChart({ bars, range, labelledBy }: { bars: TrendBar[]; r
                 className="flex w-full flex-col items-center rounded-md aria-pressed:bg-surface2"
               >
                 <span className="flex h-44 w-full items-end justify-center">
-                  {bar.kcal === undefined ? (
+                  {bar.noTotal ? (
+                    // hueco: se anotó, pero no hay total; la rayita es "sin anotar"
+                    <span data-testid="punto" className="mb-1 h-2.5 w-2.5 rounded-full border-2 border-accent" />
+                  ) : bar.kcal === undefined ? (
                     <span className="h-[3px] w-[70%] max-w-[14px] bg-line2" />
                   ) : (
                     <span

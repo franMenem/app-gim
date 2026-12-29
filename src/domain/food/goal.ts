@@ -40,17 +40,32 @@ export type DaySummary = {
   link?: { lead?: string; label: string }
 }
 
-/** `entries` son las anotaciones de `day`. */
-export function daySummary(entries: readonly FoodEntry[], goals: readonly CalorieGoal[], day: string, today: string): DaySummary {
+/** El enlace que va cuando hoy no hay un objetivo. */
+const noGoalLink = (current: CalorieGoal | undefined): NonNullable<DaySummary['link']> =>
+  (current ? { label: 'Poner un objetivo' } : { lead: 'Todavía sin objetivo', label: 'Poner uno' })
+
+/** Con cosas anotadas sin calorías no se sabe el total: ni barra, ni lo que falta o sobra. */
+function incompleteSummary(entries: readonly FoodEntry[], current: CalorieGoal | undefined, isToday: boolean, marks: number): DaySummary {
+  const goal = current?.kcal === undefined ? undefined : `Tu objetivo: ${formatInt(current.kcal)}`
+  const none = entries.length === 0
+  const headline = none
+    ? `${marks} ${marks === 1 ? 'anotado' : 'anotados'} sin calorías`
+    : `Al menos ${formatInt(dayTotals(entries).kcal)} kcal`
+  const detail = [...(none ? [] : [`${marks} sin calorías`]), ...(goal ? [goal] : [])].join(' · ')
+  return { headline, ...(detail && { detail }), ...(!goal && isToday && { link: noGoalLink(current) }) }
+}
+
+/** `entries` son las anotaciones de `day`, y `marks`, cuántas cosas se anotaron ese día sin cantidad. */
+export function daySummary(entries: readonly FoodEntry[], goals: readonly CalorieGoal[], day: string, today: string, marks = 0): DaySummary {
   const isToday = day === today
+  if (marks > 0) return incompleteSummary(entries, currentGoal(goals, day), isToday, marks)
   if (!isToday && entries.length === 0) return { headline: 'No anotaste nada' }
   const { kcal } = dayTotals(entries)
   const current = currentGoal(goals, day)
   const goal = current?.kcal
   if (goal === undefined) {
     if (!isToday) return { headline: `${formatInt(kcal)} kcal` }
-    const link = current ? { label: 'Poner un objetivo' } : { lead: 'Todavía sin objetivo', label: 'Poner uno' }
-    return { headline: `${formatInt(kcal)} kcal hoy`, link }
+    return { headline: `${formatInt(kcal)} kcal hoy`, link: noGoalLink(current) }
   }
   const bar = Math.min(1, kcal / goal)
   if (!isToday) return { headline: `${formatInt(kcal)} kcal`, bar, detail: `Tu objetivo era ${formatInt(goal)}` }

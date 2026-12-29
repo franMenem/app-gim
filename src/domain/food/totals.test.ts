@@ -42,3 +42,9 @@ describe('totales', () => {
     expect(meals[4].entries).toEqual([unknown])
   })
 })
+
+it('con anotaciones sin calorías las proteínas son "al menos"', () => {
+  const data = [{ grams: 100, kcalPer100: 100, proteinPer100: 10 }]
+  expect(dayTotals(data, 1).protein).toEqual({ grams: 10, atLeast: true })
+  expect(dayTotals(data, 0).protein).toEqual({ grams: 10, atLeast: false })
+})

@@ -30,3 +30,14 @@ export type CustomFood = Stamped & { name: string; basis: 'hundred' | 'portion';
   portionGrams?: number; measure: 'g' | 'ml' }
 /** El `id` es el día. Sin `kcal`, desde ese día no hay objetivo. */
 export type CalorieGoal = Stamped & { day: string; kcal?: number }
+/** Con cantidad: `foodId`, `grams`, `kcalPer100` y `measure` van todos. Sin cantidad: ninguno. */
+export type DietItem = { id: string; name: string; foodId?: string; grams?: number; kcalPer100?: number
+  proteinPer100?: number; units?: number; unitName?: string; measure?: 'g' | 'ml' }
+export type DietOption = { id: string; name?: string; items: DietItem[] }
+/** Un tipo de día de la dieta. `weekdays`: 1 lunes .. 7 domingo; puede ir vacía. */
+export type DietDay = Stamped & { name: string; position: number; weekdays: number[]
+  meals: Partial<Record<FoodEntry['meal'], DietOption[]>> }
+/** Las pautas: una sola fila, con `id` 'pautas'. */
+export type DietNote = Stamped & { text: string }
+/** Algo anotado sin cantidad: no tiene calorías. */
+export type FoodMark = Stamped & { day: string; meal: FoodEntry['meal']; name: string; itemId: string }

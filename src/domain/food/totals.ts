@@ -15,13 +15,14 @@ export const entryKcal = (entry: Pick<FoodEntry, 'grams' | 'kcalPer100'>): numbe
 /** Sin `protein`, ningún alimento tiene el dato; con `atLeast`, a alguno le falta. */
 export type Totals = { kcal: number; protein?: { grams: number; atLeast: boolean } }
 
-export function dayTotals(entries: ReadonlyArray<Pick<FoodEntry, 'grams' | 'kcalPer100' | 'proteinPer100'>>): Totals {
+/** `unknown`: cuántas cosas anotadas sin cantidad hay, que no tienen ningún dato. */
+export function dayTotals(entries: ReadonlyArray<Pick<FoodEntry, 'grams' | 'kcalPer100' | 'proteinPer100'>>, unknown = 0): Totals {
   // Se suman los enteros que se ven; las proteínas se redondean recién al final.
   const kcal = entries.reduce((sum, e) => sum + entryKcal(e), 0)
   const known = entries.filter((e) => e.proteinPer100 !== undefined)
   if (known.length === 0) return { kcal }
   const grams = Math.round(known.reduce((sum, e) => sum + (e.grams * e.proteinPer100!) / 100, 0))
-  return { kcal, protein: { grams, atLeast: known.length < entries.length } }
+  return { kcal, protein: { grams, atLeast: unknown > 0 || known.length < entries.length } }
 }
 
 export type MealGroup = { meal: Meal | 'other'; label: string; entries: FoodEntry[] }
