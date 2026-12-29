@@ -1,5 +1,6 @@
 import type { CalorieGoal, FoodEntry } from '../types'
-import { addDays, weekStart } from './days'
+import { formatDayMonth, formatShortDate } from '../../lib/format'
+import { addDays, toDate, weekStart } from './days'
 import { goalFor } from './goal'
 import { formatInt } from './numbers'
 import { dayTotals } from './totals'
@@ -28,6 +29,16 @@ function average(totals: Map<string, number>, from: string, to: string): { kcal?
   return { kcal: Math.round(values.reduce((a, b) => a + b, 0) / values.length), days: values.length }
 }
 
+/** El primer día que miran las barras de 3 meses; alcanza también para las de 2 semanas y el promedio. */
+export const trendStart = (today: string): string => addDays(weekStart(today), 7 * (1 - WEEKS))
+
+/** Lo que dice una barra al tocarla y a un lector de pantalla. */
+export function barText({ from, kcal }: TrendBar, range: TrendRange): string {
+  const date = range === 'days' ? formatShortDate(toDate(from)) : `Semana del ${formatDayMonth(toDate(from))}`
+  if (kcal === undefined) return `${date}: sin anotar`
+  return `${date}: ${formatInt(kcal)} kcal${range === 'weeks' ? ' por día' : ''}`
+}
+
 export function trend(range: TrendRange, entries: readonly FoodEntry[], goals: readonly CalorieGoal[], today: string): Trend {
   const totals = kcalByDay(entries)
   const bar = (from: string, to: string, kcal: number | undefined): TrendBar =>
@@ -39,7 +50,7 @@ export function trend(range: TrendRange, entries: readonly FoodEntry[], goals: r
         return bar(day, day, totals.get(day))
       })
     : Array.from({ length: WEEKS }, (_, i) => {
-        const monday = addDays(weekStart(today), 7 * (i + 1 - WEEKS))
+        const monday = addDays(trendStart(today), 7 * i)
         const sunday = addDays(monday, 6)
         const yesterday = addDays(today, -1) // hoy no entra
         return { ...bar(monday, sunday, average(totals, monday, sunday < yesterday ? sunday : yesterday).kcal), isToday: false }

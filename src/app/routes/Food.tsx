@@ -10,7 +10,7 @@ import { addDays, dayTitle } from '../../domain/food/days'
 import { goalFor } from '../../domain/food/goal'
 import { byMeal, MEALS } from '../../domain/food/totals'
 import { useShownDay } from '../foodDay'
-import { CALORIES_PATH, dayPath } from '../foodPaths'
+import { CALORIES_PATH, dayPath, nextStep } from '../foodPaths'
 
 export function Food() {
   const { day, today } = useShownDay()
@@ -44,6 +44,7 @@ export function Food() {
           </ArrowButton>
           <Link
             to={CALORIES_PATH}
+            state={nextStep(null)}
             aria-label="Ver tus calorías por día"
             className="flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-line bg-surface text-fg"
           >

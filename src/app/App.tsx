@@ -14,6 +14,7 @@ import { EditItem } from './routes/EditItem'
 import { Food } from './routes/Food'
 import { FoodAdd } from './routes/FoodAdd'
 import { FoodAmount } from './routes/FoodAmount'
+import { FoodCalories } from './routes/FoodCalories'
 import { FoodCustom } from './routes/FoodCustom'
 import { FoodGoal } from './routes/FoodGoal'
 import { FoodNoted } from './routes/FoodNoted'
@@ -73,6 +74,7 @@ export function App() {
           <Route path="/comida/alimento" element={<FoodCustom />} />
           <Route path="/comida/alimento/:id" element={<FoodCustom />} />
           <Route path="/comida/objetivo" element={<FoodGoal />} />
+          <Route path="/comida/calorias" element={<FoodCalories />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
           <Route path="/cuenta" element={<Account />} />

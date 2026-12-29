@@ -15,7 +15,8 @@ export function parseDay(text: string): { y: number; m: number; d: number } | un
   return localDay(new Date(y, m - 1, d)) === text ? { y, m, d } : undefined
 }
 
-function toDate(day: string, offset = 0): Date {
+/** La medianoche local del día, más `offset` días. */
+export function toDate(day: string, offset = 0): Date {
   const [y, m, d] = day.split('-').map(Number)
   return new Date(y, m - 1, d + offset)
 }

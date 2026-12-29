@@ -1,0 +1,80 @@
+import { useId, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { CaloriesChart } from '../../components/food/CaloriesChart'
+import { FoodPage } from '../../components/food/FoodPage'
+import { Segmented } from '../../components/food/Segmented'
+import { ScreenHeader } from '../../components/ScreenHeader'
+import { useEntriesBetween, useGoals } from '../../data/foodHooks'
+import { formatInt } from '../../domain/food/numbers'
+import { trend, trendStart, weekAverage, type TrendRange } from '../../domain/food/trend'
+import { useToday } from '../foodDay'
+import { stepsBack } from '../foodPaths'
+
+const card = 'rounded-2xl border border-line bg-surface'
+
+export function FoodCalories() {
+  const today = useToday()
+  const { state } = useLocation()
+  const [range, setRange] = useState<TrendRange>('days')
+  const entries = useEntriesBetween(trendStart(today), today)
+  const goals = useGoals()
+
+  return (
+    <FoodPage>
+      <ScreenHeader title="Tus calorías" back="/comida" backLabel="Volver a Comida" pop={stepsBack(state) > 0} />
+      <Segmented<TrendRange>
+        label="Período"
+        value={range}
+        options={[['days', '2 semanas'], ['weeks', '3 meses']]}
+        onChange={setRange}
+      />
+      {!entries || !goals ? (
+        <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+      ) : (
+        <Calories range={range} {...trend(range, entries, goals, today)} average={weekAverage(entries, today)} />
+      )}
+      <p className="m-0 text-sm text-muted">Valores de USDA FoodData Central.</p>
+    </FoodPage>
+  )
+}
+
+type Props = ReturnType<typeof trend> & { range: TrendRange; average: ReturnType<typeof weekAverage> }
+
+function Calories({ range, bars, reference, emptyText, average }: Props) {
+  const captionId = useId()
+
+  return (
+    <>
+      {emptyText ? (
+        <p className={`${card} m-0 p-4 text-muted`}>{emptyText}</p>
+      ) : (
+        <figure className={`${card} m-0 flex flex-col gap-2 p-3.5`}>
+          <figcaption id={captionId} className="font-semibold">{range === 'days' ? 'Calorías por día' : 'Promedio por día, semana a semana'}</figcaption>
+          {/* `key`: al cambiar de período no queda nada elegido */}
+          <CaloriesChart key={range} bars={bars} range={range} labelledBy={captionId} />
+          {reference && (
+            <p className="m-0 flex items-center gap-2 text-sm text-soft">
+              <span aria-hidden="true" className="w-5 border-t-2 border-dashed border-power" />
+              {reference}
+            </p>
+          )}
+        </figure>
+      )}
+
+      <div className={`${card} p-3.5`}>
+        {average.kcal === undefined ? (
+          <p className="m-0 text-muted">{average.text}</p>
+        ) : (
+          <>
+            <p className="m-0">
+              <strong className="block font-display text-[34px] leading-[1.05]">{formatInt(average.kcal)}</strong>
+              <span className="text-muted">kcal de promedio en los últimos 7 días</span>
+            </p>
+            <p className="m-0 mt-2 font-semibold">{average.text}</p>
+          </>
+        )}
+      </div>
+      <p className="m-0 text-sm text-muted">Los días sin anotar no cuentan en el promedio. Hoy tampoco, hasta que termine.</p>
+    </>
+  )
+}

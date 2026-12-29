@@ -1,5 +1,5 @@
 import { entry, goal } from './testFixtures'
-import { trend, weekAverage } from './trend'
+import { barText, trend, trendStart, weekAverage } from './trend'
 
 const TODAY = '2026-12-30' // miércoles
 const ate = (day: string, kcal: number) => entry({ day, grams: kcal, kcalPer100: 100 })
@@ -69,4 +69,18 @@ describe('promedio de los 7 días anteriores', () => {
   it('sin ninguno', () => {
     expect(weekAverage([ate(TODAY, 100)], TODAY)).toEqual({ text: 'Todavía no hay días para promediar.' })
   })
+})
+
+it('lo que se lee de una barra: la fecha y las calorías', () => {
+  const day = { from: '2026-12-26', to: '2026-12-26', kcal: 2100, isToday: false }
+  expect(barText(day, 'days')).toBe('sáb 26 dic: 2.100 kcal')
+  expect(barText({ ...day, kcal: undefined }, 'days')).toBe('sáb 26 dic: sin anotar')
+  const week = { from: '2026-12-21', to: '2026-12-27', kcal: 1980, isToday: false }
+  expect(barText(week, 'weeks')).toBe('Semana del 21 dic: 1.980 kcal por día')
+  expect(barText({ ...week, kcal: undefined }, 'weeks')).toBe('Semana del 21 dic: sin anotar')
+})
+
+it('desde dónde hay que leer: el lunes de hace 12 semanas', () => {
+  expect(trendStart(TODAY)).toBe('2026-10-05')
+  expect(trend('weeks', [], [], TODAY).bars[0].from).toBe(trendStart(TODAY))
 })
