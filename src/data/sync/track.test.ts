@@ -88,7 +88,13 @@ const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
 
 const SESSION_CASES: Record<keyof SessionRepo, Case[]> = {
   getOpen: [async () => () => sessions.getOpen()],
-  start: [async () => () => open()],
+  start: [
+    async () => () => open(),
+    async () => {
+      await routines.setDuration(routine.id, 6)
+      return () => open() // sin sesiones hechas, además deja elegida la semana 1
+    },
+  ],
   setOverrides: [async () => {
     const s = await open()
     return () => sessions.setOverrides(s.id, { swaps: { [item().id]: 'Front Squat' }, joins: [] })

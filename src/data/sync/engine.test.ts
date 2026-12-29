@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup } from '../backupService'
 import { sampleDraft } from '../testFixtures'
 import { validateBackup } from '../../domain/backup'
+import { weekCompletedAt } from '../../domain/schedule'
+import { settleConflicts } from './apply'
 import { createSyncApi } from './client'
 import { createPost } from './http'
 import { isSyncing, syncNow } from './engine'
@@ -142,18 +144,99 @@ describe('syncNow entre dos dispositivos', () => {
     expect((await compu.db.routines.get(routine.id))?.durationWeeks).toBe(8)
   })
 
-  test('la semana elegida viaja al otro dispositivo, y una fila sin ella sigue valiendo', async () => {
-    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+  test('la semana elegida, el corte y la semana de cada entrenamiento viajan, y una fila sin ellos sigue valiendo', async () => {
+    const { routine, tree, session } = await startWorkout(iphone)
+    await tick(iphone, session.id, tree.days[0].items[0].id, 1)
+    await iphone.sessions.finish(session.id, {})
     await settle()
     expect('currentWeek' in (await compu.db.routines.get(routine.id))!).toBe(false)
+    expect('week' in (await compu.db.sessions.get(session.id))!).toBe(false)
 
     later()
-    await iphone.routines.setWeek(routine.id, 3)
+    await iphone.routines.setDuration(routine.id, 6)
+    await iphone.routines.setWeek(routine.id, 3, '2026-12-20T00:00:00.000Z')
+    const next = await iphone.sessions.start(routine.id, tree.days[1].id)
+    await tick(iphone, next.id, tree.days[1].items[0].id, 1)
+    await iphone.sessions.finish(next.id, {})
     await settle()
     await expectSame()
-    const chosen = await iphone.db.routines.get(routine.id)
-    expect(await compu.db.routines.get(routine.id)).toMatchObject({ currentWeek: 3, weekStartedAt: chosen!.weekStartedAt })
-    expect(server.live('routines')[0]).toMatchObject({ currentWeek: 3, weekStartedAt: chosen!.weekStartedAt })
+    const expected = { currentWeek: 3, weekCutAt: '2026-12-20T00:00:00.000Z' }
+    expect(await compu.db.routines.get(routine.id)).toMatchObject(expected)
+    expect(server.live('routines')[0]).toMatchObject(expected)
+    expect((await compu.db.sessions.get(next.id))?.week).toBe(3)
+  })
+
+  test('un entrenamiento que llega tarde de otro dispositivo cuenta para la semana que trae', async () => {
+    const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina', 4)
+    await settle()
+    const tree = (await compu.routines.getTree(routine.id))!
+    const train = async (device: Device, day: number) => {
+      later()
+      const session = await device.sessions.start(routine.id, tree.days[day].id)
+      await tick(device, session.id, tree.days[day].items[0].id, 1)
+      later()
+      await device.sessions.finish(session.id, {})
+    }
+    await train(iphone, 0) // sin señal todavía
+    await train(compu, 1)
+    const complete = async () => weekCompletedAt(tree, await compu.sessions.listFinished(routine.id), 1)
+    expect(await complete()).toBeUndefined()
+    await settle()
+    expect(await complete()).toBeDefined()
+  })
+
+  test('las dos sesiones abiertas: la que cierra la sincronización queda con la semana que se veía', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina', 6)
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    later()
+    const older = await iphone.sessions.start(routine.id, tree.days[0].id)
+    await tick(iphone, older.id, tree.days[0].items[0].id, 1)
+    later()
+    await compu.routines.setWeek(routine.id, 4)
+    await compu.sessions.start(routine.id, tree.days[1].id)
+    await settle()
+    await expectSame()
+    expect((await compu.db.sessions.get(older.id))?.week).toBe(4)
+  })
+
+  test('sin semana elegida, las dos viejas que se cierran quedan con la misma propuesta', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await iphone.routines.setDuration(routine.id, 6)
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    await iphone.db.routines.update(routine.id, { activatedAt: new Date(real - 8 * 24 * 60 * MIN).toISOString() })
+    const open = (id: string, hour: number) => iphone.db.sessions.add({
+      id, routineId: routine.id, dayId: tree.days[0].id, startedAt: `2026-12-26T0${hour}:00:00.000Z`,
+      overrides: { swaps: {}, joins: [] }, createdAt: `2026-12-26T0${hour}:00:00.000Z`, updatedAt: `2026-12-26T0${hour}:00:00.000Z`,
+    })
+    for (const [i, id] of ['a', 'b', 'c'].entries()) {
+      await open(id, i + 1)
+      await tick(iphone, id, tree.days[0].items[0].id, 1)
+    }
+    await settleSync()
+    // sin sesiones hechas antes, la propuesta es la 1 para las dos, aunque al cerrar la primera ya haya una
+    expect([(await iphone.db.sessions.get('a'))?.week, (await iphone.db.sessions.get('b'))?.week]).toEqual([1, 1])
+
+    async function settleSync() {
+      const tables = [iphone.db.routines, iphone.db.routineDays, iphone.db.routineItems, iphone.db.sessions, iphone.db.setLogs, iphone.db.outbox, iphone.db.meta]
+      await iphone.db.transaction('rw', tables, async () => settleConflicts(iphone.db))
+    }
+  })
+
+  test('la semana 1 que deja "Empezar" no le gana a un cambio hecho en otro dispositivo', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    later()
+    await compu.routines.setDuration(routine.id, 8)
+    await sync(compu)
+    await iphone.db.routines.update(routine.id, { durationWeeks: 3 }) // el iPhone todavía no se enteró
+    later()
+    await iphone.sessions.start(routine.id, tree.days[0].id)
+    await settle()
+    await expectSame()
+    expect((await iphone.db.routines.get(routine.id))?.durationWeeks).toBe(8)
   })
 
   test('la misma serie tildada en los dos queda una sola vez, con el valor más nuevo', async () => {

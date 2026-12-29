@@ -14,7 +14,7 @@ import type { SetLog } from '../../domain/types'
 import { syncNow } from './engine'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES } from './track'
+import { CURSOR_KEY, SYNCED_TABLES, type SyncedTable } from './track'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const RUNS = Number(env.AZAR_RUNS ?? 200)
@@ -38,6 +38,8 @@ function mulberry32(seed: number) {
 let ties = 0
 /** RM que llegaron a borrarse y respaldos sin la tabla de RM restaurados: las corridas tienen que pasar por los dos. */
 const maxCases = { removed: 0, oldBackups: 0 }
+/** Semanas elegidas, cortes, sesiones terminadas con su semana y las que la recibieron de un arreglo automático. */
+const weekCases = { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 }
 
 const content = (row: object) => JSON.stringify(Object.entries(row).sort(([x], [y]) => (x < y ? -1 : 1)))
 
@@ -55,7 +57,12 @@ type Write = {
 function sameValue(table: string, written: Record<string, unknown>, found: Record<string, unknown>): boolean {
   const clean = ({ updatedAt: _u, ...row }: Record<string, unknown>) => {
     if (table === 'routines') delete row.isActive // queda una sola activa
-    if (table === 'sessions' && written.finishedAt === undefined) delete row.finishedAt // queda una sola abierta
+    // "Empezar" deja la semana 1 sola, como un arreglo automático
+    if (table === 'routines' && written.currentWeek === undefined) delete row.currentWeek
+    if (table === 'sessions' && written.finishedAt === undefined) { // queda una sola abierta, con su semana
+      delete row.finishedAt
+      delete row.week
+    }
     return content(row)
   }
   return clean(written) === clean(found)
@@ -124,12 +131,12 @@ async function run(seed: number): Promise<void> {
     real += chance(0.3) ? 0 : chance(0.5) ? int(5) : int(5 * MIN)
   }
 
-  /** Hace una escritura a propósito y anota qué filas cambió. */
-  async function write<T>(d: Device, action: () => Promise<T>, strict = false): Promise<T> {
+  /** Hace una escritura a propósito y anota qué filas cambió. `automatic` es una tabla que la acción arregla por su cuenta. */
+  async function write<T>(d: Device, action: () => Promise<T>, strict = false, automatic?: SyncedTable): Promise<T> {
     const before = new Map((await d.db.outbox.toArray()).map(o => [o.key, o.token]))
     const result = await action()
     for (const o of await d.db.outbox.toArray()) {
-      if (before.get(o.key) === o.token) continue
+      if (before.get(o.key) === o.token || o.table === automatic) continue
       const row = o.op === 'put' ? await d.db.table(o.table).get(o.id) : undefined
       const list = writes.get(o.key) ?? []
       list.push({ stamp: Date.parse(o.updatedAt), device: d, row, strict: strict || o.table === 'setLogs' })
@@ -147,13 +154,13 @@ async function run(seed: number): Promise<void> {
     const open = await d.sessions.getOpen()
     const items = await d.db.routineItems.toArray()
     const logs = await d.db.setLogs.toArray()
-    const kind = int(24)
+    const kind = int(27)
     const say = (text: string) => log(`${name(d)}: ${text}`)
 
     if (routines.length === 0 || kind === 0) {
       if (routines.length >= 3) return
       say('importa una rutina')
-      await write(d, () => d.routines.importDraft(sampleDraft(), `R${int(1000)}`))
+      await write(d, () => d.routines.importDraft(sampleDraft(), `R${int(1000)}`, chance(0.5) ? 1 + int(6) : undefined))
     } else if (kind === 1) {
       const routine = pick(routines)!
       say(`activa ${routine.name}`)
@@ -183,7 +190,7 @@ async function run(seed: number): Promise<void> {
       const day = pick(tree.days)
       if (!day) return
       say(`empieza ${day.name} de ${routine.name}`)
-      const session = await write(d, () => d.sessions.start(routine.id, day.id))
+      const session = await write(d, () => d.sessions.start(routine.id, day.id), false, 'routines')
       say(`  sesión ${session.id.slice(0, 4)}`)
     } else if (kind <= 10) {
       if (!open) return
@@ -211,6 +218,7 @@ async function run(seed: number): Promise<void> {
       if (!open) return
       say(`termina la sesión ${open.id.slice(0, 4)}`)
       await write(d, () => d.sessions.finish(open.id, chance(0.5) ? { heelPain: int(11), notes: `n${int(100)}` } : {}))
+      if ((await d.db.sessions.get(open.id))?.week !== undefined) weekCases.finished++
     } else if (kind === 16) {
       if (!open || logs.some(l => l.sessionId === open.id)) return
       say(`descarta la sesión ${open.id.slice(0, 4)}`)
@@ -243,6 +251,15 @@ async function run(seed: number): Promise<void> {
       say(`borra el RM ${max.id.slice(0, 4)} de ${max.exerciseName}`)
       maxCases.removed++
       await write(d, () => d.maxes.remove(max.id), true)
+    } else if (kind >= 24) {
+      const routine = pick(routines)!
+      const week = 1 + int(6)
+      // como las tarjetas de Hoy: a veces repite la semana o el ciclo, con un corte
+      const cut = chance(0.3) ? new Date(Date.now() - int(60 * MIN)).toISOString() : undefined
+      say(`semana ${week} de ${routine.name}${cut ? ' con corte' : ''}`)
+      weekCases.chosen++
+      if (cut) weekCases.cuts++
+      await write(d, () => d.routines.setWeek(routine.id, week, cut))
     }
   }
 
@@ -275,7 +292,7 @@ async function run(seed: number): Promise<void> {
       const day = tree && pick(tree.days)
       if (!tree || !day || (await d.sessions.getOpen())) return // mientras tanto pudo llegarle la del otro
       log(`${name(d)}: empieza ${day.name} sin ver la del otro`)
-      const session = await write(d, () => d.sessions.start(tree.routine.id, day.id))
+      const session = await write(d, () => d.sessions.start(tree.routine.id, day.id), false, 'routines')
       started.push(session)
       await tickSome(d, session.id, session.dayId)
       if (d === one) {
@@ -451,12 +468,19 @@ async function run(seed: number): Promise<void> {
       for (const d of devices) expect(await sync(d, false)).toBe('ok')
     } while (!(await settled()))
 
+    const automatic = (await a.db.sessions.toArray()).filter(s => s.week !== undefined && !writes.get(`sessions:${s.id}`)?.some(w => w.row?.week !== undefined))
+    weekCases.closedBySync += automatic.length
     const [one, two] = [await snapshot(a), await snapshot(b)]
     expect(one).toEqual(two)
     for (const table of SYNCED_TABLES) expect(one[table], table).toEqual(server.live(table))
 
     expect([...orphaned], 'series sin sesión en el servidor').toEqual([])
     await expectLastWrites(a)
+    for (const s of await a.db.sessions.toArray()) {
+      if (s.week === undefined) continue
+      expect(s.finishedAt, 'semana en una sesión sin terminar').toBeDefined()
+      expect(s.week).toBeGreaterThanOrEqual(1)
+    }
     const setLogs = await a.db.setLogs.toArray()
     const sessions = await a.db.sessions.toArray()
     const sessionIds = new Set(sessions.map(s => s.id))
@@ -479,10 +503,12 @@ async function run(seed: number): Promise<void> {
 test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async () => {
   ties = 0
   Object.assign(maxCases, { removed: 0, oldBackups: 0 })
+  Object.assign(weekCases, { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 })
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
   if (RUNS >= 200) {
     expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
     expect(maxCases.removed, 'RM borrados').toBeGreaterThan(0)
     expect(maxCases.oldBackups, 'respaldos sin RM restaurados').toBeGreaterThan(0)
+    for (const [name, count] of Object.entries(weekCases)) expect(count, `semanas: ${name}`).toBeGreaterThan(0)
   }
 }, 600_000)

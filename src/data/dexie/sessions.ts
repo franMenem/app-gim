@@ -1,8 +1,10 @@
 import { findOpenSession, type GymDb } from '../db'
 import { newId } from '../../lib/id'
 import type { SessionRepo } from '../repositories'
-import { nextStamp, setLogId, trackDelete, trackPut } from '../sync/track'
+import { nextStamp, sawStamp, setLogId, trackDelete, trackPut } from '../sync/track'
 import { exerciseKey } from '../../domain/text'
+import { readFinished } from './read'
+import { readRoutineWeek } from './week'
 
 const now = () => new Date().toISOString()
 /** Pasado este tiempo desde la última serie, se considera que la sesión quedó olvidada abierta. */
@@ -13,12 +15,23 @@ export function createSessionRepo(db: GymDb): SessionRepo {
     getOpen: () => findOpenSession(db),
 
     async start(routineId, dayId) {
-      return db.transaction('rw', db.sessions, db.outbox, db.meta, async () => {
+      const tables = [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs, db.outbox, db.meta]
+      return db.transaction('rw', tables, async () => {
         if (await findOpenSession(db)) throw new Error('Ya hay una sesión abierta')
         const at = now()
         const session = {
           id: newId(), routineId, dayId, startedAt: at, createdAt: at, updatedAt: await nextStamp(db),
           overrides: { swaps: {}, joins: [] },
+        }
+        // sin sesiones hechas no hay qué preguntar: empezar deja elegida la semana 1, la que se está mostrando
+        const shown = await readRoutineWeek(db, routineId)
+        if (shown && !shown.chosen && (await readFinished(db, routineId)).length === 0) {
+          const routine = (await db.routines.get(routineId))!
+          // nadie lo eligió a mano: su fecha es apenas posterior a la de la fila, así un cambio hecho en otro dispositivo le gana
+          const chosen = { ...routine, currentWeek: shown.week, updatedAt: new Date(Date.parse(routine.updatedAt) + 1).toISOString() }
+          await sawStamp(db, chosen.updatedAt)
+          await db.routines.put(chosen)
+          await trackPut(db, 'routines', [chosen])
         }
         await db.sessions.add(session)
         await trackPut(db, 'sessions', [session])
@@ -37,10 +50,12 @@ export function createSessionRepo(db: GymDb): SessionRepo {
     },
 
     async finish(sessionId, closing) {
-      await db.transaction('rw', [db.sessions, db.setLogs, db.outbox, db.meta], async () => {
+      const tables = [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs, db.outbox, db.meta]
+      await db.transaction('rw', tables, async () => {
         const session = await db.sessions.get(sessionId)
         if (!session) throw new Error('La sesión no existe')
         if (session.finishedAt) return
+        const week = (await readRoutineWeek(db, session.routineId))?.week
         const at = now()
         const lastDoneAt = (await db.setLogs.where('sessionId').equals(sessionId).toArray())
           .reduce<string | undefined>((max, l) => (max === undefined || l.doneAt > max ? l.doneAt : max), undefined)
@@ -50,6 +65,7 @@ export function createSessionRepo(db: GymDb): SessionRepo {
           ...(closing.heelPain !== undefined ? { heelPain: closing.heelPain } : {}),
           ...(closing.kneePain !== undefined ? { kneePain: closing.kneePain } : {}),
           ...(closing.notes ? { notes: closing.notes } : {}),
+          ...(week !== undefined ? { week } : {}),
         }
         await db.sessions.put(finished)
         await trackPut(db, 'sessions', [finished])
@@ -69,11 +85,7 @@ export function createSessionRepo(db: GymDb): SessionRepo {
       })
     },
 
-    async listFinished(routineId) {
-      const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
-      const finished = (await db.sessions.where('finishedAt').aboveOrEqual('').reverse().toArray()).filter(s => withSets.has(s.id))
-      return routineId === undefined ? finished : finished.filter(s => s.routineId === routineId)
-    },
+    listFinished: routineId => readFinished(db, routineId),
 
     async logSet(log) {
       return db.transaction('rw', db.sessions, db.setLogs, db.outbox, db.meta, async () => {
