@@ -5,7 +5,7 @@ import { sampleDraft } from '../testFixtures'
 import type { SyncOutcome } from './protocol'
 import { startScheduler } from './scheduler'
 
-const { routines, sessions } = createRepos()
+const { routines, sessions, food } = createRepos()
 let outcome: SyncOutcome
 let sync: ReturnType<typeof vi.fn<() => Promise<SyncOutcome>>>
 let stop: (() => void) | undefined
@@ -83,6 +83,49 @@ describe('startScheduler', () => {
     await sessions.finish(session.id, {})
     await flush()
     await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
+  const anEntry = () => food.addEntry({ ...rice, day: '2026-12-28', meal: 'lunch' })
+  const aFood = () => food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+
+  test.each([
+    ['anotar una comida', async () => () => anEntry()],
+    ['cambiar lo anotado', async () => {
+      const { id } = await anEntry()
+      return () => food.updateEntry(id, { ...rice, grams: 200 })
+    }],
+    ['borrar lo anotado', async () => {
+      const { id } = await anEntry()
+      return () => food.removeEntry(id)
+    }],
+    ['guardar un alimento propio', async () => () => aFood()],
+    ['borrar un alimento propio', async () => {
+      const { id } = await aFood()
+      return () => food.removeCustomFood(id)
+    }],
+    ['poner un objetivo', async () => () => food.setGoal('2026-12-28', 2200)],
+  ] as Array<[string, () => Promise<() => Promise<unknown>>]>)('%s sincroniza enseguida', async (_name, prepare) => {
+    const change = await prepare()
+    await start()
+    sync.mockClear()
+    await change()
+    await flush()
+    await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  test('después de una comida, un cambio de rutina sigue esperando los 5 segundos', async () => {
+    const routine = await routines.importDraft(sampleDraft(), 'R')
+    await anEntry()
+    await start()
+    sync.mockClear()
+    await routines.setDuration(routine.id, 4)
+    await flush()
+    await advance(4000)
+    expect(sync).not.toHaveBeenCalled()
+    await advance(1000)
     expect(sync).toHaveBeenCalledTimes(1)
   })
 

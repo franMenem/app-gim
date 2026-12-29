@@ -1,8 +1,10 @@
-import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from './types'
+import type { CalorieGoal, CustomFood, FoodEntry, Routine, RoutineDay, RoutineItem, Session, SetLog } from './types'
 
 export type BackupV1 = {
   app: 'app-gimnasio'; version: 1; exportedAt: string
   routines: Routine[]; routineDays: RoutineDay[]; routineItems: RoutineItem[]; sessions: Session[]; setLogs: SetLog[]
+  /** Faltan en los respaldos de antes de Comida; cada una por separado. */
+  foodEntries?: FoodEntry[]; customFoods?: CustomFood[]; calorieGoals?: CalorieGoal[]
 }
 
 export type BackupValidation =
@@ -28,6 +30,10 @@ const date: Check = v => {
   // el día tiene que existir en ese mes: `Date.parse` deja pasar el 31 de abril
   return found !== null && Number(found[3]) <= new Date(Date.UTC(Number(found[1]), Number(found[2]), 0)).getUTCDate()
 }
+/** Una fecha sola `AAAA-MM-DD` que existe. */
+const day: Check = v => typeof v === 'string' && date(`${v}T00:00:00Z`)
+const positive: Check = v => num(v) && (v as number) > 0
+const notNegative: Check = v => num(v) && (v as number) >= 0
 const bool: Check = v => typeof v === 'boolean'
 const arrayOf = (item: Check): Check => v => Array.isArray(v) && v.every(item)
 const objectOf = (item: Check): Check => v => isObject(v) && Object.values(v).every(item)
@@ -55,9 +61,21 @@ const ROW_CHECKS = {
     { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: int, doneAt: date },
     { itemId: str, weightKg: num, reps: int, durationSeconds: int },
   ),
+  // los límites de las pantallas no van acá: un cambio futuro no tiene que trabar filas viejas
+  foodEntries: shape(
+    { ...STAMP, day, meal: str, foodId: str, name: str, grams: positive, kcalPer100: notNegative, measure: str },
+    { proteinPer100: notNegative, units: positive, unitName: str },
+  ),
+  customFoods: shape(
+    { ...STAMP, name: str, basis: str, kcal: notNegative, measure: str },
+    { protein: notNegative, portionGrams: positive },
+  ),
+  calorieGoals: shape({ ...STAMP, day }, { kcal: notNegative }),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
+/** Tablas sumadas después: un respaldo anterior no las trae. */
+const OPTIONAL: ReadonlySet<string> = new Set(['foodEntries', 'customFoods', 'calorieGoals'])
 
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }
@@ -65,6 +83,7 @@ export function validateBackup(json: unknown): BackupValidation {
   if (json.version !== 1 || !date(json.exportedAt)) return { ok: false, message: DAMAGED }
 
   for (const table of TABLES) {
+    if (OPTIONAL.has(table) && !(table in json)) continue
     const rows = json[table]
     if (!Array.isArray(rows) || !rows.every(ROW_CHECKS[table])) return { ok: false, message: DAMAGED }
     if (new Set(rows.map(r => (r as Obj).id)).size !== rows.length) return { ok: false, message: DAMAGED }

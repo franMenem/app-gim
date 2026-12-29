@@ -286,6 +286,37 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await compu.db.setLogs.count()).toBe(1)
   })
 
+  const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' as const }
+
+  test('lo anotado, los propios y el objetivo aparecen en el otro, y los borrados también llegan', async () => {
+    const entry = await iphone.food.addEntry({ ...rice, day: '2026-12-28', meal: 'lunch' })
+    const own = await iphone.food.saveCustomFood({ name: 'Barrita', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g' })
+    await iphone.food.setGoal('2026-12-28', 2200)
+    await settle()
+    expect(await compu.food.entry(entry.id)).toEqual(entry)
+    expect(await compu.food.customFoods()).toEqual([own])
+    expect(await compu.food.goals()).toMatchObject([{ id: '2026-12-28', kcal: 2200 }])
+
+    later()
+    await compu.food.removeEntry(entry.id)
+    await compu.food.removeCustomFood(own.id)
+    await compu.food.setGoal('2026-12-28')
+    await settle()
+    expect(await iphone.food.hasEntries()).toBe(false)
+    expect(await iphone.food.customFoods()).toEqual([])
+    expect((await iphone.food.goals())[0]).not.toHaveProperty('kcal')
+    await expectSame()
+  })
+
+  test('el objetivo del mismo día puesto en los dos queda uno solo, el más nuevo', async () => {
+    await iphone.food.setGoal('2026-12-28', 2200)
+    later()
+    await compu.food.setGoal('2026-12-28', 1900)
+    await settle()
+    for (const device of [iphone, compu]) expect((await device.food.goals()).map(g => g.kcal)).toEqual([1900])
+    await expectSame()
+  })
+
   test('una novedad de una tabla desconocida se ignora y el resto se aplica', async () => {
     const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
     await sync(compu)
@@ -485,7 +516,7 @@ describe('syncNow entre dos dispositivos', () => {
     await expectSame()
     const strip = (rows: Array<{ id: string; updatedAt: string }>) => rows.map(({ updatedAt: _u, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))
     const after = await exportBackup(iphone.db)
-    for (const table of SYNCED_TABLES) expect(strip(after[table])).toEqual(strip(backup[table]))
+    for (const table of SYNCED_TABLES) expect(strip(after[table]!)).toEqual(strip(backup[table]!))
   })
 
   test('una restauración cortada entre dos envíos termina con los dos en la rutina activa del respaldo y el mismo activatedAt', async () => {

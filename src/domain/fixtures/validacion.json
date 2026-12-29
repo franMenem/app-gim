@@ -21,7 +21,10 @@
       "routineDays": ["createdAt", "updatedAt"],
       "routineItems": ["createdAt", "updatedAt"],
       "sessions": ["createdAt", "updatedAt", "startedAt", "finishedAt"],
-      "setLogs": ["createdAt", "updatedAt", "doneAt"]
+      "setLogs": ["createdAt", "updatedAt", "doneAt"],
+      "foodEntries": ["createdAt", "updatedAt"],
+      "customFoods": ["createdAt", "updatedAt"],
+      "calorieGoals": ["createdAt", "updatedAt"]
     },
     "validos": [
       "2026-12-26T14:03:05.123Z",
@@ -56,5 +59,40 @@
       1798293785123,
       null
     ]
+  },
+  "dias": {
+    "campos": { "foodEntries": ["day"], "calorieGoals": ["day"] },
+    "validos": ["2026-12-28", "2028-02-29", "2026-01-01", "1000-01-01", "9999-12-31"],
+    "invalidos": [
+      "2026-02-29",
+      "2026-04-31",
+      "2026-13-01",
+      "2026-12-00",
+      "2026-1-5",
+      "26-12-28",
+      "20261228",
+      "28/12/2026",
+      "2026-12-28T00:00:00Z",
+      "2026-12-28 ",
+      "0000-01-01",
+      "ayer",
+      "",
+      20261228,
+      null
+    ]
+  },
+  "positivos": {
+    "campos": { "foodEntries": ["grams", "units"], "customFoods": ["portionGrams"] },
+    "validos": [0.001, 0.5, 1, 72.5, 2000, 5000.5],
+    "invalidos": [0, -0.001, -1, "1", true, null]
+  },
+  "noNegativos": {
+    "campos": {
+      "foodEntries": ["kcalPer100", "proteinPer100"],
+      "customFoods": ["kcal", "protein"],
+      "calorieGoals": ["kcal"]
+    },
+    "validos": [0, 0.5, 132, 902.5, 100000],
+    "invalidos": [-0.001, -1, "0", true, null]
   }
 }

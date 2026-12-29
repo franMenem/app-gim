@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup, OpenSessionError } from '../backupService'
 import { GymDb } from '../db'
+import { createFoodRepo } from '../dexie/food'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -59,10 +60,10 @@ async function rowsOf(db: GymDb): Promise<Record<SyncedTable, AnyRow[]>> {
   const entries = await Promise.all(SYNCED_TABLES.map(async t => [t, normalized(await db.table(t).toArray()) as AnyRow[]] as const))
   return Object.fromEntries(entries) as Record<SyncedTable, AnyRow[]>
 }
-const keysOf = (tables: Record<SyncedTable, object[]>) =>
-  SYNCED_TABLES.flatMap(t => (tables[t] as AnyRow[]).map(r => `${t}:${r.id}`)).sort()
-const stampsOf = (tables: Record<SyncedTable, object[]>) =>
-  SYNCED_TABLES.flatMap(t => (tables[t] as AnyRow[]).map(r => [`${t}:${r.id}`, r.updatedAt])).sort()
+const keysOf = (tables: Partial<Record<SyncedTable, object[]>>) =>
+  SYNCED_TABLES.flatMap(t => ((tables[t] ?? []) as AnyRow[]).map(r => `${t}:${r.id}`)).sort()
+const stampsOf = (tables: Partial<Record<SyncedTable, object[]>>) =>
+  SYNCED_TABLES.flatMap(t => ((tables[t] ?? []) as AnyRow[]).map(r => [`${t}:${r.id}`, r.updatedAt])).sort()
 const reserveOf = async (db: GymDb, accountId: string): Promise<Reserve | undefined> => {
   const row = await db.meta.get(`transfer:${accountId}`)
   return row && (JSON.parse(row.value) as Reserve)
@@ -103,6 +104,28 @@ describe('traspaso', () => {
     expect(keysOf(await rowsOf(source))).toEqual([])
     expect(await source.outbox.count()).toBe(0)
     expect(await reserveOf(source, ANA)).toBeUndefined()
+  })
+
+  test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
+    const source = open()
+    const target = open()
+    const repo = createFoodRepo(source)
+    const entry = await repo.addEntry({ foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g', day: '2026-12-28', meal: 'lunch' })
+    const own = await repo.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+    await repo.setGoal('2026-12-28', 2200)
+    const goals = await repo.goals()
+
+    await move(source, target)
+
+    const moved = createFoodRepo(target)
+    expect(await moved.entry(entry.id)).toEqual(entry)
+    expect(await moved.customFoods()).toEqual([own])
+    expect(await moved.goals()).toEqual(goals)
+    expect((await target.outbox.toArray()).map(o => o.key).sort()).toEqual(
+      ['calorieGoals:2026-12-28', `customFoods:${own.id}`, `foodEntries:${entry.id}`])
+    expect(await source.foodEntries.count() + await source.customFoods.count() + await source.calorieGoals.count()).toBe(0)
+    const [copy] = await copies(target)
+    expect(copy.backup).toMatchObject({ foodEntries: [entry], customFoods: [own], calorieGoals: goals })
   })
 
   test('sin reserva no hace nada', async () => {

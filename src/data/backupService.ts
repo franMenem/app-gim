@@ -12,12 +12,15 @@ export function backupOf(tables: Pick<BackupV1, SyncedTable>): BackupV1 {
 
 /** Lee todas las tablas de la app en una sola transacción de lectura (una foto consistente). */
 export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
-  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs], async () => backupOf({
+  return db.transaction('r', SYNCED_TABLES.map(t => db.table(t)), async () => backupOf({
     routines: await db.routines.toArray(),
     routineDays: await db.routineDays.toArray(),
     routineItems: await db.routineItems.toArray(),
     sessions: await db.sessions.toArray(),
     setLogs: await db.setLogs.toArray(),
+    foodEntries: await db.foodEntries.toArray(),
+    customFoods: await db.customFoods.toArray(),
+    calorieGoals: await db.calorieGoals.toArray(),
   }))
 }
 
@@ -35,6 +38,8 @@ export class OpenSessionError extends Error {
  * importar, el último respaldo pasa a ser el momento de la importación. Espera un respaldo ya validado con
  * `validateBackup`.
  *
+ * Una tabla que el respaldo no trae (es de antes de que existiera) no se toca: ni sus filas ni sus anotaciones.
+ *
  * Con cuenta, restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y lo que desaparece
  * se anota como borrado, así llega a los demás dispositivos.
  *
@@ -49,12 +54,14 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
     const metaKeys = (await db.meta.toCollection().primaryKeys()) as string[]
     await db.meta.bulkDelete(metaKeys.filter(key => !isKeptMetaKey(key)))
     // las fechas del archivo también son fechas vistas: los cambios siguientes tienen que quedar por encima
-    for (const table of SYNCED_TABLES) for (const row of b[table]) await sawStamp(db, row.updatedAt)
+    const brought = SYNCED_TABLES.filter(table => b[table] !== undefined)
+    for (const table of brought) for (const row of b[table]!) await sawStamp(db, row.updatedAt)
     const stamp = connected ? await nextStamp(db) : undefined
     const restored = new Set<string>()
-    for (const table of SYNCED_TABLES) {
+    for (const table of brought) {
       const store = db.table<{ id: string; updatedAt: string }, string>(table)
-      const rows: Array<{ id: string; updatedAt: string }> = stamp === undefined ? b[table] : b[table].map(row => ({ ...row, updatedAt: stamp }))
+      const found: Array<{ id: string; updatedAt: string }> = b[table]!
+      const rows = stamp === undefined ? found : found.map(row => ({ ...row, updatedAt: stamp }))
       const kept = new Set(rows.map(row => row.id))
       const gone = (await store.toCollection().primaryKeys()).filter(id => !kept.has(id))
       await store.clear()
@@ -64,7 +71,10 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
       for (const id of kept) restored.add(`${table}:${id}`)
     }
     // sin cuenta, lo anotado de una fila que ya no está viajaría como borrado: se descarta
-    if (!connected) await db.outbox.bulkDelete((await db.outbox.toCollection().primaryKeys()).filter(key => !restored.has(key)))
+    if (!connected) {
+      const gone = await db.outbox.filter(o => brought.includes(o.table) && !restored.has(o.key)).primaryKeys()
+      await db.outbox.bulkDelete(gone)
+    }
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })
   })
 }
@@ -74,7 +84,8 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 }
 
 /**
- * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y hubo sesiones terminadas después.
+ * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas
+ * o comida anotada.
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -87,14 +98,17 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   // las sesiones terminadas sin ninguna serie no cuentan: no hay nada que respaldar
   const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
   const finished = await db.sessions.where('finishedAt').aboveOrEqual('').toArray()
-  return finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))
+  if (finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))) return true
+  // por cuándo se anotó, no por el día: se puede anotar en días anteriores
+  return (await db.foodEntries.filter(e => last === undefined || new Date(e.createdAt) > last).limit(1).count()) > 0
 }
 
-/** Cuántas rutinas, sesiones y series hay hoy en el teléfono (para avisar qué reemplazaría una restauración). */
-export async function countData(db: GymDb = appDb): Promise<{ routines: number; sessions: number; sets: number }> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs], async () => ({
+/** Cuántas rutinas, sesiones, series y comidas anotadas hay hoy en el teléfono (lo que reemplazaría una restauración). */
+export async function countData(db: GymDb = appDb): Promise<{ routines: number; sessions: number; sets: number; entries: number }> {
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries], async () => ({
     routines: await db.routines.count(),
     sessions: await db.sessions.count(),
     sets: await db.setLogs.count(),
+    entries: await db.foodEntries.count(),
   }))
 }

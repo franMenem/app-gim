@@ -3,10 +3,11 @@ import { db, GymDb } from './db'
 import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1 } from '../domain/backup'
+import mainBackup from '../domain/fixtures/respaldo-main.json'
 import { SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
-const { routines, sessions, meta } = createRepos()
+const { routines, sessions, food, meta } = createRepos()
 const DAY = 24 * 60 * 60 * 1000
 const at = (iso: string) => new Date(iso)
 
@@ -54,6 +55,8 @@ const withoutStamps = (backup: BackupV1) => {
   return {
     routines: clean(backup.routines), routineDays: clean(backup.routineDays), routineItems: clean(backup.routineItems),
     sessions: clean(backup.sessions), setLogs: clean(backup.setLogs),
+    foodEntries: clean(backup.foodEntries ?? []), customFoods: clean(backup.customFoods ?? []),
+    calorieGoals: clean(backup.calorieGoals ?? []),
   }
 }
 
@@ -217,7 +220,7 @@ describe('restaurar como cambio nuevo', () => {
 
     await importBackup(snapshot)
 
-    const rows = SYNCED_TABLES.flatMap(table => snapshot[table].map(row => ({ table, row })))
+    const rows = SYNCED_TABLES.flatMap(table => snapshot[table]!.map(row => ({ table, row })))
     for (const { table, row } of rows) expect((await db.table(table).get(row.id)).updatedAt, table).toBe(row.updatedAt)
     const outbox = await db.outbox.toArray()
     expect(outbox.map(o => [o.key, o.op, o.updatedAt]).sort()).toEqual(rows.map(({ table, row }) => [`${table}:${row.id}`, 'put', row.updatedAt]).sort())
@@ -268,13 +271,94 @@ describe('restaurar como cambio nuevo', () => {
     try {
       await importBackup(snapshot, other)
       expect(withoutStamps(await exportBackup(other))).toEqual(withoutStamps(snapshot))
-      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3 })
+      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0 })
       await markBackupDone(at('2026-10-01T00:00:00.000Z'), other)
       expect(await backupReminderDue(at('2026-10-30T00:00:00.000Z'), other)).toBe(true)
       expect(await meta.get('lastBackupAt')).toBeUndefined()
     } finally {
       await other.delete()
     }
+  })
+})
+
+const RICE = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
+const eat = (day = '2026-12-28') => food.addEntry({ ...RICE, day, meal: 'lunch' })
+const FOOD_TABLES = ['foodEntries', 'customFoods', 'calorieGoals'] as const
+
+/** Una fila en cada tabla de comida. */
+async function seedFood() {
+  const own = await food.saveCustomFood({ name: 'Barrita', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g' })
+  const entry = await eat()
+  await food.setGoal('2026-12-28', 2200)
+  return { own, entry }
+}
+const foodRows = async () => Promise.all(FOOD_TABLES.map(t => db.table(t).toArray()))
+const foodNotes = async () => (await db.outbox.toArray()).filter(o => (FOOD_TABLES as readonly string[]).includes(o.table))
+
+describe('respaldo y comida', () => {
+  const oldBackup = () => {
+    const result = validateBackup(JSON.parse(JSON.stringify(mainBackup)))
+    if (!result.ok) throw new Error(result.message)
+    return result.backup
+  }
+
+  test('exportar incluye la comida y restaurar la devuelve, reemplazando la de ahora', async () => {
+    const { own, entry } = await seedFood()
+    const exported = await exportBackup()
+    expect(exported.foodEntries).toEqual([entry])
+    expect(exported.customFoods).toEqual([own])
+    expect(exported.calorieGoals).toMatchObject([{ id: '2026-12-28', kcal: 2200 }])
+    const validated = validateBackup(JSON.parse(JSON.stringify(exported)))
+    if (!validated.ok) throw new Error(validated.message)
+
+    await eat('2026-12-27')
+    await food.removeCustomFood(own.id)
+    await food.setGoal('2026-12-28')
+    await importBackup(validated.backup)
+
+    expect(withoutStamps(await exportBackup())).toEqual(withoutStamps(exported))
+    expect((await foodNotes()).map(o => [o.table, o.op]).sort()).toEqual(
+      [['calorieGoals', 'put'], ['customFoods', 'put'], ['foodEntries', 'put']])
+  })
+
+  test('sin comida el respaldo lleva las listas vacías, y restaurarlo la borra y sincroniza el borrado', async () => {
+    const empty = await exportBackup()
+    for (const table of FOOD_TABLES) expect(empty[table]).toEqual([])
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    const { own, entry } = await seedFood()
+
+    await importBackup(empty)
+
+    expect(await foodRows()).toEqual([[], [], []])
+    expect((await foodNotes()).map(o => [o.key, o.op]).sort()).toEqual([
+      ['calorieGoals:2026-12-28', 'delete'], [`customFoods:${own.id}`, 'delete'], [`foodEntries:${entry.id}`, 'delete'],
+    ])
+  })
+
+  test.each([
+    ['con cuenta', true],
+    ['sin cuenta', false],
+  ])('un respaldo sin las claves, %s, no toca ni las filas ni lo pendiente', async (_name, connected) => {
+    if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    await seedFood()
+    const gone = await eat()
+    await food.removeEntry(gone.id) // queda un borrado pendiente
+    const rows = await foodRows()
+    const notes = await foodNotes()
+
+    await importBackup(oldBackup())
+
+    expect(await foodRows()).toEqual(rows)
+    expect(await foodNotes()).toEqual(notes)
+    expect(await db.setLogs.count()).toBe(mainBackup.setLogs.length)
+  })
+
+  test.each(FOOD_TABLES)('cada tabla va por separado: sin la clave %s queda como está y las otras se reemplazan', async missing => {
+    const empty = await exportBackup()
+    delete empty[missing]
+    await seedFood()
+    await importBackup(empty)
+    for (const table of FOOD_TABLES) expect(await db.table(table).count(), table).toBe(table === missing ? 1 : 0)
   })
 })
 
@@ -339,6 +423,28 @@ describe('recordatorio de respaldo', () => {
     const routine = await routines.importDraft(sampleDraft(), 'R')
     const s = await sessions.start(routine.id, (await routines.getTree(routine.id))!.days[0].id)
     await sessions.finish(s.id, {})
+    expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(false)
+  })
+
+  test('nunca hecho y con comida anotada → true, aunque no haya sesiones', async () => {
+    await eat()
+    expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(true)
+  })
+
+  test('solo comida: cuenta la anotada después del último respaldo, por la hora en que se anotó', async () => {
+    freezeAt('2026-10-10T11:00:00.000Z')
+    await eat()
+    const now = at('2026-10-21T12:00:00.000Z')
+    await markBackupDone(new Date(now.getTime() - 8 * DAY))
+    expect(await backupReminderDue(now)).toBe(false)
+    freezeAt('2026-10-19T11:00:00.000Z')
+    await eat('2026-10-01') // de un día anterior al respaldo, anotada después
+    expect(await backupReminderDue(now)).toBe(true)
+  })
+
+  test('un alimento propio o un objetivo solos no lo disparan', async () => {
+    await food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+    await food.setGoal('2026-12-28', 2200)
     expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(false)
   })
 

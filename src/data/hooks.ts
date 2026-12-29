@@ -122,8 +122,8 @@ export function useDoneInstead(name: string | undefined): Array<{ name: string; 
   return useLiveQuery(async () => (name === undefined ? [] : history.doneInstead(name)), [history, name])
 }
 
-/** Cantidad de rutinas, sesiones y series que hay hoy en el teléfono. `undefined` mientras carga. */
-export function useDataCounts(): { routines: number; sessions: number; sets: number } | undefined {
+/** Cantidad de rutinas, sesiones, series y comidas anotadas que hay hoy en el teléfono. `undefined` mientras carga. */
+export function useDataCounts(): { routines: number; sessions: number; sets: number; entries: number } | undefined {
   return useLiveQuery(() => countData(), [])
 }
 

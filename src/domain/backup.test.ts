@@ -22,6 +22,15 @@ function validBackup(): BackupV1 {
       { id: 'l1', ...stamp, sessionId: 's1', itemId: 'i1', exerciseName: 'Front Squat', exerciseKey: 'front squat', setNumber: 1, weightKg: 72.5, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' },
       { id: 'l2', ...stamp, sessionId: 's1', exerciseName: 'Plancha', exerciseKey: 'plancha', setNumber: 1, durationSeconds: 30, doneAt: '2026-10-20T10:20:00.000Z' },
     ],
+    foodEntries: [
+      { id: 'f1', ...stamp, day: '2026-10-20', meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 150, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' },
+      { id: 'f2', ...stamp, day: '2026-10-20', meal: 'dinner', foodId: 'huevo', name: 'Huevo', grams: 100, kcalPer100: 150, units: 2, unitName: 'unidad/unidades', measure: 'g' },
+    ],
+    customFoods: [{ id: 'c1', ...stamp, name: 'Barrita', basis: 'portion', kcal: 132, protein: 10, portionGrams: 30, measure: 'g' }],
+    calorieGoals: [
+      { id: '2026-10-20', ...stamp, day: '2026-10-20', kcal: 2200 },
+      { id: '2026-10-21', ...stamp, day: '2026-10-21' },
+    ],
   }
 }
 
@@ -52,7 +61,7 @@ describe('validateBackup', () => {
   })
 
   test('acepta un respaldo vacío', () => {
-    const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [] }
+    const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], foodEntries: [], customFoods: [], calorieGoals: [] }
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
   })
 
@@ -98,10 +107,38 @@ describe('validateBackup', () => {
       b.routineDays.push({ ...b.routineDays[0], id: 'd2', routineId: 'r2' })
       b.sessions[1].dayId = 'd2'
     }), DAMAGED],
+    ['tabla de comida que no es arreglo', mutate(b => { b.foodEntries = null }), DAMAGED],
+    ['alimentos propios que no son arreglo', mutate(b => { b.customFoods = {} }), DAMAGED],
+    ['anotación sin día', mutate(b => { delete b.foodEntries[0].day }), DAMAGED],
+    ['anotación sin comida', mutate(b => { delete b.foodEntries[0].meal }), DAMAGED],
+    ['anotación sin alimento', mutate(b => { delete b.foodEntries[0].foodId }), DAMAGED],
+    ['anotación sin nombre', mutate(b => { delete b.foodEntries[0].name }), DAMAGED],
+    ['anotación sin gramos', mutate(b => { delete b.foodEntries[0].grams }), DAMAGED],
+    ['anotación sin calorías', mutate(b => { delete b.foodEntries[0].kcalPer100 }), DAMAGED],
+    ['anotación sin medida', mutate(b => { delete b.foodEntries[0].measure }), DAMAGED],
+    ['nombre de unidad que no es texto', mutate(b => { b.foodEntries[1].unitName = 2 }), DAMAGED],
+    ['alimento propio sin base', mutate(b => { delete b.customFoods[0].basis }), DAMAGED],
+    ['alimento propio sin calorías', mutate(b => { delete b.customFoods[0].kcal }), DAMAGED],
+    ['objetivo sin día', mutate(b => { delete b.calorieGoals[0].day }), DAMAGED],
+    ['dos anotaciones con el mismo id', mutate(b => { b.foodEntries.push(b.foodEntries[0]) }), DAMAGED],
+    ['dos objetivos del mismo día', mutate(b => { b.calorieGoals.push(b.calorieGoals[0]) }), DAMAGED],
     ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
   ])('rechaza %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })
+})
+
+test.each(['foodEntries', 'customFoods', 'calorieGoals'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+  expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
+})
+
+test('la comida, la medida y la base son texto, para poder sumar valores', () => {
+  expect(validateBackup(mutate(b => {
+    b.foodEntries[0].meal = 'brunch'
+    b.foodEntries[0].measure = 'oz'
+    b.customFoods[0].basis = 'package'
+    delete b.customFoods[0].portionGrams
+  })).ok).toBe(true)
 })
 
 // La misma lista la recorre `server/tests/test_validacion.py`: el respaldo y el servidor aceptan lo mismo.
