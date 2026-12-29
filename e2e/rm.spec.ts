@@ -228,7 +228,11 @@ async function tappable(box: Locator): Promise<void> {
 }
 
 test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
-  const { page } = await Device.open(browser, 'iphone', 4311, API)
+  // todo el recorrido a 320 px desde el principio: en Linux, achicar la ventana con la app abierta deja a WebKit
+  // informando 475 de ancho, y recargar no lo arregla
+  const small = { width: 320, height: 640 }
+  const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, { viewport: small, screen: small })
+  expect(await page.evaluate(() => window.innerWidth)).toBe(320)
   await enterAs(page, 'ana')
   await importRoutine(page, porSemanas)
   await startDay(page, 'lunes')
@@ -251,13 +255,6 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(week).toContainText('1 de 3')
   await expect(page.getByText('Esta semana: 70 kg')).toBeVisible()
 
-  await page.setViewportSize({ width: 320, height: 640 })
-  // en Linux, WebKit deja la primera carga con el zoom del ancho anterior (`innerWidth` 475 con la página a 320)
-  for (let load = 0; load < 2; load++) {
-    await page.reload()
-    await expect(week).toContainText('1 de 3')
-  }
-  expect(await page.evaluate(() => window.innerWidth)).toBe(320)
   await fits(page, page.locator('header'))
   for (const button of [less, more]) {
     const box = (await button.boundingBox())!
