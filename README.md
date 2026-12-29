@@ -27,7 +27,8 @@ Las capturas usan la rutina de demostración y datos inventados.
 - Cambia un ejercicio por una de sus alternativas.
 - Tiene cronómetro de descanso y mantiene la pantalla encendida durante la sesión.
 - Muestra un croquis animado y los cuidados de los ejercicios que tiene en su catálogo.
-- Al cerrar la sesión permite anotar dolor de talón y de rodilla (opcional) y una nota.
+- Al cerrar la sesión pregunta cómo quedó cada lesión cargada en el perfil (opcional) y permite anotar una nota.
+- En **Perfil**, dentro de Cuenta, se anotan las lesiones propias y el peso corporal. Un ejercicio marcado **Con peso corporal** (dominadas, fondos) calcula los porcentajes sobre tu peso más el lastre y muestra solo el lastre a poner.
 - Muestra el historial de cada ejercicio, con un gráfico.
 - Guarda tu RM de cada ejercicio y propone subirlo. Si la carga es un porcentaje, calcula los kilos. En **Progreso** se ve la última vez, cuánto cambió y el RM.
 - En **Avisos** armás recordatorios de suplementos, con hora y días. Llegan al teléfono con la app cerrada (en iPhone, desde iOS 16.4 y con la app instalada), y lo tomado queda en un historial.
@@ -74,12 +75,12 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado, y lo de Comida (lo anotado, los alimentos propios y los objetivos de calorías). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado, y lo de Comida (lo anotado, los alimentos propios y los objetivos de calorías). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 
 - Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos, los avisos ni la comida. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
-- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos y lo que comés incluidos.
+- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos, lo que comés, tus lesiones y tu peso incluidos.
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
 
@@ -128,7 +129,7 @@ npm run probar-nube    # app y servidor en local, con una base propia
 
 Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
-`npm run e2e` también necesita todo eso: `avisos.spec.ts`, `comida.spec.ts`, `cuentas.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `avisos.spec.ts`, `comida.spec.ts`, `cuentas.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 

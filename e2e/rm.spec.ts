@@ -132,7 +132,7 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
   await expect(proposals.getByRole('listitem')).toHaveCount(1)
   await proposal.getByRole('button', { name: 'Actualizar' }).click()
   await expect(proposal.getByText('RM actualizado a 64 kg')).toBeVisible()
-  await page.getByRole('button', { name: 'Terminar sin responder' }).click()
+  await page.getByRole('button', { name: 'Guardar y terminar' }).click()
   await expect(page.getByText('Te toca')).toBeVisible()
 
   await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()

@@ -20,7 +20,7 @@ export const GUEST = 'app-gimnasio'
 export const NO_ROUTINES = 'Todavía no tenés rutinas.'
 export const TABLES = [
   'routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs',
-  'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases',
+  'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'injuries', 'bodyWeights', 'bodyweightExercises',
 ] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>
@@ -337,6 +337,6 @@ export async function startDay(page: Page, day: 'lunes' | 'martes' | 'viernes'):
 
 export async function finishSession(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Terminar sesión' }).click()
-  await page.getByRole('button', { name: 'Terminar sin responder' }).click()
+  await page.getByRole('button', { name: 'Guardar y terminar' }).click()
   await expect(page.getByText('Te toca')).toBeVisible()
 }
