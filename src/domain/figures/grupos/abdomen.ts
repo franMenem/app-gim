@@ -46,9 +46,9 @@ const bicycle: BodyFigure = {
   cues: ['Lento: girá desde las costillas.', 'No tires del cuello.', 'La lumbar queda apoyada.'],
 }
 
-const fours = { anchor: [100, 132] as Pt, torso: 77, neck: 82, leg: [90, 0] as [number, number], foot: -90, arm: [180, 180] as [number, number] }
+const fours = { anchor: [100, 132] as Pt, torso: 77, neck: 120, leg: [90, 0] as [number, number], foot: -90, arm: [180, 180] as [number, number] }
 
-const reachArm: [number, number] = [86, 86]
+const reachArm: [number, number] = [80, 80]
 
 const reachLeg: [number, number] = [95, 95]
 
