@@ -184,3 +184,9 @@ Nombres internos, reparto en componentes, íconos y espaciados, dentro del estil
 |---|---|---|---|---|---|
 | 1 | 0 | 2 | 6 | 3 | Volver a la versión anterior trababa la sincronización; Progreso comparaba una sesión consigo misma. Se aceptó todo menos contar los RM para ofrecer un traspaso: sin cuenta no se pueden cargar |
 | 2 | 0 | 0 | 2 | 7 | Progreso podía mostrar otra "última vez" que la pantalla del ejercicio; faltaba el aviso de más de 10 repeticiones en la hoja. Se aceptó todo. Corte normal |
+
+**Revisión del código (29/12), todo arreglado:**
+- Un toque doble en "Cargar RM" o "Usar N kg" guardaba el estimado: la hoja ignora guardar y el toque afuera al abrirse.
+- Un lookbehind impedía abrir la app en Safari anterior a 16.4; una prueba recorre `src/` para que no vuelva.
+- Una página vieja podía reescribir el cursor y dejar afuera los RM para siempre: el cursor lleva ahora las tablas en la clave (§6).
+- Menores: la pantalla del ejercicio abre sin poder leer los RM; el Día registra lo que muestra; guardar sin cambios no crea filas; semanas superpuestas son `text`; restaurar cuenta los RM; el foco sigue al borrar y al cerrar la hoja.
