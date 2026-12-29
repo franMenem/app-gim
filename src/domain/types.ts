@@ -12,3 +12,4 @@ export type Session = Stamped & { routineId: string; dayId: string; startedAt: s
   heelPain?: number; kneePain?: number; notes?: string; overrides: SessionOverrides }
 export type SetLog = Stamped & { sessionId: string; itemId?: string; exerciseName: string; exerciseKey: string; setNumber: number;
   weightKg?: number; reps?: number; durationSeconds?: number; doneAt: string }
+export type ExerciseMax = Stamped & { exerciseName: string; exerciseKey: string; weightKg: number; source: 'manual' | 'estimated'; setAt: string }

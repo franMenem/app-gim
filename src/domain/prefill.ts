@@ -13,8 +13,8 @@ function referenceLog(setNumber: number, logs: SetLog[]): SetLog | undefined {
   return sorted[0]
 }
 
-/** Peso y repeticiones (o duración) con los que se precarga la serie `setNumber`. `lastSessionLogs` son las series de la última sesión con ese ejercicio. */
-export function prefillFor(reps: string, setNumber: number, lastSessionLogs: SetLog[]): Prefill {
+/** Peso y repeticiones (o duración) con los que se precarga la serie `setNumber`. `lastSessionLogs` son las series de la última sesión con ese ejercicio; `plannedKg`, si viene, son los kilos calculados desde el RM. */
+export function prefillFor(reps: string, setNumber: number, lastSessionLogs: SetLog[], plannedKg?: number): Prefill {
   const ref = referenceLog(setNumber, lastSessionLogs)
   const result: Prefill = {}
   if (ref?.weightKg !== undefined) result.weightKg = ref.weightKg
@@ -25,5 +25,6 @@ export function prefillFor(reps: string, setNumber: number, lastSessionLogs: Set
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
+  if (plannedKg !== undefined) result.weightKg = plannedKg
   return result
 }

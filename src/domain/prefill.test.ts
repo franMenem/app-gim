@@ -43,3 +43,9 @@ test('sin historial: repeticiones desde reps y peso vacío', () => {
   expect(prefillFor('2 min', 1, [])).toEqual({ durationSeconds: 120 })
   expect(prefillFor('AMRAP', 1, [])).toEqual({})
 })
+
+test('los kilos calculados reemplazan el peso y conservan las repeticiones', () => {
+  expect(prefillFor('5', 1, [log(1, { weightKg: 75, reps: 4 })], 45)).toEqual({ weightKg: 45, reps: 4 })
+  expect(prefillFor('8-10', 2, [], 47.5)).toEqual({ weightKg: 47.5, reps: 8 })
+  expect(prefillFor('30 seg', 1, [], 20)).toEqual({ weightKg: 20, durationSeconds: 30 })
+})

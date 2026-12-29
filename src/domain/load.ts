@@ -1,0 +1,91 @@
+import { formatWeight } from './text'
+
+export type Percent = { low: number; high?: number }
+export type Load =
+  | { kind: 'text' }
+  | { kind: 'fixed'; percent: Percent }
+  | { kind: 'weeks'; weeks: Array<{ from: number; to: number; percent?: Percent }> }
+export type PlannedLoad =
+  | { state: 'none' }
+  | { state: 'noWeek' }
+  | { state: 'noMax'; percent: Percent; weekly: boolean }
+  | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; lowKg: number; highKg?: number }
+
+const MIN_PERCENT = 1
+const MAX_PERCENT = 120
+/** "75%", "70-75%", "70%-75%", con "RM" o "1RM" opcional al final, solo o con "de" o "del". */
+const PERCENT = /^(\d+(?:[.,]\d+)?)(?:(?:\s*%)?\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*%(?:\s*(?:del?\s+)?1?RM)?$/i
+const WEEK_HEADER = /(?<![\p{L}\d])sem(?:anas?)?\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*:/giu
+const EDGE_SEPARATORS = /^[\s·;|/,]+|[\s·;|/,]+$/g
+
+function parsePercent(text: string): Percent | undefined {
+  const match = PERCENT.exec(text)
+  if (!match) return undefined
+  const values = [match[1], match[2] ?? match[1]].map((v) => Number(v.replace(',', '.'))).sort((a, b) => a - b)
+  const [low, high] = values
+  if (low < MIN_PERCENT || high > MAX_PERCENT) return undefined
+  return low === high ? { low } : { low, high }
+}
+
+/** Lee la columna `carga`. Lo que no sigue la forma exacta es `text`: se prefiere no calcular antes que calcular mal. */
+export function parseLoad(text: string | undefined): Load {
+  const source = text?.trim() ?? ''
+  const headers = [...source.matchAll(WEEK_HEADER)]
+  if (!headers.length) {
+    const percent = parsePercent(source)
+    return percent ? { kind: 'fixed', percent } : { kind: 'text' }
+  }
+
+  if (source.slice(0, headers[0].index).replace(EDGE_SEPARATORS, '') !== '') return { kind: 'text' }
+  const weeks = headers.map((header, i) => {
+    const from = Number(header[1])
+    const to = Number(header[2] ?? header[1])
+    const body = source.slice(header.index + header[0].length, headers[i + 1]?.index).replace(EDGE_SEPARATORS, '')
+    const percent = parsePercent(body)
+    return percent ? { from, to, percent } : { from, to }
+  })
+  // Un rango al revés es un error de tipeo: no se sabe qué semanas quiso decir, así que no se calcula ninguna.
+  if (weeks.some((w) => w.from > w.to) || !weeks.some((w) => w.percent)) return { kind: 'text' }
+  return { kind: 'weeks', weeks }
+}
+
+/** Al múltiplo de 2,5 kg más cercano; por debajo de 10 kg, a 1 kg. Un peso mayor a 0 nunca queda en 0. */
+export function roundLoad(kg: number): number {
+  if (kg <= 0) return 0
+  // sin esto un empate como 11,25 puede llegar como 11,249999999999998 y redondear para abajo
+  const exact = Math.round(kg * 1e6) / 1e6
+  const rounded = exact < 10 ? Math.round(exact) : Math.round(exact / 2.5) * 2.5
+  return Math.max(1, rounded)
+}
+
+export function plannedLoad(targetLoad: string | undefined, week: number | undefined, maxKg: number | undefined): PlannedLoad {
+  const load = parseLoad(targetLoad)
+  if (load.kind === 'text') return { state: 'none' }
+
+  let percent: Percent | undefined
+  if (load.kind === 'fixed') percent = load.percent
+  else {
+    if (week === undefined) return { state: 'noWeek' }
+    percent = load.weeks.find((w) => w.from <= week && week <= w.to)?.percent
+  }
+  if (!percent) return { state: 'none' }
+
+  const weekly = load.kind === 'weeks'
+  if (maxKg === undefined) return { state: 'noMax', percent, weekly }
+  const kgFor = (p: number) => roundLoad((maxKg * p) / 100)
+  const ready: PlannedLoad = { state: 'ready', percent, weekly, maxKg, lowKg: kgFor(percent.low) }
+  return percent.high === undefined ? ready : { ...ready, highKg: kgFor(percent.high) }
+}
+
+export function hasPercent(targetLoad: string | undefined): boolean {
+  return parseLoad(targetLoad).kind !== 'text'
+}
+
+export function formatPercent({ low, high }: Percent): string {
+  return `${high === undefined ? formatWeight(low) : `${formatWeight(low)}-${formatWeight(high)}`}%`
+}
+
+export function formatPlannedKg({ lowKg, highKg }: { lowKg: number; highKg?: number }): string {
+  const range = highKg === undefined || highKg === lowKg ? formatWeight(lowKg) : `${formatWeight(lowKg)} a ${formatWeight(highKg)}`
+  return `${range} kg`
+}
