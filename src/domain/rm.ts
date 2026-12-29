@@ -1,7 +1,7 @@
 import { summarizeHistory } from './history'
 import { hasPercent } from './load'
 import { exerciseKey } from './text'
-import type { ExerciseMax, RoutineItem, SessionOverrides, SetLog } from './types'
+import type { ExerciseMax, RoutineItem, SetLog } from './types'
 
 export type Estimate = { kg: number; weightKg: number; reps: number; doneAt: string; rough: boolean }
 
@@ -85,7 +85,7 @@ export type ClosingProposal = { key: string; name: string; current?: ExerciseMax
 
 /** Lo que se pregunta al terminar: `logs` son las series de la sesión que se cierra. */
 export function closingProposals({ items, logs, maxes, now }: {
-  items: RoutineItem[]; overrides: SessionOverrides; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date
+  items: RoutineItem[]; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date
 }): ClosingProposal[] {
   const sorted = [...items].sort((a, b) => a.position - b.position)
   // Cuenta lo que se hizo, no lo que decía la rutina: así entra la alternativa con la carga del ejercicio que reemplazó.

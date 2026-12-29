@@ -1,5 +1,4 @@
 import { bestEstimate, closingProposals, currentMax, currentMaxes, estimateMax, estimatePoints, nextSetAt, proposalFor } from './rm'
-import { emptyOverrides } from './overrides'
 import { exerciseKey } from './text'
 import type { ExerciseMax, RoutineItem, SetLog } from './types'
 
@@ -126,7 +125,7 @@ test('estimatePoints se queda con las últimas 12 sesiones', () => {
 })
 
 const close = (items: RoutineItem[], logs: SetLog[], maxes: ExerciseMax[] = []) =>
-  closingProposals({ items, overrides: emptyOverrides, logs, maxes: currentMaxes(maxes), now: NOW })
+  closingProposals({ items, logs, maxes: currentMaxes(maxes), now: NOW })
 
 test('al cerrar propone en ejercicios con RM o con porcentaje, en el orden de la rutina', () => {
   const current = max(50, '2026-12-01T10:00:00.000Z', { exerciseName: 'Remo' })
@@ -154,7 +153,7 @@ test('al cerrar no propone estimaciones poco precisas ni las que no superan al R
 test('lo hecho en lugar de un ejercicio con porcentaje cuenta como que lo lleva', () => {
   const items = [item('i1', 'Sentadilla', 1, '75%')]
   const logs = [set(40, 5, { exerciseName: 'Prensa' })]
-  expect(closingProposals({ items, overrides: { swaps: { i1: 'Prensa' }, joins: [] }, logs, maxes: new Map(), now: NOW }))
+  expect(closingProposals({ items, logs, maxes: new Map(), now: NOW }))
     .toMatchObject([{ key: 'prensa', name: 'Prensa', targetLoads: ['75%'] }])
 })
 
