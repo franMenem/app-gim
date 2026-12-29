@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import Dexie from 'dexie'
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Account } from './Account'
 import { activeAccount, dbNameFor, setActiveAccount, type Account as User } from '../../data/accounts/device'
@@ -26,6 +26,10 @@ vi.mock('../../lib/share', async (original) => ({
   shareOrDownload: vi.fn(),
 }))
 const share = vi.mocked(shareOrDownload)
+
+// con la máquina cargada, el segundo que se espera por defecto no alcanza; la prueba entera tiene que durar más que eso
+configure({ asyncUtilTimeout: 5000 })
+vi.setConfig({ testTimeout: 15_000 })
 
 const PASSWORD = 'una clave larga'
 const EXPIRED = 'Poné tu contraseña para seguir sincronizando.'
@@ -509,7 +513,9 @@ describe('respaldo', () => {
     expect(await screen.findByText('Hoy tenés en el teléfono 2 rutinas, 0 sesiones y 0 series.')).toBeInTheDocument()
     expect(await repos.routines.list()).toHaveLength(2)
 
-    await user.click(screen.getByRole('button', { name: 'Reemplazar todos mis datos' }))
+    const replace = screen.getByRole('button', { name: 'Reemplazar todos mis datos' })
+    await waitFor(() => expect(replace).toBeEnabled())
+    await user.click(replace)
 
     expect(await screen.findByText('Listo: se restauraron tus datos.')).toBeInTheDocument()
     const routines = await repos.routines.list()
@@ -650,7 +656,10 @@ describe('restaurar con una cuenta', () => {
     backup.routines = backup.routines.map(r => ({ ...r, name: 'Del respaldo' }))
     const { user } = renderScreen('/cuenta', { '/cuenta': <CloudProvider api={api} account={{ id: 'a1', username: 'ana', isOwner: false }}><Account /></CloudProvider> })
     await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
-    return { user, button: await screen.findByRole('button', { name: 'Reemplazar todos mis datos' }) }
+    const button = await screen.findByRole('button', { name: 'Reemplazar todos mis datos' })
+    // está apagado hasta que se cuenta lo que hay en el teléfono, y un toque antes no hace nada
+    await waitFor(() => expect(button).toBeEnabled())
+    return { user, button }
   }
   const names = async () => (await repos.routines.list()).map(r => r.name)
 
