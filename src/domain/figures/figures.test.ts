@@ -37,13 +37,17 @@ function toSegment(p: Pt, a: Pt, b: Pt): number {
   return distance(p, [a[0] + dx * t, a[1] + dy * t])
 }
 
+// Estas pruebas revisan cientos de miles de puntos, y un `expect` por punto que pasa cuesta minutos en GitHub. En los
+// bucles sobre instantes la condición se calcula acá y el `expect` se llama solo cuando no se cumple, para que falle
+// con su mensaje de siempre. Cada condición es la misma que evalúa su `expect` (con `!`, así un NaN también falla).
+
 /** Cada miembro con el largo que le toca: el suyo, acortado solo por el escorzo que declare la pose. */
 function segments(s: Skeleton, pose: Pose): Array<[number, number]> {
   return (['near', 'far'] as const).flatMap((side): Array<[number, number]> => {
     const near = side === 'near'
     const leg = (near ? pose.legShort : pose.farLegShort ?? pose.legShort) ?? [1, 1]
     const arm = (near ? pose.armShort : pose.farArmShort ?? pose.armShort) ?? [1, 1]
-    for (const k of [...leg, ...arm]) expect(k).toBeLessThanOrEqual(1.0001)
+    for (const k of [...leg, ...arm]) if (!(k <= 1.0001)) expect(k).toBeLessThanOrEqual(1.0001)
     return [
       [distance(s[`${side}Hip`], s[`${side}Knee`]), LENGTHS.thigh * leg[1]],
       [distance(s[`${side}Knee`], s[`${side}Ankle`]), LENGTHS.shin * leg[0]],
@@ -61,7 +65,11 @@ const skeletons = (figure: BodyFigure) => frames(figure).map((f) => solve(figure
 describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
   test('los miembros conservan su largo durante todo el movimiento', () => {
     for (const frame of frames(figure)) {
-      for (const [actual, expected] of segments(solve(figure, frame.pose!), frame.pose!)) expect(actual).toBeCloseTo(expected * (figure.scale ?? 1), 4)
+      for (const [actual, expected] of segments(solve(figure, frame.pose!), frame.pose!)) {
+        const length = expected * (figure.scale ?? 1)
+        // toBeCloseTo(length, 4): la diferencia es menor que 10⁻⁴ / 2.
+        if (!(Math.abs(length - actual) < 10 ** -4 / 2)) expect(actual).toBeCloseTo(length, 4)
+      }
     }
   })
 
@@ -69,8 +77,12 @@ describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
     const start = solve(figure, figure.poses[0])
     for (const frame of frames(figure)) {
       const now = solve(figure, frame.pose!)
-      expect(distance(now[figure.anchor], frame.pose!.anchor)).toBeLessThan(0.001)
-      for (const joint of figure.fixed) expect([joint, distance(now[joint], start[joint]) < 0.5]).toEqual([joint, true])
+      const drift = distance(now[figure.anchor], frame.pose!.anchor)
+      if (!(drift < 0.001)) expect(drift).toBeLessThan(0.001)
+      for (const joint of figure.fixed) {
+        const still = distance(now[joint], start[joint]) < 0.5
+        if (!still) expect([joint, still]).toEqual([joint, true])
+      }
     }
   })
 
@@ -82,7 +94,11 @@ describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
         ['leg', pose.leg, s.nearAnkle], ['farLeg', pose.farLeg, s.farAnkle],
         ['arm', pose.arm, s.nearHand], ['farArm', pose.farArm, s.farHand],
       ] as const
-      for (const [name, spec, end] of limbs) if (spec && !Array.isArray(spec) && 'to' in spec) expect([name, distance(end, spec.to) < 0.5]).toEqual([name, true])
+      for (const [name, spec, end] of limbs) {
+        if (!spec || Array.isArray(spec) || !('to' in spec)) continue
+        const reached = distance(end, spec.to) < 0.5
+        if (!reached) expect([name, reached]).toEqual([name, true])
+      }
     }
   })
 })
@@ -98,13 +114,13 @@ describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
           const inside = x - margin >= 0 && x + margin <= VIEWBOX.width && y - margin >= 0
           // la zona a cuidar es una marca, no un objeto: puede asomar bajo el piso
           const aboveFloor = shape.tone === 'care' || figure.view === 'sketch' ? y + margin <= VIEWBOX.height : y + margin <= FLOOR_Y + 3
-          expect([inside && aboveFloor, shape.tone, Math.round(x), Math.round(y)]).toEqual([true, shape.tone, Math.round(x), Math.round(y)])
+          if (!(inside && aboveFloor)) expect([false, shape.tone, Math.round(x), Math.round(y)]).toEqual([true, shape.tone, Math.round(x), Math.round(y)])
           if (shape.tone !== 'floor') {
             // margen de 2: el encuadre se calcula con menos instantes que esta prueba
-            expect(x).toBeGreaterThanOrEqual(box.x - 2)
-            expect(x).toBeLessThanOrEqual(box.x + box.width + 2)
-            expect(y).toBeGreaterThanOrEqual(box.y - 2)
-            expect(y).toBeLessThanOrEqual(box.y + box.height + 2)
+            if (!(x >= box.x - 2)) expect(x).toBeGreaterThanOrEqual(box.x - 2)
+            if (!(x <= box.x + box.width + 2)) expect(x).toBeLessThanOrEqual(box.x + box.width + 2)
+            if (!(y >= box.y - 2)) expect(y).toBeGreaterThanOrEqual(box.y - 2)
+            if (!(y <= box.y + box.height + 2)) expect(y).toBeLessThanOrEqual(box.y + box.height + 2)
           }
         }
       }
