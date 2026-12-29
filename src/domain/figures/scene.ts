@@ -19,7 +19,9 @@ const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + 
 function spot(where: Spot, body: Skeleton): Pt {
   if (Array.isArray(where)) return where
   if (typeof where === 'string') return body[where]
-  return move(body[where.at], where.dx ?? 0, where.dy ?? 0)
+  // con `toward`, un punto intermedio del miembro (a la fracción `along` del camino)
+  const base = where.toward ? lerp(body[where.at], body[where.toward], where.along ?? 0.5) : body[where.at]
+  return move(base, where.dx ?? 0, where.dy ?? 0)
 }
 
 /** Las piezas libres (`path` y `disc`), delante o detrás de la persona. */

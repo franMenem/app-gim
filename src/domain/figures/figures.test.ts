@@ -352,6 +352,87 @@ describe('catálogo', () => {
     expect(squat.phases.some((p) => p.seconds === 5)).toBe(true)
   })
 
+  const ALTERNATIVES = [
+    'Elíptica suave',
+    'CARs de cadera en cuadrupedia y círculos de tobillo sentado',
+    'CARs de cadera acostado de lado y alfabeto con el pie',
+    'Remo con mancuerna apoyado en un banco inclinado',
+    'Estocada reversa con mancuernas',
+    'Fondos en paralelas con tronco inclinado',
+    'Plancha larga deslizando los antebrazos sobre una toalla',
+    'Espinales en el piso (Superman)',
+    'Buenos días con barra liviana',
+    'Caminata rápida en cinta inclinada',
+    'Estiramiento de flexor de cadera de pie con el pie atrás sobre un banco',
+    'Sentadilla goblet profunda en pausa de 5 seg',
+    'Bici a ritmo de charla, 25 min',
+    'Elíptica, 25 min',
+    'Elevación de talón unipodal en escalón con toalla bajo los dedos, sin lastre',
+    'Step-down frontal desde un cajón de 15 cm',
+    'Postura de la mariposa con inclinación',
+    'Aductores en posición del niño con las rodillas abiertas',
+    'Y-T-W boca abajo en banco con mancuernas livianas',
+    'Rotación externa con mancuerna liviana acostado de lado',
+    'Press militar con mancuernas sentado',
+    'Aducción de cadera acostado apretando una pelota entre las rodillas',
+    'Crunch oblicuo en el piso',
+    'Elevación de rodillas colgado con giro',
+    'Elevación de rodillas colgado',
+    'Elevación de piernas acostado en el piso',
+    'Curl alterno sentado en banco inclinado',
+    'Apertura de pecho acostado sobre un foam roller a lo largo',
+    'CARs de cadera en cuadrupedia',
+    'Círculos de rodilla en cuadrupedia (fire hydrants)',
+    'Marcha con rodillas altas en el lugar',
+    'Aceleraciones progresivas en bici',
+    'Caminata muy rápida en cinta inclinada',
+    'Sentadilla sumo goblet con pausa abajo',
+    'Bici muy suave',
+    'Half split sentado con la pierna estirada sobre un banco',
+    'Estiramiento de isquios acostado con banda, con PAILs/RAILs',
+    'Peso muerto con apoyo de los dedos del otro pie (kickstand), sin carga',
+    'Peso muerto desde bloques (rack pull)',
+    'Peso muerto rumano (RDL), liviano',
+    'Fondos en banco con disco sobre las piernas',
+    'Crunch en el piso con disco en el pecho',
+  ]
+
+  test.each(ALTERNATIVES)('la alternativa %s tiene croquis', (name) => {
+    expect(findFigure(name)).toBeDefined()
+  })
+
+  test('en el rack pull la barra sale de los bloques, a la altura de la rodilla o apenas debajo', () => {
+    const pull = body('Peso muerto desde bloques (rack pull)')
+    const bottom = solve(pull, pull.poses[pull.still])
+    const blocks = pull.gear.find((g) => g.kind === 'box')!
+    const plate = pull.gear.find((g) => g.kind === 'bar')!
+    expect(Math.abs(bottom.nearHand[1] + plate.radius - blocks.y)).toBeLessThan(2)
+    expect(bottom.nearHand[1]).toBeGreaterThanOrEqual(bottom.nearKnee[1])
+    expect(bottom.nearHand[1]).toBeLessThan(bottom.nearKnee[1] + 8)
+  })
+
+  test.each(['Buenos días con barra liviana', 'Peso muerto rumano (RDL), liviano', 'Peso muerto desde bloques (rack pull)', 'Peso muerto con apoyo de los dedos del otro pie (kickstand), sin carga'])(
+    'en %s la espalda queda larga', (name) => {
+      expect(body(name).poses.every((p) => !p.curve)).toBe(true)
+    })
+
+  test('en la sumo el muslo no pasa del paralelo', () => {
+    for (const s of skeletons(body('Sentadilla sumo goblet con pausa abajo'))) {
+      expect(s.hip[1]).toBeLessThanOrEqual(s.nearKnee[1] + 1)
+      expect(s.hip[1]).toBeLessThanOrEqual(s.farKnee[1] + 1)
+    }
+  })
+
+  test('en los fondos en banco el hombro no baja del codo', () => {
+    for (const s of skeletons(body('Fondos en banco con disco sobre las piernas'))) {
+      expect(s.nearShoulder[1]).toBeLessThanOrEqual(s.nearElbow[1] + 0.001)
+    }
+  })
+
+  test('el step-down frontal avisa que la rodilla no se va hacia adentro', () => {
+    expect(body('Step-down frontal desde un cajón de 15 cm').cues.join(' ')).toContain('hacia adentro')
+  })
+
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
     const squat = body('Back Squat')
     for (const frame of frames(squat)) {

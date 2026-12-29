@@ -474,6 +474,40 @@ const openCut: SketchFigure = {
   cues: ['Bajá la cadera y dá pasos cortos antes de girar.', 'Girá abierto: 45°, no más cerrado.', 'Empujá con el pie de afuera.'],
 }
 
+/* ── marcha en el lugar ── */
+
+const knees = (near: boolean, far: boolean): Pose => {
+  const up: [number, number] = [-6, -92]
+  const down: [number, number] = [0, 0]
+  const front: [number, number] = [138, 48]
+  const back: [number, number] = [214, 128]
+  const rest: [number, number] = [178, 120]
+  return {
+    anchor: [120, 92], torso: 2, leg: near ? up : down, foot: near ? 108 : 90, farLeg: far ? up : down, farFoot: far ? 108 : 90,
+    arm: near ? back : far ? front : rest, farArm: far ? back : near ? front : rest,
+  }
+}
+const highKnees: BodyFigure = {
+  name: 'Marcha con rodillas altas en el lugar',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'shoulder'],
+  poses: [knees(true, false), knees(false, false), knees(false, true)],
+  phases: [
+    { to: 0, seconds: 0.4, text: 'Rodilla a la altura de la cadera' },
+    { to: 1, seconds: 0.35, text: 'Bajá y cambiá' },
+    { to: 2, seconds: 0.35, text: 'Subí la otra' },
+    { to: 2, seconds: 0.4, text: 'Brazo contrario adelante' },
+    { to: 1, seconds: 0.35, text: 'Bajá y cambiá' },
+    { to: 0, seconds: 0.35, text: 'Rodilla a la altura de la cadera' },
+  ],
+  still: 0,
+  gear: [],
+  zone: { joint: 'hip' },
+  cues: ['Tronco derecho, sin irte para atrás.', 'Pisá suave con la punta del pie.', 'Brazos a 90°, cruzados con las piernas.'],
+}
+
 /* ── caminar con pendiente ── */
 
 const climbing = cycle(
@@ -487,7 +521,7 @@ const powerWalk = cycle(
 )
 
 export const CORRER: Figure[] = [
-  climbing, powerWalk,
+  climbing, powerWalk, highKnees,
   easyJog, jogWalk, stroll, brisk, treadmillSprint, hillSprint, accelerations, wallMarch,
   rhythmChanges, flatAccelerations, flatSprint, shortSprints, fifteens, openCut,
 ]

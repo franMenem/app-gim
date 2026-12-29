@@ -331,6 +331,25 @@ const fourCircle = (seconds: number): BodyFigure['phases'] => [
   { to: 0, seconds, text: 'Bajala y repetí', linear: true },
 ]
 
+const quadCars: BodyFigure = {
+  name: 'CARs de cadera en cuadrupedia',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'shoulder', 'nearHand', 'farHand'],
+  poses: fourPoses,
+  phases: fourCircle(1.6),
+  still: 2,
+  gear: [],
+  zone: { joint: 'hip' },
+  cues: ['Círculo lo más grande posible y lento.', 'La pelvis no rota ni se hunde.', 'Hacé los dos sentidos.'],
+}
+const hydrants = variant(quadCars, {
+  name: 'Círculos de rodilla en cuadrupedia (fire hydrants)',
+  phases: fourCircle(1.2).map((p, i) => ({ ...p, text: ['Rodilla adelante', 'Abrila al costado, como una tapa', 'Dibujá el círculo atrás', 'Volvé al piso'][i] })),
+  cues: ['La rodilla sigue doblada a 90°.', 'Brazos estirados y pelvis quieta.', 'Hacé los dos sentidos.'],
+})
+
 /** Cuatro posiciones del pie, desde el índice `first`. */
 const footTurns = (first: number, seconds: number, text: string, times: number): BodyFigure['phases'] =>
   Array.from({ length: 4 * times }, (_, i) => ({ to: first + ((i + 1) % 4), seconds, text, linear: true }))
@@ -406,6 +425,48 @@ const standingFlexor: BodyFigure = {
   gear: [{ kind: 'bench', from: [40, 146], to: [82, 146] }],
   zone: { joint: 'farHip' },
   cues: ['Glúteo de atrás apretado y pelvis hacia adentro.', 'No arquees la espalda baja.', 'Tené algo cerca para agarrarte.'],
+}
+
+/* ── isquios: sentado en un banco y acostado con banda ── */
+
+const seated = (torso: number, arm: [number, number]): Pose => ({
+  anchor: [86, 128], torso, leg: [-90, -90], foot: 5, farLeg: { to: [98, 176], bend: -1 }, farFoot: 90, arm,
+})
+const benchSplit: BodyFigure = {
+  name: 'Half split sentado con la pierna estirada sobre un banco',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'nearAnkle', 'farAnkle'],
+  poses: [seated(6, [155, 110]), seated(50, [128, 112])],
+  phases: reps(3, 6, 2, ['Pecho hacia el pie', 'Respirá y sostené', 'Volvé despacio']),
+  still: 1,
+  gear: [{ kind: 'bench', from: [64, 134], to: [186, 134] }],
+  zone: { joint: 'nearHip', toward: 'nearKnee', at: 0.55 },
+  cues: ['Pierna estirada y punta del pie hacia vos.', 'Doblá desde la cadera, espalda larga.', 'Sin rebotes.'],
+}
+
+const strapped = (leg: number, arm: number): Pose => ({
+  anchor: [116, 171], torso: -90, neck: -88, leg: [leg, leg], foot: leg + 100, farLeg: [-90, -90], farFoot: -4, arm: [92, arm],
+})
+const strapHamstring: BodyFigure = {
+  name: 'Estiramiento de isquios acostado con banda, con PAILs/RAILs',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', 'shoulder', 'farAnkle'],
+  poses: [strapped(-140, 45), strapped(-152, 40), strapped(-160, 38)],
+  phases: [
+    { to: 1, seconds: 3, text: 'Subí la pierna con la banda' },
+    { to: 1, seconds: 10, text: 'Empujá contra la banda 10 segundos' },
+    { to: 2, seconds: 1, text: 'Ahora traé la pierna sin la banda' },
+    { to: 2, seconds: 10, text: 'Sostené 10 segundos' },
+    { to: 0, seconds: 2, text: 'Aflojá' },
+  ],
+  still: 1,
+  gear: [{ kind: 'path', points: ['nearHand', { at: 'nearAnkle', dx: 7, dy: -4 }], width: 3, front: true }],
+  zone: { joint: 'nearHip', toward: 'nearKnee', at: 0.55 },
+  cues: ['La otra pierna larga y apoyada.', 'La cadera no se despega del piso.', 'Fuerza suave, sin dolor.'],
 }
 
 /* ── vistas desde arriba ── */
@@ -562,7 +623,7 @@ const sideRotation: BodyFigure = {
 
 export const MOVILIDAD: Figure[] = [
   ...topViews, sideRotation,
-  quadAndAnkle, sideAndAlphabet, standingFlexor,
+  quadAndAnkle, sideAndAlphabet, standingFlexor, quadCars, hydrants, benchSplit, strapHamstring,
   ...releases,
   hipCars('CARs de cadera y tobillo', true, ['Rango máximo y controlado, sin mover la pelvis.', 'Sumá un círculo de tobillo.', 'Agarrate de la pared.']),
   hipCars('CARs de cadera', false, ['Rango máximo y controlado, sin mover la pelvis.', 'Agarrate de la pared.']),

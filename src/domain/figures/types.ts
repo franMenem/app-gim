@@ -41,7 +41,7 @@ export type JointName = 'hip' | 'shoulder' | 'head' | `${Side}${'Knee' | 'Ankle'
 export type Skeleton = Record<JointName, Pt>
 
 /** Un punto del dibujo, una articulación, o una articulación corrida. */
-export type Spot = Pt | JointName | { at: JointName; dx?: number; dy?: number }
+export type Spot = Pt | JointName | { at: JointName; toward?: JointName; along?: number; dx?: number; dy?: number }
 
 export type Tone = 'body' | 'far' | 'gear' | 'care' | 'floor'
 

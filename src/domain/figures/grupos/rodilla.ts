@@ -507,6 +507,26 @@ const shortLunge = variant(sideLunge, {
   cues: ['Ida corta y pie completo apoyado.', 'La rodilla sigue la punta, sin irse adentro.'],
 })
 
+/* Sumo: pies bien abiertos y puntas afuera; se baja hasta el muslo paralelo y no más. */
+const sumo = (hip: number): Pose => ({
+  anchor: [120, hip], torso: 0,
+  leg: { to: [156, 176], bend: -1 }, farLeg: { to: [84, 176], bend: 1 }, foot: 100, farFoot: 260,
+  arm: { rel: [-7, 18], bend: 1 }, farArm: { rel: [7, 18], bend: -1 },
+})
+const sumoSquat: BodyFigure = {
+  name: 'Sentadilla sumo goblet con pausa abajo',
+  aliases: [],
+  view: 'front',
+  anchor: 'hip',
+  fixed: ['nearAnkle', 'farAnkle'],
+  poses: [sumo(101), sumo(134)],
+  phases: reps(3, 2, 1, ['Bajá en 3 segundos', 'Pausa 2 segundos abajo', 'Subí empujando el piso']),
+  still: 1,
+  gear: [goblet],
+  zone: { joint: 'nearKnee' },
+  cues: ['Pies más abiertos que los hombros, puntas afuera.', 'Las rodillas siguen a las puntas.', 'Hasta el muslo paralelo, pecho alto.'],
+}
+
 /* ── trineo hacia atrás ── */
 
 const pull = (near: Pt, far: Pt, hipX = 92): Pose => ({ anchor: [hipX, 100], torso: -9, leg: { to: near, bend: -1 }, farLeg: { to: far, bend: -1 }, arm: { rel: [47, 22], bend: 1 } })
@@ -652,5 +672,5 @@ const variants: BodyFigure[] = [
 export const RODILLA: BodyFigure[] = [
   clamshell, bridge, bandBridge, oneLegBridge, towelCurl, brakeDrop, stepRaise, frontStep, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
   legExtension, bandExtension, legPress, tke, cableTke, ...monsters, stepDown, wallStepDown, peterson,
-  sideLunge, shortLunge, sled, treadmill, copenhagen, kneeCopenhagen, ...variants,
+  sideLunge, shortLunge, sumoSquat, sled, treadmill, copenhagen, kneeCopenhagen, ...variants,
 ]
