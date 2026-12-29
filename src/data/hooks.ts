@@ -403,7 +403,7 @@ export function useCloudStatus(): CloudStatus | undefined {
   const syncing = useSyncExternalStore(subscribeSyncing, () => isSyncing(db))
   const stored = useLiveQuery(async () => {
     const [lastSyncAt, problem] = await db.meta.bulkGet(['lastSyncAt', 'syncProblem'])
-    const outbox = await db.transaction('r', db.tables, () => readNotes(db))
+    const outbox = await readNotes(db)
     const blocked = outbox.filter(o => o.blocked !== undefined).length
     return {
       pending: outbox.length - blocked,
