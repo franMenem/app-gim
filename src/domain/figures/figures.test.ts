@@ -167,7 +167,7 @@ describe('catálogo', () => {
   test('toda figura dibujada a mano dice desde dónde se mira', () => {
     const sketches = FIGURES.filter((f) => f.view === 'sketch')
     expect(sketches.length).toBeGreaterThan(0)
-    for (const figure of sketches) expect([figure.name, figure.viewLabel]).toEqual([figure.name, expect.stringMatching(/^(Visto desde arriba|Visto desde atrás|Primer plano del pie)$/)])
+    for (const figure of sketches) expect([figure.name, figure.viewLabel]).toEqual([figure.name, expect.stringMatching(/^(Visto desde arriba|Visto desde atrás|Primer plano del pie|Primer plano de la muñeca|Primer plano de la planta|De costado y de frente|De costado y desde arriba)$/)])
     expect(findFigure('90/90 transitions')).toMatchObject({ viewLabel: 'Visto desde arriba' })
     expect(findFigure('CARs de tobillo')).toMatchObject({ viewLabel: 'Primer plano del pie' })
   })
@@ -182,7 +182,11 @@ describe('catálogo', () => {
 
   test('la búsqueda ignora mayúsculas y tildes, y no adivina', () => {
     expect(findFigure('  box jump AL CAJON ')?.name).toBe('Box Jump al cajón')
-    expect(findFigure('Remo invertido en anillas con los pies elevados')).toBeUndefined()
+    expect(findFigure('Remo invertido con un ejercicio que no existe')).toBeUndefined()
+  })
+
+  test('una aclaración al final del paréntesis no cambia el ejercicio', () => {
+    expect(findFigure('Leg Extension (rango parcial, sin estrés articular)')).toBe(findFigure('Leg Extension'))
   })
 
   test('los cuidados obligatorios están', () => {
@@ -412,6 +416,196 @@ describe('catálogo', () => {
     'Fondos en banco con disco sobre las piernas',
     'Crunch en el piso con disco en el pecho',
   ]
+
+  const MORE_NAMES = [
+    'Abducción de cadera de pie con banda',
+    'Abductores en máquina',
+    'Aductores en máquina',
+    'Alfabeto con el pie sentado',
+    'Aperturas mancuernas plano',
+    'Bent Over Reverse Fly (barra liviana o sin discos)',
+    'Bici intermitente 15-15',
+    'Bicycle Crunch',
+    'Bicycle Crunch lento',
+    'Bird Dog',
+    'Cambios de ritmo en bici',
+    'Caminata de maleta con una mancuerna pesada',
+    'Círculos amplios de brazos con un palo',
+    'Círculos de hombro con el brazo apoyado en la pared',
+    'Copenhagen Plank (en colchoneta)',
+    'Copenhagen Plank (pie contra la pared)',
+    'Crunch en V sentado en banco',
+    'Curl barra recta',
+    'Curl barra Z',
+    'Curl con barra (misma barra)',
+    'Curl concentrado banco',
+    'Curl cruzado con mancuernas (cross-body)',
+    'Curl de bíceps con mancuernas en banco inclinado',
+    'Curl inclinado mancuernas',
+    'Curl martillo cuerda polea',
+    'Curl martillo mancuernas',
+    'Curl polea baja',
+    'DB Clean & Press',
+    'Dead Bug',
+    'Dead Bug (en colchoneta)',
+    'Dead Bug (lento)',
+    'Dead bug con brazos extendidos',
+    'Dips banco',
+    'Dips en máquina',
+    'Dominadas (o jalón polea)',
+    'Dominadas o jalón agarre cerrado',
+    'Elevación de piernas acostado en banco declinado',
+    'Elevación de piernas apoyado en antebrazos (silla romana)',
+    'Elevación de rodillas con giro apoyado en antebrazos (silla romana)',
+    'Elevación de rodillas hacia un costado acostado en banco declinado',
+    'Elevación del dedo gordo con ayuda de la mano',
+    'Elevación lateral de pierna acostado de lado',
+    'Estiramiento de pectoral contra la pared y colgarse de anillas',
+    'Extensión tríceps overhead con banda',
+    'Extensión tríceps overhead mancuerna',
+    'Extensión tríceps polea',
+    'Extensión tríceps polea (cuerda)',
+    'Extensión tríceps polea alta (cuerda)',
+    'Flexiones explosivas con los empeines apoyados en un banco',
+    'Floor Press con barra (en piso)',
+    'Fondos en máquina asistida',
+    'Glute Bridge con barra (piso)',
+    'Glute Bridge con barra en el piso',
+    'Hachazo con banda elástica anclada abajo',
+    'Hanging Leg Raises con giro',
+    'Kickback mancuerna',
+    'Landmine Bulgarian Split Squat',
+    'Landmine Clean & Press unilateral',
+    'Landmine Clean unilateral',
+    'Landmine Curl unilateral',
+    'Landmine Curl unilateral (un brazo)',
+    'Landmine Full Contact Twist',
+    'Landmine Full Contact Twist (rápido)',
+    'Landmine Meadows Row (un brazo)',
+    'Landmine Pallof Press (anti-rotación)',
+    'Landmine Press bilateral (ambas manos)',
+    'Landmine RDL (mismo peso)',
+    'Landmine RDL (Romanian Deadlift)',
+    'Landmine Reverse Lunge',
+    'Landmine Rotation (Full Contact Twist)',
+    'Landmine Rotation (medio)',
+    'Landmine Rotation explosiva',
+    'Landmine Rotation explosiva (máxima velocidad)',
+    'Landmine Single Leg RDL',
+    'Landmine Squat',
+    'Landmine Squat (sentadilla con landmine)',
+    'Landmine Squat to Press (Thruster)',
+    'Lanzamiento de balón medicinal en diagonal hacia arriba, con el pie de atrás pivotando',
+    'Lanzamiento de balón medicinal por arriba de la cabeza contra la pared',
+    'Lateral Bound con pausa',
+    'Lateral Bound con pausa (salto lateral)',
+    'Lateral Raise polea (un brazo)',
+    'Leg Curl acostado',
+    'Leg Extension (rango parcial)',
+    'Leg Raises tumbado',
+    'Levantada explosiva desde un banco con mancuerna al pecho, sin saltar',
+    'Masaje de planta con los pulgares y toalla fría',
+    'Masaje manual con las dos manos en cada zona',
+    'Masaje manual de gemelos con las dos manos',
+    'Monster Walks isométrico con banda (si tenés)',
+    'Mountain Climbers lentos',
+    'Pájaros con mancuernas inclinado sobre un banco',
+    'Pallof con banda anclada, unipodal en el piso',
+    'Pallof press arrodillado en media altura',
+    'Pallof Press con banda',
+    'Pallof Press con banda (anti-rotación)',
+    'Pallof Press polea',
+    'Pelota de lacrosse contra la pared en la espalda alta',
+    'Pigeon Pose / movilidad cadera',
+    'Pigeon Pose / movilidad cadera en el piso',
+    'Plancha con toque de hombro',
+    'Plancha frontal',
+    'Plank Reach',
+    'Prensa inclinada',
+    'Press francés barra Z',
+    'Press militar mancuernas sentado',
+    'Pull-through con banda',
+    'Pullover polea',
+    'Push press con mancuerna a un brazo',
+    'Remo invertido en anillas con los pies elevados',
+    'Remo invertido en barra baja o anillas',
+    'Remo polea baja (sentado)',
+    'Remo polea sentado',
+    'Remo unilateral en anillas',
+    'Respiración diafragmática en posición del niño',
+    'Reverse Fly máquina',
+    'Russian Twist (sin peso o con disco)',
+    'Russian Twist con disco',
+    'Sentadilla a una pierna a un cajón con apoyo en TRX',
+    'Sentadilla con peso corporal y pausa de 3 seg',
+    'Sentadilla en declinada (tabla de 25°) sin carga',
+    'Sentadilla sumo profunda con pausa',
+    'Side Plank con elevación pierna',
+    'Single Leg RDL mancuerna',
+    'Slam rotacional de balón al piso, con el pie de atrás pivotando',
+    'Sprints en remoergómetro, sin impacto',
+    'Squat Jump (sin peso)',
+    'Step Box Jump',
+    'Step-Up explosivo (sin salto)',
+    'Step-up frontal a un cajón bajo con la rodilla alineada',
+    'Step-Up pesado (sin salto)',
+    'Toalla enrollada a lo largo de la columna, acostado',
+    'Upright Row (misma barra)',
+    'Upright Row mancuernas',
+    'Wall Sit (cuádriceps isométrico)',
+    'Wall Sit isométrico',
+    'Woodchoppers polea (arriba-abajo)',
+    'Woodchoppers polea alta (arriba-abajo)',
+    'Woodchoppers polea baja (abajo-arriba)',
+    'Wrist Curl barra',
+  ]
+
+  test.each(MORE_NAMES)('%s tiene croquis', (name) => {
+    expect(findFigure(name)).toBeDefined()
+  })
+
+  const ALIASES: [alias: string, figure: string][] = [
+    ['Bicycle Crunch', 'Bicycle Crunch lento'],
+    ['Copenhagen Plank (en colchoneta)', 'Copenhagen Plank (pie contra la pared)'],
+    ['Curl barra recta', 'Curl con barra recta de pie'],
+    ['Curl con barra (misma barra)', 'Curl con barra recta de pie'],
+    ['Curl de bíceps con mancuernas en banco inclinado', 'Curl inclinado mancuernas'],
+    ['Curl martillo mancuernas', 'Curl martillo'],
+    ['Dead Bug', 'Dead Bug (lento)'],
+    ['Dead Bug (en colchoneta)', 'Dead Bug (lento)'],
+    ['Dominadas (o jalón polea)', 'Dominadas (lastradas si podés)'],
+    ['Extensión tríceps polea (cuerda)', 'Extensión tríceps polea alta (cuerda)'],
+    ['Glute Bridge con barra en el piso', 'Glute Bridge con barra (piso)'],
+    ['Hachazo con banda elástica anclada abajo', 'Woodchopper con banda elástica anclada abajo'],
+    ['Landmine Curl unilateral (un brazo)', 'Landmine Curl unilateral'],
+    ['Landmine RDL (Romanian Deadlift)', 'Landmine RDL (mismo peso)'],
+    ['Landmine Rotation (Full Contact Twist)', 'Landmine Full Contact Twist'],
+    ['Landmine Rotation explosiva (máxima velocidad)', 'Landmine Rotation explosiva'],
+    ['Landmine Squat (sentadilla con landmine)', 'Landmine Squat'],
+    ['Lateral Bound con pausa (salto lateral)', 'Lateral Bound con pausa'],
+    ['Leg Extension (rango parcial)', 'Leg Extension rango 90°→45°'],
+    ['Leg Raises tumbado', 'Elevación de piernas acostado en el piso'],
+    ['Monster Walks isométrico con banda (si tenés)', 'Monster walk lateral con banda'],
+    ['Pallof Press con banda', 'Pallof press con banda anclada'],
+    ['Pallof Press con banda (anti-rotación)', 'Pallof press con banda anclada'],
+    ['Pallof Press polea', 'Pallof Press'],
+    ['Pigeon Pose / movilidad cadera en el piso', 'Pigeon Pose / movilidad cadera'],
+    ['Press militar mancuernas sentado', 'Press militar con mancuernas sentado'],
+    ['Remo polea sentado', 'Remo polea baja (sentado)'],
+    ['Russian Twist (sin peso o con disco)', 'Russian Twist con disco'],
+    ['Single Leg RDL mancuerna', 'RDL a una pierna con mancuerna'],
+    ['Step-Up pesado (sin salto)', 'Step-up al cajón con mancuernas (rodilla a 90°)'],
+    ['Wall Sit (cuádriceps isométrico)', 'Wall Sit isométrico'],
+    ['Woodchoppers polea (arriba-abajo)', 'Woodchopper polea alta → baja'],
+    ['Woodchoppers polea alta (arriba-abajo)', 'Woodchopper polea alta → baja'],
+    ['Woodchoppers polea baja (abajo-arriba)', 'Woodchopper polea baja → alta (explosivo)'],
+  ]
+
+  test.each(ALIASES)('%s muestra el croquis de %s', (alias, figure) => {
+    const found = findFigure(figure)
+    expect(found?.name).toBe(figure)
+    expect(findFigure(alias)).toBe(found)
+  })
 
   test.each(ALTERNATIVES)('la alternativa %s tiene croquis', (name) => {
     expect(findFigure(name)).toBeDefined()

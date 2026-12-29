@@ -45,15 +45,15 @@ function push({ toeY = 177, handY = 176, handX, low = 8 }: Setup, name: string, 
 const bench = (from: number, to: number, top: number): Gear => ({ kind: 'bench', from: [from, top + 4], to: [to, top + 4] })
 
 /** Con despegue de manos, sobre los pies o sobre las rodillas. */
-function explosive(name: string, knees: boolean, cues: string[]): BodyFigure {
+export function explosive(name: string, knees: boolean, cues: string[], toeY = 177, extra: Gear[] = []): BodyFigure {
   const hand: Pt = knees ? [150, 176] : [158, 176]
   const length = knees ? KNEE_BODY : BODY
   /** Altura del punto sobre el que gira el cuerpo: la rodilla o el tobillo. */
-  const pivot = knees ? 174 : 163
+  const pivot = knees ? 174 : toeY - ANKLE_BELOW_TOE
   const pose = (above: number, lifted = 0) => {
     const a = degrees((pivot - (176 - above)) / length)
     return {
-      anchor: (knees ? [80, 174] : [40, 177]) as Pt,
+      anchor: (knees ? [80, 174] : [40, toeY]) as Pt,
       torso: a,
       leg: (knees ? [125, a] : [a, a]) as [number, number],
       foot: knees ? 120 : 170,
@@ -75,7 +75,7 @@ function explosive(name: string, knees: boolean, cues: string[]): BodyFigure {
       { to: 0, seconds: 0.7, text: 'Aterrizá suave' },
     ],
     still: 2,
-    gear: [{ kind: 'path', points: [[hand[0] + 18, 172], [hand[0] + 18, 148]] }, { kind: 'path', points: [[hand[0] + 13, 155], [hand[0] + 18, 148], [hand[0] + 23, 155]] }],
+    gear: [...extra, { kind: 'path', points: [[hand[0] + 18, 172], [hand[0] + 18, 148]] }, { kind: 'path', points: [[hand[0] + 13, 155], [hand[0] + 18, 148], [hand[0] + 23, 155]] }],
     zone: { joint: 'nearHand' },
     cues,
   }

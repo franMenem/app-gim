@@ -315,7 +315,7 @@ const columnCossack = variant(cossack, {
 /* ── dos ejercicios en un mismo bucle: primero la cadera, después el tobillo ── */
 
 /** Sentado en el piso con una pierna estirada, apoyado en las manos: el pie dibuja en el aire. */
-const seatedFoot = (foot: number): Pose => ({
+export const seatedFoot = (foot: number): Pose => ({
   anchor: [92, 170], torso: -20, neck: -8, leg: [-98, -98], foot, farLeg: [30, -135], farFoot: 90, arm: [198, 198],
 })
 
@@ -345,7 +345,7 @@ const quadCars: BodyFigure = {
   cues: ['Círculo lo más grande posible y lento.', 'La pelvis no rota ni se hunde.', 'Hacé los dos sentidos.'],
 }
 /** Cuatro posiciones del pie, desde el índice `first`. */
-const footTurns = (first: number, seconds: number, text: string, times: number): BodyFigure['phases'] =>
+export const footTurns = (first: number, seconds: number, text: string, times: number): BodyFigure['phases'] =>
   Array.from({ length: 4 * times }, (_, i) => ({ to: first + ((i + 1) % 4), seconds, text, linear: true }))
 
 const quadAndAnkle: BodyFigure = {
@@ -374,7 +374,7 @@ const onSide = (shin: number, thigh: number): Pose => ({
 })
 const sidePoses = [onSide(263, 263), onSide(292, 122), onSide(282, 205)]
 
-const ABC: Gear[] = [
+export const ABC: Gear[] = [
   line([168, 112], [174, 96], [180, 112]), line([171, 106], [177, 106]),
   line([187, 112], [187, 96], [193, 98], [193, 102], [187, 104], [194, 106], [194, 110], [187, 112]),
   line([212, 98], [206, 96], [201, 101], [201, 108], [206, 112], [212, 110]),
@@ -502,7 +502,7 @@ function child(back: number): Shape[] {
 }
 
 /** Boca arriba a lo largo del rodillo: los brazos pasan de apuntar al techo a abrirse hacia el piso. `open` de 0 a 1. */
-function rollerChest(open: number): Shape[] {
+export function rollerChest(open: number, half = 12): Shape[] {
   const arm = (side: 1 | -1) => {
     const hand: Pt = [120 + side * (8 + 84 * open), 78 - 2 * open]
     return [
@@ -511,7 +511,7 @@ function rollerChest(open: number): Shape[] {
     ]
   }
   return [
-    stroke('gear', 3, [108, 30], [132, 30], [132, 148], [108, 148], [108, 30]),
+    stroke('gear', 3, [120 - half, 30], [120 + half, 30], [120 + half, 148], [120 - half, 148], [120 - half, 30]),
     stroke('body', 6, [110, 140], [96, 164], [100, 188]), stroke('body', 6, [130, 140], [144, 164], [140, 188]),
     stroke('body', 6, [110, 140], [130, 140]),
     stroke('body', 6, [120, 140], [120, 78]),
@@ -540,13 +540,13 @@ function ballSqueeze(press: number): Shape[] {
 
 /* Boca abajo en el banco, dibujando letras con los brazos: [codo, mano] del lado derecho. */
 type Arm = [Pt, Pt]
-const [REST, Y, T, W]: Arm[] = [
+export const [REST, Y, T, W]: Arm[] = [
   [[144, 96], [142, 110]],
   [[162, 52], [180, 24]],
   [[174, 76], [208, 76]],
   [[166, 100], [184, 64]],
 ]
-function letters([elbow, [x, y]]: Arm): Shape[] {
+export function letters([elbow, [x, y]]: Arm): Shape[] {
   const arm = (side: 1 | -1): Shape[] => {
     const at = ([px, py]: Pt): Pt => [120 + side * (px - 120), py]
     const hand = at([x, y])

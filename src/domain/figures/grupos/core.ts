@@ -152,7 +152,7 @@ const plateFloor: BodyFigure = {
 const legsAt = (leg: number, foot: number): Pose => ({ anchor: [112, 171], torso: -90, neck: -88, leg: [leg, leg], foot, arm: [93, 90] })
 const floorLegRaise: BodyFigure = {
   name: 'Elevación de piernas acostado en el piso',
-  aliases: [],
+  aliases: ['Leg Raises tumbado'],
   view: 'side',
   anchor: 'hip',
   fixed: ['hip', 'shoulder'],
@@ -319,11 +319,11 @@ const cableChop = (high: boolean): Gear[] => pulley(high ? [34, 16] : [34, 160],
 const bandChop = (high: boolean): Gear[] => anchoredBand(high ? [34, 16] : [34, 160], 'nearHand', 22)
 
 const choppers: BodyFigure[] = [
-  chopper('Woodchopper polea alta → baja', highToLow, downTexts, cableChop(true), chopCues),
+  chopper('Woodchopper polea alta → baja', highToLow, downTexts, cableChop(true), chopCues, ['Woodchoppers polea alta (arriba-abajo)', 'Woodchoppers polea (arriba-abajo)']),
   chopper('Woodchopper con banda elástica anclada arriba', highToLow, downTexts, bandChop(true), chopCues.slice(0, 2)),
   chopper('Leñador con balón medicinal de arriba hacia abajo', highToLow, downTexts, [{ kind: 'ball', radius: 10 }], chopCues.slice(0, 2)),
-  chopper('Woodchopper polea baja → alta (explosivo)', lowToHigh, upTexts, cableChop(false), chopCues),
-  chopper('Woodchopper con banda elástica anclada abajo', lowToHigh, upTexts, bandChop(false), chopCues.slice(0, 2)),
+  chopper('Woodchopper polea baja → alta (explosivo)', lowToHigh, upTexts, cableChop(false), chopCues, ['Woodchoppers polea baja (abajo-arriba)']),
+  chopper('Woodchopper con banda elástica anclada abajo', lowToHigh, upTexts, bandChop(false), chopCues.slice(0, 2), ['Hachazo con banda elástica anclada abajo']),
 ]
 
 /* ── flexión lateral ── */
@@ -359,12 +359,20 @@ const stroke = (tone: 'body' | 'gear' | 'care' | 'far', width: number, ...points
 const ring = (tone: 'body' | 'gear' | 'far', width: number, center: Pt, r: number, fill?: 'surface' | 'tone', dash?: string): Shape => ({ type: 'circle', center, r, tone, width, fill, dash })
 
 /** `out` de 0 (manos al pecho) a 1 (brazos estirados). */
-function fromAbove(out: number, oneFoot: boolean, cable: number): Shape[] {
+/** Cómo apoya: los dos pies, un pie sobre el almohadón, un pie en el piso o de rodillas en media altura. */
+export type Stance = 'two' | 'pad' | 'one' | 'kneel'
+
+export function fromAbove(out: number, stance: Stance, cable: number): Shape[] {
   const at = (from: Pt, to: Pt): Pt => [from[0] + (to[0] - from[0]) * out, from[1] + (to[1] - from[1]) * out]
   const hands = at([130, 112], [130, 48])
-  const floor: Shape[] = oneFoot
-    ? [stroke('gear', 3, [95, 100], [121, 100], [121, 138], [95, 138], [95, 100]), stroke('body', 9, [108, 130], [108, 108]), ring('far', 3, [154, 120], 9, undefined, '3 4')]
-    : [stroke('far', 9, [104, 130], [104, 106]), stroke('far', 9, [156, 130], [156, 106])]
+  const oneFoot = [stroke('body', 9, [108, 130], [108, 108]), ring('far', 3, [154, 120], 9, undefined, '3 4')]
+  const floor: Shape[] = {
+    two: [stroke('far', 9, [104, 130], [104, 106]), stroke('far', 9, [156, 130], [156, 106])],
+    pad: [stroke('gear', 3, [95, 100], [121, 100], [121, 138], [95, 138], [95, 100]), ...oneFoot],
+    one: oneFoot,
+    // un pie adelante con la rodilla a 90° y la otra rodilla apoyada en el piso
+    kneel: [stroke('far', 7, [108, 144], [108, 112]), stroke('far', 9, [108, 112], [108, 92]), ring('far', 5, [152, 162], 7, 'tone'), stroke('far', 7, [152, 162], [152, 192])],
+  }[stance]
   return [
     ...floor,
     stroke('body', 7, [96, 144], [164, 144]),
@@ -380,13 +388,13 @@ function fromAbove(out: number, oneFoot: boolean, cable: number): Shape[] {
   ]
 }
 
-function pallof(name: string, oneFoot: boolean, cable: number, cues: string[], aliases: string[] = []): SketchFigure {
+export function pallof(name: string, stance: Stance, cable: number, cues: string[], aliases: string[] = []): SketchFigure {
   return {
     name,
     aliases,
     view: 'sketch',
     viewLabel: FROM_ABOVE,
-    poses: [fromAbove(0, oneFoot, cable), fromAbove(1, oneFoot, cable)],
+    poses: [fromAbove(0, stance, cable), fromAbove(1, stance, cable)],
     phases: reps(2, 3, 2, ['Estirá los brazos', 'No gires', 'Volvé al pecho']),
     still: 1,
     cues,
@@ -394,9 +402,9 @@ function pallof(name: string, oneFoot: boolean, cable: number, cues: string[], a
 }
 
 const pallofs: SketchFigure[] = [
-  pallof('Pallof Press', false, 2, ['La polea tira de costado: no te dejes girar.', 'Pausa de 3 segundos con los brazos estirados.', 'Glúteo y abdomen apretados.']),
-  pallof('Pallof unipodal en Airex', true, 2, ['No te dejes girar.', 'Rodilla estable, apenas flexionada.', 'Carga liviana.']),
-  pallof('Pallof press con banda anclada', false, 4, ['La banda tira de costado: no te dejes girar.', 'Pausa de 3 segundos con los brazos estirados.'], ['Pallof con banda anclada']),
+  pallof('Pallof Press', 'two', 2, ['La polea tira de costado: no te dejes girar.', 'Pausa de 3 segundos con los brazos estirados.', 'Glúteo y abdomen apretados.'], ['Pallof Press polea']),
+  pallof('Pallof unipodal en Airex', 'pad', 2, ['No te dejes girar.', 'Rodilla estable, apenas flexionada.', 'Carga liviana.']),
+  pallof('Pallof press con banda anclada', 'two', 4, ['La banda tira de costado: no te dejes girar.', 'Pausa de 3 segundos con los brazos estirados.'], ['Pallof con banda anclada', 'Pallof Press con banda', 'Pallof Press con banda (anti-rotación)']),
 ]
 
 /* ── planchas ── */

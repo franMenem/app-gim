@@ -206,7 +206,7 @@ export const BASE: BodyFigure[] = [
   },
   {
     name: 'Dominadas (lastradas si podés)',
-    aliases: ['Dominadas', 'Dominadas lastradas'],
+    aliases: ['Dominadas', 'Dominadas lastradas', 'Dominadas (o jalón polea)'],
     view: 'front',
     scale: 0.78,
     anchor: 'shoulder',

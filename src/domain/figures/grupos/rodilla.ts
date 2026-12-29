@@ -305,7 +305,7 @@ function oneLegHinge(name: string, ankle: number, gear: Gear[], cues: string[]):
 const hinges: BodyFigure[] = [
   oneLegHinge('Single Leg RDL sin carga en Airex', ON.airex, AIREX, ['Espalda neutra; la cadera no se abre.', 'Rodilla de apoyo apenas flexionada.', 'Hacé los dos lados.']),
   oneLegHinge('Peso muerto a una pierna sin carga en el piso', ON.floor, [], ['Espalda neutra; la cadera no se abre.', 'Rodilla de apoyo apenas flexionada.']),
-  oneLegHinge('RDL a una pierna con mancuerna', ON.floor, [{ kind: 'dumbbells', only: 'near' }], ['Espalda neutra; la cadera no se abre.', 'La mancuerna baja cerca de la pierna.']),
+  { ...oneLegHinge('RDL a una pierna con mancuerna', ON.floor, [{ kind: 'dumbbells', only: 'near' }], ['Espalda neutra; la cadera no se abre.', 'La mancuerna baja cerca de la pierna.']), aliases: ['Single Leg RDL mancuerna'] },
 ]
 
 /* ── Leg Extension: solo entre 90° y 45° de flexión ── */
@@ -315,7 +315,7 @@ const rangeArc: Pt[] = [0, 9, 18, 27, 36, 45].map((a) => [138 + 50 * Math.sin((a
 const chair: Gear[] = [line([82, 135], [132, 135]), line([84, 135], [76, 86]), line([90, 135], [90, 178]), line([122, 135], [122, 178])]
 const legExtension: BodyFigure = {
   name: 'Leg Extension rango 90°→45°',
-  aliases: ['Leg Extension'],
+  aliases: ['Leg Extension', 'Leg Extension (rango parcial)'],
   view: 'side',
   anchor: 'hip',
   fixed: ['hip'],
@@ -421,7 +421,7 @@ function monster(name: string, band: Gear, cues: string[]): BodyFigure {
 }
 
 const monsters: BodyFigure[] = [
-  monster('Monster walk lateral con banda', { kind: 'path', points: ['farAnkle', 'nearAnkle'], width: 3, front: true }, ['Rodillas hacia afuera, nunca hacia adentro.', 'Pasos cortos, sin juntar los pies.', 'La banda siempre tensa.']),
+  { ...monster('Monster walk lateral con banda', { kind: 'path', points: ['farAnkle', 'nearAnkle'], width: 3, front: true }, ['Rodillas hacia afuera, nunca hacia adentro.', 'Pasos cortos, sin juntar los pies.', 'La banda siempre tensa.']), aliases: ['Monster Walks isométrico con banda (si tenés)'] },
   monster('Caminata lateral con minibanda en las rodillas', { kind: 'path', points: ['farKnee', 'nearKnee'], width: 4, front: true }, ['Rodillas hacia afuera, empujando la minibanda.', 'Pasos cortos, la banda siempre tensa.']),
 ]
 
@@ -619,7 +619,7 @@ const spanish = base('Spanish Squat')
 const nordic = base('Nordic')
 
 /** Sentadilla en la pared: la tibia vertical y la flexión que se pida. */
-function wallSit(degrees: number): BodyFigure {
+export function wallSit(degrees: number): BodyFigure {
   const hipX = 108 - 42 * Math.sin((degrees * Math.PI) / 180)
   return variant(spanish, {
     name: `Sentadilla isométrica en la pared a ${degrees}° de flexión`,

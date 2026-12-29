@@ -220,12 +220,18 @@ const curl = (name: string, cues: string[], gear: Gear[]): BodyFigure => ({
   cues,
 })
 
-const hammer = curl('Curl martillo', ['Palmas mirándose durante todo el recorrido.', 'Codos pegados al cuerpo y quietos.', 'Sin balancear el tronco.'], upright())
+const hammer: BodyFigure = {
+  ...curl('Curl martillo', ['Palmas mirándose durante todo el recorrido.', 'Codos pegados al cuerpo y quietos.', 'Sin balancear el tronco.'], upright()),
+  aliases: ['Curl martillo mancuernas'],
+}
 const supinating = curl('Curl con mancuernas supinando', ['Girá la palma hacia arriba mientras subís.', 'Codos quietos, sin balanceo.', 'Bajá en 3 segundos.'], [
   { kind: 'disc', at: 'nearHand', r: 8, width: 4, front: true },
   { kind: 'disc', at: 'nearHand', r: 2, solid: true, front: true },
 ])
-const barCurl = curl('Curl con barra recta de pie', ['Codos pegados al cuerpo y quietos.', 'Sin balancear el tronco.'], [{ kind: 'bar', at: 'hands', radius: 12 }])
+const barCurl: BodyFigure = {
+  ...curl('Curl con barra recta de pie', ['Codos pegados al cuerpo y quietos.', 'Sin balancear el tronco.'], [{ kind: 'bar', at: 'hands', radius: 12 }]),
+  aliases: ['Curl barra recta', 'Curl con barra (misma barra)'],
+}
 
 const seat: Gear[] = [{ kind: 'bench', from: [94, 139], to: [132, 139] }, { kind: 'disc', at: { at: 'nearKnee', dx: -14, dy: -9 }, r: 6, solid: true, front: true }]
 const pullSeat: Pose = { anchor: [110, 134], torso: -10, leg: [0, -90], arm: { rel: [14, -52], bend: 1 } }
@@ -474,6 +480,7 @@ const variants: BodyFigure[] = [
   }),
   variant(stepUp, {
     name: 'Step-up al cajón con mancuernas (rodilla a 90°)',
+    aliases: ['Step-Up pesado (sin salto)'],
     gear: [...stepUp.gear, { kind: 'dumbbells' }],
     cues: stepUp.cues.slice(0, 2),
   }),
@@ -727,6 +734,7 @@ const benchDip: BodyFigure = {
 /* Press sentado con respaldo: los brazos hacen lo mismo que de pie. */
 const seatedPress = variant(base('Press militar'), {
   name: 'Press militar con mancuernas sentado',
+  aliases: ['Press militar mancuernas sentado'],
   anchor: 'hip',
   fixed: ['hip', ...feet],
   poses: base('Press militar').poses.map((p) => ({ ...p, anchor: [106, 134], torso: p.torso - 2, leg: [0, -90] })),
