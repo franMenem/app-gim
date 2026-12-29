@@ -8,7 +8,7 @@ import { createRepos } from './createRepos'
 import { ReposProvider, useRepos } from './ReposProvider'
 import {
   useActiveTree, useAllLogs, useCurrentMaxes, useDayReminders, useExerciseMaxes, useFinishedSessions, useLingeringUnsynced,
-  useMonthReminderLogs, useOpenSession, useReminder, useReminders, useRoutines, useSessionLogs, useSessionTree, useToday, useUnsyncedReminders,
+  useMonthReminderLogs, useOpenSession, useReminder, useReminders, useRoutines, useRuns, useSessionLogs, useSessionTree, useToday, useUnsyncedReminders,
 } from './hooks'
 import { sampleDraft } from './testFixtures'
 import type { Routine, Session, SetLog } from '../domain/types'
@@ -24,7 +24,7 @@ beforeEach(async () => {
 describe('ReposProvider', () => {
   test('sin repos usa los de la base real y entrega todos los repositorios', () => {
     const { result } = renderHook(() => useRepos(), { wrapper: ({ children }) => <ReposProvider>{children}</ReposProvider> })
-    expect(Object.keys(result.current).sort()).toEqual(['aliases', 'diet', 'food', 'history', 'maxes', 'meta', 'reminders', 'routines', 'sessions'])
+    expect(Object.keys(result.current).sort()).toEqual(['aliases', 'diet', 'food', 'history', 'maxes', 'meta', 'reminders', 'routines', 'runs', 'sessions'])
   })
 
   test('con repos propios entrega esos mismos', () => {
@@ -329,3 +329,15 @@ test('useLingeringUnsynced avisa a los 3 segundos y deja de avisar apenas sube',
   await act(() => db.outbox.clear())
   await waitFor(() => expect(result.current.size).toBe(0))
 }, 10_000)
+
+describe('useRuns', () => {
+  test('arranca sin saber y sigue lo que se guarda y se borra', async () => {
+    const { result } = renderHook(() => useRuns(), { wrapper })
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current).toEqual([]))
+    const saved = await act(() => repos.runs.save({ day: '2026-12-29', name: 'Ronda lunar', distanceMeters: 1000 }))
+    await waitFor(() => expect(result.current).toEqual([saved]))
+    await act(() => repos.runs.remove(saved.id))
+    await waitFor(() => expect(result.current).toEqual([]))
+  })
+})

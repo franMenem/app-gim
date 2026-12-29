@@ -635,3 +635,20 @@ describe('un teléfono que solo tiene cosas de la dieta', () => {
     expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: { routines: 0, sessions: 0, sets: 0, ...extra } })
   })
 })
+
+describe('las carreras', () => {
+  const row = { id: 'c1', day: '2026-12-28', name: 'Ronda lunar', distanceMeters: 1000, createdAt: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z' }
+
+  test('con solo carreras se ofrece sumarlas, y se traspasan', async () => {
+    const source = open()
+    const target = open()
+    await source.runs.add(row)
+    expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: { routines: 0, sessions: 0, sets: 0, runs: 1 } })
+
+    await move(source, target)
+
+    expect(await target.runs.toArray()).toEqual([row])
+    expect((await target.outbox.toArray()).map((o) => o.key)).toEqual(['runs:c1'])
+    expect(await source.runs.count()).toBe(0)
+  })
+})
