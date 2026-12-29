@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page, type ViewportSize } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import {
@@ -36,9 +36,9 @@ test.afterEach(async () => {
 })
 
 /** Un dispositivo ya adentro de la cuenta, mirando Comida. */
-async function connected(browser: Browser, kind: 'iphone' | 'compu'): Promise<Device> {
+async function connected(browser: Browser, kind: 'iphone' | 'compu', viewport?: ViewportSize): Promise<Device> {
   const port = kind === 'iphone' ? 4330 : 4331
-  const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, { timezoneId })
+  const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, { timezoneId, ...(viewport && { viewport }) })
   await enterAs(device.page, USER)
   await device.page.goto('/comida')
   return device
@@ -145,6 +145,29 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
   await uploaded(page)
   expect(await names(page)).toEqual(['Arroz blanco, cocido', 'Galletitas de prueba'])
 })
+
+// Más bajo es lo que queda con el teclado abierto. Cada tamaño abre su navegador: achicar uno con esta pantalla abierta
+// deja a WebKit de Linux alejando la página sin parar (en Safari de iPhone, girarlo o abrir el teclado no lo hace).
+for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { width: 320, height: 400 }]) {
+  test(`al buscar se desplaza la lista y lo demás queda quieto, a ${size.width}x${size.height}`, async ({ browser }) => {
+    const { page } = await connected(browser, 'iphone', size)
+    await page.getByRole('link', { name: 'Agregar a almuerzo' }).click()
+    const search = page.getByRole('searchbox', { name: 'Buscar alimento' })
+    const other = page.getByRole('link', { name: 'No está: cargarlo desde la etiqueta' })
+    const list = page.locator('ul[data-scroll]')
+    await search.fill('c')
+    await expect(list).toBeVisible()
+    const before = [await search.boundingBox(), await other.boundingBox()]
+    expect(before[1]!.y + before[1]!.height).toBeLessThanOrEqual(size.height)
+    expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100)
+
+    await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    await expect(list.getByRole('link').last()).toBeInViewport({ ratio: 0.9 })
+    expect([await search.boundingBox(), await other.boundingBox()]).toEqual(before)
+    // ni la página ni la pantalla se desplazan
+    expect(await page.evaluate(() => [document.documentElement, document.querySelector('main')!].map((el) => el.scrollHeight - el.clientHeight))).toEqual([0, 0])
+  })
+}
 
 test('lo anotado sin señal sigue al recargar y, cuando vuelve, se ve en la compu', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')

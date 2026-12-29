@@ -100,6 +100,7 @@ Nunca hay rojo, advertencias ni felicitaciones por comer más o menos: los color
 - Tocar uno comido antes abre la cantidad con la última que se usó: si fue por unidades, la misma cantidad de unidades con el peso actual de la unidad; si ya no tiene unidad, los mismos gramos.
 - Un alimento de la tabla o propio usa siempre sus valores actuales. Si estaba en los recientes y ya no existe (un propio borrado), no aparece.
 - Con algo escrito se muestran hasta 50 resultados.
+- Se desplaza solo la lista: el título, el buscador y "No está" quedan quietos, también con el teclado abierto. Al volver de la cantidad, la lista sigue a la misma altura; al cambiar lo escrito, vuelve arriba. Con el teclado abierto y resultados, "No está" se esconde para dejarle el lugar a la lista; vuelve al cerrar el teclado o si no hay resultados.
 
 ### 5.4 Cantidad
 
