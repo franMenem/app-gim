@@ -9,6 +9,7 @@ import { exerciseKey } from '../../domain/text'
 import { swap } from '../../domain/overrides'
 import { repos, resetDb } from '../../test/renderScreen'
 import { formatDayMonth, formatShortDate } from '../../lib/format'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 import type { ExerciseMax, SetLog } from '../../domain/types'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -352,6 +353,8 @@ describe('tarjeta "Tu RM"', () => {
     const tarjeta = within(await maxCard())
     expect(tarjeta.getByText(`Desde el ${formatDayMonth(ago(10))} · a mano`)).toBeInTheDocument()
     await user.click(tarjeta.getByRole('button', { name: 'Usar 64 kg' }))
+    // recién abierta la hoja ignora "Guardar RM"
+    await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar RM' }))
     expect(await tarjeta.findByText(/· estimado/)).toBeInTheDocument()
     expect(tarjeta.getByText('64 kg')).toBeInTheDocument()

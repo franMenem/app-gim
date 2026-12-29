@@ -5,6 +5,7 @@ import {
   importRoutine, kill, leave, NO_ROUTINES, PASSWORD, ROUTINE_CSV, rows, rutinaB, sections, seedGuest, signedOut, signIn,
   slowSync, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
 } from './apoyo'
+import { DOUBLE_TAP_MS } from '../src/lib/touch'
 
 /*
  * Las cuentas de punta a punta: `duenia`, `ana` y `beto` son las de prueba (cómo se arma, en `apoyo.ts`). Van en serie
@@ -202,6 +203,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
     await page.goto('/historial/back%20squat')
     await page.getByRole('button', { name: 'Cargar RM' }).click()
     await page.getByLabel('RM (kg)').fill('100')
+    await page.waitForTimeout(DOUBLE_TAP_MS) // recién abierta la hoja ignora "Guardar RM"
     await page.getByRole('button', { name: 'Guardar RM' }).click()
     await expect.poll(() => count(page, 'exerciseMaxes')).toBe(1)
   })

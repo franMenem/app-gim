@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
+import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
-  allSaved, closeDevices, count, Device, dump, enterAs, kill, sections, startApi, startDay, uploaded,
+  allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, kill, sections, startApi, startDay, uploaded,
 } from './apoyo'
 
 /*
@@ -9,6 +10,8 @@ import {
  * y el segundo dispositivo de la cuenta muestra los mismos kilos. Puertos propios (cómo se arma, en `apoyo.ts`).
  */
 test.setTimeout(120_000)
+// comparten los puertos: de a uno
+test.describe.configure({ mode: 'default' })
 
 const API_PORT = 8310
 const API = `http://127.0.0.1:${API_PORT}`
@@ -40,6 +43,8 @@ async function loadMax(page: Page, exercise: string, kg: string): Promise<void> 
   await card(page, exercise).getByRole('button', { name: 'Cargar RM' }).click()
   const sheet = page.getByRole('dialog', { name: `Tu RM de ${exercise}` })
   await sheet.getByLabel('RM (kg)').fill(kg)
+  // recién abierta la hoja ignora "Guardar RM": sería el segundo toque de un toque doble
+  await page.waitForTimeout(DOUBLE_TAP_MS)
   await sheet.getByRole('button', { name: 'Guardar RM' }).click()
   await expect(sheet).toHaveCount(0)
 }
@@ -52,6 +57,43 @@ async function liftNext(page: Page, kg: string): Promise<void> {
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect.poll(() => count(page, 'setLogs')).toBe(before + 1)
 }
+
+test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser }) => {
+  const { page } = await Device.open(browser, 'iphone', 4311, API)
+  await enterAs(page, 'ana')
+  await importRoutine(page, rutina)
+  await startDay(page, 'lunes')
+  await liftNext(page, '55')
+
+  const button = card(page, 'Sentadilla').getByRole('button', { name: 'Cargar RM' })
+  const sheet = page.getByRole('dialog', { name: 'Tu RM de Sentadilla' })
+  const save = sheet.getByRole('button', { name: 'Guardar RM' })
+  const center = async (locator: typeof button) => {
+    const box = (await locator.boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  // dónde queda "Guardar RM", para poner "Cargar RM" justo ahí
+  await button.tap()
+  const target = await center(save)
+  await sheet.getByRole('button', { name: 'Cancelar' }).click()
+  // con lugar de sobra para desplazar la página en cualquier sentido
+  await page.evaluate(() => { document.querySelector('main')!.style.paddingBlock = '100vh' })
+  const from = await center(button)
+  await page.evaluate((dy) => window.scrollBy(0, dy), from.y - target.y)
+  const spot = await center(button)
+
+  await page.touchscreen.tap(spot.x, spot.y)
+  await expect(save).toBeVisible()
+  const second = (await save.boundingBox())!
+  expect(spot.y).toBeGreaterThan(second.y)
+  expect(spot.y).toBeLessThan(second.y + second.height)
+  await page.touchscreen.tap(spot.x, spot.y)
+
+  await page.waitForTimeout(DOUBLE_TAP_MS)
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByLabel('RM (kg)')).not.toHaveValue('')
+  expect(await count(page, 'exerciseMaxes')).toBe(0)
+})
 
 test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo en los dos dispositivos', async ({ browser }) => {
   const iphone = await Device.open(browser, 'iphone', 4311, API)

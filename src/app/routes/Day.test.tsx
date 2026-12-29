@@ -7,6 +7,7 @@ import { repos, renderScreen, resetDb } from '../../test/renderScreen'
 import { db } from '../../data/db'
 import { swap, join } from '../../domain/overrides'
 import { formatShortDate } from '../../lib/format'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 import type { RoutineDraft, RoutineItem, RoutineTree, Session, SetLog } from '../../domain/types'
 
 const draft = (): RoutineDraft => ({
@@ -745,6 +746,8 @@ describe('carga por porcentaje del RM', () => {
     expect(dialog.getByLabelText('RM (kg)')).toHaveValue('58')
     expect(dialog.getByText('Estimado con 50 kg × 5')).toBeInTheDocument()
     expect(dialog.getByText('Tu carga (75%) va a ser de 42,5 kg.')).toBeInTheDocument()
+    // recién abierta la hoja ignora "Guardar RM"
+    await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(dialog.getByRole('button', { name: 'Guardar RM' }))
 
     expect(await squatCard.findByRole('button', { name: 'Serie 1, la que sigue: 42,5 kg por 5' })).toBeInTheDocument()
@@ -771,6 +774,8 @@ describe('carga por porcentaje del RM', () => {
     await user.click(front.getByRole('button', { name: 'Cargar RM' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Tu RM de Front Squat' }))
     await user.type(dialog.getByLabelText('RM (kg)'), '40')
+    // recién abierta la hoja ignora "Guardar RM"
+    await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(dialog.getByRole('button', { name: 'Guardar RM' }))
     expect(await front.findByText('75% de tu RM de 40 kg')).toBeInTheDocument()
   })

@@ -4,12 +4,19 @@ import userEvent from '@testing-library/user-event'
 import { MaxSheet } from './MaxSheet'
 import { ReposProvider } from '../data/ReposProvider'
 import type { Estimate } from '../domain/rm'
+import { DOUBLE_TAP_MS } from '../lib/touch'
 import { repos, resetDb } from '../test/renderScreen'
 
 const estimate: Estimate = { kg: 64, weightKg: 55, reps: 5, doneAt: '2026-12-27T12:00:00.000Z', rough: false }
 const ROUGH = 'Con más de 10 repeticiones el cálculo es menos preciso.'
 
-function setup(props: Partial<React.ComponentProps<typeof MaxSheet>> = {}) {
+/** Como si la hoja llevara abierta lo suficiente para responder. */
+function afterDoubleTap() {
+  const now = Date.now.bind(Date)
+  vi.spyOn(Date, 'now').mockImplementation(() => now() + DOUBLE_TAP_MS)
+}
+
+function setup(props: Partial<React.ComponentProps<typeof MaxSheet>> = {}, { justOpened = false } = {}) {
   const onClose = vi.fn()
   const user = userEvent.setup()
   render(
@@ -18,6 +25,7 @@ function setup(props: Partial<React.ComponentProps<typeof MaxSheet>> = {}) {
     </ReposProvider>,
   )
   const dialog = screen.getByRole('dialog')
+  if (!justOpened) afterDoubleTap()
   return { user, onClose, dialog, backdrop: dialog.parentElement!, input: screen.getByLabelText('RM (kg)') }
 }
 
@@ -96,6 +104,19 @@ describe('hoja del RM', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(await saved()).toHaveLength(1)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('recién abierta ignora guardar y el toque afuera: es el segundo toque del gesto que la abrió', async () => {
+    const { user, onClose, backdrop } = setup({ estimate }, { justOpened: true })
+    await user.click(save())
+    await user.click(backdrop)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await saved()).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+    afterDoubleTap()
+    await user.click(save())
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(await saved()).toHaveLength(1)
   })
 
   test('si no se puede guardar avisa, no se cierra y deja reintentar', async () => {

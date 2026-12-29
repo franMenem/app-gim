@@ -3,6 +3,7 @@ import { useRepos } from '../data/ReposProvider'
 import { loadEffects } from '../domain/load'
 import type { Estimate } from '../domain/rm'
 import { formatWeight, parseWeight } from '../domain/text'
+import { DOUBLE_TAP_MS } from '../lib/touch'
 import { useVisibleArea } from '../lib/useVisibleArea'
 
 type Props = {
@@ -38,6 +39,9 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
   const [text, setText] = useState(initial)
   const [error, setError] = useState<string>()
   const saving = useRef(false)
+  // aparece bajo el dedo: el segundo toque de un toque doble no puede guardar ni cerrar
+  const shownAt = useRef(Date.now())
+  const justOpened = () => Date.now() - shownAt.current < DOUBLE_TAP_MS
   const input = useRef<HTMLInputElement>(null)
   const area = useVisibleArea()
   const title = `Tu RM de ${exerciseName}`
@@ -48,6 +52,7 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (justOpened()) return
     if (kg === undefined) return setError(INVALID)
     // un toque doble no crea dos filas: solo se vuelve a permitir si falló
     if (saving.current) return
@@ -66,7 +71,7 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
     <div
       className="fixed inset-x-0 top-0 z-30 flex h-dvh items-start bg-black/60"
       style={area}
-      onClick={() => { if (text === initial) onClose() }}
+      onClick={() => { if (!justOpened() && text === initial) onClose() }}
     >
       <form
         role="dialog"
