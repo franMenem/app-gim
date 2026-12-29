@@ -198,3 +198,21 @@ def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_p
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select current_week, week_cut_at from routines").fetchone() == (None, None)
         assert conn.execute("select week from sessions").fetchone() == (None,)
+
+def test_las_carreras_se_suman_sin_tocar_lo_que_ya_estaba(empty_pg, monkeypatch, tmp_path):
+    before = [name for name in MIGRATIONS if name < "013"]
+    for name in before:
+        (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr("server.migrate.MIGRATIONS", tmp_path)
+        assert migrate(empty_pg) == before
+    with psycopg.connect(empty_pg) as conn:
+        conn.execute(
+            "insert into food_marks (owner_id, id, day, meal, name, item_id, created_at, updated_at, rev) "
+            "values ('ana', 'k1', '2026-12-21', 'lunch', 'Fruta', 'x', now(), now(), 1)"
+        )
+        saved = conn.execute("select * from food_marks").fetchall()
+    assert "013_runs.sql" in migrate(empty_pg)
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select * from food_marks").fetchall() == saved
+        assert conn.execute("select count(*) from runs").fetchone() == (0,)

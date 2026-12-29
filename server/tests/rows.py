@@ -96,3 +96,9 @@ def diet_note(id="pautas", updated=T0, **fields):
 def food_mark(id="k1", updated=T0, **fields):
     base = {"day": "2026-12-21", "meal": "lunch", "name": "Fruta", "itemId": "x2"}
     return _row(id, updated, {**base, **fields})
+
+
+def run(id="c1", updated=T0, **fields):
+    """Una carrera seguida; por pasadas lleva `intervals` en vez de distancia y tiempo."""
+    base = {"day": "2026-12-21", "name": "Ronda lunar", "distanceMeters": 5000, "durationSeconds": 1880}
+    return _row(id, updated, {**base, **fields})

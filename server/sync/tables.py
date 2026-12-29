@@ -49,5 +49,6 @@ TABLES = {
         Table("dietDays", "diet_days", models.DietDay),
         Table("dietNotes", "diet_notes", models.DietNote),
         Table("foodMarks", "food_marks", models.FoodMark),
+        Table("runs", "runs", models.Run),
     )
 }

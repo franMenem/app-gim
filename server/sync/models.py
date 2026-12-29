@@ -289,6 +289,21 @@ class FoodMark(Row):
     item_id: Ref
 
 
+class RunInterval(Wire):
+    distance_meters: Int | None = None
+    duration_seconds: Int | None = None
+
+
+class Run(Row):
+    day: CalendarDay
+    name: Text
+    distance_meters: Int | None = None
+    duration_seconds: Int | None = None
+    intervals: Annotated[list[RunInterval], Field(max_length=100)] | None = None
+    rest_seconds: Int | None = None
+    notes: Text | None = None
+
+
 class Delete(Wire):
     id: Id
     updated_at: Stamp

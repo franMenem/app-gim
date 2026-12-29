@@ -10,7 +10,7 @@ from server.sync.tables import TABLES
 
 from .rows import (
     calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, reminder, reminder_log, routine, routine_day, routine_item, session, set_log,
-    diet_day, diet_note, food_mark,
+    diet_day, diet_note, food_mark, run,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures"
@@ -21,6 +21,7 @@ ROWS = {
     "foodEntries": food_entry, "customFoods": custom_food, "calorieGoals": calorie_goal,
     "exerciseAliases": exercise_alias,
     "dietDays": diet_day, "dietNotes": diet_note, "foodMarks": food_mark,
+    "runs": run,
 }
 
 CASES = [(kind, table, field) for kind, group in SHARED.items() for table, fields in group["campos"].items() for field in fields]

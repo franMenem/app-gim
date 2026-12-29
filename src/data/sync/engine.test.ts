@@ -11,7 +11,7 @@ import { isSyncing, syncNow } from './engine'
 import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES } from './track'
+import { CURSOR_KEY, nextStamp, SYNCED_TABLES, trackDelete, trackPut } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -1187,5 +1187,37 @@ describe('avisos', () => {
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
     expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
     expect(await iphone.db.outbox.count()).toBe(0)
+  })
+})
+
+describe('carreras entre dos dispositivos', () => {
+  const RUN = { day: '2026-12-26', name: 'Ronda lunar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90 }
+  async function save(device: Device, id: string, fields: object = {}) {
+    await device.db.transaction('rw', device.db.runs, device.db.outbox, device.db.meta, async () => {
+      const stamp = await nextStamp(device.db)
+      const row = { id, createdAt: stamp, ...RUN, ...fields, updatedAt: stamp }
+      await device.db.runs.put(row)
+      await trackPut(device.db, 'runs', [row])
+    })
+  }
+
+  test('anotadas sin señal quedan las dos, con las pasadas completas; editar y borrar llegan al otro', async () => {
+    await save(iphone, 'a')
+    later()
+    await save(compu, 'b', { intervals: undefined, restSeconds: undefined, distanceMeters: 5000 })
+    await settle()
+    await expectSame()
+    expect((await compu.db.runs.get('a'))?.intervals).toEqual(RUN.intervals)
+    expect(await iphone.db.runs.count()).toBe(2)
+
+    later()
+    await save(compu, 'a', { name: 'Ronda solar' })
+    await compu.db.transaction('rw', compu.db.runs, compu.db.outbox, compu.db.meta, async () => {
+      await compu.db.runs.delete('b')
+      await trackDelete(compu.db, 'runs', [{ id: 'b', updatedAt: await nextStamp(compu.db) }])
+    })
+    await settle()
+    await expectSame()
+    expect((await iphone.db.runs.toArray()).map((r) => [r.id, r.name])).toEqual([['a', 'Ronda solar']])
   })
 })

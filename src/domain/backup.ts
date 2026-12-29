@@ -1,7 +1,7 @@
 import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './reminders'
 import type {
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog,
-  DietDay, DietNote, FoodMark,
+  DietDay, DietNote, FoodMark, Run,
 } from './types'
 
 export type BackupV1 = {
@@ -17,6 +17,8 @@ export type BackupV1 = {
   exerciseAliases?: ExerciseAlias[]
   /** Faltan en los respaldos de antes de la dieta. */
   dietDays?: DietDay[]; dietNotes?: DietNote[]; foodMarks?: FoodMark[]
+  /** Falta en los respaldos de antes de las carreras. */
+  runs?: Run[]
 }
 
 export type BackupValidation =
@@ -102,11 +104,15 @@ const ROW_CHECKS = {
   }),
   dietNotes: shape({ ...STAMP, text: str }),
   foodMarks: shape({ ...STAMP, day: isCalendarDay, meal: str, name: str, itemId: str }),
+  runs: shape(
+    { ...STAMP, day: isCalendarDay, name: str },
+    { distanceMeters: int, durationSeconds: int, intervals: arrayOf(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
+  ),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 /** Tablas sumadas después: un respaldo anterior no las trae. */
-const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'dietDays', 'dietNotes', 'foodMarks'])
+const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'dietDays', 'dietNotes', 'foodMarks', 'runs'])
 
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }

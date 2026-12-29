@@ -58,7 +58,7 @@ const withoutStamps = (backup: BackupV1) => {
     sessions: clean(backup.sessions), setLogs: clean(backup.setLogs), exerciseMaxes: clean(backup.exerciseMaxes ?? []),
     reminders: clean(backup.reminders ?? []), reminderLogs: clean(backup.reminderLogs ?? []),
     foodEntries: clean(backup.foodEntries ?? []), customFoods: clean(backup.customFoods ?? []),
-    calorieGoals: clean(backup.calorieGoals ?? []), exerciseAliases: clean(backup.exerciseAliases ?? []),
+    calorieGoals: clean(backup.calorieGoals ?? []), exerciseAliases: clean(backup.exerciseAliases ?? []), runs: clean(backup.runs ?? []),
   }
 }
 
@@ -302,7 +302,7 @@ describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs'] as const
   const DIET = ['dietDays', 'dietNotes', 'foodMarks'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...DIET] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...DIET, 'runs'] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -317,14 +317,16 @@ describe('restaurar un archivo de cada época', () => {
     await db.dietDays.put({ id: name, name, position: 0, weekdays: [], meals: {}, createdAt: at, updatedAt: at })
     await db.dietNotes.put({ id: 'pautas', text: name, createdAt: at, updatedAt: at })
     await db.foodMarks.put({ id: name, day: '2026-10-19', meal: 'lunch', name, itemId: 'x', createdAt: at, updatedAt: at })
+    await db.runs.put({ id: name, day: '2026-10-19', name, distanceMeters: 1000, createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos, comida, nombres anteriores ni dieta', [...ADDED]],
-    ['sin avisos, comida, nombres anteriores ni dieta', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...DIET]],
-    ['sin comida, nombres anteriores ni dieta', [...FOOD, 'exerciseAliases' as const, ...DIET]],
-    ['sin nombres anteriores ni dieta', ['exerciseAliases' as const, ...DIET]],
-    ['sin dieta', [...DIET]],
+    ['sin RM, avisos, comida, nombres anteriores, dieta ni carreras', [...ADDED]],
+    ['sin avisos, comida, nombres anteriores, dieta ni carreras', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...DIET, 'runs' as const]],
+    ['sin comida, nombres anteriores, dieta ni carreras', [...FOOD, 'exerciseAliases' as const, ...DIET, 'runs' as const]],
+    ['sin nombres anteriores, dieta ni carreras', ['exerciseAliases' as const, ...DIET, 'runs' as const]],
+    ['sin dieta ni carreras', [...DIET, 'runs' as const]],
+    ['sin carreras', ['runs' as const]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
@@ -637,5 +639,49 @@ describe('avisos en el respaldo', () => {
     await taken('Creatina')
     await importBackup({ ...(await exportBackup()), reminders: [], reminderLogs: [] })
     expect([await names(), await logNames()]).toEqual([[], []])
+  })
+})
+
+describe('respaldo y carreras', () => {
+  const RUN = {
+    id: 'c1', day: '2026-12-28', name: 'Ronda lunar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90,
+    createdAt: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z',
+  }
+  const notes = async () => (await db.outbox.toArray()).filter((o) => o.table === 'runs').map((o) => [o.key, o.op])
+
+  test('exportar las incluye y restaurar las devuelve; la que sobra va como borrado', async () => {
+    await db.runs.add(RUN)
+    const exported = await exportBackup()
+    expect(exported.runs).toEqual([RUN])
+    const validated = validateBackup(JSON.parse(JSON.stringify(exported)))
+    if (!validated.ok) throw new Error(validated.message)
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    await db.runs.clear()
+    await db.runs.add({ ...RUN, id: 'c2' })
+
+    await importBackup(validated.backup)
+
+    expect((await db.runs.toArray()).map(({ updatedAt: _u, ...row }) => row)).toEqual([(({ updatedAt: _u, ...row }) => row)(RUN)])
+    expect((await notes()).sort()).toEqual([['runs:c1', 'put'], ['runs:c2', 'delete']])
+  })
+
+  test('un respaldo que no las trae no las toca', async () => {
+    const old = await exportBackup()
+    delete old.runs
+    await db.runs.add(RUN)
+
+    await importBackup(old)
+
+    expect(await db.runs.toArray()).toEqual([RUN])
+  })
+
+  test('cuentan entre los datos del teléfono y para el recordatorio', async () => {
+    expect(await countData()).not.toHaveProperty('runs')
+    expect(await backupReminderDue(at('2026-12-29T08:00:00.000Z'))).toBe(false)
+    await db.runs.add(RUN)
+    expect((await countData()).runs).toBe(1)
+    expect(await backupReminderDue(at('2026-12-29T08:00:00.000Z'))).toBe(true)
+    await markBackupDone(at('2026-12-28T11:00:00.000Z'))
+    expect(await backupReminderDue(at('2027-01-10T08:00:00.000Z'))).toBe(false)
   })
 })

@@ -42,6 +42,10 @@ function validBackup(): BackupV1 {
     ] }] } }],
     dietNotes: [{ id: 'pautas', ...stamp, text: 'De base: verduras.' }],
     foodMarks: [{ id: 'k1', ...stamp, day: '2026-10-20', meal: 'lunch', name: 'Fruta', itemId: 'x2' }],
+    runs: [
+      { id: 'c1', ...stamp, day: '2026-10-20', name: 'Ronda lunar', distanceMeters: 5000, durationSeconds: 1880, notes: 'suave' },
+      { id: 'c2', ...stamp, day: '2026-10-21', name: 'Ronda solar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90 },
+    ],
   }
 }
 
@@ -258,5 +262,30 @@ describe('la dieta en el respaldo', () => {
     ['sin comidas', (d) => { delete d.meals }],
   ])('rechaza %s', (_name, change) => {
     expect(ok(withDay(change))).toBe(false)
+  })
+})
+
+describe('las carreras en el respaldo', () => {
+  const ok = (json: unknown) => validateBackup(json).ok
+  const withRun = (change: (run: Record<string, any>) => void) => mutate((b) => change(b.runs[1]))
+
+  test('un respaldo anterior no las trae', () => {
+    expect(ok(mutate((b) => { delete b.runs }))).toBe(true)
+  })
+
+  test('acepta más de cien pasadas: los topes de pantalla no van acá', () => {
+    expect(ok(withRun((r) => { r.intervals = Array.from({ length: 101 }, () => ({ distanceMeters: 100 })) }))).toBe(true)
+  })
+
+  test.each<[string, (run: Record<string, any>) => void]>([
+    ['pasadas que no son una lista', (r) => { r.intervals = {} }],
+    ['una pasada que no es un objeto', (r) => { r.intervals = [400] }],
+    ['metros con decimales', (r) => { r.intervals[0].distanceMeters = 1.5 }],
+    ['segundos como texto', (r) => { r.intervals[0].durationSeconds = '105' }],
+    ['un null adentro', (r) => { r.intervals[0].distanceMeters = null }],
+    ['un día que no existe', (r) => { r.day = '2026-02-30' }],
+    ['sin nombre', (r) => { delete r.name }],
+  ])('rechaza %s', (_name, change) => {
+    expect(ok(withRun(change))).toBe(false)
   })
 })
