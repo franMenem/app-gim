@@ -101,17 +101,40 @@ test('un vaso en cada dispositivo sin señal: al volver quedan los dos y el tota
   expect((await dump(iphone.page)).waterLogs).toEqual((await dump(compu.page)).waterLogs)
 })
 
-test('capturas a 390 y 320 px, sin barra horizontal', async ({ browser }, info) => {
+test('capturas a 390 y 320 px con avisos, cartel de compra y agua, sin barra horizontal', async ({ browser }, info) => {
   const iphone = await connected(browser, 'iphone')
   const { page } = iphone
   await setGoal(page, '2000')
   await glass(page).click()
+
+  await page.goto('/avisos')
+  await page.getByRole('link', { name: 'Agregar aviso' }).click()
+  await page.getByLabel('Qué te recuerdo').fill('Creatina')
+  await page.getByRole('switch', { name: 'Llevar la cuenta' }).click()
+  await page.getByLabel('Cuánto tomo cada vez').fill('5')
+  await page.getByLabel('Cuánto tengo ahora').fill('15')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByRole('region', { name: 'Mis avisos' })).toContainText('Creatina')
+  await page.goto('/')
+  await expect(page.getByText(/Te queda Creatina para .* Comprá más\./)).toBeVisible()
+  await expect(card(page)).toBeVisible()
 
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/', '/agua', '/agua/ajustes']) {
       await page.goto(path)
       await expect(page.getByRole('main')).toBeVisible()
+      if (path === '/') {
+        // el cartel de compra es lo último: llegando al final tiene que quedar entero por encima de la barra
+        const buy = page.getByText(/Te queda Creatina para .* Comprá más\./)
+        await expect(buy).toBeVisible()
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        const nav = (await page.getByRole('navigation').boundingBox())!
+        const box = (await buy.boundingBox())!
+        expect(box.y + box.height, `cartel de compra a ${width}`).toBeLessThanOrEqual(nav.y)
+        await page.screenshot({ path: info.outputPath(`hoy-abajo-${width}.png`) })
+        await page.evaluate(() => window.scrollTo(0, 0))
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} a ${width}`).toBeLessThanOrEqual(width)
       await page.screenshot({ path: info.outputPath(`agua${path.replaceAll('/', '-')}-${width}.png`), fullPage: true })
     }
