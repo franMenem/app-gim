@@ -151,6 +151,25 @@ describe('hoja del RM', () => {
     expect(screen.queryByText(/Tu carga/)).not.toBeInTheDocument()
   })
 
+  test('al cerrarse devuelve el foco al botón que la abrió, si sigue en pantalla', async () => {
+    const opener = document.body.appendChild(document.createElement('button'))
+    const gone = document.body.appendChild(document.createElement('button'))
+    const sheet = (
+      <ReposProvider repos={repos}>
+        <MaxSheet exerciseName="Back Squat" targetLoads={[]} onClose={() => undefined} />
+      </ReposProvider>
+    )
+    opener.focus()
+    render(sheet).unmount()
+    expect(opener).toHaveFocus()
+    gone.focus()
+    const second = render(sheet)
+    gone.remove()
+    second.unmount()
+    expect(document.body).toHaveFocus()
+    opener.remove()
+  })
+
   test('se cierra con Escape, con Cancelar y tocando afuera si no se escribió nada', async () => {
     const { user, input, backdrop, onClose } = setup({ estimate })
     await user.click(backdrop)

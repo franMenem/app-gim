@@ -502,6 +502,18 @@ describe('lista "Tus RM"', () => {
     expect(within(await maxCard()).getByText('58 kg')).toBeInTheDocument()
   })
 
+  test('el foco pasa a "Borrar", que anuncia la pregunta, y al cancelar vuelve al tacho', async () => {
+    const { user } = renderHistory('press banca')
+    await maxCard()
+    const trash = () => within(rows()[0]).getByRole('button', { name: /Borrar RM de 61 kg/ })
+    await user.click(trash())
+    const confirm = within(rows()[0]).getByRole('button', { name: 'Borrar' })
+    expect(confirm).toHaveFocus()
+    expect(confirm).toHaveAccessibleDescription('¿Borrar este RM?')
+    await user.click(within(rows()[0]).getByRole('button', { name: 'Cancelar' }))
+    expect(trash()).toHaveFocus()
+  })
+
   test('si no se puede borrar lo avisa y la fila queda', async () => {
     vi.spyOn(repos.maxes, 'remove').mockRejectedValue(new Error('base rota'))
     const { user } = renderHistory('press banca')

@@ -48,7 +48,15 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
   const kg = parseMax(text)
   const effects = kg === undefined ? [] : loadEffects(targetLoads, week, currentKg, kg)
 
-  useEffect(() => input.current?.focus(), [])
+  // quién tenía el foco antes de que la hoja se lo lleve
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+
+  useEffect(() => {
+    input.current?.focus()
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [opener])
 
   async function submit(event: FormEvent) {
     event.preventDefault()

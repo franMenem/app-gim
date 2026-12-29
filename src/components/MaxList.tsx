@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRepos } from '../data/ReposProvider'
 import { formatWeight } from '../domain/text'
 import type { ExerciseMax } from '../domain/types'
@@ -11,6 +11,8 @@ export function MaxList({ maxes }: { maxes: ExerciseMax[] }) {
   const repos = useRepos()
   const [asking, setAsking] = useState<string>()
   const [error, setError] = useState<string>()
+  // al cancelar, el foco vuelve al tacho de esa fila, que se vuelve a montar
+  const returnTo = useRef<string>()
 
   async function remove(id: string) {
     setAsking(undefined)
@@ -30,15 +32,20 @@ export function MaxList({ maxes }: { maxes: ExerciseMax[] }) {
           <li key={max.id} className={`flex min-h-14 items-center gap-2 py-1.5 pl-3.5 pr-1.5 ${i > 0 ? 'border-t border-line' : ''}`}>
             {asking === max.id ? (
               <>
-                <span className="flex-1 font-semibold">¿Borrar este RM?</span>
-                <button type="button" onClick={() => void remove(max.id)} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold text-warn">Borrar</button>
-                <button type="button" onClick={() => setAsking(undefined)} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold">Cancelar</button>
+                <span id={`borrar-rm-${max.id}`} className="flex-1 font-semibold">¿Borrar este RM?</span>
+                <button type="button" autoFocus aria-describedby={`borrar-rm-${max.id}`} onClick={() => void remove(max.id)} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold text-warn">Borrar</button>
+                <button type="button" onClick={() => { returnTo.current = max.id; setAsking(undefined) }} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold">Cancelar</button>
               </>
             ) : (
               <>
                 <span className="flex-1 text-soft">{`${formatShortDate(max.setAt)} · ${max.source === 'estimated' ? 'estimado' : 'a mano'}`}</span>
                 <span className="font-semibold tabular-nums">{formatWeight(max.weightKg)} kg</span>
                 <button
+                  ref={(el) => {
+                    if (!el || returnTo.current !== max.id) return
+                    returnTo.current = undefined
+                    el.focus()
+                  }}
                   type="button"
                   aria-label={`Borrar RM de ${formatWeight(max.weightKg)} kg del ${formatShortDate(max.setAt)}`}
                   onClick={() => setAsking(max.id)}
