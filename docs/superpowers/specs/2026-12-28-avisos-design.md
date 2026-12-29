@@ -99,8 +99,9 @@ La zona horaria es del dispositivo y no de la cuenta: suena a las 9 de donde est
 **Planear** tiene dos partes. Primero, los renglones: para cada dispositivo calcula qué avisos caen en las próximas 14 horas
 y deja `reminder_sends` igual a eso: agrega los que faltan, corrige `due_at` si cambió la zona (y vacía su `queued_at`) y
 saca los `pending` futuros que ya no van. Solo agrega horas futuras: crear a las 14:00 un aviso de las 13:00 no manda nada
-hoy. **Se calculan en la misma transacción que guarda los avisos o el dispositivo**, con la cuenta trabada: o queda todo, o
-nada. Después, afuera, manda a la cola un mensaje por cada hora distinta que tenga renglones sin `queued_at`, `{ owner, at
+hoy. **Se calculan en la misma transacción que guarda los avisos o el dispositivo**, con la cuenta trabada. Si el cálculo falla,
+se deshace solo esa parte y los avisos se guardan igual: un error ahí no puede frenar la sincronización de los
+entrenamientos; lo rehace el próximo cambio o la corrida de cada 6 horas. Después, afuera, manda a la cola un mensaje por cada hora distinta que tenga renglones sin `queued_at`, `{ owner, at
 }`, con demora hasta ese momento **redondeada para arriba**, y anota `queued_at`. Si por el cambio de zona la hora quedó
 atrás hace menos de 2 horas, va sin demora.
 
@@ -204,7 +205,8 @@ prendidos se mira la suscripción:
 |---|---|
 | Suscripción y permiso | La manda al servidor, como mucho una vez por hora desde el último envío que salió bien. Cambiar la suscripción, la zona o la contraseña, o volver a ponerla, anula ese tope hasta que uno salga bien |
 | Permiso, sin suscripción o con otra clave pública | Se suscribe de nuevo; si iOS no deja, muestra "Este teléfono dejó de recibir avisos" con un botón |
-| Sin permiso | Muestra cómo volver a darlo en Ajustes |
+| Permiso denegado | Muestra cómo volver a darlo en Ajustes |
+| Permiso sin contestar (iOS lo reinició) | "Este teléfono dejó de recibir avisos" con el botón, que lo vuelve a pedir |
 | El servidor contesta `subscription_gone` | Da de baja la suscripción y se suscribe de nuevo; si iOS no deja, "Este teléfono dejó de recibir avisos" con el botón |
 | El servidor contesta 401 (el acceso venció) | Avisos y Hoy dicen "Este teléfono no va a sonar hasta que pongas tu contraseña", con el enlace a Cuenta |
 
@@ -217,8 +219,8 @@ alcanza con la baja local: el próximo envío da 410 y el servidor deja de manda
   deshace. "Ver todos" lleva a Avisos. Sin ningún aviso, una sola fila: "Avisos y suplementos". No cambia con un
   entrenamiento abierto. También está sin rutina cargada.
 - **Avisos** (`/avisos`): interruptor de este teléfono, lista con un interruptor por aviso, Agregar aviso, Historial y, con
-  los avisos prendidos, "Mandar uno de prueba". Con `?aviso=<id>&dia=<día>` muestra arriba ese aviso, grande; vale también
-  después de medianoche. Si el aviso ya no existe, se ve la lista normal.
+  los avisos prendidos, "Mandar uno de prueba". Con `?aviso=<id>&dia=<día>` muestra solo ese aviso, grande, y
+  lo demás de ese día, como en el dibujo; vale también después de medianoche. Si el aviso ya no existe, se ve la lista normal.
 - **Agregar o cambiar** (`/avisos/nuevo`, `/avisos/:id`): nombre con ejemplos para tocar, hora, días (todos marcados al
   empezar) y Borrar con confirmación.
 - **Historial** (`/avisos/historial`): por nombre, un mes por vez, los días tomados y cuántos fueron. Dos avisos con el mismo
@@ -241,7 +243,7 @@ El menú de abajo no cambia; en `/avisos` se esconde, como en Cuenta.
 | Dos teléfonos con la misma cuenta | Suena en los dos |
 | Se sale y entra otra persona en el mismo teléfono | Empieza con los avisos apagados; al prenderlos, el teléfono queda para esa cuenta |
 | La contraseña se cambió en otro aparato | Este teléfono no suena hasta volver a ponerla, y la app lo dice |
-| Cambio de hora oficial | La hora que no existe suena a la siguiente que sí; la repetida, una vez |
+| Cambio de hora oficial | La hora que no existe suena corrida lo que saltó el reloj (2:30 pasa a 3:30); la repetida, una vez |
 | Se publica una versión con mensajes en espera | Los atiende la versión que los mandó, con los datos actuales |
 | Modo silencio o concentración | Manda el iPhone: es una notificación común |
 
