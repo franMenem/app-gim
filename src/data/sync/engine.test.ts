@@ -1307,6 +1307,46 @@ describe('el servidor conocido es de cada versión', () => {
   })
 })
 
+describe('sesión abierta que queda sin su rutina (FUN-21)', () => {
+  test('si la base vuelve atrás y deshace un descarte, vuelve abierta sin rutina y se puede cerrar', async () => {
+    const { routine, session } = await startWorkout(iphone)
+    expect(await sync(iphone)).toBe('ok')
+    const point = server.checkpoint()
+    later()
+    await iphone.sessions.discard(session.id)
+    expect(await sync(iphone)).toBe('ok')
+    later()
+    await iphone.routines.remove(routine.id)
+    server.rollback(point)
+
+    expect(await sync(iphone)).toBe('ok')
+    expect((await iphone.sessions.getOpen())?.id).toBe(session.id)
+    expect(await iphone.db.routines.count()).toBe(0)
+
+    later()
+    await iphone.sessions.finish(session.id, {})
+    expect(await sync(iphone)).toBe('ok')
+    expect(await iphone.sessions.getOpen()).toBeUndefined()
+  })
+
+  test('sin vuelta atrás es pasajero: la repone el dispositivo que todavía tiene la rutina', async () => {
+    const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
+    await settle()
+    const tree = (await iphone.routines.getTree(routine.id))!
+    later()
+    await iphone.sessions.start(routine.id, tree.days[0].id)
+    expect(await sync(iphone)).toBe('ok')
+    later()
+    await compu.routines.remove(routine.id)
+    expect(await sync(compu)).toBe('ok')
+    expect(await compu.db.routines.count()).toBe(0) // todavía no la repuso nadie
+
+    await settle()
+    await expectSame()
+    expect(await compu.db.routines.get(routine.id)).toBeDefined()
+  })
+})
+
 describe('sumar una tabla sincronizada después (claves con otro sufijo)', () => {
   const rice = {
     foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
