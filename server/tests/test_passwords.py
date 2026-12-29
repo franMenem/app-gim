@@ -3,7 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from server.passwords import hash_password, password_problem, username_key, username_problem, verify_password
+from server.passwords import NOBODY, hash_password, password_problem, username_key, username_problem, verify_password
+
+# acá `scrypt` va con el costo de producción; en el resto de las pruebas se abarata (`conftest.py`)
+pytestmark = pytest.mark.scrypt_real
 
 
 @pytest.mark.parametrize("username", ["ana", "Ana.Garcia-1", "a_b", " fran ", "x" * 30])
@@ -35,6 +38,8 @@ def test_la_huella_guarda_los_parametros_y_una_sal_propia():
     assert first != second
     name, log_n, r, p, salt, digest = first.split("$")
     assert (name, log_n, r, p) == ("scrypt", "15", "8", "3")
+    # y la de un usuario que no existe cuesta lo mismo
+    assert NOBODY.split("$")[:4] == [name, log_n, r, p]
     assert len(base64.b64decode(salt)) == 16 and base64.b64decode(digest)
     assert verify_password("una clave de prueba", first)
     assert not verify_password("una clave de pruebas", first)
