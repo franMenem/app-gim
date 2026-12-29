@@ -4,7 +4,7 @@ import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1, validateBackupText } from '../domain/backup'
 import mainBackup from '../domain/fixtures/respaldo-main.json'
-import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
+import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
 const { routines, sessions, maxes, meta, reminders, food } = createRepos()
@@ -254,6 +254,7 @@ describe('restaurar como cambio nuevo', () => {
     await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-10-22T11:00:00.000Z', json: '{}' })
     await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await meta.set(CURSOR_KEY, '42')
+    await meta.set(SERVER_KEY, 'servidor-1')
     await meta.set('lastSyncAt', '2026-10-22T12:00:00.000Z')
     await meta.set('syncProblem', 'offline')
 
@@ -263,6 +264,7 @@ describe('restaurar como cambio nuevo', () => {
     expect(await db.snapshots.count()).toBe(1)
     expect(await meta.get('cloudConnectedAt')).toBe('2026-10-22T11:00:00.000Z')
     expect(await meta.get(CURSOR_KEY)).toBe('42')
+    expect(await meta.get(SERVER_KEY)).toBe('servidor-1')
     expect(await meta.get('lastSyncAt')).toBe('2026-10-22T12:00:00.000Z')
     expect(await meta.get('syncProblem')).toBe('offline')
   })
