@@ -98,7 +98,7 @@ class Routine(Row):
     is_active: bool
     activated_at: Stamp | None = None
     current_week: Int | None = None
-    week_started_at: Stamp | None = None
+    week_cut_at: Stamp | None = None
 
 
 class RoutineDay(Row):
@@ -133,6 +133,7 @@ class Session(Row):
     knee_pain: Int | None = None
     notes: Text | None = None
     overrides: Overrides
+    week: Int | None = None
 
 
 class SetLog(Row):

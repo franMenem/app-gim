@@ -4,7 +4,7 @@
       "routines": ["formatVersion", "durationWeeks", "currentWeek"],
       "routineDays": ["position"],
       "routineItems": ["position", "sets", "restSeconds"],
-      "sessions": ["heelPain", "kneePain"],
+      "sessions": ["heelPain", "kneePain", "week"],
       "setLogs": ["setNumber", "reps", "durationSeconds"]
     },
     "validos": [0, 1, 12, -1, 2147483647, -2147483648],
@@ -17,7 +17,7 @@
   },
   "fechas": {
     "campos": {
-      "routines": ["createdAt", "updatedAt", "activatedAt", "weekStartedAt"],
+      "routines": ["createdAt", "updatedAt", "activatedAt", "weekCutAt"],
       "routineDays": ["createdAt", "updatedAt"],
       "routineItems": ["createdAt", "updatedAt"],
       "sessions": ["createdAt", "updatedAt", "startedAt", "finishedAt"],

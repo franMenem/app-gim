@@ -110,6 +110,11 @@ def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_p
             "insert into routines (owner_id, id, name, format_version, is_active, created_at, updated_at, rev) "
             "values ('fran', 'r1', 'x', 1, true, now(), now(), nextval('sync_rev'))"
         )
+        conn.execute(
+            "insert into sessions (owner_id, id, routine_id, day_id, started_at, overrides, created_at, updated_at, rev) "
+            "values ('fran', 's1', 'r1', 'd1', now(), '{}', now(), now(), nextval('sync_rev'))"
+        )
     assert "007_routine_week.sql" in migrate(empty_pg)
     with psycopg.connect(empty_pg) as conn:
-        assert conn.execute("select current_week, week_started_at from routines").fetchone() == (None, None)
+        assert conn.execute("select current_week, week_cut_at from routines").fetchone() == (None, None)
+        assert conn.execute("select week from sessions").fetchone() == (None,)
