@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import type { MetaRepo } from '../data/repositories'
 
 /** Clave de `meta` que avisa que hay una versión nueva de la app esperando. */
@@ -30,6 +31,147 @@ export async function applyPendingUpdate(meta: MetaRepo): Promise<void> {
     // si no se pudo aplicar, la app sigue con la versión que tiene
   }
 }
+
+/* Lo que sigue mira el registro del navegador: es el dato real de si hay una versión en espera y no queda viejo. */
+
+export type UpdateState = 'none' | 'waiting' | 'applying' | 'failed'
+
+const APPLY_TIMEOUT_MS = 15_000
+const CHECK_EVERY_MS = 60_000
+
+let state: UpdateState = 'none'
+const listeners = new Set<() => void>()
+
+function setState(next: UpdateState): void {
+  if (next === state) return
+  state = next
+  listeners.forEach((listener) => listener())
+}
+
+let watcher: { check(): Promise<void>; apply(): void; stop(): void } | undefined
+
+/** Sigue las versiones del service worker registrado. Devuelve cómo dejar de hacerlo. */
+export function watchUpdates(registration: ServiceWorkerRegistration, reload = () => location.reload()): () => void {
+  watcher?.stop()
+  const container = navigator.serviceWorker
+  // sin service worker es la página de la primera instalación: nada de lo que la sirve queda viejo
+  const controlled = Boolean(container.controller)
+  let firstActive = registration.active
+  let offered: ServiceWorker | null = null // la que se está ofreciendo o aplicando
+  let target: ServiceWorker | undefined // la que se mandó a activar
+  let lastCheck: number | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let reloaded = false
+  let stopped = false
+  const tracked = new Set<ServiceWorker>()
+
+  function reloadOnce() {
+    if (reloaded) return
+    reloaded = true
+    reload()
+  }
+
+  /** La página no tiene service worker y el navegador ya activó otra versión sin esperarla. */
+  const swapped = () => !controlled && firstActive !== null && registration.active !== null && registration.active !== firstActive
+
+  function look() {
+    if (stopped) return
+    firstActive ??= registration.active
+    if (state === 'applying') return
+    // sin `active` es la primera instalación, no una actualización
+    const pending = registration.active ? (registration.waiting ?? (swapped() ? registration.active : null)) : null
+    if (!pending) setState('none')
+    else if (state === 'none' || (state === 'failed' && pending !== offered)) setState('waiting')
+    offered = pending
+  }
+
+  function onStateChange() {
+    if (target?.state === 'activated') reloadOnce()
+    else look()
+  }
+
+  function track(worker: ServiceWorker | null) {
+    if (!worker || tracked.has(worker)) return
+    tracked.add(worker)
+    worker.addEventListener('statechange', onStateChange)
+  }
+
+  const onUpdateFound = () => {
+    track(registration.installing)
+    look()
+  }
+  // los archivos de la versión vieja ya no están guardados, haya tocado Actualizar esta ventana u otra
+  const onControllerChange = () => {
+    if (controlled) reloadOnce()
+  }
+
+  async function check() {
+    look()
+    if (lastCheck !== undefined && Date.now() - lastCheck < CHECK_EVERY_MS) return
+    try {
+      await registration.update()
+    } catch {
+      return // sin señal: no gasta el tope
+    }
+    lastCheck = Date.now()
+    look()
+  }
+
+  function apply() {
+    if (state !== 'waiting' && state !== 'failed') return
+    const waiting = registration.active ? registration.waiting : null
+    if (!waiting) {
+      if (swapped()) return reloadOnce()
+      const retry = state === 'failed'
+      setState('none')
+      if (retry) void check()
+      return
+    }
+    offered = target = waiting
+    track(waiting)
+    setState('applying')
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (state === 'applying') setState('failed')
+    }, APPLY_TIMEOUT_MS)
+    waiting.postMessage({ type: 'SKIP_WAITING' })
+  }
+
+  function stop() {
+    stopped = true
+    clearTimeout(timer)
+    tracked.forEach((worker) => worker.removeEventListener('statechange', onStateChange))
+    registration.removeEventListener('updatefound', onUpdateFound)
+    container.removeEventListener('controllerchange', onControllerChange)
+    watcher = undefined
+    setState('none')
+  }
+
+  watcher = { check, apply, stop }
+  registration.addEventListener('updatefound', onUpdateFound)
+  container.addEventListener('controllerchange', onControllerChange)
+  track(registration.installing)
+  track(registration.waiting)
+  look()
+  return stop
+}
+
+/** Busca una versión nueva. Sin registro no hace nada y sin señal falla en silencio. */
+export async function checkForUpdate(): Promise<void> {
+  await watcher?.check()
+}
+
+/** Activa la versión en espera y recarga la página. */
+export function applyUpdate(): void {
+  watcher?.apply()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
+export const useUpdateState = (): UpdateState => useSyncExternalStore(subscribe, () => state)
 
 /** Le pide al navegador que no borre los datos de la app por falta de espacio. Nunca falla. */
 export async function requestPersistentStorage(): Promise<boolean> {
