@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
-  allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, startApi, startDay,
+  activeDb, allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, startApi, startDay,
   tickNext, uploaded,
 } from './apoyo'
 
@@ -196,6 +196,37 @@ async function fits(page: Page, box: Locator): Promise<void> {
   expect(cut).toEqual([])
 }
 
+/** Deja la rutina como la deja la actualización: sin semana elegida. La app no lo nota hasta recargar. */
+async function forgetWeek(page: Page): Promise<void> {
+  await page.evaluate(
+    (dbName) =>
+      new Promise<void>((done, reject) => {
+        const open = indexedDB.open(dbName)
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('routines', 'readwrite')
+          const all = tx.objectStore('routines').getAll()
+          all.onsuccess = () => {
+            for (const { currentWeek: _week, ...routine } of all.result) tx.objectStore('routines').put(routine)
+          }
+          tx.oncomplete = () => { db.close(); done() }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    await activeDb(page),
+  )
+  await page.reload()
+}
+
+/** Los botones de `box` miden al menos 44 px de lado. */
+async function tappable(box: Locator): Promise<void> {
+  for (const button of await box.getByRole('button').all()) {
+    const { width, height } = (await button.boundingBox())!
+    expect(Math.min(width, height), await button.textContent() ?? '').toBeGreaterThanOrEqual(44)
+  }
+}
+
 test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API)
   await enterAs(page, 'ana')
@@ -236,6 +267,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   }
   await expect(question).toContainText('Completaste los 2 días de la semana 1.')
   await fits(page, question)
+  await tappable(question)
   // sigue ahí aunque se cierre la app
   await page.reload()
   await question.getByRole('button', { name: 'Pasar a la semana 2' }).tap()
@@ -245,6 +277,47 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await startDay(page, 'lunes')
   await expect(card(page, 'Sentadilla').getByText('75% de tu RM de 100 kg')).toBeVisible()
   await expect(card(page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 75 kg por 5' })).toBeVisible()
+  await tickNext(page)
+  await finishSession(page)
+  // cada entrenamiento quedó con la semana con la que se hizo
+  const weeks = async (on: Page) => (await dump(on)).sessions.map((s) => s.week).sort()
+  expect(await weeks(page)).toEqual([1, 1, 2])
+
+  // sin semana elegida, como al actualizar: la pregunta
+  await forgetWeek(page)
+  const which = page.getByRole('region', { name: 'Qué semana te toca' })
+  await expect(which).toContainText('1 de 3')
+  await fits(page, which)
+  await tappable(which)
+  await which.getByRole('button', { name: 'Una semana más' }).tap()
+  await which.getByRole('button', { name: 'Una semana más' }).tap()
+  await which.getByRole('button', { name: 'Listo' }).tap()
+  await expect(page.getByText('Rutina activa · Semana 3 de 3')).toBeVisible()
+
+  // en la última, repetir el ciclo pide confirmar
+  await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
+  const back = page.getByRole('button', { name: 'Volver a la semana 1' })
+  const confirmation = page.getByRole('group', { name: 'Los días hechos dejan de contar.' })
+  await fits(page, page.locator('main'))
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await back.tap()
+  await fits(page, confirmation)
+  await tappable(confirmation)
+  await page.waitForTimeout(DOUBLE_TAP_MS)
+  await confirmation.getByRole('button', { name: 'Sí, volver a la 1' }).tap()
+  await expect(week).toContainText('1 de 3')
+  await expect(back).toHaveCount(0)
+
+  // el otro dispositivo de la cuenta recibe la semana, el corte y la de cada entrenamiento
+  await page.goto('/cuenta')
+  await allSaved(page)
+  const compu = await Device.open(browser, 'compu', 4312, API)
+  await enterAs(compu.page, 'ana')
+  const [routine] = (await dump(compu.page)).routines
+  expect(routine).toEqual((await dump(page)).routines[0])
+  expect(routine).toMatchObject({ currentWeek: 1 })
+  expect(routine.weekCutAt).toEqual(expect.any(String))
+  expect(await weeks(compu.page)).toEqual([1, 1, 2])
 })
 
 // FUN-5 va a sumar "Comida": la quinta se clona acá para saber hoy que entra
