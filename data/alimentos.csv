@@ -1,0 +1,301 @@
+id,nombre,sinonimos,origen,fuente,unidad,gramos_unidad,medida,nota
+pan-frances,Pan francés,miñón|pan,directo,172675,unidad/unidades,60,g,peso estimado
+pan-lactal,Pan lactal blanco,pan de molde,directo,2707598,rebanada/rebanadas,25,g,peso estimado
+pan-lactal-integral,Pan lactal integral,pan integral,directo,2707709,rebanada/rebanadas,28,g,peso estimado
+pan-arabe,Pan árabe,pita,directo,2707616,unidad/unidades,60,g,peso estimado
+pan-hamburguesa,Pan de hamburguesa,,directo,2707657,unidad/unidades,60,g,peso estimado
+pan-pancho,Pan de pancho,pan de viena,directo,2707656,unidad/unidades,45,g,peso estimado
+pan-rallado,Pan rallado,,directo,174928,cucharada/cucharadas,10,g,peso estimado
+galletita-agua,Galletitas de agua,criollitas,parecido,2708167,unidad/unidades,7,g,Con saltines: las water crackers de USDA tienen menos grasa que las locales. peso estimado
+galletita-salvado,Galletitas integrales saladas,salvado,parecido,172749,unidad/unidades,7,g,Con crackers de trigo integral. peso estimado
+galletita-dulce,Galletitas dulces simples,lincoln|maría,parecido,2707970,unidad/unidades,8,g,Con galletitas de manteca o azúcar. peso estimado
+galletita-chips,Galletitas con chips de chocolate,pepitos|cookies,directo,2707909,unidad/unidades,12,g,peso estimado
+galletita-rellena-chocolate,Galletitas rellenas de chocolate,oreo,parecido,2707923,unidad/unidades,11,g,Con galletita sándwich de chocolate y vainilla. peso estimado
+vainilla,Vainillas,,parecido,2707934,unidad/unidades,12,g,"Con ladyfinger, la misma masa en otra versión. peso estimado"
+galleta-arroz,Galletas de arroz,tostadas de arroz,directo,170250,unidad/unidades,9,g,peso estimado
+bizcochito-grasa,Bizcochitos de grasa,bizcochos|don satur,receta,168894:500;171401:150=750,unidad/unidades,8,g,Harina y grasa; el agua no suma calorías. peso estimado
+chipa,Chipá,chipá,receta,169717:250;173419:200;171287:50;173410:50;171265:80=540,unidad/unidades,30,g,"Fécula de mandioca (con tapioca), queso, huevo, manteca y leche. peso estimado"
+torta-frita,Torta frita,,receta,168894:500;171401:130=750,unidad/unidades,60,g,Harina y grasa de la masa y la fritura. peso estimado
+medialuna-manteca,Medialuna de manteca,factura,parecido,174987,medialuna/medialunas,40,g,Medialuna con croissant de manteca. peso estimado
+medialuna-grasa,Medialuna de grasa,factura,parecido,2707678,medialuna/medialunas,35,g,Medialuna con croissant. peso estimado
+factura,Factura con crema o dulce,vigilante|sacramento,parecido,2708059,unidad/unidades,60,g,Con danish simple. peso estimado
+churro,Churros,,directo,2708070,unidad/unidades,40,g,peso estimado
+budin,Budín,budín de vainilla,parecido,2707882,rebanada/rebanadas,60,g,Con pound cake. peso estimado
+pastafrola,Pastafrola,pasta frola,receta,168894:300;173410:150;169655:100;171287:50;2710307:400=950,porción/porciones,80,g,Masa casera y dulce de membrillo (con pasta de guayaba). peso estimado
+panqueque,Panqueque,crepe,directo,2708342,unidad/unidades,60,g,peso estimado
+leche-entera,Leche entera,leche,directo,171265,vaso/vasos,200,ml,peso estimado
+leche-parcial,Leche parcialmente descremada (2 %),leche semidescremada,directo,2705386,vaso/vasos,200,ml,peso estimado
+leche-descremada,Leche descremada,leche 0 %,directo,2705388,vaso/vasos,200,ml,peso estimado
+leche-polvo-entera,Leche en polvo entera,,directo,170876,cucharada/cucharadas,8,g,peso estimado
+chocolatada,Leche chocolatada,cindor|leche con chocolate,directo,2705466,vaso/vasos,200,ml,peso estimado
+leche-almendras,Leche de almendras,,directo,2705409,vaso/vasos,200,ml,Sin azúcar. peso estimado
+yogur-natural-entero,Yogur natural entero,yogurt,directo,2705418,unidad/unidades,120,g,peso estimado
+yogur-natural-descremado,Yogur natural descremado,yogurt,directo,2705420,unidad/unidades,120,g,peso estimado
+yogur-frutado,Yogur entero con fruta,yogurt,directo,2705426,unidad/unidades,120,g,peso estimado
+yogur-light-vainilla,Yogur descremado sabor vainilla con edulcorante,yogurt light,directo,173445,unidad/unidades,120,g,peso estimado
+yogur-griego,Yogur griego natural entero,yogurt griego,directo,2705422,unidad/unidades,120,g,peso estimado
+queso-cremoso,Queso cremoso,queso fresco,parecido,170845,porción/porciones,30,g,"Con mozzarella entera, de calorías y humedad parecidas. peso estimado"
+queso-port-salut,Queso port salut,,parecido,170849,feta/fetas,25,g,"Con port de salut francés, más maduro. peso estimado"
+queso-mozzarella,Queso mozzarella,muzza|muzzarella,directo,170845,porción/porciones,30,g,peso estimado
+queso-rallar,Queso de rallar,queso rallado|reggianito,parecido,171247,cucharada/cucharadas,5,g,Con parmesano rallado. peso estimado
+queso-barra,Queso de máquina (tybo o dambo),queso en fetas|queso de sándwich,parecido,173419,feta/fetas,20,g,Con queso edam. peso estimado
+queso-provolone,Queso provolone,provoleta,directo,170850,porción/porciones,40,g,peso estimado
+queso-azul,Queso azul,roquefort,directo,172175,porción/porciones,30,g,peso estimado
+queso-untable,Queso untable entero,casancrem|queso crema,parecido,169079,cucharada/cucharadas,20,g,"Con queso crema de Estados Unidos reducido en grasa, más parecido al untable local. peso estimado"
+queso-untable-light,Queso untable descremado,queso crema light,parecido,172207,cucharada/cucharadas,20,g,Con queso crema sin grasa. peso estimado
+ricota,Ricota entera,ricotta,directo,170851,cucharada/cucharadas,30,g,peso estimado
+queso-cottage,Queso cottage,,directo,2705747,cucharada/cucharadas,30,g,peso estimado
+crema-leche,Crema de leche,nata,directo,170859,cucharada/cucharadas,15,g,peso estimado
+manteca,Manteca,mantequilla,directo,173410,cucharadita/cucharaditas,5,g,peso estimado
+dulce-de-leche,Dulce de leche,ddl,directo,173461,cucharada/cucharadas,20,g,peso estimado
+flan,Flan,,directo,2705683,porción/porciones,120,g,peso estimado
+arroz-con-leche,Arroz con leche,,directo,168063,porción/porciones,150,g,peso estimado
+gelatina,Gelatina,,directo,2710310,porción/porciones,120,g,peso estimado
+helado-crema,Helado de crema,helado de vainilla|helado,parecido,2705630,bocha/bochas,60,g,"Con helado de vainilla, para cualquier gusto a la crema. peso estimado"
+helado-agua,Helado de agua,palito,parecido,168813,unidad/unidades,60,g,Con palito de agua. peso estimado
+milanesa-carne-frita,"Milanesa de carne, frita",mila,receta,173980:150;171287:25;174928:30;2710192:15=190,unidad/unidades,150,g,"Nalga, huevo, pan rallado y aceite absorbido. peso estimado"
+milanesa-carne-horno,"Milanesa de carne, al horno",mila,receta,173980:150;171287:25;174928:30;2710192:5=180,unidad/unidades,140,g,"Nalga, huevo, pan rallado y poco aceite. peso estimado"
+milanesa-napolitana,Milanesa napolitana,napo,receta,173980:150;171287:25;174928:30;2710192:15;173864:30;170845:50;170054:40=300,unidad/unidades,250,g,"Milanesa frita con salsa, jamón y queso. peso estimado"
+asado-tira,"Asado de tira, cocido",costilla|asado,parecido,171222,porción/porciones,150,g,Con costilla corta de aguja (short ribs) braseada. peso estimado
+vacio,"Vacío, cocido",,parecido,169434,porción/porciones,150,g,Con flank steak braseado. peso estimado
+bife-chorizo,"Bife de chorizo, cocido",bife angosto,directo,2705835,bife/bifes,200,g,peso estimado
+ojo-bife,"Ojo de bife, cocido",bife ancho,directo,2705828,bife/bifes,200,g,peso estimado
+bife,Bife a la plancha,churrasco|bife de carne,parecido,2705832,bife/bifes,150,g,"Con bife de cuadril (sirloin), corte intermedio en grasa. peso estimado"
+lomo,"Lomo, cocido",medallón de lomo,directo,173117,porción/porciones,150,g,peso estimado
+cuadril,"Cuadril, cocido",,parecido,168634,porción/porciones,150,g,Con top sirloin magro. peso estimado
+colita-cuadril,"Colita de cuadril, cocida",,directo,169558,porción/porciones,150,g,peso estimado
+peceto,"Peceto, cocido",vitel toné,directo,171809,porción/porciones,120,g,peso estimado
+nalga,"Nalga, cocida",,parecido,170638,porción/porciones,120,g,Con top round braseado. peso estimado
+entrana,"Entraña, cocida",skirt steak,directo,171788,porción/porciones,150,g,peso estimado
+osobuco,"Osobuco, cocido",,directo,169442,porción/porciones,150,g,peso estimado
+roast-beef,"Roast beef, cocido",aguja,parecido,170615,porción/porciones,150,g,El corte argentino es de aguja; con arm pot roast braseado. peso estimado
+matambre,"Matambre de carne, cocido",,parecido,168733,porción/porciones,150,g,No hay dato del corte; con flank steak asado. peso estimado
+carne-picada,"Carne picada común, cocida",molida,directo,2705854,porción/porciones,100,g,peso estimado
+carne-picada-magra,"Carne picada magra (10 % de grasa), cocida",molida especial,directo,174031,porción/porciones,100,g,peso estimado
+hamburguesa-carne,"Hamburguesa de carne, medallón cocido",medallón,directo,2705855,unidad/unidades,80,g,peso estimado
+albondigas,Albóndigas,,parecido,171638,unidad/unidades,30,g,Con albóndigas italianas congeladas. peso estimado
+higado,"Hígado vacuno, frito",,directo,168627,bife/bifes,120,g,peso estimado
+mondongo,"Mondongo, cocido",guatitas,directo,174769,porción/porciones,150,g,peso estimado
+mollejas,"Mollejas, cocidas",molleja,directo,170195,porción/porciones,100,g,peso estimado
+chinchulines,"Chinchulines, cocidos",chinchulín,parecido,2706163,porción/porciones,100,g,Con tripas de cerdo cocidas. peso estimado
+costilleta-cerdo,"Costilleta de cerdo, cocida",chuleta|costeleta,directo,167824,unidad/unidades,120,g,peso estimado
+carre-cerdo,"Carré de cerdo, cocido",carré,directo,167821,porción/porciones,150,g,peso estimado
+bondiola,"Bondiola de cerdo, cocida",,parecido,168259,porción/porciones,150,g,Con paleta de cerdo (boston) asada. peso estimado
+cordero,"Cordero, pierna asada",,directo,174314,porción/porciones,150,g,peso estimado
+chorizo,"Chorizo parrillero, cocido",chori,parecido,174586,unidad/unidades,100,g,Con salchicha italiana de cerdo cocida. peso estimado
+salchicha-viena,Salchicha de Viena,salchicha,parecido,172964,unidad/unidades,40,g,Con frankfurter de cerdo. peso estimado
+morcilla,Morcilla,,parecido,171618,unidad/unidades,80,g,"Con blood sausage, de receta europea. peso estimado"
+salame,Salame,salami,directo,174603,feta/fetas,8,g,peso estimado
+mortadela,Mortadela,,directo,2706182,feta/fetas,15,g,peso estimado
+jamon-cocido,Jamón cocido,jamón,directo,173864,feta/fetas,20,g,peso estimado
+jamon-crudo,Jamón crudo,prosciutto,directo,2705879,feta/fetas,15,g,peso estimado
+paleta-cocida,Paleta cocida,fiambre de paleta,parecido,173863,feta/fetas,20,g,Con jamón magro con agua agregada. peso estimado
+panceta-ahumada,"Panceta ahumada, cocida",bacon|tocino,directo,168322,feta/fetas,10,g,peso estimado
+leberwurst,Leberwurst,paté de hígado,directo,173870,cucharada/cucharadas,20,g,peso estimado
+fiambre-pavo,Fiambre de pechuga de pavo,pavita,directo,174572,feta/fetas,20,g,peso estimado
+pechuga-sin-piel,"Pechuga de pollo sin piel, cocida",pollo|suprema,directo,2705956,unidad/unidades,150,g,peso estimado
+pechuga-con-piel,"Pechuga de pollo con piel, cocida",pollo,directo,2705955,unidad/unidades,170,g,peso estimado
+muslo-sin-piel,"Muslo de pollo sin piel, cocido",pollo,directo,2706030,unidad/unidades,90,g,peso estimado
+muslo-con-piel,"Muslo de pollo con piel, cocido",pollo,directo,2706029,unidad/unidades,100,g,peso estimado
+pata-pollo,"Pata de pollo con piel, cocida",patita,directo,2706002,unidad/unidades,80,g,peso estimado
+alita-pollo,"Alitas de pollo, cocidas",,directo,2706057,unidad/unidades,35,g,peso estimado
+pollo-asado,Pollo asado con piel,pollo al horno|pollo al spiedo,directo,171450,porción/porciones,200,g,peso estimado
+milanesa-pollo-frita,"Milanesa de pollo, frita",mila|suprema,receta,171077:150;171287:25;174928:30;2710192:15=190,unidad/unidades,140,g,"Pechuga, huevo, pan rallado y aceite absorbido. peso estimado"
+milanesa-pollo-horno,"Milanesa de pollo, al horno",mila|suprema,receta,171077:150;171287:25;174928:30;2710192:5=180,unidad/unidades,130,g,"Pechuga, huevo, pan rallado y poco aceite. peso estimado"
+nuggets,Nuggets de pollo,patitas,directo,2706096,unidad/unidades,18,g,peso estimado
+hamburguesa-pollo,Medallón de pollo rebozado,patynesa,parecido,2706088,unidad/unidades,80,g,Con patty de pollo rebozado. peso estimado
+merluza-cocida,"Merluza, cocida",pescado,parecido,175161,filet/filets,120,g,"Merluza con whiting, del mismo grupo de pescados. peso estimado"
+merluza-frita,"Merluza rebozada, frita",filet de merluza|pescado,parecido,2706316,filet/filets,130,g,Con whiting frito. peso estimado
+milanesa-merluza,"Milanesa de pescado, frita",,receta,173713:150;171287:25;174928:30;2710192:15=185,filet/filets,130,g,"Whiting en lugar de merluza, huevo, pan rallado y aceite. peso estimado"
+atun-natural,"Atún al natural, escurrido",lomitos de atún|pescado,directo,173709,lata/latas,120,g,peso estimado
+atun-aceite,"Atún en aceite, escurrido",lomitos de atún|pescado,directo,173708,lata/latas,120,g,peso estimado
+caballa,Caballa en lata,pescado,directo,2706268,lata/latas,200,g,peso estimado
+sardinas,Sardinas en lata,pescado,directo,2706293,lata/latas,90,g,peso estimado
+salmon,"Salmón, cocido",salmón rosado|pescado,directo,175168,porción/porciones,150,g,peso estimado
+lenguado,"Lenguado, cocido",pescado,directo,174197,filet/filets,120,g,peso estimado
+langostinos,"Langostinos o camarones, cocidos",,parecido,175180,porción/porciones,100,g,"USDA da camarón (shrimp), sin distinguir langostino. peso estimado"
+rabas,Rabas,calamar frito,directo,171982,porción/porciones,120,g,peso estimado
+huevo-duro,Huevo duro,huevo hervido|huevo,directo,173424,huevo/huevos,50,g,peso estimado
+huevo-frito,Huevo frito,,directo,2707158,huevo/huevos,55,g,peso estimado
+huevo-revuelto,Huevos revueltos,,directo,172187,porción/porciones,100,g,peso estimado
+clara-huevo,"Clara de huevo, cruda",,directo,172183,clara/claras,33,g,peso estimado
+omelette,Omelette simple,omelet,directo,172185,unidad/unidades,120,g,peso estimado
+tortilla-papa,Tortilla de papas,tortilla española,receta,170026:500;171287:200;170000:100;2710192:50=720,porción/porciones,150,g,"Papa, huevo, cebolla y aceite. peso estimado"
+tortilla-verdura,Tortilla de acelga,tortilla de verdura,receta,170401:300;171287:150;170000:50;2710192:15=470,porción/porciones,150,g,"Acelga cocida, huevo, cebolla y aceite. peso estimado"
+fideos,"Fideos, cocidos",pasta|tallarines|spaghetti,directo,2708357,plato/platos,220,g,peso estimado
+fideos-integrales,"Fideos integrales, cocidos",pasta integral,directo,2708358,plato/platos,220,g,peso estimado
+noquis,"Ñoquis de papa, cocidos",gnocchi,directo,2708722,plato/platos,220,g,peso estimado
+ravioles-carne,"Ravioles de carne, cocidos",,directo,2708763,plato/platos,220,g,peso estimado
+ravioles-ricota,"Ravioles de ricota, cocidos",,parecido,2708767,plato/platos,220,g,Con ravioles de queso. peso estimado
+ravioles-verdura,"Ravioles de verdura y queso, cocidos",ravioles de espinaca,directo,2708772,plato/platos,220,g,peso estimado
+sorrentinos,"Sorrentinos de jamón y queso, cocidos",,parecido,2708767,plato/platos,220,g,Con ravioles de queso. peso estimado
+canelones,Canelones de verdura y ricota,canelón,directo,2708795,unidad/unidades,100,g,peso estimado
+lasana,Lasaña de carne,lasagna,directo,2708750,porción/porciones,250,g,peso estimado
+fideos-salsa,Fideos con salsa de tomate,pasta con salsa,directo,2708831,plato/platos,300,g,peso estimado
+tuco,Salsa bolognesa casera,tuco|boloñesa,receta,2705853:300;170460:500;170000:100;2710192:20=750,porción/porciones,100,g,"Carne picada, puré de tomate, cebolla y aceite. peso estimado"
+arroz-blanco,"Arroz blanco, cocido",arroz,directo,2708408,taza/tazas,160,g,peso estimado
+arroz-integral,"Arroz integral, cocido",,directo,2708414,taza/tazas,160,g,peso estimado
+polenta,"Polenta, cocida",harina de maíz,parecido,2708374,plato/platos,250,g,Con papilla de harina de maíz sin grasa. peso estimado
+quinoa,"Quinoa, cocida",quinua,directo,168917,taza/tazas,180,g,peso estimado
+cuscus,"Cuscús, cocido",cous cous,directo,169700,taza/tazas,160,g,peso estimado
+lentejas,"Lentejas, cocidas",,directo,172421,taza/tazas,200,g,peso estimado
+garbanzos,"Garbanzos, cocidos",,directo,173757,taza/tazas,165,g,peso estimado
+porotos-negros,"Porotos negros, cocidos",frijoles,directo,173735,taza/tazas,170,g,peso estimado
+porotos-blancos,"Porotos blancos, cocidos",alubias,directo,175203,taza/tazas,180,g,peso estimado
+milanesa-soja,Milanesa de soja,mila de soja,parecido,174287,unidad/unidades,90,g,Con hamburguesa vegetal sin cocinar. peso estimado
+hummus,Hummus,humus,directo,2707402,cucharada/cucharadas,30,g,peso estimado
+tofu,Tofu,,directo,172476,porción/porciones,100,g,peso estimado
+avena,"Avena, cruda",avena arrollada,directo,2708489,cucharada/cucharadas,10,g,peso estimado
+granola,Granola,,directo,2708461,cucharada/cucharadas,12,g,peso estimado
+copos-maiz,Copos de maíz,corn flakes,directo,2708453,taza/tazas,30,g,peso estimado
+harina,Harina de trigo,harina 000,directo,168894,cucharada/cucharadas,10,g,peso estimado
+empanada-carne,"Empanada de carne, al horno",empanada,receta,168894:22;171401:3;2705854:24;170000:18;173424:5;2710192:2=80,unidad/unidades,80,g,"Tapa, carne picada, cebolla, huevo y aceite. La de USDA lleva masa de tarta, queso y papa. peso estimado"
+empanada-carne-frita,"Empanada de carne, frita",empanada,receta,168894:22;171401:3;2705854:24;170000:18;173424:5;2710192:8=80,unidad/unidades,80,g,"La misma con 6 g de aceite de la fritura. peso estimado"
+empanada-pollo,"Empanada de pollo, al horno",empanada,receta,168894:22;171401:3;171054:24;170000:18;173424:5;2710192:2=80,unidad/unidades,80,g,"Tapa, pollo, cebolla, huevo y aceite. peso estimado"
+empanada-jyq,"Empanada de jamón y queso, al horno",jyq,receta,168894:22;171401:3;173864:22;170845:28=80,unidad/unidades,80,g,"Tapa, jamón y mozzarella. peso estimado"
+empanada-verdura,"Empanada de verdura, al horno",acelga|espinaca,receta,168894:22;171401:3;170401:35;170845:8;170000:10;2710192:2=80,unidad/unidades,80,g,"Tapa, acelga, mozzarella, cebolla y aceite. peso estimado"
+empanada-humita,"Empanada de humita, al horno",choclo,receta,168894:22;171401:3;169999:30;170845:8;170000:5;2710192:2=80,unidad/unidades,80,g,"Tapa, choclo, mozzarella, cebolla y aceite. peso estimado"
+pizza-muzzarella,Pizza muzzarella,muzza|mozzarella,parecido,170317,porción/porciones,120,g,Con pizza de queso congelada cocida. peso estimado
+pizza-napolitana,Pizza napolitana,,receta,170317:250;170457:80;169230:5=335,porción/porciones,140,g,Muzzarella con tomate y ajo. peso estimado
+pizza-jamon,Pizza de jamón y morrones,especial,receta,170317:250;173864:50;170108:40=340,porción/porciones,140,g,Muzzarella con jamón y morrón. peso estimado
+fugazzeta,Fugazzeta,fugazza,receta,170317:250;170845:80;170000:100=420,porción/porciones,150,g,Pizza con más queso y cebolla. peso estimado
+pizza-calabresa,Pizza calabresa,pepperoni|longaniza,parecido,172096,porción/porciones,130,g,Con pizza de pepperoni. peso estimado
+faina,Fainá,,receta,174288:200;2710186:30=500,porción/porciones,70,g,"Harina de garbanzo, aceite, y agua que no suma calorías. peso estimado"
+tarta-verdura,Tarta de verdura,pascualina|tarta de acelga,receta,168894:120;2710192:30;170401:400;171287:100;170000:100;170845:100=750,porción/porciones,180,g,"Una tapa casera, acelga, huevo, cebolla y queso. peso estimado"
+tarta-jyq,Tarta de jamón y queso,,receta,168894:240;2710192:60;173864:200;170845:200;171287:100=750,porción/porciones,160,g,"Dos tapas caseras, jamón, mozzarella y huevo. peso estimado"
+tarta-zapallito,Tarta de zapallitos,,receta,168894:120;2710192:30;169292:400;171287:100;170000:100;170845:100=750,porción/porciones,180,g,"Una tapa casera, zapallito, huevo, cebolla y queso. peso estimado"
+sandwich-miga,Sándwich de miga de jamón y queso,miga|triple,receta,2707598:60;173864:30;173419:25;2710204:12=127,unidad/unidades,80,g,"Pan, jamón, queso y mayonesa. peso estimado"
+tostado,Tostado de jamón y queso,carlitos,receta,2707598:60;173864:40;173419:40;173410:8=145,unidad/unidades,145,g,"Pan, jamón, queso y manteca. peso estimado"
+choripan,Choripán,chori,receta,174586:100;172675:90=190,unidad/unidades,190,g,Chorizo y pan francés. peso estimado
+pancho,Pancho,hot dog,directo,2707056,unidad/unidades,110,g,peso estimado
+hamburguesa-completa,Hamburguesa en pan,hamburguesa,parecido,2706927,unidad/unidades,150,g,"Con hamburguesa en pan blanco, sin agregados. peso estimado"
+pastel-papa,Pastel de papa,,parecido,2706594,porción/porciones,250,g,Con shepherd's pie. peso estimado
+guiso-lentejas,Guiso de lentejas,lentejas guisadas,receta,172420:200;171631:150;170810:150;170026:300;170393:100;170000:150;170460:200;2710192:20=1600,plato/platos,300,g,"Lentejas, chorizo, carne y verduras. peso estimado"
+locro,Locro,,receta,175202:150;169998:200;170810:300;167812:100;171631:150;169295:500;170000:150=2500,plato/platos,350,g,"Porotos, maíz, carnes y zapallo. peso estimado"
+humita,Humita,,parecido,2710046,porción/porciones,200,g,Con budín de choclo. peso estimado
+sushi,Sushi (roll surtido),,directo,2708961,pieza/piezas,30,g,Con roll California. peso estimado
+guacamole,Guacamole,,directo,2709307,cucharada/cucharadas,30,g,peso estimado
+ensalada-rusa,Ensalada rusa,,receta,170440:300;170394:100;170013:100;2710204:100=600,porción/porciones,150,g,"Papa, zanahoria, arvejas y mayonesa. peso estimado"
+papa-hervida,Papa hervida,papa,directo,2709388,unidad/unidades,150,g,peso estimado
+papa-horno,Papa al horno sin aceite,papa asada,directo,2709384,unidad/unidades,150,g,peso estimado
+papa-horno-aceite,Papas al horno con aceite,papas asadas,directo,2709406,porción/porciones,150,g,peso estimado
+pure-papa,Puré de papa,puré,directo,2709496,porción/porciones,200,g,peso estimado
+papas-fritas,Papas fritas,fritas,directo,2709462,porción/porciones,120,g,peso estimado
+papas-paquete,Papas fritas de paquete,chips,directo,2709422,paquete/paquetes,45,g,peso estimado
+batata-hervida,Batata hervida,boniato|camote,directo,168484,unidad/unidades,150,g,peso estimado
+batata-horno,Batata al horno,boniato|camote,directo,168483,unidad/unidades,150,g,peso estimado
+tomate,Tomate,,directo,2709719,unidad/unidades,120,g,peso estimado
+lechuga,Lechuga,,directo,2709789,porción/porciones,50,g,peso estimado
+rucula,Rúcula,,directo,169387,porción/porciones,30,g,peso estimado
+espinaca,"Espinaca, cocida",,directo,168463,taza/tazas,180,g,peso estimado
+acelga,"Acelga, cocida",,directo,170401,taza/tazas,175,g,peso estimado
+repollo,"Repollo, crudo",col,directo,2709773,taza/tazas,90,g,peso estimado
+cebolla,"Cebolla, cruda",,directo,170000,unidad/unidades,110,g,peso estimado
+zanahoria,"Zanahoria, cruda",,directo,170393,unidad/unidades,80,g,peso estimado
+zanahoria-cocida,"Zanahoria, cocida",,directo,170394,porción/porciones,100,g,peso estimado
+calabaza,"Calabaza (anco), cocida",zapallo anco,directo,169296,porción/porciones,150,g,peso estimado
+zapallito,"Zapallito, cocido",zucchini|zapallo italiano,parecido,169292,unidad/unidades,120,g,"Con zucchini, de la misma especie. peso estimado"
+berenjena,"Berenjena, cocida",,directo,2709929,porción/porciones,150,g,peso estimado
+morron-rojo,Morrón rojo,pimiento|ají,directo,170108,unidad/unidades,150,g,peso estimado
+brocoli,"Brócoli, cocido",,directo,169967,taza/tazas,155,g,peso estimado
+coliflor,"Coliflor, cocida",,directo,2709897,taza/tazas,125,g,peso estimado
+remolacha,"Remolacha, cocida",betarraga,directo,169146,unidad/unidades,100,g,peso estimado
+choclo,"Choclo, cocido",maíz|elote,directo,169999,unidad/unidades,120,g,peso estimado
+arvejas,Arvejas en lata,guisantes,directo,170013,cucharada/cucharadas,20,g,peso estimado
+chauchas,"Chauchas, cocidas",judías verdes,directo,169141,taza/tazas,125,g,peso estimado
+pepino,Pepino,,directo,2709784,unidad/unidades,200,g,peso estimado
+apio,Apio,,directo,169988,rama/ramas,40,g,peso estimado
+champinones,"Champiñones, crudos",hongos,directo,169251,taza/tazas,70,g,peso estimado
+palmitos,Palmitos en lata,,directo,168569,unidad/unidades,30,g,peso estimado
+aceitunas-verdes,Aceitunas verdes,olivas,directo,2710089,unidad/unidades,4,g,peso estimado
+tomate-lata,Tomate en lata,tomate perita,directo,170051,lata/latas,400,g,peso estimado
+banana,Banana,plátano,directo,173944,banana/bananas,120,g,peso estimado
+manzana,Manzana,,directo,171688,unidad/unidades,180,g,peso estimado
+naranja,Naranja,,directo,169097,unidad/unidades,150,g,peso estimado
+mandarina,Mandarina,,directo,2709175,unidad/unidades,90,g,peso estimado
+pera,Pera,,directo,169118,unidad/unidades,170,g,peso estimado
+durazno,Durazno,melocotón,directo,169928,unidad/unidades,150,g,peso estimado
+durazno-almibar,Durazno en almíbar,,directo,168181,mitad/mitades,60,g,peso estimado
+ciruela,Ciruela,,directo,169949,unidad/unidades,70,g,peso estimado
+uva,Uvas,,directo,2709237,taza/tazas,150,g,peso estimado
+frutilla,Frutillas,fresas,directo,167762,taza/tazas,150,g,peso estimado
+cereza,Cerezas,,directo,171719,taza/tazas,140,g,peso estimado
+kiwi,Kiwi,,directo,168153,unidad/unidades,75,g,peso estimado
+melon,Melón,,directo,169092,porción/porciones,200,g,peso estimado
+sandia,Sandía,,directo,167765,porción/porciones,250,g,peso estimado
+anana,Ananá,piña,directo,169124,rebanada/rebanadas,80,g,peso estimado
+pomelo,Pomelo,toronja,directo,2709165,unidad/unidades,250,g,peso estimado
+limon,Limón,,directo,167746,unidad/unidades,60,g,peso estimado
+palta,Palta,aguacate,directo,2709223,unidad/unidades,170,g,peso estimado
+mango,Mango,,directo,169910,unidad/unidades,250,g,peso estimado
+ensalada-frutas,Ensalada de frutas sin agregados,,directo,2709288,porción/porciones,200,g,peso estimado
+pasas,Pasas de uva,,directo,2709212,cucharada/cucharadas,15,g,peso estimado
+mani,Maní tostado,cacahuate,directo,2707517,puñado/puñados,30,g,peso estimado
+almendras,Almendras,,directo,170567,puñado/puñados,30,g,peso estimado
+nueces,Nueces,,directo,170187,nuez/nueces,5,g,peso estimado
+castanas-caju,Castañas de cajú,anacardos,directo,169421,puñado/puñados,30,g,peso estimado
+pasta-mani,Pasta de maní,mantequilla de maní,directo,2707537,cucharada/cucharadas,16,g,peso estimado
+semillas-chia,Semillas de chía,,directo,170554,cucharada/cucharadas,10,g,sin-control: mucha fibra. peso estimado
+azucar,Azúcar,,directo,169655,cucharadita/cucharaditas,5,g,peso estimado
+miel,Miel,,directo,169640,cucharada/cucharadas,20,g,peso estimado
+mermelada,Mermelada,jalea,directo,169641,cucharada/cucharadas,20,g,peso estimado
+mermelada-light,Mermelada sin azúcar agregada,mermelada light,directo,2710304,cucharada/cucharadas,20,g,peso estimado
+dulce-batata,Dulce de batata,,directo,2710308,porción/porciones,50,g,peso estimado
+dulce-membrillo,Dulce de membrillo,,parecido,2710307,porción/porciones,50,g,Con pasta de guayaba. peso estimado
+alfajor-maicena,Alfajor de maicena,,receta,169698:150;168894:100;173410:100;169655:75;172184:50;173461:300;170170:20=720,unidad/unidades,50,g,Receta casera con dulce de leche y coco. peso estimado
+alfajor-chocolate,Alfajor de chocolate con dulce de leche,alfajor,receta,168894:150;173410:75;169655:60;171287:40;169593:15;173461:200;167587:150=650,unidad/unidades,60,g,"Tapas de cacao, dulce de leche y baño de chocolate. peso estimado"
+chocolate-leche,Chocolate con leche,tableta,directo,167587,cuadradito/cuadraditos,6,g,peso estimado
+chocolate-amargo,Chocolate amargo (60 a 69 % de cacao),chocolate negro,directo,170272,cuadradito/cuadraditos,6,g,peso estimado
+mani-chocolate,Maní con chocolate,,directo,168001,puñado/puñados,30,g,peso estimado
+turron,Turrón de maní,,parecido,2710355,unidad/unidades,25,g,Con nougat con frutos secos. peso estimado
+gomitas,Gomitas,pastillas de goma,directo,2710359,unidad/unidades,3,g,peso estimado
+pochoclo-dulce,Pochoclo dulce,pororó|palomitas,directo,2708239,taza/tazas,35,g,peso estimado
+cacao-dulce,Cacao dulce en polvo,nesquik|chocolate en polvo,parecido,2705588,cucharada/cucharadas,10,g,Con polvo de chocolate para leche. peso estimado
+barrita-cereal,Barrita de cereal,,parecido,2708102,unidad/unidades,23,g,"Con barrita reducida en grasa, cercana a la local. peso estimado"
+aceite-girasol,Aceite de girasol,aceite,directo,2710192,cucharada/cucharadas,13,g,peso estimado
+aceite-oliva,Aceite de oliva,aceite,directo,2710186,cucharada/cucharadas,13,g,peso estimado
+mayonesa,Mayonesa,mayo,directo,2710204,cucharada/cucharadas,15,g,peso estimado
+mayonesa-light,Mayonesa light,,directo,2710220,cucharada/cucharadas,15,g,peso estimado
+ketchup,Ketchup,catsup,directo,2709733,cucharada/cucharadas,15,g,peso estimado
+mostaza,Mostaza,,directo,2710085,cucharada/cucharadas,10,g,peso estimado
+salsa-golf,Salsa golf,,receta,2710204:70;2709733:30=100,cucharada/cucharadas,15,g,Mayonesa y ketchup. peso estimado
+salsa-blanca,Salsa blanca,bechamel,directo,174525,cucharada/cucharadas,30,g,peso estimado
+salsa-tomate,Salsa de tomate,,directo,170054,cucharada/cucharadas,30,g,peso estimado
+pesto,Pesto,,directo,2710175,cucharada/cucharadas,15,g,peso estimado
+chimichurri,Chimichurri,,receta,2710186:100;2709351:50;170416:20;169230:10;171328:5=185,cucharada/cucharadas,15,g,"Aceite, vinagre, perejil, ajo y orégano. peso estimado"
+salsa-criolla,Salsa criolla,,receta,170000:100;170457:100;170108:60;2710192:30;2709351:30=320,cucharada/cucharadas,30,g,"Cebolla, tomate, morrón, aceite y vinagre. peso estimado"
+salsa-soja,Salsa de soja,soya,directo,2707442,cucharada/cucharadas,15,g,peso estimado
+sopa-verduras,Sopa de verduras,sopa,directo,2710113,plato/platos,300,ml,peso estimado
+sopa-pollo,Sopa de pollo con fideos,sopa,directo,2709149,plato/platos,300,ml,peso estimado
+caldo,Caldo,,directo,2707132,taza/tazas,250,ml,peso estimado
+agua,Agua,soda,directo,2710707,vaso/vasos,250,ml,peso estimado
+agua-saborizada,Agua saborizada,levité|aquarius,directo,2710710,vaso/vasos,250,ml,peso estimado
+cafe,Café solo,café negro,directo,2710375,taza/tazas,200,ml,peso estimado
+cafe-con-leche,Café con leche,,receta,2710375:100;171265:100=200,taza/tazas,200,ml,Mitad café y mitad leche entera. peso estimado
+cortado,Café cortado,cortado,receta,2710375:80;171265:20=100,taza/tazas,100,ml,Café con un poco de leche entera. peso estimado
+te,Té,,directo,2710488,taza/tazas,200,ml,peso estimado
+mate,Mate amargo,yerba mate|tereré,parecido,2710502,taza/tazas,200,ml,Con té de hierbas. peso estimado
+mate-cocido,Mate cocido,,parecido,2710502,taza/tazas,200,ml,Con té de hierbas. peso estimado
+gaseosa,Gaseosa cola común,coca|gaseosa,directo,2710541,vaso/vasos,250,ml,peso estimado
+gaseosa-sin-azucar,Gaseosa cola sin azúcar,coca zero|light,directo,2710542,vaso/vasos,250,ml,peso estimado
+gaseosa-lima,"Gaseosa de sabores (lima limón, naranja)",sprite|fanta|seven up,directo,2710551,vaso/vasos,250,ml,peso estimado
+jugo-naranja,Jugo de naranja exprimido,zumo,directo,169098,vaso/vasos,200,ml,peso estimado
+jugo-durazno,Jugo de durazno en caja,néctar,parecido,2709346,vaso/vasos,200,ml,Con néctar de durazno. peso estimado
+jugo-polvo,Jugo en polvo preparado,tang|clight,parecido,2710583,vaso/vasos,250,ml,Con bebida de sabor a fruta en polvo. peso estimado
+jugo-polvo-sin-azucar,Jugo en polvo sin azúcar preparado,clight,directo,2710599,vaso/vasos,250,ml,peso estimado
+isotonica,Bebida isotónica,gatorade|powerade,directo,2710771,botella/botellas,500,ml,peso estimado
+energizante,Energizante,speed|red bull,directo,2710756,lata/latas,250,ml,peso estimado
+cerveza,Cerveza,birra,directo,2710616,vaso/vasos,250,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+cerveza-sin-alcohol,Cerveza sin alcohol,,directo,2710610,vaso/vasos,250,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+vino-tinto,Vino tinto,vino,directo,2710688,copa/copas,150,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+vino-blanco,Vino blanco,vino,directo,2710689,copa/copas,150,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+espumante,Vino espumante,champán|champagne,directo,2710687,copa/copas,150,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+sidra,Sidra,,directo,2710621,copa/copas,150,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+whisky,Whisky,whiskey,directo,2710700,medida/medidas,45,g,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+gin,Gin,ginebra,directo,2710702,medida/medidas,45,g,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+ron,Ron,,directo,2710703,medida/medidas,45,g,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+licor,Licor,,directo,2710623,medida/medidas,45,g,sin-control: las calorías del alcohol no salen de los macros. peso estimado
+fernet,Fernet,branca,parecido,2710704,medida/medidas,45,g,"Sin datos de amargos; con vodka, de graduación parecida. sin-control: las calorías del alcohol no salen de los macros. peso estimado"
+fernet-coca,Fernet con coca,fernando,receta,2710704:50;2710541:150=200,vaso/vasos,250,ml,Una parte de fernet (con vodka) y tres de cola. sin-control: las calorías del alcohol no salen de los macros. peso estimado
+proteina-whey,Proteína de suero en polvo,whey|proteína en polvo,directo,173180,medida/medidas,30,g,peso estimado
+barra-proteica,Barra de proteína,protein bar,parecido,173158,unidad/unidades,50,g,Con una barra proteica de marca. peso estimado

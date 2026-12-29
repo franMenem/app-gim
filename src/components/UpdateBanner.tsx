@@ -4,7 +4,7 @@ import { useOpenSession } from '../data/hooks'
 import { applyUpdate, useUpdateState } from '../lib/pwa'
 import { RouteErrorBoundary } from './ErrorBoundary'
 
-const SECTIONS = ['/', '/rutina', '/progreso', '/rutinas']
+const SECTIONS = ['/', '/rutina', '/comida', '/progreso', '/rutinas']
 const TEXT = {
   waiting: 'Hay una versión nueva',
   applying: 'Actualizando…',

@@ -54,7 +54,7 @@ const openSession = async () => {
 }
 
 describe('el cartel de versión nueva', () => {
-  test.each(['/', '/rutina', '/progreso', '/rutinas', '/rutinas/'])('aparece en %s', async (path) => {
+  test.each(['/', '/rutina', '/comida', '/progreso', '/rutinas', '/rutinas/'])('aparece en %s', async (path) => {
     withNewVersion()
     at(path)
     expect(await screen.findByText(TEXT)).toBeInTheDocument()

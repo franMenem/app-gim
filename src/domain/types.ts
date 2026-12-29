@@ -17,3 +17,14 @@ export type Session = Stamped & { routineId: string; dayId: string; startedAt: s
 export type SetLog = Stamped & { sessionId: string; itemId?: string; exerciseName: string; exerciseKey: string; setNumber: number;
   weightKg?: number; reps?: number; durationSeconds?: number; doneAt: string }
 export type ExerciseMax = Stamped & { exerciseName: string; exerciseKey: string; weightKg: number; source: 'manual' | 'estimated'; setAt: string }
+/** `timeOfDay` es "HH:MM" y `days` va de 1 (lunes) a 7 (domingo). */
+export type Reminder = Stamped & { name: string; timeOfDay: string; days: number[]; isActive: boolean }
+/** Lo tomado: `id` es `<reminderId>:<day>`, `day` es "AAAA-MM-DD" y `name`, el que tenía el aviso al marcarlo. */
+export type ReminderLog = Stamped & { reminderId: string; name: string; day: string; takenAt: string }
+export type FoodEntry = Stamped & { day: string; meal: 'breakfast' | 'lunch' | 'snack' | 'dinner'; foodId: string; name: string;
+  grams: number; kcalPer100: number; proteinPer100?: number; units?: number; unitName?: string; measure: 'g' | 'ml' }
+/** `kcal` y `protein` son por 100 g o por porción, según `basis`; con 'portion' hace falta `portionGrams`. */
+export type CustomFood = Stamped & { name: string; basis: 'hundred' | 'portion'; kcal: number; protein?: number;
+  portionGrams?: number; measure: 'g' | 'ml' }
+/** El `id` es el día. Sin `kcal`, desde ese día no hay objetivo. */
+export type CalorieGoal = Stamped & { day: string; kcal?: number }

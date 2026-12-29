@@ -12,13 +12,18 @@ export function backupOf(tables: Pick<BackupV1, SyncedTable>): BackupV1 {
 
 /** Lee todas las tablas de la app en una sola transacción de lectura (una foto consistente). */
 export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
-  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs, db.exerciseMaxes], async () => backupOf({
+  return db.transaction('r', SYNCED_TABLES.map(t => db.table(t)), async () => backupOf({
     routines: await db.routines.toArray(),
     routineDays: await db.routineDays.toArray(),
     routineItems: await db.routineItems.toArray(),
     sessions: await db.sessions.toArray(),
     setLogs: await db.setLogs.toArray(),
     exerciseMaxes: await db.exerciseMaxes.toArray(),
+    reminders: await db.reminders.toArray(),
+    reminderLogs: await db.reminderLogs.toArray(),
+    foodEntries: await db.foodEntries.toArray(),
+    customFoods: await db.customFoods.toArray(),
+    calorieGoals: await db.calorieGoals.toArray(),
   }))
 }
 
@@ -82,7 +87,8 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 }
 
 /**
- * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y hubo sesiones terminadas después.
+ * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas
+ * o comida anotada.
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -95,14 +101,20 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   // las sesiones terminadas sin ninguna serie no cuentan: no hay nada que respaldar
   const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
   const finished = await db.sessions.where('finishedAt').aboveOrEqual('').toArray()
-  return finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))
+  if (finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))) return true
+  // por cuándo se anotó, no por el día: se puede anotar en días anteriores
+  return (await db.foodEntries.filter(e => last === undefined || new Date(e.createdAt) > last).limit(1).count()) > 0
 }
 
-/** Cuántas rutinas, sesiones y series hay hoy en el teléfono (para avisar qué reemplazaría una restauración). */
-export async function countData(db: GymDb = appDb): Promise<{ routines: number; sessions: number; sets: number }> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs], async () => ({
+export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number }
+
+/** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
+export async function countData(db: GymDb = appDb): Promise<DataCounts> {
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs], async () => ({
     routines: await db.routines.count(),
     sessions: await db.sessions.count(),
     sets: await db.setLogs.count(),
+    entries: await db.foodEntries.count(),
+    reminders: (await db.reminders.count()) + (await db.reminderLogs.count()),
   }))
 }

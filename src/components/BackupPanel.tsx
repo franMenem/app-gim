@@ -4,6 +4,7 @@ import { importBackup, OpenSessionError } from '../data/backupService'
 import { useAccount } from '../data/CloudProvider'
 import { useBackupFile, useCurrentMaxes, useDataCounts, useMetaValue } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
+import { formatInt } from '../domain/food/numbers'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
 import { NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
 import { ListCard, ListRow } from './ListCard'
@@ -12,12 +13,27 @@ import { OPEN_SESSION_TEXT } from './OpenSessionNote'
 type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
 type Message = { kind: 'ok' | 'error'; text: string }
 
+/** "1 rutina, 2 sesiones y 3 series"; con `maxes` y `entries`, también los RM y las comidas anotadas. */
+function countsText({ routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number): string {
+  const parts = [plural(routines, 'rutina', 'rutinas'), plural(sessions, 'sesión', 'sesiones'), plural(sets, 'serie', 'series')]
+  if (maxes !== undefined) parts.push(`${maxes} RM`)
+  if (entries !== undefined) parts.push(`${formatInt(entries)} ${entries === 1 ? 'comida anotada' : 'comidas anotadas'}`)
+  const last = parts.pop()
+  return `${parts.join(', ')} y ${last}`
+}
+
 /** Por qué no se puede restaurar si la sincronización previa no salió. */
 const RESTORE_BLOCKED = {
   offline: 'Para restaurar con tu cuenta hace falta señal',
   no_access: NO_ACCESS_TEXT,
   update_required: NEW_VERSION_TEXT,
   server_error: 'El servidor no respondió. No se cambió nada. Probá de nuevo.',
+}
+
+/** Lo que además se reemplaza: un archivo anterior a los avisos no los trae y no los toca. */
+function remindersIn({ reminders, reminderLogs }: BackupV1): string {
+  const names = [reminders && 'los avisos', reminderLogs && 'lo tomado'].filter(Boolean)
+  return names.length ? `, también ${names.join(' y ')},` : ''
 }
 
 export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; blockedNoteId?: string }) {
@@ -81,6 +97,13 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     }
   }
 
+  // un respaldo de antes de Comida no la trae, y entonces no se toca; sin comida en ningún lado no hace falta nombrarla
+  const brought = pending?.backup.foodEntries
+  const keepsFood = pending !== undefined && brought === undefined
+  const countsFood = brought !== undefined && (brought.length > 0 || (current?.entries ?? 0) > 0)
+  // lo mismo con los avisos, si acá hay alguno
+  const keepsReminders = pending !== undefined && remindersIn(pending.backup) === '' && (current?.reminders ?? 0) > 0
+
   const detail =
     backupFile === undefined
       ? 'Preparando…'
@@ -92,14 +115,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
 
   // si el respaldo no trae la tabla, restaurar no la toca; si la trae vacía y acá hay RM, se van: hay que decirlo
   const restoredMaxes = pending?.backup.exerciseMaxes?.length
-  const counted = pending
-    ? [
-        plural(pending.counts.routines, 'rutina', 'rutinas'),
-        plural(pending.counts.sessions, 'sesión', 'sesiones'),
-        plural(pending.counts.sets, 'serie', 'series'),
-        ...(restoredMaxes !== undefined && (restoredMaxes > 0 || hasMaxes) ? [`${restoredMaxes} RM`] : []),
-      ]
-    : []
+  const countedMaxes = restoredMaxes !== undefined && (restoredMaxes > 0 || hasMaxes) ? restoredMaxes : undefined
 
   return (
     <section aria-labelledby="respaldo-titulo" className="flex flex-col gap-2.5">
@@ -137,19 +153,25 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       {pending && (
         <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
           <p className="m-0 text-sm font-semibold text-warn">
-            {`El respaldo tiene ${counted.slice(0, -1).join(', ')} y ${counted[counted.length - 1]}.`}
+            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined)}.
           </p>
           {restoredMaxes === undefined && hasMaxes && (
             <p className="m-0 text-sm font-semibold text-warn">Este respaldo no trae RM: los de este dispositivo se conservan.</p>
           )}
           {current && (
             <p className="m-0 text-sm font-semibold text-warn">
-              Hoy tenés en el teléfono {plural(current.routines, 'rutina', 'rutinas')}, {plural(current.sessions, 'sesión', 'sesiones')} y {plural(current.sets, 'serie', 'series')}.
+              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined)}.
             </p>
           )}
-          <p className="m-0 text-[13px] text-warn/80">Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.</p>
+          {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
+          {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
+          <p className="m-0 text-[13px] text-warn/80">
+            {keepsFood
+              ? `Se reemplazan los demás datos${remindersIn(pending.backup)} en todos tus dispositivos.`
+              : `Al restaurarlo se reemplazan los datos${remindersIn(pending.backup)} en todos tus dispositivos. No se mezclan.`}
+          </p>
           <button type="button" disabled={busy || blocked || !current} onClick={() => restore(pending.backup)} className="h-12 rounded-xl bg-warn font-bold text-ground disabled:opacity-40">
-            Reemplazar todos mis datos
+            {keepsFood ? 'Reemplazar los demás datos' : 'Reemplazar todos mis datos'}
           </button>
           <button type="button" onClick={() => setPending(undefined)} className="h-11 font-semibold text-soft">
             Cancelar

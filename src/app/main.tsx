@@ -15,6 +15,7 @@ import { createRepos } from '../data/createRepos'
 import { ReposProvider } from '../data/ReposProvider'
 import { retryAfterUpdate } from '../data/sync/cloud'
 import { syncNow } from '../data/sync/engine'
+import type { SyncOutcome } from '../data/sync/protocol'
 import { startScheduler } from '../data/sync/scheduler'
 import { requestPersistentStorage, watchUpdates } from '../lib/pwa'
 import { App } from './App'
@@ -30,8 +31,16 @@ if (account) {
   void finishPending(db, account).catch(() => undefined)
   // Lo que el servidor había rechazado se vuelve a intentar con cada versión nueva.
   void retryAfterUpdate(db, __APP_VERSION__).catch(() => undefined)
+  const sync = async (): Promise<SyncOutcome> => {
+    const outcome = await syncNow(db, api)
+    // si la contraseña se cambió en otro aparato, este teléfono ya no suena
+    if (outcome === 'no_access') void appCloud.phone.accessDenied()
+    return outcome
+  }
   // La sincronización corre por detrás. Antes, la base tiene que estar conectada: puede haberse borrado.
-  void connectIfNeeded(db).catch(() => undefined).then(() => startScheduler(() => syncNow(db, api), db))
+  void connectIfNeeded(db).catch(() => undefined).then(() => startScheduler(sync, db))
+  // Los avisos de este teléfono, si están prendidos.
+  appCloud.phone.start()
 } else {
   // Sin cuenta nunca se sincroniza.
   void cleanGuest(db).catch(() => undefined)

@@ -1,7 +1,9 @@
 import { db } from './db'
+import { createFoodRepo } from './dexie/food'
 import { createHistoryRepo } from './dexie/history'
 import { createMaxRepo } from './dexie/maxes'
 import { createMetaRepo } from './dexie/meta'
+import { createReminderRepo } from './dexie/reminders'
 import { createRoutineRepo } from './dexie/routines'
 import { createSessionRepo } from './dexie/sessions'
 import type { Repos } from './repositories'
@@ -14,5 +16,7 @@ export function createRepos(): Repos {
     history: createHistoryRepo(db),
     maxes: createMaxRepo(db),
     meta: createMetaRepo(db),
+    reminders: createReminderRepo(db),
+    food: createFoodRepo(db),
   }
 }

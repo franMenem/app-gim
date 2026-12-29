@@ -1,0 +1,194 @@
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { FoodPage } from '../../components/food/FoodPage'
+import { SaveFooter, useSaving } from '../../components/food/Saving'
+import { Segmented } from '../../components/food/Segmented'
+import { ScreenHeader } from '../../components/ScreenHeader'
+import { useCustomFoods } from '../../data/foodHooks'
+import { useToday } from '../../data/hooks'
+import { useRepos } from '../../data/ReposProvider'
+import { customDraft, validateCustomFood, type CustomDraft, type CustomFoodData } from '../../domain/food/customFood'
+import type { Meal } from '../../domain/food/totals'
+import type { CustomFood } from '../../domain/types'
+import { useGoToSearch } from '../foodDay'
+import { addPath, amountPath, readDayMeal, stepsBack } from '../foodPaths'
+
+const GONE = 'Ese alimento ya no está.'
+
+export function FoodCustom() {
+  const today = useToday()
+  const [params] = useSearchParams()
+  const { id } = useParams()
+  const { state } = useLocation()
+  const customs = useCustomFoods()
+  const goToSearch = useGoToSearch()
+  // se queda con lo primero que leyó: lo que cambie o se borre debajo no pisa lo escrito
+  const opened = useRef<CustomFood>()
+
+  const target = readDayMeal(params, today)
+  if (!target) return <Navigate to="/comida" replace />
+  const { day, meal } = target
+  const pop = stepsBack(state) > 0
+
+  if (id === undefined) {
+    return (
+      <FoodPage>
+        <ScreenHeader title="Alimento nuevo" back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={pop} />
+        <CustomForm day={day} meal={meal} />
+      </FoodPage>
+    )
+  }
+
+  // al pasar de editar uno a editar otro, el primero no vale
+  if (opened.current?.id !== id) opened.current = customs?.find((food) => food.id === id)
+  return (
+    <FoodPage>
+      <ScreenHeader title="Editar alimento" back={amountPath(day, meal, id)} backLabel="Volver a la cantidad" pop={pop} />
+      {opened.current ? (
+        <CustomForm key={id} day={day} meal={meal} food={opened.current} />
+      ) : !customs ? (
+        <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
+      ) : (
+        <>
+          <p className="m-0 text-muted">{GONE}</p>
+          <Link
+            to={addPath(day, meal)}
+            replace
+            onClick={(e) => {
+              e.preventDefault()
+              goToSearch(addPath(day, meal))
+            }}
+            className="flex h-12 items-center justify-center font-semibold text-accent"
+          >
+            Buscar otro
+          </Link>
+        </>
+      )}
+    </FoodPage>
+  )
+}
+
+type Field = 'name' | 'portion' | 'kcal' | 'protein'
+
+/** El formulario de la etiqueta. Sin `food`, es uno nuevo. */
+function CustomForm({ day, meal, food }: { day: string; meal: Meal; food?: CustomFood }) {
+  const repo = useRepos().food
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const [draft, setDraft] = useState<CustomDraft>(() => (food
+    ? customDraft(food)
+    // arranca por porción: si no se mira el selector, pide el tamaño en vez de tomar los números por cada 100
+    : { name: (state as { nombre?: string } | null)?.nombre ?? '', basis: 'portion', portion: '', kcal: '', protein: '', measure: 'g' }))
+  const [error, setError] = useState<{ field: Field; error: string }>()
+  const saving = useSaving()
+  const goToSearch = useGoToSearch()
+
+  const change = (more: Partial<CustomDraft>) => {
+    setDraft({ ...draft, ...more })
+    setError(undefined)
+    saving.setConfirming(false)
+  }
+
+  // borrado en otro dispositivo: probar de nuevo no sirve
+  const explain = async () =>
+    (food && (await repo.customFood(food.id).then((found) => !found, () => false)) ? GONE : undefined)
+
+  async function save(data: CustomFoodData) {
+    const { id } = await repo.saveCustomFood(data, food?.id)
+    const pasos = stepsBack(state)
+    // en los dos casos "atrás" no vuelve al formulario
+    return food && pasos > 0
+      ? () => navigate(-1)
+      : () => navigate(amountPath(day, meal, id), { replace: true, state: { pasos } })
+  }
+
+  async function remove(id: string) {
+    await repo.removeCustomFood(id)
+    return () => goToSearch(addPath(day, meal))
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    saving.clearFailure()
+    const result = validateCustomFood(draft)
+    if (result.ok) return void saving.run(() => save(result.food), explain)
+    setError(result)
+    ;(event.currentTarget.elements.namedItem(result.field) as HTMLInputElement).focus()
+  }
+
+  const per = draft.basis === 'portion' ? 'por porción' : `cada 100 ${draft.measure}`
+  const field = (name: Field) => ({
+    name,
+    value: draft[name],
+    onChange: (value: string) => change({ [name]: value }),
+    error: error?.field === name ? error.error : undefined,
+  })
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
+      <TextField label="Nombre" {...field('name')} />
+      <Segmented
+        label="Sólido o líquido"
+        value={draft.measure}
+        options={[['g', 'Sólido (g)'], ['ml', 'Líquido (ml)']]}
+        onChange={(measure) => change({ measure })}
+      />
+      <div role="group" aria-labelledby="etiqueta-dice" className="flex flex-col gap-1.5">
+        <span id="etiqueta-dice" className="text-sm font-semibold text-soft">La etiqueta dice los valores</span>
+        <Segmented
+          value={draft.basis}
+          options={[['hundred', `Cada 100 ${draft.measure}`], ['portion', 'Por porción']]}
+          onChange={(basis) => change({ basis })}
+        />
+      </div>
+      <TextField label={`Tamaño de la porción${draft.basis === 'portion' ? '' : ' (opcional)'}`} unit={draft.measure} decimal {...field('portion')} />
+      <TextField label={`Calorías ${per}`} unit="kcal" hint="Usá kcal, no kJ." decimal {...field('kcal')} />
+      <TextField label={`Proteínas ${per} (opcional)`} unit="g" decimal {...field('protein')} />
+      <p className="m-0 text-sm text-muted">Queda guardado en tu cuenta para la próxima.</p>
+
+      <SaveFooter saving={saving} submitLabel="Guardar" onRemove={food && (() => void saving.run(() => remove(food.id), explain))} />
+    </form>
+  )
+}
+
+const inputClass = 'box-border h-[52px] w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-[17px] text-fg focus:border-accent aria-[invalid=true]:border-warn'
+
+type TextFieldProps = {
+  label: string
+  name: Field
+  value: string
+  onChange(value: string): void
+  error?: string
+  unit?: string
+  hint?: string
+  decimal?: boolean
+}
+
+function TextField({ label, name, value, onChange, error, unit, hint, decimal }: TextFieldProps) {
+  const id = useId()
+  const hintId = `${id}-ayuda`
+  const errorId = `${id}-error`
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold text-soft">{label}</label>
+      <div className="relative">
+        <input
+          id={id}
+          name={name}
+          inputMode={decimal ? 'decimal' : undefined}
+          autoComplete="off"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error !== undefined}
+          aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined}
+          className={inputClass}
+          // lo escrito no pasa por debajo de la medida
+          style={unit ? { paddingRight: '3.5rem' } : undefined}
+        />
+        {unit && <span aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted">{unit}</span>}
+      </div>
+      {error && <p id={errorId} role="alert" className="m-0 text-sm text-warn">{error}</p>}
+      {hint && <p id={hintId} className="m-0 text-sm text-muted">{hint}</p>}
+    </div>
+  )
+}

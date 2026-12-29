@@ -39,6 +39,31 @@ def exercise_max(id="m1", updated=T0, **fields):
     return _row(id, updated, {**base, **fields})
 
 
+def reminder(id="a1", updated=T0, **fields):
+    base = {"name": "Creatina 5 g", "timeOfDay": "09:00", "days": [1, 2, 3, 4, 5, 6, 7], "isActive": True}
+    return _row(id, updated, {**base, **fields})
+
+
+def reminder_log(id="a1:2026-12-21", updated=T0, **fields):
+    base = {"reminderId": "a1", "name": "Creatina 5 g", "day": "2026-12-21", "takenAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
+def food_entry(id="f1", updated=T0, **fields):
+    base = {"day": "2026-12-21", "meal": "lunch", "foodId": "arroz", "name": "Arroz", "grams": 150.0, "kcalPer100": 130.0, "measure": "g"}
+    return _row(id, updated, {**base, **fields})
+
+
+def custom_food(id="c1", updated=T0, **fields):
+    base = {"name": "Budín de la casa", "basis": "hundred", "kcal": 320.0, "measure": "g"}
+    return _row(id, updated, {**base, **fields})
+
+
+def calorie_goal(day="2026-12-21", updated=T0, **fields):
+    """El `id` de un objetivo es su día."""
+    return _row(day, updated, {"day": day, **fields})
+
+
 def put(table: str, row: dict) -> dict:
     return {"table": table, "op": "put", "row": row}
 

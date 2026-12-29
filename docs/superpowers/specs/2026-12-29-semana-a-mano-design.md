@@ -59,4 +59,4 @@ Además de las de cada capa: rutina de meses que recién suma cargas por semana;
 
 ## Publicar
 
-Primero la migración `007_routine_week.sql` en Neon (`current_week` y `week_cut_at` en `routines`, `week` en `sessions`), que no afecta a la versión publicada; después la app. Al revés, un dispositivo con cambios pendientes en esas tablas no sincroniza nada hasta que se migre. La 007 de esta rama todavía no se aplicó en ninguna base de Neon, así que se reescribe; las bases de prueba se crean de cero. El 005 y el 006 están reservados por otras ramas: `server.migrate` aplica lo que falte, en el orden que sea.
+Primero la migración `007_routine_week.sql` en Neon (`current_week` y `week_cut_at` en `routines`, `week` en `sessions`), que no afecta a la versión publicada; después la app. Al revés, un dispositivo con cambios pendientes en esas tablas no sincroniza nada hasta que se migre. La 007 de esta rama todavía no se aplicó en ninguna base de Neon, así que se reescribe; las bases de prueba se crean de cero. El 005 (avisos) y el 006 (comida) ya están en main: la 007 va encima.

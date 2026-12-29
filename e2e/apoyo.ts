@@ -3,7 +3,7 @@
  * temporal (`scripts/servidor_prueba.py`) y navegadores con el build de producción. Cada uno tiene su propio
  * `vite preview`, así "quedarse sin señal" es apagar el suyo: la app sale del service worker y `/api` no responde.
  */
-import { devices, expect, type Browser, type Page } from '@playwright/test'
+import { devices, expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, request, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -18,7 +18,10 @@ export const rutinaB = {
 export const PASSWORD = 'prueba-local-1' // la de scripts/servidor_prueba.py
 export const GUEST = 'app-gimnasio'
 export const NO_ROUTINES = 'Todavía no tenés rutinas.'
-export const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes'] as const
+export const TABLES = [
+  'routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs',
+  'foodEntries', 'customFoods', 'calorieGoals',
+] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>
 
@@ -118,7 +121,9 @@ export class Device {
   }
 
   /** `api` es a dónde manda `/api` su `vite preview`; `outDir`, qué carpeta sirve en lugar de `dist`. */
-  static async open(browser: Browser, kind: 'iphone' | 'compu', port: number, api: string, outDir?: string): Promise<Device> {
+  static async open(
+    browser: Browser, kind: 'iphone' | 'compu', port: number, api: string, outDir?: string, options?: BrowserContextOptions,
+  ): Promise<Device> {
     const device = new Device(port, api, outDir)
     devicesInUse.push(device)
     await device.online()
@@ -126,6 +131,7 @@ export class Device {
       ...(kind === 'iphone' ? devices['iPhone 13'] : devices['Desktop Safari']),
       baseURL: device.origin,
       acceptDownloads: true,
+      ...options,
     })
     // sin la hoja de compartir del sistema, el respaldo se descarga
     await context.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
@@ -187,7 +193,7 @@ export async function rows(page: Page, table: string, db?: string): Promise<Arra
 
 export const count = async (page: Page, table: string, db?: string) => (await rows(page, table, db)).length
 
-/** Las tablas que se sincronizan, enteras, ordenadas por id para poder compararlas. */
+/** Las tablas que se sincronizan (`TABLES`), enteras y ordenadas por id para poder compararlas. */
 export async function dump(page: Page, db?: string): Promise<Dump> {
   const entries = await Promise.all(
     TABLES.map(async (t) => [t, (await rows(page, t, db)).sort((a, b) => String(a.id).localeCompare(String(b.id)))] as const),

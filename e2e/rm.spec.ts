@@ -320,20 +320,13 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   expect(await weeks(compu.page)).toEqual([1, 1, 2])
 })
 
-// FUN-5 va a sumar "Comida": la quinta se clona acá para saber hoy que entra
 test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API)
   await enterAs(page, 'ana')
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/')
   const links = sections(page).getByRole('link')
-  await expect(links).toHaveCount(4)
-  await sections(page).evaluate((nav) => {
-    const fifth = nav.lastElementChild!.cloneNode(true) as HTMLElement
-    fifth.querySelector('span')!.textContent = 'Comida'
-    nav.append(fifth)
-  })
-  await expect(links).toHaveCount(5)
+  await expect(links).toHaveText(['Hoy', 'Rutina', 'Comida', 'Progreso', 'Mis rutinas'])
 
   const cut = await links.evaluateAll((all) => all.filter((a) => a.scrollWidth > a.clientWidth).map((a) => a.textContent))
   expect(cut).toEqual([])

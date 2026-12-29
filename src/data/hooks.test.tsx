@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { Dexie } from 'dexie'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { db } from './db'
 import { applyRemote } from './sync/apply'
 import { createRepos } from './createRepos'
 import { ReposProvider, useRepos } from './ReposProvider'
 import {
-  useActiveTree, useAllLogs, useCurrentMaxes, useExerciseMaxes, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs, useSessionTree,
+  useActiveTree, useAllLogs, useCurrentMaxes, useDayReminders, useExerciseMaxes, useFinishedSessions, useLingeringUnsynced,
+  useMonthReminderLogs, useOpenSession, useReminder, useReminders, useRoutines, useSessionLogs, useSessionTree, useToday, useUnsyncedReminders,
 } from './hooks'
 import { sampleDraft } from './testFixtures'
 import type { Routine, Session, SetLog } from '../domain/types'
@@ -21,9 +22,9 @@ beforeEach(async () => {
 })
 
 describe('ReposProvider', () => {
-  test('sin repos usa los de la base real y entrega los cinco repositorios', () => {
+  test('sin repos usa los de la base real y entrega todos los repositorios', () => {
     const { result } = renderHook(() => useRepos(), { wrapper: ({ children }) => <ReposProvider>{children}</ReposProvider> })
-    expect(Object.keys(result.current).sort()).toEqual(['history', 'maxes', 'meta', 'routines', 'sessions'])
+    expect(Object.keys(result.current).sort()).toEqual(['food', 'history', 'maxes', 'meta', 'reminders', 'routines', 'sessions'])
   })
 
   test('con repos propios entrega esos mismos', () => {
@@ -251,3 +252,79 @@ describe('RM', () => {
     await waitFor(() => expect(result.current).toHaveLength(1))
   })
 })
+
+describe('hooks de avisos', () => {
+  const MONDAY = '2026-12-28'
+
+  test('la lista y un aviso: undefined mientras cargan, null si no existe, y se actualizan solos', async () => {
+    const { result } = renderHook(() => ({ all: useReminders(), missing: useReminder('no-existe') }), { wrapper })
+    expect(result.current).toEqual({ all: undefined, missing: undefined })
+    await waitFor(() => expect(result.current).toEqual({ all: [], missing: null }))
+    const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    await waitFor(() => expect(result.current.all).toEqual([created]))
+    const one = renderHook(() => useReminder(created.id), { wrapper })
+    await waitFor(() => expect(one.result.current).toEqual(created))
+  })
+
+  test('los de un día con lo tomado; al cambiar de día no muestra lo del anterior', async () => {
+    const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1, 2] })
+    const log = await repos.reminders.markTaken(created.id, MONDAY)
+    const { result, rerender } = renderHook(({ day }) => useDayReminders(day), { wrapper, initialProps: { day: MONDAY } })
+    await waitFor(() => expect(result.current).toEqual([{ reminder: created, log }]))
+    rerender({ day: '2026-12-29' })
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current).toEqual([{ reminder: created }]))
+  })
+
+  test('lo tomado de un mes y los avisos con algo sin subir', async () => {
+    const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    await db.outbox.clear()
+    const { result, rerender } = renderHook(
+      ({ month }) => ({ logs: useMonthReminderLogs(month), unsynced: useUnsyncedReminders() }),
+      { wrapper, initialProps: { month: '2026-12' } },
+    )
+    await waitFor(() => expect(result.current).toEqual({ logs: [], unsynced: [] }))
+    const log = await repos.reminders.markTaken(created.id, MONDAY)
+    await waitFor(() => expect(result.current).toEqual({ logs: [log], unsynced: [created.id] }))
+    rerender({ month: '2027-01' })
+    expect(result.current.logs).toBeUndefined()
+    await waitFor(() => expect(result.current.logs).toEqual([]))
+  })
+})
+
+describe('useToday', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  test('cambia a la medianoche con la app abierta, y la siguiente también', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 30, 23, 59, 59))
+    const { result } = renderHook(() => useToday())
+    expect(result.current).toBe('2026-12-30')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(result.current).toBe('2026-12-31')
+    act(() => void vi.advanceTimersByTime(24 * 60 * 60 * 1000))
+    expect(result.current).toBe('2027-01-01')
+  })
+
+  test.each([
+    ['visibilitychange', document],
+    ['pageshow', window],
+  ] as const)('se mira de nuevo con %s', (type, target) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 28, 23, 0))
+    const { result } = renderHook(() => useToday())
+    vi.setSystemTime(new Date(2026, 11, 29, 8, 0))
+    act(() => void target.dispatchEvent(new Event(type)))
+    expect(result.current).toBe('2026-12-29')
+  })
+})
+
+test('useLingeringUnsynced avisa a los 3 segundos y deja de avisar apenas sube', async () => {
+  const { result } = renderHook(() => useLingeringUnsynced(), { wrapper })
+  const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+  await new Promise(resolve => setTimeout(resolve, 1500))
+  expect(result.current.size).toBe(0)
+  await waitFor(() => expect([...result.current]).toEqual([created.id]), { timeout: 2500 })
+  await act(() => db.outbox.clear())
+  await waitFor(() => expect(result.current.size).toBe(0))
+}, 10_000)

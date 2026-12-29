@@ -27,7 +27,9 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
+      # En UTC no se ve el error de leer mal una fecha sola.
       - run: npm test
+        env: { TZ: America/Argentina/Buenos_Aires }
 
   servidor:
     name: Servidor

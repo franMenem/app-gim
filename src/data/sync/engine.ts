@@ -19,7 +19,10 @@ type Pending = { key: string; token: string; change: Change }
  * - después los de rutinas: nadie ve una rutina sin sus días y se pone a recuperarlos;
  * - en las altas, los hijos antes que la rutina (nunca llega una rutina sin días) y la sesión antes que sus series.
  */
-const PUT_ORDER: Record<SyncedTable, number> = { routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8 }
+const PUT_ORDER: Record<SyncedTable, number> = {
+  routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8, reminders: 9, reminderLogs: 10,
+  foodEntries: 11, customFoods: 12, calorieGoals: 13,
+}
 const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 
 /** Lo anotado que todavía no viajó en esta corrida (ni está apartado), armado con la fila como está ahora. */

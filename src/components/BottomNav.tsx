@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { matchPath, NavLink, useLocation } from 'react-router-dom'
 
-const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/']
+const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/', '/avisos/']
 // exactas: en `/cuenta/link` se sigue viendo
-const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta']
+const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta', '/comida/agregar', '/comida/cantidad', '/comida/anotado/:id', '/comida/alimento', '/comida/alimento/:id', '/comida/objetivo', '/comida/calorias']
 
 const iconProps = {
   width: 24,
@@ -36,6 +36,15 @@ const tabs: Array<{ to: string; label: string; end?: boolean; icon: ReactNode }>
       <svg {...iconProps}>
         <path d="M8 6h12M8 12h12M8 18h12" />
         <path d="M4 6h.01M4 12h.01M4 18h.01" />
+      </svg>
+    ),
+  },
+  {
+    to: '/comida',
+    label: 'Comida',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M6 3v6a2.5 2.5 0 0 0 5 0V3M8.5 3v18M17 3c-1.7 1.5-2.5 3.5-2.5 6.5 0 2 .8 3 2.5 3V21" />
       </svg>
     ),
   },

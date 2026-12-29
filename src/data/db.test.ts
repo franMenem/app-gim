@@ -1,0 +1,148 @@
+import Dexie from 'dexie'
+import { beforeEach, describe, expect, test } from 'vitest'
+import { GymDb } from './db'
+import { syncNow } from './sync/engine'
+import { createFakeServer } from './sync/fakeServer'
+import { clearDevice, connect, createDevice } from './sync/testDevices'
+import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
+
+const NAME = 'actualizacion'
+/** Los esquemas que ya están instalados en los teléfonos: no tocar. */
+const V1 = {
+  routines: 'id, isActive', routineDays: 'id, routineId', routineItems: 'id, dayId',
+  sessions: 'id, finishedAt, dayId', setLogs: 'id, sessionId, [exerciseKey+doneAt]', meta: 'key',
+}
+const V2 = { outbox: 'key', snapshots: 'id' }
+const V3 = { exerciseMaxes: 'id, exerciseKey' }
+const V4 = { reminders: 'id', reminderLogs: 'id, day' }
+/** Donde guardaba su cursor cada versión. */
+const CURSORS = {
+  1: 'syncCursor',
+  2: 'syncCursor',
+  3: 'syncCursor:exerciseMaxes,routineDays,routineItems,routines,sessions,setLogs',
+  4: 'syncCursor:exerciseMaxes,reminderLogs,reminders,routineDays,routineItems,routines,sessions,setLogs',
+}
+type Version = keyof typeof CURSORS
+
+const stamp = { createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z' }
+const LAST = '2026-10-03T10:00:00.000Z'
+const ROUTINE = { id: 'r1', ...stamp, name: 'R', formatVersion: 1, isActive: true }
+const SESSION = { id: 's1', ...stamp, routineId: 'r1', dayId: 'd1', startedAt: stamp.createdAt, overrides: { swaps: {}, joins: [] } }
+const SET = { id: 's1:i1:1', ...stamp, sessionId: 's1', itemId: 'i1', exerciseName: 'Remo', exerciseKey: 'remo', setNumber: 1, weightKg: 35, reps: 8, doneAt: stamp.createdAt }
+const MAX = { id: 'm1', ...stamp, exerciseName: 'Remo', exerciseKey: 'remo', weightKg: 40, source: 'manual', setAt: stamp.createdAt }
+const REMINDER = { id: 'a1', ...stamp, name: 'Creatina', timeOfDay: '09:00', days: [1, 3], isActive: true }
+const TAKEN = { id: 'a1:2026-10-01', ...stamp, reminderId: 'a1', name: 'Creatina', day: '2026-10-01', takenAt: stamp.createdAt }
+const COPY = { id: 'copia', createdAt: stamp.createdAt, json: '{}' }
+
+/** Las filas de cada tabla, con la versión que la sumó. */
+const ROWS: Array<[table: string, since: Version, row: { id: string; updatedAt: string }]> = [
+  ['routines', 1, ROUTINE], ['sessions', 1, SESSION], ['setLogs', 1, SET],
+  ['exerciseMaxes', 3, MAX], ['reminders', 4, REMINDER], ['reminderLogs', 4, TAKEN],
+]
+const rowsAt = (version: Version) => ROWS.filter(([, since]) => since <= version)
+
+const note = (table: string, id: string, op: 'put' | 'delete', extra: object = {}) =>
+  ({ key: `${table}:${id}`, table, id, op, updatedAt: stamp.updatedAt, queuedAt: stamp.updatedAt, token: `t-${table}-${id}`, ...extra })
+/** Todo sin subir, más un borrado en cada tabla y uno que el servidor rechazó. */
+const notesAt = (version: Version) => [
+  ...rowsAt(version).flatMap(([table, , { id }]) => [note(table, id, 'put'), note(table, 'borrada', 'delete')]),
+  note('routineItems', 'i9', 'put', { blocked: 'dato inválido' }),
+]
+const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : 1)
+
+/** Un teléfono que quedó en esa versión, con datos y (desde la 2) cambios sin subir. */
+async function install(version: Version): Promise<void> {
+  const old = new Dexie(NAME)
+  old.version(1).stores(V1)
+  if (version > 1) old.version(2).stores(V2)
+  if (version > 2) old.version(3).stores(V3)
+  if (version > 3) old.version(4).stores(V4)
+  await old.open()
+  for (const [table, , row] of rowsAt(version)) await old.table(table).add(row)
+  await old.table('meta').bulkAdd([
+    { key: CURSORS[version], value: '57' }, { key: 'serverId', value: 'srv' }, { key: 'cloudConnectedAt', value: stamp.createdAt },
+    { key: 'lastStamp', value: LAST },
+  ])
+  if (version > 1) {
+    await old.table('outbox').bulkAdd(notesAt(version))
+    await old.table('snapshots').add(COPY)
+  }
+  old.close()
+}
+
+beforeEach(() => Dexie.delete(NAME))
+
+describe('actualización a la versión 5', () => {
+  test.each([1, 2, 3, 4] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
+    await install(version)
+    const db = new GymDb(NAME)
+    await db.open()
+    try {
+      expect(db.verno).toBe(5)
+      const there = new Map(rowsAt(version).map(([table, , row]) => [table, [row]]))
+      for (const table of SYNCED_TABLES) expect(await db.table(table).toArray(), table).toEqual(there.get(table) ?? [])
+      // la 1 no anotaba: al pasar por la 2 se anota lo que había. Las demás conservan lo suyo tal cual
+      const notes = (await db.outbox.toArray()).sort(byKey)
+      if (version === 1) expect(notes.map(o => [o.key, o.op])).toEqual([['routines:r1', 'put'], ['sessions:s1', 'put'], ['setLogs:s1:i1:1', 'put']])
+      else expect(notes).toEqual(notesAt(version).sort(byKey))
+      expect(await db.snapshots.toArray()).toEqual(version === 1 ? [] : [COPY])
+      // el cursor de una versión con menos tablas salteó filas: no se usa
+      expect(await db.meta.get(CURSOR_KEY)).toBeUndefined()
+      expect((await db.meta.get('serverId'))?.value).toBe('srv')
+      expect((await db.meta.get('cloudConnectedAt'))?.value).toBe(stamp.createdAt)
+      if (version > 1) expect((await db.meta.get('lastStamp'))?.value).toBe(LAST)
+      // los índices nuevos andan
+      expect(await db.exerciseMaxes.where('exerciseKey').equals('remo').count()).toBe(version > 2 ? 1 : 0)
+      expect(await db.reminderLogs.where('day').equals('2026-10-01').count()).toBe(version > 3 ? 1 : 0)
+      expect(await db.foodEntries.where('day').equals('2026-10-01').count()).toBe(0)
+    } finally {
+      db.close()
+    }
+  })
+
+  test.each([2, 3, 4] as const)('desde la %i: la primera sincronización sube lo pendiente y baja lo que la versión anterior salteó', async version => {
+    await install(version)
+    const server = createFakeServer()
+    const other = createDevice(`${NAME}-otro`, server)
+    const mine = createDevice(NAME, server)
+    try {
+      await clearDevice(other)
+      await connect(other)
+      const max = await other.maxes.add({ exerciseName: 'Sentadilla', weightKg: 80, source: 'manual' })
+      const reminder = await other.reminders.create({ name: 'Zinc', timeOfDay: '10:00', days: [2] })
+      const entry = await other.food.addEntry({ foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g', day: '2026-12-28', meal: 'lunch' })
+      expect(await syncNow(other.db, other.api)).toBe('ok')
+      await mine.db.meta.put({ key: 'serverId', value: server.id })
+      await mine.db.meta.put({ key: CURSORS[version], value: String(Math.max(...[...server.rows.values()].map(s => s.rev))) })
+
+      expect(await syncNow(mine.db, mine.api)).toBe('ok')
+
+      for (const [table, , row] of rowsAt(version)) {
+        expect(server.rows.get(`${table}:${row.id}`)?.row, table).toEqual(row)
+        expect(await mine.db.table(table).get(row.id), table).toEqual(row)
+      }
+      expect(await mine.db.exerciseMaxes.get(max.id)).toEqual(max)
+      expect(await mine.db.reminders.get(reminder.id)).toEqual(reminder)
+      expect(await mine.db.foodEntries.get(entry.id)).toEqual(entry)
+      // queda solo lo que el servidor había rechazado
+      expect((await mine.db.outbox.toArray()).map(o => o.key)).toEqual(['routineItems:i9'])
+    } finally {
+      mine.db.close()
+      other.db.close()
+    }
+  })
+
+  test('una base nueva nace completa y sin nada anotado', async () => {
+    const db = new GymDb(NAME)
+    await db.open()
+    try {
+      expect(db.verno).toBe(5)
+      expect(db.tables.map(t => t.name)).toEqual(expect.arrayContaining([...SYNCED_TABLES, 'meta', 'outbox', 'snapshots']))
+      expect(SYNCED_TABLES).toHaveLength(11)
+      expect(await db.meta.count()).toBe(0)
+      expect(await db.outbox.count()).toBe(0)
+    } finally {
+      db.close()
+    }
+  })
+})

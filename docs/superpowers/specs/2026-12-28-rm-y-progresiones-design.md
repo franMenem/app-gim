@@ -89,7 +89,7 @@ Maquetas: artifact privado "RM y progresiones" (seis pantallas). Los textos de a
 
 Cada fila es un enlace a `/historial/:key`. Muestra la última vez ("55 kg × 5 · dom 27 dic", o "Todavía no lo hiciste"), el cambio contra la sesión de hace un mes que ya calcula `summarizeHistory` y, a la derecha, "RM 61 kg" o "Cargar RM". El cambio dice "+5 kg desde el 30 nov" en verde, "−5 kg desde el 30 nov" en gris o "Igual que el 30 nov". Si no hay una sesión anterior distinta de la última, o a alguna de las dos le falta el peso, no se muestra cambio. Vacía: "Cuando anotes pesos en tus series, acá vas a ver cómo progresa cada ejercicio."
 
-**Menú de abajo.** Pasa a cuatro pestañas y FUN-5 va a sumar "Comida". Tiene que aguantar cinco a 320 px (64 px cada una), con "Mis rutinas" entero, en un renglón y sin cortarse. La lista sigue siendo un arreglo al que se le agrega un elemento.
+**Menú de abajo.** Esta función suma "Progreso" y FUN-5, "Comida": son cinco, y tienen que entrar a 320 px (64 px cada una), con "Mis rutinas" entero, en un renglón y sin cortarse. La lista sigue siendo un arreglo al que se le agrega un elemento.
 
 **Ejercicio (`/historial/:key`).** Suma, sobre lo que hay:
 - Tarjeta "Tu RM": kilos, "Desde el 14 dic · estimado" o "· a mano", y "Cambiar". Sin RM: "Todavía no cargaste tu RM" y "Cargar RM". Si hay propuesta: "Con tu serie de 55 kg × 5 del dom 27 dic, tu RM sería de 64 kg." y "Usar 64 kg", que abre la hoja con ese valor.

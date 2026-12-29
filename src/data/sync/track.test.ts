@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db, GymDb } from '../db'
 import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
-import type { MaxRepo, RoutineRepo, SessionRepo } from '../repositories'
+import type { FoodRepo, MaxRepo, ReminderRepo, RoutineRepo, SessionRepo } from '../repositories'
 import type { Routine, RoutineTree } from '../../domain/types'
 import { CLOUD_META_KEYS, CURSOR_KEY, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
 
 const repos = createRepos()
-const { routines, sessions, maxes, meta } = repos
+const { routines, sessions, maxes, meta, reminders, food } = repos
 let routine: Routine
 let tree: RoutineTree
 
@@ -175,18 +175,123 @@ const MAX_CASES: Record<keyof MaxRepo, Case[]> = {
   ],
 }
 
+const DAY = '2026-12-28'
+const aReminder = () => reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+
+const REMINDER_CASES: Record<keyof ReminderRepo, Case[]> = {
+  list: [async () => () => reminders.list()],
+  get: [async () => () => reminders.get('no-existe')],
+  create: [async () => () => aReminder()],
+  update: [async () => {
+    const r = await aReminder()
+    return () => reminders.update(r.id, { name: 'Zinc', timeOfDay: '10:00', days: [2] })
+  }],
+  setActive: [
+    async () => {
+      const r = await aReminder()
+      return () => reminders.setActive(r.id, false)
+    },
+    async () => {
+      const r = await aReminder()
+      return () => reminders.setActive(r.id, true) // ya está activo: no cambia nada
+    },
+  ],
+  remove: [
+    async () => {
+      const r = await aReminder()
+      await reminders.markTaken(r.id, DAY)
+      return () => reminders.remove(r.id)
+    },
+    async () => () => reminders.remove('no-existe'),
+  ],
+  markTaken: [
+    async () => {
+      const r = await aReminder()
+      return () => reminders.markTaken(r.id, DAY)
+    },
+    async () => {
+      const r = await aReminder()
+      await reminders.markTaken(r.id, DAY)
+      return () => reminders.markTaken(r.id, DAY) // ya estaba
+    },
+  ],
+  undoTaken: [
+    async () => {
+      const r = await aReminder()
+      await reminders.markTaken(r.id, DAY)
+      return () => reminders.undoTaken(r.id, DAY)
+    },
+    async () => () => reminders.undoTaken('no-existe', DAY),
+  ],
+  logsForDay: [async () => () => reminders.logsForDay(DAY)],
+  logsForMonth: [async () => () => reminders.logsForMonth('2026-12')],
+  unsyncedIds: [async () => () => reminders.unsyncedIds()],
+}
+
+const RICE = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
+const anEntry = () => food.addEntry({ ...RICE, day: '2026-12-28', meal: 'lunch' })
+const aFood = () => food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+
+const FOOD_CASES: Record<keyof FoodRepo, Case[]> = {
+  entriesForDay: [async () => () => food.entriesForDay('2026-12-28')],
+  entriesBetween: [async () => () => food.entriesBetween('2026-12-01', '2026-12-28')],
+  entry: [async () => () => food.entry('no-existe')],
+  recentEntries: [async () => () => food.recentEntries('2026-12-28')],
+  hasEntries: [async () => () => food.hasEntries()],
+  addEntry: [async () => () => anEntry()],
+  updateEntry: [async () => {
+    const row = await anEntry()
+    return () => food.updateEntry(row.id, { ...RICE, grams: 200 })
+  }],
+  removeEntry: [
+    async () => {
+      const row = await anEntry()
+      return () => food.removeEntry(row.id)
+    },
+    async () => () => food.removeEntry('no-existe'),
+  ],
+  customFoods: [async () => () => food.customFoods()],
+  customFood: [async () => () => food.customFood('no-existe')],
+  saveCustomFood: [
+    async () => () => aFood(),
+    async () => {
+      const row = await aFood()
+      return () => food.saveCustomFood({ name: 'Barra', basis: 'hundred', kcal: 410, measure: 'g' }, row.id)
+    },
+  ],
+  removeCustomFood: [
+    async () => {
+      const row = await aFood()
+      return () => food.removeCustomFood(row.id)
+    },
+    async () => () => food.removeCustomFood('no-existe'),
+  ],
+  goals: [async () => () => food.goals()],
+  setGoal: [
+    async () => () => food.setGoal('2026-12-28', 2200),
+    async () => {
+      await food.setGoal('2026-12-28', 2200)
+      return () => food.setGoal('2026-12-28')
+    },
+  ],
+}
+
 const ALL_CASES = [
   ...Object.entries(MAX_CASES).flatMap(([name, list]) => list.map((c, i) => [`maxes.${name} #${i + 1}`, c] as const)),
+  ...Object.entries(FOOD_CASES).flatMap(([name, list]) => list.map((c, i) => [`food.${name} #${i + 1}`, c] as const)),
   ...Object.entries(ROUTINE_CASES).flatMap(([name, list]) => list.map((c, i) => [`routines.${name} #${i + 1}`, c] as const)),
   ...Object.entries(SESSION_CASES).flatMap(([name, list]) => list.map((c, i) => [`sessions.${name} #${i + 1}`, c] as const)),
+  ...Object.entries(REMINDER_CASES).flatMap(([name, list]) => list.map((c, i) => [`reminders.${name} #${i + 1}`, c] as const)),
 ]
 
-describe('cada método que escribe en RoutineRepo, SessionRepo y MaxRepo anota exactamente las filas que cambió', () => {
+describe('cada método que escribe en los repositorios anota exactamente las filas que cambió', () => {
   test('no queda ningún método sin caso', () => {
     expect(Object.keys(ROUTINE_CASES).sort()).toEqual(Object.keys(repos.routines).sort())
     expect(Object.keys(SESSION_CASES).sort()).toEqual(Object.keys(repos.sessions).sort())
     expect(Object.keys(MAX_CASES).sort()).toEqual(Object.keys(repos.maxes).sort())
-    const all = [ROUTINE_CASES, SESSION_CASES, MAX_CASES].flatMap(cases => Object.values(cases))
+    expect(Object.keys(REMINDER_CASES).sort()).toEqual(Object.keys(repos.reminders).sort())
+    expect(Object.keys(FOOD_CASES).sort()).toEqual(Object.keys(repos.food).sort())
+    const all = [ROUTINE_CASES, SESSION_CASES, MAX_CASES, REMINDER_CASES, FOOD_CASES].flatMap(cases => Object.values(cases))
     expect(all.every(list => list.length > 0)).toBe(true)
   })
 
@@ -376,6 +481,8 @@ describe('actualización de una base ya instalada', () => {
   }
   /** Las que existían antes de la versión 3. */
   const OLD = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
+  /** Las que sumaron la 3, la 4 y la 5. */
+  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals'] as const
 
   beforeEach(async () => {
     await Dexie.delete(NAME)
@@ -390,10 +497,10 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(3)
+      expect(upgraded.verno).toBe(5)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
-      expect(await upgraded.exerciseMaxes.count()).toBe(0)
+      for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)
       const outbox: OutboxRow[] = await upgraded.outbox.toArray()
       expect(outbox.map(o => [o.key, o.op, o.updatedAt]).sort()).toEqual(
         OLD.flatMap(t => (DATA[t] as Row[]).map(r => [`${t}:${r.id}`, 'put', r.updatedAt])).sort(),
@@ -433,7 +540,8 @@ describe('actualización de una base ya instalada', () => {
     expect(await retry.outbox.count()).toBe(6)
     retry.close()
   })
-  test('de la versión 1 a la 3 no queda cursor propio: lo que la app vieja ignoró se vuelve a pedir', async () => {
+
+  test('de la versión 1 a la última no queda cursor propio: lo que la app vieja ignoró se vuelve a pedir', async () => {
     const old = new Dexie(NAME)
     await old.open()
     await old.table('meta').put({ key: 'syncCursor', value: '42' })
@@ -444,33 +552,39 @@ describe('actualización de una base ya instalada', () => {
     upgraded.close()
   })
 
-  test('de la versión 2 a la 3 conserva datos, meta, anotaciones y copias', async () => {
+  test('de la versión 2 a la última conserva datos, meta, anotaciones y copias', async () => {
     await Dexie.delete(NAME)
     const old = new Dexie(NAME)
     old.version(1).stores(V1)
     old.version(2).stores({ outbox: 'key', snapshots: 'id' })
     await old.open()
     for (const [table, rows] of Object.entries(DATA)) await old.table(table).bulkAdd(rows)
-    const note: OutboxRow = {
-      key: 'routines:r1', table: 'routines', id: 'r1', op: 'put', updatedAt: '2026-10-01T10:00:00.000Z',
-      queuedAt: '2026-10-01T10:00:00.000Z', token: 't', blocked: 'dato inválido',
-    }
-    await old.table('outbox').add(note)
-    const snapshot = { id: 'copia', createdAt: '2026-10-01T10:00:00.000Z', json: '{}' }
-    await old.table('snapshots').add(snapshot)
+    const pending: OutboxRow[] = [
+      {
+        key: 'routines:r1', table: 'routines', id: 'r1', op: 'put', updatedAt: '2026-10-01T10:00:00.000Z',
+        queuedAt: '2026-10-01T10:00:00.000Z', token: 't', blocked: 'dato inválido',
+      },
+      {
+        key: 'sessions:borrada', table: 'sessions', id: 'borrada', op: 'delete', updatedAt: '2026-10-02T10:00:00.000Z',
+        queuedAt: '2026-10-02T10:00:00.000Z', token: 'u',
+      },
+    ]
+    await old.table('outbox').bulkAdd(pending)
+    const copy = { id: 'copia', createdAt: '2026-10-01T10:00:00.000Z', json: '{}' }
+    await old.table('snapshots').add(copy)
     await old.table('meta').bulkPut([{ key: 'syncCursor', value: '42' }, { key: 'serverId', value: 's' }])
     old.close()
 
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(3)
+      expect(upgraded.verno).toBe(5)
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
-      expect(await upgraded.outbox.toArray()).toEqual([note])
-      expect(await upgraded.snapshots.toArray()).toEqual([snapshot])
+      for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)
+      expect(await upgraded.outbox.orderBy('key').toArray()).toEqual(pending)
+      expect(await upgraded.snapshots.toArray()).toEqual([copy])
       expect((await upgraded.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'serverId', 'syncCursor'])
-      expect(await upgraded.exerciseMaxes.count()).toBe(0)
     } finally {
       upgraded.close()
     }

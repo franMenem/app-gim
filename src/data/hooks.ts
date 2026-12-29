@@ -1,11 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { localDay, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
-import type { ExerciseMax, Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
-import { backupReminderDue, countData } from './backupService'
+import { backupReminderDue, countData, type DataCounts } from './backupService'
 import { useCloudContext } from './cloudContext'
 import { findOpenSession } from './db'
+import type { PhoneState } from './reminders/phone'
 import { useRepos } from './ReposProvider'
 import { isSyncing, subscribeSyncing } from './sync/engine'
 import type { SyncOutcome } from './sync/protocol'
@@ -92,6 +94,137 @@ export function useRoutines(): Routine[] | undefined {
 export function useDayCounts(): Record<string, number> | undefined {
   const { routines } = useRepos()
   return useLiveQuery(() => routines.countDays(), [routines])
+}
+
+/** Todos los avisos, también los pausados, por hora y después nombre. */
+export function useReminders(): Reminder[] | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(() => reminders.list(), [reminders])
+}
+
+export type DayReminder = { reminder: Reminder; log?: ReminderLog }
+
+/** Los que tocan `day` ("AAAA-MM-DD"), con lo tomado. Nunca devuelve los de otro día (ver `useSessionTree`). */
+export function useDayReminders(day: string): DayReminder[] | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => {
+    const [all, logs] = await Promise.all([reminders.list(), reminders.logsForDay(day)])
+    const taken = new Map(logs.map(log => [log.reminderId, log]))
+    const items = remindersForDay(all, day).map((reminder): DayReminder => {
+      const log = taken.get(reminder.id)
+      return log ? { reminder, log } : { reminder }
+    })
+    return { day, items }
+  }, [reminders, day])
+  return result && result.day === day ? result.items : undefined
+}
+
+export function useReminder(id: string): Reminder | null | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => ({ id, reminder: (await reminders.get(id)) ?? null }), [reminders, id])
+  return result && result.id === id ? result.reminder : undefined
+}
+
+/** Lo tomado en un mes ("AAAA-MM"). Se resume con `monthSummary`. */
+export function useMonthReminderLogs(month: string): ReminderLog[] | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => ({ month, logs: await reminders.logsForMonth(month) }), [reminders, month])
+  return result && result.month === month ? result.logs : undefined
+}
+
+/** Ids de los avisos con algo sin subir. */
+export function useUnsyncedReminders(): string[] | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(() => reminders.unsyncedIds(), [reminders])
+}
+
+const LINGER_MS = 3000
+
+/** Los avisos sin subir hace más de 3 segundos: antes, el cartel parpadearía en cada toque. */
+export function useLingeringUnsynced(): ReadonlySet<string> {
+  const ids = useUnsyncedReminders()
+  const [late, setLate] = useState<ReadonlySet<string>>(new Set())
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+
+  useEffect(() => {
+    if (!ids) return
+    for (const [id, timer] of timers.current) {
+      if (ids.includes(id)) continue
+      clearTimeout(timer)
+      timers.current.delete(id)
+    }
+    for (const id of ids) {
+      if (!timers.current.has(id)) timers.current.set(id, setTimeout(() => setLate(before => new Set(before).add(id)), LINGER_MS))
+    }
+    setLate(before => ([...before].every(id => ids.includes(id)) ? before : new Set([...before].filter(id => ids.includes(id)))))
+  }, [ids])
+
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      pending.forEach(clearTimeout)
+      pending.clear()
+    }
+  }, [])
+
+  return late
+}
+
+/**
+ * El día de hoy ("AAAA-MM-DD") del teléfono. iOS suele retomar la app sin recargarla: se mira de nuevo al volver y a la
+ * medianoche.
+ */
+export function useToday(): string {
+  const [day, setDay] = useState(() => localDay(new Date()))
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    function update() {
+      clearTimeout(timer)
+      const now = new Date()
+      setDay(localDay(now))
+      timer = setTimeout(update, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime())
+    }
+    update()
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('pageshow', update)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('pageshow', update)
+    }
+  }, [])
+
+  return day
+}
+
+/**
+ * Los avisos en este teléfono: el estado para mostrar y las acciones (ver `reminders/phone.ts`). `enable` se llama
+ * directo desde el toque.
+ */
+export function usePhoneReminders() {
+  const { phone } = useCloudContext()
+  const state: PhoneState = useSyncExternalStore(phone.subscribe, phone.getState)
+  const actions = useMemo(() => ({
+    loadKey: () => phone.loadKey(),
+    enable: () => phone.enable(),
+    disable: () => phone.disable(),
+    sendTest: () => phone.sendTest(),
+    hideNotice: () => phone.hideNotice(),
+  }), [phone])
+  return { ...state, ...actions }
+}
+
+/** `undefined` mientras carga. No lanza: se usa por fuera de las pantallas, donde nada atajaría el error. */
+export function useHasActiveReminders(): boolean | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(async () => {
+    try {
+      return (await reminders.list()).some(r => r.isActive)
+    } catch {
+      return false
+    }
+  }, [reminders])
 }
 
 /** Lo que hay en la base de la página, para mostrar antes de entrar. */
@@ -188,8 +321,8 @@ export function useDoneInstead(name: string | undefined): Array<{ name: string; 
   return useLiveQuery(async () => (name === undefined ? [] : history.doneInstead(name)), [history, name])
 }
 
-/** Cantidad de rutinas, sesiones y series que hay hoy en el teléfono. `undefined` mientras carga. */
-export function useDataCounts(): { routines: number; sessions: number; sets: number } | undefined {
+/** Cuánto hay hoy en el teléfono. `undefined` mientras carga. */
+export function useDataCounts(): DataCounts | undefined {
   return useLiveQuery(() => countData(), [])
 }
 

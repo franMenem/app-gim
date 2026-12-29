@@ -58,7 +58,20 @@ const sessionCookie = async (page: Page) => (await page.context().cookies()).fin
 const pendingLogout = (page: Page) => page.evaluate(() => localStorage.getItem('salidaPendiente'))
 const routineNames = async (page: Page, db?: string) => (await rows(page, 'routines', db)).map((r) => r.name).sort()
 const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => String(r.id)))
-const EMPTY: Dump = { routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [] }
+const EMPTY: Dump = {
+  routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
+  foodEntries: [], customFoods: [], calorieGoals: [],
+}
+
+/** Un aviso ya marcado como tomado, para que las dos tablas de avisos tengan filas. */
+async function addTakenReminder(page: Page): Promise<void> {
+  await page.goto('/avisos/nuevo')
+  await page.getByRole('button', { name: 'Creatina' }).click()
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('link', { name: 'Volver a Hoy' }).click()
+  await page.getByRole('button', { name: 'Tomado', exact: true }).click()
+  await expect.poll(() => count(page, 'reminderLogs')).toBe(1)
+}
 
 /** El link que muestra Personas, sin el origen: cada dispositivo lo abre en el suyo. */
 async function shownLink(page: Page, title: string): Promise<string> {
@@ -206,6 +219,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
     await page.waitForTimeout(DOUBLE_TAP_MS) // recién abierta la hoja ignora "Guardar RM"
     await page.getByRole('button', { name: 'Guardar RM' }).click()
     await expect.poll(() => count(page, 'exerciseMaxes')).toBe(1)
+    await addTakenReminder(page)
   })
   const ofAna = await dump(page, GUEST)
 
@@ -253,7 +267,8 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   expect(await count(page, 'sessions')).toBe(0)
   const ofBeto = await dump(page)
   const left = await dump(page, GUEST)
-  for (const table of TABLES) {
+  // sin cuenta no hay Comida: sus tablas están vacías
+  for (const table of ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const) {
     // cuáles son de ana sale de lo que había antes de todo traspaso, no de lo que hizo el de beto
     const anas = new Set(ofAna[table].map((r) => r.id))
     expect(anas.size, table).toBeGreaterThan(0)
@@ -267,7 +282,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   await enterAs(page, 'ana') // sin preguntar: ya había dicho que sí
   expect(await routineNames(page)).toEqual(['Rutina demo'])
   const moved = await dump(page)
-  for (const table of ['routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes'] as const) expect(moved[table], table).toEqual(ofAna[table])
+  for (const table of TABLES.filter((t) => t !== 'routines')) expect(moved[table], table).toEqual(ofAna[table])
   expect(await dump(page, GUEST)).toEqual(EMPTY)
   expect(await dump(page, betoDb)).toEqual(ofBeto)
 })

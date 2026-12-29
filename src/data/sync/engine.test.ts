@@ -398,6 +398,37 @@ describe('syncNow entre dos dispositivos', () => {
     await expectSame()
   })
 
+  const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' as const }
+
+  test('lo anotado, los propios y el objetivo aparecen en el otro, y los borrados también llegan', async () => {
+    const entry = await iphone.food.addEntry({ ...rice, day: '2026-12-28', meal: 'lunch' })
+    const own = await iphone.food.saveCustomFood({ name: 'Barrita', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g' })
+    await iphone.food.setGoal('2026-12-28', 2200)
+    await settle()
+    expect(await compu.food.entry(entry.id)).toEqual(entry)
+    expect(await compu.food.customFoods()).toEqual([own])
+    expect(await compu.food.goals()).toMatchObject([{ id: '2026-12-28', kcal: 2200 }])
+
+    later()
+    await compu.food.removeEntry(entry.id)
+    await compu.food.removeCustomFood(own.id)
+    await compu.food.setGoal('2026-12-28')
+    await settle()
+    expect(await iphone.food.hasEntries()).toBe(false)
+    expect(await iphone.food.customFoods()).toEqual([])
+    expect((await iphone.food.goals())[0]).not.toHaveProperty('kcal')
+    await expectSame()
+  })
+
+  test('el objetivo del mismo día puesto en los dos queda uno solo, el más nuevo', async () => {
+    await iphone.food.setGoal('2026-12-28', 2200)
+    later()
+    await compu.food.setGoal('2026-12-28', 1900)
+    await settle()
+    for (const device of [iphone, compu]) expect((await device.food.goals()).map(g => g.kcal)).toEqual([1900])
+    await expectSame()
+  })
+
   test('una novedad de una tabla desconocida se ignora y el resto se aplica', async () => {
     const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
     await sync(compu)
@@ -686,6 +717,67 @@ describe('el cursor que dejó una versión con menos tablas', () => {
     await settle()
     await expectSame()
     expect(await iphone.db.exerciseMaxes.count()).toBe(2)
+  })
+})
+
+describe('el cursor de una versión con menos tablas', () => {
+  const rice = {
+    foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
+    day: '2026-12-26', meal: 'lunch' as const,
+  }
+  const newestRev = () => String(Math.max(...[...server.rows.values()].map(s => s.rev)))
+
+  /** Lo que hace esa versión al sincronizar: ignora las filas de tablas que no conoce y guarda hasta dónde llegó. */
+  async function oldVersionSyncs(device: Device) {
+    const old = new Dexie(device.db.name)
+    old.version(2).stores({ meta: 'key' })
+    await old.open()
+    await old.table('meta').put({ key: 'syncCursor', value: newestRev() })
+    old.close()
+  }
+
+  async function eatOnCompu() {
+    const entry = await compu.food.addEntry(rice)
+    expect(await sync(compu)).toBe('ok')
+    return entry
+  }
+
+  test('recién actualizada no usa el `syncCursor` guardado: pide todo desde cero', async () => {
+    await settle()
+    const entry = await eatOnCompu()
+    // como queda un teléfono al actualizar: solo el cursor de la versión anterior, ya más allá de la comida
+    await iphone.db.meta.delete(CURSOR_KEY)
+    await iphone.meta.set('syncCursor', newestRev())
+    iphone.api.requests.length = 0
+
+    expect(await sync(iphone)).toBe('ok')
+    expect(iphone.api.requests[0].cursor).toBe(0)
+    expect(await iphone.db.foodEntries.toArray()).toEqual([entry])
+  })
+
+  test('aunque la página vieja que quedó abierta sincronice después de actualizar, la comida baja igual', async () => {
+    await startWorkout(iphone)
+    await settle()
+    const entry = await eatOnCompu()
+    await oldVersionSyncs(iphone)
+
+    expect(await sync(iphone)).toBe('ok')
+    expect(await iphone.db.foodEntries.toArray()).toEqual([entry])
+    await settle()
+    await expectSame()
+  })
+
+  test('volver a la versión anterior y de nuevo a esta no pierde lo que llegó en el medio', async () => {
+    await startWorkout(iphone)
+    const first = await eatOnCompu()
+    await settle()
+    const second = await eatOnCompu()
+    await oldVersionSyncs(iphone)
+
+    expect(await sync(iphone)).toBe('ok')
+    expect((await iphone.db.foodEntries.toArray()).map(e => e.id).sort()).toEqual([first.id, second.id].sort())
+    await settle()
+    await expectSame()
   })
 })
 
@@ -1062,5 +1154,38 @@ describe('sin conectar', () => {
     expect(await syncNow(lone.db, lone.api)).toBe('not_connected')
     expect(lone.api.requests).toEqual([])
     expect(await lone.meta.get('syncProblem')).toBeUndefined()
+  })
+})
+
+describe('avisos', () => {
+  test('viajan de un dispositivo al otro; marcar en los dos deja un solo registro', async () => {
+    const reminder = await iphone.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    await iphone.reminders.markTaken(reminder.id, '2026-12-28')
+    await compu.reminders.markTaken(reminder.id, '2026-12-28')
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    await syncNow(iphone.db, iphone.api)
+    expect(await compu.db.reminderLogs.count()).toBe(1)
+    expect(await snapshot(iphone)).toEqual(await snapshot(compu))
+    await compu.reminders.undoTaken(reminder.id, '2026-12-28')
+    await syncNow(compu.db, compu.api)
+    await syncNow(iphone.db, iphone.api)
+    expect(await iphone.db.reminderLogs.count()).toBe(0)
+  })
+
+  test('el borrado remoto de un aviso no toca las rutinas ni lo tomado', async () => {
+    await startWorkout(iphone)
+    const reminder = await iphone.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
+    await iphone.reminders.markTaken(reminder.id, '2026-12-28')
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    const before = await snapshot(iphone)
+    await compu.reminders.remove(reminder.id)
+    await syncNow(compu.db, compu.api)
+    expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
+    expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
+    expect(await iphone.db.outbox.count()).toBe(0)
   })
 })

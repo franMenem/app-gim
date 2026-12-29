@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup, OpenSessionError } from '../backupService'
 import { GymDb } from '../db'
+import { createFoodRepo } from '../dexie/food'
 import { createMaxRepo } from '../dexie/maxes'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
@@ -117,6 +118,28 @@ describe('traspaso', () => {
     expect(await createMaxRepo(target).list()).toEqual([saved])
     expect(await source.exerciseMaxes.count()).toBe(0)
     expect((await copies(target))[0].backup.exerciseMaxes).toEqual([saved])
+  })
+
+  test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
+    const source = open()
+    const target = open()
+    const repo = createFoodRepo(source)
+    const entry = await repo.addEntry({ foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g', day: '2026-12-28', meal: 'lunch' })
+    const own = await repo.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+    await repo.setGoal('2026-12-28', 2200)
+    const goals = await repo.goals()
+
+    await move(source, target)
+
+    const moved = createFoodRepo(target)
+    expect(await moved.entry(entry.id)).toEqual(entry)
+    expect(await moved.customFoods()).toEqual([own])
+    expect(await moved.goals()).toEqual(goals)
+    expect((await target.outbox.toArray()).map(o => o.key).sort()).toEqual(
+      ['calorieGoals:2026-12-28', `customFoods:${own.id}`, `foodEntries:${entry.id}`])
+    expect(await source.foodEntries.count() + await source.customFoods.count() + await source.calorieGoals.count()).toBe(0)
+    const [copy] = await copies(target)
+    expect(copy.backup).toMatchObject({ foodEntries: [entry], customFoods: [own], calorieGoals: goals })
   })
 
   test('sin reserva no hace nada', async () => {

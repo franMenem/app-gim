@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import psycopg
+import pytest
 
 from server.migrate import migrate
 from server.sync.tables import TABLES
@@ -25,6 +26,42 @@ def test_migrar_dos_veces_no_hace_nada_la_segunda(empty_pg):
     assert applied(empty_pg) == before
 
 
+def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty_pg, monkeypatch, tmp_path):
+    before = [name for name in MIGRATIONS if name < "006"]
+    assert [name[:3] for name in before] == ["001", "002", "003", "004", "005"]
+    for name in before:
+        (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr("server.migrate.MIGRATIONS", tmp_path)
+        assert migrate(empty_pg) == before
+    with psycopg.connect(empty_pg) as conn:
+        conn.execute("insert into accounts (id, username, username_key, password_hash) values ('ana', 'ana', 'ana', 'x')")
+        conn.execute(
+            "insert into exercise_maxes (owner_id, id, exercise_name, exercise_key, weight_kg, source, set_at, created_at, updated_at, rev) "
+            "values ('ana', 'm1', 'Remo', 'remo', 61, 'manual', now(), now(), now(), 1)"
+        )
+        conn.execute(
+            "insert into reminders (owner_id, id, name, time_of_day, days, is_active, created_at, updated_at, rev) "
+            "values ('ana', 'a1', 'Creatina', '09:00', '[1]', true, now(), now(), 2)"
+        )
+        device = add_device(conn)
+        add_send(conn, device)
+    tables = ["accounts", "exercise_maxes", "reminders", "push_devices", "reminder_sends"]
+
+    def rows():
+        with psycopg.connect(empty_pg) as conn:
+            return {table: conn.execute(f"select * from {table}").fetchall() for table in tables}
+
+    saved = rows()
+    assert all(len(found) == 1 for found in saved.values())
+    assert migrate(empty_pg) == [name for name in MIGRATIONS if name not in before]
+    assert "006_food.sql" in [name for name, _ in applied(empty_pg)]
+    assert rows() == saved
+    with psycopg.connect(empty_pg) as conn:
+        for table in ["food_entries", "custom_foods", "calorie_goals"]:
+            assert conn.execute(f"select count(*) from {table}").fetchone() == (0,)
+
+
 def test_las_columnas_coinciden_con_los_modelos(pg):
     common = {"owner_id", "rev", "deleted_at"}
     with psycopg.connect(pg) as conn:
@@ -43,6 +80,49 @@ def test_no_hay_claves_foraneas_y_estan_los_indices(pg):
     for table in TABLES.values():
         assert f"ON public.{table.sql_name} USING btree (owner_id, rev)" in indexes
     assert "ON public.set_logs USING btree (owner_id, exercise_key, done_at)" in indexes
+
+
+def add_device(conn, owner="ana", endpoint="https://push.test/1"):
+    query = (
+        "insert into push_devices (owner_id, endpoint, p256dh, auth, timezone, origin, session_version) "
+        "values (%s, %s, 'p', 'a', 'UTC', 'https://app.test', 1) returning id"
+    )
+    return conn.execute(query, [owner, endpoint]).fetchone()[0]
+
+
+def add_send(conn, device, state="pending", due="2026-12-21T12:00:00Z", time_of_day="09:00"):
+    conn.execute(
+        "insert into reminder_sends (device_id, reminder_id, day, time_of_day, due_at, state) "
+        "values (%s, 'a1', '2026-12-21', %s, %s, %s)",
+        [device, time_of_day, due, state],
+    )
+
+
+def test_las_tablas_de_envio_cuidan_sus_reglas(pg):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute(
+            "insert into accounts (id, username, username_key, password_hash) values ('ana', 'ana', 'ana', 'x')"
+        )
+        device = add_device(conn)
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            add_device(conn)
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            add_device(conn, "nadie", "https://push.test/2")
+
+        for time_of_day, state in enumerate(["pending", "sending", "sent", "skipped"]):
+            add_send(conn, device, state, time_of_day=f"0{time_of_day}:00")
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            add_send(conn, device, time_of_day="00:00")
+        with pytest.raises(psycopg.errors.CheckViolation):
+            add_send(conn, device, "otro")
+        with pytest.raises(psycopg.errors.NotNullViolation):
+            add_send(conn, device, due=None)
+
+        index = "select count(*) from pg_indexes where tablename = 'reminder_sends' and indexdef like %s"
+        assert conn.execute(index, ["%(due_at) WHERE%"]).fetchone() == (1,)
+
+        conn.execute("delete from push_devices where id = %s", [device])
+        assert conn.execute("select count(*) from reminder_sends").fetchone() == (0,)
 
 
 def run(env_vars, *args, stdin=""):
@@ -98,11 +178,11 @@ def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_
 
 
 def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_pg):
-    """La 007 va después de publicadas las cuatro primeras, con rutinas guardadas."""
+    """La 007 va después de publicadas las seis primeras, con rutinas guardadas."""
     with psycopg.connect(empty_pg, autocommit=True) as conn:
         conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
         for name in MIGRATIONS:
-            if name >= "005":
+            if name >= "007":
                 break
             conn.execute((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("insert into schema_migrations (name) values (%s)", [name])

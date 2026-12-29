@@ -54,11 +54,11 @@ test.each(['/cuenta/link', '/cuenta/link/'])('sin cuenta, %s muestra la página 
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
 })
 
-test('Progreso está entre Rutina y Mis rutinas', async () => {
+test('Progreso está entre Comida y Mis rutinas', async () => {
   const user = userEvent.setup()
   at('/')
   const tabs = within(screen.getByRole('navigation', { name: 'Secciones' })).getAllByRole('link')
-  expect(tabs.map((t) => t.textContent)).toEqual(['Hoy', 'Rutina', 'Progreso', 'Mis rutinas'])
+  expect(tabs.map((t) => t.textContent)).toEqual(['Hoy', 'Rutina', 'Comida', 'Progreso', 'Mis rutinas'])
   await user.click(screen.getByRole('link', { name: 'Progreso' }))
   expect(await screen.findByRole('heading', { name: 'Progreso', level: 1 })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('aria-current', 'page')

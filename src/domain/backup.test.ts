@@ -25,6 +25,17 @@ function validBackup(): BackupV1 {
     exerciseMaxes: [
       { id: 'm1', ...stamp, exerciseName: 'Front Squat', exerciseKey: 'front squat', weightKg: 82.5, source: 'manual', setAt: '2026-10-20T10:30:00.000Z' },
     ],
+    reminders: [{ id: 'a1', ...stamp, name: 'Creatina 5 g', timeOfDay: '09:00', days: [1, 3, 5], isActive: true }],
+    reminderLogs: [{ id: 'a1:2026-10-20', ...stamp, reminderId: 'a1', name: 'Creatina 5 g', day: '2026-10-20', takenAt: '2026-10-20T12:00:00.000Z' }],
+    foodEntries: [
+      { id: 'f1', ...stamp, day: '2026-10-20', meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 150, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' },
+      { id: 'f2', ...stamp, day: '2026-10-20', meal: 'dinner', foodId: 'huevo', name: 'Huevo', grams: 100, kcalPer100: 150, units: 2, unitName: 'unidad/unidades', measure: 'g' },
+    ],
+    customFoods: [{ id: 'c1', ...stamp, name: 'Barrita', basis: 'portion', kcal: 132, protein: 10, portionGrams: 30, measure: 'g' }],
+    calorieGoals: [
+      { id: '2026-10-20', ...stamp, day: '2026-10-20', kcal: 2200 },
+      { id: '2026-10-21', ...stamp, day: '2026-10-21' },
+    ],
   }
 }
 
@@ -55,8 +66,16 @@ describe('validateBackup', () => {
   })
 
   test('acepta un respaldo vacío', () => {
-    const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [] }
+    const empty: BackupV1 = {
+      ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
+      foodEntries: [], customFoods: [], calorieGoals: [],
+    }
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
+  })
+
+  test('acepta un respaldo sin las listas de avisos (anterior a ellos)', () => {
+    const { reminders: _r, reminderLogs: _l, ...old } = validBackup()
+    expect(validateBackup(old).ok).toBe(true)
   })
 
   test.each([
@@ -107,7 +126,27 @@ describe('validateBackup', () => {
     ['RM sin origen', mutate(b => { delete b.exerciseMaxes[0].source }), DAMAGED],
     ['RM sin fecha', mutate(b => { delete b.exerciseMaxes[0].setAt }), DAMAGED],
     ['dos RM con el mismo id', mutate(b => { b.exerciseMaxes.push(b.exerciseMaxes[0]) }), DAMAGED],
+    ['tabla de comida que no es arreglo', mutate(b => { b.foodEntries = null }), DAMAGED],
+    ['alimentos propios que no son arreglo', mutate(b => { b.customFoods = {} }), DAMAGED],
+    ['anotación sin día', mutate(b => { delete b.foodEntries[0].day }), DAMAGED],
+    ['anotación sin comida', mutate(b => { delete b.foodEntries[0].meal }), DAMAGED],
+    ['anotación sin alimento', mutate(b => { delete b.foodEntries[0].foodId }), DAMAGED],
+    ['anotación sin nombre', mutate(b => { delete b.foodEntries[0].name }), DAMAGED],
+    ['anotación sin gramos', mutate(b => { delete b.foodEntries[0].grams }), DAMAGED],
+    ['anotación sin calorías', mutate(b => { delete b.foodEntries[0].kcalPer100 }), DAMAGED],
+    ['anotación sin medida', mutate(b => { delete b.foodEntries[0].measure }), DAMAGED],
+    ['nombre de unidad que no es texto', mutate(b => { b.foodEntries[1].unitName = 2 }), DAMAGED],
+    ['alimento propio sin base', mutate(b => { delete b.customFoods[0].basis }), DAMAGED],
+    ['alimento propio sin calorías', mutate(b => { delete b.customFoods[0].kcal }), DAMAGED],
+    ['objetivo sin día', mutate(b => { delete b.calorieGoals[0].day }), DAMAGED],
+    ['dos anotaciones con el mismo id', mutate(b => { b.foodEntries.push(b.foodEntries[0]) }), DAMAGED],
+    ['dos objetivos del mismo día', mutate(b => { b.calorieGoals.push(b.calorieGoals[0]) }), DAMAGED],
     ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
+    ['avisos que no son un arreglo', mutate(b => { b.reminders = {} }), DAMAGED],
+    ['lo tomado en null', mutate(b => { b.reminderLogs = null }), DAMAGED],
+    ['aviso sin isActive', mutate(b => { delete b.reminders[0].isActive }), DAMAGED],
+    ['lo tomado sin aviso', mutate(b => { delete b.reminderLogs[0].reminderId }), DAMAGED],
+    ['avisos con el id repetido', mutate(b => { b.reminders.push(b.reminders[0]) }), DAMAGED],
   ])('rechaza %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })
@@ -119,6 +158,19 @@ test('un respaldo sin la tabla de RM vale: es de antes de que existieran', () =>
 
 test('el origen de un RM es texto, para poder sumar valores', () => {
   expect(validateBackup(mutate(b => { b.exerciseMaxes[0].source = 'medido' })).ok).toBe(true)
+})
+
+test.each(['foodEntries', 'customFoods', 'calorieGoals'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+  expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
+})
+
+test('la comida, la medida y la base son texto, para poder sumar valores', () => {
+  expect(validateBackup(mutate(b => {
+    b.foodEntries[0].meal = 'brunch'
+    b.foodEntries[0].measure = 'oz'
+    b.customFoods[0].basis = 'package'
+    delete b.customFoods[0].portionGrams
+  })).ok).toBe(true)
 })
 
 // La misma lista la recorre `server/tests/test_validacion.py`: el respaldo y el servidor aceptan lo mismo.

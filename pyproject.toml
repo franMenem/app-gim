@@ -7,6 +7,9 @@ dependencies = [
     "itsdangerous>=2.2.0",
     "psycopg[binary]>=3.3.11",
     "pydantic>=2.14.4",
+    "pywebpush>=2.5.0",
+    "tzdata>=2026.6",
+    "vercel-queue>=0.11.6",
 ]
 
 [tool.uv]

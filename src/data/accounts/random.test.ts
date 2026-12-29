@@ -10,7 +10,9 @@
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { GymDb } from '../db'
+import { createFoodRepo } from '../dexie/food'
 import { createMaxRepo } from '../dexie/maxes'
+import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -50,6 +52,7 @@ type Rows = Map<string, Row> // por `tabla:id`
 /** De qué fila cuelga cada una. */
 const PARENT: Partial<Record<SyncedTable, [SyncedTable, string]>> = {
   routineDays: ['routines', 'routineId'], routineItems: ['routineDays', 'dayId'], setLogs: ['sessions', 'sessionId'],
+  reminderLogs: ['reminders', 'reminderId'],
 }
 /** La fila o alguna de las que la tienen colgando está en `keys`. */
 function within(keys: Set<string>, rows: Rows, key: string): boolean {
@@ -61,7 +64,10 @@ function within(keys: Set<string>, rows: Rows, key: string): boolean {
 }
 
 /** Lo que se edita de cada tabla: con eso se comprueba que no se haya perdido el último cambio. */
-const EDITED: Partial<Record<SyncedTable, string>> = { routines: 'name', routineItems: 'name', setLogs: 'weightKg' }
+const EDITED: Partial<Record<SyncedTable, string>> = {
+  routines: 'name', routineItems: 'name', setLogs: 'weightKg', reminders: 'name', foodEntries: 'grams', customFoods: 'name',
+  calorieGoals: 'kcal',
+}
 
 /** Un dispositivo: su `localStorage`, sus turnos, sus bases y la página abierta. */
 type Phone = {
@@ -156,7 +162,7 @@ function newLocks(): LockManager {
 }
 const use = (phone: Phone) => Object.defineProperty(navigator, 'locks', { configurable: true, value: phone.locks })
 
-let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0 }
+let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0 }
 
 async function run(seed: number, directed = false): Promise<void> {
   const random = mulberry32(seed)
@@ -284,6 +290,24 @@ async function run(seed: number, directed = false): Promise<void> {
     }))
   }
 
+  async function useReminders(phone: Phone): Promise<void> {
+    const db = phone.page.db
+    const repo = createReminderRepo(db)
+    const reminder = pick(await db.reminders.toArray())
+    const day = pick(['2026-12-26', '2026-12-27'])!
+    if (!reminder || ((await db.reminders.count()) < 3 && chance(0.3))) {
+      log(phone, `crea un aviso (${who(phone)})`)
+      await write(phone, () => repo.create({ name: `${who(phone)} A${int(1000)}`, timeOfDay: '09:00', days: [1] }))
+    } else if (chance(0.3)) {
+      log(phone, `renombra el aviso ${reminder.id.slice(0, 4)}`)
+      await write(phone, () => repo.update(reminder.id, { name: `${who(phone)} A${int(1000)}`, timeOfDay: '10:00', days: [2] }))
+    } else {
+      log(phone, `toma ${reminder.id.slice(0, 4)} el ${day}`)
+      // lo tomado queda con el nombre del aviso: la autoría es la de quien lo marca
+      await write(phone, () => repo.markTaken(reminder.id, day))
+    }
+  }
+
   async function edit(phone: Phone): Promise<void> {
     const db = phone.page.db
     const set = chance(0.5) ? pick(await db.setLogs.toArray()) : undefined
@@ -299,15 +323,46 @@ async function run(seed: number, directed = false): Promise<void> {
 
   async function remove(phone: Phone): Promise<void> {
     const db = phone.page.db
-    const kind = int(4)
-    const row = pick<{ id: string }>(await db.table(['routines', 'routineItems', 'setLogs', 'exerciseMaxes'][kind]).toArray())
+    const kind = int(6)
+    const row = pick<Record<string, string>>(await db.table(['routines', 'routineItems', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs'][kind]).toArray())
     if (!row) return
-    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie', 'el RM'][kind]} ${row.id.slice(0, 4)}`)
+    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie', 'el RM', 'el aviso', 'lo tomado'][kind]} ${row.id.slice(0, 4)}`)
     await write(phone, () =>
       kind === 0 ? createRoutineRepo(db).remove(row.id)
         : kind === 1 ? createRoutineRepo(db).removeItem(row.id)
           : kind === 2 ? createSessionRepo(db).removeSet(row.id)
-            : createMaxRepo(db).remove(row.id))
+            : kind === 3 ? createMaxRepo(db).remove(row.id)
+              : kind === 4 ? createReminderRepo(db).remove(row.id)
+                : createReminderRepo(db).undoTaken(row.reminderId, row.day))
+  }
+
+  /**
+   * Comida: no cuelga de nada ni se ofrece sola, viaja con lo demás. El `id` de un objetivo es su día: cada cuenta usa
+   * los suyos, y sin cuenta no se repite ninguno, o dos personas compartirían la fila.
+   */
+  let guestDays = 0
+  async function eat(phone: Phone): Promise<void> {
+    if (!chance(0.3)) return
+    use(phone)
+    pass()
+    const db = phone.page.db
+    const food = createFoodRepo(db)
+    const account = phone.page.account
+    const day = account ? `${account.username === 'ana' ? 2026 : 2027}-12-0${1 + int(3)}` : `${2000 + guestDays++}-01-01`
+    const data = { foodId: 'arroz', name: `${who(phone)} A`, grams: 1 + int(500), kcalPer100: 130, measure: 'g' as const }
+    const entry = pick(await db.foodEntries.toArray())
+    const own = pick(await db.customFoods.toArray())
+    const kind = int(7)
+    log(phone, `comida ${kind} (${who(phone)})`)
+    await write(phone, async () => {
+      if (kind <= 1) await food.addEntry({ ...data, day, meal: 'lunch' })
+      else if (kind === 2 && entry) await food.updateEntry(entry.id, { ...data, name: entry.name })
+      else if (kind === 3 && entry) await food.removeEntry(entry.id)
+      else if (kind === 4) await food.saveCustomFood({ name: `${who(phone)} ${int(1000)}`, basis: 'hundred', kcal: 100, measure: 'g' }, own?.id)
+      else if (kind === 5 && own) await food.removeCustomFood(own.id)
+      else if (kind === 6) await food.setGoal(day, 1200 + 50 * int(90))
+    })
+    seen.food++
   }
 
   async function sync(phone: Phone, faulty: boolean): Promise<void> {
@@ -424,7 +479,8 @@ async function run(seed: number, directed = false): Promise<void> {
     if (phone.asked) {
       // con la pregunta a la vista: contestarla, irse, o cargar y cambiar cosas desde otra pestaña. Solo no se
       // borra: borrar lo ya copiado es el límite aceptado (vuelve a aparecer en la cuenta)
-      const kind = int(26)
+      const kind = int(29)
+      if (kind >= 26) return useReminders(phone)
       if (kind < 9) return reply(phone, true, true)
       if (kind < 14) return reply(phone, false, true)
       if (kind < 16) {
@@ -439,7 +495,8 @@ async function run(seed: number, directed = false): Promise<void> {
       else await hang(phone)
       return
     }
-    const kind = int(22)
+    const kind = int(26)
+    if (kind >= 22) return useReminders(phone)
     if (kind < 3) await importRoutine(phone)
     else if (kind < 6) await fullSession(phone)
     else if (kind < 8) await edit(phone)
@@ -520,7 +577,9 @@ async function run(seed: number, directed = false): Promise<void> {
     if (directed) await cutAndCross(phones[0])
     const steps = 14 + int(20)
     for (let i = 0; i < steps; i++) {
-      await operate(pick(phones)!)
+      const phone = pick(phones)!
+      await operate(phone)
+      await eat(phone)
       await checkOwners()
     }
 
@@ -573,7 +632,7 @@ async function run(seed: number, directed = false): Promise<void> {
 }
 
 test(`${RUNS} corridas al azar no mezclan datos entre personas ni pierden nada`, async () => {
-  seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0 }
+  seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0 }
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
   for (let seed = FIRST_SEED; seed < FIRST_SEED + DIRECTED; seed++) await run(seed, true)
   expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(DIRECTED)
@@ -583,5 +642,6 @@ test(`${RUNS} corridas al azar no mezclan datos entre personas ni pierden nada`,
     expect(seen.asks, 'preguntas').toBeGreaterThan(100)
     expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(100)
     expect(seen.delivered, 'filas entregadas').toBeGreaterThan(100)
+    expect(seen.food, 'cambios de comida').toBeGreaterThan(500)
   }
 }, 600_000)
