@@ -27,7 +27,8 @@
       "reminderLogs": ["createdAt", "updatedAt", "takenAt"],
       "foodEntries": ["createdAt", "updatedAt"],
       "customFoods": ["createdAt", "updatedAt"],
-      "calorieGoals": ["createdAt", "updatedAt"]
+      "calorieGoals": ["createdAt", "updatedAt"],
+      "exerciseAliases": ["createdAt", "updatedAt", "renamedAt"]
     },
     "validos": [
       "2026-12-26T14:03:05.123Z",

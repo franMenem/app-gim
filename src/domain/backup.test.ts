@@ -36,6 +36,7 @@ function validBackup(): BackupV1 {
       { id: '2026-10-20', ...stamp, day: '2026-10-20', kcal: 2200 },
       { id: '2026-10-21', ...stamp, day: '2026-10-21' },
     ],
+    exerciseAliases: [{ id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: '2026-10-20T10:40:00.000Z' }],
   }
 }
 
@@ -154,6 +155,14 @@ describe('validateBackup', () => {
 
 test('un respaldo sin la tabla de RM vale: es de antes de que existieran', () => {
   expect(validateBackup(mutate(b => { delete b.exerciseMaxes })).ok).toBe(true)
+})
+
+test('un respaldo sin la tabla de nombres anteriores vale: es de antes de que existiera', () => {
+  expect(validateBackup(mutate(b => { delete b.exerciseAliases })).ok).toBe(true)
+})
+
+test.each(['id', 'fromName', 'toName', 'renamedAt'])('rechaza un nombre anterior sin %s', field => {
+  expect(validateBackup(mutate(b => { delete b.exerciseAliases[0][field] })).ok).toBe(false)
 })
 
 test('el origen de un RM es texto, para poder sumar valores', () => {

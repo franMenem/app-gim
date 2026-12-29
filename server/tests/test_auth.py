@@ -69,7 +69,7 @@ def everything(url):
             table: conn.execute(f"select * from {table} order by 1, 2").fetchall()
             for table in [
                 "accounts", "routines", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
-                "food_entries", "custom_foods", "calorie_goals",
+                "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
             ]
         }
 

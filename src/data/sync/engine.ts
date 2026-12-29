@@ -20,7 +20,8 @@ type Pending = { key: string; token: string; change: Change }
  * - en las altas, los hijos antes que la rutina (nunca llega una rutina sin días) y la sesión antes que sus series.
  */
 const PUT_ORDER: Record<SyncedTable, number> = {
-  routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8, reminders: 9, reminderLogs: 10,
+  // la equivalencia sube antes que los ejercicios: nadie ve el nombre nuevo sin su historial
+  exerciseAliases: 2.5, routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8, reminders: 9, reminderLogs: 10,
   foodEntries: 11, customFoods: 12, calorieGoals: 13,
 }
 const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)

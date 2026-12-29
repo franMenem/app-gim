@@ -12,7 +12,7 @@ import { newId } from '../../lib/id'
 
 export const SYNCED_TABLES = [
   'routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs',
-  'foodEntries', 'customFoods', 'calorieGoals',
+  'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases',
 ] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 

@@ -120,6 +120,21 @@ describe('traspaso', () => {
     expect((await copies(target))[0].backup.exerciseMaxes).toEqual([saved])
   })
 
+  test('los nombres anteriores viajan con lo demás', async () => {
+    const source = open()
+    const target = open()
+    await workout(source)
+    const at = '2026-10-19T12:00:00.000Z'
+    const alias = { id: 'sentadila', fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: at, createdAt: at, updatedAt: at }
+    await source.exerciseAliases.add(alias)
+
+    await move(source, target)
+
+    expect(await target.exerciseAliases.toArray()).toEqual([alias])
+    expect(await source.exerciseAliases.count()).toBe(0)
+    expect((await copies(target))[0].backup.exerciseAliases).toEqual([alias])
+  })
+
   test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
     const source = open()
     const target = open()

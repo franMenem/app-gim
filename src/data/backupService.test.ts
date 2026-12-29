@@ -5,6 +5,7 @@ import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1, validateBackupText } from '../domain/backup'
 import mainBackup from '../domain/fixtures/respaldo-main.json'
 import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
+import { exerciseKey } from '../domain/text'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
 const { routines, sessions, maxes, meta, reminders, food } = createRepos()
@@ -57,7 +58,7 @@ const withoutStamps = (backup: BackupV1) => {
     sessions: clean(backup.sessions), setLogs: clean(backup.setLogs), exerciseMaxes: clean(backup.exerciseMaxes ?? []),
     reminders: clean(backup.reminders ?? []), reminderLogs: clean(backup.reminderLogs ?? []),
     foodEntries: clean(backup.foodEntries ?? []), customFoods: clean(backup.customFoods ?? []),
-    calorieGoals: clean(backup.calorieGoals ?? []),
+    calorieGoals: clean(backup.calorieGoals ?? []), exerciseAliases: clean(backup.exerciseAliases ?? []),
   }
 }
 
@@ -300,7 +301,7 @@ describe('restaurar como cambio nuevo', () => {
 describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases'] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -310,12 +311,15 @@ describe('restaurar un archivo de cada época', () => {
     await food.addEntry({ foodId: 'arroz', name, grams: 100, kcalPer100: 130, measure: 'g', day: '2026-10-19', meal: 'lunch' })
     await food.saveCustomFood({ name, basis: 'hundred', kcal: 100, measure: 'g' })
     await food.setGoal('2026-10-19', name === 'Antes' ? 2000 : 2500)
+    const at = '2026-10-19T12:00:00.000Z'
+    await db.exerciseAliases.put({ id: exerciseKey(name), fromName: name, toName: `${name} nuevo`, renamedAt: at, createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos ni comida', [...ADDED]],
-    ['sin avisos ni comida', [...REMINDERS, ...FOOD]],
-    ['sin comida', [...FOOD]],
+    ['sin RM, avisos, comida ni nombres anteriores', [...ADDED]],
+    ['sin avisos, comida ni nombres anteriores', [...REMINDERS, ...FOOD, 'exerciseAliases' as const]],
+    ['sin comida ni nombres anteriores', [...FOOD, 'exerciseAliases' as const]],
+    ['sin nombres anteriores', ['exerciseAliases' as const]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()

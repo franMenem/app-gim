@@ -234,6 +234,12 @@ class CalorieGoal(Row):
     kcal: NotNegative | None = None
 
 
+class ExerciseAlias(Row):
+    from_name: Text
+    to_name: Text
+    renamed_at: Stamp
+
+
 class Delete(Wire):
     id: Id
     updated_at: Stamp

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from server.sync.tables import TABLES
 
 from .rows import (
-    calorie_goal, custom_food, exercise_max, food_entry, reminder, reminder_log, routine, routine_day, routine_item, session, set_log,
+    calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, reminder, reminder_log, routine, routine_day, routine_item, session, set_log,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures"
@@ -18,6 +18,7 @@ ROWS = {
     "routines": routine, "routineDays": routine_day, "routineItems": routine_item, "sessions": session, "setLogs": set_log,
     "exerciseMaxes": exercise_max, "reminders": reminder, "reminderLogs": reminder_log,
     "foodEntries": food_entry, "customFoods": custom_food, "calorieGoals": calorie_goal,
+    "exerciseAliases": exercise_alias,
 }
 
 CASES = [(kind, table, field) for kind, group in SHARED.items() for table, fields in group["campos"].items() for field in fields]

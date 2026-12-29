@@ -64,6 +64,12 @@ def calorie_goal(day="2026-12-21", updated=T0, **fields):
     return _row(day, updated, {"day": day, **fields})
 
 
+def exercise_alias(id="sentadila", updated=T0, **fields):
+    """El `id` es la clave del nombre viejo."""
+    base = {"fromName": "Sentadila", "toName": "Sentadilla", "renamedAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
 def put(table: str, row: dict) -> dict:
     return {"table": table, "op": "put", "row": row}
 
