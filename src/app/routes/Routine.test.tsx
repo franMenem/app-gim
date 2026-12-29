@@ -197,6 +197,13 @@ describe('carga por porcentaje', () => {
     expect(await (await squatRow()).findByText('Esta semana: 42,5 a 45 kg')).toBeInTheDocument()
   })
 
+  test('un porcentaje por serie muestra los kilos de cada una', async () => {
+    await setLoad('70/75/80%')
+    await addMax()
+    renderRoutine()
+    expect(await (await squatRow()).findByText('Con tu RM: 42,5 · 45 · 50 kg')).toBeInTheDocument()
+  })
+
   test('sin RM avisa dónde cargarlo, y lo que no es porcentaje queda como está', async () => {
     await setLoad('75%')
     renderRoutine()

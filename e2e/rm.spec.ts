@@ -341,3 +341,40 @@ test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ br
   })
   expect(lines).toBe(1)
 })
+
+const porSerie = {
+  name: 'por-serie.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    'dia,bloque,ejercicio,series,reps,carga\n' +
+    'Lunes,Fuerza,Sentadilla,3,5,70/75/80%\n' +
+    'Lunes,Fuerza,Press banca,5,5,"72,5/75/77,5/80/82,5%"\n',
+  ),
+}
+
+test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async ({ browser }, testInfo) => {
+  const small = { width: 320, height: 640 }
+  const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, { viewport: small, screen: small })
+  await enterAs(page, 'ana')
+  await importRoutine(page, porSerie)
+  await startDay(page, 'lunes')
+  await loadMax(page, 'Sentadilla', '61')
+
+  const squat = card(page, 'Sentadilla')
+  await expect(squat.getByText('70/75/80% de tu RM de 61 kg')).toBeVisible()
+  await expect(squat.getByText('42,5 · 45 · 50 kg')).toBeVisible()
+  for (let set = 0; set < 3; set++) await tickNext(page)
+  await expect.poll(async () => (await dump(page)).setLogs.map((l) => l.weightKg).sort()).toEqual([42.5, 45, 50])
+
+  const bench = card(page, 'Press banca')
+  await loadMax(page, 'Press banca', '100')
+  await expect(bench.getByText('72,5 · 75 · 77,5 · 80 · 82,5 kg')).toBeVisible()
+  await fits(page, bench)
+  await testInfo.attach('dia-320', { body: await bench.screenshot(), contentType: 'image/png' })
+
+  await page.getByRole('link', { name: 'Volver al inicio' }).click()
+  await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
+  await expect(page.getByText('Con tu RM: 72,5 · 75 · 77,5 · 80 · 82,5 kg')).toBeVisible()
+  await fits(page, page.getByRole('listitem').filter({ hasText: 'Press banca' }))
+  await testInfo.attach('rutina-320', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})

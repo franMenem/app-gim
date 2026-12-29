@@ -373,6 +373,18 @@ describe('carga por porcentaje del RM', () => {
     expect(await within(next).findByText(shown)).toBeInTheDocument()
   })
 
+  test('con un porcentaje por serie, "Lo que sigue" muestra el peso de esa serie', async () => {
+    await db.routineItems.update(squat.id, { targetLoad: '70/75/80%' })
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    // el par alterna: después de la vuelta 1 sigue la serie 2 de la sentadilla
+    await logSet(squat, 1, { weightKg: 42.5 })
+    await logSet(jump, 1)
+    await startRest(60)
+    renderRest()
+    const next = await screen.findByRole('region', { name: 'Lo que sigue' })
+    expect(await within(next).findByText('45 kg × 5')).toBeInTheDocument()
+  })
+
   test('"Lo que sigue" muestra los kilos calculados y los recalcula si cambia el RM', async () => {
     await db.routineItems.update(squat.id, { targetLoad: '75%' })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
