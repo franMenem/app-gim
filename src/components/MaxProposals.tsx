@@ -5,6 +5,7 @@ import { loadEffects } from '../domain/load'
 import { closingProposals, type ClosingProposal } from '../domain/rm'
 import { formatWeight } from '../domain/text'
 import type { RoutineItem, SetLog } from '../domain/types'
+import { DOUBLE_TAP_MS } from '../lib/touch'
 
 /** `savedId` es la fila que se creó acá; sin ella, es una propuesta que se deshizo. */
 type Answer = { proposal: ClosingProposal; savedId?: string; dismissed?: boolean }
@@ -22,6 +23,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const busy = useRef(new Set<string>())
   /** El orden en que aparecieron: al aceptar una, ninguna cambia de lugar. */
   const order = useRef<string[]>([])
+  const lastAnswer = useRef<{ key: string; at: number }>()
 
   if (!current) return null
   const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date() }).map((p) => [p.key, p]))
@@ -36,7 +38,15 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   })
   if (!cards.length) return null
 
-  const answer = (key: string, value: Answer) => setAnswers((prev) => new Map(prev).set(key, value))
+  const answer = (key: string, value: Answer) => {
+    lastAnswer.current = { key, at: Date.now() }
+    setAnswers((prev) => new Map(prev).set(key, value))
+  }
+  // al contestar una, las de abajo se corren: el segundo toque de un toque doble no puede contestar otra
+  const moved = (key: string) => {
+    const last = lastAnswer.current
+    return !!last && last.key !== key && Date.now() - last.at < DOUBLE_TAP_MS
+  }
   const setError = (key: string, text: string) => setErrors((prev) => new Map(prev).set(key, text))
 
   async function once(key: string, failure: string, operation: () => Promise<void>) {
@@ -77,7 +87,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                     <span className="break-words font-bold">{name}</span>
                     <span aria-live="polite" className="text-sm font-semibold text-done">{`RM actualizado a ${formatWeight(estimate.kg)} kg`}</span>
                   </div>
-                  <button type="button" onClick={() => void undo(proposal, savedId)} className="h-11 flex-none px-2 text-sm font-semibold text-accent">Deshacer</button>
+                  <button type="button" onClick={() => { if (!moved(key)) void undo(proposal, savedId) }} className="h-11 flex-none px-2 text-sm font-semibold text-accent">Deshacer</button>
                 </div>
               ) : (
                 <>
@@ -92,8 +102,8 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                     <p key={line} className="m-0 text-[15px] font-semibold">{line}</p>
                   ))}
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => void accept(proposal)} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>
-                    <button type="button" onClick={() => answer(key, { proposal, dismissed: true })} className="h-11 rounded-xl border border-line2 font-semibold">Ahora no</button>
+                    <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>
+                    <button type="button" onClick={() => { if (!moved(key)) answer(key, { proposal, dismissed: true }) }} className="h-11 rounded-xl border border-line2 font-semibold">Ahora no</button>
                   </div>
                 </>
               )}

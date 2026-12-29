@@ -4,6 +4,7 @@ import { Close } from './Close'
 import { repos, renderScreen, resetDb } from '../../test/renderScreen'
 import { db } from '../../data/db'
 import { swap } from '../../domain/overrides'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 import type { RoutineDraft, RoutineItem, RoutineTree, Session } from '../../domain/types'
 
 const draft = (): RoutineDraft => ({
@@ -303,6 +304,26 @@ describe('propuesta de RM', () => {
     expect(await squatCard.findByText('61 → 64 kg')).toBeInTheDocument()
     expect((await stored()).map((r) => r.id)).toEqual(['viejo'])
     expect(cardNames()).toEqual(['Back Squat', 'Box Jump'])
+  })
+
+  // al responder una, las de abajo se corren y el segundo toque de un toque doble les cae encima
+  test.each(['Actualizar', 'Ahora no'])('un toque doble en "%s" no contesta la tarjeta de otro ejercicio', async (first) => {
+    await repos.routines.updateItem({ ...jump, targetLoad: '50%' })
+    await lift(jump, 40)
+    const { user } = renderClose()
+    const jumpCard = await card('Box Jump')
+
+    await user.click((await card('Back Squat')).getByRole('button', { name: first }))
+    if (first === 'Actualizar') await screen.findByText('RM actualizado a 64 kg')
+    const before = await stored()
+    await user.click(jumpCard.getByRole('button', { name: 'Actualizar' }))
+    await user.click(jumpCard.getByRole('button', { name: 'Ahora no' }))
+    expect(jumpCard.getByText('46,5 kg')).toBeInTheDocument()
+    expect(await stored()).toEqual(before)
+
+    await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
+    await user.click(jumpCard.getByRole('button', { name: 'Actualizar' }))
+    expect(await jumpCard.findByText('RM actualizado a 46,5 kg')).toBeInTheDocument()
   })
 
   test('ahora no saca la tarjeta sin guardar nada, y sin tarjetas se va la sección', async () => {
