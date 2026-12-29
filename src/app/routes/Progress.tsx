@@ -18,7 +18,8 @@ function changeText({ diffKg, since }: NonNullable<ProgressRow['change']>): stri
   return `${diffKg > 0 ? '+' : '−'}${formatWeight(Math.abs(diffKg))} kg desde el ${date}`
 }
 
-function Row({ row }: { row: ProgressRow }) {
+/** `unread`: sin poder leer el perfil no se ofrece cargar un RM. */
+function Row({ row, unread }: { row: ProgressRow; unread: boolean }) {
   return (
     <li>
       <Link to={`/historial/${encodeURIComponent(row.key)}`} state={{ name: row.name }} className="flex min-h-16 items-center gap-2.5 px-3.5 py-3">
@@ -32,7 +33,7 @@ function Row({ row }: { row: ProgressRow }) {
           )}
         </span>
         {row.maxKg === undefined ? (
-          <span className="flex-none text-sm font-semibold text-accent">Cargar RM</span>
+          !unread && <span className="flex-none text-sm font-semibold text-accent">Cargar RM</span>
         ) : (
           <span className="flex-none whitespace-nowrap">
             <span className="text-xs font-semibold text-muted">RM</span>{' '}
@@ -45,12 +46,12 @@ function Row({ row }: { row: ProgressRow }) {
   )
 }
 
-function Group({ id, title, rows }: { id: string; title: string; rows: ProgressRow[] }) {
+function Group({ id, title, rows, unread }: { id: string; title: string; rows: ProgressRow[]; unread: boolean }) {
   if (!rows.length) return null
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <h2 id={id} className={sectionTitle}>{title}</h2>
-      <ul className={listClass}>{rows.map((row) => <Row key={row.key} row={row} />)}</ul>
+      <ul className={listClass}>{rows.map((row) => <Row key={row.key} row={row} unread={unread} />)}</ul>
     </section>
   )
 }
@@ -72,6 +73,7 @@ export function Progress() {
   // con la cuenta recién entrada, vacío puede ser que todavía no bajó nada
   const waiting = empty && (firstSync === undefined || firstSync === 'waiting')
   const hidden = groups?.withoutWeights ?? []
+  const unread = body?.of('').body === 'unknown'
   return (
     <div className="mx-auto max-w-[480px] pb-24">
       <header className="flex flex-col gap-0.5 border-b border-line bg-bar px-4 pb-3 pt-6">
@@ -85,8 +87,8 @@ export function Progress() {
         ) : (
           <>
             {empty && <p className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">{EMPTY}</p>}
-            <Group id="progreso-rutina" title="En tu rutina" rows={groups.inRoutine} />
-            <Group id="progreso-otros" title={tree ? 'Otros que hiciste' : 'Tus ejercicios'} rows={groups.others} />
+            <Group id="progreso-rutina" title="En tu rutina" rows={groups.inRoutine} unread={unread} />
+            <Group id="progreso-otros" title={tree ? 'Otros que hiciste' : 'Tus ejercicios'} rows={groups.others} unread={unread} />
           </>
         )}
 
@@ -102,7 +104,7 @@ export function Progress() {
               <span>{`Sin pesos todavía · ${plural(hidden.length, 'ejercicio', 'ejercicios')}`}</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`flex-none text-muted ${showHidden ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
             </button>
-            {showHidden && <ul id={HIDDEN_ID} className={listClass}>{hidden.map((row) => <Row key={row.key} row={row} />)}</ul>}
+            {showHidden && <ul id={HIDDEN_ID} className={listClass}>{hidden.map((row) => <Row key={row.key} row={row} unread={unread} />)}</ul>}
           </section>
         )}
       </main>

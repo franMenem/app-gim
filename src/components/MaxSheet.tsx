@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { bodyFrom, farWeight, isStale, rmOf } from '../domain/bodyweight'
+import { bodyFrom, farWeight, isStale, rmOf, weightOn } from '../domain/bodyweight'
 import { localDay } from '../domain/reminders'
 import { proposalFor } from '../domain/rm'
 import { useRepos } from '../data/ReposProvider'
@@ -60,11 +60,7 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   const [asksWeight] = useState(() => bodyweight !== undefined && bodyweight.weights.length === 0)
   const [weightText, setWeightText] = useState('')
   // el peso con el que se abrió: si es viejo, antes de guardar se pide el de hoy
-  const [used] = useState(() => {
-    const today = localDay(now)
-    const weights = [...(bodyweight?.weights ?? [])].sort((a, b) => a.day.localeCompare(b.day))
-    return weights.filter((w) => w.day <= today).pop() ?? weights[0]
-  })
+  const [used] = useState(() => weightOn(bodyweight?.weights ?? [], localDay(now)))
   const [stale] = useState(() => used !== undefined && isStale(used, localDay(now)))
   const [keeps, setKeeps] = useState(false)
   const writesWeight = asksWeight || stale

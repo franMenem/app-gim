@@ -47,7 +47,7 @@ export const cleanKg = (kg: number): number => Math.round(kg * 1e6) / 1e6
 export const halfKg = (kg: number): number => Math.round(cleanKg(kg) * 2) / 2
 
 /** El último cargado hasta `day`; si no hay anterior, el primero posterior. */
-function weightOn(weights: BodyWeight[], day: string): BodyWeight | undefined {
+export function weightOn(weights: BodyWeight[], day: string): BodyWeight | undefined {
   const sorted = [...weights].sort((a, b) => a.day.localeCompare(b.day))
   return sorted.filter((w) => w.day <= day).pop() ?? sorted[0]
 }

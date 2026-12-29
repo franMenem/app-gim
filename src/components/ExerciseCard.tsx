@@ -63,7 +63,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
   return (
     <article aria-label={name} className={`flex flex-col gap-2.5 p-3.5 ${power ? 'bg-powerbg' : ''}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="m-0 text-[19px] font-bold">
+        <h3 className="m-0 min-w-0 text-[19px] font-bold [overflow-wrap:anywhere]">
           {label && <span className={`mr-1.5 font-display text-[15px] ${power ? 'text-powermuted' : 'text-muted'}`}>{label}</span>}
           {name}
         </h3>
@@ -121,13 +121,17 @@ export function ExerciseCard(props: ExerciseCardProps) {
             <span aria-hidden="true">{' · '}</span>
             <span>Falta tu RM para calcular los kilos</span>
           </p>
-          <button
-            type="button"
-            onClick={props.onLoadMax}
-            className={`flex h-11 items-center rounded-[10px] border px-4 text-sm font-semibold ${power ? 'border-power text-power' : 'border-line text-accent'}`}
-          >
-            Cargar RM
-          </button>
+          {props.onLoadMax ? (
+            <button
+              type="button"
+              onClick={props.onLoadMax}
+              className={`flex h-11 items-center rounded-[10px] border px-4 text-sm font-semibold ${power ? 'border-power text-power' : 'border-line text-accent'}`}
+            >
+              Cargar RM
+            </button>
+          ) : (
+            <p className="m-0 text-sm font-semibold text-warn">No se pudo leer tu perfil: por ahora no se puede cargar tu RM.</p>
+          )}
         </div>
       )}
       {lastTimeText && <span className="text-sm text-soft">{lastTimeText}</span>}

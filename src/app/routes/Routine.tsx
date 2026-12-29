@@ -51,6 +51,7 @@ function PlannedLine({ targetLoad, week, max, body }: { targetLoad?: string; wee
   const rm = rmOf(max, body)
   const load = plannedLoad(targetLoad, week, rm.base)
   if (load.state === 'unknown') return <span className="text-[13px] font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular los kilos.</span>
+  if (load.state === 'noMax' && body === 'unknown') return <span className="text-[13px] font-semibold text-warn">No se pudo leer tu perfil: por ahora no se puede cargar tu RM.</span>
   if (load.state === 'noMax') return <span className="text-[13px] font-semibold text-warn">Falta tu RM: cargalo en Progreso</span>
   if (load.state !== 'ready') return null
   const line = load.body && rmLine(rm, formatPercent(load.percent))
@@ -225,7 +226,7 @@ export function Routine() {
                           data-transfer={transfer ? 'true' : undefined}
                           className={`flex items-center justify-between gap-3 py-2 ${index > 0 ? 'border-t border-line' : ''} ${transfer ? 'pl-4 text-powersoft' : ''}`}
                         >
-                          <span className="flex min-w-0 flex-col">
+                          <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
                             <span>
                               {group && <b className={`mr-1.5 font-display ${transfer ? '' : 'text-muted'}`}>{group.label}</b>}
                               {item.name}

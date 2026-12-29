@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react'
-import { useBody, useExerciseNames, useReadableMaxes } from '../data/hooks'
+import { useBody, useExerciseNames, useReadableMaxes, useToday } from '../data/hooks'
 import { useRepos } from '../data/ReposProvider'
-import { cleanKg } from '../domain/bodyweight'
+import { cleanKg, isStale, weightOn } from '../domain/bodyweight'
 import { loadEffects } from '../domain/load'
 import { closingProposals, type ClosingProposal } from '../domain/rm'
 import { formatWeight } from '../domain/text'
 import type { RoutineItem, SetLog } from '../domain/types'
+import { formatDayMonth } from '../lib/format'
 import { DOUBLE_TAP_MS } from '../lib/touch'
+import { ProposalWeight } from './ProposalWeight'
 
 /** `savedId` es la fila que se creó acá; sin ella, es una propuesta que se deshizo. */
 type Answer = { proposal: ClosingProposal; savedId?: string; dismissed?: boolean }
@@ -20,6 +22,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const current = useReadableMaxes()
   const names = useExerciseNames()
   const body = useBody()
+  const today = useToday()
   const [answers, setAnswers] = useState(() => new Map<string, Answer>())
   const [errors, setErrors] = useState(() => new Map<string, string>())
   // un toque doble no crea dos filas
@@ -40,6 +43,12 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
     return proposal ? [{ proposal, savedId: answer?.savedId }] : []
   })
   if (!cards.length) return null
+  // el peso con el que se calculan las propuestas que cuentan el cuerpo; si es viejo, antes de aceptarlas se pide el de hoy
+  const used = weightOn(body.weights, today)
+  const stale = !!used && isStale(used, today)
+  const weightText = used && (used.day === today
+    ? `Con tu peso de hoy: ${formatWeight(used.kg)} kg.`
+    : `Con tu peso de ${formatWeight(used.kg)} kg, del ${formatDayMonth(`${used.day}T12:00:00`)}.`)
 
   const answer = (key: string, value: Answer) => {
     lastAnswer.current = { key, at: Date.now() }
@@ -87,6 +96,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
             ? { totalKg: cleanKg(estimate.kg + proposal.body.nowKg), bodyKg: proposal.body.nowKg }
             : estimate.kg
           const error = errors.get(key)
+          const needsWeight = stale && !!proposal.body
           return (
             <li key={key} aria-label={name} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3.5">
               {savedId ? (
@@ -109,8 +119,13 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                   {loadEffects(proposal.targetLoads, week, base, after).map((line) => (
                     <p key={line} className="m-0 text-[15px] font-semibold">{line}</p>
                   ))}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>
+                  {proposal.body && !needsWeight && <p className="m-0 text-sm text-soft">{weightText}</p>}
+                  {needsWeight && (
+                    // lo que aparece al guardarlo queda bajo el dedo: se ignoran los toques de un instante
+                    <ProposalWeight used={used!} weights={body.weights} today={today} onSaved={() => { lastAnswer.current = { key: '', at: Date.now() } }} />
+                  )}
+                  <div className={`grid gap-2 ${needsWeight ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                    {!needsWeight && <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>}
                     <button type="button" onClick={() => { if (!moved(key)) answer(key, { proposal, dismissed: true }) }} className="h-11 rounded-xl border border-line2 font-semibold">Ahora no</button>
                   </div>
                 </>

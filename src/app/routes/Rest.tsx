@@ -218,7 +218,7 @@ export function Rest() {
         {next && nextItem && nextName ? (
           <>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-lg font-bold">{nextLabel ? `${nextLabel} ` : ''}{nextName} · serie {next.setNumber}</span>
+              <span className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{nextLabel ? `${nextLabel} ` : ''}{nextName} · serie {next.setNumber}</span>
               {nextValues && <span className="shrink-0 font-display text-[22px] font-bold text-accent">{nextValues}</span>}
             </div>
             {nextBody.line && <span className="text-sm text-muted">{nextBody.line}</span>}

@@ -282,7 +282,8 @@ export function Day() {
         power: unit.kind === 'fileGroup' && index === 1,
         sets,
         load: loadOf(item),
-        onLoadMax: () => void openMaxSheet(item),
+        // sin poder leer el perfil no se sabe si el RM sería de lastre o el total
+        onLoadMax: bodyData.of(nameOf(item)).body === 'unknown' ? undefined : () => void openMaxSheet(item),
         bodyweight: bodyData.of(nameOf(item)).marked
           ? { needsWeight: bodyData.weights.length === 0, oldRm: rmFor(item).old, onReview: () => void openMaxSheet(item, true) }
           : undefined,

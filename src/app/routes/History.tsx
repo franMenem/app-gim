@@ -48,6 +48,14 @@ function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
       </section>
     )
   }
+  if (info.body === 'unknown' && !current) {
+    return (
+      <section aria-label="Tu RM" className="flex flex-col rounded-2xl border border-line bg-surface p-3.5">
+        <span className="text-[13px] text-muted">Tu RM</span>
+        <span className="text-[15px] font-semibold text-warn">No se pudo leer tu perfil: por ahora no se puede cargar tu RM.</span>
+      </section>
+    )
+  }
   return (
     <section aria-label="Tu RM" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5">
       <div className="flex items-center justify-between gap-3">

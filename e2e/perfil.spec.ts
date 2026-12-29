@@ -15,11 +15,12 @@ const API_PORT = 8360
 /** Un nombre largo y sin espacios, que no puede ensanchar ninguna pantalla. */
 const INJURY = 'Muñecaizquierdaconnombrelarguisimoyxxxxx'
 const API = `http://127.0.0.1:${API_PORT}`
+const EXERCISE = 'Fondosenparalelasconlastreypausaextralarguisima'
 
 const rutina = {
   name: 'dominadas.csv',
   mimeType: 'text/csv',
-  buffer: Buffer.from('dia,bloque,ejercicio,series,reps,carga\nLunes,Fuerza,Dominadas,3,5,85%\n'),
+  buffer: Buffer.from(`dia,bloque,ejercicio,series,reps,carga\nLunes,Fuerza,Dominadas,3,5,85%\nLunes,Fuerza,${EXERCISE},3,8,70%\n`),
 }
 
 let api: ChildProcess | undefined
@@ -93,6 +94,13 @@ test('lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo disp
   await expect(card(page).getByRole('button', { name: /la que sigue: 12,5 kg/ })).toBeVisible()
   await shoot(page, 'dia')
   await tickNext(page)
+  for (const [route, ready] of [['/rutina', EXERCISE], ['/progreso', 'Progreso'], [`/historial/${EXERCISE.toLowerCase()}`, 'Con peso corporal']]) {
+    await page.goto(route)
+    await expect(page.getByText(ready).first()).toBeVisible()
+    await shoot(page, `nombre-largo${route}`)
+  }
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Seguir/ }).click()
 
   await page.getByRole('link', { name: 'Terminar sesión' }).click()
   await page.getByRole('button', { name: `Subir dolor de ${INJURY.toLowerCase()}` }).click()

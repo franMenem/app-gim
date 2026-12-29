@@ -114,7 +114,7 @@ export function Close() {
           <span className="text-[13px] text-muted">{plural(swaps.length, 'cambio', 'cambios').replace(/^\d+ /, '')}</span>
         </li>
       </ul>
-      <p className="m-0 -mt-2 text-sm text-muted">{summary}</p>
+      <p className="m-0 -mt-2 text-sm text-muted [overflow-wrap:anywhere]">{summary}</p>
 
       {!empty && <MaxProposals items={day.items} logs={logs} week={week?.week} />}
 
