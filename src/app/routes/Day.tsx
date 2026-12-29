@@ -90,7 +90,7 @@ function describeLastTime(logs: SetLog[]): string {
 export function Day() {
   const { dayId } = useParams()
   const navigate = useNavigate()
-  const { sessions, meta, history, maxes } = useRepos()
+  const { sessions, meta, history } = useRepos()
   const session = useOpenSession()
   const tree = useSessionTree(session)
   const logs = useSessionLogs(session?.id)
@@ -174,10 +174,8 @@ export function Day() {
       if (fresh.some((l) => l.itemId === item.id && l.setNumber === setNumber)) return
 
       const name = nameOf(item)
-      const key = exerciseKey(name)
-      // como el historial, el RM se lee de la base al tildar; si no se puede, se precarga como sin RM
-      const values = chosen ?? prefillOf(item, setNumber, await history.lastSessionLogs(key, session!.id),
-        await maxes.forExercise(key).then((rows) => rows[0]?.weightKg, () => undefined))
+      // el RM es el que muestra la casilla (ya en `prefillOf`); el historial se lee de la base al tildar
+      const values = chosen ?? prefillOf(item, setNumber, await history.lastSessionLogs(exerciseKey(name), session!.id))
       await sessions.logSet({ sessionId: session!.id, itemId: item.id, exerciseName: name, setNumber, ...values, doneAt: new Date().toISOString() })
 
       const rest = restAfter({ itemId: item.id, setNumber }, unit, itemsById)

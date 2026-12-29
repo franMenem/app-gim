@@ -756,6 +756,19 @@ describe('carga por porcentaje del RM', () => {
     await waitFor(async () => expect((await squatLogs()).map((l) => l.weightKg)).toEqual([42.5]))
   })
 
+  test.each(['list', 'forExercise'] as const)(
+    'si falla maxes.%s, al tildar se registran los mismos kilos que muestra la casilla', async (method) => {
+      await addMax('Back Squat', 61)
+      const earlier = await earlierSession()
+      await log(squat, 1, { weightKg: 50, doneAt: '2026-10-06T10:00:00.000Z' }, earlier)
+      vi.spyOn(repos.maxes, method).mockRejectedValue(new Error('base rota'))
+      const { user } = renderDay()
+      const set = within(await card('Back Squat')).getByRole('button', { name: /Serie 1, la que sigue/ })
+      const shown = Number(/(\d+) kg/.exec(set.getAttribute('aria-label')!)![1])
+      await user.click(set)
+      await waitFor(async () => expect((await squatLogs()).filter((l) => l.sessionId === session.id).map((l) => l.weightKg)).toEqual([shown]))
+    })
+
   test('editar una serie sin hacer arranca con los kilos calculados', async () => {
     await addMax('Back Squat', 61)
     renderDay()
