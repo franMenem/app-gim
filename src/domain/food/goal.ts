@@ -23,8 +23,8 @@ export function stepGoal(text: string, direction: 1 | -1): string | undefined {
 }
 
 /** El registro que vale ese día. `undefined`: nunca hubo; sin `kcal`: está puesto sin objetivo. */
-export function currentGoal(goals: readonly CalorieGoal[], day: string): CalorieGoal | undefined {
-  let current: CalorieGoal | undefined
+export function currentGoal<T extends { day: string }>(goals: readonly T[], day: string): T | undefined {
+  let current: T | undefined
   for (const goal of goals) if (goal.day <= day && (!current || goal.day > current.day)) current = goal
   return current
 }
