@@ -425,6 +425,14 @@ describe('avisos de un porcentaje por serie', () => {
   const MORE = 'Hay 3 porcentajes y 4 series: las que sobran usan 80%.'
   const LOW = '¿5 % de tu RM? Revisá la carga'
 
+  test('el lugar de los avisos ya está antes de que haya alguno, para que se anuncien', async () => {
+    renderEditor(squat.id)
+    await load()
+    const notices = document.getElementById('ed-carga-avisos')
+    expect(notices).toHaveAttribute('aria-live', 'polite')
+    expect(notices).toBeEmptyDOMElement()
+  })
+
   test('el de cantidades sigue a la carga y a las series', async () => {
     // Back Squat tiene 4 series
     const { user } = renderEditor(squat.id)

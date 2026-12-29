@@ -253,6 +253,8 @@ test.each([
   ['8/8/8%', 3, ['¿8 % de tu RM? Revisá la carga']],
   ['Sem 1: 70% · Sem 2: 5/5%', 3, ['Sem 2: ' + LOW]],
   ['RPE 5/5%', 2, []],
+  // con texto antes de la primera semana no se calcula nada, así que tampoco se avisa
+  ['x Sem 1: 5/5%', 2, []],
   ['5-75%', 2, []],
   ['5/75/80%', 4, ['Hay 3 porcentajes y 4 series: las que sobran usan 80%.', LOW]],
   ['Sem 1: 70/75% · Sem 2: 5/75%', 2, ['Sem 2: ' + LOW]],

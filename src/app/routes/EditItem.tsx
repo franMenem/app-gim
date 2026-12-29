@@ -306,11 +306,10 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
             className={inputClass}
           />
           <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
-          {loadNotices.length > 0 && (
-            <div id="ed-carga-avisos" aria-live="polite" className="flex flex-col gap-1">
-              {loadNotices.map((notice) => <p key={notice} className="m-0 text-[13px] font-semibold text-warn">{notice}</p>)}
-            </div>
-          )}
+          {/* siempre montado para que se anuncien los avisos; vacío, el margen le saca su lugar */}
+          <div id="ed-carga-avisos" aria-live="polite" className="flex flex-col gap-1 empty:-mt-1.5">
+            {loadNotices.map((notice) => <p key={notice} className="m-0 text-[13px] font-semibold text-warn">{notice}</p>)}
+          </div>
         </div>
 
         <div role="group" aria-labelledby="ed-descanso" className="flex flex-col gap-2">
