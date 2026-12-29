@@ -8,7 +8,11 @@ export type Load =
 export type PlannedLoad =
   | { state: 'none' }
   | { state: 'noMax'; percent: Percent; weekly: boolean }
-  | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; lowKg: number; highKg?: number }
+  /** `maxKg` es el total si cuenta el cuerpo (`body`); entonces unos kilos bajo 0 son la ayuda que haría falta. */
+  | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; body?: BodyBase; lowKg: number; highKg?: number }
+type BodyBase = { totalKg: number; bodyKg: number }
+/** Sobre qué se calcula: el RM de lastre, o el total y el peso actual de un ejercicio con peso corporal. */
+export type RmBase = number | BodyBase
 
 const MIN_PERCENT = 1
 const MAX_PERCENT = 120
@@ -72,7 +76,13 @@ export function roundLoad(kg: number): number {
   return Math.max(1, rounded)
 }
 
-export function plannedLoad(targetLoad: string | undefined, week: number | undefined, maxKg: number | undefined): PlannedLoad {
+/** El lastre de un porcentaje del total: lo que pasa del cuerpo; bajo 0, la ayuda que haría falta. */
+function lastreFor({ totalKg, bodyKg }: BodyBase, percent: number): number {
+  const rest = Math.round(((totalKg * percent) / 100 - bodyKg) * 1e6) / 1e6
+  return rest < 0 ? -roundLoad(-rest) : roundLoad(rest)
+}
+
+export function plannedLoad(targetLoad: string | undefined, week: number | undefined, base: RmBase | undefined): PlannedLoad {
   const load = parseLoad(targetLoad)
   if (load.kind === 'text') return { state: 'none' }
 
@@ -83,9 +93,11 @@ export function plannedLoad(targetLoad: string | undefined, week: number | undef
   if (!percent) return { state: 'none' }
 
   const weekly = load.kind === 'weeks'
-  if (maxKg === undefined) return { state: 'noMax', percent, weekly }
-  const kgFor = (p: number) => roundLoad((maxKg * p) / 100)
-  const ready: PlannedLoad = { state: 'ready', percent, weekly, maxKg, lowKg: kgFor(percent.low) }
+  if (base === undefined) return { state: 'noMax', percent, weekly }
+  const body = typeof base === 'object' ? base : undefined
+  const kgFor = (p: number) => (typeof base === 'object' ? lastreFor(base, p) : roundLoad((base * p) / 100))
+  const maxKg = typeof base === 'object' ? base.totalKg : base
+  const ready: PlannedLoad = { state: 'ready', percent, weekly, maxKg, ...(body ? { body } : {}), lowKg: kgFor(percent.low) }
   return percent.high === undefined ? ready : { ...ready, highKg: kgFor(percent.high) }
 }
 
@@ -109,33 +121,51 @@ export function formatPercent({ low, high }: Percent): string {
   return `${high === undefined ? formatWeight(low) : `${formatWeight(low)}-${formatWeight(high)}`}%`
 }
 
+const NO_LASTRE = 'Sin lastre'
+
 export function formatPlannedKg({ lowKg, highKg }: { lowKg: number; highKg?: number }): string {
+  // solo con peso corporal una carga queda en 0 o menos
+  if (lowKg <= 0) return highKg === undefined || highKg <= 0 ? NO_LASTRE : `${NO_LASTRE} a ${formatWeight(highKg)} kg`
   const range = highKg === undefined || highKg === lowKg ? formatWeight(lowKg) : `${formatWeight(lowKg)} a ${formatWeight(highKg)}`
   return `${range} kg`
 }
 
+/** Cuánta ayuda haría falta, con la carga más baja; sin necesitarla, nada. */
+export function helpText({ lowKg, highKg }: { lowKg: number; highKg?: number }): string | undefined {
+  if (!(lowKg < 0)) return undefined
+  return `Necesitarías ${highKg === undefined ? 'unos' : 'hasta'} ${formatWeight(-lowKg)} kg de ayuda (banda o máquina)`
+}
+
 /**
- * Qué le pasa a la carga si el RM pasa de `beforeKg` a `afterKg`: un renglón por porcentaje distinto,
+ * Qué le pasa a la carga si el RM pasa de `before` a `after`: un renglón por porcentaje distinto,
  * y ninguno para los que quedan en los mismos kilos.
  */
 export function loadEffects(
-  targetLoads: Array<string | undefined>, week: number | undefined, beforeKg: number | undefined, afterKg: number,
+  targetLoads: Array<string | undefined>, week: number | undefined, before_: RmBase | undefined, after_: RmBase,
 ): string[] {
   const lines = new Map<string, string>()
   // los rangos van con guion: "de 42,5 a 45 a 45 a 47,5 kg" no se entendería
-  const kilos = (p: { lowKg: number; highKg?: number }) =>
-    p.highKg === undefined || p.highKg === p.lowKg ? formatWeight(p.lowKg) : `${formatWeight(p.lowKg)}-${formatWeight(p.highKg)}`
+  const kilos = (p: { lowKg: number; highKg?: number }) => {
+    if (p.lowKg <= 0) return p.highKg === undefined || p.highKg <= 0 ? 'sin lastre' : `sin lastre-${formatWeight(p.highKg)}`
+    return p.highKg === undefined || p.highKg === p.lowKg ? formatWeight(p.lowKg) : `${formatWeight(p.lowKg)}-${formatWeight(p.highKg)}`
+  }
+  const withUnit = (text: string) => (text === 'sin lastre' ? text : text.startsWith('sin lastre-') ? `sin lastre a ${text.slice(11)} kg` : `${text} kg`)
   for (const targetLoad of targetLoads) {
-    const after = plannedLoad(targetLoad, week, afterKg)
+    const after = plannedLoad(targetLoad, week, after_)
     if (after.state !== 'ready') continue
     const percent = formatPercent(after.percent)
     if (lines.has(percent)) continue
-    const before = plannedLoad(targetLoad, week, beforeKg)
+    const before = plannedLoad(targetLoad, week, before_)
     if (before.state === 'ready' && kilos(before) === kilos(after)) continue
     const subject = `Tu carga${after.weekly ? ' de esta semana' : ''} (${percent})`
-    lines.set(percent, before.state === 'ready'
-      ? `${subject} pasa de ${kilos(before)} a ${kilos(after)} kg.`
-      : `${subject} va a ser de ${kilos(after)} kg.`)
+    const to = kilos(after)
+    if (before.state !== 'ready') {
+      lines.set(percent, `${subject} va a ser ${to === 'sin lastre' ? to : `de ${withUnit(to)}`}.`)
+      continue
+    }
+    const from = kilos(before)
+    const plain = !from.startsWith('sin') && !to.startsWith('sin')
+    lines.set(percent, `${subject} pasa de ${plain ? from : withUnit(from)} a ${plain ? `${to} kg` : withUnit(to)}.`)
   }
   return [...lines.values()]
 }

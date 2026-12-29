@@ -33,6 +33,10 @@ export function prefillFor(reps: string, setNumber: number, lastSessionLogs: Set
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
-  if (planned?.state === 'ready') result.weightKg = planned.lowKg
+  // bajo 0 haría falta ayuda, que no se anota como kilos: la casilla queda vacía
+  if (planned?.state === 'ready') {
+    if (planned.lowKg < 0) delete result.weightKg
+    else result.weightKg = planned.lowKg
+  }
   return result
 }
