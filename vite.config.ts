@@ -46,6 +46,8 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         cleanupOutdatedCaches: true,
+        // Los avisos: mostrar la notificación y abrir la app al tocarla.
+        importScripts: ['avisos-sw.js'],
       },
     }),
   ],

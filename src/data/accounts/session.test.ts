@@ -729,3 +729,38 @@ test('contestar "sí" pasa los avisos y lo tomado junto con lo demás', async ()
   expect(await c.db.reminders.count()).toBe(0)
   expect(await c.db.reminderLogs.count()).toBe(0)
 })
+
+/** Los avisos del teléfono de una página, de mentira. */
+const phoneSpy = (leaving: () => Promise<void> = async () => undefined) => ({ leave: vi.fn(leaving), accessRenewed: vi.fn() })
+
+test('salir apaga los avisos antes de cambiar de cuenta y recargar', async () => {
+  const c = await enteredAs('ana')
+  const seen: unknown[] = []
+  const phone = phoneSpy(async () => void seen.push(activeAccount()?.id, c.reload.mock.calls.length))
+  expect(await leave({ ...c, phone })).toEqual({ kind: 'left' })
+  expect(seen).toEqual([ana.id, 0])
+  expect(c.reload).toHaveBeenCalledTimes(1)
+})
+
+test('que fallen los avisos no impide salir, y si no se puede salir siguen prendidos', async () => {
+  const c = await enteredAs('ana')
+  await startSession(c.db)
+  const phone = phoneSpy(() => Promise.reject(new Error('roto')))
+  expect((await leave({ ...c, phone })).kind).toBe('failed')
+  expect(phone.leave).not.toHaveBeenCalled()
+  await c.db.sessions.clear()
+  expect(await leave({ ...c, phone })).toEqual({ kind: 'left' })
+  expect(activeAccount()).toBeUndefined()
+})
+
+test('cambiar la contraseña y volver a ponerla vuelven a mandar el teléfono', async () => {
+  const c = await enteredAs('ana')
+  const phone = phoneSpy()
+  expect((await changePassword({ ...c, phone }, 'no es esta', 'otra clave larga')).kind).toBe('failed')
+  expect((await reenter({ ...c, phone }, 'no es esta')).kind).toBe('failed')
+  expect(phone.accessRenewed).not.toHaveBeenCalled()
+  expect(await changePassword({ ...c, phone }, PASSWORD, 'otra clave larga')).toEqual({ kind: 'changed' })
+  expect(phone.accessRenewed).toHaveBeenCalledTimes(1)
+  expect(await reenter({ ...c, phone }, 'otra clave larga')).toEqual({ kind: 'same' })
+  expect(phone.accessRenewed).toHaveBeenCalledTimes(2)
+})

@@ -32,6 +32,8 @@ if (account) {
   void retryAfterUpdate(db, __APP_VERSION__).catch(() => undefined)
   // La sincronización corre por detrás. Antes, la base tiene que estar conectada: puede haberse borrado.
   void connectIfNeeded(db).catch(() => undefined).then(() => startScheduler(() => syncNow(db, api), db))
+  // Los avisos de este teléfono, si están prendidos.
+  appCloud.phone.start()
 } else {
   // Sin cuenta nunca se sincroniza.
   void cleanGuest(db).catch(() => undefined)

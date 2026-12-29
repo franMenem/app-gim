@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
@@ -6,6 +6,7 @@ import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
 import { useCloudContext } from './cloudContext'
 import { findOpenSession } from './db'
+import type { PhoneState } from './reminders/phone'
 import { useRepos } from './ReposProvider'
 import { isSyncing, subscribeSyncing } from './sync/engine'
 import type { SyncOutcome } from './sync/protocol'
@@ -111,6 +112,35 @@ export function useMonthReminderLogs(month: string): ReminderLog[] | undefined {
 export function useUnsyncedReminders(): string[] | undefined {
   const { reminders } = useRepos()
   return useLiveQuery(() => reminders.unsyncedIds(), [reminders])
+}
+
+/**
+ * Los avisos en este teléfono: el estado para mostrar y las acciones (ver `reminders/phone.ts`). `enable` se llama
+ * directo desde el toque.
+ */
+export function usePhoneReminders() {
+  const { phone } = useCloudContext()
+  const state: PhoneState = useSyncExternalStore(phone.subscribe, phone.getState)
+  const actions = useMemo(() => ({
+    loadKey: () => phone.loadKey(),
+    enable: () => phone.enable(),
+    disable: () => phone.disable(),
+    sendTest: () => phone.sendTest(),
+    hideNotice: () => phone.hideNotice(),
+  }), [phone])
+  return { ...state, ...actions }
+}
+
+/** `undefined` mientras carga. No lanza: se usa por fuera de las pantallas, donde nada atajaría el error. */
+export function useHasActiveReminders(): boolean | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(async () => {
+    try {
+      return (await reminders.list()).some(r => r.isActive)
+    } catch {
+      return false
+    }
+  }, [reminders])
 }
 
 /** Lo que hay en la base de la página, para mostrar antes de entrar. */

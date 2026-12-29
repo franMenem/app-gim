@@ -17,6 +17,7 @@ import { syncNow, whileIdle } from '../sync/engine'
 import { sendPendingLogout } from './boot'
 import { AccountError, type AccountsApi } from './client'
 import { activeAccount, dbNameFor, setActiveAccount, setPendingLogout, type Account } from './device'
+import type { PhoneReminders } from '../reminders/phone'
 import { copyInto, finishTransfer, offerFor, reserve, restoreReserve, type Offer } from './transfer'
 import { holdQuestion, inTurn, questionOpen } from './turn'
 
@@ -24,6 +25,7 @@ import { holdQuestion, inTurn, questionOpen } from './turn'
 export type Context = {
   db: GymDb; account?: Account; accounts: AccountsApi; api: SyncApi; reload(): void; storage?: Storage
   openDb?(name: string): GymDb
+  phone?: Pick<PhoneReminders, 'leave' | 'accessRenewed'>
 }
 type Counts = NonNullable<Offer['free']>
 /** `asking`: la pregunta de esta página sigue abierta y se puede volver a contestar. */
@@ -209,6 +211,7 @@ export function reenter(c: Context, password: string): Promise<Entered> {
     await markConnected(c.db)
     setActiveAccount(account, c.storage)
     void syncNow(c.db, c.api).catch(() => undefined)
+    c.phone?.accessRenewed()
     return { kind: 'same' }
   })
 }
@@ -220,6 +223,8 @@ export function leave(c: Context): Promise<{ kind: 'left' } | Failed> {
     if (stop) return stop
     if (!c.account) return failed(CHANGED_ELSEWHERE)
     if (await hasOpenSession(c.db)) return failed(OPEN_LEAVE)
+    // todavía con la cookie de esta cuenta; que falle no impide salir
+    await c.phone?.leave().catch(() => undefined)
     setPendingLogout(c.account.id, c.storage)
     setActiveAccount(undefined, c.storage)
     c.reload()
@@ -246,11 +251,14 @@ export function noticeNoAccess({ db, api }: Pick<Context, 'db' | 'api'>, error: 
 export async function changePassword(c: Context, current: string, next: string): Promise<{ kind: 'changed' } | Failed> {
   try {
     await whileIdle(c.db, () => c.accounts.changePassword(current, next))
+    c.phone?.accessRenewed()
     return { kind: 'changed' }
   } catch (error) {
     if (!(error instanceof AccountError)) return failed(BUSY)
     noticeNoAccess(c, error)
     // sin respuesta, el servidor pudo haberlo hecho igual
-    return failed(error.code === 'offline' || error.code === 'server_error' ? UNCONFIRMED : error.text)
+    const unconfirmed = error.code === 'offline' || error.code === 'server_error'
+    if (unconfirmed) c.phone?.accessRenewed()
+    return failed(unconfirmed ? UNCONFIRMED : error.text)
   }
 }

@@ -3,7 +3,9 @@ import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
 import { UpdateBanner } from '../components/UpdateBanner'
+import { useCloudContext } from '../data/cloudContext'
 import { useAccount } from '../data/CloudProvider'
+import { useHasActiveReminders } from '../data/hooks'
 import { Account } from './routes/Account'
 import { AccountLink } from './routes/AccountLink'
 import { AddRoutine } from './routes/AddRoutine'
@@ -26,7 +28,43 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
+/** La dirección que manda `avisos-sw.js`, si es de Avisos en esta app. */
+function reminderPath(data: unknown): string | undefined {
+  const { type, url } = (data ?? {}) as { type?: unknown; url?: unknown }
+  if (type !== 'AVISOS_NAVEGAR' || typeof url !== 'string') return
+  try {
+    const { origin, pathname, search } = new URL(url, location.origin)
+    if (origin === location.origin && matchPath('/avisos/*', pathname)) return pathname + search
+  } catch {
+    // no era una dirección
+  }
+}
+
+/** Navega al tocar una notificación con la app abierta, y con avisos activos tiene lista la clave para prenderlos. */
+function useReminderPhone() {
+  const navigate = useNavigate()
+  const { phone } = useCloudContext()
+  const hasActive = useHasActiveReminders()
+
+  useEffect(() => {
+    if (hasActive) void phone.loadKey()
+  }, [hasActive, phone])
+
+  useEffect(() => {
+    const worker = navigator.serviceWorker
+    if (!worker) return
+    const onMessage = (event: Event) => {
+      const path = reminderPath((event as MessageEvent).data)
+      if (path) navigate(path)
+    }
+    worker.addEventListener('message', onMessage)
+    worker.startMessages?.()
+    return () => worker.removeEventListener('message', onMessage)
+  }, [navigate])
+}
+
 export function App() {
+  useReminderPhone()
   // se leyó de `localStorage` al cargar: no hay un "cargando" en el que mostrar Entrar por error
   const { account } = useAccount()
   const { pathname } = useLocation()
