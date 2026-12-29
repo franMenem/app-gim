@@ -1,4 +1,4 @@
-import { addDays, dayTitle, localDay, parseDay, resolveDay, weekStart } from './days'
+import { addDays, dayTitle, localDay, parseDay, resolveDay, weekStart, awayTooLong } from './days'
 
 describe('días', () => {
   it('localDay usa el calendario local, a cualquier hora', () => {
@@ -43,4 +43,12 @@ describe('días', () => {
     for (const param of [null, '', 'ayer', '2026-02-29', '2026-12-29', '2027-01-01'])
       expect(resolveDay(param, today), String(param)).toBe(today)
   })
+})
+
+test('se vuelve a hoy si pasaron más de 30 minutos o cambió la fecha', () => {
+  const at = (day: number, hour: number, minute: number, second = 0) => new Date(2026, 2, day, hour, minute, second).getTime()
+  expect(awayTooLong(at(10, 12, 0), at(10, 12, 5))).toBe(false)
+  expect(awayTooLong(at(10, 12, 0), at(10, 12, 30))).toBe(false)
+  expect(awayTooLong(at(10, 12, 0), at(10, 12, 30, 1))).toBe(true)
+  expect(awayTooLong(at(10, 23, 59), at(11, 0, 1))).toBe(true)
 })

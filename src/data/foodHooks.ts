@@ -34,6 +34,12 @@ export function useFoodEntry(id: string): FoodEntry | null | undefined {
   return useKeyed(id, async () => (await food.entry(id)) ?? null)
 }
 
+/** Si hay algo anotado, del día que sea. */
+export function useHasEntries(): boolean | undefined {
+  const { food } = useRepos()
+  return useLiveQuery(() => food.hasEntries(), [food])
+}
+
 export function useCustomFoods(): CustomFood[] | undefined {
   const { food } = useRepos()
   return useLiveQuery(() => food.customFoods(), [food])

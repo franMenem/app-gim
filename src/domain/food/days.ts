@@ -36,3 +36,9 @@ export function dayTitle(day: string, today: string): string {
 export function resolveDay(param: string | null, today: string): string {
   return param !== null && parseDay(param) && param <= today ? param : today
 }
+
+const AWAY_MS = 30 * 60_000
+
+/** Si la app estuvo oculta tanto que Comida tiene que volver a hoy. */
+export const awayTooLong = (hiddenAt: number, now: number): boolean =>
+  now - hiddenAt > AWAY_MS || localDay(new Date(hiddenAt)) !== localDay(new Date(now))
