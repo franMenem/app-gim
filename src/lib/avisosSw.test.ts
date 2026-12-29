@@ -50,6 +50,12 @@ describe('al llegar', () => {
     }))
   })
 
+  test('la hora del aviso viaja en la dirección', async () => {
+    const url = `${ORIGIN}/avisos?aviso=a1&dia=2026-12-28&hora=21:00`
+    await emit('push', { data: data(message(url)) })
+    expect(show.mock.calls[0][1].data.url).toBe(url)
+  })
+
   test.each([
     ['roto', data('{no')], ['vacío', null], ['sin notificación', data('{}')], ['nulo', data('null')],
     ['con tipos raros', data('{"notification":{"title":7,"navigate":{}}}')],

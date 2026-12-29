@@ -3,12 +3,17 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { errorText, LIMIT_TEXT, SAVE_FAILED } from '../../components/reminderStyles'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { Switch } from '../../components/Switch'
 import { cancelButton, primaryButton, Sheet } from '../../components/Sheet'
 import { ReminderLimitError } from '../../data/dexie/reminders'
-import { useReminder } from '../../data/hooks'
+import { useReminderView } from '../../data/hooks'
+import type { ReminderDraft, ReminderView } from '../../data/repositories'
 import { useRepos } from '../../data/ReposProvider'
-import { validateReminder } from '../../domain/reminders'
-import type { Reminder } from '../../domain/types'
+import { formatAmount } from '../../domain/food/numbers'
+import { isTimeOfDay, MAX_TIMES, validateReminder } from '../../domain/reminders'
+import { DEFAULT_WARN_DAYS, MAX_WARN_DAYS, UNITS } from '../../domain/stock'
+import { newId } from '../../lib/id'
+import { amountError, DECIMALS_TEXT, doseError, parseStockAmount } from '../stockInput'
 
 const EXAMPLES = ['Creatina', 'Proteína', 'Omega 3', 'Vitamina D']
 const WEEK = [1, 2, 3, 4, 5, 6, 7]
@@ -23,23 +28,55 @@ export function EditReminder() {
 }
 
 function Existing({ id }: { id: string }) {
-  const reminder = useReminder(id)
-  if (reminder === null) return <Navigate to="/avisos" replace />
-  return reminder ? <Form reminder={reminder} /> : null
+  const { view } = useReminderView(id)
+  if (view === null) return <Navigate to="/avisos" replace />
+  return view ? <Form view={view} /> : null
 }
 
-function Form({ reminder }: { reminder?: Reminder }) {
+/** `key` es solo de la pantalla: las horas nuevas todavía no tienen identificador. */
+type TimeField = { key: string; slot?: string; time: string }
+
+function Form({ view }: { view?: ReminderView }) {
+  const reminder = view?.reminder
+  const plan = view?.plan
   const { reminders } = useRepos()
   const navigate = useNavigate()
   const [name, setName] = useState(reminder?.name ?? '')
-  const [timeOfDay, setTimeOfDay] = useState(reminder?.timeOfDay ?? '09:00')
+  const [times, setTimes] = useState<TimeField[]>(() => view?.times.map(t => ({ key: t.slot, ...t })) ?? [{ key: 'primera', time: '09:00' }])
   const [days, setDays] = useState(reminder?.days ?? WEEK)
+  const [tracking, setTracking] = useState(plan?.unit !== undefined)
+  const [unit, setUnit] = useState<string>(plan?.unit ?? UNITS[0])
+  const [dose, setDose] = useState(plan?.dose === undefined ? '' : formatAmount(plan.dose))
+  const [count, setCount] = useState('')
+  const [warn, setWarn] = useState(String(plan?.warnDays ?? DEFAULT_WARN_DAYS))
+  const [tried, setTried] = useState(false)
   const [problem, setProblem] = useState<string>()
   const [deleting, setDeleting] = useState(false)
   const busy = useRef(false)
 
-  const draft = { name: name.trim(), timeOfDay, days }
-  const valid = validateReminder(draft)
+  const repeated = new Set(times.map(t => t.time)).size !== times.length
+  const fields = { name: name.trim(), timeOfDay: times[0].time, days }
+  const valid = validateReminder(fields) && times.every(t => isTimeOfDay(t.time)) && !repeated
+
+  // cuánto hay se pide al activar la cuenta o cambiar la unidad
+  const asksCount = tracking && unit !== plan?.unit
+  const doseValue = parseStockAmount(dose)
+  const countValue = parseStockAmount(count)
+  const warnValue = /^\d+$/.test(warn.trim()) ? Number(warn) : 0
+  const doseProblem = tracking ? doseError(doseValue, 'Escribí cuánto tomás.') : undefined
+  const countProblem = asksCount ? amountError(countValue, 'Escribí cuánto tenés.') : undefined
+  const warnProblem = tracking && !(warnValue >= 1 && warnValue <= MAX_WARN_DAYS) ? `Escribí un número de 1 a ${MAX_WARN_DAYS}.` : undefined
+  // lo que falta se dice al intentar guardar; los decimales de más, enseguida
+  const show = (problem: string | undefined) => (problem !== undefined && (tried || problem === DECIMALS_TEXT) ? problem : undefined)
+
+  const draft = (): ReminderDraft => ({
+    ...fields,
+    times: times.map(({ slot, time }) => ({ slot, time })),
+    stock: tracking
+      ? { unit, dose: doseValue as number, warnDays: warnValue, ...(asksCount && { count: countValue as number }) }
+      : null,
+  })
+  const setTime = (key: string, time: string) => setTimes(times.map(t => (t.key === key ? { ...t, time } : t)))
 
   async function run(action: () => Promise<unknown>) {
     if (busy.current) return
@@ -58,7 +95,9 @@ function Form({ reminder }: { reminder?: Reminder }) {
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (valid) void run(() => (reminder ? reminders.update(reminder.id, draft) : reminders.create(draft)))
+    setTried(true)
+    if (!valid || doseProblem || countProblem || warnProblem) return
+    void run(() => (reminder ? reminders.update(reminder.id, draft()) : reminders.create(draft())))
   }
 
   const toggleDay = (day: number) => setDays(days.includes(day) ? days.filter(d => d !== day) : [...days, day])
@@ -81,15 +120,37 @@ function Form({ reminder }: { reminder?: Reminder }) {
           </div>
         </div>
 
-        <label className={label}>
-          A qué hora
-          <input
-            type="time"
-            value={timeOfDay}
-            onChange={e => setTimeOfDay(e.target.value)}
-            className={`h-16 appearance-none text-[28px] leading-[normal] [&::-webkit-date-and-time-value]:text-left ${field}`}
-          />
-        </label>
+        <div className={label}>
+          <span aria-hidden="true">A qué hora</span>
+          {times.map(({ key, time }, index) => (
+            <div key={key} className="flex items-center gap-2">
+              <input
+                type="time"
+                aria-label={index === 0 ? 'A qué hora' : `Hora ${index + 1}`}
+                value={time}
+                onChange={e => setTime(key, e.target.value)}
+                className={`h-16 appearance-none text-[28px] leading-[normal] [&::-webkit-date-and-time-value]:text-left ${field}`}
+              />
+              {times.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={`Quitar la hora ${index + 1}`}
+                  onClick={() => setTimes(times.filter(t => t.key !== key))}
+                  className="flex h-11 w-11 flex-none items-center justify-center text-muted"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              )}
+            </div>
+          ))}
+          {times.length < MAX_TIMES && (
+            <button type="button" onClick={() => setTimes([...times, { key: newId(), time: nextFree(times) }])} className="h-11 self-start text-[15px] font-semibold text-accent">
+              + Agregar otra hora
+            </button>
+          )}
+          {repeated && <p className={errorText}>Hay dos horas iguales.</p>}
+          <p className="m-0 font-normal text-muted">Si viajás, se acomoda cuando abrís la app.</p>
+        </div>
 
         <div className={label}>
           <div className="flex items-center justify-between">
@@ -116,7 +177,32 @@ function Form({ reminder }: { reminder?: Reminder }) {
           {days.length === 0 && <p className={errorText}>Elegí al menos un día.</p>}
         </div>
 
-        <p className="m-0 text-sm text-muted">Avisa una sola vez, a la hora de este teléfono. Si viajás, se acomoda cuando abrís la app.</p>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold">Llevar la cuenta</span>
+            <Switch label="Llevar la cuenta" checked={tracking} onClick={() => setTracking(!tracking)} />
+          </div>
+          {tracking && (
+            <>
+              <label className={label}>
+                Unidad
+                <select value={unit} onChange={e => setUnit(e.target.value)} className={`h-[52px] text-[17px] ${field}`}>
+                  {[...new Set([...UNITS, unit])].map(u => <option key={u}>{u}</option>)}
+                </select>
+              </label>
+              <AmountField text="Cuánto tomo cada vez" value={dose} onChange={setDose} problem={show(doseProblem)} />
+              {asksCount && (
+                <>
+                  <AmountField text="Cuánto tengo ahora" value={count} onChange={setCount} problem={show(countProblem)} />
+                  <p className="m-0 text-sm text-muted">Si ya tomaste la de hoy, marcala antes.</p>
+                </>
+              )}
+              <AmountField text="Avisarme cuando queden (días)" value={warn} onChange={setWarn} problem={show(warnProblem)} />
+            </>
+          )}
+        </div>
+
+        <p className="m-0 text-sm text-muted">Avisa una vez en cada hora, a la hora de este teléfono.</p>
         {problem && <p role="alert" className={errorText}>{problem}</p>}
         <div className="flex flex-col gap-3">
           <button type="submit" disabled={!valid} className={primaryButton}>Guardar</button>
@@ -145,5 +231,23 @@ function Form({ reminder }: { reminder?: Reminder }) {
         </Sheet>
       )}
     </main>
+  )
+}
+
+/** La primera hora de la lista que no está tomada, para que una nueva no nazca repetida. */
+function nextFree(times: TimeField[]): string {
+  const used = new Set(times.map(t => t.time))
+  return ['21:00', '15:00', '12:00', '18:00', '07:00', '23:00', '09:00'].find(time => !used.has(time)) ?? ''
+}
+
+function AmountField({ text, value, onChange, problem }: { text: string; value: string; onChange(value: string): void; problem?: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className={label}>
+        {text}
+        <input type="text" inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} className={`h-[52px] text-[17px] ${field}`} />
+      </label>
+      {problem && <p role="alert" className={errorText}>{problem}</p>}
+    </div>
   )
 }

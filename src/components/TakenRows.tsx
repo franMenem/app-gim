@@ -1,15 +1,17 @@
 /** "Tomado" y lo que lo rodea: en Hoy, en el aviso grande y en lo demás de ese día. */
 import { useId, useState } from 'react'
 import type { DayReminder } from '../data/hooks'
+import type { ReminderView } from '../data/repositories'
 import { useRepos } from '../data/ReposProvider'
 import type { ReminderLog } from '../domain/types'
-import { formatTime, formatTimeOfDay } from '../lib/format'
+import { formatDoseDays, formatQuantity, formatTime, formatTimeOfDay } from '../lib/format'
 import { ListCard } from './ListCard'
 import { errorText, reminderName, row, SAVE_FAILED, UNSYNCED_TEXT } from './reminderStyles'
 
 /** Marca o deshace siempre sobre `day`, el que muestra la pantalla: nunca el del reloj al tocar. */
-export function TakenButton({ reminderId, day, log, describedBy, large }: {
+export function TakenButton({ reminderId, day, slot, log, describedBy, large }: {
   reminderId: string
+  slot: string
   day: string
   log?: ReminderLog
   describedBy?: string
@@ -19,7 +21,7 @@ export function TakenButton({ reminderId, day, log, describedBy, large }: {
   const [failed, setFailed] = useState(false)
   const toggle = () => {
     setFailed(false)
-    const done = log ? reminders.undoTaken(reminderId, day) : reminders.markTaken(reminderId, day)
+    const done = log ? reminders.undoTaken(reminderId, day, slot) : reminders.markTaken(reminderId, day, slot)
     done.catch(() => setFailed(true))
   }
   const size = large ? 'h-14 w-full justify-center text-[17px]' : 'h-11 flex-none text-[15px]'
@@ -57,23 +59,34 @@ export function TakenButton({ reminderId, day, log, describedBy, large }: {
 export function DayReminderList({ items, day, unsynced }: { items: DayReminder[]; day: string; unsynced: ReadonlySet<string> }) {
   return (
     <ListCard>
-      {items.map(item => <DayReminderRow key={item.reminder.id} {...item} day={day} unsynced={unsynced.has(item.reminder.id)} />)}
+      {items.map(item => <DayReminderRow key={`${item.reminder.id}:${item.slot}`} {...item} day={day} unsynced={unsynced.has(item.reminder.id)} />)}
     </ListCard>
   )
 }
 
-function DayReminderRow({ reminder, log, day, unsynced }: DayReminder & { day: string; unsynced: boolean }) {
+/** "5 g", la dosis de un suplemento; nada si no lleva la cuenta. */
+export function doseText({ plan }: ReminderView): string | undefined {
+  return plan?.unit !== undefined && plan.dose !== undefined ? formatQuantity(plan.dose, plan.unit) : undefined
+}
+
+/** En la fila de Hoy, lo que queda solo se dice si es poco. */
+function lowText({ reminder, stock }: ReminderView): string | undefined {
+  if (!stock?.low || !reminder.isActive) return
+  if (stock.remaining === 0) return 'no queda nada'
+  return `${stock.days > 1 ? 'quedan' : 'queda'} ${formatDoseDays(stock.days)}`
+}
+
+function DayReminderRow({ reminder, slot, time, view, log, day, unsynced }: DayReminder & { day: string; unsynced: boolean }) {
   const nameId = useId()
   return (
     <li className={`${row} flex-wrap`}>
       <div className="flex min-w-0 flex-1 flex-col">
         <span id={nameId} className={reminderName}>{reminder.name}</span>
         <span className="text-sm text-muted">
-          {formatTimeOfDay(reminder.timeOfDay)}
-          {unsynced && ` · ${UNSYNCED_TEXT}`}
+          {[formatTimeOfDay(time), doseText(view), lowText(view), unsynced && UNSYNCED_TEXT].filter(Boolean).join(' · ')}
         </span>
       </div>
-      <TakenButton reminderId={reminder.id} day={day} log={log} describedBy={nameId} />
+      <TakenButton reminderId={reminder.id} day={day} slot={slot} log={log} describedBy={nameId} />
     </li>
   )
 }

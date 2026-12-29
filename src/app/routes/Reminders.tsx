@@ -1,4 +1,4 @@
-/** Avisos: este teléfono, la lista y, al llegar desde una notificación (`?aviso=&dia=`), ese aviso en grande. */
+/** Avisos: este teléfono, la lista y, al llegar desde una notificación (`?aviso=&dia=&hora=`), ese aviso en grande. */
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ListCard } from '../../components/ListCard'
@@ -6,16 +6,21 @@ import { PhoneCard } from '../../components/PhoneCard'
 import { errorText, LIMIT_TEXT, reminderName, row, SAVE_FAILED, sectionTitle, UNSYNCED_TEXT } from '../../components/reminderStyles'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { Switch } from '../../components/Switch'
-import { DayReminderList, TakenButton } from '../../components/TakenRows'
+import { StockWarnings } from '../../components/StockWarnings'
+import { DayReminderList, doseText, TakenButton } from '../../components/TakenRows'
 import { ReminderLimitError } from '../../data/dexie/reminders'
 import {
-  useDayReminders, useLingeringUnsynced, useMonthReminderLogs, usePhoneReminders, useReminder, useReminders, useToday,
+  useDayReminders, useLingeringUnsynced, useMonthReminderLogs, usePhoneReminders, useReminderView, useReminderViews, useToday,
 } from '../../data/hooks'
 import type { PhoneError } from '../../data/reminders/phone'
 import { useRepos } from '../../data/ReposProvider'
-import { formatDays, isCalendarDay, localDay } from '../../domain/reminders'
+import type { ReminderView } from '../../data/repositories'
+import { formatDays, isCalendarDay, isTimeOfDay, localDay, reminderLogId } from '../../domain/reminders'
 import type { Reminder } from '../../domain/types'
-import { capitalize, formatShortDate, formatTimeOfDay, parseDay } from '../../lib/format'
+import {
+  capitalize, formatDoseDays, formatQuantity, formatShortDate, formatTimeOfDay, formatTimes, parseDay,
+} from '../../lib/format'
+import { useSyncOnce } from '../useSyncOnce'
 
 const PHONE_ERRORS: Record<PhoneError, string> = {
   offline: 'Sin señal. Probá de nuevo cuando vuelva.',
@@ -38,48 +43,82 @@ export function Reminders() {
 
   const id = params.get('aviso')
   const day = params.get('dia')
+  const hour = params.get('hora')
+  const time = hour !== null && isTimeOfDay(hour) ? hour : null
   const overview = <Overview ready={ready} />
 
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-[22px] px-5 pb-10 pt-6">
       <ScreenHeader title="Avisos" back="/" backLabel="Volver a Hoy" />
-      {id && isCalendarDay(day) ? <Focus id={id} day={day}>{overview}</Focus> : overview}
+      {id && isCalendarDay(day)
+        ? <Focus key={`${id} ${day} ${time}`} id={id} day={day} time={time}>{overview}</Focus>
+        : overview}
     </main>
   )
 }
 
-/** El aviso de la notificación, con lo tomado de su día. Si no existe, `children`. */
-function Focus({ id, day, children }: { id: string; day: string; children: ReactNode }) {
-  const reminder = useReminder(id)
+/**
+ * El aviso de la notificación, con lo tomado de su día. Con `time` que este teléfono todavía no conoce se pide una
+ * sincronización y se muestra esa hora sin botón: nunca se ofrece otra mientras tanto. Si después sigue sin estar, o sin
+ * `time` y con varias horas, van todas sin elegir ninguna. Si el aviso no existe, `children`.
+ */
+function Focus({ id, day, time, children }: { id: string; day: string; time: string | null; children: ReactNode }) {
+  const [unknownHour, setUnknownHour] = useState(false)
+  const synced = useSyncOnce(unknownHour)
+  const { view, fresh } = useReminderView(id, synced)
   const today = useToday()
   const items = useDayReminders(day)
   // por mes y no por `items`: un aviso pausado no está entre los del día
   const logs = useMonthReminderLogs(day.slice(0, 7))
   const unsynced = useLingeringUnsynced()
   const nameId = useId()
+  const found = time === null
+    ? (view?.times.length === 1 ? view.times[0] : undefined)
+    : view?.times.find(t => t.time === time)
+  if (!unknownHour && time !== null && view !== undefined && !found) setUnknownHour(true)
 
-  if (reminder === null) return <>{children}</>
-  if (!reminder || !items || !logs) return null
+  if (view === undefined || !items || !logs) return null
+  const waiting = unknownHour && !found && !(synced && fresh)
+  if (view === null && !waiting) return <>{children}</>
 
   const yesterday = parseDay(today)
   yesterday.setDate(yesterday.getDate() - 1)
   const relative = day === today ? 'hoy' : day === localDay(yesterday) ? 'ayer' : undefined
   const date = formatShortDate(parseDay(day))
-  const rest = items.filter(item => item.reminder.id !== id)
+  const when = capitalize(relative ?? date)
+  const name = view?.reminder.name ?? 'Aviso'
+  const logOf = (slot: string) => logs.find(log => log.id === reminderLogId(id, day, slot))
+  const rest = items.filter(item => item.reminder.id !== id || (found !== undefined && item.slot !== found.slot))
+
+  const shown = waiting ? time : found?.time
+  const heading = (
+    <div>
+      <span className="text-sm text-muted">
+        {shown ? [`${when} a las ${formatTimeOfDay(shown)}`, !waiting && view && doseText(view)].filter(Boolean).join(' · ') : when}
+        {unsynced.has(id) && ` · ${UNSYNCED_TEXT}`}
+      </span>
+      <h2 id={nameId} className="m-0 mt-0.5 font-display text-[40px] font-bold leading-none [overflow-wrap:anywhere]">{name}</h2>
+    </div>
+  )
 
   return (
     <>
       <section className="flex flex-col gap-4 rounded-2xl border border-accent bg-surface p-5">
-        <div>
-          <span className="text-sm text-muted">
-            {capitalize(relative ?? date)} a las {formatTimeOfDay(reminder.timeOfDay)}
-            {unsynced.has(id) && ` · ${UNSYNCED_TEXT}`}
-          </span>
-          <h2 id={nameId} className="m-0 mt-0.5 font-display text-[40px] font-bold leading-none [overflow-wrap:anywhere]">{reminder.name}</h2>
-        </div>
-        <TakenButton reminderId={id} day={day} log={logs.find(log => log.reminderId === id && log.day === day)} describedBy={nameId} large />
+        {heading}
+        {waiting && <p role="status" className="m-0 text-[15px] font-semibold text-muted">actualizando…</p>}
+        {!waiting && found && <TakenButton reminderId={id} day={day} slot={found.slot} log={logOf(found.slot)} describedBy={nameId} large />}
+        {!waiting && !found && view && (
+          <ul aria-label={`Horas de ${name}`} className="m-0 flex list-none flex-col divide-y divide-line p-0">
+            {view.times.map(({ slot, time }) => (
+              <li key={slot} className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-1.5">
+                <span className="font-semibold">{formatTimeOfDay(time)}</span>
+                <TakenButton reminderId={id} day={day} slot={slot} log={logOf(slot)} describedBy={nameId} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
-      {rest.length > 0 && (
+      {!waiting && rest.length > 0 && (
         <section aria-labelledby="lo-demas" className="flex flex-col gap-2">
           <h2 id="lo-demas" className={sectionTitle}>Lo demás {relative ? `de ${relative}` : `del ${date}`}</h2>
           <DayReminderList items={rest} day={day} unsynced={unsynced} />
@@ -91,7 +130,7 @@ function Focus({ id, day, children }: { id: string; day: string; children: React
 
 function Overview({ ready }: { ready: boolean }) {
   const { status, busy, error, enable, disable, sendTest } = usePhoneReminders()
-  const reminders = useReminders()
+  const reminders = useReminderViews()
   const unsynced = useLingeringUnsynced()
   /** La última acción fue la prueba: su resultado va junto a su botón y no junto al interruptor. */
   const [test, setTest] = useState<'sent' | 'tried'>()
@@ -115,6 +154,8 @@ function Overview({ ready }: { ready: boolean }) {
       </div>
 
       {reminders && <ReminderList reminders={reminders} unsynced={unsynced} />}
+
+      <StockWarnings />
 
       <Link to="/avisos/nuevo" className="flex h-14 flex-none items-center justify-center rounded-xl bg-accent text-[17px] font-bold text-onaccent">
         Agregar aviso
@@ -147,7 +188,7 @@ function Overview({ ready }: { ready: boolean }) {
   )
 }
 
-function ReminderList({ reminders, unsynced }: { reminders: Reminder[]; unsynced: ReadonlySet<string> }) {
+function ReminderList({ reminders, unsynced }: { reminders: ReminderView[]; unsynced: ReadonlySet<string> }) {
   const repos = useRepos()
   const [problem, setProblem] = useState<string>()
 
@@ -166,19 +207,31 @@ function ReminderList({ reminders, unsynced }: { reminders: Reminder[]; unsynced
         <>
           <ListCard>
             {/* los que están en pausa, al final */}
-            {[...reminders].sort((a, b) => Number(b.isActive) - Number(a.isActive)).map(reminder => (
+            {[...reminders].sort((a, b) => Number(b.reminder.isActive) - Number(a.reminder.isActive)).map(({ reminder, times, plan, stock }) => (
               <li key={reminder.id} className={row}>
-                <Link to={`/avisos/${reminder.id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-fg">
-                  <span className={`${reminderName} ${reminder.isActive ? '' : 'text-muted'}`}>{reminder.name}</span>
-                  <span className="text-sm text-muted">
-                    {[
-                      formatTimeOfDay(reminder.timeOfDay),
-                      formatDays(reminder.days),
-                      !reminder.isActive && 'en pausa',
-                      unsynced.has(reminder.id) && UNSYNCED_TEXT,
-                    ].filter(Boolean).join(' · ')}
-                  </span>
-                </Link>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <Link to={`/avisos/${reminder.id}`} className="flex min-h-11 flex-col justify-center text-fg">
+                    <span className={`${reminderName} ${reminder.isActive ? '' : 'text-muted'}`}>{reminder.name}</span>
+                    <span className="text-sm text-muted">
+                      {[
+                        formatTimes(times.map(t => t.time)),
+                        formatDays(reminder.days),
+                        !reminder.isActive && 'en pausa',
+                        unsynced.has(reminder.id) && UNSYNCED_TEXT,
+                      ].filter(Boolean).join(' · ')}
+                    </span>
+                  </Link>
+                  {plan?.unit !== undefined && (
+                    <Link to={`/avisos/${reminder.id}/stock`} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-accent">
+                      <span>
+                        {stock
+                          ? `${stock.remaining === 1 ? 'Queda' : 'Quedan'} ${formatQuantity(stock.remaining, plan.unit)} · ${formatDoseDays(stock.days)}`
+                          : 'Falta cargar cuánto tenés'}
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </Link>
+                  )}
+                </div>
                 <Switch label={reminder.name} checked={reminder.isActive} onClick={() => toggle(reminder)} />
               </li>
             ))}

@@ -1,3 +1,4 @@
+import { formatAmount } from '../domain/food/numbers'
 const SHORT_DATE = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
 const WEEKDAY = new Intl.DateTimeFormat('es-AR', { weekday: 'long' })
 const TIME = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -128,3 +129,25 @@ export function parseDay(day: string): Date {
 }
 
 export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/* Cantidades de suplementos. */
+
+const SINGULAR: Record<string, string> = { cápsulas: 'cápsula', comprimidos: 'comprimido', scoops: 'scoop', gotas: 'gota', sobres: 'sobre' }
+
+/** "5 g", "1 comprimido", "1.500 ml". */
+export const formatQuantity = (amount: number, unit: string): string =>
+  `${formatAmount(amount)} ${amount === 1 ? SINGULAR[unit] ?? unit : unit}`
+
+/** "9:00, 15:00 y 21:00". */
+export function formatTimes(times: string[]): string {
+  const all = times.map(formatTimeOfDay)
+  const last = all.pop() ?? ''
+  return all.length > 0 ? `${all.join(', ')} y ${last}` : last
+}
+
+/** Para cuántos días de toma: "menos de un día", "1 día", "3 días". */
+export const formatDoseDays = (days: number): string => (days === 0 ? 'menos de un día' : plural(days, 'día', 'días'))
+
+/** El cartel de queda poco. */
+export const stockWarning = (name: string, { remaining, days }: { remaining: number; days: number }): string =>
+  remaining === 0 ? `No queda nada de ${name}, según la cuenta.` : `Te queda ${name} para ${formatDoseDays(days)}. Comprá más.`

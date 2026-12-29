@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../data/backupActions'
 import { importBackup, OpenSessionError } from '../data/backupService'
 import { useAccount } from '../data/CloudProvider'
-import { useBackupFile, useCurrentMaxes, useDataCounts, useMetaValue } from '../data/hooks'
+import { useBackupFile, useCurrentMaxes, useDataCounts, useMetaValue, useReminderViews } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
 import { formatInt } from '../domain/food/numbers'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
@@ -42,6 +42,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const backupFile = useBackupFile()
   const hasMaxes = (useCurrentMaxes()?.size ?? 0) > 0
   const cloud = useAccount()
+  const tracked = useReminderViews()?.some(v => v.plan?.unit !== undefined) ?? false
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
   const [message, setMessage] = useState<Message>()
@@ -165,6 +166,9 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           )}
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
           {keepsFood && <p className="m-0 text-sm font-semibold text-warn">Lo que anotaste en Comida queda como está.</p>}
+          {(tracked || pending.backup.reminderPlans?.some(p => p.unit !== undefined)) && (
+            <p className="m-0 text-sm font-semibold text-warn">Después revisá las cantidades de tus suplementos.</p>
+          )}
           <p className="m-0 text-[13px] text-warn/80">
             {keepsFood
               ? `Se reemplazan los demás datos${remindersIn(pending.backup)} en todos tus dispositivos.`
