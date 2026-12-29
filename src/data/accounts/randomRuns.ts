@@ -5,7 +5,8 @@
  * servidor tiene filas de otra persona, salvo las que el espacio sin cuenta entregó con un "sí", y ninguna pregunta
  * cuenta una fila que ya está en una cuenta. Al final cada fila no borrada está en un solo lugar: su cuenta o el
  * espacio sin cuenta. Si falla, imprime la semilla y la secuencia.
- * Para explorar: `AZAR_RUNS=2000 AZAR_SEED=1000 npx vitest run src/data/accounts/random.test.ts`.
+ * Las semillas se reparten en `random1.test.ts` a `random4.test.ts`, que corren a la vez.
+ * Para explorar: `AZAR_RUNS=2000 AZAR_SEED=1000 npx vitest run src/data/accounts/random`.
  */
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { installFakeLocks } from '../../test/fakeLocks'
@@ -35,6 +36,8 @@ const NOBODY = 'nadie'
  * cambiado), para que esos dos recorridos no dependan de la secuencia al azar. Después siguen al azar.
  */
 const DIRECTED = 10
+/** En cuántos archivos se reparten las semillas. */
+const SHARDS = 4
 
 function mulberry32(seed: number) {
   let a = seed >>> 0
@@ -631,17 +634,31 @@ async function run(seed: number, directed = false): Promise<void> {
   }
 }
 
-test(`${RUNS} corridas al azar no mezclan datos entre personas ni pierden nada`, async () => {
-  seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0 }
-  for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
-  for (let seed = FIRST_SEED; seed < FIRST_SEED + DIRECTED; seed++) await run(seed, true)
-  expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(DIRECTED)
-  expect(seen.others, 'ingresos con el traspaso de otra cuenta a medias').toBeGreaterThanOrEqual(DIRECTED)
-  // que las corridas pasen por lo que importa
-  if (RUNS >= 200) {
-    expect(seen.asks, 'preguntas').toBeGreaterThan(100)
-    expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(100)
-    expect(seen.delivered, 'filas entregadas').toBeGreaterThan(100)
-    expect(seen.food, 'cambios de comida').toBeGreaterThan(500)
+/**
+ * La parte `part` (de 1 a 4) de las corridas. Cada parte exige su cuota de cada mínimo y la supera estrictamente, así
+ * que entre las cuatro se pasa del total.
+ */
+export function randomShard(part: 1 | 2 | 3 | 4): void {
+  /** Las semillas de esta parte entre las `total` que empiezan en `FIRST_SEED`. */
+  const seeds = (total: number) => {
+    const at = (k: number) => FIRST_SEED + Math.floor((total * k) / SHARDS)
+    return Array.from({ length: at(part) - at(part - 1) }, (_, i) => at(part - 1) + i)
   }
-}, 600_000)
+  const [random, directed] = [seeds(RUNS), seeds(DIRECTED)]
+  const share = (total: number) => Math.floor(total / SHARDS)
+
+  test(`corridas al azar (parte ${part} de ${SHARDS}: ${random.length} libres y ${directed.length} con guion) no mezclan datos entre personas ni pierden nada`, async () => {
+    seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0 }
+    for (const seed of random) await run(seed)
+    for (const seed of directed) await run(seed, true)
+    expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(directed.length)
+    expect(seen.others, 'ingresos con el traspaso de otra cuenta a medias').toBeGreaterThanOrEqual(directed.length)
+    // que las corridas pasen por lo que importa
+    if (RUNS >= 200) {
+      expect(seen.asks, 'preguntas').toBeGreaterThan(share(100))
+      expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(share(100))
+      expect(seen.delivered, 'filas entregadas').toBeGreaterThan(share(100))
+      expect(seen.food, 'cambios de comida').toBeGreaterThan(share(500))
+    }
+  }, 600_000)
+}
