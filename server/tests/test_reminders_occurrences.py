@@ -1,12 +1,15 @@
 """Cuándo cae cada aviso: cálculo puro, con la hora local del teléfono."""
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
 import pytest
 
-from server.reminders.occurrences import Reminder, due_at, upcoming
+from server.reminders.occurrences import Plan, Reminder, due_at, reminder_times, upcoming
 
+HOURS = json.loads((Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures" / "horas.json").read_text(encoding="utf-8"))
 BA = "America/Argentina/Buenos_Aires"
 NY = "America/New_York"
 EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
@@ -79,3 +82,28 @@ def test_el_cambio_de_hora_en_los_dos_sentidos(now, time, expected):
 def test_una_zona_que_no_existe_falla():
     with pytest.raises(ZoneInfoNotFoundError):
         upcoming([Reminder("a", "09:00", EVERY_DAY)], "Marte/Olympus", at("2026-12-21T12:00"))
+
+
+@pytest.mark.parametrize("case", HOURS, ids=[case["nombre"] for case in HOURS])
+def test_las_horas_de_un_aviso_son_las_mismas_que_en_la_app(case):
+    row, plan = case["aviso"], case["plan"]
+    stamp = datetime.fromisoformat
+    found = reminder_times(
+        row["timeOfDay"],
+        stamp(row["updatedAt"]),
+        plan and Plan(
+            plan["mainSlot"], plan["mainTime"], plan["moreTimes"], stamp(plan["updatedAt"]), plan.get("removedTimes")
+        ),
+    )
+    assert [{"slot": slot, "time": time} for slot, time in found] == case["horas"]
+
+
+def test_un_aviso_con_tres_horas_cae_tres_veces():
+    reminders = [Reminder("a", time, EVERY_DAY) for time in ("10:00", "15:00", "21:00")]
+    assert [o[2] for o in found(reminders, BA, at("2026-12-21T12:00"))] == ["10:00", "15:00", "21:00"]
+
+
+def test_dos_horas_distintas_que_el_cambio_oficial_junta_siguen_siendo_dos():
+    # en Nueva York las 2:30 del 14/3/2027 no existen y caen a la misma hora que las 3:30
+    reminders = [Reminder("a", time, EVERY_DAY) for time in ("02:30", "03:30")]
+    assert [o[2] for o in found(reminders, NY, at("2027-03-14T05:00"))] == ["02:30", "03:30"]

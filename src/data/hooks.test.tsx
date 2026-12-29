@@ -271,10 +271,11 @@ describe('hooks de avisos', () => {
     const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1, 2] })
     const log = await repos.reminders.markTaken(created.id, MONDAY)
     const { result, rerender } = renderHook(({ day }) => useDayReminders(day), { wrapper, initialProps: { day: MONDAY } })
-    await waitFor(() => expect(result.current).toEqual([{ reminder: created, log }]))
+    await waitFor(() => expect(result.current).toMatchObject([{ reminder: created, slot: '', time: '09:00', log }]))
     rerender({ day: '2026-12-29' })
     expect(result.current).toBeUndefined()
-    await waitFor(() => expect(result.current).toEqual([{ reminder: created }]))
+    await waitFor(() => expect(result.current).toMatchObject([{ reminder: created, time: '09:00' }]))
+    expect(result.current![0].log).toBeUndefined()
   })
 
   test('lo tomado de un mes y los avisos con algo sin subir', async () => {

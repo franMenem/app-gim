@@ -96,6 +96,16 @@ Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 NotNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
+def _dose(value: float) -> float:
+    """De 0,01 o más y con 2 decimales como máximo (como `isDose` en la app): nunca se divide por cero."""
+    if value < 0.01 or abs(value * 100 - round(value * 100)) >= 1e-7:
+        raise ValueError("la dosis va de 0,01 en adelante, con 2 decimales como máximo")
+    return value
+
+
+Dose = Annotated[float, Field(allow_inf_nan=False), AfterValidator(_dose)]
+
+
 class Wire(BaseModel):
     """Estricto con los tipos; los campos de más se ignoran."""
 
@@ -205,6 +215,32 @@ class ReminderLog(Row):
     name: ReminderName
     day: CalendarDay
     taken_at: Stamp
+    amount: Dose | None = None
+    day_times: Int | None = None
+
+
+class ExtraTime(Wire):
+    slot: Ref
+    time: TimeOfDay
+
+
+class ReminderPlan(Row):
+    main_slot: Ref
+    main_time: TimeOfDay
+    more_times: list[ExtraTime]
+    removed_times: list[TimeOfDay] | None = None  # horas principales ya borradas
+    unit: Text | None = None
+    dose: Dose | None = None
+    warn_days: Int | None = None
+
+
+class StockEvent(Row):
+    reminder_id: Ref
+    kind: Text  # `kind` y `unit` son texto libre, para poder sumar valores sin actualizar el servidor
+    amount: NotNegative
+    unit: Text
+    day: CalendarDay
+    happened_at: Stamp
 
 
 class FoodEntry(Row):

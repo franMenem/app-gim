@@ -178,11 +178,18 @@ const MAX_CASES: Record<keyof MaxRepo, Case[]> = {
 const DAY = '2026-12-28'
 const aReminder = () => reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
 
+const aTracked = () => reminders.create({
+  name: 'Creatina', timeOfDay: '09:00', days: [1], times: [{ time: '09:00' }, { time: '21:00' }], stock: { unit: 'g', dose: 5, warnDays: 3, count: 30 },
+})
+
 const REMINDER_CASES: Record<keyof ReminderRepo, Case[]> = {
   list: [async () => () => reminders.list()],
   get: [async () => () => reminders.get('no-existe')],
-  create: [async () => () => aReminder()],
+  create: [async () => () => aReminder(), async () => () => aTracked()],
   update: [async () => {
+    const r = await aTracked()
+    return () => reminders.update(r.id, { name: 'Zinc', timeOfDay: '10:00', days: [2], stock: null })
+  }, async () => {
     const r = await aReminder()
     return () => reminders.update(r.id, { name: 'Zinc', timeOfDay: '10:00', days: [2] })
   }],
@@ -203,6 +210,10 @@ const REMINDER_CASES: Record<keyof ReminderRepo, Case[]> = {
       return () => reminders.remove(r.id)
     },
     async () => () => reminders.remove('no-existe'),
+    async () => {
+      const r = await aTracked()
+      return () => reminders.remove(r.id)
+    },
   ],
   markTaken: [
     async () => {
@@ -222,6 +233,25 @@ const REMINDER_CASES: Record<keyof ReminderRepo, Case[]> = {
       return () => reminders.undoTaken(r.id, DAY)
     },
     async () => () => reminders.undoTaken('no-existe', DAY),
+  ],
+  views: [async () => () => reminders.views()],
+  view: [async () => () => reminders.view('no-existe')],
+  addStock: [async () => {
+    const r = await aTracked()
+    return () => reminders.addStock(r.id, 10)
+  }],
+  countStock: [async () => {
+    const r = await aTracked()
+    return () => reminders.countStock(r.id, 10)
+  }],
+  stockEvents: [async () => () => reminders.stockEvents('no-existe')],
+  removeStockEvent: [
+    async () => {
+      const r = await aTracked()
+      const event = await reminders.addStock(r.id, 10)
+      return () => reminders.removeStockEvent(event.id)
+    },
+    async () => () => reminders.removeStockEvent('no-existe'),
   ],
   logsForDay: [async () => () => reminders.logsForDay(DAY)],
   logsForMonth: [async () => () => reminders.logsForMonth('2026-12')],
@@ -501,7 +531,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(6)
+      expect(upgraded.verno).toBe(7)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)
@@ -582,7 +612,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(6)
+      expect(upgraded.verno).toBe(7)
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)

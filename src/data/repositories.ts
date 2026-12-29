@@ -1,9 +1,11 @@
 import type { EntryData } from '../domain/food/amount'
 import type { CustomFoodData } from '../domain/food/customFood'
+import type { ReminderTime } from '../domain/reminders'
 import type { RenameKind } from '../domain/rename'
+import type { Stock } from '../domain/stock'
 import type {
-  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
-  SessionOverrides, SetLog,
+  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
+  SessionOverrides, SetLog, StockEvent,
 } from '../domain/types'
 
 export interface RoutineRepo {
@@ -100,18 +102,34 @@ export interface MetaRepo {
   set(key: string, value: string | undefined): Promise<void>
 }
 
-export type ReminderDraft = { name: string; timeOfDay: string; days: number[]; isActive?: boolean }
+/** `count` es lo que hay ahora: se pide al activar la cuenta o al cambiar la unidad. */
+export type StockDraft = { unit: string; dose: number; warnDays: number; count?: number }
+export type ReminderDraft = {
+  name: string; timeOfDay: string; days: number[]; isActive?: boolean
+  /** Todas las horas; las que ya existían traen su `slot`. Sin ella, `timeOfDay` cambia solo la principal. */
+  times?: Array<{ slot?: string; time: string }>
+  /** `null` apaga la cuenta; sin el campo queda como estaba. */
+  stock?: StockDraft | null
+}
+/** Un aviso con sus horas y, si lleva la cuenta, lo que queda (`stock` falta hasta que haya un conteo). */
+export type ReminderView = { reminder: Reminder; times: ReminderTime[]; plan?: ReminderPlan; stock?: Stock }
 
 export interface ReminderRepo {
   list(): Promise<Reminder[]>                                              // por hora y después nombre
   get(id: string): Promise<Reminder | undefined>
+  views(): Promise<ReminderView[]>                                         // por la primera hora y después nombre
+  view(id: string): Promise<ReminderView | undefined>
   create(draft: ReminderDraft): Promise<Reminder>                          // queda activo salvo que se pida lo contrario
   update(id: string, draft: ReminderDraft): Promise<void>
   setActive(id: string, isActive: boolean): Promise<void>
   remove(id: string): Promise<void>                                        // no borra lo tomado
   /** Marcarlo de nuevo no cambia nada: queda la primera hora. */
-  markTaken(reminderId: string, day: string): Promise<ReminderLog>
-  undoTaken(reminderId: string, day: string): Promise<void>
+  markTaken(reminderId: string, day: string, slot?: string): Promise<ReminderLog>
+  undoTaken(reminderId: string, day: string, slot?: string): Promise<void>
+  addStock(reminderId: string, amount: number): Promise<StockEvent>        // una compra
+  countStock(reminderId: string, amount: number): Promise<StockEvent>      // "tengo esto"
+  stockEvents(reminderId: string): Promise<StockEvent[]>                   // lo último primero
+  removeStockEvent(eventId: string): Promise<void>
   logsForDay(day: string): Promise<ReminderLog[]>
   logsForMonth(month: string): Promise<ReminderLog[]>                      // "AAAA-MM"
   /** Los avisos con algo sin subir, propio o de lo tomado (también lo borrado). */

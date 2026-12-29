@@ -30,7 +30,7 @@ Las capturas usan la rutina de demostración y datos inventados.
 - Al cerrar la sesión permite anotar dolor de talón y de rodilla (opcional) y una nota.
 - Muestra el historial de cada ejercicio, con un gráfico.
 - Guarda tu RM de cada ejercicio y propone subirlo. Si la carga es un porcentaje, calcula los kilos. En **Progreso** se ve la última vez, cuánto cambió y el RM.
-- En **Avisos** armás recordatorios de suplementos, con hora y días. Llegan al teléfono con la app cerrada (en iPhone, desde iOS 16.4 y con la app instalada), y lo tomado queda en un historial.
+- En **Avisos** armás recordatorios de suplementos, con días y hasta 6 horas por aviso. Llegan al teléfono con la app cerrada (en iPhone, desde iOS 16.4 y con la app instalada), y lo tomado queda en un historial, que dice 2/3 si faltó una toma. Si activás la cuenta, con la dosis y lo que tenés, descuenta cada toma, muestra para cuántos días alcanza y avisa cuando queda poco.
 - En **Comida** se anota lo que comés, se ven las calorías y proteínas del día contra un objetivo que ponés vos y cómo venís en 2 semanas o 3 meses.
 - Al cambiar el nombre de un ejercicio pregunta si es el mismo. Si lo es, se cambia en todas las rutinas y el historial, el RM y el dibujo siguen con el nombre nuevo, sin tocar ninguna serie anotada; en la pantalla del ejercicio, **Separar** lo deshace.
 - Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, con los RM, los avisos y la comida. Restaurar uno hecho antes de que existiera alguna de esas partes deja esa parte como está.
@@ -74,7 +74,7 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado, y lo de Comida (lo anotado, los alimentos propios y los objetivos de calorías). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios y los objetivos de calorías). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 

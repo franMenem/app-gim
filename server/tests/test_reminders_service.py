@@ -32,6 +32,8 @@ class Gates:
     def __init__(self):
         self.published = []  # (cuenta, hora)
         self.sent = []  # (endpoint, aviso, día, ttl)
+        self.details = []  # (hora, dosis) de cada uno
+        self.bought = []  # avisos de compra: (endpoint, aviso, nombre, días, vacío)
         self.results = {}  # endpoint -> resultado
         self.queue_error = None
         self.queue_delay = 0.0
@@ -45,8 +47,16 @@ class Gates:
             raise self.queue_error
         self.published.append((owner_id, moment))
 
-    def send(self, endpoint, p256dh, auth, origin, *, name, reminder_id, day, ttl):
+    def send(self, endpoint, p256dh, auth, origin, *, name, reminder_id, day, time_of_day, ttl, dose=None):
+        self.details.append((time_of_day, dose))
         self.sent.append((endpoint, reminder_id, day, ttl))
+        if self.on_send:
+            self.on_send()
+        return self.results.get(endpoint, push.Result.SENT)
+
+
+    def send_stock(self, endpoint, p256dh, auth, origin, *, name, reminder_id, days, empty, ttl):
+        self.bought.append((endpoint, reminder_id, name, days, empty))
         if self.on_send:
             self.on_send()
         return self.results.get(endpoint, push.Result.SENT)
@@ -58,6 +68,7 @@ def gates(env):
     fake = Gates()
     env.setattr(queue, "publish", fake.publish)
     env.setattr(push, "send", fake.send)
+    env.setattr(push, "send_stock", fake.send_stock)
     return fake
 
 

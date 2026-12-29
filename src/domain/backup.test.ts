@@ -26,7 +26,9 @@ function validBackup(): BackupV1 {
       { id: 'm1', ...stamp, exerciseName: 'Front Squat', exerciseKey: 'front squat', weightKg: 82.5, source: 'manual', setAt: '2026-10-20T10:30:00.000Z' },
     ],
     reminders: [{ id: 'a1', ...stamp, name: 'Creatina 5 g', timeOfDay: '09:00', days: [1, 3, 5], isActive: true }],
-    reminderLogs: [{ id: 'a1:2026-10-20', ...stamp, reminderId: 'a1', name: 'Creatina 5 g', day: '2026-10-20', takenAt: '2026-10-20T12:00:00.000Z' }],
+    reminderLogs: [{ id: 'a1:2026-10-20', ...stamp, reminderId: 'a1', name: 'Creatina 5 g', day: '2026-10-20', takenAt: '2026-10-20T12:00:00.000Z', amount: 5, dayTimes: 2 }],
+    reminderPlans: [{ id: 'a1', ...stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }], unit: 'g', dose: 5, warnDays: 3 }],
+    stockEvents: [{ id: 'a1:e1', ...stamp, reminderId: 'a1', kind: 'count', amount: 300, unit: 'g', day: '2026-10-20', happenedAt: '2026-10-20T11:00:00.000Z' }],
     foodEntries: [
       { id: 'f1', ...stamp, day: '2026-10-20', meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 150, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' },
       { id: 'f2', ...stamp, day: '2026-10-20', meal: 'dinner', foodId: 'huevo', name: 'Huevo', grams: 100, kcalPer100: 150, units: 2, unitName: 'unidad/unidades', measure: 'g' },
@@ -163,6 +165,24 @@ test('un respaldo sin la tabla de nombres anteriores vale: es de antes de que ex
 
 test.each(['id', 'fromName', 'toName', 'renamedAt'])('rechaza un nombre anterior sin %s', field => {
   expect(validateBackup(mutate(b => { delete b.exerciseAliases[0][field] })).ok).toBe(false)
+})
+
+test.each(['reminderPlans', 'stockEvents'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+  expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
+})
+
+test('un aviso con horas extra puede no llevar la cuenta, y una toma vieja no tiene dosis', () => {
+  expect(validateBackup(mutate(b => {
+    delete b.reminderPlans[0].unit
+    delete b.reminderPlans[0].dose
+    delete b.reminderPlans[0].warnDays
+    delete b.reminderLogs[0].amount
+    delete b.reminderLogs[0].dayTimes
+  })).ok).toBe(true)
+})
+
+test.each([{ slot: 'b' }, { time: '21:00' }, { slot: 'b', time: '9:00' }, { slot: 1, time: '21:00' }, null, '21:00'])('rechaza una hora extra mal formada: %j', extra => {
+  expect(validateBackup(mutate(b => { b.reminderPlans[0].moreTimes = [extra] })).ok).toBe(false)
 })
 
 test('el origen de un RM es texto, para poder sumar valores', () => {

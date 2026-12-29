@@ -3,7 +3,7 @@
 import psycopg
 import pytest
 
-from .rows import T0, delete, put, reminder, reminder_log, stamp
+from .rows import T0, delete, put, reminder, reminder_log, reminder_plan, stamp, stock_event
 
 
 def sync(api, changes=(), cursor=0):
@@ -78,3 +78,23 @@ def test_una_cuenta_no_ve_los_avisos_de_otra(api, api_for):
     assert sync(beto)["changes"] == []
     sync(beto, [delete("reminders", "a1", stamp(1))])  # el mismo id, en otra cuenta, no toca nada
     assert len(everything(api)) == 2
+
+
+def test_el_plan_los_movimientos_y_los_campos_nuevos_de_la_toma_van_y_vuelven_iguales(api):
+    untracked = {k: v for k, v in reminder_plan("a2", mainSlot="k", moreTimes=[]).items() if k not in ("unit", "dose", "warnDays")}
+    changes = [
+        put("reminderPlans", reminder_plan(dose=0.25)),
+        put("reminderPlans", untracked),
+        put("stockEvents", stock_event(amount=0.0, unit="cápsulas")),
+        put("reminderLogs", reminder_log("a1:2026-12-21:b", amount=2.25, dayTimes=3)),
+        put("reminderLogs", reminder_log()),
+    ]
+    assert sync(api, changes)["rejected"] == []
+    assert sync(api)["changes"] == changes
+
+
+def test_un_plan_y_un_movimiento_se_borran(api):
+    sync(api, [put("reminderPlans", reminder_plan()), put("stockEvents", stock_event())])
+    gone = [delete("reminderPlans", "a1", stamp(1)), delete("stockEvents", "a1:e1", stamp(1))]
+    assert sync(api, gone)["rejected"] == []
+    assert sync(api)["changes"] == gone

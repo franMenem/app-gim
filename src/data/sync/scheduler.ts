@@ -7,7 +7,7 @@ import type { SyncedTable } from './track'
 const AFTER_CHANGE_MS = 5_000
 const RETRY_MS = [10_000, 30_000, 120_000, 300_000]
 /** Sus cambios no esperan, tampoco los borrados. */
-const URGENT: ReadonlySet<SyncedTable> = new Set(['reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals'])
+const URGENT: ReadonlySet<SyncedTable> = new Set(['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents', 'foodEntries', 'customFoods', 'calorieGoals'])
 
 export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () => void {
   let stopped = false

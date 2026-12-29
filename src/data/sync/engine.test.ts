@@ -12,7 +12,7 @@ import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import type { Change } from './protocol'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
-import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES } from './track'
+import { CURSOR_KEY, nextStamp, SERVER_KEY, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -1639,5 +1639,93 @@ describe('sin marca y con un cursor guardado: la restauración que conserva el i
     await settle()
     await expectSame()
     expect(server.id).toBe(changed)
+  })
+})
+
+describe('horas y stock entre dos dispositivos', () => {
+  test('las tablas nuevas y los campos de la toma viajan iguales, altas y bajas', async () => {
+    const stamp = await nextStamp(iphone.db)
+    const rows = {
+      reminderPlans: { id: 'a1', createdAt: stamp, updatedAt: stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }] },
+      stockEvents: { id: 'a1:e1', createdAt: stamp, updatedAt: stamp, reminderId: 'a1', kind: 'count' as const, amount: 300, unit: 'g', day: '2026-12-26', happenedAt: stamp },
+      reminderLogs: { id: 'a1:2026-12-26:b', createdAt: stamp, updatedAt: stamp, reminderId: 'a1', name: 'Zinc', day: '2026-12-26', takenAt: stamp, amount: 2.25, dayTimes: 2 },
+    }
+    for (const [table, row] of Object.entries(rows) as Array<[SyncedTable, typeof rows[keyof typeof rows]]>) {
+      await iphone.db.table(table).add(row)
+      await trackPut(iphone.db, table, [row])
+    }
+    expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
+    expect(await syncNow(compu.db, compu.api)).toBe('ok')
+    expect(await snapshot(compu)).toEqual(await snapshot(iphone))
+    expect(await compu.db.stockEvents.count()).toBe(1)
+
+    later()
+    await compu.db.stockEvents.delete('a1:e1')
+    await trackDelete(compu.db, 'stockEvents', [{ id: 'a1:e1', updatedAt: await nextStamp(compu.db) }])
+    expect(await syncNow(compu.db, compu.api)).toBe('ok')
+    expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
+    expect(await iphone.db.stockEvents.count()).toBe(0)
+  })
+})
+
+describe('la cuenta entre dos dispositivos sin señal', () => {
+  const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7], stock: { unit: 'g', dose: 5, warnDays: 3, count: 300 } }
+  const DAY = '2026-12-26'
+
+  async function shared() {
+    const { id } = await iphone.reminders.create(draft)
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    later()
+    return id
+  }
+  const meet = async () => {
+    later()
+    for (const d of [iphone, compu, iphone]) expect(await syncNow(d.db, d.api)).toBe('ok')
+  }
+  const left = async (d: Device, id: string) => (await d.reminders.view(id))!.stock!.remaining
+  const both = async (id: string) => [await left(iphone, id), await left(compu, id)]
+
+  test('la misma toma en los dos se descuenta una vez, y deshacerla la devuelve', async () => {
+    const id = await shared()
+    await iphone.reminders.markTaken(id, DAY)
+    later()
+    await compu.reminders.markTaken(id, DAY)
+    await meet()
+    expect(await both(id)).toEqual([295, 295])
+    await compu.reminders.undoTaken(id, DAY)
+    await meet()
+    expect(await both(id)).toEqual([300, 300])
+  })
+
+  test('una compra en uno y una toma en el otro se suman', async () => {
+    const id = await shared()
+    await iphone.reminders.addStock(id, 100)
+    await compu.reminders.markTaken(id, DAY)
+    await meet()
+    expect(await both(id)).toEqual([395, 395])
+  })
+
+  test('una toma anterior a un conteo hecho en el otro no se resta', async () => {
+    const id = await shared()
+    await iphone.reminders.markTaken(id, DAY)
+    later(60 * MIN)
+    await compu.reminders.countStock(id, 100)
+    await meet()
+    expect(await both(id)).toEqual([100, 100])
+  })
+
+  test('una app vieja edita solo la hora: la cambia con el mismo identificador y lo marcado sigue marcado', async () => {
+    const { id } = await iphone.reminders.create({ ...draft, times: [{ time: '09:00' }, { time: '21:00' }] })
+    await iphone.reminders.markTaken(id, DAY)
+    await meet()
+    // como la versión anterior: escribe la fila del aviso y no conoce el plan
+    later()
+    const row = { ...(await compu.db.reminders.get(id))!, timeOfDay: '10:00', updatedAt: await nextStamp(compu.db) }
+    await compu.db.reminders.put(row)
+    await trackPut(compu.db, 'reminders', [row])
+    await meet()
+    expect((await iphone.reminders.view(id))!.times.map(t => [t.slot === '', t.time])).toEqual([[true, '10:00'], [false, '21:00']])
+    expect(await iphone.db.reminderLogs.get(`${id}:${DAY}`)).toBeDefined()
   })
 })

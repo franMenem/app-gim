@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { exerciseNames, NO_NAMES, type ExerciseNames } from '../domain/aliases'
-import { localDay, remindersForDay } from '../domain/reminders'
+import { byName, localDay, reminderLogId, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
-import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog, StockEvent } from '../domain/types'
+import type { ReminderView } from './repositories'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
 import { useCloudContext } from './cloudContext'
@@ -103,18 +104,46 @@ export function useReminders(): Reminder[] | undefined {
   return useLiveQuery(() => reminders.list(), [reminders])
 }
 
-export type DayReminder = { reminder: Reminder; log?: ReminderLog }
+/** Todos con sus horas y lo que queda, por la primera hora y después nombre. */
+export function useReminderViews(): ReminderView[] | undefined {
+  const { reminders } = useRepos()
+  return useLiveQuery(() => reminders.views(), [reminders])
+}
+
+/**
+ * Un aviso con sus horas y su cuenta; `null` si no existe. Al cambiar `stamp` se vuelve a leer, y `fresh` dice si lo que
+ * se devuelve ya es de esa lectura: sirve para no decidir con datos de antes de sincronizar.
+ */
+export function useReminderView(id: string, stamp = false): { view: ReminderView | null | undefined; fresh: boolean } {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => ({ id, stamp, view: (await reminders.view(id)) ?? null }), [reminders, id, stamp])
+  const own = result?.id === id ? result : undefined
+  return { view: own?.view, fresh: own?.stamp === stamp }
+}
+
+/** Los movimientos de la cuenta de un aviso, lo último primero. */
+export function useStockEvents(id: string): StockEvent[] | undefined {
+  const { reminders } = useRepos()
+  const result = useLiveQuery(async () => ({ id, events: await reminders.stockEvents(id) }), [reminders, id])
+  return result && result.id === id ? result.events : undefined
+}
+
+/** Una fila por aviso y hora. */
+export type DayReminder = { reminder: Reminder; slot: string; time: string; view: ReminderView; log?: ReminderLog }
 
 /** Los que tocan `day` ("AAAA-MM-DD"), con lo tomado. Nunca devuelve los de otro día (ver `useSessionTree`). */
 export function useDayReminders(day: string): DayReminder[] | undefined {
   const { reminders } = useRepos()
   const result = useLiveQuery(async () => {
-    const [all, logs] = await Promise.all([reminders.list(), reminders.logsForDay(day)])
-    const taken = new Map(logs.map(log => [log.reminderId, log]))
-    const items = remindersForDay(all, day).map((reminder): DayReminder => {
-      const log = taken.get(reminder.id)
-      return log ? { reminder, log } : { reminder }
-    })
+    const [views, logs] = await Promise.all([reminders.views(), reminders.logsForDay(day)])
+    const taken = new Map(logs.map(log => [log.id, log]))
+    const today = new Set(remindersForDay(views.map(v => v.reminder), day).map(r => r.id))
+    const items = views.filter(v => today.has(v.reminder.id))
+      .flatMap(view => view.times.map(({ slot, time }): DayReminder => {
+        const log = taken.get(reminderLogId(view.reminder.id, day, slot))
+        return { reminder: view.reminder, slot, time, view, ...(log && { log }) }
+      }))
+      .sort((a, b) => a.time.localeCompare(b.time) || byName(a.reminder.name, b.reminder.name))
     return { day, items }
   }, [reminders, day])
   return result && result.day === day ? result.items : undefined

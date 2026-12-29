@@ -79,7 +79,7 @@ def apple():
 
 def send(url, phone=None, **fields):
     phone = phone or Phone()
-    values = {"name": "Creatina 5 g", "reminder_id": "a1", "day": "2026-12-21", "ttl": 7200, **fields}
+    values = {"name": "Creatina 5 g", "reminder_id": "a1", "day": "2026-12-21", "time_of_day": "09:00", "ttl": 7200, **fields}
     return push.send(url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN, **values)
 
 
@@ -96,7 +96,7 @@ def test_el_mensaje_es_declarativo_cifrado_y_firmado(vapid, apple):
         "notification": {
             "title": "Creatina 5 g",
             "body": "Tocá para marcarlo como tomado.",
-            "navigate": f"{ORIGIN}/avisos?aviso=un%20id%2Fraro%3F%26%23%C3%B1&dia=2026-12-21",
+            "navigate": f"{ORIGIN}/avisos?aviso=un%20id%2Fraro%3F%26%23%C3%B1&dia=2026-12-21&hora=09:00",
         },
     }
     assert headers["ttl"] == "5400"
@@ -165,7 +165,7 @@ def test_si_no_se_pudo_conectar_se_reintenta(vapid, apple):
 
 
 def test_una_clave_de_telefono_rota_se_rechaza(vapid, apple):
-    assert push.send(apple.url, "no-es-una-clave", "tampoco", ORIGIN, name="x", reminder_id="a", day="2026-12-21", ttl=1) is push.Result.REJECTED
+    assert push.send(apple.url, "no-es-una-clave", "tampoco", ORIGIN, name="x", reminder_id="a", day="2026-12-21", time_of_day="09:00", ttl=1) is push.Result.REJECTED
     assert apple.requests == []
 
 
@@ -192,3 +192,44 @@ def test_sin_clave_no_esta_prendido(env):
     assert not push.enabled()
     env.setenv("VAPID_PRIVATE_KEY", "x")
     assert push.enabled()
+
+
+def opened(apple, phone):
+    [(_, _, body)] = apple.requests
+    return json.loads(http_ece.decrypt(body, private_key=phone.key, auth_secret=phone.auth, version="aes128gcm"))["notification"]
+
+
+def test_con_dosis_el_cuerpo_la_dice(vapid, apple):
+    phone = Phone()
+    assert send(apple.url, phone, dose="5 g", time_of_day="21:00") is push.Result.SENT
+    notification = opened(apple, phone)
+    assert notification["body"] == "5 g. Tocá para marcarlo como tomado."
+    assert notification["navigate"] == f"{ORIGIN}/avisos?aviso=a1&dia=2026-12-21&hora=21:00"
+
+
+@pytest.mark.parametrize(
+    "days, empty, body",
+    [
+        (3, False, "Te queda para 3 días. Comprá más."),
+        (1, False, "Te queda para 1 día. Comprá más."),
+        (0, False, "Te queda para menos de un día. Comprá más."),
+        (0, True, "No queda nada, según la cuenta."),
+    ],
+)
+def test_el_aviso_de_compra(vapid, apple, days, empty, body):
+    phone = Phone()
+    result = push.send_stock(
+        apple.url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN,
+        name="Creatina", reminder_id="un/id", days=days, empty=empty, ttl=60,
+    )
+    assert result is push.Result.SENT
+    assert opened(apple, phone) == {"title": "Creatina", "body": body, "navigate": f"{ORIGIN}/avisos/un%2Fid/stock"}
+
+
+@pytest.mark.parametrize(
+    "amount, unit, text",
+    [(5.0, "g", "5 g"), (2.25, "ml", "2,25 ml"), (1.0, "comprimidos", "1 comprimido"), (2.0, "cápsulas", "2 cápsulas"),
+     (1.0, "cápsulas", "1 cápsula"), (1500.0, "gotas", "1.500 gotas"), (0.5, "sobres", "0,5 sobres")],
+)
+def test_la_dosis_se_escribe_como_en_la_app(amount, unit, text):
+    assert push.format_dose(amount, unit) == text

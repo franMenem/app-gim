@@ -302,7 +302,7 @@ describe('restaurar como cambio nuevo', () => {
 
 describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
-  const REMINDERS = ['reminders', 'reminderLogs'] as const
+  const REMINDERS = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
   const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases'] as const
 
   /** Algo en cada una de las tablas. */
@@ -310,6 +310,9 @@ describe('restaurar un archivo de cada época', () => {
     await maxes.add({ exerciseName: name, weightKg: 61, source: 'manual' })
     const reminder = await reminders.create({ name, timeOfDay: '09:00', days: [1] })
     await reminders.markTaken(reminder.id, '2026-10-19')
+    const written = { createdAt: '2026-10-19T12:00:00.000Z', updatedAt: '2026-10-19T12:00:00.000Z' }
+    await db.reminderPlans.put({ id: reminder.id, ...written, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }] })
+    await db.stockEvents.put({ id: `${reminder.id}:e1`, ...written, reminderId: reminder.id, kind: 'count', amount: 30, unit: 'g', day: '2026-10-19', happenedAt: written.createdAt })
     await food.addEntry({ foodId: 'arroz', name, grams: 100, kcalPer100: 130, measure: 'g', day: '2026-10-19', meal: 'lunch' })
     await food.saveCustomFood({ name, basis: 'hundred', kcal: 100, measure: 'g' })
     await food.setGoal('2026-10-19', name === 'Antes' ? 2000 : 2500)

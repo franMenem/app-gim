@@ -49,6 +49,17 @@ def reminder_log(id="a1:2026-12-21", updated=T0, **fields):
     return _row(id, updated, {**base, **fields})
 
 
+def reminder_plan(id="a1", updated=T0, **fields):
+    """El `id` es el del aviso."""
+    base = {"mainSlot": "", "mainTime": "09:00", "moreTimes": [{"slot": "b", "time": "21:00"}], "unit": "g", "dose": 5.0, "warnDays": 3}
+    return _row(id, updated, {**base, **fields})
+
+
+def stock_event(id="a1:e1", updated=T0, **fields):
+    base = {"reminderId": "a1", "kind": "count", "amount": 300.0, "unit": "g", "day": "2026-12-20", "happenedAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
 def food_entry(id="f1", updated=T0, **fields):
     base = {"day": "2026-12-21", "meal": "lunch", "foodId": "arroz", "name": "Arroz", "grams": 150.0, "kcalPer100": 130.0, "measure": "g"}
     return _row(id, updated, {**base, **fields})

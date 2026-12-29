@@ -18,6 +18,8 @@ from server.sync import models
 from server.sync.tables import TABLES, Table
 
 PAGE_SIZE = 500
+# un cambio en cualquiera de estas puede mover una hora o lo que queda de un suplemento
+PLANNING = {"reminders", "reminderPlans", "reminderLogs", "stockEvents"}
 
 Key = tuple[str, str]  # (tabla en el cable, id)
 
@@ -221,7 +223,7 @@ def sync(
         state = _load(conn, owner_id, incoming)
         changed, stale = _merge(state, incoming)
         _save(conn, owner_id, state, changed)
-        if any(table == "reminders" for table, _ in changed):
+        if any(table in PLANNING for table, _ in changed):
             reminders.plan_after_sync(conn, owner_id)
         if changed:
             state.update(_keep_sessions_with_sets(conn, owner_id))

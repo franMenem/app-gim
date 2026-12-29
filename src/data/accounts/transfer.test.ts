@@ -135,6 +135,31 @@ describe('traspaso', () => {
     expect((await copies(target))[0].backup.exerciseAliases).toEqual([alias])
   })
 
+  test('las horas y los movimientos viajan con su aviso, también los cargados después de reservar', async () => {
+    const source = open()
+    const target = open()
+    await workout(source)
+    const at = '2026-10-19T12:00:00.000Z'
+    const stamp = { createdAt: at, updatedAt: at }
+    const reminder = { id: 'a1', ...stamp, name: 'Zinc', timeOfDay: '09:00', days: [1], isActive: true }
+    const plan = { id: 'a1', ...stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }], unit: 'g', dose: 5, warnDays: 3 }
+    const event = { id: 'a1:e1', ...stamp, reminderId: 'a1', kind: 'count' as const, amount: 300, unit: 'g', day: '2026-10-19', happenedAt: at }
+    await source.reminders.add(reminder)
+    await reserve(source, ANA, 'own+free')
+    await source.reminderPlans.add(plan)
+    await source.stockEvents.add(event)
+
+    expect((await offerFor(source, BETO)).free).toBeNull()
+    await move(source, target)
+
+    expect(await target.reminderPlans.toArray()).toEqual([plan])
+    expect(await target.stockEvents.toArray()).toEqual([event])
+    expect(await source.reminderPlans.count()).toBe(0)
+    expect(await source.stockEvents.count()).toBe(0)
+    expect((await copies(target))[0].backup.reminderPlans).toEqual([plan])
+    expect((await copies(target))[0].backup.stockEvents).toEqual([event])
+  })
+
   test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
     const source = open()
     const target = open()
@@ -450,6 +475,25 @@ describe.each(HANGING)('cargado después sobre algo reservado: %s', (_case, add)
     expect(keysOf(await rowsOf(beto)).filter(k => added.includes(k))).toEqual([])
     expect(keysOf(await rowsOf(source))).toEqual(expect.arrayContaining(added))
   })
+})
+
+test('las horas y la cuenta cargadas sobre un aviso reservado son de su cuenta: otra no se las lleva', async () => {
+  const source = open()
+  const beto = open()
+  const at = '2026-10-19T12:00:00.000Z'
+  const stamp = { createdAt: at, updatedAt: at }
+  await source.reminders.add({ id: 'a1', ...stamp, name: 'Zinc', timeOfDay: '09:00', days: [1], isActive: true })
+  await reserve(source, ANA, 'own+free')
+  await source.reminderPlans.add({ id: 'a1', ...stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }], unit: 'g', dose: 5, warnDays: 3 })
+  await source.stockEvents.add({ id: 'a1:e1', ...stamp, reminderId: 'a1', kind: 'count', amount: 30, unit: 'g', day: '2026-10-19', happenedAt: at })
+
+  await workout(source, 'De Beto')
+  await move(source, beto, BETO)
+
+  expect(await beto.reminderPlans.count()).toBe(0)
+  expect(await beto.stockEvents.count()).toBe(0)
+  expect(await source.reminderPlans.count()).toBe(1)
+  expect(await source.stockEvents.count()).toBe(1)
 })
 
 test('una sesión nueva sobre una rutina reservada no cuelga de ella: se pregunta como siempre', async () => {

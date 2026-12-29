@@ -4,7 +4,7 @@ import { ListCard } from '../../components/ListCard'
 import { row, sectionTitle } from '../../components/reminderStyles'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useMonthReminderLogs, useReminders, useToday } from '../../data/hooks'
-import { localDay, monthSummary } from '../../domain/reminders'
+import { localDay, monthSummary, type ReminderSummary } from '../../domain/reminders'
 import type { ReminderLog } from '../../domain/types'
 import { capitalize, formatShortDate, formatTime, parseDay, plural } from '../../lib/format'
 
@@ -26,7 +26,9 @@ export function ReminderHistory() {
   const reminders = useReminders()
   const logs = useMonthReminderLogs(month)
 
-  const summary = logs && monthSummary(logs, month)
+  // con el nombre de ahora: renombrar un aviso no parte su historial
+  const current = new Map(reminders?.map(r => [r.id, r.name]))
+  const summary = logs && monthSummary(logs, month, current)
   // los activos en su orden, y después lo que quedó tomado de uno en pausa, borrado o renombrado
   const names = [...new Set([
     ...(reminders?.filter(r => r.isActive).map(r => r.name) ?? []),
@@ -61,7 +63,13 @@ export function ReminderHistory() {
         </div>
       )}
       {reminders && logs && (
-        <Month month={month} today={today} logs={logs.filter(log => log.name === selected)} onMove={move} />
+        <Month
+          month={month}
+          today={today}
+          logs={logs.filter(log => (current.get(log.reminderId) ?? log.name) === selected)}
+          days={summary?.find(s => s.name === selected)?.days ?? []}
+          onMove={move}
+        />
       )}
     </main>
   )
@@ -77,8 +85,14 @@ function Arrow({ d }: { d: string }) {
   )
 }
 
-/** El calendario y los últimos de un nombre: `logs` ya son solo los suyos. */
-function Month({ month, today, logs, onMove }: { month: string; today: string; logs: ReminderLog[]; onMove(delta: number): void }) {
+/** El calendario y los últimos de un nombre: `logs` y `days` ya son solo los suyos. */
+function Month({ month, today, logs, days, onMove }: {
+  month: string
+  today: string
+  logs: ReminderLog[]
+  days: ReminderSummary['days']
+  onMove(delta: number): void
+}) {
   const first = parseDay(`${month}-01`)
   const current = month === today.slice(0, 7)
   const sameYear = month.slice(0, 4) === today.slice(0, 4)
@@ -86,8 +100,7 @@ function Month({ month, today, logs, onMove }: { month: string; today: string; l
   // lo que todavía no pasó no se dibuja
   const length = current ? Number(today.slice(8)) : new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
   const blanks = (first.getDay() + 6) % 7
-  const counts = new Map<string, number>()
-  for (const { day } of logs) counts.set(day, (counts.get(day) ?? 0) + 1)
+  const counts = new Map(days.map(d => [d.day, d]))
   const last = [...logs].sort((a, b) => b.day.localeCompare(a.day) || b.takenAt.localeCompare(a.takenAt)).slice(0, LAST)
   const inMonth = sameYear ? monthName : `${monthName} de ${month.slice(0, 4)}`
 
@@ -106,7 +119,8 @@ function Month({ month, today, logs, onMove }: { month: string; today: string; l
           {Array.from({ length: blanks }, (_, i) => <span key={`hueco-${i}`} />)}
           {Array.from({ length }, (_, i) => {
             const day = `${month}-${String(i + 1).padStart(2, '0')}`
-            return <Cell key={day} number={i + 1} count={counts.get(day) ?? 0} isToday={day === today} />
+            const { count = 0, expected = 0 } = counts.get(day) ?? {}
+            return <Cell key={day} number={i + 1} count={count} expected={expected} isToday={day === today} />
           })}
         </div>
         <p className="m-0 font-semibold">
@@ -132,8 +146,9 @@ function Month({ month, today, logs, onMove }: { month: string; today: string; l
   )
 }
 
-function Cell({ number, count, isToday }: { number: number; count: number; isToday: boolean }) {
-  const state = count === 0 ? 'sin tomar' : count === 1 ? 'tomado' : `tomado ${count} veces`
+function Cell({ number, count, expected, isToday }: { number: number; count: number; expected: number; isToday: boolean }) {
+  const partial = count > 0 && count < expected
+  const state = count === 0 ? 'sin tomar' : partial ? `tomado ${count} de ${expected}` : count === 1 ? 'tomado' : `tomado ${count} veces`
   return (
     <span
       role="img"
@@ -142,7 +157,7 @@ function Cell({ number, count, isToday }: { number: number; count: number; isTod
         count > 0 ? 'bg-donebg text-done' : 'text-muted'
       } ${isToday ? 'border-2 border-accent' : ''}`}
     >
-      {count === 0 ? number : (
+      {count === 0 ? number : partial ? `${count}/${expected}` : (
         <>
           <svg width={count > 1 ? 14 : 18} height={count > 1 ? 14 : 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
             <path d="M5 12.5l4.5 4.5L19 7.5" />

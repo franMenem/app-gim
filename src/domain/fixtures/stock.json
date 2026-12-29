@@ -1,0 +1,1007 @@
+[
+ {
+  "nombre": "sin ningún conteo no hay cantidad",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": null
+ },
+ {
+  "nombre": "sin conteo en la unidad actual no hay cantidad",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 90,
+    "unit": "cápsulas",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": null
+ },
+ {
+  "nombre": "sin llevar la cuenta no hay cantidad",
+  "plan": {},
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 90,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": null
+ },
+ {
+  "nombre": "cada toma resta su dosis",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 300,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 295,
+   "days": 59,
+   "low": false,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "una toma sin amount resta la dosis actual",
+  "plan": {
+   "unit": "g",
+   "dose": 10,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 300,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z"
+   }
+  ],
+  "queda": {
+   "remaining": 290,
+   "days": 29,
+   "low": false,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "cambiar la dosis no cambia lo ya descontado",
+  "plan": {
+   "unit": "g",
+   "dose": 10,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 300,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 295,
+   "days": 29,
+   "low": false,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "una compra y una toma se suman",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 20,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 300,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 315,
+   "days": 63,
+   "low": false,
+   "taken": true,
+   "container": "a1"
+  }
+ },
+ {
+  "nombre": "una toma anterior al conteo no se resta",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T10:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 100,
+   "days": 20,
+   "low": false,
+   "taken": false,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "la toma de ayer marcada después de contar hoy no se resta",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-02T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 100,
+   "days": 20,
+   "low": false,
+   "taken": false,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "la de hoy marcada después de contar se resta",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T10:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T10:30:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 95,
+   "days": 19,
+   "low": false,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "nunca baja de cero y la compra siguiente suma desde cero",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 3,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-03",
+    "happenedAt": "2027-01-03T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 100,
+   "days": 20,
+   "low": false,
+   "taken": false,
+   "container": "a1"
+  }
+ },
+ {
+  "nombre": "queda poco justo en el límite",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 20,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 15,
+   "days": 3,
+   "low": true,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "con dos horas los días y el límite cuentan dos dosis",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 2,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 30,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": {
+   "remaining": 30,
+   "days": 3,
+   "low": true,
+   "taken": false,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "los decimales no acumulan error",
+  "plan": {
+   "unit": "g",
+   "dose": 0.1,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 3,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t00",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:00:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t01",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:01:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t02",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:02:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t03",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:03:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t04",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:04:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t05",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:05:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t06",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:06:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t07",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:07:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t08",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:08:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t09",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:09:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t10",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:10:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t11",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:11:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t12",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:12:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t13",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:13:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t14",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:14:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t15",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:15:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t16",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:16:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t17",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:17:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t18",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:18:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t19",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:19:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t20",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:20:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t21",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:21:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t22",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:22:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t23",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:23:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t24",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:24:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t25",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:25:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t26",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:26:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t27",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:27:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t28",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:28:00.000Z",
+    "amount": 0.1
+   },
+   {
+    "id": "t29",
+    "day": "2027-01-02",
+    "takenAt": "2027-01-02T10:29:00.000Z",
+    "amount": 0.1
+   }
+  ],
+  "queda": {
+   "remaining": 0,
+   "days": 0,
+   "low": true,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "la dosis mínima es 0,01",
+  "plan": {
+   "unit": "g",
+   "dose": 0.01,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 1,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 0.01
+   }
+  ],
+  "queda": {
+   "remaining": 0.99,
+   "days": 99,
+   "low": false,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "envase: un conteo por encima del límite",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 10,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "c2",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": {
+   "remaining": 100,
+   "days": 20,
+   "low": false,
+   "taken": false,
+   "container": "c2"
+  }
+ },
+ {
+  "nombre": "envase: corregir estando bajo no lo cambia",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "c2",
+    "kind": "count",
+    "amount": 8,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-03",
+    "takenAt": "2027-01-03T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 3,
+   "days": 0,
+   "low": true,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "envase: sin compra ni conteo por encima es el primer conteo, y corregir no lo cambia",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 10,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "c2",
+    "kind": "count",
+    "amount": 8,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-03",
+    "takenAt": "2027-01-03T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 3,
+   "days": 0,
+   "low": true,
+   "taken": true,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "envase: toda compra abre uno nuevo aunque quede bajo",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 1,
+    "unit": "g",
+    "day": "2027-01-03",
+    "happenedAt": "2027-01-03T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": {
+   "remaining": 101,
+   "days": 20,
+   "low": false,
+   "taken": false,
+   "container": "a1"
+  }
+ },
+ {
+  "nombre": "envase: una compra que queda baja todavía no tiene toma",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 4,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 5,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   }
+  ],
+  "tomas": [
+   {
+    "id": "t1",
+    "day": "2027-01-01",
+    "takenAt": "2027-01-01T09:00:00.000Z",
+    "amount": 5
+   }
+  ],
+  "queda": {
+   "remaining": 5,
+   "days": 1,
+   "low": true,
+   "taken": false,
+   "container": "a1"
+  }
+ },
+ {
+  "nombre": "envase: corregir después de una compra baja no lo cambia",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 4,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 5,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   },
+   {
+    "id": "c2",
+    "kind": "count",
+    "amount": 7,
+    "unit": "g",
+    "day": "2027-01-03",
+    "happenedAt": "2027-01-03T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": {
+   "remaining": 7,
+   "days": 1,
+   "low": true,
+   "taken": false,
+   "container": "a1"
+  }
+ },
+ {
+  "nombre": "envase: al cambiar de unidad no toma movimientos anteriores",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "a0",
+    "kind": "add",
+    "amount": 9,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T07:00:00.000Z"
+   },
+   {
+    "id": "c0",
+    "kind": "count",
+    "amount": 500,
+    "unit": "g",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "k1",
+    "kind": "count",
+    "amount": 90,
+    "unit": "cápsulas",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   },
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 10,
+    "unit": "g",
+    "day": "2027-01-03",
+    "happenedAt": "2027-01-03T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": {
+   "remaining": 10,
+   "days": 2,
+   "low": true,
+   "taken": false,
+   "container": "c1"
+  }
+ },
+ {
+  "nombre": "envase: una compra en otra unidad después del cambio no corta",
+  "plan": {
+   "unit": "g",
+   "dose": 5,
+   "warnDays": 3
+  },
+  "horas": 1,
+  "movimientos": [
+   {
+    "id": "k1",
+    "kind": "count",
+    "amount": 90,
+    "unit": "cápsulas",
+    "day": "2027-01-01",
+    "happenedAt": "2027-01-01T08:00:00.000Z"
+   },
+   {
+    "id": "c1",
+    "kind": "count",
+    "amount": 100,
+    "unit": "g",
+    "day": "2027-01-02",
+    "happenedAt": "2027-01-02T08:00:00.000Z"
+   },
+   {
+    "id": "a1",
+    "kind": "add",
+    "amount": 50,
+    "unit": "g",
+    "day": "2027-01-03",
+    "happenedAt": "2027-01-03T08:00:00.000Z"
+   },
+   {
+    "id": "k2",
+    "kind": "add",
+    "amount": 90,
+    "unit": "cápsulas",
+    "day": "2027-01-04",
+    "happenedAt": "2027-01-04T08:00:00.000Z"
+   },
+   {
+    "id": "c2",
+    "kind": "count",
+    "amount": 8,
+    "unit": "g",
+    "day": "2027-01-05",
+    "happenedAt": "2027-01-05T08:00:00.000Z"
+   }
+  ],
+  "tomas": [],
+  "queda": {
+   "remaining": 8,
+   "days": 1,
+   "low": true,
+   "taken": false,
+   "container": "a1"
+  }
+ }
+]

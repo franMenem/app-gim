@@ -5,6 +5,8 @@
       "routineDays": ["position"],
       "routineItems": ["position", "sets", "restSeconds"],
       "sessions": ["heelPain", "kneePain", "week"],
+      "reminderPlans": ["warnDays"],
+      "reminderLogs": ["dayTimes"],
       "setLogs": ["setNumber", "reps", "durationSeconds"]
     },
     "validos": [0, 1, 12, -1, 2147483647, -2147483648],
@@ -25,6 +27,8 @@
       "exerciseMaxes": ["createdAt", "updatedAt", "setAt"],
       "reminders": ["createdAt", "updatedAt"],
       "reminderLogs": ["createdAt", "updatedAt", "takenAt"],
+      "reminderPlans": ["createdAt", "updatedAt"],
+      "stockEvents": ["createdAt", "updatedAt", "happenedAt"],
       "foodEntries": ["createdAt", "updatedAt"],
       "customFoods": ["createdAt", "updatedAt"],
       "calorieGoals": ["createdAt", "updatedAt"],
@@ -65,7 +69,7 @@
     ]
   },
   "horas": {
-    "campos": { "reminders": ["timeOfDay"] },
+    "campos": { "reminders": ["timeOfDay"], "reminderPlans": ["mainTime"] },
     "validos": ["00:00", "09:05", "19:59", "23:59"],
     "invalidos": ["24:00", "9:00", "09:60", "09:5", "09:00:00", " 09:00", "09:00\n", "09.00", "٠٩:٠٠", "", 900, null]
   },
@@ -80,7 +84,7 @@
     "invalidos": ["", " ", "\t\n", "\u00a0\u3000", "\u001c\u0085", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa👍🏽", "a\u0000", "a\ud800", 5, null]
   },
   "diasDelCalendario": {
-    "campos": { "reminderLogs": ["day"], "foodEntries": ["day"], "calorieGoals": ["day"] },
+    "campos": { "reminderLogs": ["day"], "stockEvents": ["day"], "foodEntries": ["day"], "calorieGoals": ["day"] },
     "validos": ["2026-12-28", "2028-02-29", "2026-01-01", "0001-01-01", "0099-12-31", "1000-01-01", "9999-12-31"],
     "invalidos": ["2026-02-29", "2026-02-30", "2026-04-31", "2026-13-01", "2026-00-10", "2026-01-00", "0000-01-01", "2026-1-01", "26-01-01", "20261228", "2026-W01-1", "2026-12-28T00:00:00Z", "2026-12-28\n", "2026-12-28 ", "2026-12-00", "2026-1-5", "26-12-28", "28/12/2026", "ayer", 20261228, "", null]
   },
@@ -93,9 +97,19 @@
     "campos": {
       "foodEntries": ["kcalPer100", "proteinPer100"],
       "customFoods": ["kcal", "protein"],
-      "calorieGoals": ["kcal"]
+      "calorieGoals": ["kcal"], "stockEvents": ["amount"]
     },
     "validos": [0, 0.5, 132, 902.5, 100000],
     "invalidos": [-0.001, -1, "0", true, null]
+  },
+  "listasDeHoras": {
+    "campos": { "reminderPlans": ["removedTimes"] },
+    "validos": [[], ["09:00"], ["00:00", "23:59"]],
+    "invalidos": ["09:00", ["9:00"], ["24:00"], [null], [900], 1, true]
+  },
+  "dosis": {
+    "campos": { "reminderPlans": ["dose"], "reminderLogs": ["amount"] },
+    "validos": [0.01, 2.25, 5],
+    "invalidos": [0, 0.009, 1.005, -1, "5", true, null]
   }
 }

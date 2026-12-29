@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useDayReminders, useHasActiveReminders, useLingeringUnsynced, usePhoneReminders, useReminders, useToday } from '../data/hooks'
 import { ListCard } from './ListCard'
 import { sectionTitle } from './reminderStyles'
+import { StockWarnings } from './StockWarnings'
 import { DayReminderList } from './TakenRows'
 
 export function RemindersToday() {
@@ -36,6 +37,7 @@ export function RemindersToday() {
       {items && (items.length > 0
         ? <DayReminderList items={items} day={day} unsynced={unsynced} />
         : <p className="m-0 rounded-2xl bg-surface px-4 py-3 text-sm text-muted">Hoy no tenés ninguno.</p>)}
+      <StockWarnings />
     </section>
   )
 }

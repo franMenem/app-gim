@@ -26,6 +26,7 @@ import { Home } from './routes/Home'
 import { Progress } from './routes/Progress'
 import { ReminderHistory } from './routes/ReminderHistory'
 import { Reminders } from './routes/Reminders'
+import { ReminderStock } from './routes/ReminderStock'
 import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
@@ -124,6 +125,7 @@ export function App() {
           <Route path="/avisos/nuevo" element={<EditReminder />} />
           <Route path="/avisos/historial" element={<ReminderHistory />} />
           <Route path="/avisos/:id" element={<EditReminder />} />
+          <Route path="/avisos/:id/stock" element={<ReminderStock />} />
           <Route path="/cuenta" element={<Account />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />
