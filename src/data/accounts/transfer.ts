@@ -11,6 +11,8 @@
 import { backupOf, OpenSessionError } from '../backupService'
 import { findOpenSession, type GymDb } from '../db'
 import type { BackupV1 } from '../../domain/backup'
+import { dietWritten } from '../../domain/food/diet'
+import type { DietDay, DietNote } from '../../domain/types'
 import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, TRANSFER_FROM, TRANSFER_PREFIX, trackPut, type SyncedTable } from '../sync/track'
@@ -66,7 +68,9 @@ export async function offerFor(source: GymDb, accountId: string): Promise<Offer>
     const taken = await takenRows(source)
     const count = async (table: SyncedTable) =>
       ((await source.table(table).toCollection().primaryKeys()) as string[]).filter(id => !taken.has(rowKey(table, id))).length
-    const diet = (await count('dietDays')) + (await count('dietNotes'))
+    const loose = async <T extends { id: string }>(table: 'dietDays' | 'dietNotes') =>
+      ((await source.table(table).toArray()) as T[]).filter(row => !taken.has(rowKey(table, row.id)))
+    const diet = dietWritten(await loose<DietDay>('dietDays'), await loose<DietNote>('dietNotes'))
     const marks = await count('foodMarks')
     const free: Counts = {
       routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs'),

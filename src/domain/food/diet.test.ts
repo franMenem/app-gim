@@ -141,6 +141,13 @@ it('renglones escritos: sin vacíos ni espacios, con saltos de Windows y cortado
   expect(Object.keys(items[0]).sort()).toEqual(['id', 'name'])
 })
 
+it('cortar no parte un emoji por la mitad', () => {
+  const [item] = linesToItems('x'.repeat(119) + '🥑')
+  expect(item.name).toBe('x'.repeat(119))
+  expect(copyName('x'.repeat(71) + '🥑' + 'x'.repeat(5))).toBe('x'.repeat(71) + ' (copia)')
+  expect(linesToItems('x'.repeat(118) + '🥑y')[0].name).toBe('x'.repeat(118) + '🥑')
+})
+
 it('hay dieta solo si algún tipo de día tiene alimentos', () => {
   expect(hasFood([])).toBe(false)
   expect(hasFood([day()])).toBe(false)
@@ -157,6 +164,9 @@ it('un día de la semana pertenece a uno solo: marcarlo lo saca del otro', () =>
 
 it('nombres iniciales', () => {
   expect(newDayName([day()])).toBe('Día 2')
+  // borrado un tipo de día, la cuenta por cantidad repetiría uno que ya está
+  expect(newDayName([day({ name: 'Día 2' })])).toBe('Día 3')
+  expect(newDayName([day({ name: 'Día 3' }), day({ name: 'Día 4' })])).toBe('Día 5')
   expect(copyName('Entreno')).toBe('Entreno (copia)')
   expect(copyName('x'.repeat(80))).toHaveLength(80)
   expect(copyName('x'.repeat(80)).endsWith(' (copia)')).toBe(true)

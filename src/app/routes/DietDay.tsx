@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { BackLink } from '../../components/BackLink'
 import { Confirm, DietEditor } from '../../components/food/DietEditor'
@@ -13,7 +12,7 @@ import { DIET_GONE, NAME_MAX } from '../../domain/food/diet'
 import { WEEKDAYS } from '../../domain/food/weekdays'
 import type { DietDay as Day } from '../../domain/types'
 import { DIET_PATH, dietDayPath, stepsBack } from '../foodPaths'
-import { useDietAction } from '../useDietAction'
+import { useDietAction, useOnce } from '../useDietAction'
 import { useDraft } from '../useDraft'
 
 /** Un tipo de día, cuando hay más de uno (o al agregar el segundo). */
@@ -68,7 +67,7 @@ function Settings({ day }: { day: Day }) {
           className="box-border h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-[17px] text-fg focus:border-accent"
         />
       </label>
-      <div role="group" aria-label="Días" className="flex gap-1.5">
+      <div role="group" aria-label="Días" className="grid grid-cols-4 gap-1.5 min-[376px]:grid-cols-7">
         {WEEKDAYS.map((label, index) => {
           const marked = day.weekdays.includes(index + 1)
           return (
@@ -78,7 +77,7 @@ function Settings({ day }: { day: Day }) {
               aria-label={label}
               aria-pressed={marked}
               onClick={() => void run(() => diet.toggleWeekday(day.id, index + 1))}
-              className={`h-11 min-w-0 flex-1 rounded-lg border font-semibold ${marked ? 'border-accent bg-accent text-onaccent' : 'border-line bg-surface text-fg'}`}
+              className={`h-11 min-w-0 rounded-lg border font-semibold ${marked ? 'border-accent bg-accent text-onaccent' : 'border-line bg-surface text-fg'}`}
             >
               {label === 'miércoles' ? 'X' : label[0].toUpperCase()}
             </button>
@@ -95,21 +94,17 @@ function Actions({ day }: { day: Day }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const { failure, run } = useDietAction()
-  const busy = useRef(false)
+  const once = useOnce()
   const pasos = stepsBack(state)
   return (
     <>
       <button
         type="button"
-        onClick={() => {
-          if (busy.current) return
-          busy.current = true
-          void run(async () => {
-            const id = await diet.create(day.id)
-            // reemplaza: "atrás" sigue yendo a la lista
-            navigate(dietDayPath(id), { replace: true, state: { pasos } })
-          }).then(() => { busy.current = false })
-        }}
+        onClick={() => once(() => run(async () => {
+          const id = await diet.create(day.id)
+          // reemplaza: "atrás" sigue yendo a la lista
+          navigate(dietDayPath(id), { replace: true, state: { pasos } })
+        }))}
         className={`${dietButton} flex-none`}
       >
         Copiar

@@ -48,6 +48,10 @@ export const optionsOf = (day: Pick<DietDay, 'meals'>, meal: Meal): DietOption[]
 export const countItems = (day: Pick<DietDay, 'meals'>): number =>
   Object.values(day.meals).flatMap((options) => options ?? []).reduce((sum, option) => sum + option.items.length, 0)
 
+/** Cuántas filas de dieta y pautas tienen algo escrito: una dieta sin alimentos o unas pautas vacías no son datos. */
+export const dietWritten = (days: ReadonlyArray<Pick<DietDay, 'meals'>>, notes: ReadonlyArray<{ text: string }>): number =>
+  days.filter((day) => countItems(day) > 0).length + notes.filter((note) => note.text.trim()).length
+
 export const hasFood = (days: readonly DietDay[]): boolean => days.some((day) => countItems(day) > 0)
 
 export function findItem(day: Pick<DietDay, 'meals'>, itemId: string): { meal: Meal; item: DietItem } | undefined {
@@ -134,9 +138,13 @@ export function fromNoted(entries: readonly FoodEntry[], marks: readonly FoodMar
   return meals
 }
 
+/** Corta sin dejar medio emoji: el servidor rechaza la fila. */
+const cut = (text: string, max: number): string =>
+  text.slice(0, /[\uD800-\uDBFF]/.test(text.charAt(max - 1)) && text.length > max ? max - 1 : max)
+
 /** Un alimento sin cantidad por cada renglón escrito. */
 export function linesToItems(text: string): DietItem[] {
-  return text.split(/\r?\n/).map((line) => line.trim().slice(0, LINE_MAX).trim()).filter(Boolean)
+  return text.split(/\r?\n/).map((line) => cut(line.trim(), LINE_MAX).trim()).filter(Boolean)
     .map((name) => ({ id: newId(), name }))
 }
 
@@ -152,7 +160,11 @@ export function toggleWeekday(days: readonly DietDay[], id: string, day: number)
   })
 }
 
-export const newDayName = (days: readonly unknown[]): string => `Día ${days.length + 1}`
+export function newDayName(days: ReadonlyArray<Pick<DietDay, 'name'>>): string {
+  let n = days.length + 1
+  while (days.some((d) => d.name === `Día ${n}`)) n += 1
+  return `Día ${n}`
+}
 
 const COPY = ' (copia)'
-export const copyName = (name: string): string => `${name.slice(0, NAME_MAX - COPY.length)}${COPY}`
+export const copyName = (name: string): string => `${cut(name, NAME_MAX - COPY.length)}${COPY}`

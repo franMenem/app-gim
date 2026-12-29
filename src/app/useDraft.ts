@@ -10,26 +10,33 @@ export function useDraft(stored: string, save: (text: string) => Promise<unknown
   const pending = useRef<{ text: string; base: string }>()
   const latest = useRef(save)
   latest.current = save
+  const saving = useRef<Promise<boolean>>()
 
   /** Devuelve si no quedó nada sin guardar. */
   function commit(): Promise<boolean> {
     const typed = pending.current
-    if (!typed || typed.text === typed.base) return Promise.resolve(true)
+    if (!typed) return Promise.resolve(true)
+    // nada nuevo: si ese texto todavía se está guardando, se sabe cuando termine
+    if (typed.text === typed.base) return saving.current ?? Promise.resolve(true)
     pending.current = { text: typed.text, base: typed.text }
-    return latest.current(typed.text).then(
+    const attempt: Promise<boolean> = latest.current(typed.text).then(
       () => {
+        if (saving.current === attempt) saving.current = undefined
         if (pending.current?.text === typed.text) {
           pending.current = undefined
           setDraft(undefined)
         }
-        return true
+        return pending.current === undefined
       },
-      // no salió: queda escrito y se vuelve a intentar en la próxima salida
+      // no salió: queda lo escrito, también lo de durante el intento, y se vuelve a intentar en la próxima salida
       () => {
-        pending.current = typed
+        if (saving.current === attempt) saving.current = undefined
+        pending.current = { text: pending.current?.text ?? typed.text, base: typed.base }
         return false
       },
     )
+    saving.current = attempt
+    return attempt
   }
 
   useEffect(() => {

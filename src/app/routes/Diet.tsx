@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Confirm, DietEditor } from '../../components/food/DietEditor'
+import { Confirm, DietEditor, type Hold } from '../../components/food/DietEditor'
 import { DietPending } from '../../components/food/DietPending'
 import { FoodPage } from '../../components/food/FoodPage'
 import { dietButton } from '../../components/food/WriteBox'
@@ -17,7 +17,7 @@ import { weekdaysText } from '../../domain/food/weekdays'
 import type { DietDay } from '../../domain/types'
 import { formatShortDate, plural } from '../../lib/format'
 import { DIET_NOTES_PATH, dietDayPath, nextStep, stepsBack } from '../foodPaths'
-import { useDietAction } from '../useDietAction'
+import { useDietAction, useOnce } from '../useDietAction'
 
 /** Cuántos días con algo anotado se ofrecen para armar la dieta, y hasta dónde se busca. */
 const NOTED_DAYS = 14
@@ -36,6 +36,12 @@ export function Diet() {
   const sync = useDietSync()
   const { state } = useLocation()
   const pop = stepsBack(state) > 0
+  // campos abiertos: una segunda dieta que llega mientras se escribe no cambia la pantalla hasta que se cierran
+  const [held, setHeld] = useState(0)
+  const hold = useCallback(() => {
+    setHeld((n) => n + 1)
+    return () => setHeld((n) => n - 1)
+  }, [])
   const header = <ScreenHeader title="Tu dieta" back="/comida" backLabel="Volver a Comida" pop={pop} />
 
   if (!days || !sync || sync === 'waiting') {
@@ -46,18 +52,19 @@ export function Diet() {
     <FoodPage>
       {header}
       {sync === 'failed' && <NotFetchedNotice />}
-      {days.length >= 2 ? <DayList days={days} /> : <Single day={days[0]} />}
+      {days.length >= 2 && held === 0 ? <DayList days={days} /> : <Single day={days[0]} onWriting={hold} />}
     </FoodPage>
   )
 }
 
 /** El caso normal: un solo tipo de día, sin nombre ni días. */
-function Single({ day }: { day?: DietDay }) {
+function Single({ day, onWriting }: { day?: DietDay; onWriting: Hold }) {
   const { diet } = useRepos()
   const navigate = useNavigate()
   const { state, pathname } = useLocation()
   const { failure, run } = useDietAction()
   const [noted, setNoted] = useState(false)
+  const once = useOnce()
   const filled = day !== undefined && hasFood([day])
   const writing = filled || Boolean((state as { escribir?: boolean } | null)?.escribir)
   const keep = () => navigate(pathname, { replace: true, state: { ...(state as object | null), escribir: true } })
@@ -82,20 +89,24 @@ function Single({ day }: { day?: DietDay }) {
   return (
     <>
       <NotesLink />
-      <DietEditor day={day} />
+      <DietEditor day={day} onWriting={onWriting} />
       {day && (
         <>
           <button
             type="button"
-            onClick={() => void run(async () => {
+            onClick={() => once(() => run(async () => {
               const id = await diet.create()
               navigate(dietDayPath(id), { state: nextStep(null) })
-            })}
+            }))}
             className={`${dietButton} flex-none`}
           >
             Agregar otra dieta para ciertos días
           </button>
-          <Confirm label="Borrar la dieta" confirm="Tocá otra vez para borrar" onConfirm={() => void run(() => diet.remove(day.id))} />
+          <Confirm label="Borrar la dieta" confirm="Tocá otra vez para borrar" onConfirm={() => void run(async () => {
+            await diet.remove(day.id)
+            // borrada a propósito: vuelve la pantalla vacía
+            navigate(pathname, { replace: true, state: { ...(state as object | null), escribir: false } })
+          })} />
         </>
       )}
       {failure && <p role="alert" className="m-0 text-sm font-semibold text-warn">{failure}</p>}
@@ -107,6 +118,7 @@ function DayList({ days }: { days: DietDay[] }) {
   const { diet } = useRepos()
   const navigate = useNavigate()
   const { failure, run } = useDietAction()
+  const once = useOnce()
   return (
     <>
       <NotesLink />
@@ -123,10 +135,10 @@ function DayList({ days }: { days: DietDay[] }) {
       </ul>
       <button
         type="button"
-        onClick={() => void run(async () => {
+        onClick={() => once(() => run(async () => {
           const id = await diet.create()
           navigate(dietDayPath(id), { state: nextStep(null) })
-        })}
+        }))}
         className={`${dietButton} flex-none`}
       >
         Agregar otra
@@ -144,6 +156,7 @@ function FromNoted({ dietId, onDone, onCancel }: { dietId: string; onDone(): voi
   const entries = useEntriesBetween(from, today)
   const marks = useMarksBetween(from, today)
   const { failure, run } = useDietAction()
+  const once = useOnce()
 
   const found = entries && marks && [...new Set([...entries, ...marks].map((n) => n.day))]
     .sort()
@@ -165,10 +178,10 @@ function FromNoted({ dietId, onDone, onCancel }: { dietId: string; onDone(): voi
             <li key={day}>
               <button
                 type="button"
-                onClick={() => void run(async () => {
+                onClick={() => once(() => run(async () => {
                   await diet.addMeals(dietId, meals)
                   onDone()
-                })}
+                }))}
                 className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 text-left text-fg"
               >
                 <span className="font-semibold">{formatShortDate(toDate(day))}</span>

@@ -168,6 +168,25 @@ describe('la guía', () => {
   })
 })
 
+describe('el alto de más, para que anotar no mueva el botón', () => {
+  const tall = () => screen.getByRole('main').style.minHeight
+
+  test('solo con alguna guía abierta', async () => {
+    await seed()
+    const app = await open()
+    expect(await guide()).toHaveAttribute('aria-expanded', 'true')
+    expect(tall()).toBe('calc(100dvh + 120px)')
+    await app.user.click(await guide())
+    expect(tall()).toBe('')
+  })
+
+  test('sin dieta no se agrega', async () => {
+    await open()
+    await screen.findByRole('link', { name: 'Cargar tu dieta' })
+    expect(tall()).toBe('')
+  })
+})
+
 describe('Tus calorías', () => {
   test('lee lo anotado sin cantidad', async () => {
     await repos.food.addNoted([{ day: '2026-03-09', meal: 'lunch', name: 'Fruta', itemId: 'x' }])

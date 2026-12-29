@@ -58,7 +58,7 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
     assert "006_food.sql" in [name for name, _ in applied(empty_pg)]
     assert rows() == saved
     with psycopg.connect(empty_pg) as conn:
-        for table in ["food_entries", "custom_foods", "calorie_goals"]:
+        for table in ["food_entries", "custom_foods", "calorie_goals", "diet_days", "diet_notes", "food_marks"]:
             assert conn.execute(f"select count(*) from {table}").fetchone() == (0,)
 
 

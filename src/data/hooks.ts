@@ -401,7 +401,8 @@ export function useFirstSync(arrived = true): FirstSync | undefined {
 
   if (!status) return undefined
   if (!status.connected || (status.lastSyncAt !== undefined && arrived)) return 'done'
-  if (status.problem) return 'failed' // aunque se esté reintentando
+  // aunque se esté reintentando; salvo que falte algo que ese intento puede estar trayendo
+  if (status.problem && (arrived || !status.syncing)) return 'failed'
   return status.syncing || inGrace ? 'waiting' : 'failed'
 }
 

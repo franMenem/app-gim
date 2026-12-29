@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DietError } from '../domain/food/diet'
 
 export const SAVE_FAILED = 'No se pudo guardar. Probá de nuevo.'
@@ -17,4 +17,14 @@ export function useDietAction() {
     }
   }
   return { failure, run }
+}
+
+/** Un intento a la vez: un doble toque no crea dos. */
+export function useOnce() {
+  const busy = useRef(false)
+  return (work: () => Promise<unknown>) => {
+    if (busy.current) return
+    busy.current = true
+    void work().finally(() => { busy.current = false })
+  }
 }

@@ -571,6 +571,13 @@ describe('recordatorio de respaldo', () => {
     expect((await countData()).diet).toBe(1)
   })
 
+  test('una dieta sin alimentos y unas pautas vacías no cuentan como datos', async () => {
+    const at = '2026-12-28T10:00:00.000Z'
+    await db.dietDays.put({ id: 'd', name: 'Mi dieta', position: 0, weekdays: [], meals: {}, createdAt: at, updatedAt: at })
+    await db.dietNotes.put({ id: 'pautas', text: ' ', createdAt: at, updatedAt: at })
+    expect((await countData()).diet).toBeUndefined()
+  })
+
   test('un alimento propio o un objetivo solos no lo disparan', async () => {
     await food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
     await food.setGoal('2026-12-28', 2200)

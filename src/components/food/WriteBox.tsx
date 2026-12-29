@@ -2,32 +2,53 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { LINE_MAX, linesToItems, tooLong } from '../../domain/food/diet'
 import type { DietItem } from '../../domain/types'
 
-export const dietButton = 'flex min-h-11 flex-1 items-center justify-center rounded-xl border border-dashed border-line2 px-3 text-[15px] font-semibold text-fg'
+export const dietButton = 'flex min-h-11 flex-1 items-center justify-center rounded-xl border border-dashed border-line2 px-3 text-center text-[15px] font-semibold text-fg'
 
-/** "Escribir": varios renglones, cada uno un alimento. No hay "Cancelar": al salir se agrega o, vacío, se cierra. */
+/**
+ * "Escribir": varios renglones, cada uno un alimento. No hay "Cancelar": al salir del campo, de la pantalla o al pasar
+ * la app a segundo plano se agrega; vacío, al salir del campo se cierra.
+ */
 export function WriteBox({ onAdd, onClose }: { onAdd(items: DietItem[]): Promise<boolean>; onClose(): void }) {
   const [text, setText] = useState('')
   const id = useId()
   // lo que está escrito y todavía no se agregó; vacío también mientras se agrega, así va una sola vez
   const waiting = useRef('')
+  const adding = useRef(false)
   const add = useRef(onAdd)
   add.current = onAdd
   const long = tooLong(text)
 
   async function commit() {
+    // otra salida mientras se agregaba: la primera decide si se cierra
+    if (adding.current) return
     const written = waiting.current
     waiting.current = ''
     const items = linesToItems(written)
     if (items.length === 0) return onClose()
-    if (await add.current(items)) onClose()
+    adding.current = true
+    const added = await add.current(items)
+    adding.current = false
+    if (added) onClose()
     else waiting.current = written
   }
+  const latest = useRef(commit)
+  latest.current = commit
 
   // al salir de la pantalla: un renglón demasiado largo va cortado, para no perder lo escrito
   useEffect(() => () => {
     const items = linesToItems(waiting.current)
     waiting.current = ''
     if (items.length > 0) void add.current(items)
+  }, [])
+
+  // la app a segundo plano puede no volver; con un renglón demasiado largo se espera a que lo arreglen
+  useEffect(() => {
+    const onHide = () => {
+      const written = waiting.current
+      if (document.visibilityState === 'hidden' && written.trim() && !tooLong(written)) void latest.current()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
   }, [])
 
   return (

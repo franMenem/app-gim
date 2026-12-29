@@ -85,6 +85,27 @@ describe('useGuestSpace', () => {
 })
 
 describe('useFirstSync', () => {
+  test('con un problema viejo, mientras baja lo que falta todavía espera', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(60_000)
+    await markConnected(db)
+    await db.meta.put({ key: 'lastSyncAt', value: '2026-12-01T00:00:00.000Z' })
+    await db.meta.put({ key: 'syncProblem', value: 'offline' })
+    let fail!: () => void
+    const api: SyncApi = { sync: () => new Promise((_, reject) => { fail = () => reject(new ApiError('offline')) }) }
+    const { result } = renderHook(() => useFirstSync(false), {
+      wrapper: ({ children }: { children: ReactNode }) => <CloudProvider db={db} account={account}>{children}</CloudProvider>,
+    })
+    await waitFor(() => expect(result.current).toBe('failed'))
+
+    let run!: Promise<unknown>
+    act(() => void (run = syncNow(db, api)))
+    await waitFor(() => expect(result.current).toBe('waiting'))
+    await wait()
+    fail()
+    await act(async () => void (await run))
+    await waitFor(() => expect(result.current).toBe('failed'))
+  })
+
   const render = (connected = true) =>
     renderHook(() => useFirstSync(), {
       wrapper: ({ children }: { children: ReactNode }) => (

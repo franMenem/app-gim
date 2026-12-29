@@ -1,6 +1,7 @@
 import { db as appDb, findOpenSession, type GymDb } from './db'
 import { createMetaRepo } from './dexie/meta'
 import type { BackupV1 } from '../domain/backup'
+import { dietWritten } from '../domain/food/diet'
 import { isKeptMetaKey, nextStamp, sawStamp, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './sync/track'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -116,7 +117,7 @@ export type DataCounts = { routines: number; sessions: number; sets: number; ent
 /** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
 export async function countData(db: GymDb = appDb): Promise<DataCounts> {
   return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.dietDays, db.dietNotes, db.foodMarks], async () => {
-    const diet = (await db.dietDays.count()) + (await db.dietNotes.count()) + (await db.foodMarks.count())
+    const diet = dietWritten(await db.dietDays.toArray(), await db.dietNotes.toArray()) + (await db.foodMarks.count())
     return {
       routines: await db.routines.count(),
       sessions: await db.sessions.count(),

@@ -8,7 +8,7 @@ import { allSaved, closeDevices, count, Device, enterAs, kill, startApi } from '
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
-const API_PORT = 8340
+const API_PORT = 8350
 const USER = 'duenia'
 
 let api: ChildProcess | undefined
@@ -23,7 +23,7 @@ test.afterEach(async () => {
 })
 
 async function connected(browser: Browser, kind: 'iphone' | 'compu', viewport?: ViewportSize): Promise<Device> {
-  const port = kind === 'iphone' ? 4340 : 4341
+  const port = kind === 'iphone' ? 4350 : 4351
   const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, viewport && { viewport })
   await enterAs(device.page, USER)
   await device.page.goto('/comida')
@@ -91,6 +91,9 @@ test('anotar desde la guía no corre el botón, ni con la tarjeta que se achica 
   await expect(breakfast(page).getByText('Anotado', { exact: true })).toHaveCount(1)
   await expect.poll(async () => Math.abs((await next.boundingBox())!.y - before)).toBeLessThan(2)
 
+  // un toque dentro de los 600 ms del anterior se ignora (evita el doble toque), también al cambiar de día
+  await page.waitForTimeout(700)
+
   // un día anterior vacío, desplazado: aparece lo anotado debajo y la fila tocada queda donde estaba
   await press(page, 'Día anterior')
   const row = breakfast(page).getByRole('button', { name: 'Anotar Pan' })
@@ -116,4 +119,21 @@ test('nombres largos a 390 y 320 px: nada se sale de la pantalla', async ({ brow
       await page.screenshot({ path: info.outputPath(`${path.split('/').join('-')}-${width}.png`), fullPage: true })
     }
   }
+})
+
+test('a 320 px los días de una dieta y "Pautas" se pueden tocar: 44 px o más', async ({ browser }) => {
+  const iphone = await connected(browser, 'iphone', { width: 320, height: 700 })
+  const page = iphone.page
+  await page.getByRole('link', { name: 'Cargar tu dieta' }).click()
+  await press(page, 'Escribir tu dieta')
+  await write(page, 'Fruta')
+  await expect.poll(async () => (await page.getByRole('link', { name: 'Pautas' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await press(page, 'Agregar otra dieta para ciertos días')
+  const days = page.getByRole('group', { name: 'Días' }).getByRole('button')
+  await expect(days).toHaveCount(7)
+  for (const day of await days.all()) {
+    const box = (await day.boundingBox())!
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })

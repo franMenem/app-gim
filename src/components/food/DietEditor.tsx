@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dietItemPath, nextStep, targetAddPath } from '../../app/foodPaths'
 import { useDietAction } from '../../app/useDietAction'
@@ -6,49 +6,79 @@ import { useDraft } from '../../app/useDraft'
 import { useCustomFoods } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useRepos } from '../../data/ReposProvider'
-import { NAME_MAX, optionsOf } from '../../domain/food/diet'
+import { NAME_MAX, OPTION_GONE, optionsOf } from '../../domain/food/diet'
 import { foodOptions, type FoodOption } from '../../domain/food/search'
 import { MEALS, type Meal } from '../../domain/food/totals'
 import type { DietDay, DietItem, DietOption } from '../../domain/types'
 import { plannedLine } from './planned'
 import { dietButton, WriteBox } from './WriteBox'
 
+/** Toma la pantalla mientras hay un campo abierto; devuelve cómo soltarla. */
+export type Hold = () => () => void
+
 /** Las cuatro comidas de un tipo de día. Sin `day` todavía no hay ninguno: se crea con el primer alimento. */
-export function DietEditor({ day }: { day?: DietDay }) {
+export function DietEditor({ day, onWriting }: { day?: DietDay; onWriting?: Hold }) {
   const customs = useCustomFoods()
   const options = customs ? foodOptions(FOODS, customs) : []
-  return <>{MEALS.map(({ id, label }) => <MealEditor key={id} meal={id} label={label} day={day} options={options} />)}</>
+  return <>{MEALS.map(({ id, label }) => <MealEditor key={id} meal={id} label={label} day={day} options={options} onWriting={onWriting} />)}</>
 }
 
-function MealEditor({ meal, label, day, options }: { meal: Meal; label: string; day?: DietDay; options: FoodOption[] }) {
+/** Dónde se está escribiendo: queda fijo al tocar "Escribir", así un cambio que llega de afuera no lo mueve. */
+type Writing = { dietId: string; number: number }
+/** Una opción en pantalla. Sin `option`: la que todavía no existe, o la que borraron mientras se escribía. */
+type Block = { key: string; number: number; option?: DietOption }
+
+type MealProps = { meal: Meal; label: string; day?: DietDay; options: FoodOption[]; onWriting?: Hold }
+
+function MealEditor({ meal, label, day, options, onWriting }: MealProps) {
   const titleId = useId()
   const { diet } = useRepos()
   const list = day ? optionsOf(day, meal) : []
+  // por opción (`'new'` la que todavía no existe): el bloque de cada campo abierto se dibuja hasta que se cierra
+  const [writing, setWriting] = useState<Record<string, Writing>>({})
   // cuántas opciones había al tocar "Otra opción": la nueva nace recién con su primer alimento
   const [addingFrom, setAddingFrom] = useState<number>()
   const adding = list.length > 0 && addingFrom === list.length
   const { failure, run } = useDietAction()
-  const several = list.length + (adding ? 1 : 0) > 1
-  const dietId = day?.id ?? 'new'
+  const busy = Object.keys(writing).length > 0
+  useEffect(() => (busy ? onWriting?.() : undefined), [busy])
 
-  const adders = (optionId: string) => <Adders meal={meal} dietId={dietId} optionId={optionId} />
+  const blocks: Block[] = list.map((option, index) => ({ key: option.id, number: index + 1, option }))
+  const gone = Object.entries(writing).filter(([key]) => key !== 'new' && !list.some((o) => o.id === key))
+  for (const [key, { number }] of gone) blocks.splice(number - 1, 0, { key, number })
+  if (writing.new || adding || blocks.length === 0) blocks.push({ key: 'new', number: blocks.length + 1 })
+  const titled = blocks.length > 1
+
+  const close = (key: string) => setWriting(({ [key]: _, ...rest }) => rest)
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
       <h2 id={titleId} className="m-0 font-display text-xl font-bold">{label}</h2>
-      {list.length === 0 && adders('new')}
-      {list.map((option, index) => (
-        <OptionEditor key={option.id} day={day!} option={option} number={index + 1} titled={several} options={options}>
-          {adders(option.id)}
-          {list.length > 1 && <Confirm label="Borrar esta opción" confirm="Tocá otra vez para borrar" onConfirm={() => void run(() => diet.removeOption(day!.id, option.id))} />}
-        </OptionEditor>
-      ))}
-      {adding && (
-        <div role="group" aria-label={`Opción ${list.length + 1}`} className="flex flex-col gap-2 border-t border-line pt-2.5">
-          <h3 className="m-0 text-base font-bold">{`Opción ${list.length + 1}`}</h3>
-          {adders('new')}
-        </div>
-      )}
+      {blocks.map(({ key, number, option }) => {
+        const group = option !== undefined || titled
+        return (
+          // un solo tipo de elemento por bloque: si cambiara, el campo abierto se volvería a armar
+          <div key={key} role={group ? 'group' : undefined} aria-label={group ? `Opción ${number}` : undefined} className={`flex flex-col gap-2 ${titled && number > 1 ? 'border-t border-line pt-2.5' : ''}`}>
+            {titled && <h3 className="m-0 text-base font-bold">{`Opción ${number}`}</h3>}
+            {titled && option && <OptionName day={day!} option={option} />}
+            {option && (
+              <ul className="m-0 flex list-none flex-col p-0">
+                {option.items.map((item) => <ItemRow key={item.id} dietId={day!.id} item={item} options={options} />)}
+              </ul>
+            )}
+            <Adders
+              meal={meal}
+              dietId={writing[key]?.dietId ?? day?.id ?? 'new'}
+              optionId={key}
+              writing={key in writing}
+              gone={key !== 'new' && !option}
+              onWrite={() => setWriting((all) => ({ ...all, [key]: { dietId: day?.id ?? 'new', number } }))}
+              onClose={() => close(key)}
+            />
+            {option && list.length > 1 && <Confirm label="Borrar esta opción" confirm="Tocá otra vez para borrar" onConfirm={() => void run(() => diet.removeOption(day!.id, option.id))} />}
+          </div>
+        )
+      })}
       {list.length > 0 && !adding && (
         <button type="button" onClick={() => setAddingFrom(list.length)} className="flex h-11 items-center justify-center font-semibold text-accent">
           Otra opción
@@ -59,41 +89,24 @@ function MealEditor({ meal, label, day, options }: { meal: Meal; label: string; 
   )
 }
 
+type AddersProps = { meal: Meal; dietId: string; optionId: string; writing: boolean; gone: boolean; onWrite(): void; onClose(): void }
+
 /** "Escribir" y "Buscar alimento" sobre una opción, o sobre una nueva. */
-function Adders({ meal, dietId, optionId }: { meal: Meal; dietId: string; optionId: string }) {
+function Adders({ meal, dietId, optionId, writing, gone, onWrite, onClose }: AddersProps) {
   const { diet } = useRepos()
-  const [writing, setWriting] = useState(false)
   const { failure, run } = useDietAction()
+  const message = gone ? OPTION_GONE : failure
   return (
     <div className="flex flex-col gap-2">
       {writing ? (
-        <WriteBox onAdd={(items) => run(() => diet.addItems(dietId, meal, optionId, items))} onClose={() => setWriting(false)} />
+        <WriteBox onAdd={(items) => run(() => diet.addItems(dietId, meal, optionId, items))} onClose={onClose} />
       ) : (
         <div className="flex gap-2">
-          <button type="button" onClick={() => setWriting(true)} className={dietButton}>Escribir</button>
+          <button type="button" onClick={onWrite} className={dietButton}>Escribir</button>
           <Link to={targetAddPath({ kind: 'diet', dietId, meal, optionId })} state={nextStep(null)} className={dietButton}>Buscar alimento</Link>
         </div>
       )}
-      {failure && <p role="alert" className="m-0 text-sm font-semibold text-warn">{failure}</p>}
-    </div>
-  )
-}
-
-type OptionProps = { day: DietDay; option: DietOption; number: number; titled: boolean; options: FoodOption[]; children: React.ReactNode }
-
-function OptionEditor({ day, option, number, titled, options, children }: OptionProps) {
-  return (
-    <div role="group" aria-label={`Opción ${number}`} className={`flex flex-col gap-2 ${titled && number > 1 ? 'border-t border-line pt-2.5' : ''}`}>
-      {titled && (
-        <>
-          <h3 className="m-0 text-base font-bold">{`Opción ${number}`}</h3>
-          <OptionName day={day} option={option} />
-        </>
-      )}
-      <ul className="m-0 flex list-none flex-col p-0">
-        {option.items.map((item) => <ItemRow key={item.id} dietId={day.id} item={item} options={options} />)}
-      </ul>
-      {children}
+      {message && <p role="alert" className="m-0 text-sm font-semibold text-warn">{message}</p>}
     </div>
   )
 }

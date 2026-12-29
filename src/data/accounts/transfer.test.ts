@@ -626,12 +626,21 @@ describe('un teléfono que solo tiene cosas de la dieta', () => {
   const ROW = { id: 'x', createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z' }
 
   test.each([
-    ['la dieta', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [], meals: {} }, { diet: true }],
+    ['la dieta', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [], meals: { lunch: [{ id: 'o', items: [{ id: 'i', name: 'Fruta' }] }] } }, { diet: true }],
     ['las pautas', 'dietNotes', { ...ROW, text: 'De base: verduras.' }, { diet: true }],
     ['lo anotado sin cantidad', 'foodMarks', { ...ROW, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'i' }, { marks: 1 }],
   ] as const)('con solo %s se ofrece sumarlo', async (_name, table, row, extra) => {
     const source = open()
     await source.table(table).add(row)
     expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: { routines: 0, sessions: 0, sets: 0, ...extra } })
+  })
+
+  test.each([
+    ['una dieta sin alimentos', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [1], meals: {} }],
+    ['unas pautas vacías', 'dietNotes', { ...ROW, text: '  \n' }],
+  ] as const)('con solo %s no hay nada que ofrecer', async (_name, table, row) => {
+    const source = open()
+    await source.table(table).add(row)
+    expect(await offerFor(source, ANA)).toEqual({ reserved: false, free: null })
   })
 })
