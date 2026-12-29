@@ -198,3 +198,20 @@ def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_p
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select current_week, week_cut_at from routines").fetchone() == (None, None)
         assert conn.execute("select week from sessions").fetchone() == (None,)
+
+
+def test_la_009_suma_stock_sin_tocar_lo_tomado(empty_pg, monkeypatch, tmp_path):
+    for name in MIGRATIONS:
+        if name < "009":
+            (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr("server.migrate.MIGRATIONS", tmp_path)
+        migrate(empty_pg)
+    with psycopg.connect(empty_pg) as conn:
+        conn.execute(
+            "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
+            "values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), now(), now(), 1)"
+        )
+    assert migrate(empty_pg) == ["009_stock.sql"]
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]

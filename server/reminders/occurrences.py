@@ -16,6 +16,36 @@ class Reminder:
 
 
 @dataclass(frozen=True)
+class Plan:
+    """La fila de `reminder_plans`, lo que hace falta para saber las horas."""
+
+    main_slot: str
+    main_time: str
+    more_times: list[dict]  # [{"slot": ..., "time": ...}]
+    updated_at: datetime
+
+
+def reminder_times(time_of_day: str, updated_at: datetime, plan: Plan | None) -> list[tuple[str, str]]:
+    """Las horas de un aviso como (identificador, hora), ordenadas. La misma regla que `reminderTimes` en la app.
+
+    El aviso y su plan son dos filas y pueden llegar cruzadas: si la hora principal no coincide, vale la del plan
+    cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra; si no, la del aviso, que es lo que
+    escribe una app sin horas extra.
+    """
+    if plan is None:
+        return [("", time_of_day)]
+    main = time_of_day
+    if time_of_day != plan.main_time:
+        extra = any(t["slot"] != plan.main_slot and t["time"] == time_of_day for t in plan.more_times)
+        if extra or updated_at < plan.updated_at:
+            main = plan.main_time
+    times = {plan.main_slot: main}
+    for more in plan.more_times:
+        times.setdefault(more["slot"], more["time"])
+    return sorted(times.items(), key=lambda item: (item[1], item[0]))
+
+
+@dataclass(frozen=True)
 class Occurrence:
     reminder_id: str
     day: str  # "AAAA-MM-DD"
@@ -46,4 +76,4 @@ def upcoming(reminders: Iterable[Reminder], zone: str, now: datetime) -> list[Oc
             moment = due_at(day.isoformat(), reminder.time_of_day, zone)
             if now < moment <= now + HORIZON:
                 found.append(Occurrence(reminder.id, day.isoformat(), reminder.time_of_day, moment))
-    return sorted(found, key=lambda o: (o.due_at, o.reminder_id))
+    return sorted(found, key=lambda o: (o.due_at, o.reminder_id, o.time_of_day))

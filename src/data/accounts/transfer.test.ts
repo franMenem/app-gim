@@ -135,6 +135,31 @@ describe('traspaso', () => {
     expect((await copies(target))[0].backup.exerciseAliases).toEqual([alias])
   })
 
+  test('las horas y los movimientos viajan con su aviso, también los cargados después de reservar', async () => {
+    const source = open()
+    const target = open()
+    await workout(source)
+    const at = '2026-10-19T12:00:00.000Z'
+    const stamp = { createdAt: at, updatedAt: at }
+    const reminder = { id: 'a1', ...stamp, name: 'Zinc', timeOfDay: '09:00', days: [1], isActive: true }
+    const plan = { id: 'a1', ...stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }], unit: 'g', dose: 5, warnDays: 3 }
+    const event = { id: 'a1:e1', ...stamp, reminderId: 'a1', kind: 'count' as const, amount: 300, unit: 'g', day: '2026-10-19', happenedAt: at }
+    await source.reminders.add(reminder)
+    await reserve(source, ANA, 'own+free')
+    await source.reminderPlans.add(plan)
+    await source.stockEvents.add(event)
+
+    expect((await offerFor(source, BETO)).free).toBeNull()
+    await move(source, target)
+
+    expect(await target.reminderPlans.toArray()).toEqual([plan])
+    expect(await target.stockEvents.toArray()).toEqual([event])
+    expect(await source.reminderPlans.count()).toBe(0)
+    expect(await source.stockEvents.count()).toBe(0)
+    expect((await copies(target))[0].backup.reminderPlans).toEqual([plan])
+    expect((await copies(target))[0].backup.stockEvents).toEqual([event])
+  })
+
   test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
     const source = open()
     const target = open()

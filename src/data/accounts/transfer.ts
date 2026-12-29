@@ -39,6 +39,8 @@ const HANGS_FROM = [
   ['routineItems', 'routineDays', 'dayId'],
   ['setLogs', 'sessions', 'sessionId'],
   ['reminderLogs', 'reminders', 'reminderId'],
+  ['reminderPlans', 'reminders', 'id'],
+  ['stockEvents', 'reminders', 'reminderId'],
 ] as const
 
 /**

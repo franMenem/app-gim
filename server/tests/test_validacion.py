@@ -10,6 +10,7 @@ from server.sync.tables import TABLES
 
 from .rows import (
     calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, reminder, reminder_log, routine, routine_day, routine_item, session, set_log,
+    reminder_plan, stock_event,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures"
@@ -18,7 +19,7 @@ ROWS = {
     "routines": routine, "routineDays": routine_day, "routineItems": routine_item, "sessions": session, "setLogs": set_log,
     "exerciseMaxes": exercise_max, "reminders": reminder, "reminderLogs": reminder_log,
     "foodEntries": food_entry, "customFoods": custom_food, "calorieGoals": calorie_goal,
-    "exerciseAliases": exercise_alias,
+    "exerciseAliases": exercise_alias, "reminderPlans": reminder_plan, "stockEvents": stock_event,
 }
 
 CASES = [(kind, table, field) for kind, group in SHARED.items() for table, fields in group["campos"].items() for field in fields]
@@ -38,6 +39,11 @@ def test_cada_campo_acepta_lo_mismo_que_el_respaldo(kind, table, field):
         assert accepted(table, ROWS[table]() | {field: value}), value
     for value in SHARED[kind]["invalidos"]:
         assert not accepted(table, ROWS[table]() | {field: value}), value
+
+
+@pytest.mark.parametrize("extra", [{"slot": "b"}, {"time": "21:00"}, {"slot": "b", "time": "9:00"}, {"slot": 1, "time": "21:00"}, None, "21:00"])
+def test_cada_hora_extra_lleva_su_identificador_y_una_hora_valida(extra):
+    assert not accepted("reminderPlans", reminder_plan(moreTimes=[extra]))
 
 
 def test_el_servidor_acepta_todas_las_filas_de_un_respaldo_de_la_rama_main():

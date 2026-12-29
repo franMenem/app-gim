@@ -1,6 +1,7 @@
 """Planear los envíos de cada cuenta, encolar su hora y, cuando llega, mandar.
 
-`reminder_sends` tiene un renglón por aviso, dispositivo y día; su clave es lo que impide repetir. Todas las funciones
+`reminder_sends` tiene un renglón por aviso, dispositivo, día y hora; su clave es lo que impide repetir. El aviso de
+compra va aparte (`stock_notices`), por la misma cola. Todas las funciones
 esperan una conexión en `autocommit`: cada `transaction()` confirma al salir y nada queda trabado mientras se manda.
 """
 
@@ -13,7 +14,7 @@ from math import ceil
 import psycopg
 
 from server.accounts import store
-from server.reminders import occurrences, push, queue
+from server.reminders import occurrences, push, queue, stock_notices
 
 MAX_REMINDERS = 50
 REQUEST_BUDGET = 3.0  # segundos para todos los envíos a la cola de un pedido
@@ -49,19 +50,46 @@ def plan_rows(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
     ).fetchall()
     if not devices:
         return
+    _plan_stock(conn, owner_id, now)
+    # un aviso con varias horas entra una vez por cada una
     reminders = [
-        occurrences.Reminder(*row)
-        for row in conn.execute(
-            "select id, time_of_day, days from reminders "
-            "where owner_id = %s and is_active and deleted_at is null order by id limit %s",
-            [owner_id, MAX_REMINDERS],
-        )
+        occurrences.Reminder(reminder_id, time_of_day, days)
+        for reminder_id, days, times in _active(conn, owner_id)
+        for time_of_day in dict.fromkeys(time_of_day for _, time_of_day in times)
     ]
     for device_id, zone in devices:
         try:
             _plan_device(conn, device_id, zone, reminders, now)
         except (ValueError, KeyError):  # una zona que no existe
             log.warning("No se pudo planear el dispositivo %s: revisar su zona horaria", device_id)
+
+
+def _active(conn: psycopg.Connection, owner_id: str) -> list[tuple[str, list[int], list[tuple[str, str]]]]:
+    """Los avisos activos como (id, días, horas)."""
+    rows = conn.execute(
+        "select r.id, r.days, r.time_of_day, r.updated_at, p.main_slot, p.main_time, p.more_times, p.updated_at "
+        "from reminders r left join reminder_plans p "
+        "on p.owner_id = r.owner_id and p.id = r.id and p.deleted_at is null "
+        "where r.owner_id = %s and r.is_active and r.deleted_at is null order by r.id limit %s",
+        [owner_id, MAX_REMINDERS],
+    )
+    return [
+        (reminder_id, days, occurrences.reminder_times(time_of_day, updated_at, _plan_of(plan)))
+        for reminder_id, days, time_of_day, updated_at, *plan in rows
+    ]
+
+
+def _plan_of(columns: list) -> occurrences.Plan | None:
+    return None if columns[0] is None else occurrences.Plan(*columns)
+
+
+def _plan_stock(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
+    """En su propio bloque: si falla, los avisos y la sincronización siguen."""
+    try:
+        with conn.transaction():
+            stock_notices.plan(conn, owner_id, now)
+    except Exception as error:
+        log.error("No se pudo planear el aviso de compra: %s", type(error).__name__)
 
 
 def _plan_device(
@@ -108,9 +136,11 @@ def plan_after_sync(conn: psycopg.Connection, owner_id: str) -> None:
 
 def _unqueued(conn: psycopg.Connection, owner_id: str) -> list[datetime]:
     rows = conn.execute(
-        "select distinct s.due_at from reminder_sends s join push_devices d on d.id = s.device_id "
-        "where d.owner_id = %s and d.gone_at is null and s.state = 'pending' and s.queued_at is null order by 1",
-        [owner_id],
+        "select s.due_at from reminder_sends s join push_devices d on d.id = s.device_id "
+        "where d.owner_id = %s and d.gone_at is null and s.state = 'pending' and s.queued_at is null "
+        "union select due_at from stock_notices where owner_id = %s and state = 'pending' and queued_at is null "
+        "order by 1",
+        [owner_id, owner_id],
     )
     return [due for (due,) in rows]
 
@@ -134,6 +164,11 @@ def enqueue(conn: psycopg.Connection, owner_id: str, now: datetime, budget: floa
             conn.execute(
                 "update reminder_sends s set queued_at = %s from push_devices d where d.id = s.device_id "
                 "and d.owner_id = %s and s.due_at = %s and s.state = 'pending' and s.queued_at is null",
+                [now, owner_id, at],
+            )
+            conn.execute(
+                "update stock_notices set queued_at = %s where owner_id = %s and due_at = %s "
+                "and state = 'pending' and queued_at is null",
                 [now, owner_id, at],
             )
     except Exception as error:
@@ -180,10 +215,14 @@ def deliver(
                 if _send(conn, send, current()) is push.Result.GONE:
                     gone.add(send["device_id"])
 
+    _deliver_stock(conn, owner_id, current, lambda: clock() - began < budget)
+
     unfinished = conn.execute(
         "select exists (select 1 from reminder_sends s join push_devices d on d.id = s.device_id "
-        "where d.owner_id = %s and s.due_at <= %s and s.state in ('pending', 'sending'))",
-        [owner_id, at],
+        "where d.owner_id = %s and s.due_at <= %s and s.state in ('pending', 'sending')) "
+        "or exists (select 1 from stock_notices where owner_id = %s and due_at <= %s "
+        "and state in ('pending', 'sending'))",
+        [owner_id, at, owner_id, at],
     ).fetchone()[0]
     if not unfinished:
         return None
@@ -202,11 +241,14 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
             rows = cursor.execute(
                 "select s.device_id, s.reminder_id, s.day, s.time_of_day, s.due_at, "
                 "d.endpoint, d.p256dh, d.auth, d.origin, d.session_version, d.gone_at, "
-                "r.name, r.days, r.time_of_day as current_time, r.is_active, r.deleted_at, "
-                "exists (select 1 from reminder_logs l where l.owner_id = d.owner_id "
+                "r.name, r.days, r.time_of_day as current_time, r.updated_at, r.is_active, r.deleted_at, "
+                "p.main_slot, p.main_time, p.more_times, p.updated_at as plan_updated_at, p.unit, p.dose, "
+                "array(select l.id from reminder_logs l where l.owner_id = d.owner_id "
                 "  and l.reminder_id = s.reminder_id and l.day = s.day and l.deleted_at is null) as taken "
                 "from reminder_sends s join push_devices d on d.id = s.device_id "
                 "left join reminders r on r.owner_id = d.owner_id and r.id = s.reminder_id "
+                "left join reminder_plans p on p.owner_id = d.owner_id and p.id = s.reminder_id "
+                "and p.deleted_at is null "
                 "where d.owner_id = %s and s.due_at <= %s "
                 "and (s.state = 'pending' or (s.state = 'sending' and s.claimed_at < %s)) "
                 "and (s.due_at, s.device_id, s.reminder_id, s.day, s.time_of_day) > (%s, %s, %s, %s, %s) "
@@ -216,6 +258,7 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
         claimed = []
         for row in rows:
             row["claimed_at"] = now
+            pending = _pending_slots(row)
             valid = (
                 account is not None
                 and not account.disabled
@@ -223,9 +266,8 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
                 and row["gone_at"] is None
                 and row["is_active"]  # sin aviso, viene vacío
                 and row["deleted_at"] is None
-                and row["current_time"] == row["time_of_day"]
+                and pending  # la hora sigue entre las del aviso y no está marcada
                 and date.fromisoformat(row["day"]).isoweekday() in row["days"]
-                and not row["taken"]
                 and now - row["due_at"] <= EXPIRES
             )
             conn.execute(
@@ -238,6 +280,21 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
         return [], None
     last = rows[-1]
     return claimed, (last["due_at"], *_key(last))
+
+
+def _pending_slots(row: dict) -> list[str]:
+    """Los identificadores que todavía tienen esa hora y no se marcaron ese día."""
+    if row["current_time"] is None:  # el aviso ya no está
+        return []
+    plan = None
+    if row["main_slot"] is not None:
+        plan = occurrences.Plan(row["main_slot"], row["main_time"], row["more_times"], row["plan_updated_at"])
+    taken = {parts[2] if len(parts) > 2 else "" for parts in (log_id.split(":") for log_id in row["taken"])}
+    return [
+        slot
+        for slot, time_of_day in occurrences.reminder_times(row["current_time"], row["updated_at"], plan)
+        if time_of_day == row["time_of_day"] and slot not in taken
+    ]
 
 
 def _key(send: dict) -> tuple:
@@ -266,7 +323,9 @@ def _send(conn: psycopg.Connection, send: dict, now: datetime) -> push.Result | 
         name=send["name"],
         reminder_id=send["reminder_id"],
         day=send["day"],
+        time_of_day=send["time_of_day"],
         ttl=ttl,
+        dose=None if send["unit"] is None or send["dose"] is None else push.format_dose(send["dose"], send["unit"]),
     )
     match result:
         case push.Result.SENT:
@@ -300,6 +359,77 @@ def mark_gone(conn: psycopg.Connection, device_id: int, endpoint: str, now: date
                 [device_id],
             )
     return marked is not None
+
+
+# --- el aviso de compra ----------------------------------------------------------------------------
+
+
+def _deliver_stock(
+    conn: psycopg.Connection, owner_id: str, current: Callable[[], datetime], in_time: Callable[[], bool]
+) -> None:
+    rows = conn.execute(
+        "select reminder_id, container from stock_notices where owner_id = %s and due_at <= %s "
+        "and (state = 'pending' or (state = 'sending' and claimed_at < %s)) order by due_at, reminder_id, container",
+        [owner_id, current(), current() - STALE_CLAIM],
+    ).fetchall()
+    for reminder_id, container in rows:
+        if not in_time():
+            return
+        _send_stock(conn, owner_id, reminder_id, container, current())
+
+
+def _send_stock(conn: psycopg.Connection, owner_id: str, reminder_id: str, container: str, now: datetime) -> None:
+    key = [owner_id, reminder_id, container]
+    where = "owner_id = %s and reminder_id = %s and container = %s"
+    with conn.transaction():
+        store.lock(conn, owner_id)
+        # otra entrega pudo tomarlo mientras se esperaba el candado
+        row = conn.execute(
+            f"select due_at from stock_notices where {where} "
+            "and (state = 'pending' or (state = 'sending' and claimed_at < %s))",
+            [*key, now - STALE_CLAIM],
+        ).fetchone()
+        if row is None:
+            return
+        expires = row[0] + stock_notices.EXPIRES
+        if now > expires:
+            conn.execute(f"update stock_notices set state = 'skipped' where {where}", key)
+            return
+        found = stock_notices.current(conn, owner_id, reminder_id)
+        phones = stock_notices.devices(conn, owner_id)
+        if not phones or not stock_notices.due(found) or found.stock.container != container:
+            # si vuelve a cumplirse se anota de nuevo
+            conn.execute(f"delete from stock_notices where {where}", key)
+            return
+        conn.execute(f"update stock_notices set state = 'sending', claimed_at = %s where {where}", [now, *key])
+
+    results = []
+    for device_id, endpoint, p256dh, auth, origin in phones:
+        result = push.send_stock(
+            endpoint,
+            p256dh,
+            auth,
+            origin,
+            name=found.name,
+            reminder_id=reminder_id,
+            days=found.stock.days,
+            empty=found.stock.remaining == 0,
+            ttl=int((expires - now).total_seconds()),
+        )
+        if result is push.Result.GONE:
+            mark_gone(conn, device_id, endpoint, now)
+        results.append(result)
+
+    if any(result in (push.Result.SENT, push.Result.NO_RESPONSE) for result in results):
+        state = "sent"
+    elif all(result is push.Result.REJECTED for result in results):
+        state = "skipped"
+    else:
+        state = "pending"
+    conn.execute(
+        f"update stock_notices set state = %s where {where} and state = 'sending' and claimed_at = %s",
+        [state, *key, now],
+    )
 
 
 # --- cada 6 horas --------------------------------------------------------------------------------

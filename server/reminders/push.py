@@ -47,12 +47,55 @@ def public_key() -> str | None:
     return base64.urlsafe_b64encode(point).rstrip(b"=").decode()
 
 
+SINGULAR = {"cápsulas": "cápsula", "comprimidos": "comprimido", "scoops": "scoop", "gotas": "gota", "sobres": "sobre"}
+
+
+def format_dose(amount: float, unit: str) -> str:
+    """Como en la app: coma decimal, punto de miles y singular para 1."""
+    number = f"{amount:,.2f}".rstrip("0").rstrip(".")
+    number = number.translate(str.maketrans(",.", ".,"))
+    return f"{number} {SINGULAR.get(unit, unit) if amount == 1 else unit}"
+
+
 def send(
-    endpoint: str, p256dh: str, auth: str, origin: str, *, name: str, reminder_id: str, day: str, ttl: int
+    endpoint: str,
+    p256dh: str,
+    auth: str,
+    origin: str,
+    *,
+    name: str,
+    reminder_id: str,
+    day: str,
+    time_of_day: str,
+    ttl: int,
+    dose: str | None = None,
 ) -> Result:
     """Manda un aviso. No lanza: todo lo que puede pasar es un `Result`."""
-    navigate = f"{origin}/avisos?aviso={quote(reminder_id, safe='')}&dia={day}"
-    return _push(endpoint, p256dh, auth, origin, title=name, body=BODY, navigate=navigate, ttl=ttl)
+    navigate = f"{origin}/avisos?aviso={quote(reminder_id, safe='')}&dia={day}&hora={time_of_day}"
+    body = f"{dose}. {BODY}" if dose else BODY
+    return _push(endpoint, p256dh, auth, origin, title=name, body=body, navigate=navigate, ttl=ttl)
+
+
+def send_stock(
+    endpoint: str,
+    p256dh: str,
+    auth: str,
+    origin: str,
+    *,
+    name: str,
+    reminder_id: str,
+    days: int,
+    empty: bool,
+    ttl: int,
+) -> Result:
+    """El aviso de compra. No lanza."""
+    if empty:
+        body = "No queda nada, según la cuenta."
+    else:
+        left = "menos de un día" if days == 0 else "1 día" if days == 1 else f"{days} días"
+        body = f"Te queda para {left}. Comprá más."
+    navigate = f"{origin}/avisos/{quote(reminder_id, safe='')}/stock"
+    return _push(endpoint, p256dh, auth, origin, title=name, body=body, navigate=navigate, ttl=ttl)
 
 
 def send_test(endpoint: str, p256dh: str, auth: str, origin: str) -> Result:

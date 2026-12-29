@@ -1,6 +1,8 @@
 import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './reminders'
+import { isDose } from './stock'
 import type {
-  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog,
+  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem, Session, SetLog,
+  StockEvent,
 } from './types'
 
 export type BackupV1 = {
@@ -14,6 +16,8 @@ export type BackupV1 = {
   foodEntries?: FoodEntry[]; customFoods?: CustomFood[]; calorieGoals?: CalorieGoal[]
   /** Falta en los respaldos de antes de poder renombrar ejercicios. */
   exerciseAliases?: ExerciseAlias[]
+  /** Faltan en los respaldos de antes de las varias horas y la cuenta de suplementos. */
+  reminderPlans?: ReminderPlan[]; stockEvents?: StockEvent[]
 }
 
 export type BackupValidation =
@@ -70,7 +74,12 @@ const ROW_CHECKS = {
   ),
   exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }),
   reminders: shape({ ...STAMP, name: isReminderName, timeOfDay: isTimeOfDay, days: isWeekdays, isActive: bool }),
-  reminderLogs: shape({ ...STAMP, reminderId: str, name: isReminderName, day: isCalendarDay, takenAt: date }),
+  reminderLogs: shape({ ...STAMP, reminderId: str, name: isReminderName, day: isCalendarDay, takenAt: date }, { amount: isDose, dayTimes: int }),
+  reminderPlans: shape(
+    { ...STAMP, mainSlot: str, mainTime: isTimeOfDay, moreTimes: arrayOf(shape({ slot: str, time: isTimeOfDay })) },
+    { unit: str, dose: isDose, warnDays: int },
+  ),
+  stockEvents: shape({ ...STAMP, reminderId: str, kind: str, amount: notNegative, unit: str, day: isCalendarDay, happenedAt: date }),
   // los límites de las pantallas no van acá: un cambio futuro no tiene que trabar filas viejas
   foodEntries: shape(
     { ...STAMP, day: isCalendarDay, meal: str, foodId: str, name: str, grams: positive, kcalPer100: notNegative, measure: str },
@@ -86,7 +95,7 @@ const ROW_CHECKS = {
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 /** Tablas sumadas después: un respaldo anterior no las trae. */
-const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases'])
+const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents'])
 
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }

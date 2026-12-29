@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
-  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog,
+  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem, Session, SetLog,
+  StockEvent,
 } from '../domain/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
@@ -22,6 +23,8 @@ export class GymDb extends Dexie {
   exerciseMaxes!: Table<ExerciseMax, string>
   reminders!: Table<Reminder, string>
   reminderLogs!: Table<ReminderLog, string>
+  reminderPlans!: Table<ReminderPlan, string>
+  stockEvents!: Table<StockEvent, string>
   foodEntries!: Table<FoodEntry, string>
   customFoods!: Table<CustomFood, string>
   calorieGoals!: Table<CalorieGoal, string>
@@ -47,6 +50,7 @@ export class GymDb extends Dexie {
     this.version(4).stores({ reminders: 'id', reminderLogs: 'id, day' })
     this.version(5).stores({ foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' })
     this.version(6).stores({ exerciseAliases: 'id' })
+    this.version(7).stores({ reminderPlans: 'id', stockEvents: 'id, reminderId' })
   }
 }
 

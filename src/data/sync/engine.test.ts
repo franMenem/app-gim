@@ -11,7 +11,7 @@ import { isSyncing, syncNow } from './engine'
 import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES } from './track'
+import { CURSOR_KEY, nextStamp, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -1187,5 +1187,31 @@ describe('avisos', () => {
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
     expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
     expect(await iphone.db.outbox.count()).toBe(0)
+  })
+})
+
+describe('horas y stock entre dos dispositivos', () => {
+  test('las tablas nuevas y los campos de la toma viajan iguales, altas y bajas', async () => {
+    const stamp = await nextStamp(iphone.db)
+    const rows = {
+      reminderPlans: { id: 'a1', createdAt: stamp, updatedAt: stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }] },
+      stockEvents: { id: 'a1:e1', createdAt: stamp, updatedAt: stamp, reminderId: 'a1', kind: 'count' as const, amount: 300, unit: 'g', day: '2026-12-26', happenedAt: stamp },
+      reminderLogs: { id: 'a1:2026-12-26:b', createdAt: stamp, updatedAt: stamp, reminderId: 'a1', name: 'Zinc', day: '2026-12-26', takenAt: stamp, amount: 2.25, dayTimes: 2 },
+    }
+    for (const [table, row] of Object.entries(rows) as Array<[SyncedTable, typeof rows[keyof typeof rows]]>) {
+      await iphone.db.table(table).add(row)
+      await trackPut(iphone.db, table, [row])
+    }
+    expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
+    expect(await syncNow(compu.db, compu.api)).toBe('ok')
+    expect(await snapshot(compu)).toEqual(await snapshot(iphone))
+    expect(await compu.db.stockEvents.count()).toBe(1)
+
+    later()
+    await compu.db.stockEvents.delete('a1:e1')
+    await trackDelete(compu.db, 'stockEvents', [{ id: 'a1:e1', updatedAt: await nextStamp(compu.db) }])
+    expect(await syncNow(compu.db, compu.api)).toBe('ok')
+    expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
+    expect(await iphone.db.stockEvents.count()).toBe(0)
   })
 })
