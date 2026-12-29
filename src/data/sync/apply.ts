@@ -172,7 +172,7 @@ async function fix<T extends Row>(db: GymDb, table: SyncedTable, row: T, changes
   await trackPut(db, table, [fixed])
 }
 
-/** Queda activa la última que se activó. `activatedAt` no se toca: de él salen la semana del plan y este orden. */
+/** Queda activa la última que se activó. `activatedAt` no se toca: de él salen este orden y, sin semana elegida, desde cuándo cuentan los días hechos. */
 async function keepOneActiveRoutine(db: GymDb): Promise<void> {
   const routines = (await db.routines.toArray()).sort(newestFirst<Routine>(r => r.activatedAt))
   if (routines.length === 0) return

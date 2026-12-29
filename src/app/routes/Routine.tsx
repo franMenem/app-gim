@@ -7,9 +7,9 @@ import { useActiveTree, useOpenSession, useReadableMaxes } from '../../data/hook
 import { moveStep } from '../../domain/editing'
 import { formatPlannedKg, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
-import { planWeek } from '../../domain/schedule'
+import { routineWeek } from '../../domain/schedule'
 import { exerciseKey } from '../../domain/text'
-import type { RoutineDay, RoutineItem } from '../../domain/types'
+import type { RoutineDay, RoutineItem, RoutineTree } from '../../domain/types'
 import { formatDose, plural, splitDayTitle } from '../../lib/format'
 
 const EMPTY_OVERRIDES = { swaps: {}, joins: [] }
@@ -42,6 +42,15 @@ function blocksOf(items: RoutineItem[]): Array<{ name: string; items: RoutineIte
 const blockTitle = 'm-0 font-display text-sm font-semibold uppercase tracking-[0.09em] text-muted'
 const iconButton = 'flex h-11 w-11 items-center justify-center rounded-[10px] text-soft disabled:opacity-30'
 const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
+const weekButton = 'flex h-[46px] w-12 items-center justify-center disabled:opacity-40'
+
+type WeekStart = { routineId: string; week: number; startedAt: string }
+
+/** La semana mostrada y cuándo empezó. Sin ningún comienzo guardado cuentan todas las sesiones, igual que desde 1970. */
+const weekStartOf = ({ routine }: RoutineTree, week: number): WeekStart => (
+  { routineId: routine.id, week, startedAt: routine.weekStartedAt ?? routine.activatedAt ?? new Date(0).toISOString() }
+)
+const sameStart = (a: WeekStart, b: WeekStart) => a.routineId === b.routineId && a.week === b.week && a.startedAt === b.startedAt
 
 /** Los kilos de esta semana bajo una carga por porcentaje. */
 function PlannedLine({ targetLoad, week, maxKg }: { targetLoad?: string; week?: number; maxKg?: number }) {
@@ -61,6 +70,9 @@ export function Routine() {
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
+  // `opened`: la semana con la que se abrió la pantalla, para recuperar su comienzo si se vuelve a ella después de un
+  // toque equivocado. `left`: lo último que dejó esta pantalla; si lo guardado es otra cosa, cambió desde otro lado.
+  const weekMemory = useRef<{ opened: WeekStart; left: WeekStart }>()
 
   if (tree === undefined) {
     return (
@@ -73,7 +85,11 @@ export function Routine() {
 
   const { routine, days } = tree
   const totalItems = days.reduce((sum, d) => sum + d.items.length, 0)
-  const week = planWeek(routine, new Date())
+  const week = routineWeek(tree)
+  if (week && weekMemory.current?.opened.routineId !== routine.id) {
+    const shown = weekStartOf(tree, week.week)
+    weekMemory.current = { opened: shown, left: shown }
+  }
   const selected = selectedDayId ?? days[0]?.id
   // Hasta saber si hay una sesión abierta, editar queda bloqueado; si se abre una, el modo edición se apaga solo.
   const blocked = open !== null
@@ -90,6 +106,23 @@ export function Routine() {
     queue.current = result.catch(() => undefined)
     setFailed(false)
     return result.catch(() => setFailed(true))
+  }
+
+  function changeWeek(delta: -1 | 1) {
+    return run(async () => {
+      const fresh = await routines.getTree(routine.id)
+      const current = fresh && routineWeek(fresh)
+      const memory = weekMemory.current
+      if (!fresh || !current || !memory) return
+      const next = current.week + delta
+      if (next < 1 || next > current.of) return
+      const stored = weekStartOf(fresh, current.week)
+      // un comienzo recordado de antes de ese cambio ya no corresponde
+      if (!sameStart(stored, memory.left)) memory.opened = stored
+      const startedAt = next === memory.opened.week ? memory.opened.startedAt : new Date().toISOString()
+      await routines.setWeek(routine.id, next, startedAt)
+      memory.left = { routineId: routine.id, week: next, startedAt }
+    })
   }
 
   function move(dayId: string, itemId: string, direction: -1 | 1) {
@@ -115,7 +148,6 @@ export function Routine() {
             <h1 className="m-0 font-display text-[30px] font-bold leading-[1.05]">Rutina completa</h1>
             <span className="text-sm text-muted">
               {plural(days.length, 'día', 'días')} · {plural(totalItems, 'ejercicio', 'ejercicios')}
-              {week ? ` · semana ${week.week} de ${week.of}` : ''}
             </span>
           </div>
           <button
@@ -130,6 +162,23 @@ export function Routine() {
             {editMode ? 'Listo' : 'Editar'}
           </button>
         </div>
+        {week && (
+          <div className="flex items-center justify-between gap-3">
+            <span id="rutina-semana" className="text-sm font-semibold text-soft">Semana</span>
+            <div role="group" aria-labelledby="rutina-semana" className="flex h-12 items-center rounded-xl border border-line bg-surface">
+              <button type="button" aria-label="Una semana menos" disabled={week.week <= 1} onClick={() => void changeWeek(-1)} className={weekButton}>
+                <svg {...icon} width={18} height={18} strokeWidth={2.5}><path d="M5 12h14" /></svg>
+              </button>
+              <span className="min-w-[72px] text-center text-sm text-muted tabular-nums">
+                <span aria-live="polite" className="font-display text-[22px] font-bold text-fg">{week.week}</span>
+                {` de ${week.of}`}
+              </span>
+              <button type="button" aria-label="Una semana más" disabled={week.week >= week.of} onClick={() => void changeWeek(1)} className={weekButton}>
+                <svg {...icon} width={18} height={18} strokeWidth={2.5}><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+            </div>
+          </div>
+        )}
         <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}>
           {days.map((day) => (
             <button
@@ -156,7 +205,7 @@ export function Routine() {
           const labels = groupLabels(day.items)
           const heading = head ? `${day.name} · ${head}` : day.name
           return (
-            <section key={day.id} id={`dia-${day.id}`} aria-label={heading} className="flex scroll-mt-40 flex-col gap-3.5">
+            <section key={day.id} id={`dia-${day.id}`} aria-label={heading} className={`flex flex-col gap-3.5 ${week ? 'scroll-mt-56' : 'scroll-mt-40'}`}>
               <div className="flex flex-col gap-0.5">
                 <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{heading}</h2>
                 {rest && <span className="text-sm text-muted">{rest}</span>}

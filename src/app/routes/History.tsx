@@ -6,7 +6,7 @@ import { MaxList } from '../../components/MaxList'
 import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes } from '../../data/hooks'
 import { headline, summarizeHistory } from '../../domain/history'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
-import { planWeek } from '../../domain/schedule'
+import { routineWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import type { ExerciseMax, SetLog } from '../../domain/types'
 import { formatDayMonth, formatShortDate } from '../../lib/format'
@@ -106,7 +106,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const estimates = estimatePoints(logs)
   const showEstimates = chart === 'max' && estimates.length > 0
   const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => exerciseKey(i.name) === key).map((i) => i.targetLoad)
-  const week = tree ? planWeek(tree.routine, new Date())?.week : undefined
+  const week = tree ? routineWeek(tree)?.week : undefined
   const tab = (value: 'weight' | 'max', text: string) => {
     const active = (value === 'max') === showEstimates
     return (

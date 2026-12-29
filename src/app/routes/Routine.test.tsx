@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Routine } from './Routine'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
+import { db } from '../../data/db'
 import type { RoutineTree } from '../../domain/types'
 
 let tree: RoutineTree
@@ -67,12 +68,6 @@ describe('rutina completa', () => {
     expect(first).not.toHaveAttribute('data-transfer')
     expect(loose).not.toHaveAttribute('data-transfer')
     expect(loose).not.toHaveClass('pl-4')
-  })
-
-  test('muestra la semana del plan si la rutina tiene duración', async () => {
-    await repos.routines.setDuration(tree.routine.id, 6)
-    renderRoutine()
-    expect(await screen.findByText('2 días · 5 ejercicios · semana 1 de 6')).toBeInTheDocument()
   })
 
   test('sin rutina activa muestra el mismo mensaje que Inicio', async () => {
@@ -206,5 +201,103 @@ describe('carga por porcentaje', () => {
     renderRoutine()
     expect(await (await squatRow()).findByText('Falta tu RM: cargalo en Progreso')).toBeInTheDocument()
     expect(screen.queryAllByText(/Falta tu RM|Con tu RM|Esta semana/)).toHaveLength(1)
+  })
+})
+
+describe('semana', () => {
+  const START = '2026-10-01T10:00:00.000Z'
+  const stored = async () => (await repos.routines.getTree(tree.routine.id))!.routine
+  const control = async () => within(await screen.findByRole('group', { name: 'Semana' }))
+  const less = async () => (await control()).getByRole('button', { name: 'Una semana menos' })
+  const more = async () => (await control()).getByRole('button', { name: 'Una semana más' })
+  const shows = async (text: string) => {
+    const group = await screen.findByRole('group', { name: 'Semana' })
+    await waitFor(() => expect(group).toHaveTextContent(text))
+  }
+
+  beforeEach(async () => {
+    await repos.routines.setDuration(tree.routine.id, 5)
+    await db.routines.update(tree.routine.id, { activatedAt: START })
+  })
+
+  test('sin duración ni cargas por semana no hay control', async () => {
+    await repos.routines.setDuration(tree.routine.id, undefined)
+    renderRoutine()
+    await screen.findByText('2 días · 5 ejercicios')
+    expect(screen.queryByRole('group', { name: 'Semana' })).not.toBeInTheDocument()
+  })
+
+  test('muestra la semana "de N", fuera del subtítulo, y no deja salir de 1 a N', async () => {
+    const { user } = renderRoutine()
+    await shows('1 de 5')
+    expect(screen.getByText('2 días · 5 ejercicios')).toBeInTheDocument()
+    expect((await control()).getByText('1')).toHaveAttribute('aria-live', 'polite')
+    expect(await less()).toBeDisabled()
+    for (let week = 2; week <= 5; week++) {
+      await user.click(await more())
+      await shows(`${week} de 5`)
+    }
+    expect(await more()).toBeDisabled()
+    expect(await less()).toBeEnabled()
+  })
+
+  test('dos toques seguidos suman dos', async () => {
+    renderRoutine()
+    const button = await more()
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await shows('3 de 5')
+    expect((await stored()).currentWeek).toBe(3)
+  })
+
+  test('+ guarda la semana con comienzo ahora y los kilos cambian solos, sin entrar en edición', async () => {
+    await repos.routines.updateItem({ ...tree.days[0].items[0], targetLoad: 'Sem 1: 50% · Sem 2: 80%' })
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
+    const { user } = renderRoutine()
+    expect(await screen.findByText('Esta semana: 50 kg')).toBeInTheDocument()
+    const before = Date.now()
+    await user.click(await more())
+    expect(await screen.findByText('Esta semana: 80 kg')).toBeInTheDocument()
+    expect(Date.parse((await stored()).weekStartedAt!)).toBeGreaterThanOrEqual(before)
+  })
+
+  test('volver a la semana con la que se abrió la pantalla recupera su comienzo', async () => {
+    const { user } = renderRoutine()
+    await user.click(await more())
+    await user.click(await more())
+    await shows('3 de 5')
+    await user.click(await less())
+    await shows('2 de 5')
+    expect((await stored()).weekStartedAt).not.toBe(START)
+    await user.click(await less())
+    await shows('1 de 5')
+    expect(await stored()).toMatchObject({ currentWeek: 1, weekStartedAt: START })
+  })
+
+  test('si la semana cambió desde otro lado, no restaura el comienzo viejo', async () => {
+    const { user } = renderRoutine()
+    await shows('1 de 5')
+    // otro dispositivo pasó a la 2 y volvió a la 1: lo que se abrió ya no vale
+    const other = '2026-10-15T10:00:00.000Z'
+    await repos.routines.setWeek(tree.routine.id, 1, other)
+    await user.click(await more())
+    await shows('2 de 5')
+    await user.click(await less())
+    await shows('1 de 5')
+    expect((await stored()).weekStartedAt).toBe(other)
+  })
+
+  test('con una sesión abierta también se puede cambiar', async () => {
+    await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    const { user } = renderRoutine()
+    await user.click(await more())
+    await shows('2 de 5')
+  })
+
+  test('si no se puede guardar, lo avisa', async () => {
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+    const { user } = renderRoutine()
+    await user.click(await more())
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el cambio. Probá de nuevo.')
   })
 })

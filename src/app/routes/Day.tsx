@@ -14,7 +14,7 @@ import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor } from '../../domain/prefill'
 import { proposalFor, type Estimate } from '../../domain/rm'
-import { planWeek } from '../../domain/schedule'
+import { routineWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
 import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
@@ -145,8 +145,8 @@ export function Day() {
   const isItemDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => doneByKey.has(keyOf(item.id, n)))
   const doneItems = items.filter(isItemDone).length
   const nameOf = (item: RoutineItem) => effectiveName(item, session.overrides)
-  // la semana sale del inicio de la sesión, para que no cambie a mitad del entrenamiento
-  const week = tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined
+  // la semana es la que está elegida en la rutina de la sesión
+  const week = tree ? routineWeek(tree)?.week : undefined
   const maxOf = (item: RoutineItem) => currentMax.get(exerciseKey(nameOf(item)))?.weightKg
   const loadOf = (item: RoutineItem, maxKg = maxOf(item)) => plannedLoad(item.targetLoad, week, maxKg)
   const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[], maxKg = maxOf(item)) =>

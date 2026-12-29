@@ -4,7 +4,7 @@ import { MaxProposals } from '../../components/MaxProposals'
 import { Stepper } from '../../components/Stepper'
 import { useRepos } from '../../data/ReposProvider'
 import { useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
-import { planWeek } from '../../domain/schedule'
+import { routineWeek } from '../../domain/schedule'
 import type { RoutineItem } from '../../domain/types'
 import { minutesSince, plural } from '../../lib/format'
 
@@ -110,8 +110,7 @@ export function Close() {
       </ul>
       <p className="m-0 -mt-2 text-sm text-muted">{summary}</p>
 
-      {/* la semana sale del inicio de la sesión, como en el Día */}
-      {!empty && <MaxProposals items={day.items} logs={logs} week={tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined} />}
+      {!empty && <MaxProposals items={day.items} logs={logs} week={tree ? routineWeek(tree)?.week : undefined} />}
 
       {empty ? (
         <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">

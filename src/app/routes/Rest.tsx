@@ -6,7 +6,7 @@ import { plannedLoad } from '../../domain/load'
 import { effectiveName } from '../../domain/overrides'
 import { buildUnits, nextSet, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor, type Prefill } from '../../domain/prefill'
-import { planWeek } from '../../domain/schedule'
+import { routineWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import { remainingSeconds, shiftEnd } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
@@ -155,7 +155,7 @@ export function Rest() {
   // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
   let nextValues: string | undefined
   if (next && nextItem && nextName && currentMax && lastSession && lastSession.key === nextKey) {
-    const week = tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined
+    const week = tree ? routineWeek(tree)?.week : undefined
     const load = plannedLoad(nextItem.targetLoad, week, currentMax.get(exerciseKey(nextName))?.weightKg)
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }

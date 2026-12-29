@@ -810,13 +810,24 @@ describe('carga por porcentaje del RM', () => {
     expect(await front.findByText('75% de tu RM de 40 kg')).toBeInTheDocument()
   })
 
-  test('la semana se cuenta con el inicio de la sesión', async () => {
+  test('por semanas sin duración en la rutina, vale la semana 1', async () => {
+    await load(squat, 'Sem 1-2: 75%')
+    await addMax('Back Squat', 100)
+    renderDay()
+    expect(await within(await card('Back Squat')).findByText('75% de tu RM de 100 kg')).toBeInTheDocument()
+  })
+
+  test('la semana es la elegida en la rutina: al cambiarla cambian los kilos, y no la fecha de la sesión', async () => {
     await load(squat, 'Sem 1: 50% · Sem 2-4: 80%')
-    await db.routines.update(tree.routine.id, { durationWeeks: 4, activatedAt: daysAgo(10) })
+    await db.routines.update(tree.routine.id, { activatedAt: daysAgo(30) })
     await db.sessions.update(session.id, { startedAt: daysAgo(9) })
     await addMax('Back Squat', 100)
     renderDay()
-    expect(await within(await card('Back Squat')).findByText('50% de tu RM de 100 kg')).toBeInTheDocument()
+    const squatCard = within(await card('Back Squat'))
+    expect(await squatCard.findByText('50% de tu RM de 100 kg')).toBeInTheDocument()
+    await repos.routines.setWeek(tree.routine.id, 2)
+    expect(await squatCard.findByText('80% de tu RM de 100 kg')).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 80 kg por 5' })).toBeInTheDocument()
   })
 
   test('un rango muestra los dos y precarga el más bajo', async () => {

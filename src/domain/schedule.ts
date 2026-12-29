@@ -1,7 +1,5 @@
 import { parseLoad } from './load'
-import type { Routine, RoutineDay, RoutineTree, Session } from './types'
-
-const DAY_MS = 24 * 60 * 60 * 1000
+import type { RoutineDay, RoutineTree, Session } from './types'
 
 function finishedOnly(sessions: Session[]): Array<Session & { finishedAt: string }> {
   return sessions.flatMap((s) => (s.finishedAt ? [{ ...s, finishedAt: s.finishedAt }] : []))
@@ -58,12 +56,4 @@ export function weekDone({ routine, days }: RoutineTree, finished: Session[]): b
     .map((s) => s.dayId))
   const toDo = days.filter((d) => d.items.length > 0)
   return toDo.length > 0 && toDo.every((d) => done.has(d.id))
-}
-
-/** Semana del plan: días desde la activación ÷ 7 (hacia abajo) + 1, con tope en la duración. Sin duración o sin activación: undefined. */
-export function planWeek(r: Routine, today: Date): { week: number; of: number } | undefined {
-  if (r.durationWeeks === undefined || r.activatedAt === undefined) return undefined
-  const days = Math.floor((today.getTime() - Date.parse(r.activatedAt)) / DAY_MS)
-  const week = Math.floor(days / 7) + 1
-  return { week: Math.min(Math.max(week, 1), r.durationWeeks), of: r.durationWeeks }
 }

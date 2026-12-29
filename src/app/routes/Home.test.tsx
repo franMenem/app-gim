@@ -197,7 +197,7 @@ describe('Inicio', () => {
     expect(screen.queryByText('Todavía no tenés una rutina')).not.toBeInTheDocument()
   })
 
-  test('muestra la semana del plan solo si la rutina tiene duración', async () => {
+  test('muestra la semana solo si la rutina usa semanas', async () => {
     const first = renderHome()
     expect(await screen.findByText('Rutina activa')).toBeInTheDocument()
     expect(screen.queryByText(/Semana/)).not.toBeInTheDocument()
@@ -213,6 +213,120 @@ describe('Inicio', () => {
     const { user, ubicacion } = renderHome()
     await user.click(await screen.findByRole('link', { name: 'Cambiar de rutina' }))
     expect(ubicacion()).toBe('/rutinas')
+  })
+})
+
+describe('semana completa', () => {
+  const card = () => screen.findByRole('region', { name: 'Semana completa' })
+  const noCard = () => expect(screen.queryByRole('region', { name: 'Semana completa' })).not.toBeInTheDocument()
+  const stored = async () => (await repos.routines.getTree(routine.id))!.routine
+
+  /** Los dos días terminados, con la rutina activada antes que ellos. */
+  async function finishWeek() {
+    await db.routines.update(routine.id, { activatedAt: new Date(Date.now() - 30 * DAY_MS).toISOString() })
+    await finishedSession(routine, tree.days[0].id, 2)
+    await finishedSession(routine, tree.days[1].id, 1)
+  }
+
+  beforeEach(async () => {
+    await repos.routines.setDuration(routine.id, 5)
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  test('con todos los días terminados pregunta si pasa a la siguiente, arriba del día destacado', async () => {
+    await finishWeek()
+    await repos.routines.setWeek(routine.id, 2, new Date(Date.now() - 10 * DAY_MS).toISOString())
+    renderHome()
+    const region = await card()
+    expect(region).toHaveTextContent('Completaste los 2 días de la semana 2.')
+    expect(within(region).getByRole('button', { name: 'Pasar a la semana 3' })).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Seguir en la 2' })).toBeInTheDocument()
+    expect(region.compareDocumentPosition(screen.getByText('Te toca')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Rutina activa · Semana 2 de 5')).toBeInTheDocument()
+  })
+
+  test('con un solo día lo dice en singular', async () => {
+    await db.routineItems.where('dayId').equals(tree.days[1].id).delete()
+    await db.routines.update(routine.id, { activatedAt: new Date(Date.now() - 30 * DAY_MS).toISOString() })
+    await finishedSession(routine, tree.days[0].id, 1)
+    renderHome()
+    expect(await card()).toHaveTextContent('Completaste el día de la semana 1.')
+  })
+
+  test('si falta un día, o la rutina no usa semanas, o hay una sesión abierta, no pregunta', async () => {
+    await db.routines.update(routine.id, { activatedAt: new Date(Date.now() - 30 * DAY_MS).toISOString() })
+    await finishedSession(routine, tree.days[0].id, 2)
+    const first = renderHome()
+    await screen.findByText('Te toca')
+    noCard()
+    first.unmount()
+
+    await finishedSession(routine, tree.days[1].id, 1)
+    await repos.routines.setDuration(routine.id, undefined)
+    const second = renderHome()
+    await screen.findByText('Te toca')
+    noCard()
+    second.unmount()
+
+    await repos.routines.setDuration(routine.id, 5)
+    await repos.sessions.start(routine.id, tree.days[0].id)
+    renderHome()
+    await screen.findByText('Sesión en curso')
+    noCard()
+  })
+
+  test('"Pasar a la semana 2" la guarda desde ahora y la tarjeta se va', async () => {
+    await finishWeek()
+    const { user } = renderHome()
+    const before = Date.now()
+    await user.click(within(await card()).getByRole('button', { name: 'Pasar a la semana 2' }))
+    expect(await screen.findByText('Rutina activa · Semana 2 de 5')).toBeInTheDocument()
+    noCard()
+    expect((await stored()).currentWeek).toBe(2)
+    expect(Date.parse((await stored()).weekStartedAt!)).toBeGreaterThanOrEqual(before)
+  })
+
+  test('"Seguir en la 1" guarda la misma semana desde ahora', async () => {
+    await finishWeek()
+    const { user } = renderHome()
+    await user.click(within(await card()).getByRole('button', { name: 'Seguir en la 1' }))
+    await waitFor(noCard)
+    expect(await stored()).toMatchObject({ currentWeek: 1 })
+    expect((await stored()).weekStartedAt).toBeDefined()
+  })
+
+  test('en la última semana ofrece volver a la 1', async () => {
+    await finishWeek()
+    await repos.routines.setWeek(routine.id, 5, new Date(Date.now() - 10 * DAY_MS).toISOString())
+    const { user } = renderHome()
+    const region = await card()
+    expect(region).toHaveTextContent('Completaste los 2 días de la semana 5, la última de la rutina.')
+    expect(within(region).getByRole('button', { name: 'Seguir en la 5' })).toBeInTheDocument()
+    await user.click(within(region).getByRole('button', { name: 'Volver a la semana 1' }))
+    expect(await screen.findByText('Rutina activa · Semana 1 de 5')).toBeInTheDocument()
+  })
+
+  test('un toque doble no avanza dos semanas ni empieza el día que queda debajo', async () => {
+    await finishWeek()
+    renderHome()
+    const button = within(await card()).getByRole('button', { name: 'Pasar a la semana 2' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await waitFor(noCard)
+    fireEvent.click(screen.getByRole('button', { name: /^Empezar/ }))
+    expect((await stored()).currentWeek).toBe(2)
+    expect(await repos.sessions.getOpen()).toBeUndefined()
+  })
+
+  test('si no se puede guardar, avisa y deja contestar de nuevo', async () => {
+    await finishWeek()
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+    const { user } = renderHome()
+    await user.click(within(await card()).getByRole('button', { name: 'Pasar a la semana 2' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
+    await user.click(within(await card()).getByRole('button', { name: 'Pasar a la semana 2' }))
+    await waitFor(noCard)
   })
 })
 

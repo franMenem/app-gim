@@ -5,9 +5,10 @@ import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useFinishedSessions, useOpenSession, useSessionTree, useStalePending } from '../../data/hooks'
-import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
+import { lastDoneByDay, routineWeek, suggestedDayId, weekDone } from '../../domain/schedule'
 import type { RoutineTree } from '../../domain/types'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 const INSTALL_TEXT = 'Instalá la app: Compartir → Agregar a inicio. La primera vez te va a pedir que entres de nuevo; tu historial aparece solo.'
 
@@ -31,6 +32,7 @@ export function Home() {
   const finished = useFinishedSessions(tree?.routine.id)
   const stalePending = useStalePending()
   const starting = useRef(false)
+  const weekAnsweredAt = useRef(0)
   const [startError, setStartError] = useState(false)
 
   if (tree === undefined || open === undefined || openTree === undefined || finished === undefined) {
@@ -58,14 +60,15 @@ export function Home() {
   }
 
   const { routine, days } = tree
-  const week = planWeek(routine, new Date())
+  const week = routineWeek(tree)
   const lastDone = lastDoneByDay(finished)
   const lastFinishedAt = finished.reduce<string | undefined>((max, s) => (s.finishedAt && (!max || s.finishedAt > max) ? s.finishedAt : max), undefined)
   const suggestedId = suggestedDayId(days, finished)
   const featured = open ? openDay : days.find((d) => d.id === suggestedId)
 
   async function startDay(dayId: string) {
-    if (starting.current) return
+    // al contestar sobre la semana la tarjeta se va y esto sube a su lugar: un segundo toque del mismo gesto no cuenta
+    if (starting.current || Date.now() - weekAnsweredAt.current < DOUBLE_TAP_MS) return
     starting.current = true
     setStartError(false)
     try {
@@ -104,6 +107,16 @@ export function Home() {
       <InstallNotice>{INSTALL_TEXT}</InstallNotice>
       {stalePending && <StaleNotice />}
       <BackupReminder />
+
+      {week && !open && weekDone(tree, finished) && (
+        <WeekDone
+          key={`${routine.id}-${week.week}`}
+          routineId={routine.id}
+          {...week}
+          days={days.filter((d) => d.items.length > 0).length}
+          onAnswer={() => { weekAnsweredAt.current = Date.now() }}
+        />
+      )}
 
       {featured && (
         <FeaturedDay
@@ -159,6 +172,49 @@ function StaleNotice() {
     <section aria-label="Cambios sin subir" className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">
       <p className="m-0 text-[15px] font-semibold text-power">Hay cambios sin subir hace más de un día.</p>
       <Link to="/cuenta" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver Cuenta</Link>
+    </section>
+  )
+}
+
+/** Se terminaron todos los días: la semana solo cambia si se contesta. */
+function WeekDone({ routineId, week, of, days, onAnswer }: { routineId: string; week: number; of: number; days: number; onAnswer: () => void }) {
+  const { routines } = useRepos()
+  const saving = useRef(false)
+  const [failed, setFailed] = useState(false)
+  const last = week >= of
+  // el número va escrito, no se suma sobre lo guardado: dos toques no pueden pasar dos semanas
+  const following = last ? 1 : week + 1
+
+  async function answer(chosen: number) {
+    if (saving.current) return
+    saving.current = true
+    setFailed(false)
+    onAnswer()
+    try {
+      await routines.setWeek(routineId, chosen)
+      onAnswer()
+    } catch {
+      setFailed(true)
+    } finally {
+      saving.current = false
+    }
+  }
+
+  return (
+    <section aria-label="Semana completa" className="flex flex-col gap-2.5 rounded-2xl border border-accent bg-surface p-4">
+      <p className="m-0 text-lg font-bold">
+        {days === 1 ? 'Completaste el día' : `Completaste los ${days} días`} de la semana {week}{last ? ', la última de la rutina' : ''}.
+      </p>
+      <button type="button" onClick={() => void answer(following)} className="flex min-h-14 items-center justify-center rounded-xl bg-accent px-3 text-center text-[17px] font-bold text-onaccent">
+        {last ? 'Volver a la semana 1' : `Pasar a la semana ${following}`}
+      </button>
+      {/* en una rutina de una sola semana seguir y volver son lo mismo */}
+      {of > 1 && (
+        <button type="button" onClick={() => void answer(week)} className="flex min-h-12 items-center justify-center rounded-xl border border-line px-3 text-center font-semibold">
+          Seguir en la {week}
+        </button>
+      )}
+      {failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo guardar. Probá de nuevo.</p>}
     </section>
   )
 }
