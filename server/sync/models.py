@@ -228,6 +228,7 @@ class ReminderPlan(Row):
     main_slot: Ref
     main_time: TimeOfDay
     more_times: list[ExtraTime]
+    removed_times: list[TimeOfDay] | None = None  # horas principales ya borradas
     unit: Text | None = None
     dose: Dose | None = None
     warn_days: Int | None = None

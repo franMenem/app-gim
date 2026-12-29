@@ -23,21 +23,23 @@ class Plan:
     main_time: str
     more_times: list[dict]  # [{"slot": ..., "time": ...}]
     updated_at: datetime
+    removed_times: list[str] | None = None
 
 
 def reminder_times(time_of_day: str, updated_at: datetime, plan: Plan | None) -> list[tuple[str, str]]:
     """Las horas de un aviso como (identificador, hora), ordenadas. La misma regla que `reminderTimes` en la app.
 
     El aviso y su plan son dos filas y pueden llegar cruzadas: si la hora principal no coincide, vale la del plan
-    cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra; si no, la del aviso, que es lo que
-    escribe una app sin horas extra.
+    cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra o la de una principal ya borrada; si
+    no, la del aviso, que es lo que escribe una app sin horas extra.
     """
     if plan is None:
         return [("", time_of_day)]
     main = time_of_day
     if time_of_day != plan.main_time:
         extra = any(t["slot"] != plan.main_slot and t["time"] == time_of_day for t in plan.more_times)
-        if extra or updated_at < plan.updated_at:
+        removed = time_of_day in (plan.removed_times or ())
+        if extra or removed or updated_at < plan.updated_at:
             main = plan.main_time
     times = {plan.main_slot: main}
     for more in plan.more_times:

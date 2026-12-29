@@ -537,8 +537,8 @@ async function addTracked(page: Page, name: string, count: string): Promise<void
   await page.getByLabel('Qué te recuerdo').fill(name)
   await page.getByRole('button', { name: '+ Agregar otra hora' }).click()
   await page.getByRole('button', { name: '+ Agregar otra hora' }).click()
-  await page.getByLabel('Hora 2').fill('15:00')
-  await page.getByLabel('Hora 3').fill('21:00')
+  await page.getByLabel('Hora 2', { exact: true }).fill('15:00')
+  await page.getByLabel('Hora 3', { exact: true }).fill('21:00')
   await page.getByRole('switch', { name: 'Llevar la cuenta' }).click()
   await page.getByLabel('Cuánto tomo cada vez').fill('5')
   await page.getByLabel('Cuánto tengo ahora').fill(count)
@@ -600,6 +600,15 @@ test('tres horas y la cuenta: marcar, desmarcar, comprar, corregir, queda poco y
 
   await page.getByRole('link', { name: 'Ver la cuenta de Creatina' }).click()
   await page.getByRole('button', { name: 'Compré más' }).click()
+  // el foco del campo se dibuja por fuera: tiene que entrar en la hoja, que recorta lo que sobresale
+  await page.getByLabel('¿Cuánto trae?').focus()
+  const room = await page.getByLabel('¿Cuánto trae?').evaluate(input => {
+    let box = input.parentElement!
+    while (getComputedStyle(box).overflowY !== 'auto') box = box.parentElement!
+    const [outer, inner] = [box.getBoundingClientRect(), input.getBoundingClientRect()]
+    return Math.min(inner.left - outer.left, inner.top - outer.top, outer.bottom - inner.bottom)
+  })
+  expect(room).toBeGreaterThanOrEqual(3)
   await page.getByLabel('¿Cuánto trae?').fill('300')
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByText('345 g', { exact: true })).toBeVisible()
@@ -611,7 +620,8 @@ test('tres horas y la cuenta: marcar, desmarcar, comprar, corregir, queda poco y
 test('dos dispositivos sin señal llegan a la misma cantidad', async ({ browser }) => {
   const first = await phone(browser)
   const second = await Device.open(browser, 'iphone', APP_PORT + 1, API)
-  await second.page.clock.install({ time: NOW })
+  // diez minutos adelante: su compra tiene que caer después del conteo que hace el primero
+  await second.page.clock.install({ time: new Date(NOW.getTime() + 10 * 60_000) })
   await enterAs(second.page, 'ana')
 
   await first.page.goto('/avisos')

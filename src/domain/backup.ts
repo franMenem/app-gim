@@ -77,7 +77,7 @@ const ROW_CHECKS = {
   reminderLogs: shape({ ...STAMP, reminderId: str, name: isReminderName, day: isCalendarDay, takenAt: date }, { amount: isDose, dayTimes: int }),
   reminderPlans: shape(
     { ...STAMP, mainSlot: str, mainTime: isTimeOfDay, moreTimes: arrayOf(shape({ slot: str, time: isTimeOfDay })) },
-    { unit: str, dose: isDose, warnDays: int },
+    { removedTimes: arrayOf(isTimeOfDay), unit: str, dose: isDose, warnDays: int },
   ),
   stockEvents: shape({ ...STAMP, reminderId: str, kind: str, amount: notNegative, unit: str, day: isCalendarDay, happenedAt: date }),
   // los límites de las pantallas no van acá: un cambio futuro no tiene que trabar filas viejas

@@ -172,6 +172,19 @@ describe('la cuenta', () => {
     expect(await screen.findByText('315 g')).toBeInTheDocument()
   })
 
+  test('sin ninguna cantidad cargada pide primero eso y no ofrece anotar una compra', async () => {
+    const { id } = await tracked(15)
+    await db.stockEvents.clear()
+    const { user } = render(`/avisos/${id}/stock`)
+    expect(await screen.findByText('Falta cargar cuánto tenés')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Compré más' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cargar cuánto tengo' }))
+    const fix = within(screen.getByRole('dialog', { name: 'Corregir cantidad' }))
+    await user.type(fix.getByLabelText('¿Cuánto tenés ahora?'), '60')
+    await user.click(fix.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByRole('button', { name: 'Compré más' })).toBeInTheDocument()
+  })
+
   test.each([['llega', true], ['falla', false]])('sin datos pide sincronizar antes de volver a Avisos (%s)', async (_name, works) => {
     const other = createDevice('otro', server)
     await clearDevice(other)

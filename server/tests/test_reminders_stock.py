@@ -7,6 +7,7 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from server.reminders import push, service, stock_notices
+from server.sync.models import format_stamp, parse_stamp
 
 from .rows import put, reminder, reminder_log, reminder_plan, stock_event
 from .test_reminders_service import EVERY_DAY, MONDAY, World, at, gates, world  # noqa: F401
@@ -112,6 +113,18 @@ def test_el_envio_lleva_la_dosis(low, gates):
     assert gates.details == [("09:00", "5 g")]
 
 
+def test_una_principal_borrada_que_reescribe_un_aparato_atrasado_no_se_planea(world, gates):
+    world.device()
+    world.reminder()
+    plan_row(world, main_slot="b", main_time="09:30", unit=None)
+    world.run("update reminder_plans set removed_times = %s", [Jsonb(["09:00"])])
+    world.run("update reminders set updated_at = now() + interval '1 minute'")  # pausado y activado sin ver el cambio
+    world.plan()
+    assert [(r[1], r[3]) for r in world.rows()] == [("09:30", "pending")]
+    world.deliver(at("09:30"))
+    assert [detail[0] for detail in gates.details] == ["09:30"]
+
+
 # --- el aviso de compra --------------------------------------------------------------------------
 
 
@@ -131,6 +144,22 @@ def test_el_mensaje_de_la_cola_entrega_su_propio_renglon(low, gates):
     moments = [moment for _, moment in gates.published]
     assert at("08:00") in moments
     assert low.deliver(at("08:00")) is None
+    assert len(gates.bought) == 1
+
+
+def test_con_microsegundos_el_mensaje_igual_entrega_su_renglon(world, gates):
+    world.device()
+    world.reminder()
+    plan_row(world)
+    event(world, "c1", 20.0)
+    take(world)
+    moment = at("08:00") + timedelta(microseconds=654321)
+    world.plan(moment)
+    world.enqueue(moment)
+    # la cola devuelve la hora como viaja en el mensaje, con menos decimales que la base
+    sent_at = [parse_stamp(format_stamp(published)) for _, published in gates.published if published < at("09:00")]
+    assert len(sent_at) == 1
+    assert world.deliver(sent_at[0]) is None
     assert len(gates.bought) == 1
 
 

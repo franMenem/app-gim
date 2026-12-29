@@ -27,7 +27,7 @@ def current(conn: psycopg.Connection, owner_id: str, reminder_id: str) -> Curren
     """Lo que queda de un aviso activo que lleva la cuenta; sin eso, nada."""
     row = conn.execute(
         "select r.name, r.time_of_day, r.updated_at, p.main_slot, p.main_time, p.more_times, p.updated_at, "
-        "p.unit, p.dose, p.warn_days from reminders r join reminder_plans p "
+        "p.unit, p.dose, p.warn_days, p.removed_times from reminders r join reminder_plans p "
         "on p.owner_id = r.owner_id and p.id = r.id "
         "where r.owner_id = %s and r.id = %s and r.is_active and r.deleted_at is null and p.deleted_at is null "
         "and p.unit is not null and p.dose is not null",
@@ -35,9 +35,9 @@ def current(conn: psycopg.Connection, owner_id: str, reminder_id: str) -> Curren
     ).fetchone()
     if row is None:
         return None
-    name, time_of_day, updated_at, main_slot, main_time, more_times, plan_updated_at, unit, dose, warn_days = row
+    name, time_of_day, updated_at, main_slot, main_time, more_times, plan_updated_at, unit, dose, warn_days, removed = row
     times = occurrences.reminder_times(
-        time_of_day, updated_at, occurrences.Plan(main_slot, main_time, more_times, plan_updated_at)
+        time_of_day, updated_at, occurrences.Plan(main_slot, main_time, more_times, plan_updated_at, removed)
     )
     events = [
         Event(*event)

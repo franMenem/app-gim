@@ -91,7 +91,9 @@ def test_las_horas_de_un_aviso_son_las_mismas_que_en_la_app(case):
     found = reminder_times(
         row["timeOfDay"],
         stamp(row["updatedAt"]),
-        plan and Plan(plan["mainSlot"], plan["mainTime"], plan["moreTimes"], stamp(plan["updatedAt"])),
+        plan and Plan(
+            plan["mainSlot"], plan["mainTime"], plan["moreTimes"], stamp(plan["updatedAt"]), plan.get("removedTimes")
+        ),
     )
     assert [{"slot": slot, "time": time} for slot, time in found] == case["horas"]
 

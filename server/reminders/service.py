@@ -67,8 +67,8 @@ def plan_rows(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
 def _active(conn: psycopg.Connection, owner_id: str) -> list[tuple[str, list[int], list[tuple[str, str]]]]:
     """Los avisos activos como (id, días, horas)."""
     rows = conn.execute(
-        "select r.id, r.days, r.time_of_day, r.updated_at, p.main_slot, p.main_time, p.more_times, p.updated_at "
-        "from reminders r left join reminder_plans p "
+        "select r.id, r.days, r.time_of_day, r.updated_at, p.main_slot, p.main_time, p.more_times, p.updated_at, "
+        "p.removed_times from reminders r left join reminder_plans p "
         "on p.owner_id = r.owner_id and p.id = r.id and p.deleted_at is null "
         "where r.owner_id = %s and r.is_active and r.deleted_at is null order by r.id limit %s",
         [owner_id, MAX_REMINDERS],
@@ -242,7 +242,7 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
                 "select s.device_id, s.reminder_id, s.day, s.time_of_day, s.due_at, "
                 "d.endpoint, d.p256dh, d.auth, d.origin, d.session_version, d.gone_at, "
                 "r.name, r.days, r.time_of_day as current_time, r.updated_at, r.is_active, r.deleted_at, "
-                "p.main_slot, p.main_time, p.more_times, p.updated_at as plan_updated_at, p.unit, p.dose, "
+                "p.main_slot, p.main_time, p.more_times, p.updated_at as plan_updated_at, p.removed_times, p.unit, p.dose, "
                 "array(select l.id from reminder_logs l where l.owner_id = d.owner_id "
                 "  and l.reminder_id = s.reminder_id and l.day = s.day and l.deleted_at is null) as taken "
                 "from reminder_sends s join push_devices d on d.id = s.device_id "
@@ -288,7 +288,9 @@ def _pending_slots(row: dict) -> list[str]:
         return []
     plan = None
     if row["main_slot"] is not None:
-        plan = occurrences.Plan(row["main_slot"], row["main_time"], row["more_times"], row["plan_updated_at"])
+        plan = occurrences.Plan(
+            row["main_slot"], row["main_time"], row["more_times"], row["plan_updated_at"], row["removed_times"]
+        )
     taken = {parts[2] if len(parts) > 2 else "" for parts in (log_id.split(":") for log_id in row["taken"])}
     return [
         slot

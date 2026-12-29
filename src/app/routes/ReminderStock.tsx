@@ -81,12 +81,17 @@ function Account({ view: { reminder, times, plan, stock }, unit }: { view: Remin
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => setOpen({ kind: 'add' })} className={primaryButton}>Compré más</button>
-        <button type="button" onClick={() => setOpen({ kind: 'count' })} className="min-h-14 rounded-xl border border-line2 px-3 font-bold">
-          Corregir cantidad
-        </button>
-      </div>
+      {stock ? (
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setOpen({ kind: 'add' })} className={primaryButton}>Compré más</button>
+          <button type="button" onClick={() => setOpen({ kind: 'count' })} className="min-h-14 rounded-xl border border-line2 px-3 font-bold">
+            Corregir cantidad
+          </button>
+        </div>
+      ) : (
+        // sin saber cuánto hay, una compra no se puede sumar a nada
+        <button type="button" onClick={() => setOpen({ kind: 'count' })} className={primaryButton}>Cargar cuánto tengo</button>
+      )}
       {failed && <p role="alert" className={errorText}>{SAVE_FAILED}</p>}
 
       {events && events.length > 0 && (
@@ -197,7 +202,7 @@ function AmountSheet({ label, question, empty, note, unit, start, onSave, onClos
         </>
       )}
     >
-      <form id="cantidad" onSubmit={save} className="flex flex-col gap-2">
+      <form id="cantidad" onSubmit={save} className="flex flex-col gap-2 p-1">
         <div className="flex flex-col gap-1.5 text-sm font-semibold text-soft">
           <label htmlFor={inputId}>{question}</label>
           <span className="flex items-center gap-2">

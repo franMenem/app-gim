@@ -102,6 +102,11 @@
     "validos": [0, 0.5, 132, 902.5, 100000],
     "invalidos": [-0.001, -1, "0", true, null]
   },
+  "listasDeHoras": {
+    "campos": { "reminderPlans": ["removedTimes"] },
+    "validos": [[], ["09:00"], ["00:00", "23:59"]],
+    "invalidos": ["09:00", ["9:00"], ["24:00"], [null], [900], 1, true]
+  },
   "dosis": {
     "campos": { "reminderPlans": ["dose"], "reminderLogs": ["amount"] },
     "validos": [0.01, 2.25, 5],

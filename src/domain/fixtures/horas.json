@@ -253,5 +253,7 @@
     "time": "21:00"
    }
   ]
- }
+ },
+ {"nombre": "una principal borrada que vuelve a escribir un aparato atrasado no revive", "aviso": {"timeOfDay": "09:00", "updatedAt": "2026-12-22T10:00:00.000Z"}, "plan": {"mainSlot": "b", "mainTime": "21:00", "moreTimes": [], "removedTimes": ["09:00"], "updatedAt": "2026-12-21T10:00:00.000Z"}, "horas": [{"slot": "b", "time": "21:00"}]},
+ {"nombre": "una hora que no es una de las borradas sigue cambiando la principal", "aviso": {"timeOfDay": "10:00", "updatedAt": "2026-12-22T10:00:00.000Z"}, "plan": {"mainSlot": "b", "mainTime": "21:00", "moreTimes": [], "removedTimes": ["09:00"], "updatedAt": "2026-12-21T10:00:00.000Z"}, "horas": [{"slot": "b", "time": "10:00"}]}
 ]

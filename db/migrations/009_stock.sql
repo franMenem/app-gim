@@ -7,6 +7,7 @@ create table reminder_plans (
   main_slot text not null,
   main_time text not null,
   more_times jsonb not null,
+  removed_times jsonb,
   unit text,
   dose double precision,
   warn_days integer,

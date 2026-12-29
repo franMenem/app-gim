@@ -105,6 +105,28 @@ describe('varias horas', () => {
     expect((await db.outbox.get(`reminderPlans:${id}`))!.updatedAt).toBe(plan.updatedAt)
   })
 
+  test('borrar la principal anota su hora: pausar desde un aparato atrasado no la revive ni pierde la que quedó', async () => {
+    const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
+    const [, night] = await hours(id)
+    const stale = (await db.reminders.get(id))!
+    await reminders.update(id, { ...base, times: [night] })
+    expect((await db.reminderPlans.get(id))!.removedTimes).toEqual(['09:00'])
+    // lo que baja cuando el otro aparato pausa sin haber visto el cambio: su hora vieja, más nueva que el plan
+    await db.reminders.put({ ...stale, isActive: false, updatedAt: '2027-02-01T00:00:00.000Z' })
+    expect(await hours(id)).toEqual([night])
+    await reminders.setActive(id, true)
+    expect((await db.reminders.get(id))!.timeOfDay).toBe('21:00')
+  })
+
+  test('si una hora borrada vuelve a ser la principal, deja de estar anotada', async () => {
+    const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
+    const [, night] = await hours(id)
+    await reminders.update(id, { ...base, times: [night] })
+    await reminders.update(id, { ...base, times: [{ ...night, time: '09:00' }] })
+    expect((await db.reminderPlans.get(id))!.removedTimes).toBeUndefined()
+    expect((await hours(id)).map(t => t.time)).toEqual(['09:00'])
+  })
+
   test('las vistas salen por la primera hora y después el nombre', async () => {
     await reminders.create({ ...base, name: 'Zinc', timeOfDay: '07:00' })
     await reminders.create({ ...base, name: 'Magnesio', times: times('21:00', '06:00') })
@@ -143,6 +165,26 @@ describe('la cuenta', () => {
     }
     expect(await db.reminders.count()).toBe(0)
     expect(await db.stockEvents.count()).toBe(0)
+  })
+
+  test('con el reloj atrasado, lo anotado después de un conteo sigue contando', async () => {
+    at(`${DAY}T10:00:00`)
+    const { id } = await tracked()
+    at(`${DAY}T09:00:00`)
+    const bought = await reminders.addStock(id, 100)
+    expect(await left(id)).toBe(400)
+    const [count] = (await reminders.stockEvents(id)).filter(e => e.kind === 'count')
+    expect(Date.parse(bought.happenedAt)).toBe(Date.parse(count.happenedAt) + 1)
+  })
+
+  test('con el reloj atrasado, un conteo queda después de lo que ya estaba tomado', async () => {
+    at(`${DAY}T10:00:00`)
+    const { id } = await tracked()
+    at(`${DAY}T11:00:00`)
+    await reminders.markTaken(id, DAY)
+    at(`${DAY}T09:00:00`)
+    await reminders.countStock(id, 50)
+    expect(await left(id)).toBe(50)
   })
 
   test('comprar, corregir y borrar un movimiento', async () => {

@@ -47,18 +47,19 @@ export const MAX_TIMES = 6
 
 export type ReminderTime = { slot: string; time: string }
 type TimedReminder = Pick<Reminder, 'timeOfDay' | 'updatedAt'>
-type TimedPlan = Pick<ReminderPlan, 'mainSlot' | 'mainTime' | 'moreTimes' | 'updatedAt'>
+type TimedPlan = Pick<ReminderPlan, 'mainSlot' | 'mainTime' | 'moreTimes' | 'removedTimes' | 'updatedAt'>
 
 /**
  * La hora principal. El aviso y su plan son dos filas y pueden llegar cruzadas (la misma regla que el servidor):
- * si no coinciden, vale la del plan cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra;
- * si no, la del aviso, que es lo que escribe una app sin horas extra.
+ * si no coinciden, vale la del plan cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra o
+ * la de una principal ya borrada; si no, la del aviso, que es lo que escribe una app sin horas extra.
  */
 export function mainTimeOf(reminder: TimedReminder, plan?: TimedPlan): string {
   if (!plan || reminder.timeOfDay === plan.mainTime) return reminder.timeOfDay
   const older = Date.parse(reminder.updatedAt) < Date.parse(plan.updatedAt)
   const extra = plan.moreTimes.some(t => t.slot !== plan.mainSlot && t.time === reminder.timeOfDay)
-  return older || extra ? plan.mainTime : reminder.timeOfDay
+  const removed = plan.removedTimes?.includes(reminder.timeOfDay) ?? false
+  return older || extra || removed ? plan.mainTime : reminder.timeOfDay
 }
 
 /** Todas las horas, ordenadas, sin repetir identificador. */

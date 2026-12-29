@@ -84,12 +84,20 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     return reminder
   }
 
+  /** Después de todo lo que ya se conoce del aviso: con el reloj atrasado, lo recién anotado igual cuenta. */
+  async function momentAfterKnown(reminderId: string, now: Date): Promise<string> {
+    const known = [
+      ...(await eventsOf(reminderId)).map(e => e.happenedAt),
+      ...(await logsOf(reminderId)).map(l => l.takenAt),
+    ]
+    return new Date(known.reduce((at, moment) => Math.max(at, Date.parse(moment) + 1), now.getTime())).toISOString()
+  }
+
   async function addEvent(reminderId: string, kind: StockEvent['kind'], amount: number, unit: string): Promise<StockEvent> {
     const now = new Date()
-    const at = now.toISOString()
     const row: StockEvent = {
-      id: `${reminderId}:${newId()}`, reminderId, kind, amount, unit, day: localDay(now), happenedAt: at, createdAt: at,
-      updatedAt: await nextStamp(db),
+      id: `${reminderId}:${newId()}`, reminderId, kind, amount, unit, day: localDay(now),
+      happenedAt: await momentAfterKnown(reminderId, now), createdAt: now.toISOString(), updatedAt: await nextStamp(db),
     }
     await db.stockEvents.add(row)
     await trackPut(db, 'stockEvents', [row])
@@ -110,9 +118,16 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     }
     await save(row)
 
+    // la principal borrada queda anotada: un aparato atrasado la vuelve a escribir al pausar (ver `mainTimeOf`)
+    const gone = current.length > 0 && !more.concat(main).some(t => t.slot === (plan?.mainSlot ?? ''))
+      ? [mainTimeOf(stored!, plan)]
+      : []
+    const removed = [...new Set([...(plan?.removedTimes ?? []), ...gone])].filter(time => time !== main.time)
+
     const tracked = draft.stock === undefined ? plan : draft.stock ?? undefined
     const next: ReminderPlan = {
       id, createdAt: plan?.createdAt ?? now, updatedAt: stamp, mainSlot: main.slot, mainTime: main.time, moreTimes: more,
+      ...(removed.length > 0 && { removedTimes: removed }),
       ...(tracked?.unit !== undefined && { unit: tracked.unit, dose: tracked.dose, warnDays: tracked.warnDays }),
     }
     if (planNeeded(next)) {

@@ -477,6 +477,25 @@ describe.each(HANGING)('cargado después sobre algo reservado: %s', (_case, add)
   })
 })
 
+test('las horas y la cuenta cargadas sobre un aviso reservado son de su cuenta: otra no se las lleva', async () => {
+  const source = open()
+  const beto = open()
+  const at = '2026-10-19T12:00:00.000Z'
+  const stamp = { createdAt: at, updatedAt: at }
+  await source.reminders.add({ id: 'a1', ...stamp, name: 'Zinc', timeOfDay: '09:00', days: [1], isActive: true })
+  await reserve(source, ANA, 'own+free')
+  await source.reminderPlans.add({ id: 'a1', ...stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }], unit: 'g', dose: 5, warnDays: 3 })
+  await source.stockEvents.add({ id: 'a1:e1', ...stamp, reminderId: 'a1', kind: 'count', amount: 30, unit: 'g', day: '2026-10-19', happenedAt: at })
+
+  await workout(source, 'De Beto')
+  await move(source, beto, BETO)
+
+  expect(await beto.reminderPlans.count()).toBe(0)
+  expect(await beto.stockEvents.count()).toBe(0)
+  expect(await source.reminderPlans.count()).toBe(1)
+  expect(await source.stockEvents.count()).toBe(1)
+})
+
 test('una sesión nueva sobre una rutina reservada no cuelga de ella: se pregunta como siempre', async () => {
   const source = open()
   const { routine, tree, sessions } = await workout(source)

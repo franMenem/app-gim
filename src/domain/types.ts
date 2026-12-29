@@ -24,10 +24,11 @@ export type Reminder = Stamped & { name: string; timeOfDay: string; days: number
 /**
  * Las horas extra de un aviso y, con `unit`, `dose` y `warnDays`, la cuenta de lo que queda. El `id` es el del aviso y
  * solo existe si hace falta (ver `planNeeded`). `mainSlot` identifica a la hora principal y `mainTime` es la que se guardó
- * con ella: sirve para resolver dos filas que llegaron cruzadas.
+ * con ella: sirve para resolver dos filas que llegaron cruzadas. `removedTimes` son las horas principales ya borradas:
+ * la que un aparato atrasado vuelva a escribir en el aviso no cuenta.
  */
 export type ReminderPlan = Stamped & { mainSlot: string; mainTime: string; moreTimes: Array<{ slot: string; time: string }>;
-  unit?: string; dose?: number; warnDays?: number }
+  removedTimes?: string[]; unit?: string; dose?: number; warnDays?: number }
 /** Un movimiento de la cuenta de un suplemento: no se edita. `id` es `<reminderId>:<uuid>`. */
 export type StockEvent = Stamped & { reminderId: string; kind: 'count' | 'add'; amount: number; unit: string; day: string; happenedAt: string }
 /**
