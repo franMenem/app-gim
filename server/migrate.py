@@ -15,10 +15,16 @@ from server.db import connect
 MIGRATIONS = Path(__file__).resolve().parents[1] / "db" / "migrations"
 # Sin el texto de `psycopg`: puede repetir partes de la dirección.
 UNREACHABLE = "No se pudo usar la base: revisá que esté andando y que la dirección sea la correcta."
+# Cuánto espera cada migración una tabla que la app está usando. Mientras espera, los pedidos nuevos hacen cola detrás.
+LOCK_TIMEOUT = "5s"
+BUSY = "La base está ocupada: la migración que esperaba no se aplicó. Volvé a correr el comando en un rato."
 
 
 def migrate(url: str) -> list[str]:
-    """Aplica lo que falte, cada archivo en su transacción. Devuelve los nombres aplicados."""
+    """Aplica lo que falte, cada archivo en su transacción. Devuelve los nombres aplicados.
+
+    Si una no consigue una tabla en `LOCK_TIMEOUT`, se deshace entera y sube `LockNotAvailable`; las anteriores quedan.
+    """
     applied = []
     with connect(url) as conn:
         conn.autocommit = True  # así cada `transaction()` confirma la suya
@@ -31,6 +37,7 @@ def migrate(url: str) -> list[str]:
             if path.name in done:
                 continue
             with conn.transaction():
+                conn.execute("select set_config('lock_timeout', %s, true)", [LOCK_TIMEOUT])  # solo en esta transacción
                 conn.execute(path.read_text(encoding="utf-8"))
                 conn.execute("insert into schema_migrations (name) values (%s)", [path.name])
             applied.append(path.name)
@@ -83,6 +90,8 @@ def main(args: list[str]) -> None:
     confirm_target(url, "¿Aplicar las migraciones acá?", "--si" in args)
     try:
         applied = migrate(url)
+    except psycopg.errors.LockNotAvailable:  # es un `OperationalError`: va antes
+        sys.exit(BUSY)
     except psycopg.OperationalError:
         sys.exit(UNREACHABLE)
     print(f"Aplicadas: {', '.join(applied)}" if applied else "No había nada para aplicar.")

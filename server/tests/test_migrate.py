@@ -1,12 +1,14 @@
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import psycopg
 import pytest
 
-from server.migrate import migrate
+from server.migrate import BUSY, main, migrate
 from server.sync.tables import TABLES
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +76,39 @@ def test_una_base_que_ya_tiene_hasta_la_007_suma_los_nombres_anteriores(empty_pg
     assert "008_exercise_aliases.sql" in [name for name, _ in applied(empty_pg)]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select count(*) from exercise_aliases").fetchone() == (0,)
+
+
+def test_con_la_tabla_en_uso_la_migracion_corta_sola_y_se_puede_repetir(empty_pg, monkeypatch, tmp_path):
+    (tmp_path / "001_base.sql").write_text("create table en_uso (id int)", encoding="utf-8")
+    # la primera sentencia entra y la segunda queda esperando: no puede quedar ni una ni la otra
+    (tmp_path / "002_cambio.sql").write_text("create table nueva (id int); alter table en_uso add column x int", encoding="utf-8")
+    monkeypatch.setattr("server.migrate.MIGRATIONS", tmp_path)
+    monkeypatch.setenv("DATABASE_URL_UNPOOLED", empty_pg)
+    with psycopg.connect(empty_pg, autocommit=True) as conn:
+        conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
+        conn.execute("create table en_uso (id int)")
+        conn.execute("insert into schema_migrations (name) values ('001_base.sql')")
+
+    with psycopg.connect(empty_pg) as app:
+        app.execute("select * from en_uso")  # la transacción queda abierta, como un pedido en curso
+        # si no cortara sola se quedaría esperando: así la prueba falla en vez de colgarse
+        release = threading.Timer(15, app.rollback)
+        release.start()
+        try:
+            started = time.monotonic()
+            with pytest.raises(SystemExit) as stopped:
+                main(["--si"])
+            waited = time.monotonic() - started
+        finally:
+            release.cancel()
+            release.join()
+
+    assert stopped.value.code == BUSY
+    assert 4 < waited < 12
+    assert [name for name, _ in applied(empty_pg)] == ["001_base.sql"]
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select to_regclass('nueva')").fetchone() == (None,)
+    assert migrate(empty_pg) == ["002_cambio.sql"]
 
 
 def test_las_columnas_coinciden_con_los_modelos(pg):
