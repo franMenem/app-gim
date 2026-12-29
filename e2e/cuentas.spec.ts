@@ -199,6 +199,11 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
     await startDay(page, 'lunes')
     await tickNext(page)
     await finishSession(page)
+    await page.goto('/historial/back%20squat')
+    await page.getByRole('button', { name: 'Cargar RM' }).click()
+    await page.getByLabel('RM (kg)').fill('100')
+    await page.getByRole('button', { name: 'Guardar RM' }).click()
+    await expect.poll(() => count(page, 'exerciseMaxes')).toBe(1)
   })
   const ofAna = await dump(page, GUEST)
 
@@ -249,7 +254,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   for (const table of TABLES) {
     // cuáles son de ana sale de lo que había antes de todo traspaso, no de lo que hizo el de beto
     const anas = new Set(ofAna[table].map((r) => r.id))
-    if (table !== 'exerciseMaxes') expect(anas.size, table).toBeGreaterThan(0) // esta prueba no carga RM
+    expect(anas.size, table).toBeGreaterThan(0)
     expect(ofBeto[table].filter((r) => anas.has(r.id)), `${table}: beto se llevó filas de ana`).toEqual([])
     expect(left[table].map((r) => r.id), table).toEqual(ofAna[table].map((r) => r.id))
     expect(left[table], table).toEqual(guest[table].filter((r) => anas.has(r.id)))

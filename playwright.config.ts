@@ -1,17 +1,21 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// otra copia del repo puede estar corriendo los recorridos en el puerto de siempre
+const PORT = Number(process.env.E2E_PORT) || 4173
+const URL = `http://localhost:${PORT}`
+
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: URL,
     headless: true,
   },
   projects: [{ name: 'iPhone 13', use: { ...devices['iPhone 13'] } }],
   webServer: {
-    command: 'npm run preview',
-    url: 'http://localhost:4173',
+    command: `npm run preview -- --port ${PORT} --strictPort`,
+    url: URL,
     reuseExistingServer: true,
   },
 })
