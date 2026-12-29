@@ -1,7 +1,7 @@
 # RM y progresiones — diseño y plan
 
 Fecha: 28/12/2026 · Estado: aprobado · Ticket: FUN-3
-Se apoya en: diseño v1 (15/10), nube (26/12), cuentas (28/12). Cambia una regla de v1: con porcentaje y RM cargado, el peso precargado sale del RM y no de la última sesión.
+Se apoya en: diseño v1 (15/10), nube (26/12), cuentas (28/12). Cambia una regla de v1: con porcentaje y RM cargado, el peso precargado sale del RM y no de la última sesión; y con porcentaje, las repeticiones salen de la rutina.
 
 RM: el peso máximo que se puede levantar una sola vez en un ejercicio.
 
@@ -57,11 +57,11 @@ La semana sale de `planWeek`. En Día y Descanso se cuenta con `session.startedA
 | Resultado | Cuándo | Qué se ve | Qué se precarga |
 |---|---|---|---|
 | `none` | No hay porcentaje, o no hay para esta semana | "Objetivo …", como hoy | Última sesión, como hoy |
-| `noWeek` | Es por semanas y la rutina no tiene duración | "Objetivo …" y "Poné la duración de la rutina en Mis rutinas para saber qué semana es" | Última sesión |
-| `noMax` | Hay porcentaje y falta el RM | "Objetivo 75% · Falta tu RM para calcular los kilos" y botón "Cargar RM" | Última sesión |
-| `ready` | Hay porcentaje y RM | "45 kg" destacado y "75% de tu RM de 61 kg" | Esos kilos en todas las series |
+| `noWeek` | Es por semanas y la rutina no tiene duración | "Objetivo …" y "Poné la duración de la rutina en Mis rutinas para saber qué semana es" | Peso de la última sesión; repeticiones de la rutina |
+| `noMax` | Hay porcentaje y falta el RM | "Objetivo 75% · Falta tu RM para calcular los kilos" y botón "Cargar RM" | Peso de la última sesión; repeticiones de la rutina |
+| `ready` | Hay porcentaje y RM | "45 kg" destacado y "75% de tu RM de 61 kg" | Esos kilos en todas las series; repeticiones de la rutina |
 
-Las repeticiones o la duración se precargan igual que hoy. `prefillFor` recibe un cuarto parámetro opcional, `plannedKg`, que reemplaza el peso. Lo usan sus tres llamadores: `Day.tsx` (al mostrar y al tildar) y `Rest.tsx`, que hoy no recalcula durante el descanso y pasa a hacerlo si cambia el RM.
+Con porcentaje para hoy (`noWeek`, `noMax` o `ready`), las repeticiones o la duración salen de la rutina (`parseReps`; de un rango, el primer número) y no de la última sesión; si la rutina no trae un número ("AMRAP"), quedan las de la última sesión. `prefillFor` recibe como cuarto parámetro opcional el resultado de `plannedLoad`. Lo usan sus tres llamadores: `Day.tsx` (al mostrar y al tildar) y `Rest.tsx`, que hoy no recalcula durante el descanso y pasa a hacerlo si cambia el RM.
 
 **Ejercicio cambiado por una alternativa:** se usa el RM de lo que se está haciendo (`effectiveName`). Sin RM de la alternativa, es `noMax`.
 
@@ -190,3 +190,5 @@ Nombres internos, reparto en componentes, íconos y espaciados, dentro del estil
 - Un lookbehind impedía abrir la app en Safari anterior a 16.4; una prueba recorre `src/` para que no vuelva.
 - Una página vieja podía reescribir el cursor y dejar afuera los RM para siempre: el cursor lleva ahora las tablas en la clave (§6).
 - Menores: la pantalla del ejercicio abre sin poder leer los RM; el Día registra lo que muestra; guardar sin cambios no crea filas; semanas superpuestas son `text`; restaurar cuenta los RM; el foco sigue al borrar y al cerrar la hoja.
+
+**29/12, pedido de Fran después de probar:** con porcentaje, las repeticiones salen de la rutina (4.1).

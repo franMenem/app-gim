@@ -718,6 +718,23 @@ describe('carga por porcentaje del RM', () => {
     await waitFor(async () => expect((await squatLogs()).map((l) => l.weightKg)).toEqual([45]))
   })
 
+  test('con porcentaje las repeticiones salen de la rutina, no de la última sesión', async () => {
+    const previous = await earlierSession()
+    await log(squat, 1, { weightKg: 60, reps: 8, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
+    await addMax('Back Squat', 100)
+    const { user } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1, la que sigue: 75 kg por 5' }))
+    await waitFor(async () => expect((await squatLogs()).filter((l) => l.sessionId === session.id)).toMatchObject([{ weightKg: 75, reps: 5 }]))
+  })
+
+  test('con peso fijo siguen saliendo las repeticiones de la última vez', async () => {
+    await load(squat, '75 kg')
+    const previous = await earlierSession()
+    await log(squat, 1, { weightKg: 60, reps: 8, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
+    renderDay()
+    expect(within(await card('Back Squat')).getByRole('button', { name: 'Serie 1, la que sigue: 60 kg por 8' })).toBeInTheDocument()
+  })
+
   test('cambiar el RM mueve las series sin hacer y no las hechas', async () => {
     await addMax('Back Squat', 61)
     await log(squat, 1, { weightKg: 45 })

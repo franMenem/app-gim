@@ -149,10 +149,8 @@ export function Day() {
   const week = tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined
   const maxOf = (item: RoutineItem) => currentMax.get(exerciseKey(nameOf(item)))?.weightKg
   const loadOf = (item: RoutineItem, maxKg = maxOf(item)) => plannedLoad(item.targetLoad, week, maxKg)
-  const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[], maxKg = maxOf(item)) => {
-    const load = loadOf(item, maxKg)
-    return prefillFor(item.reps, setNumber, lastSession, load.state === 'ready' ? load.lowKg : undefined)
-  }
+  const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[], maxKg = maxOf(item)) =>
+    prefillFor(item.reps, setNumber, lastSession, loadOf(item, maxKg))
 
   const shownValues = (item: RoutineItem, setNumber: number): SetValues => {
     const log = doneByKey.get(keyOf(item.id, setNumber))

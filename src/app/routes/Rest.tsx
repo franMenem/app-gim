@@ -157,7 +157,7 @@ export function Rest() {
   if (next && nextItem && nextName && currentMax && lastSession && lastSession.key === nextKey) {
     const week = tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined
     const load = plannedLoad(nextItem.targetLoad, week, currentMax.get(exerciseKey(nextName))?.weightKg)
-    nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load.state === 'ready' ? load.lowKg : undefined))
+    nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }
   const head = splitDayTitle(day.title).head
 
