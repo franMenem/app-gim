@@ -268,3 +268,40 @@ describe('BackupPanel y las carreras', () => {
     expect(screen.queryByText(KEPT_RUNS)).not.toBeInTheDocument()
   })
 })
+
+describe('BackupPanel con todo a la vez: avisos, stock, agua, dieta y carreras', () => {
+  const addAll = async () => {
+    await seedRoutine()
+    await repos.reminders.create({ name: 'Zinc', timeOfDay: '09:00', days: [1], stock: { unit: 'g', dose: 5, warnDays: 3, count: 300 } })
+    await repos.water.add('2026-10-19', 250)
+    await repos.diet.addItems('new', 'lunch', 'new', [{ id: 'x', name: 'Fruta' }])
+    await repos.runs.save({ day: '2026-12-28', name: 'Rodaje', distanceMeters: 1000 })
+  }
+  const counts = () => Promise.all([db.reminders, db.reminderPlans, db.stockEvents, db.waterLogs, db.dietDays, db.runs].map((t) => t.count()))
+
+  test('con las tablas en el archivo nombra lo que se reemplaza y cuenta las carreras', async () => {
+    await addAll()
+    await choose(await exportBackup())
+
+    expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos, lo tomado, el agua, tu dieta y lo anotado sin calorías, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
+    expect(screen.getByText(/El respaldo tiene .* y 1 carrera\./)).toBeInTheDocument()
+    expect(screen.queryByText(/quedan? como (está|están)\./)).not.toBeInTheDocument()
+  })
+
+  test('sin las tablas en el archivo dice qué queda, y queda', async () => {
+    await addAll()
+    const {
+      reminders: _r, reminderLogs: _l, reminderPlans: _p, stockEvents: _s, waterLogs: _w, waterGoals: _g,
+      dietDays: _d, dietNotes: _n, foodMarks: _m, runs: _c, ...old
+    } = await exportBackup()
+    const { user } = await choose(old)
+
+    for (const kept of ['Los avisos y lo tomado quedan como están.', 'El agua anotada queda como está.', 'Tu dieta y lo anotado sin calorías quedan como están.', 'Las carreras quedan como están.']) {
+      expect(screen.getByText(kept)).toBeInTheDocument()
+    }
+    expect(screen.getByText('Se reemplazan los demás datos en todos tus dispositivos.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar los demás datos' }))
+    await screen.findByText('Listo: se restauraron tus datos.')
+    expect(await counts()).toEqual([1, 1, 1, 1, 1, 1])
+  })
+})
