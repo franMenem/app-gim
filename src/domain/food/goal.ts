@@ -14,6 +14,14 @@ export function parseGoal(text: string): number | undefined {
   return value >= GOAL_MIN && value <= GOAL_MAX ? value : undefined
 }
 
+/** El texto que dejan − y + desde lo escrito; `undefined` si el botón va apagado. */
+export function stepGoal(text: string, direction: 1 | -1): string | undefined {
+  const value = parseAmount(text)
+  if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
+  if (direction > 0 ? value >= GOAL_MAX : value <= GOAL_MIN) return undefined
+  return formatInt(Math.min(GOAL_MAX, Math.max(GOAL_MIN, value + direction * GOAL_STEP)))
+}
+
 /** El registro que vale ese día. `undefined`: nunca hubo; sin `kcal`: está puesto sin objetivo. */
 export function currentGoal(goals: readonly CalorieGoal[], day: string): CalorieGoal | undefined {
   let current: CalorieGoal | undefined

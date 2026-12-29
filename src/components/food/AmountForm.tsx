@@ -5,6 +5,7 @@ import type { FoodOption } from '../../domain/food/search'
 import { dayTotals } from '../../domain/food/totals'
 import { SaveFooter, useSaving } from './Saving'
 import { Segmented } from './Segmented'
+import { StepButton } from './StepButton'
 
 type Props = {
   option: FoodOption
@@ -57,9 +58,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
 
       <div className={`${card} flex flex-col gap-1 px-4 py-5`}>
         <div className="flex items-center gap-2">
-          <StepButton label="Menos" onClick={() => change(stepAmount(amount, -1))}>
-            <path d="M5 12h14" />
-          </StepButton>
+          <StepButton label="Menos" onClick={() => change(stepAmount(amount, -1))} />
           <input
             aria-label="Cantidad"
             inputMode="decimal"
@@ -72,9 +71,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
             aria-describedby={error ? errorId : undefined}
             className="w-full min-w-0 flex-1 bg-transparent text-center font-display text-[60px] font-bold leading-none text-fg"
           />
-          <StepButton label="Más" onClick={() => change(stepAmount(amount, 1))}>
-            <path d="M12 5v14M5 12h14" />
-          </StepButton>
+          <StepButton label="Más" more onClick={() => change(stepAmount(amount, 1))} />
         </div>
         <p className="m-0 text-center text-muted">
           {amount.mode === 'units'
@@ -101,20 +98,5 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, c
 
       <SaveFooter saving={saving} submitLabel={submitLabel} disabled={!data} onRemove={onRemove && (() => void saving.run(onRemove))} />
     </form>
-  )
-}
-
-function StepButton({ label, onClick, children }: { label: string; onClick(): void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="flex h-14 w-14 flex-none items-center justify-center rounded-xl border border-line bg-ground"
-    >
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-        {children}
-      </svg>
-    </button>
   )
 }

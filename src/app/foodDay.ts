@@ -101,7 +101,7 @@ export function useToday(): string {
 // dónde está la persona ahora: guardar tarda, y mientras puede haberse ido de la pantalla que guarda
 let here: Location
 const FOOD = /^\/comida(\/|$)/
-const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento)(\/|$)/
+const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento|objetivo)(\/|$)/
 // con qué reemplazar la entrada a la que se llega, mientras el historial retrocede; `noted`: es el día de lo anotado
 let returning: { path: string; noted: boolean } | undefined
 
