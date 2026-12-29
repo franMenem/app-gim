@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { CaloriesChart } from '../../components/food/CaloriesChart'
 import { FoodPage } from '../../components/food/FoodPage'
@@ -7,6 +7,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { useEntriesBetween, useGoals } from '../../data/foodHooks'
 import { formatInt } from '../../domain/food/numbers'
 import { trend, trendStart, weekAverage, type TrendRange } from '../../domain/food/trend'
+import type { FoodEntry } from '../../domain/types'
 import { useToday } from '../foodDay'
 import { stepsBack } from '../foodPaths'
 
@@ -16,7 +17,10 @@ export function FoodCalories() {
   const today = useToday()
   const { state } = useLocation()
   const [range, setRange] = useState<TrendRange>('days')
-  const entries = useEntriesBetween(trendStart(today), today)
+  // a la medianoche se vuelve a leer: mientras, quedan las de antes y el gráfico no se desmonta
+  const read = useRef<FoodEntry[]>()
+  read.current = useEntriesBetween(trendStart(today), today) ?? read.current
+  const entries = read.current
   const goals = useGoals()
 
   return (

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { FoodPage } from '../../components/food/FoodPage'
 import { SaveFooter, useSaving } from '../../components/food/Saving'
 import { StepButton } from '../../components/food/StepButton'
@@ -10,27 +10,26 @@ import { useRepos } from '../../data/ReposProvider'
 import { localDay } from '../../domain/food/days'
 import { GOAL_ERROR, goalFor, parseGoal, stepGoal } from '../../domain/food/goal'
 import { formatInt } from '../../domain/food/numbers'
-import { useGoToNotedDay, useToday } from '../foodDay'
-import { dayPath, stepsBack } from '../foodPaths'
+import { useToday } from '../foodDay'
+import { stepsBack } from '../foodPaths'
 
 export function FoodGoal() {
   const today = useToday()
   const { state } = useLocation()
   const goals = useGoals()
-  // el día que se estaba mirando; sin él, hoy, aunque pase la medianoche
-  const day = (state as { dia?: string } | null)?.dia
 
   return (
     <FoodPage>
-      <ScreenHeader title="Objetivo del día" back={dayPath(day ?? today, today)} backLabel="Volver a Comida" pop={stepsBack(state) > 0} />
-      {goals ? <GoalForm current={goalFor(goals, today)} day={day} /> : <p aria-busy="true" className="m-0 text-muted">Cargando…</p>}
+      <ScreenHeader title="Objetivo del día" back="/comida" backLabel="Volver a Comida" pop={stepsBack(state) > 0} />
+      {goals ? <GoalForm current={goalFor(goals, today)} /> : <p aria-busy="true" className="m-0 text-muted">Cargando…</p>}
     </FoodPage>
   )
 }
 
-function GoalForm({ current, day }: { current?: number; day?: string }) {
+function GoalForm({ current }: { current?: number }) {
   const repo = useRepos().food
-  const goToDay = useGoToNotedDay()
+  const navigate = useNavigate()
+  const { state } = useLocation()
   const saving = useSaving()
   // sin tocar, muestra el vigente; lo que llegue de otro lado no pisa lo escrito
   const [typed, setTyped] = useState<string>()
@@ -47,15 +46,17 @@ function GoalForm({ current, day }: { current?: number; day?: string }) {
   const save = (kcal?: number) =>
     saving.run(async () => {
       await repo.setGoal(localDay(new Date()), kcal)
-      return () => goToDay(day ?? localDay(new Date()))
+      // como la flecha: el objetivo no es una anotación, así que si toca volver a hoy, se vuelve
+      return () => (stepsBack(state) > 0 ? navigate(-1) : navigate('/comida', { replace: true }))
     })
 
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     saving.clearFailure()
     const kcal = parseGoal(text)
-    if (kcal === undefined) return setInvalid(true)
-    void save(kcal)
+    if (kcal !== undefined) return void save(kcal)
+    setInvalid(true)
+    ;(event.currentTarget.elements.namedItem('kcal') as HTMLInputElement).focus()
   }
 
   return (
@@ -65,6 +66,7 @@ function GoalForm({ current, day }: { current?: number; day?: string }) {
           <StepButton label="50 menos" disabled={less === undefined} onClick={() => change(less!)} />
           <div className="flex min-w-0 flex-1 flex-col items-center">
             <input
+              name="kcal"
               aria-label="kcal por día"
               inputMode="numeric"
               autoComplete="off"

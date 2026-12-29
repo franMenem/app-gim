@@ -174,3 +174,32 @@ test('pasada la medianoche se recalcula', async () => {
   expect(await screen.findByText('1 de 7 días anotados')).toBeInTheDocument()
   expect((await items()).slice(-1)[0]).toBe('mié 11 mar: sin anotar')
 })
+
+test('a la medianoche la barra elegida sigue elegida, sin volver a "Cargando…"', async () => {
+  vi.setSystemTime(new Date(2026, 2, 10, 23, 59))
+  await ate('2026-03-07', 2000)
+  const { user } = renderApp('/comida/calorias')
+  await list()
+  await user.click(bar(/sáb 7 mar/))
+  await ate('2026-03-11', 800) // del día que empieza
+  vi.setSystemTime(new Date(2026, 2, 11, 0, 1))
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'mié 11 mar: 800 kcal' })).toBeInTheDocument()
+  expect(bar(/sáb 7 mar/)).toHaveAttribute('aria-pressed', 'true')
+  expect(detail()).toHaveTextContent('sáb 7 mar: 2.000 kcal')
+})
+
+test('la línea del objetivo: un tramo, el corte y otro tramo', async () => {
+  // columnas 0 a 13: del 25 feb al 10 mar
+  await repos.food.setGoal('2026-02-27', 2000)
+  await repos.food.setGoal('2026-03-02')
+  await repos.food.setGoal('2026-03-06', 2500)
+  await ate('2026-03-09', 500)
+  renderApp('/comida/calorias')
+  await list()
+  const lines = [...screen.getByRole('figure').querySelectorAll('line')]
+  const spans = lines.map((line) => ['x1', 'x2', 'y1'].map((name) => Math.round(parseFloat(line.getAttribute(name)!))))
+  // [desde, hasta, altura] en %: columnas 2 a 4 con 2.000 y 9 a 13 con 2.500, sobre una escala de 2.500
+  expect(spans).toEqual([[14, 36, 20], [64, 100, 0]])
+})

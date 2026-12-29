@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { act, screen, waitFor } from '@testing-library/react'
 import { db } from '../data/db'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
@@ -63,6 +63,7 @@ test.each(['', '1199', '6001', '2200,5', 'mucho'])('"%s" no se guarda', async (t
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await app.user.click(button('Guardar'))
   expect(screen.getByRole('alert')).toHaveTextContent(ERROR)
+  expect(await field()).toHaveFocus()
   expect(await field()).toHaveAttribute('aria-invalid', 'true')
   expect(await field()).toHaveAccessibleDescription(ERROR)
   expect(await field()).toHaveValue(text)
@@ -194,4 +195,72 @@ test('tocar dos veces no guarda dos veces', async () => {
   await app.user.dblClick(button('Guardar'))
   await waitFor(() => expect(app.location()).toBe('/comida'))
   expect(put).toHaveBeenCalledTimes(1)
+})
+
+/** La app queda oculta y vuelve a verse en `when`. */
+function awayUntil(when: Date) {
+  const show = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  }
+  show('hidden')
+  vi.setSystemTime(when)
+  show('visible')
+}
+
+/** Toca el "+" de la cena, anota y dice en qué día quedó. */
+async function noteDinner(app: ReturnType<typeof renderApp>) {
+  await app.user.click(await screen.findByRole('link', { name: 'Agregar a cena' }))
+  await app.user.type(screen.getByRole('searchbox'), 'banana')
+  await app.user.click((await screen.findAllByRole('link', { name: /Banana/ }))[0])
+  await screen.findByRole('textbox', { name: 'Cantidad' })
+  await app.user.click(button('Anotar'))
+  await waitFor(async () => expect(await db.foodEntries.count()).toBe(1))
+  return (await db.foodEntries.toArray())[0].day
+}
+
+describe.each([['Guardar'], ['Usar sin objetivo']])('"%s", abierto desde ayer', (name) => {
+  async function leave(when?: Date) {
+    await repos.food.setGoal('2026-03-01', 2000)
+    const app = await openGoal(`/comida?dia=${YESTERDAY}`)
+    if (when) awayUntil(when)
+    await app.user.click(button(name))
+    await waitFor(() => expect(app.location()).not.toBe('/comida/objetivo'))
+    await act(() => new Promise<void>((done) => setTimeout(done, 50)))
+    return app
+  }
+
+  test.each([
+    ['40 minutos', new Date(2026, 2, 10, 12, 40), TODAY],
+    ['hasta el día siguiente', new Date(2026, 2, 11, 9, 0), '2026-03-11'],
+  ])('tras %s oculta va a hoy, y ahí se anota', async (_time, when, today) => {
+    const app = await leave(when)
+    expect(app.location()).toBe('/comida')
+    expect(await noteDinner(app)).toBe(today)
+  })
+
+  test('sin ausencia vuelve a ayer, sin el objetivo atrás', async () => {
+    const app = await leave()
+    expect(app.location()).toBe(`/comida?dia=${YESTERDAY}`)
+    await app.back()
+    expect(app.location()).toBe('/rutina')
+    await app.forward()
+    expect(await noteDinner(app)).toBe(YESTERDAY)
+  })
+})
+
+test('si se sale mientras se guarda, no la mueve', async () => {
+  const app = await openGoal()
+  await type(app, '2200')
+  let release!: () => void
+  const gate = new Promise<void>((done) => {
+    release = done
+  })
+  const real = db.calorieGoals.put.bind(db.calorieGoals)
+  vi.spyOn(db.calorieGoals, 'put').mockImplementation(((row: Parameters<typeof real>[0]) => gate.then(() => real(row))) as typeof real)
+  await app.user.click(button('Guardar'))
+  await app.go('/rutina')
+  release()
+  await act(() => new Promise<void>((done) => setTimeout(done, 100)))
+  expect(app.location()).toBe('/rutina')
 })
