@@ -63,6 +63,14 @@ describe('interruptor de este teléfono', () => {
     expect(phone.disable).toHaveBeenCalled()
   })
 
+  test('se puede apagar aunque la clave no llegue', async () => {
+    const fake = fakePhone({ status: 'on' })
+    fake.phone.loadKey.mockImplementation(() => new Promise(() => undefined))
+    const { user } = renderReminders({}, '/avisos', fake)
+    await user.click(phoneSwitch())
+    expect(fake.phone.disable).toHaveBeenCalled()
+  })
+
   test('mientras comprueba o trabaja está deshabilitado', async () => {
     const { set, phone } = renderReminders({ status: 'loading' })
     await waitFor(() => expect(phone.loadKey).toHaveBeenCalled())

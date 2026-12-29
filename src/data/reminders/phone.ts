@@ -23,6 +23,8 @@ export type PhoneState = {
   hasKey: boolean
   /** En Hoy se cerró el cartel de avisos apagados. */
   noticeHidden: boolean
+  /** Acá se prendieron y no se apagaron, aunque ya no lleguen: sin esto, estar bloqueado es lo que se eligió. */
+  wasOn: boolean
 }
 
 export interface PhoneReminders {
@@ -43,6 +45,8 @@ export interface PhoneReminders {
   leave(): Promise<void>
   /** Se cambió o se volvió a poner la contraseña: el teléfono se manda de nuevo. */
   accessRenewed(): void
+  /** La sincronización dio 401: se comprueba ya, sin esperar la hora. */
+  accessDenied(): Promise<void>
 }
 
 type Sent = { at: number; endpoint: string; timezone: string }
@@ -79,6 +83,8 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
   let renewals = 0
   let running: Promise<void> | undefined
   let again = false
+  /** La baja local en curso: prender la espera, o se quedaría con la suscripción que se está yendo. */
+  let dropping: Promise<unknown> = Promise.resolve()
   let state: PhoneState | undefined
 
   function read(): Saved {
@@ -120,6 +126,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
   function snapshot(): PhoneState {
     return {
       status: status(), busy, hasKey: publicKey !== undefined, noticeHidden: read().hidden === true,
+      wasOn: read().on === true,
       ...(error ? { error } : {}),
     }
   }
@@ -127,7 +134,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
   function publish(): void {
     const next = snapshot()
     const previous = state
-    if (previous && (['status', 'error', 'busy', 'hasKey', 'noticeHidden'] as const).every(k => previous[k] === next[k])) return
+    if (previous && (['status', 'error', 'busy', 'hasKey', 'noticeHidden', 'wasOn'] as const).every(k => previous[k] === next[k])) return
     state = next
     listeners.forEach(listener => listener())
   }
@@ -291,6 +298,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     let subscription: PushSubscription | null = null
     try {
       if ((await asked) !== 'granted') return
+      await dropping
       subscription = await currentSubscription()
       if (subscription && !sameKey(subscription, key)) {
         await subscription.unsubscribe()
@@ -342,18 +350,22 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     return turnOn(asked, publicKey)
   }
 
-  /** La baja local y la del servidor. No falla: sin señal alcanza con la local, el próximo envío da 410. */
-  async function turnOff(known: string | undefined): Promise<void> {
-    let endpoint = known
+  /** Devuelve la dirección que tenía. No falla. */
+  async function dropCurrent(): Promise<string | undefined> {
     try {
       const subscription = pushSupport() === 'ok' ? await currentSubscription() : null
-      if (subscription) {
-        endpoint = subscription.endpoint
-        await drop(subscription)
-      }
+      if (subscription) await drop(subscription)
+      return subscription?.endpoint
     } catch {
-      // sin service worker queda el aviso al servidor
+      return undefined // sin service worker queda el aviso al servidor
     }
+  }
+
+  /** La baja local y la del servidor. No falla: sin señal alcanza con la local, el próximo envío da 410. */
+  async function turnOff(known: string | undefined): Promise<void> {
+    const dropped = dropCurrent()
+    dropping = dropped
+    const endpoint = (await dropped) ?? known
     try {
       if (endpoint) await api.forget(endpoint)
     } catch {
@@ -450,6 +462,12 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       change({ sent: undefined, expired: undefined })
       publish()
       void recheck()
+    },
+    accessDenied() {
+      const { on, expired } = read()
+      if (!on || expired) return Promise.resolve()
+      change({ sent: undefined })
+      return recheck()
     },
   }
 }

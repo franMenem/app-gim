@@ -22,7 +22,7 @@ const NOTES: Record<Exclude<PhoneStatus, keyof typeof SWITCH_TEXT>, [title: stri
 
 const action = 'mt-2 flex h-11 items-center justify-center rounded-[10px] bg-power text-[15px] font-bold text-ground disabled:opacity-40'
 
-/** `ready`: ya se pidió la clave. Antes, el primer toque daría "sin señal". `onToggle` se llama en el mismo toque. */
+/** `ready`: ya se pidió la clave. Antes, prender daría "sin señal"; apagar no la usa. `onToggle` se llama en el mismo toque. */
 export function PhoneCard({ status, busy, ready, onToggle }: Pick<PhoneState, 'status' | 'busy'> & { ready: boolean; onToggle(): void }) {
   if (status === 'loading' || status === 'off' || status === 'on') {
     return (
@@ -38,7 +38,7 @@ export function PhoneCard({ status, busy, ready, onToggle }: Pick<PhoneState, 's
         <Switch
           label="Avisos en este teléfono"
           checked={status !== 'off'}
-          disabled={!ready || busy || status === 'loading'}
+          disabled={(!ready && status !== 'on') || busy || status === 'loading'}
           onClick={onToggle}
         />
       </div>

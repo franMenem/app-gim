@@ -46,7 +46,7 @@ const link = 'font-semibold text-power underline'
 
 /** Debajo del título: hay avisos activos y en este teléfono no van a sonar. */
 export function RemindersNotice() {
-  const { status, hasKey, noticeHidden, hideNotice } = usePhoneReminders()
+  const { status, hasKey, noticeHidden, wasOn, hideNotice, disable } = usePhoneReminders()
   const active = useHasActiveReminders()
   if (!active) return null
 
@@ -61,13 +61,20 @@ export function RemindersNotice() {
     )
   }
 
-  if (status !== 'off' || !hasKey || noticeHidden) return null
+  const lost = wasOn && (status === 'stopped' || status === 'blocked')
+  if (!lost && (status !== 'off' || !hasKey || noticeHidden)) return null
   return (
     <div className={box}>
-      <p className={text}>
-        Apagados en este teléfono. <Link to="/avisos" className={link}>Prender</Link>
+      <p className={`${text} py-2`}>
+        {lost ? 'Este teléfono dejó de recibir avisos.' : 'Apagados en este teléfono.'}{' '}
+        <Link to="/avisos" className={link}>{lost ? 'Ver cómo arreglarlo' : 'Prender'}</Link>
       </p>
-      <button type="button" aria-label="Cerrar" onClick={hideNotice} className="flex h-11 w-11 flex-none items-center justify-center text-powersoft">
+      <button
+        type="button"
+        aria-label={lost ? 'Dejarlos apagados en este teléfono' : 'Cerrar'}
+        onClick={lost ? () => void disable() : hideNotice}
+        className="flex h-11 w-11 flex-none items-center justify-center text-powersoft"
+      >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>

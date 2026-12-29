@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import type { PhoneReminders, PhoneState } from '../data/reminders/phone'
 
 export function fakePhone(initial: Partial<PhoneState> = {}) {
-  let state: PhoneState = { status: 'off', busy: false, hasKey: true, noticeHidden: false, ...initial }
+  let state: PhoneState = { status: 'off', busy: false, hasKey: true, noticeHidden: false, wasOn: false, ...initial }
   const listeners = new Set<() => void>()
   const set = (patch: Partial<PhoneState>) => {
     state = { ...state, ...patch }
@@ -24,6 +24,7 @@ export function fakePhone(initial: Partial<PhoneState> = {}) {
     check: async () => undefined,
     leave: async () => undefined,
     accessRenewed: () => undefined,
+    accessDenied: async () => undefined,
   } satisfies PhoneReminders
   return { phone, set }
 }

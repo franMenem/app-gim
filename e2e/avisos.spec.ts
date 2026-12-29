@@ -352,6 +352,8 @@ test('la app armada: el service worker suma avisos-sw.js, navega al recibir el m
   // si `importScripts` no hubiera podido cargar el archivo, no se habría instalado
   expect(worker.state).toBe('activated')
   expect(worker.sw.body).toMatch(/importScripts\(["']avisos-sw\.js["']\)/)
+  // sin esto, el botón de actualizar la app no haría nada
+  expect(worker.sw.body).toContain('SKIP_WAITING')
   expect(worker.avisos.status).toBe(200)
   expect(worker.avisos.body).toContain('AVISOS_NAVEGAR')
 

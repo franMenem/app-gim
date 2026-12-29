@@ -171,6 +171,23 @@ describe('avisos apagados en este teléfono', () => {
     expect(screen.queryByText(/contraseña/)).not.toBeInTheDocument()
   })
 
+  test.each(['stopped', 'blocked'] as const)('%s: dice que dejó de recibir, lleva a Avisos y se pueden dejar apagados', async status => {
+    await create('Creatina')
+    const { user, phone } = renderHome({ status, wasOn: true, noticeHidden: true })
+    expect(await screen.findByText('Este teléfono dejó de recibir avisos.', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver cómo arreglarlo' })).toHaveAttribute('href', '/avisos')
+    await user.click(screen.getByRole('button', { name: 'Dejarlos apagados en este teléfono' }))
+    expect(phone.disable).toHaveBeenCalled()
+  })
+
+  test('bloqueado sin haberlos prendido acá: no dice nada', async () => {
+    await create('Creatina')
+    renderHome({ status: 'blocked' })
+    await screen.findByRole('button', { name: 'Tomado' })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(screen.queryByText(/dejó de recibir/)).not.toBeInTheDocument()
+  })
+
   test('con el acceso vencido dice que no va a sonar, con el enlace a Cuenta', async () => {
     await create('Creatina')
     renderHome({ status: 'expired', noticeHidden: true })

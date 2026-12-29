@@ -420,6 +420,46 @@ describe('mantenerlo vivo', () => {
   })
 })
 
+describe('la sincronización dio 401', () => {
+  test('lo comprueba ya, sin esperar la hora, y queda vencido', async () => {
+    const phone = await turnedOn()
+    await phone.check()
+    expect(api.register).not.toHaveBeenCalled()
+    api.register.mockImplementation(fail('no_access'))
+    await phone.accessDenied()
+    expect(status(phone)).toBe('expired')
+    // ya se sabe: no vuelve a preguntar
+    api.register.mockClear()
+    await phone.accessDenied()
+    expect(api.register).not.toHaveBeenCalled()
+  })
+
+  test('si mientras tanto se puso la contraseña, sigue prendido', async () => {
+    const phone = await turnedOn()
+    await phone.check()
+    await phone.accessDenied()
+    expect(api.register).toHaveBeenCalledTimes(1)
+    expect(status(phone)).toBe('on')
+  })
+
+  test('apagados acá no hace nada', async () => {
+    const phone = phoneOf()
+    await phone.accessDenied()
+    expect(api.publicKey).not.toHaveBeenCalled()
+    expect(status(phone)).toBe('off')
+  })
+})
+
+test('sabe si acá estaban prendidos, también con el permiso denegado', async () => {
+  expect(phoneOf().getState().wasOn).toBe(false)
+  const phone = await turnedOn()
+  push.state.permission = 'denied'
+  await phone.check()
+  expect(phone.getState()).toMatchObject({ status: 'blocked', wasOn: true })
+  await phone.disable()
+  expect(phone.getState()).toMatchObject({ status: 'blocked', wasOn: false })
+})
+
 describe('apagar y salir', () => {
   test('apagar da de baja en el teléfono y en el servidor', async () => {
     const phone = await turnedOn()
@@ -429,6 +469,33 @@ describe('apagar y salir', () => {
     expect(api.forget).toHaveBeenCalledWith(sub.endpoint)
     expect(status(phone)).toBe('off')
     expect(status(phoneOf())).toBe('off')
+  })
+
+  test('prender antes de que termine de apagarse deja una suscripción nueva, registrada y sin dar de baja', async () => {
+    const phone = await turnedOn()
+    await phone.loadKey()
+    const old = push.state.subscription!
+    const unsubscribe = old.unsubscribe.getMockImplementation()!
+    let finish = () => undefined as void
+    const slow = new Promise<void>(resolve => { finish = resolve })
+    old.unsubscribe.mockImplementation(async () => {
+      await slow
+      return unsubscribe()
+    })
+
+    const off = phone.disable()
+    const on = phone.enable()
+    expect(push.requestPermission).toHaveBeenCalled() // en el mismo toque
+    await settle()
+    finish()
+    await Promise.all([off, on])
+
+    const current = push.state.subscription!
+    expect(status(phone)).toBe('on')
+    expect(current).not.toBeNull()
+    expect(current.endpoint).not.toBe(old.endpoint)
+    expect(api.register).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: current.endpoint }))
+    expect(api.forget).not.toHaveBeenCalledWith(current.endpoint)
   })
 
   test('sin señal queda apagado igual', async () => {

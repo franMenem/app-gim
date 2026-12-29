@@ -1,16 +1,16 @@
 /** Lo que `App` hace por los avisos del teléfono. */
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { CloudProvider } from '../data/CloudProvider'
-import type { PhoneReminders } from '../data/reminders/phone'
 import { ReposProvider } from '../data/ReposProvider'
+import { fakePhone } from '../test/fakePhone'
 import { repos, resetDb } from '../test/renderScreen'
 import { App } from './App'
 
 const ana = { id: 'a1', username: 'ana', isOwner: false }
-const loadKey = vi.fn(async () => undefined)
-const phone = { loadKey } as unknown as PhoneReminders
+const { phone } = fakePhone()
+const { loadKey } = phone
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -42,6 +42,7 @@ test('tocar una notificación con la app abierta navega al aviso', () => {
   app()
   post({ type: 'AVISOS_NAVEGAR', url: `${location.origin}/avisos?aviso=x&dia=2026-12-28` })
   expect(document.querySelector('output')!.textContent).toBe('/avisos?aviso=x&dia=2026-12-28')
+  expect(screen.getByRole('heading', { level: 1, name: 'Avisos' })).toBeInTheDocument()
 })
 
 test.each([

@@ -196,7 +196,9 @@ activos; mientras no se sepa, Hoy no dice nada sobre los avisos apagados.
 **Dónde se anota que acá están prendidos.** En `localStorage`, por cuenta. No va en `meta`, porque restaurar un respaldo la
 borraría. Salir de la cuenta la borra: al volver a entrar, o si entra otra persona, los avisos empiezan apagados en ese
 teléfono. Si hay avisos activos y acá están apagados, Hoy lo dice debajo del título, con el enlace a Avisos.
-Se puede cerrar y no vuelve en ese dispositivo (hasta salir de la cuenta); no aparece si el servidor no tiene la clave.
+Se puede cerrar y no vuelve en ese dispositivo (hasta salir de la cuenta); no aparece si el servidor no tiene la clave. Si
+acá estaban prendidos y dejaron de llegar (iOS cortó la suscripción o se bloqueó el permiso), Hoy también lo dice, con el
+enlace a Avisos; cerrar ese cartel los deja apagados en este teléfono.
 
 **Mantenerlo vivo.** iOS no avisa si la suscripción cambia. Por eso, al abrir la app o volver a ella, si acá estaban
 prendidos se mira la suscripción:
@@ -208,7 +210,7 @@ prendidos se mira la suscripción:
 | Permiso denegado | Muestra cómo volver a darlo en Ajustes |
 | Permiso sin contestar (iOS lo reinició) | "Este teléfono dejó de recibir avisos" con el botón, que lo vuelve a pedir |
 | El servidor contesta `subscription_gone` | Da de baja la suscripción y se suscribe de nuevo; si iOS no deja, "Este teléfono dejó de recibir avisos" con el botón |
-| El servidor contesta 401 (el acceso venció) | Avisos y Hoy dicen "Este teléfono no va a sonar hasta que pongas tu contraseña", con el enlace a Cuenta |
+| El servidor contesta 401 (el acceso venció), acá o al sincronizar | Avisos y Hoy dicen "Este teléfono no va a sonar hasta que pongas tu contraseña", con el enlace a Cuenta |
 
 **Apagar y salir.** Apagar da de baja la suscripción en el teléfono y en el servidor. Salir de la cuenta también. Sin señal
 alcanza con la baja local: el próximo envío da 410 y el servidor deja de mandarle.
@@ -324,6 +326,10 @@ Ronda 4: 0 graves, 1 alto (el texto "puede no sonar", agregado en la ronda 3, er
 bajos. Se aceptaron todos; el de la suscripción vencida, con una columna en lugar de una tabla aparte.
 
 Ronda 5: sin graves ni altos; 1 medio (faltaba cómo volver atrás) y 6 bajos. Se aceptaron todos. Corte normal.
+
+Revisión del código terminado, 29/12/2026, por un agente que no lo había visto: sin graves ni altos; 2 medios (Hoy callaba si
+el teléfono dejaba de recibir; apagar y prender enseguida podía dejarlo prendido sin suscripción) y 3 bajos. Se corrigieron
+los cinco.
 
 En las cinco rondas no se rechazó ningún hallazgo. Queda sin verificar, porque hace falta publicar o un iPhone: la precisión
 de la demora, que la cola y el horario lleguen a la función, y todo lo que hace iOS al recibir y tocar el aviso.
