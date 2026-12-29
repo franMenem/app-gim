@@ -95,3 +95,21 @@ def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select count(*) from routines").fetchone() == (1,)
         assert conn.execute("select count(*) from server_identity").fetchone() == (1,)
+
+
+def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_pg):
+    """La 007 va después de publicadas las cuatro primeras, con rutinas guardadas."""
+    with psycopg.connect(empty_pg, autocommit=True) as conn:
+        conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
+        for name in MIGRATIONS:
+            if name >= "005":
+                break
+            conn.execute((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"))
+            conn.execute("insert into schema_migrations (name) values (%s)", [name])
+        conn.execute(
+            "insert into routines (owner_id, id, name, format_version, is_active, created_at, updated_at, rev) "
+            "values ('fran', 'r1', 'x', 1, true, now(), now(), nextval('sync_rev'))"
+        )
+    assert "007_routine_week.sql" in migrate(empty_pg)
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select current_week, week_started_at from routines").fetchone() == (None, None)

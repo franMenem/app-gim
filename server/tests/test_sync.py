@@ -59,7 +59,7 @@ def table_state(url):
 
 
 FULL = [
-    put("routines", routine(durationWeeks=6, activatedAt=T0)),
+    put("routines", routine(durationWeeks=6, activatedAt=T0, currentWeek=2, weekStartedAt=stamp(30, 5))),
     put("routineDays", routine_day(title="Pierna", notice="Cuidá la rodilla")),
     put(
         "routineItems",
@@ -196,6 +196,12 @@ def test_el_mismo_id_varias_veces_en_un_pedido_se_aplica_en_orden(api):
     assert body["changes"] == [put("routines", routine(name="tres", updated=stamp(3)))]
 
 
+def test_una_rutina_sin_semana_elegida_vuelve_sin_esos_campos(api):
+    sync(api, 0, [put("routines", routine())])
+    row = everything(api)["routines", "r1"]
+    assert "currentWeek" not in row and "weekStartedAt" not in row
+
+
 def bad_row(**fields):
     return {**routine("mala"), **fields}
 
@@ -208,6 +214,9 @@ def bad_row(**fields):
         bad_row(durationWeeks=None),
         bad_row(durationWeeks=1.5),
         bad_row(durationWeeks=10**12),
+        bad_row(currentWeek=None),
+        bad_row(currentWeek=2.5),
+        bad_row(weekStartedAt="2026-12-21"),
         bad_row(formatVersion="1"),
         bad_row(isActive=1),
         bad_row(updatedAt="ayer"),

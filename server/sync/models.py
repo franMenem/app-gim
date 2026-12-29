@@ -97,6 +97,8 @@ class Routine(Row):
     duration_weeks: Int | None = None
     is_active: bool
     activated_at: Stamp | None = None
+    current_week: Int | None = None
+    week_started_at: Stamp | None = None
 
 
 class RoutineDay(Row):

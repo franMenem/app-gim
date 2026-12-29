@@ -43,7 +43,7 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
 const STAMP = { id: str, createdAt: date, updatedAt: date }
 
 const ROW_CHECKS = {
-  routines: shape({ ...STAMP, name: str, formatVersion: int, isActive: bool }, { durationWeeks: int, activatedAt: date }),
+  routines: shape({ ...STAMP, name: str, formatVersion: int, isActive: bool }, { durationWeeks: int, activatedAt: date, currentWeek: int, weekStartedAt: date }),
   routineDays: shape({ ...STAMP, routineId: str, position: int, name: str }, { title: str, notice: str }),
   routineItems: shape(
     { ...STAMP, dayId: str, position: int, block: str, name: str, sets: int, reps: str, alternatives: arrayOf(shape({ name: str }, { note: str })) },
