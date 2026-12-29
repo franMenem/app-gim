@@ -50,7 +50,7 @@ RM: el peso máximo que se puede levantar una sola vez en un ejercicio.
 - "RPE 7", "75 kg", "bajar 10%", "RPE 8 (75%)": texto. Se prefiere no calcular antes que calcular mal.
 - Rango: se muestran los dos ("42,5 a 45 kg") y se precarga el más bajo.
 
-La semana es la que la persona eligió en la rutina (`routineWeek`; ver el diseño de la semana a mano, 29/12). En Día, Descanso y Cierre vale la de la rutina de la sesión.
+La semana es la que la persona eligió en la rutina o, mientras no la eligió, la que la app propone (`routineWeek`; ver el diseño de la semana a mano, 29/12). En Día, Descanso y Cierre vale la de la rutina de la sesión.
 
 `plannedLoad(item, week, max)` da uno de estos resultados:
 
