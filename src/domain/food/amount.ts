@@ -53,6 +53,18 @@ export function amountError(amount: Amount, measure: FoodOption['measure']): str
   return undefined
 }
 
+/** De dónde salen los valores de un alimento de la tabla; los propios no dicen nada. */
+export function originNote(origin: FoodOption['origin'], measure: FoodOption['measure']): string | undefined {
+  if (!origin) return undefined
+  const how = measure === 'ml' ? 'Si sabés cuánto es, usá mililitros.' : 'Si sabés el peso, usá gramos.'
+  const more = {
+    direct: '',
+    similar: ' No hay datos de este alimento: usamos los de uno parecido.',
+    recipe: ' Calculado con una receta casera.',
+  }[origin]
+  return `Es un valor promedio: cambia según la receta y el tamaño. ${how}${more}`
+}
+
 /** "0,5 unidad", "2 unidades". `unitName` trae el par `singular/plural`. */
 export function unitsText(units: number, unitName: string): string {
   const [one, many] = unitName.split('/')

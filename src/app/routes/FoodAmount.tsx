@@ -1,0 +1,75 @@
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { AmountForm } from '../../components/food/AmountForm'
+import { FoodPage } from '../../components/food/FoodPage'
+import { ScreenHeader } from '../../components/ScreenHeader'
+import { useCustomFoods, useRecentEntries } from '../../data/foodHooks'
+import { FOODS } from '../../data/foods'
+import { useRepos } from '../../data/ReposProvider'
+import { originNote, startAmount } from '../../domain/food/amount'
+import { dayTitle } from '../../domain/food/days'
+import { foodOptions, recentOptions } from '../../domain/food/search'
+import { MEALS } from '../../domain/food/totals'
+import { useGoToNotedDay, useToday } from '../foodDay'
+import { addPath, customFoodPath, nextStep, readDayMeal, stepsBack } from '../foodPaths'
+
+export function FoodAmount() {
+  const today = useToday()
+  const [params] = useSearchParams()
+  const { state } = useLocation()
+  const { food } = useRepos()
+  const goToNotedDay = useGoToNotedDay()
+  const customs = useCustomFoods()
+  const entries = useRecentEntries(today)
+
+  const target = readDayMeal(params, today)
+  const id = params.get('alimento')
+  if (!target || id === null) return <Navigate to="/comida" replace />
+  const { day, meal } = target
+
+  const options = customs && foodOptions(FOODS, customs)
+  const option = options?.find((o) => o.id === id)
+  const header = (title: string) => (
+    <ScreenHeader title={title} back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={stepsBack(state) > 0} />
+  )
+
+  if (!options || !entries) {
+    return <FoodPage>{header('Cantidad')}<p aria-busy="true" className="m-0 text-muted">Cargando…</p></FoodPage>
+  }
+  if (!option) {
+    return (
+      <FoodPage>
+        {header('Cantidad')}
+        <p className="m-0 text-muted">Ese alimento ya no está.</p>
+        <Link to={addPath(day, meal)} replace className="flex h-12 items-center justify-center font-semibold text-accent">Buscar otro</Link>
+      </FoodPage>
+    )
+  }
+
+  const last = recentOptions(entries, [option], today)[0]?.last
+  const note = originNote(option.origin, option.measure)
+
+  return (
+    <FoodPage>
+      {header(option.name)}
+      <p className="m-0 text-muted">{`${dayTitle(day, today)} · ${MEALS.find(({ id }) => id === meal)!.label}`}</p>
+      <AmountForm
+        // si a un propio le cambian la porción, la cantidad se arma de nuevo
+        key={`${option.id}/${option.unitGrams}`}
+        option={option}
+        initial={startAmount(option, last)}
+        submitLabel="Anotar"
+        onSubmit={async (data) => {
+          await food.addEntry({ ...data, day, meal })
+          goToNotedDay(day)
+        }}
+      >
+        {note && <p className="m-0 text-sm text-muted">{note}</p>}
+        {!option.origin && (
+          <Link to={customFoodPath(day, meal, option.id)} state={nextStep(state)} className="flex h-12 items-center justify-center font-semibold text-accent">
+            Editar este alimento
+          </Link>
+        )}
+      </AmountForm>
+    </FoodPage>
+  )
+}

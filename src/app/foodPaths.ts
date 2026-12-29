@@ -24,6 +24,13 @@ export const customFoodPath = (day: string, meal: Meal, id?: string) =>
 
 export const entryPath = (id: string) => `/comida/anotado/${encodeURIComponent(id)}`
 
+/*
+ * Cada pantalla de Comida que se abre encima de otra lleva en el historial cuántas entradas tiene debajo hasta la
+ * primera (el día). Así al anotar se desarman todas, y las flechas de volver no suman entradas.
+ */
+export const stepsBack = (state: unknown): number => (state as { pasos?: number } | null)?.pasos ?? 0
+export const nextStep = (state: unknown) => ({ pasos: stepsBack(state) + 1 })
+
 /** `dia` y `comida` de agregar, cantidad y alimento. `undefined` si faltan o no valen: la pantalla va a `/comida`. */
 export function readDayMeal(params: URLSearchParams, today: string): { day: string; meal: Meal } | undefined {
   const day = params.get('dia')

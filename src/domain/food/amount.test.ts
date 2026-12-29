@@ -1,4 +1,4 @@
-import { amountError, entryAmount, entryData, entryOption, setAmountText, startAmount, stepAmount, switchMode, unitsText } from './amount'
+import { amountError, entryAmount, entryData, entryOption, setAmountText, originNote, startAmount, stepAmount, switchMode, unitsText } from './amount'
 import type { FoodOption } from './search'
 import { entry } from './testFixtures'
 
@@ -87,4 +87,13 @@ describe('cantidad', () => {
     expect(entryAmount(saved)).toEqual({ mode: 'grams', text: '123,46', grams: 123.456 })
     expect(entryData(entryOption(saved), entryAmount(saved))?.grams).toBe(123.456)
   })
+})
+
+it('el origen de los de la tabla; los propios no tienen', () => {
+  const base = 'Es un valor promedio: cambia según la receta y el tamaño. Si sabés el peso, usá gramos.'
+  expect(originNote('direct', 'g')).toBe(base)
+  expect(originNote('similar', 'g')).toBe(`${base} No hay datos de este alimento: usamos los de uno parecido.`)
+  expect(originNote('recipe', 'g')).toBe(`${base} Calculado con una receta casera.`)
+  expect(originNote('direct', 'ml')).toBe('Es un valor promedio: cambia según la receta y el tamaño. Si sabés cuánto es, usá mililitros.')
+  expect(originNote(undefined, 'g')).toBeUndefined()
 })

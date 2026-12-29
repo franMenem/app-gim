@@ -15,7 +15,7 @@ export const entryKcal = (entry: Pick<FoodEntry, 'grams' | 'kcalPer100'>): numbe
 /** Sin `protein`, ningún alimento tiene el dato; con `atLeast`, a alguno le falta. */
 export type Totals = { kcal: number; protein?: { grams: number; atLeast: boolean } }
 
-export function dayTotals(entries: readonly FoodEntry[]): Totals {
+export function dayTotals(entries: ReadonlyArray<Pick<FoodEntry, 'grams' | 'kcalPer100' | 'proteinPer100'>>): Totals {
   // Se suman los enteros que se ven; las proteínas se redondean recién al final.
   const kcal = entries.reduce((sum, e) => sum + entryKcal(e), 0)
   const known = entries.filter((e) => e.proteinPer100 !== undefined)

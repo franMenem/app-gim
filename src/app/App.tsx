@@ -8,11 +8,13 @@ import { Account } from './routes/Account'
 import { AccountLink } from './routes/AccountLink'
 import { AddRoutine } from './routes/AddRoutine'
 import { Close } from './routes/Close'
-import { useWatchAway } from './foodDay'
+import { useReturnToDay, useWatchAway } from './foodDay'
 import { Day } from './routes/Day'
 import { EditItem } from './routes/EditItem'
 import { Food } from './routes/Food'
 import { FoodAdd } from './routes/FoodAdd'
+import { FoodAmount } from './routes/FoodAmount'
+import { FoodNoted } from './routes/FoodNoted'
 import { History } from './routes/History'
 import { Home } from './routes/Home'
 import { Rest } from './routes/Rest'
@@ -36,6 +38,7 @@ export function App() {
   const outside = !account && !matchPath('/cuenta/link', pathname)
   // acá y no en Comida: la app se puede ocultar en cualquier pantalla
   useWatchAway()
+  useReturnToDay()
 
   // así al entrar se llega a Hoy
   useEffect(() => {
@@ -63,6 +66,8 @@ export function App() {
           <Route path="/rutinas" element={<Routines />} />
           <Route path="/comida" element={<Food />} />
           <Route path="/comida/agregar" element={<FoodAdd />} />
+          <Route path="/comida/cantidad" element={<FoodAmount />} />
+          <Route path="/comida/anotado/:id" element={<FoodNoted />} />
           <Route path="/rutinas/agregar" element={<AddRoutine />} />
           <Route path="/editar/:itemId" element={<EditItem />} />
           <Route path="/cuenta" element={<Account />} />

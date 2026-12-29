@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { awayTooLong, localDay, resolveDay } from '../domain/food/days'
-import { dayPath } from './foodPaths'
+import { dayPath, stepsBack } from './foodPaths'
 
 /*
  * Qué día muestra Comida. Quedar mirando otro día no tiene que hacer anotar ahí la comida siguiente: si la app
@@ -98,15 +98,34 @@ export function useToday(): string {
   return today
 }
 
+// el día al que se está volviendo, mientras el historial retrocede
+let returningTo: string | undefined
+
+/** A nivel de la app: al llegar a la primera entrada, la reemplaza por el día anotado. */
+export function useReturnToDay(): void {
+  const navigate = useNavigate()
+  const { key } = useLocation()
+  useEffect(() => {
+    if (returningTo === undefined) return
+    const path = returningTo
+    returningTo = undefined
+    navigate(path, { replace: true })
+  }, [key])
+}
+
 /**
  * La única forma de volver al día después de anotar, guardar o borrar: así ese día se muestra aunque tocara volver
- * a hoy.
+ * a hoy. Desarma lo que se abrió encima del día: "atrás" no vuelve a la búsqueda ni repite la anotación.
  */
 export function useGoToNotedDay(): (day: string) => void {
   const navigate = useNavigate()
+  const steps = stepsBack(useLocation().state)
   return (day) => {
     noted = true
-    navigate(dayPath(day, localDay(new Date())), { replace: true })
+    const path = dayPath(day, localDay(new Date()))
+    if (steps === 0) return navigate(path, { replace: true })
+    returningTo = path
+    navigate(-steps)
   }
 }
 
