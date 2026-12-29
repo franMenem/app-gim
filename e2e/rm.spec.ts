@@ -1,13 +1,15 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
-  allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, kill, sections, startApi, startDay, uploaded,
+  allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, startApi, startDay,
+  tickNext, uploaded,
 } from './apoyo'
 
 /*
  * El RM de punta a punta: la rutina pide porcentajes, se carga el RM, se entrena más pesado, el cierre propone subirlo
- * y el segundo dispositivo de la cuenta muestra los mismos kilos. Puertos propios (cómo se arma, en `apoyo.ts`).
+ * y el segundo dispositivo de la cuenta muestra los mismos kilos. También la semana de la rutina, que mueve esos
+ * porcentajes. Puertos propios (cómo se arma, en `apoyo.ts`).
  */
 test.setTimeout(120_000)
 // comparten los puertos: de a uno
@@ -167,6 +169,82 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
   await expect(card(compu.page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 47,5 kg por 5' })).toBeVisible()
   await compu.page.getByRole('button', { name: /Press banca/ }).click()
   await expect(card(compu.page, 'Press banca').getByText('70% de tu RM de 40 kg')).toBeVisible()
+})
+
+const porSemanas = {
+  name: 'semanas.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    'dia,bloque,ejercicio,series,reps,carga\n' +
+    'Lunes,Fuerza,Sentadilla,3,5,Sem 1: 70% · Sem 2: 75% · Sem 3: 80%\n' +
+    'Martes,Fuerza,Press banca,3,5,Sem 1-3: 60%\n',
+  ),
+}
+
+/** Ni la página ni `box` se desbordan de costado, y nada adentro de `box` queda cortado. */
+async function fits(page: Page, box: Locator): Promise<void> {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  const cut = await box.evaluate((root) => {
+    const edge = root.getBoundingClientRect()
+    return [root, ...Array.from(root.querySelectorAll('*'))]
+      .filter((el) => {
+        const { left, right } = el.getBoundingClientRect()
+        return left < edge.left - 0.5 || right > edge.right + 0.5 || (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth)
+      })
+      .map((el) => el.textContent)
+  })
+  expect(cut).toEqual([])
+}
+
+test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
+  const { page } = await Device.open(browser, 'iphone', 4311, API)
+  await enterAs(page, 'ana')
+  await importRoutine(page, porSemanas)
+  await startDay(page, 'lunes')
+  await loadMax(page, 'Sentadilla', '100')
+  await expect(card(page, 'Sentadilla').getByText('70% de tu RM de 100 kg')).toBeVisible()
+  await page.getByRole('button', { name: 'Descartar sesión' }).click()
+  await expect(page.getByText('Te toca')).toBeVisible()
+
+  await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
+  const week = page.getByRole('group', { name: 'Semana' })
+  const less = week.getByRole('button', { name: 'Una semana menos' })
+  const more = week.getByRole('button', { name: 'Una semana más' })
+  await expect(week).toContainText('1 de 3')
+  await expect(less).toBeDisabled()
+  await expect(page.getByText('Esta semana: 70 kg')).toBeVisible()
+  await more.tap()
+  await expect(week).toContainText('2 de 3')
+  await expect(page.getByText('Esta semana: 75 kg')).toBeVisible()
+  await less.tap()
+  await expect(week).toContainText('1 de 3')
+  await expect(page.getByText('Esta semana: 70 kg')).toBeVisible()
+
+  await page.setViewportSize({ width: 320, height: 640 })
+  await fits(page, page.locator('header'))
+  for (const button of [less, more]) {
+    const box = (await button.boundingBox())!
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+  }
+
+  const question = page.getByRole('region', { name: 'Semana completa' })
+  for (const day of ['lunes', 'martes'] as const) {
+    await startDay(page, day)
+    await tickNext(page)
+    await expect(question).toHaveCount(0)
+    await finishSession(page)
+  }
+  await expect(question).toContainText('Completaste los 2 días de la semana 1.')
+  await fits(page, question)
+  // sigue ahí aunque se cierre la app
+  await page.reload()
+  await question.getByRole('button', { name: 'Pasar a la semana 2' }).tap()
+  await expect(question).toHaveCount(0)
+  await expect(page.getByText('Rutina activa · Semana 2 de 3')).toBeVisible()
+
+  await startDay(page, 'lunes')
+  await expect(card(page, 'Sentadilla').getByText('75% de tu RM de 100 kg')).toBeVisible()
+  await expect(card(page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 75 kg por 5' })).toBeVisible()
 })
 
 // FUN-5 va a sumar "Comida": la quinta se clona acá para saber hoy que entra
