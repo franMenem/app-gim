@@ -32,7 +32,10 @@ export const CURSOR_PREFIX = 'syncCursor'
 const VERSION_SUFFIX = [...SYNCED_TABLES].sort().join()
 export const CURSOR_KEY = `${CURSOR_PREFIX}:${VERSION_SUFFIX}`
 
-/** Con esto empiezan las marcas de servidor. Sola es la que compartían las versiones anteriores: ya no se lee. */
+/**
+ * Con esto empiezan las marcas de servidor. Sola es la que compartían las versiones anteriores: ya no se escribe,
+ * y solo la lee la consulta de cursores viejos (`showOldCursors`).
+ */
 export const SERVER_PREFIX = 'serverId'
 /**
  * El servidor contra el que vale `CURSOR_KEY`: lleva las mismas tablas. Si falta (primera corrida de esta versión) no
