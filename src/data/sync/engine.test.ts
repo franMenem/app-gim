@@ -5,7 +5,7 @@ import { sampleDraft } from '../testFixtures'
 import { validateBackup } from '../../domain/backup'
 import { weekCompletedAt } from '../../domain/schedule'
 import { settleConflicts } from './apply'
-import { createSyncApi } from './client'
+import { ApiError, createSyncApi } from './client'
 import { createPost } from './http'
 import { isSyncing, syncNow } from './engine'
 import { fakeServiceWorker } from '../../test/fakeServiceWorker'
@@ -879,6 +879,33 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
     }
     expect(await sync(iphone)).toBe('server_error')
     expect(calls).toBe(2)
+  })
+})
+
+describe('el cursor, que habilita editar la dieta, solo existe después de una bajada completa', () => {
+  test('la base cambia en medio de la primera bajada de un teléfono recién actualizado y la corrida se corta', async () => {
+    await compu.diet.setNote('De base: verduras.')
+    expect(await sync(compu)).toBe('ok')
+    for (const name of ['Creatina', 'Zinc']) await iphone.reminders.create({ name, timeOfDay: '09:00', days: [1] })
+    await iphone.db.meta.bulkDelete([SERVER_KEY, CURSOR_KEY]) // como queda al actualizar
+    const api = iphone.api.sync.bind(iphone.api)
+    let calls = 0
+    iphone.api.sync = async (request) => {
+      calls += 1
+      if (calls === 2) server.wipe()
+      if (calls === 3) throw new ApiError('offline')
+      return api(request)
+    }
+    later(1000)
+    expect(await syncNow(iphone.db, iphone.api, { batchSize: 1 })).toBe('offline')
+    expect(await iphone.meta.get(CURSOR_KEY)).toBeUndefined()
+    // lo de acá ya quedó anotado para volver a subirlo
+    expect(await iphone.db.outbox.count()).toBe(2)
+
+    iphone.api.sync = api
+    await settle()
+    await expectSame()
+    expect(await iphone.meta.get(CURSOR_KEY)).toBeDefined()
   })
 })
 

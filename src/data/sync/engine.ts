@@ -53,7 +53,9 @@ async function startOver(db: GymDb, connectedAt: string, serverId: string): Prom
   await db.transaction('rw', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
     if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
     for (const table of SYNCED_TABLES) await trackPut(db, table, await db.table<Row, string>(table).toArray())
-    await db.meta.bulkPut([{ key: CURSOR_KEY, value: '0' }, { key: SERVER_KEY, value: serverId }])
+    // sin una bajada completa todavía no hay cursor y no se crea: `useDietSync` lo toma como "la dieta ya llegó"
+    if (await db.meta.get(CURSOR_KEY)) await db.meta.put({ key: CURSOR_KEY, value: '0' })
+    await db.meta.put({ key: SERVER_KEY, value: serverId })
   })
 }
 
