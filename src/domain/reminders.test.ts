@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
-  formatDays, localDay, monthSummary, normalizeDays, reminderLogId, remindersForDay, validateName, validateReminder,
+  formatDays, localDay, logSlot, monthSummary, normalizeDays, reminderLogId, remindersForDay, reminderTimes, validateName, validateReminder,
 } from './reminders'
-import type { Reminder, ReminderLog } from './types'
+import hours from './fixtures/horas.json'
+import type { Reminder, ReminderLog, ReminderPlan } from './types'
 
 const stamp = { createdAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z' }
 const reminder = (id: string, fields: Partial<Reminder> = {}): Reminder =>
@@ -74,8 +75,43 @@ test('resumen del mes: por nombre, los días tomados, cuántas veces y el total 
     log('Creatina', '2027-01-01', 'mañana'),
   ]
   expect(monthSummary(logs, '2026-12')).toEqual([
-    { name: 'Creatina', days: [{ day: '2026-12-01', count: 1 }, { day: '2026-12-03', count: 2 }], total: 2 },
-    { name: 'Magnesio', days: [{ day: '2026-12-02', count: 1 }], total: 1 },
+    { name: 'Creatina', days: [{ day: '2026-12-01', count: 1, expected: 1 }, { day: '2026-12-03', count: 2, expected: 2 }], total: 2 },
+    { name: 'Magnesio', days: [{ day: '2026-12-02', count: 1, expected: 1 }], total: 1 },
   ])
   expect(monthSummary([], '2026-12')).toEqual([])
+})
+
+describe('las horas de un aviso (los mismos casos que el servidor)', () => {
+  test.each(hours)('$nombre', ({ aviso, plan, horas }) => {
+    expect(reminderTimes(aviso, plan as ReminderPlan | null ?? undefined)).toEqual(horas)
+  })
+
+  test('el id de lo tomado lleva la hora solo si no es la de siempre', () => {
+    expect(reminderLogId('a', '2027-01-05')).toBe('a:2027-01-05')
+    expect(reminderLogId('a', '2027-01-05', 'k3')).toBe('a:2027-01-05:k3')
+    expect(logSlot('a:2027-01-05')).toBe('')
+    expect(logSlot('a:2027-01-05:k3')).toBe('k3')
+  })
+})
+
+describe('historial con varias horas', () => {
+  const taken = (reminderId: string, day: string, slot: string, dayTimes?: number, name = reminderId): ReminderLog =>
+    ({ ...log(name, day, reminderId), id: reminderLogId(reminderId, day, slot), ...(dayTimes ? { dayTimes } : {}) })
+
+  test('dice cuántas se esperaban ese día', () => {
+    const logs = [taken('a', '2027-01-05', '', 3), taken('a', '2027-01-05', 'b', 3), taken('a', '2027-01-06', '', 1)]
+    expect(monthSummary(logs, '2027-01')[0].days).toEqual([
+      { day: '2027-01-05', count: 2, expected: 3 }, { day: '2027-01-06', count: 1, expected: 1 },
+    ])
+  })
+
+  test('sin el dato cuenta como una, y dos avisos con el mismo nombre se suman', () => {
+    const logs = [taken('a', '2027-01-05', '', undefined, 'Magnesio'), taken('b', '2027-01-05', '', 2, 'Magnesio')]
+    expect(monthSummary(logs, '2027-01')[0].days).toEqual([{ day: '2027-01-05', count: 2, expected: 3 }])
+  })
+
+  test('usa el nombre actual del aviso si todavía existe', () => {
+    const logs = [taken('a', '2027-01-05', '', 1, 'Viejo'), taken('a', '2027-01-06', '', 1, 'Nuevo'), taken('z', '2027-01-06', '', 1, 'Borrado')]
+    expect(monthSummary(logs, '2027-01', new Map([['a', 'Nuevo']])).map(s => [s.name, s.total])).toEqual([['Borrado', 1], ['Nuevo', 2]])
+  })
 })

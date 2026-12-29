@@ -21,8 +21,20 @@ export type ExerciseMax = Stamped & { exerciseName: string; exerciseKey: string;
 export type ExerciseAlias = Stamped & { fromName: string; toName: string; renamedAt: string }
 /** `timeOfDay` es "HH:MM" y `days` va de 1 (lunes) a 7 (domingo). */
 export type Reminder = Stamped & { name: string; timeOfDay: string; days: number[]; isActive: boolean }
-/** Lo tomado: `id` es `<reminderId>:<day>`, `day` es "AAAA-MM-DD" y `name`, el que tenía el aviso al marcarlo. */
-export type ReminderLog = Stamped & { reminderId: string; name: string; day: string; takenAt: string }
+/**
+ * Las horas extra de un aviso y, con `unit`, `dose` y `warnDays`, la cuenta de lo que queda. El `id` es el del aviso y
+ * solo existe si hace falta (ver `planNeeded`). `mainSlot` identifica a la hora principal y `mainTime` es la que se guardó
+ * con ella: sirve para resolver dos filas que llegaron cruzadas.
+ */
+export type ReminderPlan = Stamped & { mainSlot: string; mainTime: string; moreTimes: Array<{ slot: string; time: string }>;
+  unit?: string; dose?: number; warnDays?: number }
+/** Un movimiento de la cuenta de un suplemento: no se edita. `id` es `<reminderId>:<uuid>`. */
+export type StockEvent = Stamped & { reminderId: string; kind: 'count' | 'add'; amount: number; unit: string; day: string; happenedAt: string }
+/**
+ * Lo tomado: `id` es `<reminderId>:<day>`, más `:<slot>` para una hora extra. `day` es "AAAA-MM-DD", `name` el que tenía
+ * el aviso al marcarlo, `amount` la dosis de ese momento y `dayTimes` cuántas horas tenía ese día.
+ */
+export type ReminderLog = Stamped & { reminderId: string; name: string; day: string; takenAt: string; amount?: number; dayTimes?: number }
 export type FoodEntry = Stamped & { day: string; meal: 'breakfast' | 'lunch' | 'snack' | 'dinner'; foodId: string; name: string;
   grams: number; kcalPer100: number; proteinPer100?: number; units?: number; unitName?: string; measure: 'g' | 'ml' }
 /** `kcal` y `protein` son por 100 g o por porción, según `basis`; con 'portion' hace falta `portionGrams`. */

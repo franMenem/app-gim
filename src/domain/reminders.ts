@@ -1,5 +1,5 @@
 /** Avisos y suplementos: validar y calcular, sin base ni pantallas. */
-import type { Reminder, ReminderLog } from './types'
+import type { Reminder, ReminderLog, ReminderPlan } from './types'
 
 const NAME_MAX = 80
 /** Lo que el servidor cuenta como espacio (`str.strip()` de Python), que no es lo mismo que `trim()`. */
@@ -38,7 +38,39 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** El día según el reloj del teléfono: `toISOString` daría el de UTC. */
 export const localDay = (date: Date): string => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
-export const reminderLogId = (reminderId: string, day: string): string => `${reminderId}:${day}`
+/** La hora de siempre (identificador `''`) deja el id sin sufijo, como antes de que hubiera varias. */
+export const reminderLogId = (reminderId: string, day: string, slot = ''): string => `${reminderId}:${day}${slot && `:${slot}`}`
+export const logSlot = (logId: string): string => logId.split(':')[2] ?? ''
+
+/** Máximo de horas por aviso: límite de pantalla. */
+export const MAX_TIMES = 6
+
+export type ReminderTime = { slot: string; time: string }
+type TimedReminder = Pick<Reminder, 'timeOfDay' | 'updatedAt'>
+type TimedPlan = Pick<ReminderPlan, 'mainSlot' | 'mainTime' | 'moreTimes' | 'updatedAt'>
+
+/**
+ * La hora principal. El aviso y su plan son dos filas y pueden llegar cruzadas (la misma regla que el servidor):
+ * si no coinciden, vale la del plan cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra;
+ * si no, la del aviso, que es lo que escribe una app sin horas extra.
+ */
+export function mainTimeOf(reminder: TimedReminder, plan?: TimedPlan): string {
+  if (!plan || reminder.timeOfDay === plan.mainTime) return reminder.timeOfDay
+  const older = Date.parse(reminder.updatedAt) < Date.parse(plan.updatedAt)
+  const extra = plan.moreTimes.some(t => t.slot !== plan.mainSlot && t.time === reminder.timeOfDay)
+  return older || extra ? plan.mainTime : reminder.timeOfDay
+}
+
+/** Todas las horas, ordenadas, sin repetir identificador. */
+export function reminderTimes(reminder: TimedReminder, plan?: TimedPlan): ReminderTime[] {
+  const times = new Map([[plan?.mainSlot ?? '', mainTimeOf(reminder, plan)]])
+  for (const { slot, time } of plan?.moreTimes ?? []) if (!times.has(slot)) times.set(slot, time)
+  return [...times].map(([slot, time]) => ({ slot, time })).sort((a, b) => a.time.localeCompare(b.time) || a.slot.localeCompare(b.slot))
+}
+
+/** El plan existe mientras haya algo que el aviso solo no dice. */
+export const planNeeded = (plan: Pick<ReminderPlan, 'mainSlot' | 'moreTimes' | 'unit'>): boolean =>
+  plan.moreTimes.length > 0 || plan.unit !== undefined || plan.mainSlot !== ''
 
 /** 1 = lunes … 7 = domingo. */
 function weekdayOf(day: string): number {
@@ -68,22 +100,34 @@ export function formatDays(days: number[]): string {
 
 export type ReminderSummary = {
   name: string
-  days: Array<{ day: string; count: number }>
+  /** `expected`: cuántas tomas tenía ese día; con `count` menor, faltó alguna. */
+  days: Array<{ day: string; count: number; expected: number }>
   /** Días tomados, no tomas. */
   total: number
 }
 
-/** El historial de un mes ("AAAA-MM"), junto por nombre: dos avisos con el mismo (dos tomas por día) van juntos. */
-export function monthSummary(logs: ReminderLog[], month: string): ReminderSummary[] {
-  const names = new Map<string, Map<string, number>>()
-  for (const { name, day } of logs) {
+/**
+ * El historial de un mes ("AAAA-MM"), junto por nombre: dos avisos con el mismo (dos tomas por día) van juntos. Con
+ * `names` (id → nombre actual), lo tomado de un aviso renombrado sigue en una sola fila.
+ */
+export function monthSummary(logs: ReminderLog[], month: string, names?: ReadonlyMap<string, string>): ReminderSummary[] {
+  // nombre → día → aviso → cuántas tomas y cuántas se esperaban
+  const found = new Map<string, Map<string, Map<string, { count: number; expected: number }>>>()
+  for (const { name, day, reminderId, dayTimes } of logs) {
     if (!day.startsWith(`${month}-`)) continue
-    const days = names.get(name) ?? new Map<string, number>()
-    names.set(name, days.set(day, (days.get(day) ?? 0) + 1))
+    const shown = names?.get(reminderId) ?? name
+    const days = found.get(shown) ?? new Map<string, Map<string, { count: number; expected: number }>>()
+    const reminders = days.get(day) ?? new Map<string, { count: number; expected: number }>()
+    const before = reminders.get(reminderId) ?? { count: 0, expected: 0 }
+    reminders.set(reminderId, { count: before.count + 1, expected: Math.max(before.expected, dayTimes ?? 1, before.count + 1) })
+    found.set(shown, days.set(day, reminders))
   }
-  return [...names].sort(([a], [b]) => byName(a, b)).map(([name, days]) => ({
+  return [...found].sort(([a], [b]) => byName(a, b)).map(([name, days]) => ({
     name,
-    days: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, count })),
+    days: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, reminders]) => {
+      const rows = [...reminders.values()]
+      return { day, count: rows.reduce((n, r) => n + r.count, 0), expected: rows.reduce((n, r) => n + r.expected, 0) }
+    }),
     total: days.size,
   }))
 }
