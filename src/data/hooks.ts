@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { Routine, RoutineTree, Session, SetLog } from '../domain/types'
+import { currentMaxes } from '../domain/rm'
+import type { ExerciseMax, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData } from './backupService'
 import { useCloudContext } from './cloudContext'
@@ -114,6 +115,32 @@ export function useBackupReminder(): { lastBackupAt?: string } | null | undefine
 export function useExerciseLogs(key: string): SetLog[] | undefined {
   const { history } = useRepos()
   return useLiveQuery(() => history.logsForExercise(key), [history, key])
+}
+
+/** Todas las series de todos los ejercicios. */
+export function useAllLogs(): SetLog[] | undefined {
+  const { history } = useRepos()
+  return useLiveQuery(() => history.allLogs(), [history])
+}
+
+/** El RM vigente de cada ejercicio, por su clave. */
+export function useCurrentMaxes(): Map<string, ExerciseMax> | undefined {
+  const { maxes } = useRepos()
+  return useLiveQuery(async () => {
+    // `useLiveQuery` relanza el error al dibujar: sin RM la pantalla tiene que abrir igual, sin kilos calculados
+    try {
+      return currentMaxes(await maxes.list())
+    } catch {
+      return new Map<string, ExerciseMax>()
+    }
+  }, [maxes])
+}
+
+/** Los RM de un ejercicio, el vigente primero. Mientras cambia la clave nunca devuelve los de la anterior. */
+export function useExerciseMaxes(key: string): ExerciseMax[] | undefined {
+  const { maxes } = useRepos()
+  const result = useLiveQuery(async () => ({ key, rows: await maxes.forExercise(key) }), [maxes, key])
+  return result && result.key === key ? result.rows : undefined
 }
 
 /** Alternativas que se hicieron en lugar del ejercicio `name`, con cuántas veces. */

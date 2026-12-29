@@ -40,13 +40,13 @@ export function bestEstimate(sets: SetLog[]): Estimate | undefined {
   return highest(rough.filter((e) => e.weightKg > precise.kg)) ?? precise
 }
 
-/** El de `setAt` más nuevo y, a igualdad, el de `id` mayor. */
+/** Primero el de `setAt` más nuevo y, a igualdad, el de `id` mayor. */
+export const newestFirst = (a: ExerciseMax, b: ExerciseMax): number =>
+  Date.parse(b.setAt) - Date.parse(a.setAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+
+/** El vigente. */
 export function currentMax(rows: ExerciseMax[]): ExerciseMax | undefined {
-  return rows.reduce<ExerciseMax | undefined>((best, row) => {
-    if (!best) return row
-    const diff = Date.parse(row.setAt) - Date.parse(best.setAt)
-    return diff > 0 || (diff === 0 && row.id > best.id) ? row : best
-  }, undefined)
+  return [...rows].sort(newestFirst)[0]
 }
 
 export function currentMaxes(rows: ExerciseMax[]): Map<string, ExerciseMax> {

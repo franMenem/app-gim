@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db, GymDb } from '../db'
 import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
-import type { RoutineRepo, SessionRepo } from '../repositories'
+import type { MaxRepo, RoutineRepo, SessionRepo } from '../repositories'
 import type { Routine, RoutineTree } from '../../domain/types'
 import { CLOUD_META_KEYS, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
 
 const repos = createRepos()
-const { routines, sessions, meta } = repos
+const { routines, sessions, maxes, meta } = repos
 let routine: Routine
 let tree: RoutineTree
 
@@ -27,7 +27,7 @@ afterEach(() => {
 
 type Row = { id: string; updatedAt: string }
 
-/** Foto de las cinco tablas: `tabla:id` → fila. */
+/** Foto de las tablas que se sincronizan: `tabla:id` → fila. */
 async function photo(): Promise<Map<string, Row>> {
   const rows = new Map<string, Row>()
   for (const table of SYNCED_TABLES) {
@@ -147,16 +147,40 @@ const SESSION_CASES: Record<keyof SessionRepo, Case[]> = {
   logsForSession: [async () => () => sessions.logsForSession('no-existe')],
 }
 
+const aMax = () => maxes.add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
+
+const MAX_CASES: Record<keyof MaxRepo, Case[]> = {
+  list: [async () => () => maxes.list()],
+  forExercise: [async () => () => maxes.forExercise('back squat')],
+  add: [
+    async () => () => aMax(),
+    async () => {
+      await aMax()
+      return () => aMax() // no reemplaza a la anterior: suma una fila
+    },
+  ],
+  remove: [
+    async () => {
+      const row = await aMax()
+      return () => maxes.remove(row.id)
+    },
+    async () => () => maxes.remove('no-existe'),
+  ],
+}
+
 const ALL_CASES = [
+  ...Object.entries(MAX_CASES).flatMap(([name, list]) => list.map((c, i) => [`maxes.${name} #${i + 1}`, c] as const)),
   ...Object.entries(ROUTINE_CASES).flatMap(([name, list]) => list.map((c, i) => [`routines.${name} #${i + 1}`, c] as const)),
   ...Object.entries(SESSION_CASES).flatMap(([name, list]) => list.map((c, i) => [`sessions.${name} #${i + 1}`, c] as const)),
 ]
 
-describe('cada método que escribe en RoutineRepo y SessionRepo anota exactamente las filas que cambió', () => {
+describe('cada método que escribe en RoutineRepo, SessionRepo y MaxRepo anota exactamente las filas que cambió', () => {
   test('no queda ningún método sin caso', () => {
     expect(Object.keys(ROUTINE_CASES).sort()).toEqual(Object.keys(repos.routines).sort())
     expect(Object.keys(SESSION_CASES).sort()).toEqual(Object.keys(repos.sessions).sort())
-    expect([...Object.values(ROUTINE_CASES), ...Object.values(SESSION_CASES)].every(list => list.length > 0)).toBe(true)
+    expect(Object.keys(MAX_CASES).sort()).toEqual(Object.keys(repos.maxes).sort())
+    const all = [ROUTINE_CASES, SESSION_CASES, MAX_CASES].flatMap(cases => Object.values(cases))
+    expect(all.every(list => list.length > 0)).toBe(true)
   })
 
   test.each(ALL_CASES)('%s', async (_name, prepare) => {
@@ -319,7 +343,7 @@ describe('anotaciones', () => {
   })
 })
 
-describe('actualización de la base de la versión 1 a la 2', () => {
+describe('actualización de una base ya instalada', () => {
   const NAME = 'actualizacion-v1'
   /** El esquema que ya está instalado en el teléfono: no tocar. */
   const V1 = {
@@ -338,6 +362,8 @@ describe('actualización de la base de la versión 1 a la 2', () => {
     ],
     meta: [{ key: 'lastBackupAt', value: '2026-11-01T00:00:00.000Z' }],
   }
+  /** Las que existían antes de la versión 3. */
+  const OLD = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
 
   beforeEach(async () => {
     await Dexie.delete(NAME)
@@ -352,11 +378,13 @@ describe('actualización de la base de la versión 1 a la 2', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      for (const table of SYNCED_TABLES) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
-      for (const table of SYNCED_TABLES) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
+      expect(upgraded.verno).toBe(3)
+      for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
+      for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
+      expect(await upgraded.exerciseMaxes.count()).toBe(0)
       const outbox: OutboxRow[] = await upgraded.outbox.toArray()
       expect(outbox.map(o => [o.key, o.op, o.updatedAt]).sort()).toEqual(
-        SYNCED_TABLES.flatMap(t => (DATA[t] as Row[]).map(r => [`${t}:${r.id}`, 'put', r.updatedAt])).sort(),
+        OLD.flatMap(t => (DATA[t] as Row[]).map(r => [`${t}:${r.id}`, 'put', r.updatedAt])).sort(),
       )
       expect(new Set(outbox.map(o => o.token)).size).toBe(outbox.length)
       expect(await upgraded.meta.get('lastStamp')).toEqual({ key: 'lastStamp', value: '2026-11-05T11:00:00.000Z' })
@@ -392,5 +420,47 @@ describe('actualización de la base de la versión 1 a la 2', () => {
     await retry.open()
     expect(await retry.outbox.count()).toBe(6)
     retry.close()
+  })
+  test('de la versión 1 a la 3 no queda cursor: lo que la app vieja ignoró se vuelve a pedir', async () => {
+    const old = new Dexie(NAME)
+    await old.open()
+    await old.table('meta').put({ key: 'syncCursor', value: '42' })
+    old.close()
+    const upgraded = new GymDb(NAME)
+    await upgraded.open()
+    expect(await upgraded.meta.get('syncCursor')).toBeUndefined()
+    upgraded.close()
+  })
+
+  test('de la versión 2 a la 3 conserva datos, anotaciones y copias, y solo borra el cursor', async () => {
+    await Dexie.delete(NAME)
+    const old = new Dexie(NAME)
+    old.version(1).stores(V1)
+    old.version(2).stores({ outbox: 'key', snapshots: 'id' })
+    await old.open()
+    for (const [table, rows] of Object.entries(DATA)) await old.table(table).bulkAdd(rows)
+    const note: OutboxRow = {
+      key: 'routines:r1', table: 'routines', id: 'r1', op: 'put', updatedAt: '2026-10-01T10:00:00.000Z',
+      queuedAt: '2026-10-01T10:00:00.000Z', token: 't', blocked: 'dato inválido',
+    }
+    await old.table('outbox').add(note)
+    const snapshot = { id: 'copia', createdAt: '2026-10-01T10:00:00.000Z', json: '{}' }
+    await old.table('snapshots').add(snapshot)
+    await old.table('meta').bulkPut([{ key: 'syncCursor', value: '42' }, { key: 'serverId', value: 's' }])
+    old.close()
+
+    const upgraded = new GymDb(NAME)
+    await upgraded.open()
+    try {
+      expect(upgraded.verno).toBe(3)
+      for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
+      for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
+      expect(await upgraded.outbox.toArray()).toEqual([note])
+      expect(await upgraded.snapshots.toArray()).toEqual([snapshot])
+      expect((await upgraded.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'serverId'])
+      expect(await upgraded.exerciseMaxes.count()).toBe(0)
+    } finally {
+      upgraded.close()
+    }
   })
 })

@@ -36,6 +36,8 @@ function mulberry32(seed: number) {
  * hicieron el mismo arreglo automático (+1 ms) con datos distintos. Las corridas tienen que pasar por ese caso.
  */
 let ties = 0
+/** RM que llegaron a borrarse y respaldos sin la tabla de RM restaurados: las corridas tienen que pasar por los dos. */
+const maxCases = { removed: 0, oldBackups: 0 }
 
 const content = (row: object) => JSON.stringify(Object.entries(row).sort(([x], [y]) => (x < y ? -1 : 1)))
 
@@ -145,7 +147,7 @@ async function run(seed: number): Promise<void> {
     const open = await d.sessions.getOpen()
     const items = await d.db.routineItems.toArray()
     const logs = await d.db.setLogs.toArray()
-    const kind = int(21)
+    const kind = int(24)
     const say = (text: string) => log(`${name(d)}: ${text}`)
 
     if (routines.length === 0 || kind === 0) {
@@ -215,7 +217,10 @@ async function run(seed: number): Promise<void> {
       await write(d, () => d.sessions.discard(open.id))
     } else if (kind === 17) {
       say('hace un respaldo')
-      backups.push(await exportBackup(d.db))
+      const backup = await exportBackup(d.db)
+      // a veces como los de antes de los RM, sin la tabla
+      if (chance(0.3)) delete backup.exerciseMaxes
+      backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
     } else if (kind === 20) {
@@ -227,6 +232,17 @@ async function run(seed: number): Promise<void> {
         // a veces restaura algo viejo antes de volver a conectar
         if (chance(0.6)) await restore(d)
       } else if (!running.has(d)) await reconnect(d) // con una corrida suya en curso, conectar la esperaría para siempre
+    } else if (kind === 21 || kind === 22) {
+      const exerciseName = `E${int(3)}`
+      const weightKg = 20 + int(80)
+      say(`carga un RM de ${weightKg} en ${exerciseName}`)
+      await write(d, () => d.maxes.add({ exerciseName, weightKg, source: chance(0.5) ? 'manual' : 'estimated' }))
+    } else if (kind === 23) {
+      const max = pick(await d.db.exerciseMaxes.toArray())
+      if (!max) return
+      say(`borra el RM ${max.id.slice(0, 4)} de ${max.exerciseName}`)
+      maxCases.removed++
+      await write(d, () => d.maxes.remove(max.id), true)
     }
   }
 
@@ -345,6 +361,7 @@ async function run(seed: number): Promise<void> {
     if (connected && (await sync(d, false)) !== 'ok') return
     if (await d.sessions.getOpen()) return
     at(d)
+    if (backup.exerciseMaxes === undefined) maxCases.oldBackups++
     log(`${name(d)}: restaura ${connected ? 'conectado' : 'sin conectar'} un respaldo de ${backup.sessions.length} sesiones y ${backup.setLogs.length} series`)
     if (connected) {
       await write(d, () => importBackup(backup, d.db))
@@ -353,6 +370,8 @@ async function run(seed: number): Promise<void> {
     }
     const after = await losing(() => importBackup(backup, d.db))
     for (const [key, list] of writes) {
+      // un respaldo sin la tabla de RM no los toca, ni a lo que tienen pendiente
+      if (backup.exerciseMaxes === undefined && key.startsWith('exerciseMaxes:')) continue
       // lo que nunca salió de acá (aunque otro cambio ya lo hubiera pisado) se descarta, salvo que sea lo del archivo;
       // con un borrado descartado, también se va la fila si además no está en ningún lado
       const kept = list.filter(w => w.device !== d || delivered.has(`${key}@${w.stamp}`) || (w.row !== undefined && after.value(key, w)))
@@ -459,6 +478,11 @@ async function run(seed: number): Promise<void> {
 
 test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async () => {
   ties = 0
+  Object.assign(maxCases, { removed: 0, oldBackups: 0 })
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
-  if (RUNS >= 200) expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
+  if (RUNS >= 200) {
+    expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
+    expect(maxCases.removed, 'RM borrados').toBeGreaterThan(0)
+    expect(maxCases.oldBackups, 'respaldos sin RM restaurados').toBeGreaterThan(0)
+  }
 }, 600_000)

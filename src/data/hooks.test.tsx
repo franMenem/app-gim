@@ -6,7 +6,9 @@ import { db } from './db'
 import { applyRemote } from './sync/apply'
 import { createRepos } from './createRepos'
 import { ReposProvider, useRepos } from './ReposProvider'
-import { useActiveTree, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs, useSessionTree } from './hooks'
+import {
+  useActiveTree, useAllLogs, useCurrentMaxes, useExerciseMaxes, useFinishedSessions, useOpenSession, useRoutines, useSessionLogs, useSessionTree,
+} from './hooks'
 import { sampleDraft } from './testFixtures'
 import type { Routine, Session, SetLog } from '../domain/types'
 
@@ -19,9 +21,9 @@ beforeEach(async () => {
 })
 
 describe('ReposProvider', () => {
-  test('sin repos usa los de la base real y entrega los cuatro repositorios', () => {
+  test('sin repos usa los de la base real y entrega los cinco repositorios', () => {
     const { result } = renderHook(() => useRepos(), { wrapper: ({ children }) => <ReposProvider>{children}</ReposProvider> })
-    expect(Object.keys(result.current).sort()).toEqual(['history', 'meta', 'routines', 'sessions'])
+    expect(Object.keys(result.current).sort()).toEqual(['history', 'maxes', 'meta', 'routines', 'sessions'])
   })
 
   test('con repos propios entrega esos mismos', () => {
@@ -192,5 +194,60 @@ describe('un cambio que llega durante la primera lectura de la pantalla', () => 
     } finally {
       slow.mockRestore()
     }
+  })
+})
+
+describe('RM', () => {
+  const add = (exerciseName: string, weightKg: number) => repos.maxes.add({ exerciseName, weightKg, source: 'manual' })
+
+  test('useCurrentMaxes: undefined mientras carga y después el vigente de cada ejercicio, al día', async () => {
+    const { result } = renderHook(() => useCurrentMaxes(), { wrapper })
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current).toEqual(new Map()))
+    await act(async () => { await add('Sentadilla', 60) })
+    await waitFor(() => expect(result.current?.get('sentadilla')?.weightKg).toBe(60))
+    await act(async () => { await add('Sentadilla', 64) })
+    await waitFor(() => expect(result.current?.get('sentadilla')?.weightKg).toBe(64))
+  })
+
+  test('useCurrentMaxes: si no se pueden leer queda un mapa vacío y la pantalla sigue', async () => {
+    const broken = { ...repos, maxes: { ...repos.maxes, list: () => Promise.reject(new Error('base rota')) } }
+    const { result } = renderHook(() => useCurrentMaxes(), {
+      wrapper: ({ children }) => <ReposProvider repos={broken}>{children}</ReposProvider>,
+    })
+    await waitFor(() => expect(result.current).toEqual(new Map()))
+  })
+
+  test('useExerciseMaxes: del más nuevo al más viejo, y nunca los de otra clave mientras cambia', async () => {
+    await add('Sentadilla', 60)
+    await add('Sentadilla', 64)
+    await add('Remo', 40)
+    const seen: Array<{ asked: string; got: string[] | undefined }> = []
+    const { result, rerender } = renderHook(
+      ({ key }) => {
+        const rows = useExerciseMaxes(key)
+        seen.push({ asked: key, got: rows?.map(r => r.exerciseKey) })
+        return rows
+      },
+      { wrapper, initialProps: { key: 'sentadilla' } },
+    )
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current?.map(r => r.weightKg)).toEqual([64, 60]))
+    rerender({ key: 'remo' })
+    await waitFor(() => expect(result.current?.map(r => r.weightKg)).toEqual([40]))
+    for (const { asked, got } of seen) for (const key of got ?? []) expect(key).toBe(asked)
+  })
+
+  test('useAllLogs trae todas las series y se actualiza', async () => {
+    const routine = await repos.routines.importDraft(sampleDraft(), 'R')
+    const tree = (await repos.routines.getTree(routine.id))!
+    const session = await repos.sessions.start(routine.id, tree.days[0].id)
+    const { result } = renderHook(() => useAllLogs(), { wrapper })
+    expect(result.current).toBeUndefined()
+    await waitFor(() => expect(result.current).toEqual([]))
+    await act(async () => {
+      await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+    })
+    await waitFor(() => expect(result.current).toHaveLength(1))
   })
 })

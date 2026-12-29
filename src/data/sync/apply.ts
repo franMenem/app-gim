@@ -30,6 +30,9 @@ type Known = Change & { table: SyncedTable }
  */
 type Removed = { routines: Map<string, Routine>; routineDays: Map<string, RoutineDay>; routineItems: Map<string, RoutineItem> }
 
+const isRoutineTable = (table: SyncedTable): table is keyof Removed =>
+  table === 'routines' || table === 'routineDays' || table === 'routineItems'
+
 export const changeId = (change: Change): string => (change.op === 'put' ? change.row.id : change.id)
 export const changeKey = (change: Change): string => `${change.table}:${changeId(change)}`
 const changeStamp = (change: Change): string => (change.op === 'put' ? change.row.updatedAt : change.updatedAt)
@@ -76,7 +79,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
           const local = await db.sessions.get(change.id)
           if (local) deletedSessions.set(change.id, { ...local, updatedAt: change.updatedAt })
         } else deletedSessions.delete(change.row.id)
-      } else if (change.table !== 'setLogs' && change.op === 'delete') {
+      } else if (isRoutineTable(change.table) && change.op === 'delete') {
         const local = await table.get(change.id)
         if (local) (removed[change.table] as Map<string, Row>).set(change.id, { ...local, updatedAt: change.updatedAt })
       }

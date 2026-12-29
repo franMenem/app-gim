@@ -3,10 +3,11 @@ import { db, GymDb } from './db'
 import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
 import { validateBackup, type BackupV1 } from '../domain/backup'
+import mainBackup from '../domain/fixtures/respaldo-main.json'
 import { SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
 
-const { routines, sessions, meta } = createRepos()
+const { routines, sessions, maxes, meta } = createRepos()
 const DAY = 24 * 60 * 60 * 1000
 const at = (iso: string) => new Date(iso)
 
@@ -53,7 +54,7 @@ const withoutStamps = (backup: BackupV1) => {
     rows.map(({ updatedAt: _ignored, ...row }) => row).sort((a, b) => a.id.localeCompare(b.id))
   return {
     routines: clean(backup.routines), routineDays: clean(backup.routineDays), routineItems: clean(backup.routineItems),
-    sessions: clean(backup.sessions), setLogs: clean(backup.setLogs),
+    sessions: clean(backup.sessions), setLogs: clean(backup.setLogs), exerciseMaxes: clean(backup.exerciseMaxes ?? []),
   }
 }
 
@@ -217,7 +218,7 @@ describe('restaurar como cambio nuevo', () => {
 
     await importBackup(snapshot)
 
-    const rows = SYNCED_TABLES.flatMap(table => snapshot[table].map(row => ({ table, row })))
+    const rows = SYNCED_TABLES.flatMap(table => snapshot[table]!.map(row => ({ table, row })))
     for (const { table, row } of rows) expect((await db.table(table).get(row.id)).updatedAt, table).toBe(row.updatedAt)
     const outbox = await db.outbox.toArray()
     expect(outbox.map(o => [o.key, o.op, o.updatedAt]).sort()).toEqual(rows.map(({ table, row }) => [`${table}:${row.id}`, 'put', row.updatedAt]).sort())
@@ -275,6 +276,57 @@ describe('restaurar como cambio nuevo', () => {
     } finally {
       await other.delete()
     }
+  })
+})
+
+describe('respaldo y RM', () => {
+  const add = (weightKg: number) => maxes.add({ exerciseName: 'Back Squat', weightKg, source: 'manual' })
+  const oldBackup = () => {
+    const result = validateBackup(JSON.parse(JSON.stringify(mainBackup)))
+    if (!result.ok) throw new Error(result.message)
+    return result.backup
+  }
+
+  test('exportar incluye los RM y restaurar los devuelve, reemplazando los de ahora', async () => {
+    const saved = await add(61)
+    const exported = await exportBackup()
+    expect(exported.exerciseMaxes).toEqual([saved])
+    const validated = validateBackup(JSON.parse(JSON.stringify(exported)))
+    if (!validated.ok) throw new Error(validated.message)
+
+    await add(90)
+    await importBackup(validated.backup)
+
+    expect(await maxes.list()).toEqual([saved])
+    expect((await db.outbox.toArray()).map(o => o.key)).toEqual([`exerciseMaxes:${saved.id}`])
+  })
+
+  test('sin RM el respaldo lleva la tabla vacía, y restaurarlo los borra', async () => {
+    const empty = await exportBackup()
+    expect(empty.exerciseMaxes).toEqual([])
+    await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    const saved = await add(61)
+    await importBackup(empty)
+    expect(await maxes.list()).toEqual([])
+    expect((await db.outbox.toArray()).map(o => [o.key, o.op])).toEqual([[`exerciseMaxes:${saved.id}`, 'delete']])
+  })
+
+  test.each([
+    ['con cuenta', true],
+    ['sin cuenta', false],
+  ])('un respaldo anterior a los RM, %s, no toca ni sus filas ni sus anotaciones', async (_name, connected) => {
+    if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
+    await add(61)
+    const gone = await add(64)
+    await maxes.remove(gone.id) // queda un borrado pendiente
+    const rows = await maxes.list()
+    const notes = await db.outbox.toArray()
+
+    await importBackup(oldBackup())
+
+    expect(await maxes.list()).toEqual(rows)
+    expect((await db.outbox.toArray()).filter(o => o.table === 'exerciseMaxes')).toEqual(notes)
+    expect(await db.setLogs.count()).toBe(mainBackup.setLogs.length)
   })
 })
 

@@ -10,7 +10,7 @@ import type { Transaction } from 'dexie'
 import type { GymDb } from '../db'
 import { newId } from '../../lib/id'
 
-export const SYNCED_TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
+export const SYNCED_TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 export type OutboxRow = {
@@ -85,6 +85,9 @@ export function setLogId(sessionId: string, itemId: string, setNumber: number): 
   return `${sessionId}:${itemId}:${setNumber}`
 }
 
+/** Las que existen en la versión 2: las que se sumaron después todavía no están cuando corre su actualización. */
+const V2_TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
+
 /**
  * Actualización a la versión 2: anota como `put` todo lo que ya estaba guardado y deja `lastStamp` en la fecha más
  * alta. Corre dentro de la transacción de actualización: si falla, la base queda como estaba en la versión 1.
@@ -92,7 +95,7 @@ export function setLogId(sessionId: string, itemId: string, setNumber: number): 
 export async function annotateExisting(tx: Transaction): Promise<void> {
   const now = new Date().toISOString()
   let newest = 0
-  for (const table of SYNCED_TABLES) {
+  for (const table of V2_TABLES) {
     const rows: Stamped[] = await tx.table(table).toArray()
     for (const row of rows) newest = Math.max(newest, Date.parse(row.updatedAt) || 0)
     await tx.table('outbox').bulkPut(rows.map(row => entry(table, row, 'put', now)))

@@ -22,6 +22,9 @@ function validBackup(): BackupV1 {
       { id: 'l1', ...stamp, sessionId: 's1', itemId: 'i1', exerciseName: 'Front Squat', exerciseKey: 'front squat', setNumber: 1, weightKg: 72.5, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' },
       { id: 'l2', ...stamp, sessionId: 's1', exerciseName: 'Plancha', exerciseKey: 'plancha', setNumber: 1, durationSeconds: 30, doneAt: '2026-10-20T10:20:00.000Z' },
     ],
+    exerciseMaxes: [
+      { id: 'm1', ...stamp, exerciseName: 'Front Squat', exerciseKey: 'front squat', weightKg: 82.5, source: 'manual', setAt: '2026-10-20T10:30:00.000Z' },
+    ],
   }
 }
 
@@ -52,7 +55,7 @@ describe('validateBackup', () => {
   })
 
   test('acepta un respaldo vacío', () => {
-    const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [] }
+    const empty: BackupV1 = { ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [] }
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
   })
 
@@ -98,10 +101,24 @@ describe('validateBackup', () => {
       b.routineDays.push({ ...b.routineDays[0], id: 'd2', routineId: 'r2' })
       b.sessions[1].dayId = 'd2'
     }), DAMAGED],
+    ['tabla de RM que no es arreglo', mutate(b => { b.exerciseMaxes = null }), DAMAGED],
+    ['RM sin peso', mutate(b => { delete b.exerciseMaxes[0].weightKg }), DAMAGED],
+    ['RM sin clave de ejercicio', mutate(b => { delete b.exerciseMaxes[0].exerciseKey }), DAMAGED],
+    ['RM sin origen', mutate(b => { delete b.exerciseMaxes[0].source }), DAMAGED],
+    ['RM sin fecha', mutate(b => { delete b.exerciseMaxes[0].setAt }), DAMAGED],
+    ['dos RM con el mismo id', mutate(b => { b.exerciseMaxes.push(b.exerciseMaxes[0]) }), DAMAGED],
     ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
   ])('rechaza %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })
+})
+
+test('un respaldo sin la tabla de RM vale: es de antes de que existieran', () => {
+  expect(validateBackup(mutate(b => { delete b.exerciseMaxes })).ok).toBe(true)
+})
+
+test('el origen de un RM es texto, para poder sumar valores', () => {
+  expect(validateBackup(mutate(b => { b.exerciseMaxes[0].source = 'medido' })).ok).toBe(true)
 })
 
 // La misma lista la recorre `server/tests/test_validacion.py`: el respaldo y el servidor aceptan lo mismo.

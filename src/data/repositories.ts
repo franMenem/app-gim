@@ -1,4 +1,4 @@
-import type { ItemDraft, Routine, RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog } from '../domain/types'
+import type { ExerciseMax, ItemDraft, Routine, RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog } from '../domain/types'
 
 export interface RoutineRepo {
   importDraft(draft: RoutineDraft, name: string, durationWeeks?: number): Promise<Routine>   // queda activa
@@ -42,6 +42,14 @@ export interface HistoryRepo {
   logsForExercise(exerciseKey: string): Promise<SetLog[]>
   lastSessionLogs(exerciseKey: string, excludeSessionId?: string): Promise<SetLog[]>
   doneInstead(itemName: string): Promise<Array<{ name: string; count: number }>>   // alternativas hechas en su lugar
+  allLogs(): Promise<SetLog[]>                                             // las de cada ejercicio, en orden de hora
+}
+
+export interface MaxRepo {
+  list(): Promise<ExerciseMax[]>
+  forExercise(exerciseKey: string): Promise<ExerciseMax[]>                 // el vigente primero
+  add(max: Pick<ExerciseMax, 'exerciseName' | 'weightKg' | 'source'>): Promise<ExerciseMax>
+  remove(id: string): Promise<void>
 }
 
 export interface MetaRepo {
@@ -49,4 +57,4 @@ export interface MetaRepo {
   set(key: string, value: string | undefined): Promise<void>
 }
 
-export type Repos = { routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; meta: MetaRepo }
+export type Repos = { routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo }

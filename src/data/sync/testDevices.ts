@@ -1,5 +1,6 @@
 /** Dos dispositivos de prueba, cada uno con su base, contra el mismo servidor falso. */
 import { GymDb } from '../db'
+import { createMaxRepo } from '../dexie/maxes'
 import { createMetaRepo } from '../dexie/meta'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
@@ -17,6 +18,7 @@ export function createDevice(name: string, server: FakeServer) {
     api: server.api(),
     routines: createRoutineRepo(db),
     sessions: createSessionRepo(db),
+    maxes: createMaxRepo(db),
     meta: createMetaRepo(db),
   }
 }
@@ -50,7 +52,7 @@ const sorted = (row: object) => Object.fromEntries(Object.entries(row).sort(([a]
 export const normalized = (rows: object[]) =>
   (rows as AnyRow[]).map(sorted).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))
 
-/** Las cinco tablas, en un orden estable para poder compararlas. */
+/** Las tablas que se sincronizan, en un orden estable para poder compararlas. */
 export async function snapshot(device: Device): Promise<Record<SyncedTable, object[]>> {
   const entries = await Promise.all(SYNCED_TABLES.map(async t => [t, normalized(await device.db.table(t).toArray())] as const))
   return Object.fromEntries(entries) as Record<SyncedTable, object[]>

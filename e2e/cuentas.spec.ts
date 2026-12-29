@@ -57,7 +57,7 @@ const sessionCookie = async (page: Page) => (await page.context().cookies()).fin
 const pendingLogout = (page: Page) => page.evaluate(() => localStorage.getItem('salidaPendiente'))
 const routineNames = async (page: Page, db?: string) => (await rows(page, 'routines', db)).map((r) => r.name).sort()
 const idsOf = (tables: Dump) => TABLES.flatMap((t) => tables[t].map((r) => String(r.id)))
-const EMPTY: Dump = { routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [] }
+const EMPTY: Dump = { routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [] }
 
 /** El link que muestra Personas, sin el origen: cada dispositivo lo abre en el suyo. */
 async function shownLink(page: Page, title: string): Promise<string> {
@@ -249,7 +249,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   for (const table of TABLES) {
     // cuáles son de ana sale de lo que había antes de todo traspaso, no de lo que hizo el de beto
     const anas = new Set(ofAna[table].map((r) => r.id))
-    expect(anas.size, table).toBeGreaterThan(0)
+    if (table !== 'exerciseMaxes') expect(anas.size, table).toBeGreaterThan(0) // esta prueba no carga RM
     expect(ofBeto[table].filter((r) => anas.has(r.id)), `${table}: beto se llevó filas de ana`).toEqual([])
     expect(left[table].map((r) => r.id), table).toEqual(ofAna[table].map((r) => r.id))
     expect(left[table], table).toEqual(guest[table].filter((r) => anas.has(r.id)))
@@ -260,7 +260,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   await enterAs(page, 'ana') // sin preguntar: ya había dicho que sí
   expect(await routineNames(page)).toEqual(['Rutina demo'])
   const moved = await dump(page)
-  for (const table of ['routineDays', 'routineItems', 'sessions', 'setLogs'] as const) expect(moved[table], table).toEqual(ofAna[table])
+  for (const table of ['routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes'] as const) expect(moved[table], table).toEqual(ofAna[table])
   expect(await dump(page, GUEST)).toEqual(EMPTY)
   expect(await dump(page, betoDb)).toEqual(ofBeto)
 })

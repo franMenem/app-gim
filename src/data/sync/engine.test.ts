@@ -286,6 +286,20 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await compu.db.setLogs.count()).toBe(1)
   })
 
+  test('un RM cargado en uno aparece en el otro, y su borrado también llega', async () => {
+    const first = await iphone.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    later()
+    const second = await iphone.maxes.add({ exerciseName: 'Back Squat', weightKg: 64, source: 'estimated' })
+    await settle()
+    expect(await compu.maxes.forExercise('back squat')).toEqual([second, first])
+
+    later()
+    await compu.maxes.remove(second.id)
+    await settle()
+    expect(await iphone.maxes.forExercise('back squat')).toEqual([first])
+    await expectSame()
+  })
+
   test('una novedad de una tabla desconocida se ignora y el resto se aplica', async () => {
     const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
     await sync(compu)
@@ -485,7 +499,7 @@ describe('syncNow entre dos dispositivos', () => {
     await expectSame()
     const strip = (rows: Array<{ id: string; updatedAt: string }>) => rows.map(({ updatedAt: _u, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))
     const after = await exportBackup(iphone.db)
-    for (const table of SYNCED_TABLES) expect(strip(after[table])).toEqual(strip(backup[table]))
+    for (const table of SYNCED_TABLES) expect(strip(after[table]!)).toEqual(strip(backup[table]!))
   })
 
   test('una restauración cortada entre dos envíos termina con los dos en la rutina activa del respaldo y el mismo activatedAt', async () => {

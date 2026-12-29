@@ -12,12 +12,13 @@ export function backupOf(tables: Pick<BackupV1, SyncedTable>): BackupV1 {
 
 /** Lee todas las tablas de la app en una sola transacción de lectura (una foto consistente). */
 export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
-  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs], async () => backupOf({
+  return db.transaction('r', [db.routines, db.routineDays, db.routineItems, db.sessions, db.setLogs, db.exerciseMaxes], async () => backupOf({
     routines: await db.routines.toArray(),
     routineDays: await db.routineDays.toArray(),
     routineItems: await db.routineItems.toArray(),
     sessions: await db.sessions.toArray(),
     setLogs: await db.setLogs.toArray(),
+    exerciseMaxes: await db.exerciseMaxes.toArray(),
   }))
 }
 
@@ -35,6 +36,8 @@ export class OpenSessionError extends Error {
  * importar, el último respaldo pasa a ser el momento de la importación. Espera un respaldo ya validado con
  * `validateBackup`.
  *
+ * Una tabla que el respaldo no trae (es de antes de que existiera) no se toca: ni sus filas ni sus anotaciones.
+ *
  * Con cuenta, restaurar cuenta como un cambio nuevo: lo que entra lleva una fecha nueva y lo que desaparece
  * se anota como borrado, así llega a los demás dispositivos.
  *
@@ -49,12 +52,14 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
     const metaKeys = (await db.meta.toCollection().primaryKeys()) as string[]
     await db.meta.bulkDelete(metaKeys.filter(key => !isKeptMetaKey(key)))
     // las fechas del archivo también son fechas vistas: los cambios siguientes tienen que quedar por encima
-    for (const table of SYNCED_TABLES) for (const row of b[table]) await sawStamp(db, row.updatedAt)
+    const brought = SYNCED_TABLES.filter(table => b[table] !== undefined)
+    for (const table of brought) for (const row of b[table]!) await sawStamp(db, row.updatedAt)
     const stamp = connected ? await nextStamp(db) : undefined
     const restored = new Set<string>()
-    for (const table of SYNCED_TABLES) {
+    for (const table of brought) {
       const store = db.table<{ id: string; updatedAt: string }, string>(table)
-      const rows: Array<{ id: string; updatedAt: string }> = stamp === undefined ? b[table] : b[table].map(row => ({ ...row, updatedAt: stamp }))
+      const found: Array<{ id: string; updatedAt: string }> = b[table]!
+      const rows = stamp === undefined ? found : found.map(row => ({ ...row, updatedAt: stamp }))
       const kept = new Set(rows.map(row => row.id))
       const gone = (await store.toCollection().primaryKeys()).filter(id => !kept.has(id))
       await store.clear()
@@ -64,7 +69,10 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
       for (const id of kept) restored.add(`${table}:${id}`)
     }
     // sin cuenta, lo anotado de una fila que ya no está viajaría como borrado: se descarta
-    if (!connected) await db.outbox.bulkDelete((await db.outbox.toCollection().primaryKeys()).filter(key => !restored.has(key)))
+    if (!connected) {
+      const gone = await db.outbox.filter(o => brought.includes(o.table) && !restored.has(o.key)).primaryKeys()
+      await db.outbox.bulkDelete(gone)
+    }
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })
   })
 }

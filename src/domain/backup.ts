@@ -1,8 +1,10 @@
-import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from './types'
+import type { ExerciseMax, Routine, RoutineDay, RoutineItem, Session, SetLog } from './types'
 
 export type BackupV1 = {
   app: 'app-gimnasio'; version: 1; exportedAt: string
   routines: Routine[]; routineDays: RoutineDay[]; routineItems: RoutineItem[]; sessions: Session[]; setLogs: SetLog[]
+  /** Falta en los respaldos de antes de los RM. */
+  exerciseMaxes?: ExerciseMax[]
 }
 
 export type BackupValidation =
@@ -55,9 +57,12 @@ const ROW_CHECKS = {
     { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: int, doneAt: date },
     { itemId: str, weightKg: num, reps: int, durationSeconds: int },
   ),
+  exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
+/** Tablas sumadas después: un respaldo anterior no las trae. */
+const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes'])
 
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }
@@ -65,6 +70,7 @@ export function validateBackup(json: unknown): BackupValidation {
   if (json.version !== 1 || !date(json.exportedAt)) return { ok: false, message: DAMAGED }
 
   for (const table of TABLES) {
+    if (OPTIONAL.has(table) && !(table in json)) continue
     const rows = json[table]
     if (!Array.isArray(rows) || !rows.every(ROW_CHECKS[table])) return { ok: false, message: DAMAGED }
     if (new Set(rows.map(r => (r as Obj).id)).size !== rows.length) return { ok: false, message: DAMAGED }

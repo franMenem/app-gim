@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../domain/types'
+import type { ExerciseMax, Routine, RoutineDay, RoutineItem, Session, SetLog } from '../domain/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
 
@@ -17,6 +17,7 @@ export class GymDb extends Dexie {
   routineItems!: Table<RoutineItem, string>
   sessions!: Table<Session, string>
   setLogs!: Table<SetLog, string>
+  exerciseMaxes!: Table<ExerciseMax, string>
   meta!: Table<MetaRow, string>
   outbox!: Table<OutboxRow, string>
   snapshots!: Table<SnapshotRow, string>
@@ -33,6 +34,8 @@ export class GymDb extends Dexie {
     })
     // cambios por subir y copias de seguridad; lo que ya había queda anotado para subirse
     this.version(2).stores({ outbox: 'key', snapshots: 'id' }).upgrade(annotateExisting)
+    // la app sin actualizar ignora las filas de tablas que no conoce pero avanza el cursor: hay que volver a bajar todo
+    this.version(3).stores({ exerciseMaxes: 'id, exerciseKey' }).upgrade(tx => tx.table('meta').delete('syncCursor'))
   }
 }
 

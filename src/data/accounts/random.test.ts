@@ -10,6 +10,7 @@
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { GymDb } from '../db'
+import { createMaxRepo } from '../dexie/maxes'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -264,6 +265,11 @@ async function run(seed: number, directed = false): Promise<void> {
   /** Algo que cuelga de una fila que ya estaba: un ejercicio en una rutina o una serie en una sesión. */
   async function hang(phone: Phone): Promise<void> {
     const db = phone.page.db
+    // un RM no cuelga de nada ni se ofrece solo: viaja con lo demás
+    if (chance(0.3)) {
+      log(phone, `carga un RM (${who(phone)})`)
+      return write(phone, () => createMaxRepo(db).add({ exerciseName: `${who(phone)} E${int(5)}`, weightKg: 20 + int(80), source: 'manual' }))
+    }
     if (chance(0.5)) {
       const day = pick(await db.routineDays.toArray())
       if (!day) return
@@ -293,14 +299,15 @@ async function run(seed: number, directed = false): Promise<void> {
 
   async function remove(phone: Phone): Promise<void> {
     const db = phone.page.db
-    const kind = int(3)
-    const row = pick<{ id: string }>(await db.table(['routines', 'routineItems', 'setLogs'][kind]).toArray())
+    const kind = int(4)
+    const row = pick<{ id: string }>(await db.table(['routines', 'routineItems', 'setLogs', 'exerciseMaxes'][kind]).toArray())
     if (!row) return
-    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie'][kind]} ${row.id.slice(0, 4)}`)
+    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie', 'el RM'][kind]} ${row.id.slice(0, 4)}`)
     await write(phone, () =>
       kind === 0 ? createRoutineRepo(db).remove(row.id)
         : kind === 1 ? createRoutineRepo(db).removeItem(row.id)
-          : createSessionRepo(db).removeSet(row.id))
+          : kind === 2 ? createSessionRepo(db).removeSet(row.id)
+            : createMaxRepo(db).remove(row.id))
   }
 
   async function sync(phone: Phone, faulty: boolean): Promise<void> {

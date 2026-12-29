@@ -11,6 +11,9 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
   return {
     logsForExercise,
 
+    // por el mismo índice que `logsForExercise`: la última vez de cada ejercicio sale igual en las dos pantallas
+    allLogs: () => db.setLogs.orderBy('[exerciseKey+doneAt]').toArray(),
+
     async lastSessionLogs(key, excludeSessionId) {
       const logs = (await logsForExercise(key)).filter(l => l.sessionId !== excludeSessionId)
       if (logs.length === 0) return []

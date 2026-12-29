@@ -18,7 +18,7 @@ export const rutinaB = {
 export const PASSWORD = 'prueba-local-1' // la de scripts/servidor_prueba.py
 export const GUEST = 'app-gimnasio'
 export const NO_ROUTINES = 'Todavía no tenés rutinas.'
-export const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
+export const TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes'] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>
 
@@ -187,7 +187,7 @@ export async function rows(page: Page, table: string, db?: string): Promise<Arra
 
 export const count = async (page: Page, table: string, db?: string) => (await rows(page, table, db)).length
 
-/** Las cinco tablas enteras, ordenadas por id para poder compararlas. */
+/** Las tablas que se sincronizan, enteras, ordenadas por id para poder compararlas. */
 export async function dump(page: Page, db?: string): Promise<Dump> {
   const entries = await Promise.all(
     TABLES.map(async (t) => [t, (await rows(page, t, db)).sort((a, b) => String(a.id).localeCompare(String(b.id)))] as const),

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup, OpenSessionError } from '../backupService'
 import { GymDb } from '../db'
+import { createMaxRepo } from '../dexie/maxes'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
 import { sampleDraft } from '../testFixtures'
@@ -59,10 +60,10 @@ async function rowsOf(db: GymDb): Promise<Record<SyncedTable, AnyRow[]>> {
   const entries = await Promise.all(SYNCED_TABLES.map(async t => [t, normalized(await db.table(t).toArray()) as AnyRow[]] as const))
   return Object.fromEntries(entries) as Record<SyncedTable, AnyRow[]>
 }
-const keysOf = (tables: Record<SyncedTable, object[]>) =>
-  SYNCED_TABLES.flatMap(t => (tables[t] as AnyRow[]).map(r => `${t}:${r.id}`)).sort()
-const stampsOf = (tables: Record<SyncedTable, object[]>) =>
-  SYNCED_TABLES.flatMap(t => (tables[t] as AnyRow[]).map(r => [`${t}:${r.id}`, r.updatedAt])).sort()
+const keysOf = (tables: Partial<Record<SyncedTable, object[]>>) =>
+  SYNCED_TABLES.flatMap(t => ((tables[t] ?? []) as AnyRow[]).map(r => `${t}:${r.id}`)).sort()
+const stampsOf = (tables: Partial<Record<SyncedTable, object[]>>) =>
+  SYNCED_TABLES.flatMap(t => ((tables[t] ?? []) as AnyRow[]).map(r => [`${t}:${r.id}`, r.updatedAt])).sort()
 const reserveOf = async (db: GymDb, accountId: string): Promise<Reserve | undefined> => {
   const row = await db.meta.get(`transfer:${accountId}`)
   return row && (JSON.parse(row.value) as Reserve)
@@ -103,6 +104,19 @@ describe('traspaso', () => {
     expect(keysOf(await rowsOf(source))).toEqual([])
     expect(await source.outbox.count()).toBe(0)
     expect(await reserveOf(source, ANA)).toBeUndefined()
+  })
+
+  test('los RM viajan con lo demás, y la copia de seguridad los incluye', async () => {
+    const source = open()
+    const target = open()
+    await workout(source)
+    const saved = await createMaxRepo(source).add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
+
+    await move(source, target)
+
+    expect(await createMaxRepo(target).list()).toEqual([saved])
+    expect(await source.exerciseMaxes.count()).toBe(0)
+    expect((await copies(target))[0].backup.exerciseMaxes).toEqual([saved])
   })
 
   test('sin reserva no hace nada', async () => {
