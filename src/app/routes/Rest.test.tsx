@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { Link } from 'react-router-dom'
@@ -106,6 +107,56 @@ describe('cuenta regresiva', () => {
     expect(await screen.findByText('Pantalla del día')).toBeInTheDocument()
     expect(vibrate).not.toHaveBeenCalled()
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
+  })
+
+  test('si el descanso vencido se lee antes que la sesión, la espera y vuelve al día', async () => {
+    const getOpen = repos.sessions.getOpen.bind(repos.sessions)
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const spy = vi.spyOn(repos.sessions, 'getOpen').mockImplementation(async () => { await gate; return getOpen() })
+    const readMeta = vi.spyOn(repos.meta, 'get')
+    try {
+      await startRest(-60)
+      const { ubicacion } = renderRest()
+      await waitFor(() => expect(readMeta).toHaveBeenCalledWith('restEndAt'))
+      await act(() => Promise.all(readMeta.mock.results.map((r) => r.value)))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600))) // más de dos ticks, ya con el fin leído
+      expect(ubicacion()).toBe('/descanso')
+      expect(await repos.meta.get('restEndAt')).toBeDefined()
+
+      release()
+      expect(await screen.findByText('Pantalla del día')).toBeInTheDocument()
+      expect(vibrate).not.toHaveBeenCalled()
+      await waitFor(async () => expect(await repos.meta.get('restEndAt')).toBeUndefined())
+    } finally {
+      spy.mockRestore()
+      readMeta.mockRestore()
+    }
+  })
+
+  test('si el descanso ya había terminado y no hay sesión abierta, borra el descanso y va a Inicio', async () => {
+    await repos.sessions.finish(session.id, {})
+    await startRest(-60)
+    const { ubicacion } = renderRest()
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+    expect(ubicacion()).toBe('/')
+    await waitFor(async () => expect(await repos.meta.get('restEndAt')).toBeUndefined())
+  })
+
+  test('sin sesión abierta, un descanso vencido va directo a Inicio aunque se haya llegado desde el día', async () => {
+    await repos.sessions.finish(session.id, {})
+    await startRest(-60)
+    const dayMounts = vi.fn()
+    const Day = () => {
+      useEffect(() => dayMounts(), [])
+      return <Link to="/descanso">Ir al descanso</Link>
+    }
+    const { user } = renderScreen('/dia/x', { '/': <div>Inicio</div>, '/dia/:dayId': <Day />, '/descanso': <Rest /> })
+    await user.click(await screen.findByRole('link', { name: 'Ir al descanso' }))
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+    await waitFor(async () => expect(await repos.meta.get('restEndAt')).toBeUndefined())
+    expect(screen.getByText('Inicio')).toBeInTheDocument()
+    expect(dayMounts).toHaveBeenCalledTimes(1)
   })
 
   test('+15 s y −15 s mueven el fin y lo guardan; −15 s no baja de 0', async () => {

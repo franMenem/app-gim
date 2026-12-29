@@ -103,6 +103,7 @@ export function Rest() {
   }, [nextKey, session?.id, history])
 
   const dayPath = session ? `/dia/${session.dayId}` : '/'
+  const sessionKnown = session !== undefined
   const remaining = endAt ? remainingSeconds(endAt, now) : 0
 
   /** Borra el descanso y vuelve al día; si se llegó desde el día, vuelve a esa misma entrada del historial. */
@@ -110,21 +111,25 @@ export function Rest() {
     if (leaving.current) return
     leaving.current = true
     void Promise.all([meta.set('restEndAt', undefined), meta.set('restFor', undefined)]).catch(() => undefined)
-    if (location.key !== 'default') navigate(-1)
+    if (session && location.key !== 'default') navigate(-1)
     else navigate(dayPath, { replace: true })
   }
 
   useEffect(() => {
     if (!endAt) return
     if (remaining > 0) vibrated.current = false
-    if (now.getTime() - Date.parse(endAt) >= FINISH_GRACE_MS) return leave()
+    if (now.getTime() - Date.parse(endAt) >= FINISH_GRACE_MS) {
+      // sin la sesión todavía no se sabe a qué día volver
+      if (sessionKnown) leave()
+      return
+    }
     if (remaining === 0 && !vibrated.current) {
       vibrated.current = true
       navigator.vibrate?.([200, 100, 200])
     }
     // `leave` solo depende de valores estables durante el descanso
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, endAt])
+  }, [now, endAt, sessionKnown])
 
   async function shift(deltaSeconds: number) {
     if (!endAt) return
