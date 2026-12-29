@@ -34,6 +34,11 @@ def set_log(id="l1", updated=T0, **fields):
     return _row(id, updated, {**base, **fields})
 
 
+def exercise_max(id="m1", updated=T0, **fields):
+    base = {"exerciseName": "Sentadilla", "exerciseKey": "sentadilla", "weightKg": 61.0, "source": "manual", "setAt": T0}
+    return _row(id, updated, {**base, **fields})
+
+
 def put(table: str, row: dict) -> dict:
     return {"table": table, "op": "put", "row": row}
 

@@ -145,6 +145,14 @@ class SetLog(Row):
     done_at: Stamp
 
 
+class ExerciseMax(Row):
+    exercise_name: Text
+    exercise_key: Ref
+    weight_kg: Float
+    source: Text  # texto libre, para poder sumar valores sin actualizar el servidor
+    set_at: Stamp
+
+
 class Delete(Wire):
     id: Id
     updated_at: Stamp

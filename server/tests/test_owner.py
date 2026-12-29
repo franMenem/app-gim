@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from .conftest import PASSWORD, enter, forbid_database, while_queued
-from .rows import put, routine, routine_day, routine_item, session, set_log
+from .rows import exercise_max, put, routine, routine_day, routine_item, session, set_log
 
 OWNER_ROUTES = [
     ("GET", "/api/people"),
@@ -15,13 +15,14 @@ OWNER_ROUTES = [
     ("POST", "/api/people/{id}/reset"),
     ("POST", "/api/people/{id}/access"),
 ]
-TRAINING = ["routines", "routine_days", "routine_items", "sessions", "set_logs"]
+TRAINING = ["routines", "routine_days", "routine_items", "sessions", "set_logs", "exercise_maxes"]
 ALL_ROWS = [
     put("routines", routine()),
     put("routineDays", routine_day()),
     put("routineItems", routine_item()),
     put("sessions", session()),
     put("setLogs", set_log()),
+    put("exerciseMaxes", exercise_max()),
 ]
 SYNC = {"schema": 1, "cursor": 0, "changes": []}
 

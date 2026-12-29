@@ -39,5 +39,6 @@ TABLES = {
         Table("routineItems", "routine_items", models.RoutineItem),
         Table("sessions", "sessions", models.Session),
         Table("setLogs", "set_logs", models.SetLog),
+        Table("exerciseMaxes", "exercise_maxes", models.ExerciseMax),
     )
 }

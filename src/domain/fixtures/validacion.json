@@ -11,7 +11,7 @@
     "invalidos": [1.5, 0.1, -2.5, 2147483648, -2147483649, "1", true, null]
   },
   "decimales": {
-    "campos": { "setLogs": ["weightKg"] },
+    "campos": { "setLogs": ["weightKg"], "exerciseMaxes": ["weightKg"] },
     "validos": [0, 72.5, 100, 1.25],
     "invalidos": ["72.5", true, null]
   },
@@ -21,7 +21,8 @@
       "routineDays": ["createdAt", "updatedAt"],
       "routineItems": ["createdAt", "updatedAt"],
       "sessions": ["createdAt", "updatedAt", "startedAt", "finishedAt"],
-      "setLogs": ["createdAt", "updatedAt", "doneAt"]
+      "setLogs": ["createdAt", "updatedAt", "doneAt"],
+      "exerciseMaxes": ["createdAt", "updatedAt", "setAt"]
     },
     "validos": [
       "2026-12-26T14:03:05.123Z",
