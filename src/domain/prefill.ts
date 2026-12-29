@@ -33,6 +33,10 @@ export function prefillFor(reps: string, setNumber: number, lastSessionLogs: Set
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
-  if (planned?.state === 'ready') result.weightKg = planned.lowKg
+  if (planned?.state === 'ready') {
+    const { stepsKg, lowKg } = planned
+    // con un porcentaje por serie, las que sobran usan el último
+    result.weightKg = stepsKg ? stepsKg[Math.min(setNumber, stepsKg.length) - 1] : lowKg
+  }
   return result
 }

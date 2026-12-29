@@ -78,3 +78,18 @@ test('con porcentaje y una rutina sin número quedan las repeticiones o la durac
 test('con porcentaje, de un rango de repeticiones va el primer número', () => {
   expect(prefillFor('8-10', 1, [log(1, { weightKg: 60, reps: 10 })], ready)).toEqual({ weightKg: 75, reps: 8 })
 })
+
+const steps: PlannedLoad = {
+  state: 'ready', percent: { low: 70, steps: [70, 75, 80] }, weekly: false, maxKg: 61, lowKg: 42.5, stepsKg: [42.5, 45, 50],
+}
+
+test.each([[1, 42.5], [2, 45], [3, 50], [4, 50]])('con un porcentaje por serie, la serie %d va con %d kg', (setNumber, weightKg) => {
+  expect(prefillFor('5', setNumber, [log(1, { weightKg: 60, reps: 8 })], steps)).toEqual({ weightKg, reps: 5 })
+})
+
+test('con una lista y sin RM, cada serie toma el peso de esa serie la última vez', () => {
+  const noMax: PlannedLoad = { state: 'noMax', percent: { low: 70, steps: [70, 75] }, weekly: false }
+  const logs = [log(1, { weightKg: 60, reps: 8 }), log(2, { weightKg: 65, reps: 8 })]
+  expect(prefillFor('5', 1, logs, noMax)).toEqual({ weightKg: 60, reps: 5 })
+  expect(prefillFor('5', 2, logs, noMax)).toEqual({ weightKg: 65, reps: 5 })
+})

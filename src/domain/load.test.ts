@@ -1,4 +1,4 @@
-import { formatPercent, formatPlannedKg, hasPercent, loadEffects, parseLoad, plannedLoad, roundLoad, hasUnreadPercent } from './load'
+import { formatPercent, formatPlannedKg, hasPercent, loadEffects, parseLoad, plannedLoad, roundLoad, hasUnreadPercent, stepsNotice } from './load'
 
 const fixed = (low: number, high?: number) => ({ kind: 'fixed', percent: high === undefined ? { low } : { low, high } })
 const text = { kind: 'text' }
@@ -160,4 +160,102 @@ describe('hasUnreadPercent', () => {
   test.each([undefined, '75%', '75 kg', 'Sem 1: 70% · Sem 2: 60 kg'])('"%s" no', (text) => {
     expect(hasUnreadPercent(text)).toBe(false)
   })
+})
+
+const list = (...steps: number[]) => ({ kind: 'fixed', percent: { low: steps[0], steps } })
+
+test.each([
+  ['70/75/80%', list(70, 75, 80)],
+  ['70%/75%/80%', list(70, 75, 80)],
+  ['70 / 75 / 80 % del 1RM', list(70, 75, 80)],
+  ['72,5/75%', list(72.5, 75)],
+  ['80/70%', list(80, 70)],
+  ['70/75/75%', list(70, 75, 75)],
+  ['5/75%', list(5, 75)],
+  ['75/75/75%', fixed(75)],
+  ['5/5%', fixed(5)],
+])('un porcentaje por serie: %j', (input, expected) => {
+  expect(parseLoad(input)).toEqual(expected)
+})
+
+test.each([
+  '75% 80%', '70/75', '75%/80', '70//75%', '/75%', '60-65/70%', '70/130%', '0/75%', 'RPE 8 / 75%', '60% y 70%', '5 al 75%',
+])('una lista mal escrita no se calcula: %j', (input) => {
+  expect(parseLoad(input)).toEqual(text)
+})
+
+test.each([
+  'Sem 1-2: 70/75% · Sem 3-4: 75/80%',
+  'Sem 1-2: 70/75% / Sem 3-4: 75/80%',
+  'Sem 1-2: 70%/75% / Sem 3-4: 75 / 80 %',
+])('listas por semanas: %j', (input) => {
+  expect(parseLoad(input)).toEqual({ kind: 'weeks', weeks: [
+    { from: 1, to: 2, percent: { low: 70, steps: [70, 75] } }, { from: 3, to: 4, percent: { low: 75, steps: [75, 80] } }] })
+})
+
+test('una semana con la barra como separador y como lista a la vez', () => {
+  expect(parseLoad('Sem 1: 70% / 75% / Sem 2: 80%')).toEqual({ kind: 'weeks', weeks: [
+    { from: 1, to: 1, percent: { low: 70, steps: [70, 75] } }, { from: 2, to: 2, percent: { low: 80 } }] })
+})
+
+test('plannedLoad con una lista da los kilos de cada serie', () => {
+  expect(plannedLoad('70/75/80%', undefined, 61)).toEqual(
+    { state: 'ready', percent: { low: 70, steps: [70, 75, 80] }, weekly: false, maxKg: 61, lowKg: 42.5, stepsKg: [42.5, 45, 50] })
+  expect(plannedLoad('70/75/80%', undefined, undefined)).toEqual(
+    { state: 'noMax', percent: { low: 70, steps: [70, 75, 80] }, weekly: false })
+  expect(plannedLoad('Sem 1: 70/75% · Sem 2: 80%', 1, 61)).toMatchObject({ weekly: true, stepsKg: [42.5, 45] })
+  expect(plannedLoad('Sem 1: 70/75% · Sem 2: 80%', 2, 61)).not.toHaveProperty('stepsKg')
+})
+
+test('las listas se escriben con barra en el porcentaje y con punto en los kilos', () => {
+  expect(formatPercent({ low: 72.5, steps: [72.5, 75, 80] })).toBe('72,5/75/80%')
+  expect(formatPlannedKg({ lowKg: 42.5, stepsKg: [42.5, 45, 50] })).toBe('42,5 · 45 · 50 kg')
+  expect(formatPlannedKg({ lowKg: 45, stepsKg: [45, 45, 50] })).toBe('45 · 45 · 50 kg')
+  expect(formatPlannedKg({ lowKg: 15, stepsKg: [15, 15] })).toBe('15 kg')
+})
+
+test('loadEffects escribe las listas con barra, y nada si no cambian', () => {
+  expect(loadEffects(['70/75/80%'], undefined, 61, 64)).toEqual(['Tu carga (70/75/80%) pasa de 42,5/45/50 a 45/47,5/50 kg.'])
+  expect(loadEffects(['70/75/80%'], undefined, undefined, 64)).toEqual(['Tu carga (70/75/80%) va a ser de 45/47,5/50 kg.'])
+  expect(loadEffects(['70/75/80%'], undefined, 61, 61.5)).toEqual([])
+})
+
+test('loadEffects junta las series que quedan en los mismos kilos', () => {
+  expect(loadEffects(['70/72,5%'], undefined, 20, 40)).toEqual(['Tu carga (70/72,5%) pasa de 15 a 27,5/30 kg.'])
+})
+
+test('hasUnreadPercent con listas', () => {
+  expect(hasUnreadPercent('70/75/80%')).toBe(false)
+  expect(hasUnreadPercent('Sem 1: 70/75% · Sem 2: 80%')).toBe(false)
+  expect(hasUnreadPercent('60-65/70%')).toBe(true)
+})
+
+const MORE = 'Hay 3 porcentajes y 4 series: las que sobran usan 80%.'
+const LOW = '¿5 % de tu RM? Revisá la carga'
+
+test.each([
+  ['70/75/80%', 3, []],
+  ['70/75/80%', 4, [MORE]],
+  ['70/75/80%', 2, ['Hay 3 porcentajes y 2 series: los de más no se usan.']],
+  ['70/75/80%', 1, ['Hay 3 porcentajes y 1 serie: los de más no se usan.']],
+  ['Sem 1-2: 70/75/80% · Sem 3-4: 75/80%', 3, ['Sem 3-4: Hay 2 porcentajes y 3 series: las que sobran usan 80%.']],
+  ['Sem 1: 70% · Sem 2: 75/80%', 3, ['Sem 2: Hay 2 porcentajes y 3 series: las que sobran usan 80%.']],
+  ['75%', 4, []],
+  ['75/75%', 4, []],
+  ['75 kg', 4, []],
+  [undefined, 4, []],
+  ['5/75%', 2, [LOW]],
+  ['8/75%', 2, ['¿8 % de tu RM? Revisá la carga']],
+  ['75/5%', 2, [LOW]],
+  ['30/75%', 2, []],
+  ['5%', 2, []],
+  ['5/5%', 2, [LOW]],
+  ['8/8/8%', 3, ['¿8 % de tu RM? Revisá la carga']],
+  ['Sem 1: 70% · Sem 2: 5/5%', 3, ['Sem 2: ' + LOW]],
+  ['RPE 5/5%', 2, []],
+  ['5-75%', 2, []],
+  ['5/75/80%', 4, ['Hay 3 porcentajes y 4 series: las que sobran usan 80%.', LOW]],
+  ['Sem 1: 70/75% · Sem 2: 5/75%', 2, ['Sem 2: ' + LOW]],
+] as Array<[string | undefined, number, string[]]>)('stepsNotice(%j, %d)', (load, sets, expected) => {
+  expect(stepsNotice(load, sets)).toEqual(expected)
 })

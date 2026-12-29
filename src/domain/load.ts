@@ -1,6 +1,7 @@
 import { formatWeight } from './text'
 
-export type Percent = { low: number; high?: number }
+/** `steps`: un porcentaje por serie, en orden; entonces `low` es el de la primera y no hay `high`. */
+export type Percent = { low: number; high?: number; steps?: number[] }
 export type Load =
   | { kind: 'text' }
   | { kind: 'fixed'; percent: Percent }
@@ -8,21 +9,45 @@ export type Load =
 export type PlannedLoad =
   | { state: 'none' }
   | { state: 'noMax'; percent: Percent; weekly: boolean }
-  | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; lowKg: number; highKg?: number }
+  | { state: 'ready'; percent: Percent; weekly: boolean; maxKg: number; lowKg: number; highKg?: number; stepsKg?: number[] }
 
 const MIN_PERCENT = 1
 const MAX_PERCENT = 120
+/** Debajo de esto, un valor de una lista suele ser otra cosa ("5/75%"): se calcula igual, pero se avisa. */
+const LOW_STEP = 30
 /** "75%", "70-75%", "70%-75%", con "RM" o "1RM" opcional al final, solo o con "de" o "del". */
 const PERCENT = /^(\d+(?:[.,]\d+)?)(?:(?:\s*%)?\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*%(?:\s*(?:del?\s+)?1?RM)?$/i
+/** "70/75/80%": uno por serie, con el "%" obligatorio al final y opcional en los demás. */
+const STEPS = /^(?:\d+(?:[.,]\d+)?(?:\s*%)?\s*\/\s*)+\d+(?:[.,]\d+)?\s*%(?:\s*(?:del?\s+)?1?RM)?$/i
+const RM_SUFFIX = /\s*(?:del?\s+)?1?RM$/i
 const WEEK_HEADER = /sem(?:anas?)?\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*:/giu
 const EDGE_SEPARATORS = /^[\s·;|/,]+|[\s·;|/,]+$/g
 
+const toNumber = (value: string) => Number(value.replace(',', '.'))
+const inRange = (value: number) => value >= MIN_PERCENT && value <= MAX_PERCENT
+
+/** Los valores de una lista tal como está escrita, con los repetidos. */
+function stepValues(text: string): number[] | undefined {
+  if (!STEPS.test(text)) return undefined
+  const steps = text.replace(RM_SUFFIX, '').match(/\d+(?:[.,]\d+)?/g)!.map(toNumber)
+  return steps.every(inRange) ? steps : undefined
+}
+
+const allEqual = (values: number[]) => values.every((value) => value === values[0])
+
+function parseSteps(text: string): Percent | undefined {
+  const steps = stepValues(text)
+  if (!steps) return undefined
+  const [low] = steps
+  // todos iguales es un porcentaje solo
+  return allEqual(steps) ? { low } : { low, steps }
+}
+
 function parsePercent(text: string): Percent | undefined {
   const match = PERCENT.exec(text)
-  if (!match) return undefined
-  const values = [match[1], match[2] ?? match[1]].map((v) => Number(v.replace(',', '.'))).sort((a, b) => a - b)
-  const [low, high] = values
-  if (low < MIN_PERCENT || high > MAX_PERCENT) return undefined
+  if (!match) return parseSteps(text)
+  const [low, high] = [match[1], match[2] ?? match[1]].map(toNumber).sort((a, b) => a - b)
+  if (!inRange(low) || !inRange(high)) return undefined
   return low === high ? { low } : { low, high }
 }
 
@@ -86,6 +111,7 @@ export function plannedLoad(targetLoad: string | undefined, week: number | undef
   if (maxKg === undefined) return { state: 'noMax', percent, weekly }
   const kgFor = (p: number) => roundLoad((maxKg * p) / 100)
   const ready: PlannedLoad = { state: 'ready', percent, weekly, maxKg, lowKg: kgFor(percent.low) }
+  if (percent.steps) return { ...ready, stepsKg: percent.steps.map(kgFor) }
   return percent.high === undefined ? ready : { ...ready, highKg: kgFor(percent.high) }
 }
 
@@ -105,13 +131,52 @@ export function hasUnreadPercent(targetLoad: string | undefined): boolean {
   })
 }
 
-export function formatPercent({ low, high }: Percent): string {
+export function formatPercent({ low, high, steps }: Percent): string {
+  if (steps) return `${steps.map(formatWeight).join('/')}%`
   return `${high === undefined ? formatWeight(low) : `${formatWeight(low)}-${formatWeight(high)}`}%`
 }
 
-export function formatPlannedKg({ lowKg, highKg }: { lowKg: number; highKg?: number }): string {
+type PlannedKg = { lowKg: number; highKg?: number; stepsKg?: number[] }
+
+/** Los kilos por serie; si todos redondean igual, uno solo. */
+function joinSteps(stepsKg: number[], separator: string): string {
+  return (allEqual(stepsKg) ? stepsKg.slice(0, 1) : stepsKg).map(formatWeight).join(separator)
+}
+
+export function formatPlannedKg({ lowKg, highKg, stepsKg }: PlannedKg): string {
+  if (stepsKg) return `${joinSteps(stepsKg, ' · ')} kg`
   const range = highKg === undefined || highKg === lowKg ? formatWeight(lowKg) : `${formatWeight(lowKg)} a ${formatWeight(highKg)}`
   return `${range} kg`
+}
+
+/**
+ * Avisos, que no frenan, sobre un porcentaje por serie: que no coincida con las series y que un valor sea muy bajo.
+ * En las cargas por semana, cada aviso nombra el primer tramo que lo cumple.
+ */
+export function stepsNotice(targetLoad: string | undefined, sets: number): string[] {
+  if (parseLoad(targetLoad).kind === 'text') return []
+  // se lee del texto y no del porcentaje ya leído, que junta los valores iguales: "5/5%" también tiene que avisar
+  const source = targetLoad!.trim()
+  const headers = weekHeaders(source)
+  const tramos = headers.length
+    ? headers.map((header, i) => {
+        const [, from, to = from] = header
+        return { prefix: `Sem ${from === to ? from : `${from}-${to}`}: `, steps: stepValues(segmentBody(source, headers, i)) }
+      })
+    : [{ prefix: '', steps: stepValues(source) }]
+  const lists = tramos.flatMap(({ prefix, steps }) => (steps ? [{ prefix, steps }] : []))
+
+  const notices: string[] = []
+  // con todos iguales, que no coincidan las cantidades no cambia nada
+  const uneven = lists.find(({ steps }) => steps.length !== sets && !allEqual(steps))
+  if (uneven) {
+    const { prefix, steps } = uneven
+    const rest = steps.length < sets ? `las que sobran usan ${formatWeight(steps[steps.length - 1])}%` : 'los de más no se usan'
+    notices.push(`${prefix}Hay ${steps.length} porcentajes y ${sets} ${sets === 1 ? 'serie' : 'series'}: ${rest}.`)
+  }
+  const low = lists.find(({ steps }) => steps.some((step) => step < LOW_STEP))
+  if (low) notices.push(`${low.prefix}¿${formatWeight(low.steps.find((step) => step < LOW_STEP)!)} % de tu RM? Revisá la carga`)
+  return notices
 }
 
 /**
@@ -123,8 +188,10 @@ export function loadEffects(
 ): string[] {
   const lines = new Map<string, string>()
   // los rangos van con guion: "de 42,5 a 45 a 45 a 47,5 kg" no se entendería
-  const kilos = (p: { lowKg: number; highKg?: number }) =>
-    p.highKg === undefined || p.highKg === p.lowKg ? formatWeight(p.lowKg) : `${formatWeight(p.lowKg)}-${formatWeight(p.highKg)}`
+  const kilos = (p: PlannedKg) => {
+    if (p.stepsKg) return joinSteps(p.stepsKg, '/')
+    return p.highKg === undefined || p.highKg === p.lowKg ? formatWeight(p.lowKg) : `${formatWeight(p.lowKg)}-${formatWeight(p.highKg)}`
+  }
   for (const targetLoad of targetLoads) {
     const after = plannedLoad(targetLoad, week, afterKg)
     if (after.state !== 'ready') continue
