@@ -25,6 +25,9 @@ export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
     customFoods: await db.customFoods.toArray(),
     calorieGoals: await db.calorieGoals.toArray(),
     exerciseAliases: await db.exerciseAliases.toArray(),
+    injuries: await db.injuries.toArray(),
+    bodyWeights: await db.bodyWeights.toArray(),
+    bodyweightExercises: await db.bodyweightExercises.toArray(),
   }))
 }
 

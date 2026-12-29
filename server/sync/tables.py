@@ -1,6 +1,7 @@
 """Nombre en el cable ↔ tabla y columnas. Los nombres que van a una consulta salen siempre de acá."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from pydantic.alias_generators import to_camel
 
@@ -12,6 +13,8 @@ class Table:
     wire_name: str
     sql_name: str
     model: type[models.Row]
+    # el contenido con datos de salud que se vacía al borrar la fila, que en la base queda marcada
+    emptied_on_delete: dict[str, Any] = field(default_factory=dict)
 
     @property
     def columns(self) -> tuple[str, ...]:
@@ -37,7 +40,7 @@ TABLES = {
         Table("routines", "routines", models.Routine),
         Table("routineDays", "routine_days", models.RoutineDay),
         Table("routineItems", "routine_items", models.RoutineItem),
-        Table("sessions", "sessions", models.Session),
+        Table("sessions", "sessions", models.Session, {"heel_pain": None, "knee_pain": None, "pains": None}),
         Table("setLogs", "set_logs", models.SetLog),
         Table("exerciseMaxes", "exercise_maxes", models.ExerciseMax),
         Table("reminders", "reminders", models.Reminder),
@@ -46,5 +49,8 @@ TABLES = {
         Table("customFoods", "custom_foods", models.CustomFood),
         Table("calorieGoals", "calorie_goals", models.CalorieGoal),
         Table("exerciseAliases", "exercise_aliases", models.ExerciseAlias),
+        Table("injuries", "injuries", models.Injury, {"name": ""}),
+        Table("bodyWeights", "body_weights", models.BodyWeight, {"kg": 0}),
+        Table("bodyweightExercises", "bodyweight_exercises", models.BodyweightExercise),
     )
 }

@@ -301,7 +301,8 @@ describe('restaurar como cambio nuevo', () => {
 describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases'] as const
+  const PROFILE = ['injuries', 'bodyWeights', 'bodyweightExercises'] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...PROFILE] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -313,13 +314,16 @@ describe('restaurar un archivo de cada época', () => {
     await food.setGoal('2026-10-19', name === 'Antes' ? 2000 : 2500)
     const at = '2026-10-19T12:00:00.000Z'
     await db.exerciseAliases.put({ id: exerciseKey(name), fromName: name, toName: `${name} nuevo`, renamedAt: at, createdAt: at, updatedAt: at })
+    await db.injuries.put({ id: exerciseKey(name), name, isActive: true, createdAt: at, updatedAt: at })
+    await db.bodyWeights.put({ id: '2026-10-19', day: '2026-10-19', kg: name === 'Antes' ? 80 : 81, createdAt: at, updatedAt: at })
+    await db.bodyweightExercises.put({ id: exerciseKey(name), exerciseName: name, createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos, comida ni nombres anteriores', [...ADDED]],
-    ['sin avisos, comida ni nombres anteriores', [...REMINDERS, ...FOOD, 'exerciseAliases' as const]],
-    ['sin comida ni nombres anteriores', [...FOOD, 'exerciseAliases' as const]],
-    ['sin nombres anteriores', ['exerciseAliases' as const]],
+    ['sin RM, avisos, comida, nombres anteriores ni perfil', [...ADDED]],
+    ['sin avisos, comida, nombres anteriores ni perfil', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...PROFILE]],
+    ['sin comida, nombres anteriores ni perfil', [...FOOD, 'exerciseAliases' as const, ...PROFILE]],
+    ['sin nombres anteriores ni perfil', ['exerciseAliases' as const, ...PROFILE]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()

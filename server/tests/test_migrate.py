@@ -50,7 +50,8 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
 
     def rows():
         with psycopg.connect(empty_pg) as conn:
-            return {table: conn.execute(f"select * from {table}").fetchall() for table in tables}
+            # sin los vacíos: una migración posterior puede sumar columnas, que entran sin valor
+            return {table: conn.execute(f"select jsonb_strip_nulls(to_jsonb(t)) from {table} t").fetchall() for table in tables}
 
     saved = rows()
     assert all(len(found) == 1 for found in saved.values())

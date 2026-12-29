@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type {
+  BodyWeight, BodyweightExercise, Injury,
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog,
 } from '../domain/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
@@ -26,6 +27,9 @@ export class GymDb extends Dexie {
   customFoods!: Table<CustomFood, string>
   calorieGoals!: Table<CalorieGoal, string>
   exerciseAliases!: Table<ExerciseAlias, string>
+  injuries!: Table<Injury, string>
+  bodyWeights!: Table<BodyWeight, string>
+  bodyweightExercises!: Table<BodyweightExercise, string>
   meta!: Table<MetaRow, string>
   outbox!: Table<OutboxRow, string>
   snapshots!: Table<SnapshotRow, string>
@@ -47,6 +51,8 @@ export class GymDb extends Dexie {
     this.version(4).stores({ reminders: 'id', reminderLogs: 'id, day' })
     this.version(5).stores({ foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' })
     this.version(6).stores({ exerciseAliases: 'id' })
+    // la 7 y la 8 son de otras funciones: el hueco es a propósito
+    this.version(9).stores({ injuries: 'id', bodyWeights: 'id', bodyweightExercises: 'id' })
   }
 }
 

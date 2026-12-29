@@ -70,6 +70,7 @@ def everything(url):
             for table in [
                 "accounts", "routines", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
                 "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
+                "injuries", "body_weights", "bodyweight_exercises",
             ]
         }
 

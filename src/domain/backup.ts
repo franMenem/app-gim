@@ -1,5 +1,6 @@
 import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './reminders'
 import type {
+  BodyWeight, BodyweightExercise, Injury,
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog,
 } from './types'
 
@@ -14,6 +15,8 @@ export type BackupV1 = {
   foodEntries?: FoodEntry[]; customFoods?: CustomFood[]; calorieGoals?: CalorieGoal[]
   /** Falta en los respaldos de antes de poder renombrar ejercicios. */
   exerciseAliases?: ExerciseAlias[]
+  /** Faltan en los respaldos de antes del perfil. */
+  injuries?: Injury[]; bodyWeights?: BodyWeight[]; bodyweightExercises?: BodyweightExercise[]
 }
 
 export type BackupValidation =
@@ -62,13 +65,13 @@ const ROW_CHECKS = {
   ),
   sessions: shape(
     { ...STAMP, routineId: str, dayId: str, startedAt: date, overrides: shape({ swaps: objectOf(str), joins: arrayOf(arrayOf(str)) }) },
-    { finishedAt: date, heelPain: int, kneePain: int, notes: str, week: int },
+    { finishedAt: date, heelPain: int, kneePain: int, notes: str, week: int, pains: objectOf(int) },
   ),
   setLogs: shape(
     { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: int, doneAt: date },
     { itemId: str, weightKg: num, reps: int, durationSeconds: int },
   ),
-  exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }),
+  exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }, { countsBody: bool }),
   reminders: shape({ ...STAMP, name: isReminderName, timeOfDay: isTimeOfDay, days: isWeekdays, isActive: bool }),
   reminderLogs: shape({ ...STAMP, reminderId: str, name: isReminderName, day: isCalendarDay, takenAt: date }),
   // los límites de las pantallas no van acá: un cambio futuro no tiene que trabar filas viejas
@@ -82,11 +85,14 @@ const ROW_CHECKS = {
   ),
   calorieGoals: shape({ ...STAMP, day: isCalendarDay }, { kcal: notNegative }),
   exerciseAliases: shape({ ...STAMP, fromName: str, toName: str, renamedAt: date }),
+  injuries: shape({ ...STAMP, name: str, isActive: bool }),
+  bodyWeights: shape({ ...STAMP, day: isCalendarDay, kg: positive }),
+  bodyweightExercises: shape({ ...STAMP, exerciseName: str }),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 /** Tablas sumadas después: un respaldo anterior no las trae. */
-const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases'])
+const OPTIONAL: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'injuries', 'bodyWeights', 'bodyweightExercises'])
 
 export function validateBackup(json: unknown): BackupValidation {
   if (!isObject(json) || json.app !== 'app-gimnasio') return { ok: false, message: NOT_A_BACKUP }

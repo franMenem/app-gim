@@ -23,12 +23,12 @@ export function createMaxRepo(db: GymDb): MaxRepo {
 
     forExercise,
 
-    async add({ exerciseName, weightKg, source }) {
+    async add({ exerciseName, weightKg, source, countsBody }) {
       return db.transaction('rw', db.exerciseMaxes, db.exerciseAliases, db.outbox, db.meta, async () => {
         const key = exerciseKey(exerciseName)
         const now = new Date()
         const row: ExerciseMax = {
-          id: newId(), exerciseName, exerciseKey: key, weightKg, source,
+          id: newId(), exerciseName, exerciseKey: key, weightKg, source, ...(countsBody ? { countsBody } : {}),
           setAt: nextSetAt(now, currentMax(await forExercise(key))),
           createdAt: now.toISOString(), updatedAt: await nextStamp(db),
         }

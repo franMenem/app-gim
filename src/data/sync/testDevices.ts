@@ -4,6 +4,7 @@ import { createAliasRepo } from '../dexie/aliases'
 import { createFoodRepo } from '../dexie/food'
 import { createMaxRepo } from '../dexie/maxes'
 import { createMetaRepo } from '../dexie/meta'
+import { createProfileRepo } from '../dexie/profile'
 import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
@@ -26,6 +27,7 @@ export function createDevice(name: string, server: FakeServer) {
     reminders: createReminderRepo(db),
     food: createFoodRepo(db),
     meta: createMetaRepo(db),
+    profile: createProfileRepo(db),
   }
 }
 export type Device = ReturnType<typeof createDevice>

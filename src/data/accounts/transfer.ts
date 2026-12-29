@@ -15,7 +15,8 @@ import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, TRANSFER_FROM, TRANSFER_PREFIX, trackPut, type SyncedTable } from '../sync/track'
 
-type Counts = { routines: number; sessions: number; sets: number }
+/** `profile`: lesiones, pesos y marcas; solo está si hay. */
+type Counts = { routines: number; sessions: number; sets: number; profile?: number }
 /** `reserved`: hay un traspaso a medias para esta cuenta. `free`: lo que no reservó nadie. */
 export type Offer = { reserved: boolean; free: Counts | null }
 /** `at` identifica esta versión de la lista: cambia con ella. */
@@ -66,9 +67,10 @@ export async function offerFor(source: GymDb, accountId: string): Promise<Offer>
     const count = async (table: SyncedTable) =>
       ((await source.table(table).toCollection().primaryKeys()) as string[]).filter(id => !taken.has(rowKey(table, id))).length
     const free = { routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs') }
+    const profile = await count('injuries') + await count('bodyWeights') + await count('bodyweightExercises')
     return {
       reserved: (await source.meta.get(reserveKey(accountId))) !== undefined,
-      free: free.routines + free.sessions + free.sets > 0 ? free : null,
+      free: free.routines + free.sessions + free.sets + profile > 0 ? { ...free, ...(profile > 0 ? { profile } : {}) } : null,
     }
   })
 }

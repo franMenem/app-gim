@@ -23,6 +23,8 @@ const PUT_ORDER: Record<SyncedTable, number> = {
   // la equivalencia sube antes que los ejercicios: nadie ve el nombre nuevo sin su historial
   exerciseAliases: 2.5, routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8, reminders: 9, reminderLogs: 10,
   foodEntries: 11, customFoods: 12, calorieGoals: 13,
+  // la lesión antes que la sesión que la responde; el peso y la marca antes que el RM que cuenta el cuerpo
+  injuries: 5.5, bodyWeights: 7.3, bodyweightExercises: 7.6,
 }
 const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 
