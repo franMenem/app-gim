@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
+import { UpdateBanner } from '../components/UpdateBanner'
 import { useAccount } from '../data/CloudProvider'
 import { Account } from './routes/Account'
 import { AccountLink } from './routes/AccountLink'
@@ -62,6 +63,7 @@ export function App() {
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>
       </RouteErrorBoundary>
+      {account && <UpdateBanner />}
       {account && <BottomNav />}
     </>
   )

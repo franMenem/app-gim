@@ -16,6 +16,7 @@ import { syncNow } from '../../data/sync/engine'
 import { createFakeServer, type FakeApi, type FakeServer } from '../../data/sync/fakeServer'
 import { startScheduler } from '../../data/sync/scheduler'
 import { sampleDraft } from '../../data/testFixtures'
+import { formatDateTime } from '../../lib/format'
 import { shareOrDownload } from '../../lib/share'
 import { installFakeLocks } from '../../test/fakeLocks'
 import { renderScreen, repos, resetDb, seedRoutine } from '../../test/renderScreen'
@@ -245,12 +246,19 @@ describe('adentro', () => {
   test.each([
     ['offline', 'Sin conexión. Se sube solo cuando vuelva.'],
     ['server_error', 'El servidor no respondió. Se reintenta solo.'],
-    ['update_required', 'Hay una versión nueva de la app. Cerrala y volvé a abrirla para sincronizar.'],
+    ['update_required', 'Hay una versión nueva de la app y hace falta para sincronizar. Tocá Actualizar en Hoy o en Mis rutinas. Si no aparece, cerrá la app y volvé a abrirla.'],
   ])('el problema %s muestra su texto', async (problem, text) => {
     await signedIn({ problem })
     renderPanel(ana)
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(screen.queryByText('Guardado')).not.toBeInTheDocument()
+  })
+
+  test('abajo de todo dice qué versión tiene el teléfono', async () => {
+    await signedIn()
+    renderPanel(ana)
+    const line = await screen.findByText(`Versión del ${formatDateTime(__APP_VERSION__)}`)
+    expect(line.closest('main')!.lastElementChild).toBe(line)
   })
 
   test('con pendientes y con cambios que no se pudieron subir', async () => {
@@ -625,7 +633,7 @@ describe('restaurar con una cuenta', () => {
   test.each([
     ['offline', 'Para restaurar con tu cuenta hace falta señal'],
     ['no_access', 'Poné tu contraseña para seguir sincronizando.'],
-    ['update_required', 'Hay una versión nueva de la app. Cerrala y volvé a abrirla para sincronizar.'],
+    ['update_required', 'Hay una versión nueva de la app y hace falta para sincronizar. Tocá Actualizar en Hoy o en Mis rutinas. Si no aparece, cerrá la app y volvé a abrirla.'],
     ['server_error', 'El servidor no respondió. No se cambió nada. Probá de nuevo.'],
   ] as const)('restaurar con cuenta se bloquea si sincronizar da %s, con el texto de ese estado', async (kind, text) => {
     api.sync = async () => { throw new ApiError(kind) }

@@ -197,7 +197,7 @@ describe('encabezado y pie', () => {
 })
 
 const NO_ACCESS = 'Poné tu contraseña para seguir sincronizando.'
-const NEW_VERSION = 'Hay una versión nueva de la app. Cerrala y volvé a abrirla para sincronizar.'
+const NEW_VERSION = 'Hay una versión nueva de la app y hace falta para sincronizar. Tocá Actualizar en Hoy o en Mis rutinas. Si no aparece, cerrá la app y volvé a abrirla.'
 const REJECTED = '1 cambio no se pudo subir. Hacé un respaldo y avisá.'
 
 const problem = (value: string) => db.meta.put({ key: 'syncProblem', value })

@@ -1,5 +1,6 @@
 const SHORT_DATE = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
 const WEEKDAY = new Intl.DateTimeFormat('es-AR', { weekday: 'long' })
+const TIME = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const NO_DATE = '—'
@@ -85,6 +86,12 @@ export function formatClock(seconds: number): string {
 export function formatDayMonth(value: string | Date): string {
   const short = formatShortDate(value)
   return short === NO_DATE ? NO_DATE : short.split(' ').slice(1).join(' ')
+}
+
+/** "28 dic, 21:40", en hora local. */
+export function formatDateTime(value: string | Date): string {
+  const date = toDate(value)
+  return isValid(date) ? `${formatDayMonth(date)}, ${TIME.format(date)}` : NO_DATE
 }
 
 /** "8/9": día y número de mes, para los ejes de los gráficos. */

@@ -1,7 +1,8 @@
 import { Component, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 
-type Props = { children: ReactNode; resetKey?: string }
+/** `fallback`: qué dibujar en lugar del aviso (`null`: nada). */
+type Props = { children: ReactNode; resetKey?: string; fallback?: ReactNode }
 type State = { failed: boolean }
 
 /** Si una pantalla falla al dibujarse, muestra un aviso con "Recargar" en lugar de dejar la pantalla negra. */
@@ -23,6 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.fallback !== undefined) return this.props.fallback
     return (
       <main role="alert" className="mx-auto flex max-w-[480px] flex-col gap-4 px-4 pb-24 pt-10">
         <p className="m-0 text-lg font-semibold">Algo falló al mostrar esta pantalla. Tus datos están guardados.</p>
@@ -39,7 +41,7 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 /** `ErrorBoundary` que se reinicia al cambiar la ruta. */
-export function RouteErrorBoundary({ children }: { children: ReactNode }) {
+export function RouteErrorBoundary({ children, fallback }: Omit<Props, 'resetKey'>) {
   const { pathname } = useLocation()
-  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
+  return <ErrorBoundary resetKey={pathname} fallback={fallback}>{children}</ErrorBoundary>
 }

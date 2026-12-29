@@ -1,7 +1,9 @@
 import { AccountError } from '../data/accounts/client'
 
 export const NO_ACCESS_TEXT = 'Poné tu contraseña para seguir sincronizando.'
-export const NEW_VERSION_TEXT = 'Hay una versión nueva de la app. Cerrala y volvé a abrirla para sincronizar.'
+export const NEW_VERSION_TEXT =
+  'Hay una versión nueva de la app y hace falta para sincronizar. Tocá Actualizar en Hoy o en Mis rutinas. ' +
+  'Si no aparece, cerrá la app y volvé a abrirla.'
 export const NOT_FETCHED_TEXT = 'Todavía no pudimos traer los datos de tu cuenta.'
 export const FETCHING_TEXT = 'Trayendo tus datos…'
 export const FAILED = 'No se pudo. Probá de nuevo.'

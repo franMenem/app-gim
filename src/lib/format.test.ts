@@ -1,8 +1,14 @@
-import { dayLabel, daysSince, defaultRoutineName, formatClock, formatDayMonth, formatDayMonthNumeric, formatDose, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
+import { dayLabel, daysSince, defaultRoutineName, formatClock, formatDayMonth, formatDayMonthNumeric, formatDose, formatDateTime, formatDaysAgo, formatRest, formatShortDate, formatWeekday, minutesSince, plural, splitDayTitle } from './format'
 
 test('la fecha corta se escribe como "mar 6 oct", sin puntos ni comas', () => {
   expect(formatShortDate(new Date(2026, 9, 6, 12))).toBe('mar 6 oct')
   expect(formatShortDate(new Date(2026, 8, 1, 12))).toBe('mar 1 sept')
+})
+
+test('fecha y hora de armado: "28 dic, 21:40", en hora local', () => {
+  expect(formatDateTime(new Date(2026, 11, 28, 21, 40).toISOString())).toBe('28 dic, 21:40')
+  expect(formatDateTime(new Date(2026, 9, 6, 0, 5))).toBe('6 oct, 00:05')
+  expect(formatDateTime('cualquier cosa')).toBe('—')
 })
 
 test('el día de la semana sale completo', () => {

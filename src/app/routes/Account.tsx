@@ -14,7 +14,7 @@ import { SnapshotDownload } from '../../components/SnapshotDownload'
 import { useAccountActions, type Actions } from '../../components/useAccountActions'
 import type { Account as User } from '../../data/accounts/device'
 import { useCloudStatus, useOpenSession, type CloudStatus } from '../../data/hooks'
-import { plural } from '../../lib/format'
+import { formatDateTime, plural } from '../../lib/format'
 
 const NOTE_ID = 'cuenta-sesion-abierta'
 
@@ -62,6 +62,8 @@ export function Account() {
           actions={actions}
         />
       )}
+
+      <p className="m-0 text-center text-sm text-muted">Versión del {formatDateTime(__APP_VERSION__)}</p>
     </main>
   )
 }
