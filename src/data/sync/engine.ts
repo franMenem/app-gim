@@ -26,6 +26,7 @@ const PUT_ORDER: Record<SyncedTable, number> = {
   exerciseAliases: 2.5, routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8, reminderPlans: 8.5, reminders: 9, stockEvents: 9.5, reminderLogs: 10,
   foodEntries: 11, customFoods: 12, calorieGoals: 13,
   waterLogs: 14, waterGoals: 15, dietDays: 16, dietNotes: 17, foodMarks: 18,
+  runs: 19,
 }
 const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 

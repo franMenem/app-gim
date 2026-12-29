@@ -58,3 +58,11 @@ export type DietDay = Stamped & { name: string; position: number; weekdays: numb
 export type DietNote = Stamped & { text: string }
 /** Algo anotado sin cantidad: no tiene calorías. */
 export type FoodMark = Stamped & { day: string; meal: FoodEntry['meal']; name: string; itemId: string }
+/** Una pasada; lo que no se cargó no está. */
+export type RunInterval = { distanceMeters?: number; durationSeconds?: number }
+/**
+ * Una carrera. Seguida: `distanceMeters` y `durationSeconds`. Por pasadas: `intervals`, en orden, y los totales salen de
+ * ellas (ver `domain/run.ts`). `day` es "AAAA-MM-DD".
+ */
+export type Run = Stamped & { day: string; name: string; distanceMeters?: number; durationSeconds?: number
+  intervals?: RunInterval[]; restSeconds?: number; notes?: string }

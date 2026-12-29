@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import type { ExerciseCardProps, SetView } from '../../components/ExerciseCard'
 import type { SetValues } from '../../components/SetCell'
+import { AddRunLink } from '../../components/AddRunLink'
 import { JoinSheet } from '../../components/JoinSheet'
 import { MaxSheet } from '../../components/MaxSheet'
 import { SetEditor } from '../../components/SetEditor'
@@ -10,6 +11,7 @@ import { UnitCard } from '../../components/UnitCard'
 import { useRepos } from '../../data/ReposProvider'
 import { useCurrentMaxes, useExerciseNames, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { ExerciseNames } from '../../domain/aliases'
+import { DONE_WITHOUT_VALUES, haveNoValues } from '../../domain/history'
 import { plannedLoad } from '../../domain/load'
 import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../../domain/overrides'
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
@@ -79,6 +81,7 @@ function useLastLogs(
 
 /** "72,5 kg × 5 · 5 · 5": agrupa las series seguidas con el mismo peso. */
 function describeLastTime(logs: SetLog[]): string {
+  if (haveNoValues(logs)) return DONE_WITHOUT_VALUES
   const sorted = [...logs].sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
   const segments: Array<{ weight?: number; values: string[] }> = []
   for (const log of sorted) {
@@ -392,6 +395,7 @@ export function Day() {
       </main>
 
       <div className="sticky bottom-0 border-t border-line bg-bar px-4 pb-5 pt-3">
+        <div className="mb-2 flex flex-col"><AddRunLink to="/correr/nueva?de=dia" /></div>
         <Link to="/cierre" className="flex h-[52px] items-center justify-center rounded-xl border border-line2 text-base font-bold text-fg">
           Terminar sesión
         </Link>

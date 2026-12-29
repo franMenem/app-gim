@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   CalorieGoal, CustomFood, DietDay, DietNote, ExerciseAlias, ExerciseMax, FoodEntry, FoodMark, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem,
-  Session, SetLog, StockEvent, WaterGoal, WaterLog,
+  Session, SetLog, StockEvent, WaterGoal, WaterLog, Run,
 } from '../domain/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
@@ -34,6 +34,7 @@ export class GymDb extends Dexie {
   dietDays!: Table<DietDay, string>
   dietNotes!: Table<DietNote, string>
   foodMarks!: Table<FoodMark, string>
+  runs!: Table<Run, string>
   meta!: Table<MetaRow, string>
   outbox!: Table<OutboxRow, string>
   snapshots!: Table<SnapshotRow, string>
@@ -58,6 +59,8 @@ export class GymDb extends Dexie {
     this.version(7).stores({ reminderPlans: 'id', stockEvents: 'id, reminderId' })
     this.version(8).stores({ waterLogs: 'id, day', waterGoals: 'id' })
     this.version(10).stores({ dietDays: 'id', dietNotes: 'id', foodMarks: 'id, day' })
+    // 7, 8 y 9 son de otras tablas; los huecos no molestan
+    this.version(11).stores({ runs: 'id, day' })
   }
 }
 

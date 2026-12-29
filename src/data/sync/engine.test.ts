@@ -1762,7 +1762,7 @@ describe('las tablas de suplementos al actualizar la app', () => {
   const stock = { unit: 'g', dose: 5, warnDays: 3, count: 300 }
   const DAY = '2026-12-26'
   /** Las que una pestaña en la versión 6 no conoce. */
-  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks']
+  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks', 'runs']
 
   test.each(['restaurada', 'vaciada'])('base %s justo al actualizar: lo de antes y lo de las tablas nuevas llega entero', async how => {
     const { id } = await iphone.reminders.create(draft)
@@ -1885,5 +1885,37 @@ describe('agua', () => {
     await settle()
     expect(await ids(iphone)).toEqual(['segundo'])
     await expectSame()
+  })
+})
+
+describe('carreras entre dos dispositivos', () => {
+  const RUN = { day: '2026-12-26', name: 'Ronda lunar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90 }
+  async function save(device: Device, id: string, fields: object = {}) {
+    await device.db.transaction('rw', device.db.runs, device.db.outbox, device.db.meta, async () => {
+      const stamp = await nextStamp(device.db)
+      const row = { id, createdAt: stamp, ...RUN, ...fields, updatedAt: stamp }
+      await device.db.runs.put(row)
+      await trackPut(device.db, 'runs', [row])
+    })
+  }
+
+  test('anotadas sin señal quedan las dos, con las pasadas completas; editar y borrar llegan al otro', async () => {
+    await save(iphone, 'a')
+    later()
+    await save(compu, 'b', { intervals: undefined, restSeconds: undefined, distanceMeters: 5000 })
+    await settle()
+    await expectSame()
+    expect((await compu.db.runs.get('a'))?.intervals).toEqual(RUN.intervals)
+    expect(await iphone.db.runs.count()).toBe(2)
+
+    later()
+    await save(compu, 'a', { name: 'Ronda solar' })
+    await compu.db.transaction('rw', compu.db.runs, compu.db.outbox, compu.db.meta, async () => {
+      await compu.db.runs.delete('b')
+      await trackDelete(compu.db, 'runs', [{ id: 'b', updatedAt: await nextStamp(compu.db) }])
+    })
+    await settle()
+    await expectSame()
+    expect((await iphone.db.runs.toArray()).map((r) => [r.id, r.name])).toEqual([['a', 'Ronda solar']])
   })
 })

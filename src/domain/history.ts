@@ -3,7 +3,7 @@ import type { SetLog } from './types'
 
 export type SessionSummary = { sessionId: string; date: string; topWeightKg?: number; sets: SetLog[] }
 export type HistorySummary = { last?: SessionSummary; monthAgo?: SessionSummary; sessions: SessionSummary[];
-  points: Array<{ date: string; value: number; unit: 'kg' | 'reps' | 's' }> }
+  points: Array<{ date: string; value: number; unit: 'kg' | 'reps' | 's' | 'pace' }> }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MIN_AGE_DAYS = 15
@@ -45,8 +45,16 @@ export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
   return { last: sessions[0], monthAgo, sessions, points }
 }
 
+/** Si ninguna serie tiene peso, repeticiones ni tiempo (hechas sin valores, como las que tilda una carrera). */
+export const haveNoValues = (sets: SetLog[]): boolean =>
+  sets.every((s) => s.weightKg === undefined && s.reps === undefined && s.durationSeconds === undefined)
+
+/** Lo que se muestra de una sesión cuyas series no tienen valores. */
+export const DONE_WITHOUT_VALUES = 'Hecho'
+
 /** "72,5 kg × 5" con el peso más alto de la sesión y las repeticiones más altas hechas con ese peso. */
 export function headline(session: SessionSummary): string {
+  if (haveNoValues(session.sets)) return DONE_WITHOUT_VALUES
   const top = session.topWeightKg
   const pool = top === undefined ? session.sets : session.sets.filter((s) => s.weightKg === top)
   const best = (pick: (l: SetLog) => number | undefined) => {

@@ -1,4 +1,4 @@
-import { axisTicks, summarizeHistory } from './history'
+import { axisTicks, summarizeHistory, headline } from './history'
 import type { SetLog } from './types'
 
 const now = new Date('2026-10-20T12:00:00.000Z')
@@ -125,5 +125,18 @@ describe('axisTicks', () => {
 
   test('los decimales no arrastran errores de coma flotante', () => {
     for (const tick of axisTicks([72.5, 75, 77.5])) expect(tick).toBe(Math.round(tick * 1000) / 1000)
+  })
+})
+
+describe('series sin valores', () => {
+  const done = (setNumber: number, values: object = {}) => ({
+    id: `l${setNumber}`, sessionId: 's', exerciseName: 'Ronda lunar', exerciseKey: 'ronda lunar', setNumber,
+    doneAt: '2026-12-01T10:00:00.000Z', createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', ...values,
+  })
+
+  test('si ninguna de la sesión tiene valores dice "Hecho"; con alguna, como siempre', () => {
+    expect(headline({ sessionId: 's', date: '2026-12-01T10:00:00.000Z', sets: [done(1), done(2)] })).toBe('Hecho')
+    expect(headline({ sessionId: 's', date: '2026-12-01T10:00:00.000Z', sets: [done(1), done(2, { reps: 3 })] })).toBe('3 reps')
+    expect(headline({ sessionId: 's', date: '2026-12-01T10:00:00.000Z', topWeightKg: 20, sets: [done(1), done(2, { weightKg: 20 })] })).toBe('20 kg')
   })
 })

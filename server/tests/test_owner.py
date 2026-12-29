@@ -9,7 +9,7 @@ from .conftest import PASSWORD, enter, forbid_database, while_queued
 from .rows import (
     calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, put, reminder, reminder_log, routine, routine_day, routine_item, session,
     set_log, water_goal, water_log, reminder_plan, stock_event,
-    diet_day, diet_note, food_mark,
+    diet_day, diet_note, food_mark, run,
 )
 
 OWNER_ROUTES = [
@@ -24,6 +24,7 @@ SYNCED = [
     "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
     "water_logs", "water_goals", "reminder_plans", "stock_events",
     "diet_days", "diet_notes", "food_marks",
+    "runs",
 ]
 ALL_ROWS = [
     put("routines", routine()),
@@ -45,6 +46,7 @@ ALL_ROWS = [
     put("dietDays", diet_day()),
     put("dietNotes", diet_note()),
     put("foodMarks", food_mark()),
+    put("runs", run()),
 ]
 SYNC = {"schema": 1, "cursor": 0, "changes": []}
 

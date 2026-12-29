@@ -3,7 +3,7 @@ import { exerciseNames, NO_NAMES, type ExerciseNames } from '../domain/aliases'
 import { byName, localDay, reminderLogId, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
-import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog, StockEvent } from '../domain/types'
+import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Run, Session, SetLog, StockEvent } from '../domain/types'
 import type { ReminderView } from './repositories'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
@@ -463,4 +463,10 @@ export function useSnapshotFile(): File | null | undefined {
       return null
     }
   }, [db])
+}
+
+/** Las carreras, la más reciente primero. */
+export function useRuns(): Run[] | undefined {
+  const { runs } = useRepos()
+  return useLiveQuery(() => runs.list(), [runs])
 }

@@ -6,7 +6,7 @@ import { ApiError } from './client'
 import { syncNow } from './engine'
 import type { SyncOutcome } from './protocol'
 import { startScheduler } from './scheduler'
-import { nextStamp, trackPut } from './track'
+import { nextStamp, trackDelete, trackPut } from './track'
 
 const { routines, sessions, reminders, food } = createRepos()
 let outcome: SyncOutcome
@@ -160,6 +160,23 @@ describe('startScheduler', () => {
     await flush()
     await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
     expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  test('crear, editar y borrar una carrera se sube enseguida', async () => {
+    await start()
+    const row = { id: 'c1', day: '2026-12-28', name: 'Ronda lunar', distanceMeters: 1000, createdAt: '2026-12-28T10:00:00.000Z' }
+    const changes: Array<[op: 'put' | 'delete', updatedAt: string]> = [
+      ['put', '2026-12-28T10:00:00.000Z'], ['put', '2026-12-28T10:01:00.000Z'], ['delete', '2026-12-28T10:02:00.000Z'],
+    ]
+    for (const [op, updatedAt] of changes) {
+      const before = sync.mock.calls.length
+      await db.transaction('rw', db.runs, db.outbox, db.meta, () => (op === 'put'
+        ? db.runs.put({ ...row, updatedAt }).then(() => trackPut(db, 'runs', [{ id: row.id, updatedAt }]))
+        : db.runs.delete(row.id).then(() => trackDelete(db, 'runs', [{ id: row.id, updatedAt }]))))
+      await flush()
+      await advance(0)
+      expect(sync.mock.calls.length, op).toBe(before + 1)
+    }
   })
 
   test('después de una comida, un cambio de rutina sigue esperando los 5 segundos', async () => {

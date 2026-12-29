@@ -5,7 +5,7 @@ import { HistoryChart } from '../../components/HistoryChart'
 import { MaxSheet, ROUGH_ESTIMATE } from '../../components/MaxSheet'
 import { MaxList } from '../../components/MaxList'
 import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes, useExerciseNames, useRoutineWeek } from '../../data/hooks'
-import { headline, summarizeHistory } from '../../domain/history'
+import { DONE_WITHOUT_VALUES, haveNoValues, headline, summarizeHistory } from '../../domain/history'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import type { ExerciseMax, SetLog } from '../../domain/types'
@@ -18,6 +18,7 @@ const amountOf = (l: SetLog): string | undefined =>
 
 /** "75 kg · 5 5 5 5"; si cambió el peso entre series: "72,5 kg · 5 5; 70 kg · 6". */
 function describeSets(sets: SetLog[]): string {
+  if (haveNoValues(sets)) return DONE_WITHOUT_VALUES
   const segments: Array<{ weight?: number; amounts: string[] }> = []
   for (const set of sets) {
     const last = segments[segments.length - 1]

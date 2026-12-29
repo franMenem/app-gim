@@ -44,6 +44,14 @@ describe('QuestionBox', () => {
     expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Sí, sumarlo a mi cuenta', 'No, dejarlo aparte'])
   })
 
+  test.each([
+    [{ routines: 1, sessions: 0, sets: 0, runs: 2 }, 'En este teléfono hay 1 rutina y 2 carreras sin cuenta.'],
+    [{ routines: 0, sessions: 0, sets: 3, runs: 1 }, 'En este teléfono hay 1 carrera sin cuenta.'],
+  ])('las carreras se nombran', (counts, text) => {
+    render(<QuestionBox question={{ kind: 'ask', account, counts }} actions={actions()} />)
+    expect(screen.getByRole('group')).toHaveAccessibleName(`${text} ¿Son tuyas?`)
+  })
+
   test('con onCancel ofrece Cancelar', async () => {
     const onCancel = vi.fn()
     const user = userEvent.setup()

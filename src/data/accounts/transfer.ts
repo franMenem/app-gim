@@ -17,8 +17,8 @@ import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, TRANSFER_FROM, TRANSFER_PREFIX, trackPut, type SyncedTable } from '../sync/track'
 
-/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías. Los dos faltan si no hay. */
-type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number }
+/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías; `runs`: carreras. Faltan si no hay. */
+type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number; runs?: number }
 /** `reserved`: hay un traspaso a medias para esta cuenta. `free`: lo que no reservó nadie. */
 export type Offer = { reserved: boolean; free: Counts | null }
 /** `at` identifica esta versión de la lista: cambia con ella. */
@@ -74,13 +74,14 @@ export async function offerFor(source: GymDb, accountId: string): Promise<Offer>
       ((await source.table(table).toArray()) as T[]).filter(row => !taken.has(rowKey(table, row.id)))
     const diet = dietWritten(await loose<DietDay>('dietDays'), await loose<DietNote>('dietNotes'))
     const marks = await count('foodMarks')
+    const runs = await count('runs')
     const free: Counts = {
       routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs'),
-      ...(diet > 0 && { diet: true as const }), ...(marks > 0 && { marks }),
+      ...(diet > 0 && { diet: true as const }), ...(marks > 0 && { marks }), ...(runs > 0 && { runs }),
     }
     return {
       reserved: (await source.meta.get(reserveKey(accountId))) !== undefined,
-      free: free.routines + free.sessions + free.sets + diet + marks > 0 ? free : null,
+      free: free.routines + free.sessions + free.sets + diet + marks + runs > 0 ? free : null,
     }
   })
 }

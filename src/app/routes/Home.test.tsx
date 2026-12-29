@@ -654,3 +654,32 @@ describe('nube', () => {
     expect(await screen.findByText('Todavía no hiciste ningún respaldo')).toBeInTheDocument()
   })
 })
+
+describe('anotar carrera', () => {
+  test('con rutina', async () => {
+    await seedRoutine()
+    renderHome()
+    expect(await screen.findByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
+  })
+
+  test.each([
+    ['con su día a la vista', false, 'Sesión en curso'],
+    ['sin su día', true, 'La sesión abierta ya no tiene su día en la rutina'],
+  ])('también sin rutina activa y con una sesión abierta %s', async (_case, stranded, shown) => {
+    const { routine, tree } = await seedRoutine()
+    await repos.sessions.start(routine.id, tree.days[0].id)
+    await db.routines.toCollection().modify({ isActive: false })
+    if (stranded) await db.routineDays.clear()
+    renderHome()
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
+  })
+
+  test('también sin rutina', async () => {
+    await db.routines.clear()
+    await db.routineDays.clear()
+    await db.routineItems.clear()
+    renderHome()
+    expect(await screen.findByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
+  })
+})

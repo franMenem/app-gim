@@ -21,6 +21,7 @@ import { FoodMark } from './routes/FoodMark'
 import { Day } from './routes/Day'
 import { EditReminder } from './routes/EditReminder'
 import { EditItem } from './routes/EditItem'
+import { EditRun } from './routes/EditRun'
 import { Food } from './routes/Food'
 import { FoodAdd } from './routes/FoodAdd'
 import { FoodAmount } from './routes/FoodAmount'
@@ -37,6 +38,7 @@ import { ReminderStock } from './routes/ReminderStock'
 import { Rest } from './routes/Rest'
 import { Routine } from './routes/Routine'
 import { Routines } from './routes/Routines'
+import { Runs } from './routes/Runs'
 import { SignIn } from './routes/SignIn'
 import { Water } from './routes/Water'
 import { WaterSettings } from './routes/WaterSettings'
@@ -151,6 +153,9 @@ export function App() {
           <Route path="/avisos/historial" element={<ReminderHistory />} />
           <Route path="/avisos/:id" element={<EditReminder />} />
           <Route path="/avisos/:id/stock" element={<ReminderStock />} />
+          <Route path="/correr" element={<Runs />} />
+          <Route path="/correr/nueva" element={<EditRun />} />
+          <Route path="/correr/:id" element={<EditRun />} />
           <Route path="/cuenta" element={<Account />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />

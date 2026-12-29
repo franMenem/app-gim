@@ -42,7 +42,7 @@ let strandedCases = 0
 const ADDED: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
-  'dietDays', 'dietNotes', 'foodMarks',
+  'dietDays', 'dietNotes', 'foodMarks', 'runs',
 ])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
 const maxCases = { removed: 0, oldBackups: 0 }
@@ -50,6 +50,8 @@ const maxCases = { removed: 0, oldBackups: 0 }
 const weekCases = { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 }
 /** Y por los nombres: cambios con "Sí" y nombres separados. */
 const nameCases = { renamed: 0, separated: 0, lostWithAliases: 0, rolledBackWithAliases: 0, beforeBreak: 0, afterBreak: 0 }
+/** Y por las carreras. */
+const runCases = { added: 0, removed: 0 }
 /** Y por lo propio de la comida. */
 const foodCases = { removed: 0, goalsAgain: 0, oldBackups: 0 }
 /** Y por el agua. */
@@ -111,6 +113,9 @@ async function run(seed: number): Promise<void> {
   const waterRandom = mulberry32(seed ^ 0x4147)
   const waterChance = (p: number) => waterRandom() < p
   const waterInt = (n: number) => Math.floor(waterRandom() * n)
+  const runRandom = mulberry32(seed ^ 0x52554e)
+  const runChance = (p: number) => runRandom() < p
+  const runInt = (n: number) => Math.floor(runRandom() * n)
   const log = (text: string) => trace.push(text)
 
   const server: FakeServer = createFakeServer({ pageSize: 2 + int(12) })
@@ -267,6 +272,7 @@ async function run(seed: number): Promise<void> {
       if (nameChance(0.3)) delete backup.exerciseAliases
       if (waterChance(0.3)) delete backup.waterLogs
       if (waterChance(0.3)) delete backup.waterGoals
+      if (runChance(0.3)) delete backup.runs
       backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
@@ -386,6 +392,32 @@ async function run(seed: number): Promise<void> {
     }
   }
 
+  /** Carreras: otra secuencia, así no cambia lo que hace cada semilla con el resto. */
+  async function jog(d: Device): Promise<void> {
+    if (!runChance(0.15)) return
+    at(d)
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    const list = await d.db.runs.toArray()
+    const found = list.length ? list[runInt(list.length)] : undefined
+    const data = { day: `2026-12-2${5 + runInt(3)}`, name: `C${runInt(3)}`, intervals: [{ distanceMeters: 100 * (1 + runInt(9)) }, {}], restSeconds: runInt(90) }
+    const kind = runInt(4)
+    if (kind >= 2 || !found) {
+      const open = await d.sessions.getOpen()
+      const items = open ? await d.db.routineItems.where('dayId').equals(open.dayId).toArray() : []
+      const item = items.length ? items[runInt(items.length)] : undefined
+      say(`anota la carrera ${data.name}${open && item ? ' desde el día' : ''}`)
+      runCases.added++
+      await write(d, () => d.runs.save(data, open && item && kind === 3 ? { sessionId: open.id, itemId: item.id } : undefined))
+    } else if (kind === 0) {
+      say(`cambia la carrera ${found.id.slice(0, 4)}`)
+      await write(d, () => d.runs.update(found.id, data))
+    } else {
+      say(`borra la carrera ${found.id.slice(0, 4)}`)
+      runCases.removed++
+      await write(d, () => d.runs.remove(found.id))
+    }
+  }
+
   /** Renombrar y separar, sobre pocos nombres para que se crucen y armen círculos entre los dos dispositivos. */
   async function rename(d: Device, share = 0.15): Promise<void> {
     if (!nameChance(share)) return
@@ -499,6 +531,7 @@ async function run(seed: number): Promise<void> {
       else {
         await operate(who)
         await eat(who)
+        await jog(who)
       }
       at(d)
     }
@@ -644,6 +677,7 @@ async function run(seed: number): Promise<void> {
         await eat(d)
         await rename(d)
         await drink(d)
+        await jog(d)
       }
     }
 
@@ -718,6 +752,8 @@ test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async
     expect(nameCases.renamed, 'nombres cambiados').toBeGreaterThan(50)
     expect(nameCases.separated, 'nombres separados').toBeGreaterThan(5)
     for (const [name, count] of Object.entries(nameCases)) expect(count, `nombres: ${name}`).toBeGreaterThan(0)
+    expect(runCases.added, 'carreras anotadas').toBeGreaterThan(50)
+    expect(runCases.removed, 'carreras borradas').toBeGreaterThan(10)
     expect(foodCases.removed, 'comida borrada').toBeGreaterThan(50)
     expect(foodCases.goalsAgain, 'objetivos puestos de nuevo en un día').toBeGreaterThan(20)
     expect(foodCases.oldBackups, 'respaldos sin comida restaurados').toBeGreaterThan(5)

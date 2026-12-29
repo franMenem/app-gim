@@ -33,6 +33,7 @@ export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
     dietDays: await db.dietDays.toArray(),
     dietNotes: await db.dietNotes.toArray(),
     foodMarks: await db.foodMarks.toArray(),
+    runs: await db.runs.toArray(),
   }))
 }
 
@@ -97,7 +98,7 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 
 /**
  * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas,
- * comida anotada (con o sin cantidad) o agua anotada.
+ * comida anotada (con o sin cantidad), agua anotada o carreras.
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -112,17 +113,19 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   const finished = await db.sessions.where('finishedAt').aboveOrEqual('').toArray()
   if (finished.some(s => withSets.has(s.id) && (last === undefined || new Date(s.finishedAt!) > last))) return true
   // por cuándo se anotó, no por el día: se puede anotar en días anteriores
+  if ((await db.runs.filter(r => last === undefined || new Date(r.createdAt) > last).limit(1).count()) > 0) return true
   if ((await db.foodEntries.filter(e => last === undefined || new Date(e.createdAt) > last).limit(1).count()) > 0) return true
   if ((await db.foodMarks.filter(m => last === undefined || new Date(m.createdAt) > last).limit(1).count()) > 0) return true
   return (await db.waterLogs.filter(l => last === undefined || new Date(l.createdAt) > last).limit(1).count()) > 0
 }
 
-export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number }
+export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number; /** Falta si no hay. */ runs?: number }
 
 /** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
 export async function countData(db: GymDb = appDb): Promise<DataCounts> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals, db.dietDays, db.dietNotes, db.foodMarks], async () => {
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals, db.dietDays, db.dietNotes, db.foodMarks, db.runs], async () => {
     const diet = dietWritten(await db.dietDays.toArray(), await db.dietNotes.toArray()) + (await db.foodMarks.count())
+    const runs = await db.runs.count()
     return {
       routines: await db.routines.count(),
       sessions: await db.sessions.count(),
@@ -131,6 +134,7 @@ export async function countData(db: GymDb = appDb): Promise<DataCounts> {
       reminders: (await db.reminders.count()) + (await db.reminderLogs.count()),
       water: (await db.waterLogs.count()) + (await db.waterGoals.count()),
       ...(diet > 0 && { diet }),
+      ...(runs > 0 && { runs }),
     }
   })
 }

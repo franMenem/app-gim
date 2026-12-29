@@ -6,7 +6,7 @@ import type { Stock } from '../domain/stock'
 import type { NewNoted } from '../domain/food/diet'
 import type {
   CalorieGoal, CustomFood, DietDay, DietItem, DietNote, ExerciseAlias, ExerciseMax, FoodEntry, FoodMark, ItemDraft, Reminder, ReminderLog, ReminderPlan, Routine,
-  RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog, StockEvent, WaterGoal, WaterLog,
+  RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog, StockEvent, WaterGoal, WaterLog, Run,
 } from '../domain/types'
 import type { Sizes } from '../domain/water'
 
@@ -191,6 +191,21 @@ export interface WaterRepo {
   saveSettings(day: string, change: WaterSettingsChange): Promise<void>       // `day`: desde cuándo vale el objetivo
 }
 
+/** Lo que se anota de una carrera. */
+export type RunData = Omit<Run, 'id' | 'createdAt' | 'updatedAt'>
+
+export interface RunRepo {
+  list(): Promise<Run[]>                                                      // la más reciente primero
+  get(id: string): Promise<Run | undefined>
+  /**
+   * Con `tick`, además y en la misma transacción, da por hechas las series pendientes de ese ejercicio si la sesión sigue
+   * abierta. No arranca el descanso.
+   */
+  save(data: RunData, tick?: { sessionId: string; itemId: string }): Promise<Run>
+  update(id: string, data: RunData): Promise<void>                            // si ya no está, `RunGoneError`
+  remove(id: string): Promise<void>                                           // no toca las series
+}
+
 export type Repos = {
-  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo; diet: DietRepo
+  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo; diet: DietRepo; runs: RunRepo
 }

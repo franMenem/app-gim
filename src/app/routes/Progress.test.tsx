@@ -5,6 +5,7 @@ import { Progress } from './Progress'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
 import { db } from '../../data/db'
 import { exerciseKey } from '../../domain/text'
+import { localDay } from '../../domain/reminders'
 import { formatDayMonth, formatShortDate } from '../../lib/format'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -82,4 +83,50 @@ test('sin nada anotado lo explica, después de cargar', async () => {
   renderProgress()
   expect(screen.getByText('Cargando…')).toBeInTheDocument()
   expect(await screen.findByText('Cuando anotes pesos en tus series, acá vas a ver cómo progresa cada ejercicio.')).toBeInTheDocument()
+})
+
+describe('carreras y series sin valores', () => {
+  async function done(exerciseName: string, sessionId: string, values: object = {}) {
+    const doneAt = ago(1)
+    await db.setLogs.add({
+      id: `${exerciseName}-${sessionId}`, sessionId, exerciseName, exerciseKey: exerciseKey(exerciseName), setNumber: 1,
+      doneAt, createdAt: doneAt, updatedAt: doneAt, ...values,
+    })
+  }
+
+  test('sin carreras no hay tarjeta', async () => {
+    renderProgress()
+    await screen.findByText(/Cuando anotes pesos/)
+    expect(screen.queryByRole('link', { name: /Carrera/ })).not.toBeInTheDocument()
+  })
+
+  test.each([
+    [{ distanceMeters: 7400 }, 'Carrera · 7,4 km esta semana'],
+    [{ durationSeconds: 600 }, 'Carrera · 1 salida esta semana'],
+  ])('con carreras, la tarjeta lleva a Carrera: %o', async (values, text) => {
+    await repos.runs.save({ day: localDay(new Date()), name: 'Rodaje', ...values })
+    renderProgress()
+    expect(await screen.findByRole('link', { name: text })).toHaveAttribute('href', '/correr')
+  })
+
+  test('en el historial, con solo algunas series con valor, las otras van con "–"', async () => {
+    await done('Ronda lunar', 'a')
+    await done('Ronda lunar', 'a', { id: 'segunda', setNumber: 2, reps: 4 })
+    await repos.maxes.add({ exerciseName: 'Ronda lunar', weightKg: 1, source: 'manual' })
+    const { user } = renderProgress()
+    await user.click(await screen.findByRole('link', { name: /Ronda lunar/ }))
+    expect(await screen.findByRole('list', { name: 'Sesiones' })).toHaveTextContent(/– 4$/)
+  })
+
+  test('un ejercicio con series sin valores dice "Hecho" en el historial, aunque otro de la sesión sí tenga', async () => {
+    await done('Ronda lunar', 'a')
+    await done('Remo', 'a', { weightKg: 30, reps: 5 })
+    await repos.maxes.add({ exerciseName: 'Ronda lunar', weightKg: 1, source: 'manual' })
+    const { user } = renderProgress()
+    const row = await screen.findByRole('link', { name: /Ronda lunar/ })
+    expect(row).toHaveTextContent('Hecho ·')
+    await user.click(row)
+    expect(await screen.findByRole('list', { name: 'Sesiones' })).toHaveTextContent(/Hecho$/)
+    expect(screen.getByText(/Última vez/).parentElement).toHaveTextContent('Hecho')
+  })
 })

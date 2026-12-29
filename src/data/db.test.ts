@@ -17,6 +17,7 @@ const V3 = { exerciseMaxes: 'id, exerciseKey' }
 const V4 = { reminders: 'id', reminderLogs: 'id, day' }
 const V5 = { foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' }
 const V6 = { exerciseAliases: 'id' }
+const V10 = { dietDays: 'id', dietNotes: 'id', foodMarks: 'id, day' }
 /** Donde guardaba su cursor cada versión. */
 const CURSORS = {
   1: 'syncCursor',
@@ -78,15 +79,36 @@ async function install(version: Version): Promise<void> {
   old.close()
 }
 
+const MARK = { id: 'k1', ...stamp, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'x' }
+
+/** La versión publicada antes de las carreras. Devuelve la conexión, ya cerrada. */
+async function installTen(): Promise<Dexie> {
+  await install(6)
+  const old = new Dexie(NAME)
+  old.version(1).stores(V1)
+  old.version(2).stores(V2)
+  old.version(3).stores(V3)
+  old.version(4).stores(V4)
+  old.version(5).stores(V5)
+  old.version(6).stores(V6)
+  old.version(10).stores(V10)
+  await old.open()
+  await old.table('outbox').clear()
+  await old.table('foodMarks').add(MARK)
+  await old.table('outbox').add(note('foodMarks', MARK.id, 'put'))
+  old.close()
+  return old
+}
+
 beforeEach(() => Dexie.delete(NAME))
 
-describe('actualización a la versión 10', () => {
+describe('actualización a la versión 11', () => {
   test.each([1, 2, 3, 4, 5, 6] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
     await install(version)
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(10)
+      expect(db.verno).toBe(11)
       const there = new Map(rowsAt(version).map(([table, , row]) => [table, [row]]))
       for (const table of SYNCED_TABLES) expect(await db.table(table).toArray(), table).toEqual(there.get(table) ?? [])
       // la 1 no anotaba: al pasar por la 2 se anota lo que había. Las demás conservan lo suyo tal cual
@@ -108,6 +130,7 @@ describe('actualización a la versión 10', () => {
       expect(await db.waterGoals.count()).toBe(0)
       expect(await db.stockEvents.where('reminderId').equals('a1').count()).toBe(0)
       expect(await db.foodMarks.where('day').equals('2026-10-01').count()).toBe(0)
+      expect(await db.runs.where('day').equals('2026-10-01').count()).toBe(0)
     } finally {
       db.close()
     }
@@ -161,13 +184,45 @@ describe('actualización a la versión 10', () => {
     db.close()
   })
 
+  test('desde la 10: conserva lo que había y suma las carreras', async () => {
+    await installTen()
+    const db = new GymDb(NAME)
+    await db.open()
+    try {
+      expect(db.verno).toBe(11)
+      expect(await db.foodMarks.toArray()).toEqual([MARK])
+      expect(await db.routines.toArray()).toEqual([ROUTINE])
+      expect((await db.outbox.toArray()).map(o => o.key)).toEqual(['foodMarks:k1'])
+      expect(await db.runs.where('day').equals('2026-10-01').count()).toBe(0)
+    } finally {
+      db.close()
+    }
+  })
+
+  test('una página vieja que quedó abierta sigue leyendo y escribiendo con la base ya en 11', async () => {
+    const old = await installTen()
+    await old.open()
+    const db = new GymDb(NAME)
+    try {
+      await db.open()
+      await old.table('routines').put({ ...ROUTINE, name: 'Desde la vieja' })
+      expect(await old.table('routines').get('r1')).toMatchObject({ name: 'Desde la vieja' })
+      expect(await db.routines.get('r1')).toMatchObject({ name: 'Desde la vieja' })
+      await db.runs.add({ id: 'c', ...stamp, day: '2026-10-01', name: 'Ronda lunar', distanceMeters: 1000 })
+      expect(await db.runs.count()).toBe(1)
+    } finally {
+      old.close()
+      db.close()
+    }
+  })
+
   test('una base nueva nace completa y sin nada anotado', async () => {
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(10)
+      expect(db.verno).toBe(11)
       expect(db.tables.map(t => t.name)).toEqual(expect.arrayContaining([...SYNCED_TABLES, 'meta', 'outbox', 'snapshots']))
-      expect(SYNCED_TABLES).toHaveLength(19)
+      expect(SYNCED_TABLES).toHaveLength(20)
       expect(await db.meta.count()).toBe(0)
       expect(await db.outbox.count()).toBe(0)
     } finally {

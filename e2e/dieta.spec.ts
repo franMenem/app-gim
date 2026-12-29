@@ -8,7 +8,7 @@ import { allSaved, closeDevices, count, Device, enterAs, kill, startApi } from '
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
-const API_PORT = 8350
+const API_PORT = 8360
 const USER = 'duenia'
 
 let api: ChildProcess | undefined
@@ -23,7 +23,7 @@ test.afterEach(async () => {
 })
 
 async function connected(browser: Browser, kind: 'iphone' | 'compu', viewport?: ViewportSize): Promise<Device> {
-  const port = kind === 'iphone' ? 4350 : 4351
+  const port = kind === 'iphone' ? 4360 : 4361
   const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, viewport && { viewport })
   await enterAs(device.page, USER)
   await device.page.goto('/comida')

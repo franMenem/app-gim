@@ -4,10 +4,11 @@ import { box, link, outline } from './accountStyles'
 import type { Actions, Question } from './useAccountActions'
 
 /** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
-function countsText({ routines, sessions, sets, diet, marks = 0 }: Extract<Question, { kind: 'ask' }>['counts']): string {
+function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0 }: Extract<Question, { kind: 'ask' }>['counts']): string {
   const parts = [
     ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
+    ...(runs > 0 ? [plural(runs, 'carrera', 'carreras')] : []),
     ...(diet ? ['una dieta'] : []),
     ...(marks > 0 ? [plural(marks, 'anotado sin calorías', 'anotados sin calorías')] : []),
   ]

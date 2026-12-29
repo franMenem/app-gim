@@ -2,7 +2,7 @@ import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './remind
 import { isDose } from './stock'
 import type {
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem, Session, SetLog,
-  StockEvent, WaterGoal, WaterLog, DietDay, DietNote, FoodMark,
+  StockEvent, WaterGoal, WaterLog, DietDay, DietNote, FoodMark, Run,
 } from './types'
 
 export type BackupV1 = {
@@ -22,6 +22,8 @@ export type BackupV1 = {
   waterLogs?: WaterLog[]; waterGoals?: WaterGoal[]
   /** Faltan en los respaldos de antes de la dieta. */
   dietDays?: DietDay[]; dietNotes?: DietNote[]; foodMarks?: FoodMark[]
+  /** Falta en los respaldos de antes de las carreras. */
+  runs?: Run[]
 }
 
 export type BackupValidation =
@@ -114,6 +116,10 @@ const ROW_CHECKS = {
   }),
   dietNotes: shape({ ...STAMP, text: str }),
   foodMarks: shape({ ...STAMP, day: isCalendarDay, meal: str, name: str, itemId: str }),
+  runs: shape(
+    { ...STAMP, day: isCalendarDay, name: str },
+    { distanceMeters: int, durationSeconds: int, intervals: v => Array.isArray(v) && v.length > 0 && v.every(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
+  ),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
@@ -121,7 +127,7 @@ const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 const OPTIONAL: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
-  'dietDays', 'dietNotes', 'foodMarks',
+  'dietDays', 'dietNotes', 'foodMarks', 'runs',
 ])
 
 export function validateBackup(json: unknown): BackupValidation {
