@@ -29,6 +29,7 @@ Las capturas usan la rutina de demostración y datos inventados.
 - Muestra un croquis animado y los cuidados de los ejercicios que tiene en su catálogo.
 - Al cerrar la sesión permite anotar dolor de talón y de rodilla (opcional) y una nota.
 - Muestra el historial de cada ejercicio, con un gráfico.
+- Guarda tu RM de cada ejercicio y propone subirlo. Si la carga es un porcentaje, calcula los kilos. En **Progreso** se ve la última vez, cuánto cambió y el RM.
 - Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos.
 
 ## Cómo está hecha
@@ -54,7 +55,7 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y las rutinas, sesiones y series de cada cuenta |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y las rutinas, sesiones, series y RM de cada cuenta |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 
@@ -151,7 +152,7 @@ Una fila por ejercicio, con encabezados. Ejemplo completo: [`data/rutina-demo.cs
 | `series` | sí | Entero, 1 o más |
 | `reps` | sí | Repeticiones o tiempo: `5`, `8-10`, `30 seg` |
 | `tempo` | no | Tempo |
-| `carga` | no | Carga objetivo, texto libre |
+| `carga` | no | Carga objetivo: texto libre, o un porcentaje de tu RM (el máximo de una repetición) para que la app calcule los kilos: `75%` o `Sem 1-2: 70% · Sem 3-4: 75%` |
 | `descanso_seg` | no | Segundos; vacío es sin cronómetro |
 | `grupo` | no | Filas seguidas con el mismo valor forman un par o superserie |
 | `notas` | no | Notas técnicas |

@@ -27,6 +27,11 @@ function parsePercent(text: string): Percent | undefined {
   return low === high ? { low } : { low, high }
 }
 
+/** El texto de un tramo, entre su encabezado de semanas y el siguiente. */
+function segmentBody(source: string, headers: RegExpExecArray[], i: number): string {
+  return source.slice(headers[i].index + headers[i][0].length, headers[i + 1]?.index).replace(EDGE_SEPARATORS, '')
+}
+
 /** Lee la columna `carga`. Lo que no sigue la forma exacta es `text`: se prefiere no calcular antes que calcular mal. */
 export function parseLoad(text: string | undefined): Load {
   const source = text?.trim() ?? ''
@@ -40,7 +45,7 @@ export function parseLoad(text: string | undefined): Load {
   const weeks = headers.map((header, i) => {
     const from = Number(header[1])
     const to = Number(header[2] ?? header[1])
-    const body = source.slice(header.index + header[0].length, headers[i + 1]?.index).replace(EDGE_SEPARATORS, '')
+    const body = segmentBody(source, headers, i)
     const percent = parsePercent(body)
     return percent ? { from, to, percent } : { from, to }
   })
@@ -79,6 +84,18 @@ export function plannedLoad(targetLoad: string | undefined, week: number | undef
 
 export function hasPercent(targetLoad: string | undefined): boolean {
   return parseLoad(targetLoad).kind !== 'text'
+}
+
+/** Hay un "%" que no se va a calcular: en el texto entero o en alguno de los tramos por semana. */
+export function hasUnreadPercent(targetLoad: string | undefined): boolean {
+  const source = targetLoad?.trim() ?? ''
+  if (!source.includes('%')) return false
+  if (parseLoad(source).kind !== 'weeks') return !hasPercent(source)
+  const headers = [...source.matchAll(WEEK_HEADER)]
+  return headers.some((_, i) => {
+    const body = segmentBody(source, headers, i)
+    return body.includes('%') && !parsePercent(body)
+  })
 }
 
 export function formatPercent({ low, high }: Percent): string {

@@ -1,4 +1,4 @@
-import { formatPercent, formatPlannedKg, hasPercent, loadEffects, parseLoad, plannedLoad, roundLoad } from './load'
+import { formatPercent, formatPlannedKg, hasPercent, loadEffects, parseLoad, plannedLoad, roundLoad, hasUnreadPercent } from './load'
 
 const fixed = (low: number, high?: number) => ({ kind: 'fixed', percent: high === undefined ? { low } : { low, high } })
 const text = { kind: 'text' }
@@ -147,4 +147,13 @@ test('loadEffects no dice nada si los kilos no cambian o no hay qué calcular', 
 
 test('loadEffects escribe los rangos con guion', () => {
   expect(loadEffects(['70-75%'], undefined, 61, 70)).toEqual(['Tu carga (70-75%) pasa de 42,5-45 a 50-52,5 kg.'])
+})
+
+describe('hasUnreadPercent', () => {
+  test.each(['bajar 10%', 'RPE 8 (75%)', 'Sem 1: 70% · Sem 2: 75% suave'])('"%s" tiene un porcentaje sin entender', (text) => {
+    expect(hasUnreadPercent(text)).toBe(true)
+  })
+  test.each([undefined, '75%', '75 kg', 'Sem 1: 70% · Sem 2: 60 kg'])('"%s" no', (text) => {
+    expect(hasUnreadPercent(text)).toBe(false)
+  })
 })

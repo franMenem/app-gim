@@ -1,4 +1,6 @@
 import Papa from 'papaparse'
+import { hasUnreadPercent } from '../load'
+import { formatWeight } from '../text'
 import type { Alternative, ItemDraft, RoutineDraft } from '../types'
 import { CSV_COLUMNS } from './columns'
 
@@ -33,6 +35,22 @@ function parseAlternatives(value: string): Alternative[] {
     result.push(note ? { name, note } : { name })
   }
   return result
+}
+
+/** Una planilla guarda "0.75" cuando se tipea 75% en una celda. */
+const BARE_NUMBER = /^\d*[.,]?\d+$/
+const MAX_AS_FRACTION = 1.2
+
+/** Avisos sobre porcentajes mal ubicados o mal escritos: no frenan la importación. */
+function percentWarnings(load: string, reps: string): string[] {
+  const warnings: string[] = []
+  if (hasUnreadPercent(load)) warnings.push(`No entendí el porcentaje de "${load}". Se muestra como texto.`)
+  if (reps.includes('%')) warnings.push('El porcentaje va en la columna carga.')
+  const value = BARE_NUMBER.test(load) ? Number(load.replace(',', '.')) : 0
+  if (value > 0 && value <= MAX_AS_FRACTION) {
+    warnings.push(`"${load}" parece un porcentaje: escribilo como ${formatWeight(Math.round(value * 10_000) / 100)}%.`)
+  }
+  return warnings
 }
 
 export function parseRoutineCsv(text: string): ParseResult {
@@ -125,6 +143,7 @@ export function parseRoutineCsv(text: string): ParseResult {
     if (groupKey) day.seenGroups.add(groupKey)
 
     if (rowErrors.length > 0) continue
+    warnings.push(...percentWarnings(get('carga'), get('reps')).map((detail) => `Fila ${rowNumber} · ${detail}`))
 
     const item: ItemDraft = { block: get('bloque'), name: get('ejercicio'), sets, reps: get('reps'), alternatives: parseAlternatives(get('alternativas')) }
     const tempo = get('tempo')

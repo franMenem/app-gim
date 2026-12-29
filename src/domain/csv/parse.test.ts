@@ -224,3 +224,23 @@ test('las filas en blanco no corren la numeración de la planilla', () => {
     expect.objectContaining({ row: 4, column: 'series' }),
   ])
 })
+
+describe('avisos de porcentaje', () => {
+  const warningsFor = (values: Partial<Record<string, string>>) => ok(csv([HEADER, row({ ...base, ejercicio: 'Sentadilla', ...values })])).warnings
+
+  test.each(['bajar 10%', 'RPE 8 (75%)', '130%', 'Sem 1-2: 70% · Sem 3-4: 75% y bajar'])('avisa que no entendió "%s"', (carga) => {
+    expect(warningsFor({ carga })).toEqual([`Fila 2 · No entendí el porcentaje de "${carga}". Se muestra como texto.`])
+  })
+
+  test.each(['75%', '70-75%', 'Sem 1-2: 70% · Sem 3-4: 75%', 'Sem 1-2: 70% · Sem 3: 70 kg', '75 kg', '2', '0', ''])('no avisa con "%s"', (carga) => {
+    expect(warningsFor({ carga })).toEqual([])
+  })
+
+  test('el porcentaje en reps', () => {
+    expect(warningsFor({ reps: '5 al 75%' })).toEqual(['Fila 2 · El porcentaje va en la columna carga.'])
+  })
+
+  test.each([['0.75', '75'], ['0,725', '72,5'], ['1', '100'], ['1.2', '120']])('un número suelto como "%s" parece un porcentaje', (carga, percent) => {
+    expect(warningsFor({ carga })).toEqual([`Fila 2 · "${carga}" parece un porcentaje: escribilo como ${percent}%.`])
+  })
+})

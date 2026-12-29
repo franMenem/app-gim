@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { NoRoutine } from '../../components/NoRoutine'
 import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useOpenSession } from '../../data/hooks'
+import { useActiveTree, useOpenSession, useReadableMaxes } from '../../data/hooks'
 import { moveStep } from '../../domain/editing'
+import { formatPlannedKg, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
 import { planWeek } from '../../domain/schedule'
+import { exerciseKey } from '../../domain/text'
 import type { RoutineDay, RoutineItem } from '../../domain/types'
 import { formatDose, plural, splitDayTitle } from '../../lib/format'
 
@@ -41,11 +43,20 @@ const blockTitle = 'm-0 font-display text-sm font-semibold uppercase tracking-[0
 const iconButton = 'flex h-11 w-11 items-center justify-center rounded-[10px] text-soft disabled:opacity-30'
 const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
+/** Los kilos de esta semana bajo una carga por porcentaje. */
+function PlannedLine({ targetLoad, week, maxKg }: { targetLoad?: string; week?: number; maxKg?: number }) {
+  const load = plannedLoad(targetLoad, week, maxKg)
+  if (load.state === 'noMax') return <span className="text-[13px] font-semibold text-warn">Falta tu RM: cargalo en Progreso</span>
+  if (load.state !== 'ready') return null
+  return <span className="text-[13px] font-semibold text-accent">{`${load.weekly ? 'Esta semana' : 'Con tu RM'}: ${formatPlannedKg(load)}`}</span>
+}
+
 export function Routine() {
   const { routines } = useRepos()
   const navigate = useNavigate()
   const tree = useActiveTree()
   const open = useOpenSession()
+  const maxes = useReadableMaxes()
   const [selectedDayId, setSelectedDayId] = useState<string>()
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -173,6 +184,7 @@ export function Routine() {
                             </span>
                             {editMode && <span className={`text-[13px] font-semibold ${transfer ? 'text-power' : ''}`}>{formatDose(item.sets, item.reps)}</span>}
                             {item.targetLoad && <span className="text-[13px] text-muted">{item.targetLoad}</span>}
+                            {maxes && <PlannedLine targetLoad={item.targetLoad} week={week?.week} maxKg={maxes.get(exerciseKey(item.name))?.weightKg} />}
                           </span>
                           {editMode ? (
                             <span className="-mr-2 flex flex-none items-center">

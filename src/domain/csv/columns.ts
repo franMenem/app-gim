@@ -9,7 +9,7 @@ export const CSV_COLUMNS: CsvColumn[] = [
   { name: 'series', required: true, description: 'Cantidad de series, un número entero de 1 o más.' },
   { name: 'reps', required: true, description: 'Repeticiones o tiempo: "5", "8-10", "6 c/lado", "30 seg".' },
   { name: 'tempo', required: false, description: 'Tempo de ejecución.' },
-  { name: 'carga', required: false, description: 'Carga objetivo en texto libre, por ejemplo "Sem 1-2: 75 kg".' },
+  { name: 'carga', required: false, description: 'Carga objetivo: texto libre ("Sem 1-2: 75 kg") o un porcentaje de tu RM ("75%" o "Sem 1-2: 70% · Sem 3-4: 75%").' },
   { name: 'descanso_seg', required: false, description: 'Descanso en segundos. Vacío significa sin cronómetro.' },
   { name: 'grupo', required: false, description: 'Filas seguidas del mismo día con el mismo valor forman un par o superserie.' },
   { name: 'notas', required: false, description: 'Notas técnicas del ejercicio.' },
