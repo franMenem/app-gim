@@ -119,6 +119,15 @@ describe('hoja del RM', () => {
     expect(await saved()).toHaveLength(1)
   })
 
+  test.each(['61', '61,0'])('guardar el RM vigente sin cambiarlo (%s) solo cierra: no crea otra fila', async (typed) => {
+    const { user, input, onClose } = setup({ currentKg: 61 })
+    await user.clear(input)
+    await user.type(input, typed)
+    await user.click(save())
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(await saved()).toEqual([])
+  })
+
   test('si no se puede guardar avisa, no se cierra y deja reintentar', async () => {
     const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('sin espacio'))
     const { user, onClose } = setup({ estimate })

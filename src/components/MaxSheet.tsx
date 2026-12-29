@@ -54,6 +54,8 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
     event.preventDefault()
     if (justOpened()) return
     if (kg === undefined) return setError(INVALID)
+    // "Cambiar" y guardar lo mismo no suma una fila; con estimado, guardar ese número sí es una decisión
+    if (!estimate && kg === currentKg) return onClose()
     // un toque doble no crea dos filas: solo se vuelve a permitir si falló
     if (saving.current) return
     saving.current = true
