@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useFirstSync } from '../data/hooks'
 import { FETCHING_TEXT } from './cloudTexts'
@@ -17,7 +17,8 @@ export function NoRoutine({ top, notice, bottom }: { top?: ReactNode; notice?: R
         {top}
         <p aria-busy="true" className="m-0 text-muted">{firstSync ? FETCHING_TEXT : 'Cargando…'}</p>
         {notice}
-        {bottom}
+        {/* con `key`: lo de abajo no se vuelve a montar cuando cambia lo de arriba */}
+        <Fragment key="bottom">{bottom}</Fragment>
       </main>
     )
   }
@@ -32,7 +33,7 @@ export function NoRoutine({ top, notice, bottom }: { top?: ReactNode; notice?: R
       <Link to="/rutinas/agregar" className="flex h-14 items-center justify-center rounded-xl bg-accent text-lg font-bold text-onaccent">
         Agregar una rutina
       </Link>
-      {bottom}
+      <Fragment key="bottom">{bottom}</Fragment>
     </main>
   )
 }

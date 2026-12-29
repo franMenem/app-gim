@@ -1734,7 +1734,8 @@ describe('las tablas de suplementos al actualizar la app', () => {
   const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7] }
   const stock = { unit: 'g', dose: 5, warnDays: 3, count: 300 }
   const DAY = '2026-12-26'
-  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents']
+  /** Las que una pestaña en la versión 6 no conoce. */
+  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals']
 
   test.each(['restaurada', 'vaciada'])('base %s justo al actualizar: lo de antes y lo de las tablas nuevas llega entero', async how => {
     const { id } = await iphone.reminders.create(draft)
@@ -1821,5 +1822,41 @@ describe('las tablas de suplementos al actualizar la app', () => {
     await expectSame()
     expect(await iphone.db.outbox.count()).toBe(0)
     expect(server.live('stockEvents')).toHaveLength(1)
+  })
+})
+
+describe('agua', () => {
+  const day = '2026-12-26'
+  const put = (device: Device, id: string, ml: number) =>
+    device.db.transaction('rw', device.db.waterLogs, device.db.outbox, device.db.meta, async () => {
+      const row = { id, day, ml, createdAt: new Date().toISOString(), updatedAt: await nextStamp(device.db) }
+      await device.db.waterLogs.add(row)
+      await trackPut(device.db, 'waterLogs', [row])
+    })
+  const undo = (device: Device, id: string) =>
+    device.db.transaction('rw', device.db.waterLogs, device.db.outbox, device.db.meta, async () => {
+      await device.db.waterLogs.delete(id)
+      await trackDelete(device.db, 'waterLogs', [{ id, updatedAt: await nextStamp(device.db) }])
+    })
+  const ids = async (device: Device) => (await device.db.waterLogs.toArray()).map(l => l.id).sort()
+
+  test('un vaso en cada dispositivo sin señal: quedan los dos', async () => {
+    await settle()
+    await put(iphone, 'del-iphone', 250)
+    await put(compu, 'de-la-compu', 250)
+    await settle()
+    expect(await ids(iphone)).toEqual(['de-la-compu', 'del-iphone'])
+    await expectSame()
+  })
+
+  test('deshacer en uno y sumar en el otro', async () => {
+    await put(iphone, 'primero', 250)
+    await settle()
+    later()
+    await undo(compu, 'primero')
+    await put(iphone, 'segundo', 500)
+    await settle()
+    expect(await ids(iphone)).toEqual(['segundo'])
+    await expectSame()
   })
 })

@@ -48,5 +48,7 @@ TABLES = {
         Table("exerciseAliases", "exercise_aliases", models.ExerciseAlias),
         Table("reminderPlans", "reminder_plans", models.ReminderPlan),
         Table("stockEvents", "stock_events", models.StockEvent),
+        Table("waterLogs", "water_logs", models.WaterLog),
+        Table("waterGoals", "water_goals", models.WaterGoal),
     )
 }

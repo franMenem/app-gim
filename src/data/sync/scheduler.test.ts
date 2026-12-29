@@ -6,6 +6,7 @@ import { ApiError } from './client'
 import { syncNow } from './engine'
 import type { SyncOutcome } from './protocol'
 import { startScheduler } from './scheduler'
+import { nextStamp, trackPut } from './track'
 
 const { routines, sessions, reminders, food } = createRepos()
 let outcome: SyncOutcome
@@ -126,6 +127,12 @@ describe('startScheduler', () => {
   const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
   const anEntry = () => food.addEntry({ ...rice, day: '2026-12-28', meal: 'lunch' })
   const aFood = () => food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+  const waterWrite = (table: 'waterLogs' | 'waterGoals', data: object) =>
+    db.transaction('rw', db.table(table), db.outbox, db.meta, async () => {
+      const row = { id: '2026-12-28', createdAt: new Date().toISOString(), updatedAt: await nextStamp(db), ...data }
+      await db.table(table).put(row)
+      await trackPut(db, table, [row])
+    })
 
   test.each([
     ['anotar una comida', async () => () => anEntry()],
@@ -143,6 +150,8 @@ describe('startScheduler', () => {
       return () => food.removeCustomFood(id)
     }],
     ['poner un objetivo', async () => () => food.setGoal('2026-12-28', 2200)],
+    ['sumar un vaso de agua', async () => () => waterWrite('waterLogs', { day: '2026-12-28', ml: 250 })],
+    ['guardar el objetivo de agua', async () => () => waterWrite('waterGoals', { day: '2026-12-28', ml: 2000 })],
   ] as Array<[string, () => Promise<() => Promise<unknown>>]>)('%s sincroniza enseguida', async (_name, prepare) => {
     const change = await prepare()
     await start()

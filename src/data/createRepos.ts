@@ -7,6 +7,7 @@ import { createMetaRepo } from './dexie/meta'
 import { createReminderRepo } from './dexie/reminders'
 import { createRoutineRepo } from './dexie/routines'
 import { createSessionRepo } from './dexie/sessions'
+import { createWaterRepo } from './dexie/water'
 import type { Repos } from './repositories'
 
 /** Arma los repositorios sobre la única instancia `db`. */
@@ -20,5 +21,6 @@ export function createRepos(): Repos {
     meta: createMetaRepo(db),
     reminders: createReminderRepo(db),
     food: createFoodRepo(db),
+    water: createWaterRepo(db),
   }
 }

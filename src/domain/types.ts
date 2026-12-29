@@ -43,3 +43,7 @@ export type CustomFood = Stamped & { name: string; basis: 'hundred' | 'portion';
   portionGrams?: number; measure: 'g' | 'ml' }
 /** El `id` es el día. Sin `kcal`, desde ese día no hay objetivo. */
 export type CalorieGoal = Stamped & { day: string; kcal?: number }
+/** Un vaso o una botella de agua. No se edita: se borra. */
+export type WaterLog = Stamped & { day: string; ml: number }
+/** El `id` es el día: con `ml` es el objetivo desde ese día. La fila `SIZES_ID` lleva solo los tamaños. */
+export type WaterGoal = Stamped & { day: string; ml?: number; glassMl?: number; bottleMl?: number }

@@ -16,6 +16,7 @@ import { createMaxRepo } from '../dexie/maxes'
 import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
+import { createWaterRepo } from '../dexie/water'
 import { sampleDraft } from '../testFixtures'
 import { syncNow } from '../sync/engine'
 import type { Fault } from '../sync/fakeServer'
@@ -69,7 +70,7 @@ function within(keys: Set<string>, rows: Rows, key: string): boolean {
 /** Lo que se edita de cada tabla: con eso se comprueba que no se haya perdido el último cambio. */
 const EDITED: Partial<Record<SyncedTable, string>> = {
   routines: 'name', routineItems: 'name', setLogs: 'weightKg', reminders: 'name', foodEntries: 'grams', customFoods: 'name',
-  calorieGoals: 'kcal',
+  calorieGoals: 'kcal', waterLogs: 'ml', waterGoals: 'ml',
 }
 
 /** Un dispositivo: su `localStorage`, sus turnos, sus bases y la página abierta. */
@@ -165,7 +166,7 @@ function newLocks(): LockManager {
 }
 const use = (phone: Phone) => Object.defineProperty(navigator, 'locks', { configurable: true, value: phone.locks })
 
-let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0 }
+let seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0 }
 
 async function run(seed: number, directed = false): Promise<void> {
   const random = mulberry32(seed)
@@ -366,6 +367,34 @@ async function run(seed: number, directed = false): Promise<void> {
       else if (kind === 6) await food.setGoal(day, 1200 + 50 * int(90))
     })
     seen.food++
+  }
+
+  /**
+   * Agua, como la comida y con su propia secuencia. La fila de los tamaños tiene el mismo `id` en todos lados y el
+   * control de dueños mira `tabla:id`, así que acá la escribe una sola persona.
+   */
+  const waterRandom = mulberry32(seed ^ 0x4147)
+  const waterInt = (n: number) => Math.floor(waterRandom() * n)
+  let guestWaterDays = 0
+  async function drink(phone: Phone): Promise<void> {
+    if (waterRandom() >= 0.2) return
+    use(phone)
+    pass()
+    const db = phone.page.db
+    const water = createWaterRepo(db)
+    const account = phone.page.account
+    const day = account ? `${account.username === 'ana' ? 2026 : 2027}-11-0${1 + waterInt(3)}` : `${3000 + guestWaterDays++}-01-01`
+    const logs = await db.waterLogs.toArray()
+    const glass = logs.length ? logs[waterInt(logs.length)] : undefined
+    const kind = waterInt(account?.username === 'ana' ? 5 : 4)
+    log(phone, `agua ${kind} (${who(phone)})`)
+    await write(phone, async () => {
+      if (kind <= 1) await water.add(day, 250)
+      else if (kind === 2 && glass) await water.remove(glass.id)
+      else if (kind === 3) await water.saveSettings(day, { goal: 1000 + 250 * waterInt(9) })
+      else if (kind === 4) await water.saveSettings(day, { sizes: { glassMl: 100 + waterInt(400), bottleMl: 500 } })
+    })
+    seen.water++
   }
 
   async function sync(phone: Phone, faulty: boolean): Promise<void> {
@@ -583,6 +612,7 @@ async function run(seed: number, directed = false): Promise<void> {
       const phone = pick(phones)!
       await operate(phone)
       await eat(phone)
+      await drink(phone)
       await checkOwners()
     }
 
@@ -648,7 +678,7 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
   const share = (total: number) => Math.floor(total / SHARDS)
 
   test(`corridas al azar (parte ${part} de ${SHARDS}: ${random.length} libres y ${directed.length} con guion) no mezclan datos entre personas ni pierden nada`, async () => {
-    seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0 }
+    seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0 }
     for (const seed of random) await run(seed)
     for (const seed of directed) await run(seed, true)
     expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(directed.length)
@@ -659,6 +689,7 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
       expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(share(100))
       expect(seen.delivered, 'filas entregadas').toBeGreaterThan(share(100))
       expect(seen.food, 'cambios de comida').toBeGreaterThan(share(500))
+      expect(seen.water, 'cambios de agua').toBeGreaterThan(share(300))
     }
   }, 600_000)
 }

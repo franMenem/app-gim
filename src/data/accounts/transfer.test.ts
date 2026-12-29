@@ -160,6 +160,50 @@ describe('traspaso', () => {
     expect((await copies(target))[0].backup.stockEvents).toEqual([event])
   })
 
+  test('una base que solo tiene agua pasa entera', async () => {
+    const source = open()
+    const target = open()
+    const at = '2026-10-19T12:00:00.000Z'
+    const glass = { id: 'w1', day: '2026-10-19', ml: 250, createdAt: at, updatedAt: at }
+    const sizes = { id: '0001-01-01', day: '0001-01-01', glassMl: 300, bottleMl: 750, createdAt: at, updatedAt: at }
+    await source.waterLogs.add(glass)
+    await source.waterGoals.add(sizes)
+
+    await move(source, target)
+
+    expect(await target.waterLogs.toArray()).toEqual([glass])
+    expect(await target.waterGoals.toArray()).toEqual([sizes])
+    expect(await source.waterLogs.count() + await source.waterGoals.count()).toBe(0)
+    expect((await copies(target))[0].backup).toMatchObject({ waterLogs: [glass], waterGoals: [sizes] })
+  })
+
+  test('pasa al menos una fila de cada tabla sincronizada y el origen queda vacío', async () => {
+    const source = open()
+    const target = open()
+    await workout(source)
+    const at = '2026-10-19T12:00:00.000Z'
+    const stamp = { createdAt: at, updatedAt: at }
+    const day = '2026-10-19'
+    await source.exerciseMaxes.add({ id: 'm1', ...stamp, exerciseName: 'Remo', exerciseKey: 'remo', weightKg: 40, source: 'manual', setAt: at })
+    await source.reminders.add({ id: 'a1', ...stamp, name: 'Zinc', timeOfDay: '09:00', days: [1], isActive: true })
+    await source.reminderLogs.add({ id: `a1:${day}`, ...stamp, reminderId: 'a1', name: 'Zinc', day, takenAt: at })
+    await source.reminderPlans.add({ id: 'a1', ...stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }] })
+    await source.stockEvents.add({ id: 'a1:e1', ...stamp, reminderId: 'a1', kind: 'count', amount: 30, unit: 'g', day, happenedAt: at })
+    await source.foodEntries.add({ id: 'f1', ...stamp, day, meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' })
+    await source.customFoods.add({ id: 'c1', ...stamp, name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
+    await source.calorieGoals.add({ id: day, ...stamp, day, kcal: 2200 })
+    await source.exerciseAliases.add({ id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: at })
+    await source.waterLogs.add({ id: 'w1', ...stamp, day, ml: 250 })
+    await source.waterGoals.add({ id: day, ...stamp, day, ml: 2000 })
+    const before = await rowsOf(source)
+    for (const table of SYNCED_TABLES) expect(before[table].length, table).toBeGreaterThan(0)
+
+    await move(source, target)
+
+    expect(await rowsOf(target)).toEqual(before)
+    expect(keysOf(await rowsOf(source))).toEqual([])
+  })
+
   test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
     const source = open()
     const target = open()

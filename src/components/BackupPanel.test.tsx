@@ -134,3 +134,88 @@ describe('BackupPanel y la comida', () => {
     expect(screen.getByText(/^El respaldo tiene .* y 1\.200 comidas anotadas\.$/)).toBeInTheDocument()
   })
 })
+
+describe('BackupPanel y el agua', () => {
+  const drink = () => repos.water.add('2026-10-19', 250)
+  const WATER_KEPT = 'El agua anotada queda como está.'
+
+  test('un respaldo de antes del agua, con agua en el teléfono: dice que queda, y queda', async () => {
+    await drink()
+    const { waterLogs: _w, waterGoals: _o, ...old } = await exportBackup()
+    const { user } = await choose(old)
+
+    expect(await screen.findByText(WATER_KEPT)).toBeInTheDocument()
+    expect(screen.getByText('Se reemplazan los demás datos, también los avisos y lo tomado, en todos tus dispositivos.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar los demás datos' }))
+    await screen.findByText('Listo: se restauraron tus datos.')
+    expect(await db.waterLogs.count()).toBe(1)
+  })
+
+  test('con el agua en el respaldo, la frase la nombra y no dice que quede', async () => {
+    await drink()
+    await choose(await exportBackup())
+
+    expect(await screen.findByText(/también los avisos, lo tomado y el agua, en todos tus dispositivos/)).toBeInTheDocument()
+    expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
+  })
+
+  test('sin agua en ningún lado no la nombra', async () => {
+    await choose(await exportBackup())
+
+    expect(await screen.findByText(ALL)).toBeInTheDocument()
+    expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
+  })
+})
+
+describe('BackupPanel con avisos, cuenta de suplementos y agua a la vez', () => {
+  const STOCK = 'Después revisá las cantidades de tus suplementos.'
+  const WATER_KEPT = 'El agua anotada queda como está.'
+  const addAll = async () => {
+    const stock = { unit: 'g', dose: 5, warnDays: 3, count: 300 }
+    await repos.reminders.create({ name: 'Zinc', timeOfDay: '09:00', days: [1], stock })
+    await repos.water.add('2026-10-19', 250)
+  }
+
+  test('con las tablas en el archivo nombra avisos y agua y pide revisar las cantidades', async () => {
+    await addAll()
+    await choose(await exportBackup())
+
+    expect(await screen.findByText(/también los avisos, lo tomado y el agua, en todos tus dispositivos/)).toBeInTheDocument()
+    expect(screen.getByText(STOCK)).toBeInTheDocument()
+    expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
+  })
+
+  test('sin las tablas en el archivo dice qué queda, y los avisos, el stock y el agua siguen', async () => {
+    await addAll()
+    const { reminders: _r, reminderLogs: _l, reminderPlans: _p, stockEvents: _s, waterLogs: _w, waterGoals: _g, ...old } = await exportBackup()
+    const { user } = await choose(old)
+
+    expect(await screen.findByText('Los avisos y lo tomado quedan como están.')).toBeInTheDocument()
+    expect(screen.getByText(WATER_KEPT)).toBeInTheDocument()
+    expect(screen.getByText(STOCK)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar los demás datos' }))
+    await screen.findByText('Listo: se restauraron tus datos.')
+    expect([await db.reminders.count(), await db.reminderPlans.count(), await db.stockEvents.count(), await db.waterLogs.count()]).toEqual([1, 1, 1, 1])
+  })
+})
+
+describe('BackupPanel y el objetivo de agua sin nada anotado', () => {
+  const named = /, lo tomado y el agua, en todos tus dispositivos/
+
+  test('un respaldo con las tablas vacías nombra el agua: se va el objetivo de acá', async () => {
+    const empty = await exportBackup()
+    await repos.water.saveSettings('2026-10-19', { goal: 2000 })
+    await choose(empty)
+
+    expect(await screen.findByText(named)).toBeInTheDocument()
+  })
+
+  test('y uno que trae solo el objetivo también', async () => {
+    await repos.water.saveSettings('2026-10-19', { sizes: { glassMl: 300, bottleMl: 750 } })
+    const backup = await exportBackup()
+    await db.waterGoals.clear()
+    await choose(backup)
+
+    expect(await screen.findByText(named)).toBeInTheDocument()
+  })
+})

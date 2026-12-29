@@ -58,7 +58,7 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
     assert "006_food.sql" in [name for name, _ in applied(empty_pg)]
     assert rows() == saved
     with psycopg.connect(empty_pg) as conn:
-        for table in ["food_entries", "custom_foods", "calorie_goals"]:
+        for table in ["food_entries", "custom_foods", "calorie_goals", "water_logs", "water_goals"]:
             assert conn.execute(f"select count(*) from {table}").fetchone() == (0,)
 
 
@@ -225,6 +225,31 @@ def test_la_009_suma_stock_sin_tocar_lo_tomado(empty_pg, monkeypatch, tmp_path):
             "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
             "values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), now(), now(), 1)"
         )
-    assert migrate(empty_pg) == ["009_stock.sql"]
+    assert migrate(empty_pg) == ["009_stock.sql", "010_water.sql"]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
+
+
+def test_la_008_la_009_y_la_010_entran_en_orden_sobre_una_base_con_datos(empty_pg, monkeypatch, tmp_path):
+    for name in MIGRATIONS:
+        if name < "008":
+            (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr("server.migrate.MIGRATIONS", tmp_path)
+        migrate(empty_pg)
+    stamps = "now(), now()"
+    with psycopg.connect(empty_pg) as conn:
+        conn.execute(
+            "insert into reminders (owner_id, id, name, time_of_day, days, is_active, created_at, updated_at, rev) "
+            f"values ('o', 'a1', 'Creatina', '09:00', '[1]', true, {stamps}, 1)"
+        )
+        conn.execute(
+            "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
+            f"values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), {stamps}, 2)"
+        )
+    assert migrate(empty_pg) == ["008_exercise_aliases.sql", "009_stock.sql", "010_water.sql"]
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select id, name, time_of_day from reminders").fetchall() == [("a1", "Creatina", "09:00")]
+        assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
+        for table in ["exercise_aliases", "reminder_plans", "stock_events", "stock_notices", "water_logs", "water_goals"]:
+            assert conn.execute(f"select count(*) from {table}").fetchone() == (0,), table

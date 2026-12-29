@@ -81,6 +81,16 @@ def exercise_alias(id="sentadila", updated=T0, **fields):
     return _row(id, updated, {**base, **fields})
 
 
+def water_log(id="w1", updated=T0, **fields):
+    base = {"day": "2026-12-21", "ml": 250.0}
+    return _row(id, updated, {**base, **fields})
+
+
+def water_goal(day="2026-12-21", updated=T0, **fields):
+    """El `id` es su día; la fila de los tamaños usa el 0001-01-01."""
+    return _row(day, updated, {"day": day, **fields})
+
+
 def put(table: str, row: dict) -> dict:
     return {"table": table, "op": "put", "row": row}
 

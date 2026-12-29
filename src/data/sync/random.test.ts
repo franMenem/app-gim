@@ -39,7 +39,10 @@ let ties = 0
 /** Sesiones abiertas sin rutina por una vuelta atrás (ver la excepción al final de la corrida). */
 let strandedCases = 0
 /** Lo que se sumó después de los entrenamientos: nada lo arregla ni lo revive solo. */
-const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents'])
+const ADDED: ReadonlySet<string> = new Set([
+  'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
+  'waterLogs', 'waterGoals',
+])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
 const maxCases = { removed: 0, oldBackups: 0 }
 /** Semanas elegidas, cortes, sesiones terminadas con su semana y las que la recibieron de un arreglo automático. */
@@ -48,6 +51,8 @@ const weekCases = { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 }
 const nameCases = { renamed: 0, separated: 0, lostWithAliases: 0, rolledBackWithAliases: 0, beforeBreak: 0, afterBreak: 0 }
 /** Y por lo propio de la comida. */
 const foodCases = { removed: 0, goalsAgain: 0, oldBackups: 0 }
+/** Y por el agua. */
+const waterCases = { removed: 0, settingsAgain: 0, oldBackups: 0 }
 
 const content = (row: object) => JSON.stringify(Object.entries(row).sort(([x], [y]) => (x < y ? -1 : 1)))
 
@@ -101,6 +106,10 @@ async function run(seed: number): Promise<void> {
   const nameChance = (p: number) => nameRandom() < p
   const nameInt = (n: number) => Math.floor(nameRandom() * n)
   const nameOf = <T>(list: T[]): T | undefined => (list.length ? list[nameInt(list.length)] : undefined)
+  // y el agua, de otra más
+  const waterRandom = mulberry32(seed ^ 0x4147)
+  const waterChance = (p: number) => waterRandom() < p
+  const waterInt = (n: number) => Math.floor(waterRandom() * n)
   const log = (text: string) => trace.push(text)
 
   const server: FakeServer = createFakeServer({ pageSize: 2 + int(12) })
@@ -255,6 +264,8 @@ async function run(seed: number): Promise<void> {
       if (chance(0.4)) delete backup.customFoods
       if (chance(0.4)) delete backup.calorieGoals
       if (nameChance(0.3)) delete backup.exerciseAliases
+      if (waterChance(0.3)) delete backup.waterLogs
+      if (waterChance(0.3)) delete backup.waterGoals
       backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
@@ -447,6 +458,31 @@ async function run(seed: number): Promise<void> {
     await connect(d)
   }
 
+  /** Agua: vasos, deshacer y ajustes, sobre pocos días para que los dos se pisen. */
+  async function drink(d: Device): Promise<void> {
+    if (!waterChance(0.2)) return
+    at(d)
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    const day = `2026-12-2${5 + waterInt(3)}`
+    const logs = await d.db.waterLogs.toArray()
+    const glass = logs.length ? logs[waterInt(logs.length)] : undefined
+    const kind = waterInt(5)
+    if (kind <= 1) {
+      say(`toma agua el ${day}`)
+      await write(d, () => d.water.add(day, 250 + 250 * waterInt(2)))
+    } else if (kind === 2 && glass) {
+      say(`borra el vaso ${glass.id.slice(0, 4)}`)
+      waterCases.removed++
+      await write(d, () => d.water.remove(glass.id))
+    } else if (kind === 3) {
+      if (await d.db.waterGoals.get(day)) waterCases.settingsAgain++
+      say(`objetivo de agua del ${day}`)
+      await write(d, () => d.water.saveSettings(day, { goal: waterChance(0.7) ? 1000 + 250 * waterInt(8) : null }))
+    } else if (kind === 4) {
+      say('cambia el vaso y la botella')
+      await write(d, () => d.water.saveSettings(day, { sizes: { glassMl: 100 + 50 * waterInt(8), bottleMl: 500 + 50 * waterInt(8) } }))
+    }
+  }
   const running = new Set<Device>()
   async function sync(d: Device, faulty: boolean): Promise<string> {
     if (running.has(d)) return 'ocupado'
@@ -519,6 +555,7 @@ async function run(seed: number): Promise<void> {
     at(d)
     if (backup.exerciseMaxes === undefined) maxCases.oldBackups++
     if (backup.foodEntries === undefined) foodCases.oldBackups++
+    if (backup.waterLogs === undefined) waterCases.oldBackups++
     log(`${name(d)}: restaura ${connected ? 'conectado' : 'sin conectar'} un respaldo de ${backup.sessions.length} sesiones y ${backup.setLogs.length} series`)
     if (connected) {
       await write(d, () => importBackup(backup, d.db))
@@ -605,6 +642,7 @@ async function run(seed: number): Promise<void> {
         await operate(d)
         await eat(d)
         await rename(d)
+        await drink(d)
       }
     }
 
@@ -669,6 +707,7 @@ test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async
   Object.assign(weekCases, { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 })
   Object.assign(foodCases, { removed: 0, goalsAgain: 0, oldBackups: 0 })
   Object.assign(nameCases, { renamed: 0, separated: 0, lostWithAliases: 0, rolledBackWithAliases: 0, beforeBreak: 0, afterBreak: 0 })
+  Object.assign(waterCases, { removed: 0, settingsAgain: 0, oldBackups: 0 })
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
   if (RUNS >= 200) {
     expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
@@ -681,5 +720,8 @@ test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async
     expect(foodCases.removed, 'comida borrada').toBeGreaterThan(50)
     expect(foodCases.goalsAgain, 'objetivos puestos de nuevo en un día').toBeGreaterThan(20)
     expect(foodCases.oldBackups, 'respaldos sin comida restaurados').toBeGreaterThan(5)
+    expect(waterCases.removed, 'vasos borrados').toBeGreaterThan(50)
+    expect(waterCases.settingsAgain, 'objetivos de agua puestos de nuevo en un día').toBeGreaterThan(20)
+    expect(waterCases.oldBackups, 'respaldos sin agua restaurados').toBeGreaterThan(0)
   }
 }, 600_000)

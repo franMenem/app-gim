@@ -276,6 +276,18 @@ class ExerciseAlias(Row):
     renamed_at: Stamp
 
 
+class WaterLog(Row):
+    day: CalendarDay
+    ml: Positive
+
+
+class WaterGoal(Row):
+    day: CalendarDay
+    ml: Positive | None = None
+    glass_ml: Positive | None = None
+    bottle_ml: Positive | None = None
+
+
 class Delete(Wire):
     id: Id
     updated_at: Stamp

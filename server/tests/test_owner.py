@@ -8,7 +8,7 @@ import pytest
 from .conftest import PASSWORD, enter, forbid_database, while_queued
 from .rows import (
     calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, put, reminder, reminder_log, routine, routine_day, routine_item, session,
-    set_log,
+    set_log, water_goal, water_log, reminder_plan, stock_event,
 )
 
 OWNER_ROUTES = [
@@ -21,6 +21,7 @@ OWNER_ROUTES = [
 SYNCED = [
     "routines", "routine_days", "routine_items", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
     "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
+    "water_logs", "water_goals", "reminder_plans", "stock_events",
 ]
 ALL_ROWS = [
     put("routines", routine()),
@@ -35,6 +36,10 @@ ALL_ROWS = [
     put("customFoods", custom_food()),
     put("calorieGoals", calorie_goal()),
     put("exerciseAliases", exercise_alias()),
+    put("waterLogs", water_log()),
+    put("waterGoals", water_goal()),
+    put("reminderPlans", reminder_plan()),
+    put("stockEvents", stock_event()),
 ]
 SYNC = {"schema": 1, "cursor": 0, "changes": []}
 
@@ -220,6 +225,11 @@ def test_borrar_quita_sus_dispositivos_y_envios_y_no_los_de_otra(api, api_for, p
                 "values (%s, 'a1', '2026-12-21', '09:00', now(), 'pending')",
                 [device],
             )
+            conn.execute(
+                "insert into stock_notices (owner_id, reminder_id, container, due_at, state) "
+                "values (%s, 'a1', 'a1:e1', now(), 'pending')",
+                [who.account.id],
+            )
     with connect(pg) as conn:
         store.delete(conn, beto.account.id)
     with connect(pg) as conn:
@@ -227,6 +237,7 @@ def test_borrar_quita_sus_dispositivos_y_envios_y_no_los_de_otra(api, api_for, p
         query = "select d.owner_id from reminder_sends s join push_devices d on d.id = s.device_id"
         assert conn.execute(query).fetchall() == [(api.account.id,)]
         assert conn.execute("select count(*) from reminder_sends").fetchone() == (1,)
+        assert conn.execute("select owner_id from stock_notices").fetchall() == [(api.account.id,)]
 
 
 def test_borrar_espera_a_la_sincronizacion_en_curso(api, pg):

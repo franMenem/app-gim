@@ -516,7 +516,7 @@ describe('actualización de una base ya instalada', () => {
   /** Las que existían antes de la versión 3. */
   const OLD = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
   /** Las que sumaron la 3 y las siguientes. */
-  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases'] as const
+  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'waterLogs', 'waterGoals'] as const
 
   beforeEach(async () => {
     await Dexie.delete(NAME)
@@ -531,7 +531,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(7)
+      expect(upgraded.verno).toBe(8)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)
@@ -612,7 +612,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(7)
+      expect(upgraded.verno).toBe(8)
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)

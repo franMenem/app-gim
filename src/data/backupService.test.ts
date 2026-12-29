@@ -59,6 +59,7 @@ const withoutStamps = (backup: BackupV1) => {
     reminders: clean(backup.reminders ?? []), reminderLogs: clean(backup.reminderLogs ?? []),
     foodEntries: clean(backup.foodEntries ?? []), customFoods: clean(backup.customFoods ?? []),
     calorieGoals: clean(backup.calorieGoals ?? []), exerciseAliases: clean(backup.exerciseAliases ?? []),
+    waterLogs: clean(backup.waterLogs ?? []), waterGoals: clean(backup.waterGoals ?? []),
   }
 }
 
@@ -290,7 +291,7 @@ describe('restaurar como cambio nuevo', () => {
     try {
       await importBackup(snapshot, other)
       expect(withoutStamps(await exportBackup(other))).toEqual(withoutStamps(snapshot))
-      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0 })
+      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0, water: 0 })
       await markBackupDone(at('2026-10-01T00:00:00.000Z'), other)
       expect(await backupReminderDue(at('2026-10-30T00:00:00.000Z'), other)).toBe(true)
       expect(await meta.get('lastBackupAt')).toBeUndefined()
@@ -303,7 +304,8 @@ describe('restaurar como cambio nuevo', () => {
 describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases'] as const
+  const WATER = ['waterLogs', 'waterGoals'] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -318,13 +320,16 @@ describe('restaurar un archivo de cada época', () => {
     await food.setGoal('2026-10-19', name === 'Antes' ? 2000 : 2500)
     const at = '2026-10-19T12:00:00.000Z'
     await db.exerciseAliases.put({ id: exerciseKey(name), fromName: name, toName: `${name} nuevo`, renamedAt: at, createdAt: at, updatedAt: at })
+    await db.waterLogs.add({ id: `agua-${name}`, day: '2026-10-19', ml: 250, createdAt: at, updatedAt: at })
+    await db.waterGoals.put({ id: '2026-10-19', day: '2026-10-19', ml: name === 'Antes' ? 2000 : 2500, createdAt: at, updatedAt: at })
   }
 
   test.each([
     ['sin RM, avisos, comida ni nombres anteriores', [...ADDED]],
-    ['sin avisos, comida ni nombres anteriores', [...REMINDERS, ...FOOD, 'exerciseAliases' as const]],
-    ['sin comida ni nombres anteriores', [...FOOD, 'exerciseAliases' as const]],
-    ['sin nombres anteriores', ['exerciseAliases' as const]],
+    ['sin avisos, comida ni nombres anteriores', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER]],
+    ['sin comida ni nombres anteriores', [...FOOD, 'exerciseAliases' as const, ...WATER]],
+    ['sin nombres anteriores', ['exerciseAliases' as const, ...WATER]],
+    ['sin agua', [...WATER]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
@@ -631,5 +636,34 @@ describe('avisos en el respaldo', () => {
     await taken('Creatina')
     await importBackup({ ...(await exportBackup()), reminders: [], reminderLogs: [] })
     expect([await names(), await logNames()]).toEqual([[], []])
+  })
+})
+
+describe('el agua y el respaldo', () => {
+  const stamp = '2026-10-20T12:00:00.000Z'
+  const glass = () => db.waterLogs.add({ id: 'w1', day: '2026-10-20', ml: 250, createdAt: stamp, updatedAt: stamp })
+
+  test('un vaso después del último respaldo hace recordarlo, y se cuenta', async () => {
+    expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(false)
+    await glass()
+    expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(true)
+    expect((await countData()).water).toBe(1)
+    await markBackupDone(at('2026-10-21T08:00:00.000Z'))
+    expect(await backupReminderDue(at('2026-10-30T08:00:00.000Z'))).toBe(false)
+  })
+
+  test('ida y vuelta: restaurar lo devuelve y una lista vacía sí reemplaza', async () => {
+    const empty = await exportBackup()
+    await glass()
+    await db.waterGoals.put({ id: '2026-10-20', day: '2026-10-20', ml: 2000, createdAt: stamp, updatedAt: stamp })
+    const file = validateBackup(JSON.parse(JSON.stringify(await exportBackup())))
+    if (!file.ok) throw new Error(file.message)
+    await db.waterLogs.clear()
+    await importBackup(file.backup)
+    expect((await db.waterLogs.toArray()).map(l => l.ml)).toEqual([250])
+    expect((await db.waterGoals.toArray()).map(g => g.ml)).toEqual([2000])
+
+    await importBackup(empty)
+    expect([await db.waterLogs.count(), await db.waterGoals.count()]).toEqual([0, 0])
   })
 })
