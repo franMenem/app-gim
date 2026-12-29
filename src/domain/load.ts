@@ -15,7 +15,7 @@ const MIN_PERCENT = 1
 const MAX_PERCENT = 120
 /** "75%", "70-75%", "70%-75%", con "RM" o "1RM" opcional al final, solo o con "de" o "del". */
 const PERCENT = /^(\d+(?:[.,]\d+)?)(?:(?:\s*%)?\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*%(?:\s*(?:del?\s+)?1?RM)?$/i
-const WEEK_HEADER = /(?<![\p{L}\d])sem(?:anas?)?\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*:/giu
+const WEEK_HEADER = /sem(?:anas?)?\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*:/giu
 const EDGE_SEPARATORS = /^[\s·;|/,]+|[\s·;|/,]+$/g
 
 function parsePercent(text: string): Percent | undefined {
@@ -27,6 +27,14 @@ function parsePercent(text: string): Percent | undefined {
   return low === high ? { low } : { low, high }
 }
 
+/**
+ * Los encabezados de semanas, sin los "sem" pegados a una letra o un número. Se filtran acá porque Safari
+ * entiende lookbehind recién desde la 16.4.
+ */
+function weekHeaders(source: string): RegExpExecArray[] {
+  return [...source.matchAll(WEEK_HEADER)].filter((match) => !/[\p{L}\d]$/u.test(source.slice(0, match.index)))
+}
+
 /** El texto de un tramo, entre su encabezado de semanas y el siguiente. */
 function segmentBody(source: string, headers: RegExpExecArray[], i: number): string {
   return source.slice(headers[i].index + headers[i][0].length, headers[i + 1]?.index).replace(EDGE_SEPARATORS, '')
@@ -35,7 +43,7 @@ function segmentBody(source: string, headers: RegExpExecArray[], i: number): str
 /** Lee la columna `carga`. Lo que no sigue la forma exacta es `text`: se prefiere no calcular antes que calcular mal. */
 export function parseLoad(text: string | undefined): Load {
   const source = text?.trim() ?? ''
-  const headers = [...source.matchAll(WEEK_HEADER)]
+  const headers = weekHeaders(source)
   if (!headers.length) {
     const percent = parsePercent(source)
     return percent ? { kind: 'fixed', percent } : { kind: 'text' }
@@ -91,7 +99,7 @@ export function hasUnreadPercent(targetLoad: string | undefined): boolean {
   const source = targetLoad?.trim() ?? ''
   if (!source.includes('%')) return false
   if (parseLoad(source).kind !== 'weeks') return !hasPercent(source)
-  const headers = [...source.matchAll(WEEK_HEADER)]
+  const headers = weekHeaders(source)
   return headers.some((_, i) => {
     const body = segmentBody(source, headers, i)
     return body.includes('%') && !parsePercent(body)

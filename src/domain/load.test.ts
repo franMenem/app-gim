@@ -52,6 +52,14 @@ test.each([
   expect(parseLoad(input)).toEqual(twoBlocks)
 })
 
+test.each(['xSem 1: 70%', '2sem 1: 70%', 'ásem 1: 70%'])('"sem" pegado a una letra o un número no es un encabezado: %j', (input) => {
+  expect(parseLoad(input)).toEqual(text)
+})
+
+test('dos encabezados pegados siguen siendo dos', () => {
+  expect(parseLoad('Sem 1:Sem 2: 70%')).toEqual({ kind: 'weeks', weeks: [{ from: 1, to: 1 }, { from: 2, to: 2, percent: { low: 70 } }] })
+})
+
 test('una sola semana por tramo, con decimales y rangos', () => {
   expect(parseLoad('Semana 1: 72,5% del 1RM, Sem 2: 70-75%')).toEqual({ kind: 'weeks', weeks: [
     { from: 1, to: 1, percent: { low: 72.5 } }, { from: 2, to: 2, percent: { low: 70, high: 75 } }] })
