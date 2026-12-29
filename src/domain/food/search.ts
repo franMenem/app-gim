@@ -54,6 +54,13 @@ export function recentOptions(entries: readonly FoodEntry[], options: readonly F
 
 const words = (text: string): string[] => exerciseKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
+// sin estas, a medio escribir "descremada" ("des") o "ensalada" ("ens") traerían todo lo que dice "de" o "en"
+const LINKS = new Set(['a', 'al', 'con', 'de', 'en', 'la', 'o', 'sin', 'y'])
+
+/** El singular que puede haber atrás de una palabra escrita en plural. */
+const singulars = (word: string): string[] =>
+  ['s', 'es'].filter((end) => word.endsWith(end)).map((end) => word.slice(0, -end.length)).filter((w) => !LINKS.has(w))
+
 /** Sin nada escrito, los recientes; con algo, hasta 50 entre todos. */
 export function searchFoods(query: string, options: readonly FoodOption[], entries: readonly FoodEntry[], today: string): SearchResult[] {
   const recent = recentOptions(entries, options, today)
@@ -62,7 +69,7 @@ export function searchFoods(query: string, options: readonly FoodOption[], entri
 
   const matches = (option: FoodOption) => {
     const own = [option.name, ...(option.synonyms ?? [])].flatMap(words)
-    return asked.every((word) => own.some((w) => w.startsWith(word)))
+    return asked.every((word) => own.some((w) => w.startsWith(word) || singulars(word).includes(w)))
   }
   const eaten = recent.filter(matches)
   const prefix = asked.join(' ')

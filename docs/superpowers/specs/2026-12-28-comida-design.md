@@ -94,7 +94,7 @@ Nunca hay rojo, advertencias ni felicitaciones por comer más o menos: los color
 
 ### 5.3 Buscar
 
-- Sin distinguir mayúsculas ni tildes (`exerciseKey`). Las palabras se separan por todo lo que no sea letra o número, en lo escrito y en los nombres: "coca cola" encuentra "Coca-Cola". Cada palabra escrita tiene que ser el comienzo de una palabra del nombre o de un sinónimo.
+- Sin distinguir mayúsculas ni tildes (`exerciseKey`). Las palabras se separan por todo lo que no sea letra o número, en lo escrito y en los nombres: "coca cola" encuentra "Coca-Cola". Cada palabra escrita tiene que ser el comienzo de una palabra del nombre o de un sinónimo. También coincide en plural: si sin la "s" o "es" final es igual a una palabra entera del alimento ("empanadas" encuentra "Empanada"; "panes" no trae "Panceta"), sin contar las de enlace ("de", "en", "con" y parecidas).
 - Orden: primero lo comido en los últimos 90 días, por el día en que se comió y, a igual día, por cuándo se anotó, de lo más nuevo a lo más viejo; después, los nombres que empiezan con lo escrito; después, el resto por nombre. Los propios se mezclan con los de la tabla.
 - Sin nada escrito: todos los alimentos distintos de los últimos 90 días, en ese orden. Si no hay ninguno: "Escribí qué comiste."
 - Tocar uno comido antes abre la cantidad con la última que se usó: si fue por unidades, la misma cantidad de unidades con el peso actual de la unidad; si ya no tiene unidad, los mismos gramos.

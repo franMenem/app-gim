@@ -104,15 +104,15 @@ milanesa-pollo-frita,"Milanesa de pollo, frita",mila|suprema,receta,171077:150;1
 milanesa-pollo-horno,"Milanesa de pollo, al horno",mila|suprema,receta,171077:150;171287:25;174928:30;2710192:5=180,unidad/unidades,130,g,"Pechuga, huevo, pan rallado y poco aceite. peso estimado"
 nuggets,Nuggets de pollo,patitas,directo,2706096,unidad/unidades,18,g,peso estimado
 hamburguesa-pollo,Medallón de pollo rebozado,patynesa,parecido,2706088,unidad/unidades,80,g,Con patty de pollo rebozado. peso estimado
-merluza-cocida,"Merluza, cocida",,parecido,175161,filet/filets,120,g,"Merluza con whiting, del mismo grupo de pescados. peso estimado"
-merluza-frita,"Merluza rebozada, frita",filet de merluza,parecido,2706316,filet/filets,130,g,Con whiting frito. peso estimado
+merluza-cocida,"Merluza, cocida",pescado,parecido,175161,filet/filets,120,g,"Merluza con whiting, del mismo grupo de pescados. peso estimado"
+merluza-frita,"Merluza rebozada, frita",filet de merluza|pescado,parecido,2706316,filet/filets,130,g,Con whiting frito. peso estimado
 milanesa-merluza,"Milanesa de pescado, frita",,receta,173713:150;171287:25;174928:30;2710192:15=185,filet/filets,130,g,"Whiting en lugar de merluza, huevo, pan rallado y aceite. peso estimado"
-atun-natural,"Atún al natural, escurrido",lomitos de atún,directo,173709,lata/latas,120,g,peso estimado
-atun-aceite,"Atún en aceite, escurrido",lomitos de atún,directo,173708,lata/latas,120,g,peso estimado
-caballa,Caballa en lata,,directo,2706268,lata/latas,200,g,peso estimado
-sardinas,Sardinas en lata,,directo,2706293,lata/latas,90,g,peso estimado
-salmon,"Salmón, cocido",salmón rosado,directo,175168,porción/porciones,150,g,peso estimado
-lenguado,"Lenguado, cocido",,directo,174197,filet/filets,120,g,peso estimado
+atun-natural,"Atún al natural, escurrido",lomitos de atún|pescado,directo,173709,lata/latas,120,g,peso estimado
+atun-aceite,"Atún en aceite, escurrido",lomitos de atún|pescado,directo,173708,lata/latas,120,g,peso estimado
+caballa,Caballa en lata,pescado,directo,2706268,lata/latas,200,g,peso estimado
+sardinas,Sardinas en lata,pescado,directo,2706293,lata/latas,90,g,peso estimado
+salmon,"Salmón, cocido",salmón rosado|pescado,directo,175168,porción/porciones,150,g,peso estimado
+lenguado,"Lenguado, cocido",pescado,directo,174197,filet/filets,120,g,peso estimado
 langostinos,"Langostinos o camarones, cocidos",,parecido,175180,porción/porciones,100,g,"USDA da camarón (shrimp), sin distinguir langostino. peso estimado"
 rabas,Rabas,calamar frito,directo,171982,porción/porciones,120,g,peso estimado
 huevo-duro,Huevo duro,huevo hervido|huevo,directo,173424,huevo/huevos,50,g,peso estimado
@@ -283,7 +283,7 @@ jugo-naranja,Jugo de naranja exprimido,zumo,directo,169098,vaso/vasos,200,ml,pes
 jugo-durazno,Jugo de durazno en caja,néctar,parecido,2709346,vaso/vasos,200,ml,Con néctar de durazno. peso estimado
 jugo-polvo,Jugo en polvo preparado,tang|clight,parecido,2710583,vaso/vasos,250,ml,Con bebida de sabor a fruta en polvo. peso estimado
 jugo-polvo-sin-azucar,Jugo en polvo sin azúcar preparado,clight,directo,2710599,vaso/vasos,250,ml,peso estimado
-isotonica,Bebida isotónica,gatorade|powerade,directo,2710771,vaso/vasos,500,ml,peso estimado
+isotonica,Bebida isotónica,gatorade|powerade,directo,2710771,botella/botellas,500,ml,peso estimado
 energizante,Energizante,speed|red bull,directo,2710756,lata/latas,250,ml,peso estimado
 cerveza,Cerveza,birra,directo,2710616,vaso/vasos,250,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado
 cerveza-sin-alcohol,Cerveza sin alcohol,,directo,2710610,vaso/vasos,250,ml,sin-control: las calorías del alcohol no salen de los macros. peso estimado

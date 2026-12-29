@@ -203,3 +203,15 @@ test('la línea del objetivo: un tramo, el corte y otro tramo', async () => {
   // [desde, hasta, altura] en %: columnas 2 a 4 con 2.000 y 9 a 13 con 2.500, sobre una escala de 2.500
   expect(spans).toEqual([[14, 36, 20], [64, 100, 0]])
 })
+
+test('el mismo objetivo después del corte son dos tramos: la línea no cruza los días sin objetivo', async () => {
+  await repos.food.setGoal('2026-02-27', 2000)
+  await repos.food.setGoal('2026-03-02')
+  await repos.food.setGoal('2026-03-06', 2000)
+  await ate('2026-03-09', 500)
+  renderApp('/comida/calorias')
+  await list()
+  const lines = [...screen.getByRole('figure').querySelectorAll('line')]
+  const spans = lines.map((line) => ['x1', 'x2'].map((name) => Math.round(parseFloat(line.getAttribute(name)!))))
+  expect(spans).toEqual([[14, 36], [64, 100]])
+})

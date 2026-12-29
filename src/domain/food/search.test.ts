@@ -43,6 +43,43 @@ describe('buscar', () => {
     expect(search('leche pan')).toEqual([])
   })
 
+  describe('en plural', () => {
+    const plurals = foodOptions([
+      food('empanada', 'Empanada de carne'),
+      food('factura', 'Factura con crema', { synonyms: ['vigilante'] }),
+      food('medialuna', 'Medialuna', { synonyms: ['factura'] }),
+      food('duro', 'Huevo duro'),
+      food('revueltos', 'Huevos revueltos'),
+      food('frances', 'Pan francés'),
+      food('panceta', 'Panceta'),
+      food('asado', 'Asado a la olla en salsa'),
+      food('descremada', 'Leche descremada'),
+      food('ensalada', 'Ensalada'),
+      food('osobuco', 'Osobuco o similar'),
+    ], [])
+    const found = (query: string) => ids(searchFoods(query, plurals, [], TODAY))
+
+    it('encuentra lo que está en singular, en el nombre o en un sinónimo', () => {
+      expect(found('empanadas')).toEqual(['empanada'])
+      expect(found('empanadas de carne')).toEqual(['empanada'])
+      expect(found('facturas')).toEqual(['factura', 'medialuna'])
+      expect(found('huevos')).toEqual(['revueltos', 'duro'])
+    })
+
+    it('sin la "s" o "es" tiene que ser la palabra entera, no su comienzo', () => {
+      expect(found('panes')).toEqual(['frances'])
+      expect(found('empanas')).toEqual([])
+    })
+
+    it('las palabras de enlace no tienen plural: a medio escribir no traen todo lo que las usa', () => {
+      expect(found('des')).toEqual(['descremada'])
+      expect(found('ens')).toEqual(['ensalada'])
+      expect(found('as')).toEqual(['asado'])
+      expect(found('os')).toEqual(['osobuco'])
+      expect(found('las')).toEqual([])
+    })
+  })
+
   it('primero los nombres que empiezan con lo escrito, después el resto por nombre', () => {
     expect(search('leche')).toEqual(['mia', 'leche', 'cafe', 'chocolatada', 'dulce'])
   })

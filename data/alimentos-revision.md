@@ -31,7 +31,7 @@ Lo genera `scripts/alimentos.py`: no se edita a mano. Valores cada 100 g.
 | Barrita de cereal | Cereal or granola bar, lowfat, NFS | parecido | 408 | 4,2 | unidad/unidades | 23 |
 | Batata al horno | Sweet potato, cooked, baked in skin, flesh, without salt | directo | 90 | 2,0 | unidad/unidades | 150 |
 | Batata hervida | Sweet potato, cooked, boiled, without skin | directo | 76 | 1,4 | unidad/unidades | 150 |
-| Bebida isotónica | Sports drink, NFS | directo | 26 | 0,0 | vaso/vasos | 500 |
+| Bebida isotónica | Sports drink, NFS | directo | 26 | 0,0 | botella/botellas | 500 |
 | Berenjena, cocida | Eggplant, cooked, no added fat | directo | 27 | 1,1 | porción/porciones | 150 |
 | Bife a la plancha | Beef, steak, sirloin, NS as to fat eaten | parecido | 239 | 27,1 | bife/bifes | 150 |
 | Bife de chorizo, cocido | Beef, steak, strip, NS as to fat eaten | directo | 239 | 27,1 | bife/bifes | 200 |
