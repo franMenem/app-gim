@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../data/backupActions'
 import { importBackup, OpenSessionError } from '../data/backupService'
 import { useAccount } from '../data/CloudProvider'
-import { useBackupFile, useDataCounts, useMetaValue } from '../data/hooks'
+import { useBackupFile, useCurrentMaxes, useDataCounts, useMetaValue } from '../data/hooks'
 import { validateBackupText, type BackupV1 } from '../domain/backup'
 import { daysSince, formatDaysAgo, plural } from '../lib/format'
 import { NEW_VERSION_TEXT, NO_ACCESS_TEXT } from './cloudTexts'
@@ -24,6 +24,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const lastBackupAt = useMetaValue('lastBackupAt')
   const current = useDataCounts()
   const backupFile = useBackupFile()
+  const hasMaxes = (useCurrentMaxes()?.size ?? 0) > 0
   const cloud = useAccount()
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
@@ -89,6 +90,17 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           ? 'Nunca hiciste uno'
           : `Último: ${formatDaysAgo(daysSince(lastBackupAt, new Date()))}`
 
+  // si el respaldo no trae la tabla, restaurar no la toca; si la trae vacía y acá hay RM, se van: hay que decirlo
+  const restoredMaxes = pending?.backup.exerciseMaxes?.length
+  const counted = pending
+    ? [
+        plural(pending.counts.routines, 'rutina', 'rutinas'),
+        plural(pending.counts.sessions, 'sesión', 'sesiones'),
+        plural(pending.counts.sets, 'serie', 'series'),
+        ...(restoredMaxes !== undefined && (restoredMaxes > 0 || hasMaxes) ? [`${restoredMaxes} RM`] : []),
+      ]
+    : []
+
   return (
     <section aria-labelledby="respaldo-titulo" className="flex flex-col gap-2.5">
       <h2 id="respaldo-titulo" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Respaldo</h2>
@@ -125,8 +137,11 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       {pending && (
         <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
           <p className="m-0 text-sm font-semibold text-warn">
-            El respaldo tiene {plural(pending.counts.routines, 'rutina', 'rutinas')}, {plural(pending.counts.sessions, 'sesión', 'sesiones')} y {plural(pending.counts.sets, 'serie', 'series')}.
+            {`El respaldo tiene ${counted.slice(0, -1).join(', ')} y ${counted[counted.length - 1]}.`}
           </p>
+          {restoredMaxes === undefined && hasMaxes && (
+            <p className="m-0 text-sm font-semibold text-warn">Este respaldo no trae RM: los de este dispositivo se conservan.</p>
+          )}
           {current && (
             <p className="m-0 text-sm font-semibold text-warn">
               Hoy tenés en el teléfono {plural(current.routines, 'rutina', 'rutinas')}, {plural(current.sessions, 'sesión', 'sesiones')} y {plural(current.sets, 'serie', 'series')}.

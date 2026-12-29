@@ -518,6 +518,23 @@ describe('respaldo', () => {
     expect(await screen.findByText('Último: hoy')).toBeInTheDocument()
   })
 
+  test('cuenta los RM que trae el respaldo', async () => {
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    const backupText = JSON.stringify(await exportBackup())
+    const { user } = renderPanel(ana)
+    await choose(user, 'Archivo de respaldo', jsonFile(backupText))
+    expect(await screen.findByText('El respaldo tiene 0 rutinas, 0 sesiones, 0 series y 1 RM.')).toBeInTheDocument()
+  })
+
+  test('un respaldo de antes de los RM avisa que los de este dispositivo se conservan', async () => {
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    const { exerciseMaxes: _, ...old } = await exportBackup()
+    const { user } = renderPanel(ana)
+    await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(old)))
+    expect(await screen.findByText('El respaldo tiene 0 rutinas, 0 sesiones y 0 series.')).toBeInTheDocument()
+    expect(await screen.findByText('Este respaldo no trae RM: los de este dispositivo se conservan.')).toBeInTheDocument()
+  })
+
   test('cancelar la restauración no cambia nada', async () => {
     await seedRoutine()
     const backupText = JSON.stringify(await exportBackup())
