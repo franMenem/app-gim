@@ -101,7 +101,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const summary = summarizeHistory(logs, new Date())
   const count = summary.sessions.length
   const monthAgo = summary.monthAgo && summary.monthAgo.sessionId !== summary.last?.sessionId ? summary.monthAgo : undefined
-  const current = maxes[0]
+  const current = maxes?.[0]
   const proposal = proposalFor(logs, current, new Date())
   const estimates = estimatePoints(logs)
   const showEstimates = chart === 'max' && estimates.length > 0
@@ -135,7 +135,8 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
       </header>
 
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
-        <MaxCard current={current} proposal={proposal} onOpen={(estimate) => setSheet({ estimate })} />
+        {/* sin poder leer los RM no se sabe si hay uno: no se dice ni se ofrece nada */}
+        {maxes && <MaxCard current={current} proposal={proposal} onOpen={(estimate) => setSheet({ estimate })} />}
 
         {count === 0 ? (
           <p className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">Todavía no registraste este ejercicio.</p>
@@ -186,7 +187,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
           </>
         )}
 
-        {maxes.length > 0 && (
+        {maxes && maxes.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className={sectionTitle}>Tus RM</h2>
             <MaxList maxes={maxes} />

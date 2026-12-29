@@ -470,6 +470,17 @@ describe('gráfico de RM estimado', () => {
   })
 })
 
+describe('si no se pueden leer los RM', () => {
+  test('el historial se ve igual, sin la tarjeta "Tu RM" ni la lista', async () => {
+    await addSession('Press banca', 'p1', 2, [[55, 5]])
+    vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('base rota'))
+    renderHistory('press banca')
+    expect(await screen.findByRole('list', { name: 'Sesiones' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tu RM' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Tus RM' })).not.toBeInTheDocument()
+  })
+})
+
 describe('lista "Tus RM"', () => {
   beforeEach(async () => {
     await addMax('Press banca', 58, 40)

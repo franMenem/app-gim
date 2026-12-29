@@ -144,10 +144,17 @@ export function useReadableMaxes(): Map<string, ExerciseMax> | null | undefined 
   }, [maxes])
 }
 
-/** Los RM de un ejercicio, el vigente primero. Mientras cambia la clave nunca devuelve los de la anterior. */
-export function useExerciseMaxes(key: string): ExerciseMax[] | undefined {
+/**
+ * Los RM de un ejercicio, el vigente primero; `null` si no se pudieron leer. Mientras cambia la clave nunca devuelve
+ * los de la anterior.
+ */
+export function useExerciseMaxes(key: string): ExerciseMax[] | null | undefined {
   const { maxes } = useRepos()
-  const result = useLiveQuery(async () => ({ key, rows: await maxes.forExercise(key) }), [maxes, key])
+  // `useLiveQuery` relanza el error al dibujar: sin RM el historial se tiene que ver igual
+  const result = useLiveQuery(
+    async () => ({ key, rows: await maxes.forExercise(key).catch(() => null) }),
+    [maxes, key],
+  )
   return result && result.key === key ? result.rows : undefined
 }
 
