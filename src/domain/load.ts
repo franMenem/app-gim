@@ -89,3 +89,29 @@ export function formatPlannedKg({ lowKg, highKg }: { lowKg: number; highKg?: num
   const range = highKg === undefined || highKg === lowKg ? formatWeight(lowKg) : `${formatWeight(lowKg)} a ${formatWeight(highKg)}`
   return `${range} kg`
 }
+
+/**
+ * Qué le pasa a la carga si el RM pasa de `beforeKg` a `afterKg`: un renglón por porcentaje distinto,
+ * y ninguno para los que quedan en los mismos kilos.
+ */
+export function loadEffects(
+  targetLoads: Array<string | undefined>, week: number | undefined, beforeKg: number | undefined, afterKg: number,
+): string[] {
+  const lines = new Map<string, string>()
+  // los rangos van con guion: "de 42,5 a 45 a 45 a 47,5 kg" no se entendería
+  const kilos = (p: { lowKg: number; highKg?: number }) =>
+    p.highKg === undefined || p.highKg === p.lowKg ? formatWeight(p.lowKg) : `${formatWeight(p.lowKg)}-${formatWeight(p.highKg)}`
+  for (const targetLoad of targetLoads) {
+    const after = plannedLoad(targetLoad, week, afterKg)
+    if (after.state !== 'ready') continue
+    const percent = formatPercent(after.percent)
+    if (lines.has(percent)) continue
+    const before = plannedLoad(targetLoad, week, beforeKg)
+    if (before.state === 'ready' && kilos(before) === kilos(after)) continue
+    const subject = `Tu carga${after.weekly ? ' de esta semana' : ''} (${percent})`
+    lines.set(percent, before.state === 'ready'
+      ? `${subject} pasa de ${kilos(before)} a ${kilos(after)} kg.`
+      : `${subject} va a ser de ${kilos(after)} kg.`)
+  }
+  return [...lines.values()]
+}

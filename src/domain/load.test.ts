@@ -1,4 +1,4 @@
-import { formatPercent, formatPlannedKg, hasPercent, parseLoad, plannedLoad, roundLoad } from './load'
+import { formatPercent, formatPlannedKg, hasPercent, loadEffects, parseLoad, plannedLoad, roundLoad } from './load'
 
 const fixed = (low: number, high?: number) => ({ kind: 'fixed', percent: high === undefined ? { low } : { low, high } })
 const text = { kind: 'text' }
@@ -120,4 +120,31 @@ test('formatPlannedKg muestra un solo valor si los dos redondean igual', () => {
   expect(formatPlannedKg({ lowKg: 45 })).toBe('45 kg')
   expect(formatPlannedKg({ lowKg: 42.5, highKg: 45 })).toBe('42,5 a 45 kg')
   expect(formatPlannedKg({ lowKg: 45, highKg: 45 })).toBe('45 kg')
+})
+
+test('loadEffects dice de cuánto a cuánto pasa la carga fija', () => {
+  expect(loadEffects(['75%'], undefined, 61, 64)).toEqual(['Tu carga (75%) pasa de 45 a 47,5 kg.'])
+})
+
+test('loadEffects sin RM previo dice cuánto va a ser, y "de esta semana" si es por semanas', () => {
+  expect(loadEffects(['75%'], undefined, undefined, 64)).toEqual(['Tu carga (75%) va a ser de 47,5 kg.'])
+  expect(loadEffects(['Sem 1-2: 70% · Sem 3-4: 75%'], 3, undefined, 64)).toEqual(['Tu carga de esta semana (75%) va a ser de 47,5 kg.'])
+  expect(loadEffects(['Sem 1-2: 75%'], 1, 61, 64)).toEqual(['Tu carga de esta semana (75%) pasa de 45 a 47,5 kg.'])
+})
+
+test('loadEffects da un renglón por porcentaje distinto', () => {
+  expect(loadEffects(['75%', '75 %', '50%', '80 kg', undefined], undefined, undefined, 100)).toEqual([
+    'Tu carga (75%) va a ser de 75 kg.', 'Tu carga (50%) va a ser de 50 kg.',
+  ])
+})
+
+test('loadEffects no dice nada si los kilos no cambian o no hay qué calcular', () => {
+  expect(loadEffects(['75%'], undefined, 61, 61.5)).toEqual([])
+  expect(loadEffects(['Sem 1-2: 75%'], undefined, 61, 64)).toEqual([])
+  expect(loadEffects(['Sem 1-2: 75%'], 5, 61, 64)).toEqual([])
+  expect(loadEffects([], 1, 61, 64)).toEqual([])
+})
+
+test('loadEffects escribe los rangos con guion', () => {
+  expect(loadEffects(['70-75%'], undefined, 61, 70)).toEqual(['Tu carga (70-75%) pasa de 42,5-45 a 50-52,5 kg.'])
 })

@@ -684,3 +684,149 @@ describe('Rest con la sesión cambiada', () => {
     expect(await db.setLogs.count()).toBe(1)
   })
 })
+
+describe('carga por porcentaje del RM', () => {
+  const addMax = (name: string, weightKg: number) => repos.maxes.add({ exerciseName: name, weightKg, source: 'manual' })
+  const load = (item: RoutineItem, targetLoad: string) => db.routineItems.update(item.id, { targetLoad })
+  const squatLogs = async () => (await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+
+  afterEach(() => vi.restoreAllMocks())
+  beforeEach(async () => {
+    await load(squat, '75%')
+    await finish(mobility)
+  })
+
+  test('con RM muestra los kilos y de dónde salen, en vez del objetivo', async () => {
+    await addMax('Back Squat', 61)
+    renderDay()
+    const squatCard = within(await card('Back Squat'))
+    expect(squatCard.getByText('75% de tu RM de 61 kg').previousSibling).toHaveTextContent(/^45 kg$/)
+    expect(squatCard.queryByText(/Objetivo/)).not.toBeInTheDocument()
+    expect(squatCard.getByText('Tempo 3-1-X')).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 45 kg por 5' })).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: 'Serie 3: 45 kg por 5' })).toBeInTheDocument()
+  })
+
+  test('tildar registra los kilos calculados, y no la última sesión', async () => {
+    const previous = await earlierSession()
+    await log(squat, 1, { weightKg: 70, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
+    await addMax('Back Squat', 61)
+    const { user } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue: 45 kg/ }))
+    await waitFor(async () => expect((await squatLogs()).map((l) => l.weightKg)).toEqual([45]))
+  })
+
+  test('cambiar el RM mueve las series sin hacer y no las hechas', async () => {
+    await addMax('Back Squat', 61)
+    await log(squat, 1, { weightKg: 45 })
+    renderDay()
+    const squatCard = within(await card('Back Squat'))
+    expect(squatCard.getByRole('button', { name: 'Serie 2: 45 kg por 5' })).toBeInTheDocument()
+    await addMax('Back Squat', 64)
+    expect(await squatCard.findByRole('button', { name: 'Serie 2: 47,5 kg por 5' })).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: 'Serie 1 hecha: 45 kg por 5' })).toBeInTheDocument()
+  })
+
+  test('sin RM dice que falta, precarga la última vez y deja cargarlo desde la tarjeta', async () => {
+    const previous = await earlierSession()
+    await log(squat, 1, { weightKg: 50, reps: 5, doneAt: daysAgo(3) }, previous)
+    const { user } = renderDay()
+    const squatCard = within(await card('Back Squat'))
+    expect(squatCard.getByText('Objetivo 75%')).toBeInTheDocument()
+    expect(squatCard.getByText('Falta tu RM para calcular los kilos')).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 50 kg por 5' })).toBeInTheDocument()
+
+    const button = squatCard.getByRole('button', { name: 'Cargar RM' })
+    expect(button).toHaveClass('h-11')
+    await user.click(button)
+    const dialog = within(await screen.findByRole('dialog', { name: 'Tu RM de Back Squat' }))
+    // 50 × 5 estima 58
+    expect(dialog.getByLabelText('RM (kg)')).toHaveValue('58')
+    expect(dialog.getByText('Estimado con 50 kg × 5')).toBeInTheDocument()
+    expect(dialog.getByText('Tu carga (75%) va a ser de 42,5 kg.')).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Guardar RM' }))
+
+    expect(await squatCard.findByRole('button', { name: 'Serie 1, la que sigue: 42,5 kg por 5' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(squatCard.getByRole('button', { name: /Serie 1, la que sigue/ }))
+    await waitFor(async () => expect((await squatLogs()).map((l) => l.weightKg)).toEqual([42.5]))
+  })
+
+  test('editar una serie sin hacer arranca con los kilos calculados', async () => {
+    await addMax('Back Squat', 61)
+    renderDay()
+    const squatCard = within(await card('Back Squat'))
+    fireEvent.pointerDown(squatCard.getByRole('button', { name: /Serie 2/ }))
+    expect(await screen.findByRole('dialog', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('45')
+  })
+
+  test('la alternativa usa su propio RM', async () => {
+    await addMax('Back Squat', 61)
+    await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Front Squat'))
+    const { user } = renderDay()
+    const front = within(await card('Front Squat'))
+    expect(front.getByText('Falta tu RM para calcular los kilos')).toBeInTheDocument()
+    await user.click(front.getByRole('button', { name: 'Cargar RM' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Tu RM de Front Squat' }))
+    await user.type(dialog.getByLabelText('RM (kg)'), '40')
+    await user.click(dialog.getByRole('button', { name: 'Guardar RM' }))
+    expect(await front.findByText('75% de tu RM de 40 kg')).toBeInTheDocument()
+  })
+
+  test('por semanas sin duración de la rutina avisa cómo saber la semana', async () => {
+    await load(squat, 'Sem 1-2: 75%')
+    renderDay()
+    const squatCard = within(await card('Back Squat'))
+    expect(squatCard.getByText('Tempo 3-1-X · Objetivo Sem 1-2: 75%')).toBeInTheDocument()
+    expect(squatCard.getByText('Poné la duración de la rutina en Mis rutinas para saber qué semana es')).toBeInTheDocument()
+  })
+
+  test('la semana se cuenta con el inicio de la sesión', async () => {
+    await load(squat, 'Sem 1: 50% · Sem 2-4: 80%')
+    await db.routines.update(tree.routine.id, { durationWeeks: 4, activatedAt: daysAgo(10) })
+    await db.sessions.update(session.id, { startedAt: daysAgo(9) })
+    await addMax('Back Squat', 100)
+    renderDay()
+    expect(await within(await card('Back Squat')).findByText('50% de tu RM de 100 kg')).toBeInTheDocument()
+  })
+
+  test('un rango muestra los dos y precarga el más bajo', async () => {
+    await load(squat, '70-75%')
+    await addMax('Back Squat', 61)
+    renderDay()
+    const squatCard = within(await card('Back Squat'))
+    expect(squatCard.getByText('42,5 a 45 kg')).toBeInTheDocument()
+    expect(squatCard.getByRole('button', { name: /Serie 1, la que sigue: 42,5 kg/ })).toBeInTheDocument()
+  })
+
+  test('el ejercicio de transferencia usa sus colores', async () => {
+    await load(jump, '50%')
+    await addMax('Box Jump', 40)
+    renderDay()
+    const jumpCard = within(await card('Box Jump'))
+    const detail = jumpCard.getByText('50% de tu RM de 40 kg')
+    expect(detail).toHaveClass('text-powersoft')
+    expect(detail.previousSibling).toHaveTextContent(/^20 kg$/)
+    expect(detail.previousSibling).toHaveClass('text-power')
+  })
+
+  test('si los RM no se pueden leer, el día abre igual y precarga como siempre', async () => {
+    vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('base rota'))
+    vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('base rota'))
+    const { user } = renderDay()
+    const squatCard = within(await card('Back Squat'))
+    await user.click(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' }))
+    await waitFor(async () => expect(await squatLogs()).toHaveLength(1))
+  })
+
+  test('la hoja se cierra si cambia la sesión abierta', async () => {
+    const { user } = renderDay()
+    await user.click(await within(await card('Back Squat')).findByRole('button', { name: 'Cargar RM' }))
+    await screen.findByRole('dialog')
+    await repos.sessions.finish(session.id, {})
+    await repos.sessions.start(tree.routine.id, tree.days[0].id)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})

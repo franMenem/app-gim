@@ -303,3 +303,16 @@ describe('con otra rutina activa', () => {
     expect(screen.getByRole('region', { name: 'Lo que sigue' })).toHaveTextContent('Box Jump · serie 1')
   })
 })
+
+describe('carga por porcentaje del RM', () => {
+  test('"Lo que sigue" muestra los kilos calculados y los recalcula si cambia el RM', async () => {
+    await db.routineItems.update(squat.id, { targetLoad: '75%' })
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    await startRest(60)
+    renderRest()
+    const next = await screen.findByRole('region', { name: 'Lo que sigue' })
+    expect(await within(next).findByText('45 kg × 5')).toBeInTheDocument()
+    await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 64, source: 'manual' })
+    expect(await within(next).findByText('47,5 kg × 5')).toBeInTheDocument()
+  })
+})
