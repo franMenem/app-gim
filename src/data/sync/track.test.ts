@@ -5,7 +5,7 @@ import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
 import type { MaxRepo, RoutineRepo, SessionRepo } from '../repositories'
 import type { Routine, RoutineTree } from '../../domain/types'
-import { CLOUD_META_KEYS, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
+import { CLOUD_META_KEYS, CURSOR_KEY, nextStamp, sawStamp, setLogId, SYNCED_TABLES, type OutboxRow } from './track'
 
 const repos = createRepos()
 const { routines, sessions, maxes, meta } = repos
@@ -338,8 +338,13 @@ describe('anotaciones', () => {
     expect((await routines.getTree(routine.id))!.days[1].items.map(i => i.id)).toEqual(['c', 'a', 'b'])
   })
 
+  test('la clave del cursor lleva las tablas que se sincronizan: sumar una vuelve a bajar todo', () => {
+    expect(CURSOR_KEY).toBe(`syncCursor:${[...SYNCED_TABLES].sort().join()}`)
+    expect(CURSOR_KEY).not.toBe('syncCursor')
+  })
+
   test('las claves de la nube incluyen lastStamp', () => {
-    expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'])
+    expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'])
   })
 })
 
@@ -421,18 +426,18 @@ describe('actualización de una base ya instalada', () => {
     expect(await retry.outbox.count()).toBe(6)
     retry.close()
   })
-  test('de la versión 1 a la 3 no queda cursor: lo que la app vieja ignoró se vuelve a pedir', async () => {
+  test('de la versión 1 a la 3 no queda cursor propio: lo que la app vieja ignoró se vuelve a pedir', async () => {
     const old = new Dexie(NAME)
     await old.open()
     await old.table('meta').put({ key: 'syncCursor', value: '42' })
     old.close()
     const upgraded = new GymDb(NAME)
     await upgraded.open()
-    expect(await upgraded.meta.get('syncCursor')).toBeUndefined()
+    expect(await upgraded.meta.get(CURSOR_KEY)).toBeUndefined()
     upgraded.close()
   })
 
-  test('de la versión 2 a la 3 conserva datos, anotaciones y copias, y solo borra el cursor', async () => {
+  test('de la versión 2 a la 3 conserva datos, meta, anotaciones y copias', async () => {
     await Dexie.delete(NAME)
     const old = new Dexie(NAME)
     old.version(1).stores(V1)
@@ -457,7 +462,7 @@ describe('actualización de una base ya instalada', () => {
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       expect(await upgraded.outbox.toArray()).toEqual([note])
       expect(await upgraded.snapshots.toArray()).toEqual([snapshot])
-      expect((await upgraded.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'serverId'])
+      expect((await upgraded.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'serverId', 'syncCursor'])
       expect(await upgraded.exerciseMaxes.count()).toBe(0)
     } finally {
       upgraded.close()

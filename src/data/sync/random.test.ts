@@ -14,7 +14,7 @@ import type { SetLog } from '../../domain/types'
 import { syncNow } from './engine'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
-import { SYNCED_TABLES } from './track'
+import { CURSOR_KEY, SYNCED_TABLES } from './track'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const RUNS = Number(env.AZAR_RUNS ?? 200)
@@ -387,7 +387,7 @@ async function run(seed: number): Promise<void> {
     for (const d of devices) {
       // (y de esta misma base: si no, se le pide empezar de cero sin que nadie note la vuelta atrás)
       const same = point?.id === server.id && (await d.meta.get('serverId')) === server.id
-      if (point && same && (await d.meta.get('cloudConnectedAt')) && Number(await d.meta.get('syncCursor')) > point.rev) ahead = d
+      if (point && same && (await d.meta.get('cloudConnectedAt')) && Number(await d.meta.get(CURSOR_KEY)) > point.rev) ahead = d
     }
     points.length = 0
     const back = ahead !== undefined && chance(0.6)
@@ -441,7 +441,7 @@ async function run(seed: number): Promise<void> {
       const newest = Math.max(0, ...[...server.rows.values()].map(s => s.rev))
       for (const d of devices) {
         if ((await d.db.outbox.count()) > 0) return false
-        if (Number(await d.meta.get('syncCursor')) < newest) return false
+        if (Number(await d.meta.get(CURSOR_KEY)) < newest) return false
       }
       return true
     }

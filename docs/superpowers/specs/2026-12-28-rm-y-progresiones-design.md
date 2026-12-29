@@ -120,7 +120,7 @@ Tabla local `exerciseMaxes: 'id, exerciseKey'`; id con `newId()`. Vigente: el `s
 
 **Migración `004_exercise_maxes.sql`:** `owner_id`, `id`, `exercise_name`, `exercise_key`, `weight_kg double precision`, `source`, `set_at timestamptz(3)`, todas `not null`, más las cuatro comunes; clave `(owner_id, id)` e índice `(owner_id, rev)`, sin claves foráneas.
 
-**Base local, versión 3:** crea la tabla y borra `syncCursor` de `meta`. Una app sin actualizar ignora las filas de tablas que no conoce pero avanza el cursor; volver a bajar todo las recupera y no duplica.
+**Base local, versión 3:** crea la tabla. Una app sin actualizar ignora las filas de tablas que no conoce pero avanza el cursor, y una página vieja que quedó abierta puede volver a escribirlo después de actualizar la base. Por eso la clave del cursor en `meta` lleva las tablas sincronizadas (`CURSOR_KEY`, en `track.ts`): sin cursor propio se baja todo desde 0, que recupera lo ignorado y no duplica. Sumar una tabla a `SYNCED_TABLES` alcanza; no hace falta borrar nada al actualizar.
 
 Cuidados al sumarla a `SYNCED_TABLES`:
 
@@ -160,7 +160,7 @@ El traspaso entre cuentas ya recorre `SYNCED_TABLES`: los RM viajan con lo demá
 Cada tarea: prueba primero, solo los archivos de prueba que toca, un commit.
 
 1. **Dominio.** `load.ts`, `rm.ts`, `prefill.ts`. Pruebas de tabla con cada forma de 4.1, bordes de redondeo (9,9; 10; 11,25), 1, 10, 11, 20 y 21 repeticiones, y `proposalFor` antes y después de `setAt`.
-2. **Datos en la app.** Tipo, base versión 3, sincronización, respaldo, repositorio y hooks. Pruebas: abrir una base en versión 1 y otra en 2 con datos; cursor borrado; respaldo viejo que no toca los RM; borrado remoto; la tabla en las corridas al azar.
+2. **Datos en la app.** Tipo, base versión 3, sincronización, respaldo, repositorio y hooks. Pruebas: abrir una base en versión 1 y otra en 2 con datos; el cursor que escribe una versión vieja no se usa; respaldo viejo que no toca los RM; borrado remoto; la tabla en las corridas al azar.
 3. **Servidor.** Migración 004, modelo, `TABLES`, pruebas de ida y vuelta, borrado, y aislamiento entre cuentas.
 4. **Hoja del RM, Día y Descanso.**
 5. **Pantalla del ejercicio y gráfico.** `HistoryChart` recibe título y línea de referencia opcionales; el eje incluye la referencia y la etiqueta del último punto no se corta arriba.

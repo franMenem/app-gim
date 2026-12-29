@@ -3,6 +3,7 @@ import type { GymDb } from '../db'
 import type { SyncApi } from './client'
 import { syncNow } from './engine'
 import type { SyncOutcome } from './protocol'
+import { CURSOR_KEY } from './track'
 
 const APP_VERSION = 'appVersion'
 
@@ -11,7 +12,7 @@ export async function markConnected(db: GymDb): Promise<void> {
   await db.transaction('rw', db.meta, db.outbox, async () => {
     // si ya estaba conectada (se venció el acceso), sigue desde donde iba
     if (!(await db.meta.get('cloudConnectedAt'))) {
-      await db.meta.delete('syncCursor')
+      await db.meta.delete(CURSOR_KEY)
       await db.meta.put({ key: 'cloudConnectedAt', value: new Date().toISOString() })
     }
     await db.meta.delete('syncProblem')

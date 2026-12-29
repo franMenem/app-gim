@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup } from '../backupService'
 import { sampleDraft } from '../testFixtures'
@@ -8,7 +9,7 @@ import { isSyncing, syncNow } from './engine'
 import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
-import { SYNCED_TABLES } from './track'
+import { CURSOR_KEY, SYNCED_TABLES } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -358,10 +359,10 @@ describe('syncNow entre dos dispositivos', () => {
     await startWorkout(compu)
     expect(await sync(compu)).toBe('ok')
     iphone.api.faults = [undefined, 'before'] // entra la primera página y se corta en la segunda
-    const cursor = await iphone.meta.get('syncCursor')
+    const cursor = await iphone.meta.get(CURSOR_KEY)
     expect(await sync(iphone)).toBe('offline')
     for (const rows of Object.values(await snapshot(iphone))) expect(rows).toEqual([])
-    expect(await iphone.meta.get('syncCursor')).toBe(cursor)
+    expect(await iphone.meta.get(CURSOR_KEY)).toBe(cursor)
     expect(await iphone.meta.get('syncProblem')).toBe('offline')
 
     expect(await sync(iphone)).toBe('ok')
@@ -381,7 +382,7 @@ describe('syncNow entre dos dispositivos', () => {
     await sync(compu)
     // el iPhone ya pasó ese rev: la única forma de recibirlo es como respuesta a su cambio viejo
     const cursor = String(Math.max(...[...server.rows.values()].map(s => s.rev)))
-    await iphone.meta.set('syncCursor', cursor)
+    await iphone.meta.set(CURSOR_KEY, cursor)
     iphone.api.afterServer = () => {
       iphone.api.afterServer = undefined
       iphone.api.faults = ['before']
@@ -422,7 +423,7 @@ describe('syncNow entre dos dispositivos', () => {
 
   test('respuestas 401, 409, 500, corte y espera agotada dan su outcome y no tocan datos', async () => {
     await startWorkout(iphone)
-    const before = { tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get('syncCursor') }
+    const before = { tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get(CURSOR_KEY) }
     const respond = (status: number, body: string) => (async () => new Response(body, { status })) as typeof fetch
     const hangs: typeof fetch = (_url, init) =>
       new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new DOMException('abort', 'AbortError'))))
@@ -449,7 +450,7 @@ describe('syncNow entre dos dispositivos', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(await pending).toBe('offline')
 
-    expect({ tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get('syncCursor') }).toEqual(before)
+    expect({ tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get(CURSOR_KEY) }).toEqual(before)
   })
 
   test.each([[409, '{"code":"update_required","message":""}', 1], [500, '{"code":"server_error","message":""}', 0]])(
@@ -562,6 +563,32 @@ describe('syncNow entre dos dispositivos', () => {
     await iphone.routines.setDuration(first.id, 8)
     const real8 = (await iphone.db.routines.get(first.id))!
     expect(Date.parse(real8.updatedAt) - Date.parse(row.updatedAt)).toBeGreaterThan(1)
+  })
+})
+
+describe('el cursor que dejó una versión con menos tablas', () => {
+  test('aunque la página vieja lo vuelva a escribir después de actualizar la base, los RM bajan igual', async () => {
+    await startWorkout(iphone)
+    await settle()
+    const max = await compu.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    expect(await sync(compu)).toBe('ok')
+    // el iPhone recién actualizado: nada de lo que dejó la versión nueva, y algo propio sin subir
+    await iphone.db.meta.where('key').startsWith('syncCursor').delete()
+    later()
+    const pending = await iphone.maxes.add({ exerciseName: 'Remo', weightKg: 40, source: 'manual' })
+    // la página vieja que quedó abierta abre la base ya actualizada y guarda su cursor, más allá del RM que ignoró
+    const old = new Dexie(iphone.db.name)
+    old.version(2).stores({ meta: 'key' })
+    await old.open()
+    await old.table('meta').put({ key: 'syncCursor', value: String(Math.max(...[...server.rows.values()].map(s => s.rev))) })
+    old.close()
+
+    expect(await sync(iphone)).toBe('ok')
+    expect(await iphone.maxes.forExercise('back squat')).toEqual([max])
+    expect(await iphone.maxes.forExercise('remo')).toEqual([pending])
+    await settle()
+    await expectSame()
+    expect(await iphone.db.exerciseMaxes.count()).toBe(2)
   })
 })
 

@@ -6,6 +6,7 @@ import { createRoutineRepo } from '../dexie/routines'
 import { cleanGuest, finishPending, keepRetryingLogout, retryLogout, watchAccount } from './boot'
 import { AccountError, type AccountsApi } from './client'
 import { pendingLogout, setActiveAccount, setPendingLogout } from './device'
+import { CURSOR_KEY } from '../sync/track'
 
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 const beto = { id: 'b2', username: 'beto', isOwner: false }
@@ -204,7 +205,7 @@ test('finishPending espera el turno `cuentas`', async () => {
 test('cleanGuest saca las marcas de conexión y no toca datos, lastStamp ni las anotaciones de traspaso', async () => {
   const db = new GymDb('arranque-sin-cuenta')
   await createRoutineRepo(db).importDraft(sampleDraft(), 'Mía')
-  const marks = ['cloudConnectedAt', 'syncCursor', 'lastSyncAt', 'syncProblem', 'serverId', 'logoutPending']
+  const marks = ['cloudConnectedAt', CURSOR_KEY, 'syncCursor', 'syncCursor:routines', 'lastSyncAt', 'syncProblem', 'serverId', 'logoutPending']
   const kept = ['lastStamp', 'transfer:a1', 'transferFrom']
   await db.meta.bulkPut([...marks, ...kept].map(key => ({ key, value: `valor-${key}` })))
   const before = { routines: await db.routines.toArray(), outbox: await db.outbox.toArray() }

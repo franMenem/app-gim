@@ -34,8 +34,8 @@ export class GymDb extends Dexie {
     })
     // cambios por subir y copias de seguridad; lo que ya había queda anotado para subirse
     this.version(2).stores({ outbox: 'key', snapshots: 'id' }).upgrade(annotateExisting)
-    // la app sin actualizar ignora las filas de tablas que no conoce pero avanza el cursor: hay que volver a bajar todo
-    this.version(3).stores({ exerciseMaxes: 'id, exerciseKey' }).upgrade(tx => tx.table('meta').delete('syncCursor'))
+    // no hay que tocar el cursor: su clave cambia con las tablas que se sincronizan (ver `CURSOR_KEY`)
+    this.version(3).stores({ exerciseMaxes: 'id, exerciseKey' })
   }
 }
 

@@ -5,7 +5,7 @@ import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
 import { inLine, syncTurn } from './lock'
 import type { Change, Row, SyncOutcome } from './protocol'
-import { SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
+import { CURSOR_KEY, SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
 
 export type { SyncOutcome } from './protocol'
 
@@ -45,7 +45,7 @@ async function startOver(db: GymDb, connectedAt: string, serverId: string): Prom
   await db.transaction('rw', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
     if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
     for (const table of SYNCED_TABLES) await trackPut(db, table, await db.table<Row, string>(table).toArray())
-    await db.meta.bulkPut([{ key: 'syncCursor', value: '0' }, { key: 'serverId', value: serverId }])
+    await db.meta.bulkPut([{ key: CURSOR_KEY, value: '0' }, { key: 'serverId', value: serverId }])
   })
 }
 
@@ -54,7 +54,7 @@ async function startOver(db: GymDb, connectedAt: string, serverId: string): Prom
  * nuevo (repetir no duplica nada) y así vuelve a recibir la versión del servidor de lo que había llegado viejo.
  */
 async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize: number): Promise<void> {
-  let cursor = Number((await db.meta.get('syncCursor'))?.value) || 0
+  let cursor = Number((await db.meta.get(CURSOR_KEY))?.value) || 0
   let serverId = (await db.meta.get('serverId'))?.value
   let restarted = false
   const sent: Sent = new Map()
