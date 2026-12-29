@@ -1,5 +1,6 @@
 /** Aplica en la base local lo que mandó el servidor y ordena los conflictos entre dispositivos. */
 import { findOpenSession, type GymDb } from '../db'
+import { readRoutineWeek } from '../dexie/week'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
 import type { Change, Row } from './protocol'
 import { CURSOR_KEY, sawStamp, SYNCED_TABLES, trackPut, type SyncedTable } from './track'
@@ -108,7 +109,7 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
 
 /**
  * Una sola sesión abierta y una sola rutina activa, también después de un traspaso entre bases. Va dentro de una
- * transacción con `routines`, `sessions`, `setLogs`, `outbox` y `meta`.
+ * transacción con `routines`, `routineDays`, `routineItems`, `sessions`, `setLogs`, `outbox` y `meta`.
  */
 export async function settleConflicts(db: GymDb): Promise<void> {
   await keepOneOpenSession(db)
@@ -172,7 +173,7 @@ async function fix<T extends Row>(db: GymDb, table: SyncedTable, row: T, changes
   await trackPut(db, table, [fixed])
 }
 
-/** Queda activa la última que se activó. `activatedAt` no se toca: de él salen la semana del plan y este orden. */
+/** Queda activa la última que se activó. `activatedAt` no se toca: de él salen este orden y, sin semana elegida, la semana que se propone. */
 async function keepOneActiveRoutine(db: GymDb): Promise<void> {
   const routines = (await db.routines.toArray()).sort(newestFirst<Routine>(r => r.activatedAt))
   if (routines.length === 0) return
@@ -181,13 +182,20 @@ async function keepOneActiveRoutine(db: GymDb): Promise<void> {
   if (!routines.some(r => r.isActive)) await fix(db, 'routines', routines[0], { isActive: true })
 }
 
-/** Queda abierta la sesión empezada más tarde; las otras terminan con la hora de su última serie. */
+/**
+ * Queda abierta la sesión empezada más tarde; las otras terminan con la hora de su última serie y con la semana que se
+ * está viendo de su rutina.
+ */
 async function keepOneOpenSession(db: GymDb): Promise<void> {
   const open = await db.sessions.filter(s => !s.finishedAt).toArray()
   const [, ...older] = open.sort(newestFirst<Session>(s => s.startedAt))
+  // antes de cerrar ninguna: la propuesta depende de si ya había sesiones hechas
+  const weeks = new Map<string, number | undefined>()
+  for (const { routineId } of older) weeks.set(routineId, (await readRoutineWeek(db, routineId))?.week)
   for (const session of older) {
     const logs: SetLog[] = await db.setLogs.where('sessionId').equals(session.id).toArray()
     const last = logs.reduce<string | undefined>((max, l) => (max === undefined || time(l.doneAt) > time(max) ? l.doneAt : max), undefined)
-    await fix(db, 'sessions', session, { finishedAt: last ?? session.startedAt })
+    const week = weeks.get(session.routineId)
+    await fix(db, 'sessions', session, { finishedAt: last ?? session.startedAt, ...(week !== undefined ? { week } : {}) })
   }
 }

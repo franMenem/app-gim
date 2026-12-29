@@ -1,5 +1,5 @@
-import { lastDoneByDay, planWeek, suggestedDayId } from './schedule'
-import type { Routine, RoutineDay, Session } from './types'
+import { lastDoneByDay, lastWeek, nextDayId, routineWeek, suggestedDayId, weekCompletedAt } from './schedule'
+import type { Routine, RoutineDay, RoutineItem, RoutineTree, Session } from './types'
 
 const stamp = { createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z' }
 function day(id: string, position: number): RoutineDay { return { id, routineId: 'r1', position, name: id, ...stamp } }
@@ -43,23 +43,134 @@ test('lastDoneByDay: dayId → la fecha de fin más reciente', () => {
 function routine(extra: Partial<Routine>): Routine {
   return { id: 'r1', name: 'Rutina', formatVersion: 1, isActive: true, ...stamp, ...extra }
 }
-const today = new Date('2026-10-20T12:00:00.000Z')
+/** Un árbol con un día por cada lista de cargas; una lista vacía es un día sin ejercicios. */
+function tree(extra: Partial<Routine>, loadsByDay: Array<Array<string | undefined>> = [[undefined]]): RoutineTree {
+  return {
+    routine: routine(extra),
+    days: loadsByDay.map((loads, position) => ({
+      ...day(`d${position + 1}`, position),
+      items: loads.map((targetLoad, i): RoutineItem => ({
+        id: `d${position + 1}-${i}`, dayId: `d${position + 1}`, position: i, block: 'Fuerza', name: 'Sentadilla', sets: 3, reps: '5',
+        alternatives: [], ...(targetLoad === undefined ? {} : { targetLoad }), ...stamp,
+      })),
+    })),
+  }
+}
 
-test('planWeek: activada hace 8 días → semana 2 de 6', () => {
-  expect(planWeek(routine({ durationWeeks: 6, activatedAt: '2026-10-12T12:00:00.000Z' }), today)).toEqual({ week: 2, of: 6 })
+const today = new Date('2026-10-26T12:00:00.000Z')
+/** Activada hace 14 días: por fecha es la semana 3. */
+const activatedAt = '2026-10-12T12:00:00.000Z'
+
+test('routineWeek: sin duración ni cargas por semana con porcentaje, la rutina no usa semanas', () => {
+  expect(routineWeek(tree({}), false, today)).toBeUndefined()
+  expect(routineWeek(tree({ currentWeek: 3, activatedAt }, [['75%', '60 kg']]), true, today)).toBeUndefined()
+  // sin ningún porcentaje es texto y no cuenta
+  expect(routineWeek(tree({}, [['Sem 1-2: 60 kg · Sem 3-4: 65 kg']]), true, today)).toBeUndefined()
 })
 
-test('planWeek: el día de la activación es la semana 1 y la semana cambia a los 7 días justos', () => {
-  expect(planWeek(routine({ durationWeeks: 6, activatedAt: '2026-10-20T12:00:00.000Z' }), today)).toEqual({ week: 1, of: 6 })
-  expect(planWeek(routine({ durationWeeks: 6, activatedAt: '2026-10-14T12:00:01.000Z' }), today)).toEqual({ week: 1, of: 6 })
-  expect(planWeek(routine({ durationWeeks: 6, activatedAt: '2026-10-13T12:00:00.000Z' }), today)).toEqual({ week: 2, of: 6 })
+test('lastWeek: la mayor entre la duración y la que nombren las cargas con porcentaje; 0 si no usa semanas', () => {
+  expect(lastWeek(undefined, ['75%', undefined, 'Sem 1-4: 60 kg'])).toBe(0)
+  expect(lastWeek(undefined, ['Sem 1-2: 70%', 'Sem 1-2: 70% · Sem 3-5: 75%'])).toBe(5)
+  expect(lastWeek(8, ['Sem 1-4: 70%'])).toBe(8)
+  // el último tramo cuenta aunque no sea un porcentaje
+  expect(lastWeek(3, ['Sem 1-4: 70% · Sem 5: 70 kg'])).toBe(5)
 })
 
-test('planWeek: con tope en la duración', () => {
-  expect(planWeek(routine({ durationWeeks: 6, activatedAt: '2026-06-01T12:00:00.000Z' }), today)).toEqual({ week: 6, of: 6 })
+test('routineWeek: la elegida queda entre 1 y la última y no depende de la fecha', () => {
+  expect(routineWeek(tree({ durationWeeks: 6, currentWeek: 2, activatedAt }), true, today)).toEqual({ week: 2, of: 6, chosen: true, ask: false })
+  expect(routineWeek(tree({ durationWeeks: 6, currentWeek: 9 }), true, today)).toMatchObject({ week: 6, of: 6 })
+  expect(routineWeek(tree({ durationWeeks: 6, currentWeek: 0 }), true, today)).toMatchObject({ week: 1, of: 6 })
 })
 
-test('planWeek: sin duración o sin fecha de activación → undefined', () => {
-  expect(planWeek(routine({ activatedAt: '2026-10-12T12:00:00.000Z' }), today)).toBeUndefined()
-  expect(planWeek(routine({ durationWeeks: 6 }), today)).toBeUndefined()
+test('routineWeek: sin elegir y con sesiones hechas, con duración se propone la semana por fecha y se pregunta', () => {
+  expect(routineWeek(tree({ durationWeeks: 6, activatedAt }), true, today)).toEqual({ week: 3, of: 6, chosen: false, ask: true })
+  // con tope en la duración, como la que la app venía mostrando
+  expect(routineWeek(tree({ durationWeeks: 2, activatedAt }, [['Sem 1-4: 70%']]), true, today)).toMatchObject({ week: 2, of: 4 })
+  expect(routineWeek(tree({ durationWeeks: 6 }), true, today)).toMatchObject({ week: 1, ask: true })
+  expect(routineWeek(tree({ durationWeeks: 6, activatedAt: '2026-11-30T00:00:00.000Z' }), true, today)).toMatchObject({ week: 1 })
+})
+
+test('routineWeek: sin duración la propuesta es la 1', () => {
+  expect(routineWeek(tree({ activatedAt }, [['Sem 1-2: 70% · Sem 3-4: 75%']]), true, today)).toEqual({ week: 1, of: 4, chosen: false, ask: true })
+})
+
+test('routineWeek: sin sesiones hechas, o con una sola semana, vale la 1 y no se pregunta', () => {
+  expect(routineWeek(tree({ durationWeeks: 6, activatedAt }), false, today)).toEqual({ week: 1, of: 6, chosen: false, ask: false })
+  expect(routineWeek(tree({ durationWeeks: 1, activatedAt }), true, today)).toEqual({ week: 1, of: 1, chosen: false, ask: false })
+})
+
+const done = (id: string, dayId: string, week: number | undefined, finishedAt?: string, routineId = 'r1'): Session =>
+  ({ ...session(id, dayId, finishedAt), routineId, ...(week === undefined ? {} : { week }) })
+const two = [[undefined], [undefined]]
+const at = (day: number, hour = 10) => `2026-10-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00.000Z`
+
+test('weekCompletedAt: todos los días con ejercicios hechos con esa semana; devuelve el final de la que la completó', () => {
+  const lunes = done('s1', 'd1', 2, at(11))
+  const martes = done('s2', 'd2', 2, at(12))
+  const otraVez = done('s3', 'd1', 2, at(14))
+  expect(weekCompletedAt(tree({}, two), [otraVez, martes, lunes], 2)).toBe(at(12))
+  expect(weekCompletedAt(tree({}, two), [lunes], 2)).toBeUndefined()
+  expect(weekCompletedAt(tree({}, two), [], 2)).toBeUndefined()
+  // un día sin ejercicios no se pide
+  expect(weekCompletedAt(tree({}, [[undefined], []]), [lunes], 2)).toBe(at(11))
+})
+
+test('weekCompletedAt: no cuentan las de otra semana, sin semana, abiertas, de otra rutina ni las de antes del corte', () => {
+  const lunes = done('s1', 'd1', 2, at(11))
+  for (const martes of [
+    done('s2', 'd2', 1, at(12)), done('s2', 'd2', undefined, at(12)), done('s2', 'd2', 2), done('s2', 'd2', 2, at(12), 'r2'),
+  ]) expect(weekCompletedAt(tree({}, two), [lunes, martes], 2)).toBeUndefined()
+
+  const martes = done('s2', 'd2', 2, at(12))
+  expect(weekCompletedAt(tree({ weekCutAt: at(11) }, two), [lunes, martes], 2)).toBeUndefined()
+  expect(weekCompletedAt(tree({ weekCutAt: at(10) }, two), [lunes, martes], 2)).toBe(at(12))
+  // el corte y el final se comparan como fechas, no como texto
+  expect(weekCompletedAt(tree({ weekCutAt: '2026-10-11T08:00:00-03:00' }, two), [lunes, martes], 2)).toBeUndefined()
+})
+
+test('weekCompletedAt: sin días con ejercicios no hay semana completa', () => {
+  expect(weekCompletedAt(tree({}, []), [], 1)).toBeUndefined()
+  expect(weekCompletedAt(tree({}, [[]]), [done('s1', 'd1', 1, at(11))], 1)).toBeUndefined()
+})
+
+const four = [[undefined], [undefined], [undefined], [undefined]]
+const chosen = { week: 2, of: 4, chosen: true, ask: false }
+const next = (sessions: Session[], routine: Partial<Routine> = {}, loads: Array<Array<string | undefined>> = four, shown = chosen) =>
+  nextDayId(tree(routine, loads), sessions, shown)
+
+test('nextDayId: el siguiente al último hecho esta semana, entre los que faltan, volviendo al primero', () => {
+  expect(next([done('s1', 'd1', 2, at(11))])).toBe('d2')
+  // salteó el 2
+  expect(next([done('s1', 'd1', 2, at(11)), done('s2', 'd3', 2, at(12))])).toBe('d4')
+  expect(next([done('s1', 'd3', 2, at(11)), done('s2', 'd4', 2, at(12))])).toBe('d1')
+  // saltea los ya hechos
+  expect(next([done('s1', 'd1', 2, at(11)), done('s2', 'd2', 2, at(12)), done('s3', 'd4', 2, at(13)), done('s4', 'd1', 2, at(14))])).toBe('d3')
+})
+
+test('nextDayId: sin ninguno hecho esta semana, el primero', () => {
+  expect(next([done('s1', 'd2', 1, at(11))])).toBe('d1')
+  expect(next([])).toBe('d1')
+  expect(next([done('s1', 'd2', 2, at(11))], { weekCutAt: at(12) })).toBe('d1')
+})
+
+test('nextDayId: con la semana completa sin contestar, el siguiente al último hecho', () => {
+  expect(next([done('s1', 'd2', 2, at(11)), done('s2', 'd1', 2, at(12))], {}, two)).toBe('d2')
+})
+
+test('nextDayId: saltea los días sin ejercicios', () => {
+  const loads = [[], [undefined], [], [undefined]]
+  expect(next([], {}, loads)).toBe('d2')
+  expect(next([done('s1', 'd2', 2, at(11))], {}, loads)).toBe('d4')
+  // el último hecho se vació después
+  expect(next([done('s1', 'd3', 2, at(11))], {}, loads)).toBe('d4')
+  expect(next([done('s1', 'd2', 2, at(11)), done('s2', 'd4', 2, at(12))], {}, loads)).toBe('d2')
+})
+
+test('nextDayId: sin semana elegida, sin semanas o con la última sesión sin semana, la regla de siempre', () => {
+  const sessions = [done('s1', 'd3', 2, at(11))]
+  expect(next(sessions, {}, four, { ...chosen, chosen: false })).toBe('d4')
+  expect(nextDayId(tree({}, four), sessions, undefined)).toBe('d4')
+  expect(next([done('s1', 'd1', 2, at(11)), done('s2', 'd3', undefined, at(12))])).toBe('d4')
+  // ningún día con ejercicios
+  expect(next([done('s1', 'd1', 2, at(11))], {}, [[], []])).toBe('d2')
 })

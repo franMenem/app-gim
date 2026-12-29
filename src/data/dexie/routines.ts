@@ -2,22 +2,15 @@ import type { GymDb } from '../db'
 import { newId } from '../../lib/id'
 import type { RoutineRepo } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
-import type { RoutineDay, RoutineItem, RoutineTree } from '../../domain/types'
+import type { RoutineDay, RoutineItem } from '../../domain/types'
+import { lastWeek } from '../../domain/schedule'
+import { bySortedPosition, readTree } from './read'
 
 const now = () => new Date().toISOString()
-/** Dos filas pueden quedar con la misma `position` (cambios de dos dispositivos): desempata el `id`. */
-const bySortedPosition = <T extends { position: number; id: string }>(rows: T[]): T[] =>
-  [...rows].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max)
 
 export function createRoutineRepo(db: GymDb): RoutineRepo {
-  async function buildTree(routineId: string): Promise<RoutineTree | undefined> {
-    const routine = await db.routines.get(routineId)
-    if (!routine) return undefined
-    const days: RoutineDay[] = bySortedPosition(await db.routineDays.where('routineId').equals(routineId).toArray())
-    const items = await db.routineItems.where('dayId').anyOf(days.map(d => d.id)).toArray()
-    return { routine, days: days.map(day => ({ ...day, items: bySortedPosition(items.filter(i => i.dayId === day.id)) })) }
-  }
+  const buildTree = (routineId: string) => readTree(db, routineId)
 
   /** Reescribe `position` como 0..n-1 en el orden recibido, tocando solo los que cambian. */
   async function renumber(ordered: RoutineItem[], stamp: string): Promise<void> {
@@ -49,6 +42,8 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
         const routine = {
           id: newId(), name, formatVersion: 1 as const, isActive: true, activatedAt: at, createdAt: at, updatedAt: stamp,
           ...(durationWeeks !== undefined ? { durationWeeks } : {}),
+          // una rutina que usa semanas arranca con la 1 elegida
+          ...(lastWeek(durationWeeks, draft.days.flatMap(d => d.items.map(i => i.targetLoad))) > 0 ? { currentWeek: 1 } : {}),
         }
         const days: RoutineDay[] = []
         const items: RoutineItem[] = []
@@ -104,6 +99,16 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
         if (!routine) throw new Error('La rutina no existe')
         const { durationWeeks: _previous, ...rest } = routine
         const changed = { ...rest, ...(weeks !== undefined ? { durationWeeks: weeks } : {}), updatedAt: await nextStamp(db) }
+        await db.routines.put(changed)
+        await trackPut(db, 'routines', [changed])
+      })
+    },
+
+    async setWeek(routineId, week, cutAt) {
+      await db.transaction('rw', db.routines, db.outbox, db.meta, async () => {
+        const routine = await db.routines.get(routineId)
+        if (!routine) throw new Error('La rutina no existe')
+        const changed = { ...routine, currentWeek: week, ...(cutAt !== undefined ? { weekCutAt: cutAt } : {}), updatedAt: await nextStamp(db) }
         await db.routines.put(changed)
         await trackPut(db, 'routines', [changed])
       })

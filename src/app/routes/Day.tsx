@@ -8,13 +8,12 @@ import { SetEditor } from '../../components/SetEditor'
 import { SwapSheet } from '../../components/SwapSheet'
 import { UnitCard } from '../../components/UnitCard'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useCurrentMaxes, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import { plannedLoad } from '../../domain/load'
 import { effectiveName, join, joinCandidates, separate, swap, unswap } from '../../domain/overrides'
 import { buildUnits, nextSet, restAfter, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor } from '../../domain/prefill'
 import { proposalFor, type Estimate } from '../../domain/rm'
-import { planWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight, parseReps } from '../../domain/text'
 import { restEndAt } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
@@ -93,6 +92,7 @@ export function Day() {
   const { sessions, meta, history } = useRepos()
   const session = useOpenSession()
   const tree = useSessionTree(session)
+  const shownWeek = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
   const now = useNow(30_000)
@@ -135,7 +135,7 @@ export function Day() {
   if (tree === undefined || session === undefined) return loading
   if (session === null || !day) return <Navigate to="/" replace />
   if (dayId !== session.dayId) return <Navigate to={`/dia/${session.dayId}`} replace />
-  if (logs === undefined || lastLogs === undefined || currentMax === undefined) return loading
+  if (logs === undefined || lastLogs === undefined || currentMax === undefined || shownWeek === undefined) return loading
   const previousLogs = lastLogs
 
   const doneByKey = new Map<string, SetLog>()
@@ -145,8 +145,8 @@ export function Day() {
   const isItemDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => doneByKey.has(keyOf(item.id, n)))
   const doneItems = items.filter(isItemDone).length
   const nameOf = (item: RoutineItem) => effectiveName(item, session.overrides)
-  // la semana sale del inicio de la sesión, para que no cambie a mitad del entrenamiento
-  const week = tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined
+  // la semana es la de la rutina de la sesión
+  const week = shownWeek?.week
   const maxOf = (item: RoutineItem) => currentMax.get(exerciseKey(nameOf(item)))?.weightKg
   const loadOf = (item: RoutineItem, maxKg = maxOf(item)) => plannedLoad(item.targetLoad, week, maxKg)
   const prefillOf = (item: RoutineItem, setNumber: number, lastSession: SetLog[], maxKg = maxOf(item)) =>

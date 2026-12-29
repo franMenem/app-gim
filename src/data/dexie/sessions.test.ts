@@ -259,3 +259,74 @@ describe('series de una sesión que ya no está', () => {
     expect(await db.setLogs.count()).toBe(0)
   })
 })
+
+describe('la semana en la sesión', () => {
+  const stored = async () => (await db.routines.get(routine.id))!
+  const weekOf = async (id: string) => (await db.sessions.get(id))!.week
+  const startFirst = () => sessions.start(routine.id, tree.days[0].id)
+  /** La rutina como la dejaba la versión anterior: con duración y sin semana elegida, activa hace 15 días. */
+  async function unchosen(weeks = 6) {
+    await routines.setDuration(routine.id, weeks)
+    await db.routines.update(routine.id, { activatedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString() })
+  }
+  /** Una sesión terminada antes del cambio: con series y sin semana. */
+  async function oldSession() {
+    const id = 'vieja'
+    await db.sessions.add({
+      id, routineId: routine.id, dayId: tree.days[1].id, startedAt: '2026-09-01T09:00:00.000Z', finishedAt: '2026-09-01T10:00:00.000Z',
+      overrides: { swaps: {}, joins: [] }, createdAt: '2026-09-01T09:00:00.000Z', updatedAt: '2026-09-01T10:00:00.000Z',
+    })
+    await db.setLogs.add({
+      id: 'serie-vieja', sessionId: id, exerciseName: 'Back Squat', exerciseKey: 'back squat', setNumber: 1, reps: 5,
+      doneAt: '2026-09-01T09:30:00.000Z', createdAt: '2026-09-01T09:30:00.000Z', updatedAt: '2026-09-01T09:30:00.000Z',
+    })
+  }
+
+  test('sin sesiones hechas, empezar guarda la semana 1, y la primera sesión termina con la 1', async () => {
+    await unchosen()
+    const session = await startFirst()
+    expect((await stored()).currentWeek).toBe(1)
+    await aSet(session.id)
+    await sessions.finish(session.id, {})
+    expect(await weekOf(session.id)).toBe(1)
+  })
+
+  test('con sesiones hechas y sin elegir, empezar no guarda nada y al terminar queda la propuesta', async () => {
+    await unchosen()
+    await oldSession()
+    const session = await startFirst()
+    expect('currentWeek' in (await stored())).toBe(false)
+    await sessions.finish(session.id, {})
+    expect(await weekOf(session.id)).toBe(3)
+  })
+
+  test('la semana es la elegida al terminar, aunque haya cambiado a mitad del entrenamiento', async () => {
+    await unchosen()
+    const session = await startFirst()
+    await routines.setWeek(routine.id, 4)
+    await sessions.finish(session.id, {})
+    expect(await weekOf(session.id)).toBe(4)
+  })
+
+  test('es la de la rutina de la sesión, no la de la activa', async () => {
+    await unchosen()
+    const session = await startFirst()
+    await routines.setWeek(routine.id, 2)
+    await routines.importDraft(sampleDraft(), 'Otra', 8)
+    await sessions.finish(session.id, {})
+    expect(await weekOf(session.id)).toBe(2)
+  })
+
+  test('si la rutina no usa semanas, o ya no existe, no se escribe', async () => {
+    const first = await startFirst()
+    await sessions.finish(first.id, {})
+    expect('week' in (await db.sessions.get(first.id))!).toBe(false)
+    expect('currentWeek' in (await stored())).toBe(false)
+
+    await routines.setDuration(routine.id, 6)
+    const second = await startFirst()
+    await routines.remove(routine.id)
+    await sessions.finish(second.id, {})
+    expect('week' in (await db.sessions.get(second.id))!).toBe(false)
+  })
+})

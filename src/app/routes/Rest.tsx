@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useMetaValue, useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useCurrentMaxes, useMetaValue, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import { plannedLoad } from '../../domain/load'
 import { effectiveName } from '../../domain/overrides'
 import { buildUnits, nextSet, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor, type Prefill } from '../../domain/prefill'
-import { planWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import { remainingSeconds, shiftEnd } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
@@ -72,6 +71,7 @@ export function Rest() {
   const restFor = useMetaValue('restFor')
   const session = useOpenSession()
   const tree = useSessionTree(session)
+  const shownWeek = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
   const now = useNow(TICK_MS)
@@ -159,9 +159,9 @@ export function Rest() {
   const nextLabel = nextItem && labelOf(nextUnit, nextItem)
   // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
   let nextValues: string | undefined
-  if (next && nextItem && nextName && currentMax && lastSession && lastSession.key === nextKey) {
-    const week = tree ? planWeek(tree.routine, new Date(session.startedAt))?.week : undefined
-    const load = plannedLoad(nextItem.targetLoad, week, currentMax.get(exerciseKey(nextName))?.weightKg)
+  // sin saber la semana no se anuncian kilos: podrían ser los de otra
+  if (next && nextItem && nextName && currentMax && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
+    const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, currentMax.get(exerciseKey(nextName))?.weightKg)
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }
   const head = splitDayTitle(day.title).head

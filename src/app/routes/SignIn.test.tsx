@@ -309,13 +309,16 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(await db.sessions.count()).toBe(0)
   })
 
-  test('con series, "Terminarlo y guardarlo" las conserva', async () => {
+  test('con series, "Terminarlo y guardarlo" las conserva, con la semana de la rutina', async () => {
     const session = await openSession(2)
+    await repos.routines.setDuration(session.routineId, 6)
+    await repos.routines.setWeek(session.routineId, 2)
     const view = renderSignIn()
     expect(within(await group()).getByText('Lunes · 2 series')).toBeInTheDocument()
     await view.user.click(screen.getByRole('button', { name: 'Terminarlo y guardarlo' }))
     await canEnter(view)
     expect((await db.sessions.get(session.id))?.finishedAt).toBeTruthy()
+    expect((await db.sessions.get(session.id))?.week).toBe(2)
     expect(await db.setLogs.count()).toBe(2)
   })
 

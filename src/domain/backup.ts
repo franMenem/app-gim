@@ -52,7 +52,7 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
 const STAMP = { id: str, createdAt: date, updatedAt: date }
 
 const ROW_CHECKS = {
-  routines: shape({ ...STAMP, name: str, formatVersion: int, isActive: bool }, { durationWeeks: int, activatedAt: date }),
+  routines: shape({ ...STAMP, name: str, formatVersion: int, isActive: bool }, { durationWeeks: int, activatedAt: date, currentWeek: int, weekCutAt: date }),
   routineDays: shape({ ...STAMP, routineId: str, position: int, name: str }, { title: str, notice: str }),
   routineItems: shape(
     { ...STAMP, dayId: str, position: int, block: str, name: str, sets: int, reps: str, alternatives: arrayOf(shape({ name: str }, { note: str })) },
@@ -60,7 +60,7 @@ const ROW_CHECKS = {
   ),
   sessions: shape(
     { ...STAMP, routineId: str, dayId: str, startedAt: date, overrides: shape({ swaps: objectOf(str), joins: arrayOf(arrayOf(str)) }) },
-    { finishedAt: date, heelPain: int, kneePain: int, notes: str },
+    { finishedAt: date, heelPain: int, kneePain: int, notes: str, week: int },
   ),
   setLogs: shape(
     { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: int, doneAt: date },

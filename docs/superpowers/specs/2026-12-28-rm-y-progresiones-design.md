@@ -50,18 +50,17 @@ RM: el peso máximo que se puede levantar una sola vez en un ejercicio.
 - "RPE 7", "75 kg", "bajar 10%", "RPE 8 (75%)": texto. Se prefiere no calcular antes que calcular mal.
 - Rango: se muestran los dos ("42,5 a 45 kg") y se precarga el más bajo.
 
-La semana sale de `planWeek`. En Día y Descanso se cuenta con `session.startedAt`, para que no cambie a mitad de una sesión; en el resto, con hoy.
+La semana es la que la persona eligió en la rutina o, mientras no la eligió, la que la app propone (`routineWeek`; ver el diseño de la semana a mano, 29/12). En Día, Descanso y Cierre vale la de la rutina de la sesión.
 
 `plannedLoad(item, week, max)` da uno de estos resultados:
 
 | Resultado | Cuándo | Qué se ve | Qué se precarga |
 |---|---|---|---|
 | `none` | No hay porcentaje, o no hay para esta semana | "Objetivo …", como hoy | Última sesión, como hoy |
-| `noWeek` | Es por semanas y la rutina no tiene duración | "Objetivo …" y "Poné la duración de la rutina en Mis rutinas para saber qué semana es" | Peso de la última sesión; repeticiones de la rutina |
 | `noMax` | Hay porcentaje y falta el RM | "Objetivo 75% · Falta tu RM para calcular los kilos" y botón "Cargar RM" | Peso de la última sesión; repeticiones de la rutina |
 | `ready` | Hay porcentaje y RM | "45 kg" destacado y "75% de tu RM de 61 kg" | Esos kilos en todas las series; repeticiones de la rutina |
 
-Con porcentaje para hoy (`noWeek`, `noMax` o `ready`), las repeticiones o la duración salen de la rutina (`parseReps`; de un rango, el primer número) y no de la última sesión; si la rutina no trae un número ("AMRAP"), quedan las de la última sesión. `prefillFor` recibe como cuarto parámetro opcional el resultado de `plannedLoad`. Lo usan sus tres llamadores: `Day.tsx` (al mostrar y al tildar) y `Rest.tsx`, que hoy no recalcula durante el descanso y pasa a hacerlo si cambia el RM.
+Con porcentaje para hoy (`noMax` o `ready`), las repeticiones o la duración salen de la rutina (`parseReps`; de un rango, el primer número) y no de la última sesión; si la rutina no trae un número ("AMRAP"), quedan las de la última sesión. `prefillFor` recibe como cuarto parámetro opcional el resultado de `plannedLoad`. Lo usan sus tres llamadores: `Day.tsx` (al mostrar y al tildar) y `Rest.tsx`, que hoy no recalcula durante el descanso y pasa a hacerlo si cambia el RM.
 
 **Ejercicio cambiado por una alternativa:** se usa el RM de lo que se está haciendo (`effectiveName`). Sin RM de la alternativa, es `noMax`.
 
@@ -106,7 +105,7 @@ Cada fila es un enlace a `/historial/:key`. Muestra la última vez ("55 kg × 5 
 
 **Rutina.** Bajo la carga: "Esta semana: 45 kg" si es por semanas, "Con tu RM: 45 kg" si es fija, o "Falta tu RM: cargalo en Progreso".
 
-**Editar ejercicio.** Ayuda bajo "Carga objetivo": "Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%."
+**Editar ejercicio.** Ayuda bajo "Carga objetivo": "Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina."
 
 **Importar CSV.** Avisos que no frenan: si `carga` tiene un "%" que no se entiende, `Fila N · No entendí el porcentaje de "…". Se muestra como texto.`; si el "%" está en `reps`, `Fila N · El porcentaje va en la columna carga.`; si `carga` es un número suelto mayor a 0 y hasta 1,2 (lo que guarda una planilla cuando se tipea 75%), `Fila N · "0.75" parece un porcentaje: escribilo como 75%.` El README y la descripción de la columna explican la forma.
 

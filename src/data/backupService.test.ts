@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db, GymDb } from './db'
 import { createRepos } from './createRepos'
 import { sampleDraft } from './testFixtures'
-import { validateBackup, type BackupV1 } from '../domain/backup'
+import { validateBackup, type BackupV1, validateBackupText } from '../domain/backup'
 import mainBackup from '../domain/fixtures/respaldo-main.json'
 import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
 import { backupReminderDue, countData, exportBackup, importBackup, markBackupDone, OpenSessionError } from './backupService'
@@ -86,6 +86,21 @@ describe('exportBackup / importBackup', () => {
     expect(withoutStamps(again)).toEqual(withoutStamps(exported))
     expect(await routines.getActiveTree()).toBeDefined()
     expect((await sessions.getOpen())?.dayId).toBe(exported.routineDays.find(d => d.name === 'Martes')!.id)
+  })
+
+  test('la semana elegida, el corte y la de cada entrenamiento van y vuelven en el respaldo', async () => {
+    const { routine, s1 } = await seed()
+    await finishOpen()
+    await routines.setWeek(routine.id, 3, '2026-10-21T00:00:00.000Z')
+    const text = JSON.stringify(await exportBackup())
+    await db.delete()
+    await db.open()
+
+    const result = validateBackupText(text)
+    if (!result.ok) throw new Error(result.message)
+    await importBackup(result.backup)
+    expect(await db.routines.get(routine.id)).toMatchObject({ currentWeek: 3, weekCutAt: '2026-10-21T00:00:00.000Z' })
+    expect((await db.sessions.get(s1.id))?.week).toBe(1)
   })
 
   test('importar reemplaza: lo que había y no está en el respaldo desaparece', async () => {

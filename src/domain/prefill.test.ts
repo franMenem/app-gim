@@ -47,7 +47,6 @@ test('sin historial: repeticiones desde reps y peso vacío', () => {
 
 const ready: PlannedLoad = { state: 'ready', percent: { low: 75 }, weekly: false, maxKg: 100, lowKg: 75 }
 const noMax: PlannedLoad = { state: 'noMax', percent: { low: 75 }, weekly: false }
-const noWeek: PlannedLoad = { state: 'noWeek' }
 const none: PlannedLoad = { state: 'none' }
 const lastTime = [log(1, { weightKg: 60, reps: 8 })]
 
@@ -56,9 +55,9 @@ test('con porcentaje y RM, los kilos salen del RM y las repeticiones de la rutin
   expect(prefillFor('5', 3, [], ready)).toEqual({ weightKg: 75, reps: 5 })
 })
 
-test.each([['noMax', noMax], ['noWeek', noWeek]])('%s: peso de la última sesión y repeticiones de la rutina', (_, planned) => {
-  expect(prefillFor('5', 1, lastTime, planned)).toEqual({ weightKg: 60, reps: 5 })
-  expect(prefillFor('5', 1, [], planned)).toEqual({ reps: 5 })
+test('noMax: peso de la última sesión y repeticiones de la rutina', () => {
+  expect(prefillFor('5', 1, lastTime, noMax)).toEqual({ weightKg: 60, reps: 5 })
+  expect(prefillFor('5', 1, [], noMax)).toEqual({ reps: 5 })
 })
 
 test('sin porcentaje para hoy manda la última sesión', () => {

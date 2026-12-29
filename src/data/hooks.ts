@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { localDay, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
+import { routineWeek, type RoutineWeek } from '../domain/schedule'
 import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Session, SetLog } from '../domain/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
@@ -60,6 +61,29 @@ export function useSessionLogs(sessionId: string | undefined): SetLog[] | undefi
 export function useFinishedSessions(routineId?: string): Session[] | undefined {
   const { sessions } = useRepos()
   return useLiveQuery(() => sessions.listFinished(routineId), [sessions, routineId])
+}
+
+/**
+ * Las sesiones terminadas de una rutina; sin rutina, ninguna. Al cambiar de rutina nunca devuelve las de la anterior.
+ */
+export function useRoutineSessions(routineId: string | undefined): Session[] | undefined {
+  const { sessions } = useRepos()
+  const result = useLiveQuery(
+    async () => ({ routineId, finished: routineId === undefined ? [] : await sessions.listFinished(routineId) }),
+    [sessions, routineId],
+  )
+  return result && result.routineId === routineId ? result.finished : undefined
+}
+
+/**
+ * La semana que se muestra para una rutina: la misma en todas las pantallas y la que queda escrita al terminar una
+ * sesión. `null` si no hay rutina o no usa semanas; `undefined` mientras no se sabe.
+ */
+export function useRoutineWeek(tree: RoutineTree | null | undefined): RoutineWeek | null | undefined {
+  const finished = useRoutineSessions(tree?.routine.id)
+  if (tree === undefined) return undefined
+  if (tree === null) return null
+  return finished && (routineWeek(tree, finished.length > 0, new Date()) ?? null)
 }
 
 export function useRoutines(): Routine[] | undefined {

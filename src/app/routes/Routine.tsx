@@ -1,16 +1,19 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { NoRoutine } from '../../components/NoRoutine'
 import { OpenSessionNote } from '../../components/OpenSessionNote'
+import { WeekPicker } from '../../components/WeekPicker'
+import { box, outline, primary } from '../../components/accountStyles'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useOpenSession, useReadableMaxes } from '../../data/hooks'
+import { useActiveTree, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
 import { moveStep } from '../../domain/editing'
 import { formatPlannedKg, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
-import { planWeek } from '../../domain/schedule'
+import { routineWeek } from '../../domain/schedule'
 import { exerciseKey } from '../../domain/text'
 import type { RoutineDay, RoutineItem } from '../../domain/types'
 import { formatDose, plural, splitDayTitle } from '../../lib/format'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 const EMPTY_OVERRIDES = { swaps: {}, joins: [] }
 const BLOCKED_NOTE_ID = 'bloqueo-sesion'
@@ -52,7 +55,7 @@ function PlannedLine({ targetLoad, week, maxKg }: { targetLoad?: string; week?: 
 }
 
 export function Routine() {
-  const { routines } = useRepos()
+  const { routines, sessions } = useRepos()
   const navigate = useNavigate()
   const tree = useActiveTree()
   const open = useOpenSession()
@@ -60,9 +63,12 @@ export function Routine() {
   const [selectedDayId, setSelectedDayId] = useState<string>()
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
+  const week = useRoutineWeek(tree)
+  /** La rutina para la que se está confirmando "Volver a la semana 1". */
+  const [restarting, setRestarting] = useState<string>()
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
-  if (tree === undefined) {
+  if (tree === undefined || (tree !== null && week === undefined)) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -73,7 +79,9 @@ export function Routine() {
 
   const { routine, days } = tree
   const totalItems = days.reduce((sum, d) => sum + d.items.length, 0)
-  const week = planWeek(routine, new Date())
+  const canRestart = week != null && week.of > 1 && week.week === week.of
+  // si se dejó la última con la confirmación abierta, se va con ella
+  if (restarting !== undefined && (restarting !== routine.id || !canRestart)) setRestarting(undefined)
   const selected = selectedDayId ?? days[0]?.id
   // Hasta saber si hay una sesión abierta, editar queda bloqueado; si se abre una, el modo edición se apaga solo.
   const blocked = open !== null
@@ -90,6 +98,23 @@ export function Routine() {
     queue.current = result.catch(() => undefined)
     setFailed(false)
     return result.catch(() => setFailed(true))
+  }
+
+  function changeWeek(delta: -1 | 1) {
+    return run(async () => {
+      const fresh = await routines.getTree(routine.id)
+      if (!fresh) return
+      const current = routineWeek(fresh, (await sessions.listFinished(routine.id)).length > 0, new Date())
+      if (!current) return
+      const next = current.week + delta
+      if (next >= 1 && next <= current.of) await routines.setWeek(routine.id, next)
+    })
+  }
+
+  /** La 1 otra vez, sin que cuente nada de lo hecho hasta ahora. */
+  function restart() {
+    setRestarting(undefined)
+    return run(() => routines.setWeek(routine.id, 1, new Date().toISOString()))
   }
 
   function move(dayId: string, itemId: string, direction: -1 | 1) {
@@ -115,7 +140,6 @@ export function Routine() {
             <h1 className="m-0 font-display text-[30px] font-bold leading-[1.05]">Rutina completa</h1>
             <span className="text-sm text-muted">
               {plural(days.length, 'día', 'días')} · {plural(totalItems, 'ejercicio', 'ejercicios')}
-              {week ? ` · semana ${week.week} de ${week.of}` : ''}
             </span>
           </div>
           <button
@@ -130,6 +154,12 @@ export function Routine() {
             {editMode ? 'Listo' : 'Editar'}
           </button>
         </div>
+        {week && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-soft">Semana</span>
+            <WeekPicker week={week.week} of={week.of} onChange={(delta) => void changeWeek(delta)} />
+          </div>
+        )}
         <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}>
           {days.map((day) => (
             <button
@@ -151,12 +181,18 @@ export function Routine() {
         {open && <OpenSessionNote dayId={open.dayId} id={BLOCKED_NOTE_ID} />}
         {failed && <p role="alert" className="m-0 rounded-xl bg-warnbg px-3.5 py-3 text-sm font-semibold text-warn">No se pudo guardar el cambio. Probá de nuevo.</p>}
 
+        {canRestart && (restarting === routine.id ? (
+          <ConfirmRestart onCancel={() => setRestarting(undefined)} onConfirm={() => void restart()} />
+        ) : (
+          <button type="button" onClick={() => setRestarting(routine.id)} className={`${outline} flex-none`}>Volver a la semana 1</button>
+        ))}
+
         {days.map((day) => {
           const { head, rest } = splitDayTitle(day.title)
           const labels = groupLabels(day.items)
           const heading = head ? `${day.name} · ${head}` : day.name
           return (
-            <section key={day.id} id={`dia-${day.id}`} aria-label={heading} className="flex scroll-mt-40 flex-col gap-3.5">
+            <section key={day.id} id={`dia-${day.id}`} aria-label={heading} className={`flex flex-col gap-3.5 ${week ? 'scroll-mt-56' : 'scroll-mt-40'}`}>
               <div className="flex flex-col gap-0.5">
                 <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{heading}</h2>
                 {rest && <span className="text-sm text-muted">{rest}</span>}
@@ -222,6 +258,26 @@ export function Routine() {
           )
         })}
       </main>
+    </div>
+  )
+}
+
+function ConfirmRestart({ onCancel, onConfirm }: { onCancel(): void; onConfirm(): void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => ref.current?.focus(), [])
+  // aparece donde estaba "Volver a la semana 1": el segundo toque de un toque doble no puede confirmar
+  const shownAt = useRef(Date.now())
+  const confirm = () => {
+    if (Date.now() - shownAt.current >= DOUBLE_TAP_MS) onConfirm()
+  }
+
+  return (
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="volver-a-la-1" className={box}>
+      <p id="volver-a-la-1" className="m-0 text-sm font-semibold">Los días hechos dejan de contar.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCancel} className={outline}>Cancelar</button>
+        <button type="button" onClick={confirm} className={primary}>Sí, volver a la 1</button>
+      </div>
     </div>
   )
 }

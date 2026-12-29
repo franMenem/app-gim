@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type MutableRefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BackupReminder } from '../../components/BackupReminder'
 import { InstallNotice } from '../../components/InstallNotice'
 import { NoRoutine } from '../../components/NoRoutine'
 import { RemindersNotice, RemindersToday } from '../../components/RemindersToday'
+import { WeekPicker } from '../../components/WeekPicker'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useFinishedSessions, useOpenSession, useSessionTree, useStalePending } from '../../data/hooks'
-import { lastDoneByDay, planWeek, suggestedDayId } from '../../domain/schedule'
+import { useActiveTree, useOpenSession, useRoutineSessions, useRoutineWeek, useSessionTree, useStalePending } from '../../data/hooks'
+import { lastDoneByDay, nextDayId, weekCompletedAt, type RoutineWeek } from '../../domain/schedule'
 import type { RoutineTree } from '../../domain/types'
 import { daysSince, formatShortDate, formatWeekday, plural } from '../../lib/format'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 const INSTALL_TEXT = 'Instalá la app: Compartir → Agregar a inicio. La primera vez te va a pedir que entres de nuevo; tu historial aparece solo.'
 
@@ -29,12 +31,14 @@ export function Home() {
   const open = useOpenSession()
   // la sesión en curso se sigue en su propia rutina, aunque ya no sea la activa
   const openTree = useSessionTree(open)
-  const finished = useFinishedSessions(tree?.routine.id)
+  const finished = useRoutineSessions(tree?.routine.id)
+  const week = useRoutineWeek(tree)
   const stalePending = useStalePending()
   const starting = useRef(false)
+  const weekAnsweredAt = useRef(0)
   const [startError, setStartError] = useState(false)
 
-  if (tree === undefined || open === undefined || openTree === undefined || finished === undefined) {
+  if (tree === undefined || open === undefined || openTree === undefined || finished === undefined || week === undefined) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -63,14 +67,16 @@ export function Home() {
   }
 
   const { routine, days } = tree
-  const week = planWeek(routine, new Date())
   const lastDone = lastDoneByDay(finished)
   const lastFinishedAt = finished.reduce<string | undefined>((max, s) => (s.finishedAt && (!max || s.finishedAt > max) ? s.finishedAt : max), undefined)
-  const suggestedId = suggestedDayId(days, finished)
+  const suggestedId = nextDayId(tree, finished, week ?? undefined)
+  // sobre la semana hay una sola tarjeta: primero saber cuál es, después si ya se completó
+  const completedAt = week && !week.ask && !open ? weekCompletedAt(tree, finished, week.week) : undefined
   const featured = open ? openDay : days.find((d) => d.id === suggestedId)
 
   async function startDay(dayId: string) {
-    if (starting.current) return
+    // al contestar sobre la semana la tarjeta se va y esto sube a su lugar: un segundo toque del mismo gesto no cuenta
+    if (starting.current || Date.now() - weekAnsweredAt.current < DOUBLE_TAP_MS) return
     starting.current = true
     setStartError(false)
     try {
@@ -110,6 +116,20 @@ export function Home() {
       <InstallNotice>{INSTALL_TEXT}</InstallNotice>
       {stalePending && <StaleNotice />}
       <BackupReminder />
+
+      {week?.ask && !open && (
+        <WeekQuestion key={`${routine.id}-${week.week}`} routineId={routine.id} shown={week} answeredAt={weekAnsweredAt} />
+      )}
+      {week && completedAt !== undefined && (
+        <WeekDone
+          key={`${routine.id}-${week.week}`}
+          routineId={routine.id}
+          shown={week}
+          completedAt={completedAt}
+          days={days.filter((d) => d.items.length > 0).length}
+          answeredAt={weekAnsweredAt}
+        />
+      )}
 
       {featured && (
         <FeaturedDay
@@ -167,6 +187,97 @@ function StaleNotice() {
     <section aria-label="Cambios sin subir" className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">
       <p className="m-0 text-[15px] font-semibold text-power">Hay cambios sin subir hace más de un día.</p>
       <Link to="/cuenta" className="flex min-h-11 items-center text-sm font-semibold text-accent underline">Ver Cuenta</Link>
+    </section>
+  )
+}
+
+const weekCard = 'flex flex-col gap-2.5 rounded-2xl border border-accent bg-surface p-4'
+const weekPrimary = 'flex min-h-14 items-center justify-center rounded-xl bg-accent px-3 text-center text-[17px] font-bold text-onaccent'
+
+/**
+ * Guardar lo que contesta una tarjeta de la semana. `answeredAt` es el momento de la última respuesta: el segundo toque
+ * de un toque doble no contesta la tarjeta que aparece en su lugar ni empieza el día que sube.
+ */
+function useWeekAnswer(answeredAt: MutableRefObject<number>) {
+  const saving = useRef(false)
+  const [failed, setFailed] = useState(false)
+
+  async function answer(save: () => Promise<void>) {
+    if (saving.current || Date.now() - answeredAt.current < DOUBLE_TAP_MS) return
+    saving.current = true
+    setFailed(false)
+    answeredAt.current = Date.now()
+    try {
+      await save()
+      answeredAt.current = Date.now()
+    } catch {
+      answeredAt.current = 0 // no cambió nada en la pantalla: se puede reintentar enseguida
+      setFailed(true)
+    } finally {
+      saving.current = false
+    }
+  }
+
+  const problem = failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo guardar. Probá de nuevo.</p>
+  return { answer, problem }
+}
+
+/** La rutina ya se entrenó y todavía no tiene la semana elegida. */
+function WeekQuestion({ routineId, shown, answeredAt }: { routineId: string; shown: RoutineWeek; answeredAt: MutableRefObject<number> }) {
+  const { routines } = useRepos()
+  const [week, setWeek] = useState(shown.week)
+  const { answer, problem } = useWeekAnswer(answeredAt)
+
+  return (
+    <section aria-label="Qué semana te toca" className={weekCard}>
+      <p className="m-0 text-lg font-bold">¿Qué semana de la rutina te toca?</p>
+      <div className="flex justify-center">
+        <WeekPicker week={week} of={shown.of} onChange={(delta) => setWeek((w) => w + delta)} />
+      </div>
+      <button type="button" onClick={() => void answer(() => routines.setWeek(routineId, week))} className={weekPrimary}>Listo</button>
+      {problem}
+    </section>
+  )
+}
+
+/** Se terminaron todos los días: la semana solo cambia si se contesta. */
+function WeekDone({ routineId, shown: { week, of }, completedAt, days, answeredAt }: {
+  routineId: string
+  shown: RoutineWeek
+  /** Cuándo terminó la sesión que completó la semana. */
+  completedAt: string
+  days: number
+  answeredAt: MutableRefObject<number>
+}) {
+  const { routines } = useRepos()
+  const { answer, problem } = useWeekAnswer(answeredAt)
+  const last = week >= of
+  // los días de esta semana dejan de contar; lo entrenado después de completarla queda para la repetición
+  const repeat = () => routines.setWeek(routineId, week, completedAt)
+  // el número va escrito, no se suma sobre lo guardado: dos toques no pueden pasar dos semanas
+  const advance = () => (last
+    ? routines.setWeek(routineId, 1, new Date().toISOString()) // nada de este ciclo cuenta en el siguiente
+    : routines.setWeek(routineId, week + 1))
+
+  return (
+    <section aria-label="Semana completa" className={weekCard}>
+      <p className="m-0 text-lg font-bold">
+        {days === 1 ? 'Completaste el día' : `Completaste los ${days} días`} de la semana {week}.
+      </p>
+      {/* en una rutina de una sola semana seguir y volver son lo mismo */}
+      {of === 1 ? (
+        <button type="button" onClick={() => void answer(repeat)} className={weekPrimary}>Empezar otra vez</button>
+      ) : (
+        <>
+          <button type="button" onClick={() => void answer(advance)} className={weekPrimary}>
+            {last ? 'Volver a la semana 1' : `Pasar a la semana ${week + 1}`}
+          </button>
+          <button type="button" onClick={() => void answer(repeat)} className="flex min-h-12 items-center justify-center rounded-xl border border-line px-3 text-center font-semibold">
+            Seguir en la {week}
+          </button>
+        </>
+      )}
+      {problem}
     </section>
   )
 }

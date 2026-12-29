@@ -100,8 +100,8 @@ test('plannedLoad sin porcentaje o sin porcentaje para la semana es none', () =>
   expect(plannedLoad(weekly, 9, undefined)).toEqual({ state: 'none' })
 })
 
-test('plannedLoad por semanas sin saber la semana es noWeek', () => {
-  expect(plannedLoad(weekly, undefined, 100)).toEqual({ state: 'noWeek' })
+test('plannedLoad por semanas sin semana es none', () => {
+  expect(plannedLoad(weekly, undefined, 100)).toEqual({ state: 'none' })
 })
 
 test('plannedLoad sin RM es noMax', () => {

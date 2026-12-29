@@ -12,6 +12,8 @@ export interface RoutineRepo {
   getTree(routineId: string): Promise<RoutineTree | undefined>
   activate(routineId: string): Promise<void>
   setDuration(routineId: string, weeks?: number): Promise<void>
+  /** Elige la semana. Con `cutAt`, además, las sesiones terminadas hasta ese momento dejan de contar. */
+  setWeek(routineId: string, week: number, cutAt?: string): Promise<void>
   remove(routineId: string): Promise<void>
   getItem(itemId: string): Promise<RoutineItem | undefined>
   updateItem(item: RoutineItem): Promise<void>

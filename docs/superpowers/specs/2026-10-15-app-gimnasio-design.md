@@ -121,8 +121,8 @@ Son funciones puras en TypeScript, sin pantallas ni base de datos, con pruebas a
 - **Peso vacío** es válido (peso corporal, banda).
 - **Cambiar ejercicio:** la sesión guarda qué ejercicio de la rutina se reemplazó y por cuál alternativa. Las series se registran con el nombre de la alternativa, así que van a su propio historial.
 - **Juntar en el momento:** solo ejercicios del mismo día sin series hechas y que no estén en un grupo del archivo. Separar devuelve cada uno a su lugar original.
-- **Día sugerido:** el siguiente al último día con sesión terminada, en el orden de la rutina, volviendo al primero después del último. Sin sesiones, el primero.
-- **Semana del plan:** si la rutina tiene duración en semanas, semana = días desde que se activó ÷ 7, redondeado hacia abajo, más 1, con tope en la duración.
+- **Día sugerido:** el siguiente al último día con sesión terminada, en el orden de la rutina, volviendo al primero después del último. Sin sesiones, el primero. En las rutinas que usan semanas cambia: ver el [diseño de la semana a mano](2026-12-29-semana-a-mano-design.md).
+- **Semana del plan:** si la rutina tiene duración en semanas, semana = días desde que se activó ÷ 7, redondeado hacia abajo, más 1, con tope en la duración. Reemplazada: la semana se elige a mano y la cuenta por fecha quedó solo como propuesta, ver el [diseño de la semana a mano](2026-12-29-semana-a-mano-design.md).
 - **Sesión abierta:** hay como máximo una. Abrir la app con una sesión abierta la retoma. Terminar la cierra con fecha y hora.
 
 ## 7. Datos

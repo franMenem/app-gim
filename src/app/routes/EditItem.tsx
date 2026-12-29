@@ -297,7 +297,7 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ed-carga" className={labelClass}>Carga objetivo</label>
           <input id="ed-carga" value={targetLoad} onChange={(e) => setTargetLoad(e.target.value)} aria-describedby="ed-carga-ayuda" className={inputClass} />
-          <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%.</span>
+          <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
         </div>
 
         <div role="group" aria-labelledby="ed-descanso" className="flex flex-col gap-2">

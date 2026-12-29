@@ -21,7 +21,7 @@ Las capturas usan la rutina de demostración y datos inventados.
 ## Qué hace
 
 - Importa rutinas desde CSV y marca los errores por fila. Guarda varias, con una en uso.
-- Sugiere el día que toca y muestra la semana del plan.
+- Sugiere el día que toca y muestra la semana de la rutina. La semana se elige en Rutina y no avanza sola: cada entrenamiento queda anotado con la semana que se veía y, al completar todos los días, pregunta si pasás a la siguiente o seguís en la misma.
 - Registra cada serie con el peso y las repeticiones de la vez anterior ya cargados.
 - Maneja pares y superseries, y permite juntar ejercicios solo por la sesión.
 - Cambia un ejercicio por una de sus alternativas.
