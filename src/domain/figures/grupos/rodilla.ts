@@ -62,6 +62,34 @@ const oneLegBridge = variant(bridge, {
   cues: ['Hacé los dos lados.', 'La cadera sube pareja, sin caerse de un lado.', 'Pausa de 2 segundos arriba.'],
 })
 
+/* Curl femoral deslizando los talones sobre una toalla, con la cadera arriba todo el tiempo. */
+const sliding = (heel: number, foot: number): Pose => ({
+  anchor: [58, 170], torso: -113, neck: -90, leg: { to: [heel, 173], bend: -1 }, foot, arm: [93, 90],
+})
+const towelUnder = (ankle: 'nearAnkle' | 'farAnkle'): Gear => ({ kind: 'path', points: [{ at: ankle, dx: -9, dy: 4 }, { at: ankle, dx: 9, dy: 4 }], width: 5, front: true })
+const towelCurl: BodyFigure = {
+  name: 'Curl femoral deslizante con toalla en puente',
+  aliases: [],
+  view: 'side',
+  anchor: 'shoulder',
+  fixed: ['shoulder', 'hip'],
+  poses: [sliding(134, 50), sliding(181.4, 20)],
+  phases: [
+    { to: 1, seconds: 4, text: 'Estirá deslizando en 4 segundos' },
+    { to: 1, seconds: 0.4, text: 'La cadera sigue arriba' },
+    { to: 0, seconds: 2, text: 'Traé los talones' },
+    { to: 0, seconds: 0.8, text: 'La cadera sigue arriba' },
+  ],
+  still: 1,
+  gear: [
+    // el recorrido de los talones
+    { kind: 'path', points: [[134, 165], [178, 165]], width: 2, tone: 'floor', dash: '3 5' },
+    towelUnder('nearAnkle'),
+  ],
+  zone: { joint: 'nearKnee', toward: 'hip' },
+  cues: ['La cadera no toca el piso en ningún momento.', 'Estirá lento: 4 segundos.', 'Si no llegás, estirá menos.'],
+}
+
 const thrust = base('Hip Thrust')
 const thrustBox = [thrust.gear[0]]
 
@@ -554,7 +582,7 @@ const variants: BodyFigure[] = [
 ]
 
 export const RODILLA: BodyFigure[] = [
-  clamshell, bridge, bandBridge, oneLegBridge, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
+  clamshell, bridge, bandBridge, oneLegBridge, towelCurl, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
   legExtension, bandExtension, legPress, tke, cableTke, ...monsters, stepDown, wallStepDown, peterson,
   sideLunge, shortLunge, sled, treadmill, copenhagen, kneeCopenhagen, ...variants,
 ]

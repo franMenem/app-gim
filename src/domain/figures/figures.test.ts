@@ -233,6 +233,62 @@ describe('catálogo', () => {
     }
   })
 
+  const NEW_BATCH = [
+    'Trote suave', 'Trote con pausas caminando', 'Caminata suave', 'Caminata rápida', 'Pasadas en cinta inclinada',
+    'Pasadas en subida', 'Aceleraciones progresivas en subida', 'Marcha de carrera contra la pared', 'Bici suave',
+    'Espinales en banco', 'Crunch en banco declinado con disco en el pecho', 'Crunch en banco declinado con giro',
+    'Curl femoral deslizante con toalla en puente',
+  ]
+
+  test('los 13 de carrera, caminata y accesorios encuentran su croquis', () => {
+    for (const name of NEW_BATCH) expect(findFigure(name)?.name, name).toBe(name)
+  })
+
+  /** El pie toca el piso (y = 180) con el tobillo o con la punta. */
+  const onFloor = (ankle: Pt, toe: Pt) => Math.max(ankle[1], toe[1]) >= 175
+
+  test.each(['Caminata suave', 'Caminata rápida', 'Marcha de carrera contra la pared'])('en %s siempre hay un pie apoyado', (name) => {
+    for (const s of skeletons(body(name))) expect(onFloor(s.nearAnkle, s.nearToe) || onFloor(s.farAnkle, s.farToe)).toBe(true)
+  })
+
+  test('en el trote hay momentos con los dos pies en el aire', () => {
+    const flying = skeletons(body('Trote suave')).filter((s) => !onFloor(s.nearAnkle, s.nearToe) && !onFloor(s.farAnkle, s.farToe))
+    expect(flying.length).toBeGreaterThan(20)
+  })
+
+  test.each(['Pasadas en cinta inclinada', 'Pasadas en subida', 'Aceleraciones progresivas en subida'])('en %s ningún pie atraviesa la cuesta', (name) => {
+    /** La superficie en subida: 152 de alto en x = 120 y 1 de subida cada 4 de avance. */
+    const slope = (x: number) => 152 - (x - 120) / 4
+    for (const s of skeletons(body(name))) {
+      for (const [x, y] of [s.nearAnkle, s.nearToe, s.farAnkle, s.farToe]) expect(y).toBeLessThanOrEqual(slope(x) + 0.5)
+    }
+  })
+
+  test('en el curl con toalla la cadera no baja', () => {
+    const curl = body('Curl femoral deslizante con toalla en puente')
+    const start = solve(curl, curl.poses[0]).hip[1]
+    for (const s of skeletons(curl)) expect(s.hip[1]).toBeLessThanOrEqual(start + 0.001)
+  })
+
+  test('en los espinales el tronco no pasa de la línea de las piernas ni se arquea', () => {
+    const spine = body('Espinales en banco')
+    for (const frame of frames(spine)) {
+      const s = solve(spine, frame.pose!)
+      const angle = (from: Pt, to: Pt) => (Math.atan2(to[0] - from[0], from[1] - to[1]) * 180) / Math.PI
+      expect(angle(s.hip, s.shoulder)).toBeGreaterThanOrEqual(angle(s.nearAnkle, s.hip) - 0.5)
+      expect(frame.pose!.curve ?? 0).toBeCloseTo(0, 6)
+    }
+  })
+
+  test('los dos crunch declinados tienen la cabeza abajo de la cadera al empezar', () => {
+    for (const name of ['Crunch en banco declinado con disco en el pecho', 'Crunch en banco declinado con giro']) {
+      const crunch = body(name)
+      const s = solve(crunch, crunch.poses[0])
+      expect(s.head[1]).toBeGreaterThan(s.hip[1])
+      expect(s.nearAnkle[0]).toBeGreaterThan(s.hip[0])
+    }
+  })
+
   test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
     const squat = body('Back Squat')
     for (const frame of frames(squat)) {

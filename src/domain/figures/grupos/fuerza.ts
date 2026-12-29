@@ -498,6 +498,13 @@ const variants: BodyFigure[] = [
     cues: ['Sin peso y con las dos piernas.', 'Subí alto y bajá lento.'],
   }),
   variant(bike, {
+    name: 'Bici suave',
+    // más erguido y con el pedaleo lento, para que no se lea como un sprint
+    poses: bike.poses.map((p) => ({ ...p, torso: 30 })),
+    phases: pedalling(0.4, 'Pedaleá suave y parejo'),
+    cues: ['Ritmo cómodo: tenés que poder hablar.', 'Asiento alto: rodilla apenas flexionada abajo.', 'Hombros y manos sueltos.'],
+  }),
+  variant(bike, {
     name: 'Sprint en bici de 6 seg',
     phases: pedalling(0.15, '6 segundos a fondo'),
     cues: ['Sentado: potencia sin un solo impacto.', '6 segundos a fondo, después aflojá.'],

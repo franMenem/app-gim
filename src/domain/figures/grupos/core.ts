@@ -40,6 +40,98 @@ const floorCrunch = variant(declineCrunch, {
   cues: ['Despegá la pelvis, sin patear.', 'Bajá lento y sin balanceo.'],
 })
 
+/* ── crunch en banco declinado: acá la cabeza queda abajo y los pies trabados arriba ── */
+
+/** Brazos abrazando un disco sobre el pecho: giran con el tronco. */
+const onChest = (torso: number) => ({ arm: [80 + torso, torso - 143] as [number, number], armShort: [0.9, 0.74] as [number, number] })
+
+const DECLINE_BENCH: Gear[] = [
+  { kind: 'path', points: [[56, 166], [138, 133]], width: 7 },
+  line([66, 164], [66, 178]),
+  line([134, 136], [134, 178]),
+  line([52, 178], [190, 178]),
+  // el brazo de atrás con los dos rodillos: bajo las rodillas y sobre los tobillos
+  line([136, 133], [156, 110], [185, 116], [185, 178]),
+  { kind: 'disc', at: [156, 107], r: 6, solid: true },
+  { kind: 'disc', at: { at: 'nearAnkle', dx: 4, dy: -9 }, r: 6, solid: true, front: true },
+]
+const declined = { anchor: [128, 126] as Pt, leg: { to: [178, 124] as Pt, bend: -1 as const }, foot: 60 }
+
+const situp = (torso: number, neck: number, curve: number): Pose => ({ ...declined, torso, neck, curve, ...onChest(torso) })
+
+const plateCrunch: BodyFigure = {
+  name: 'Crunch en banco declinado con disco en el pecho',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', ...feet],
+  poses: [situp(-112, -104, 0), situp(-60, -28, -10)],
+  phases: reps(2, 0.8, 2.5, ['Subí enrollando la espalda', 'Apretá el abdomen', 'Bajá de a poco']),
+  still: 1,
+  gear: [...DECLINE_BENCH, { kind: 'disc', at: 'nearHand', r: 11, width: 5, front: true }, { kind: 'disc', at: 'nearHand', r: 2, solid: true, front: true }],
+  zone: lower,
+  cues: ['Disco abrazado contra el pecho.', 'Enrollá la columna, sin tirones.', 'Bajá controlado, sin dejarte caer.'],
+}
+
+/* Manos en la nuca: el codo que cruza va hacia la rodilla y el otro queda abierto, atrás. Ángulos desde el tronco. */
+type NeckArm = { angles: [number, number]; short: [number, number] }
+const cross: NeckArm = { angles: [95, -73], short: [1, 1] }
+const open: NeckArm = { angles: [-39, -220], short: [0.95, 0.63] }
+const resting: NeckArm = { angles: [41, -117], short: [0.68, 0.66] }
+
+function behindNeck(torso: number, neck: number, curve: number, near: NeckArm, far: NeckArm): Pose {
+  const turned = ({ angles: [a, b] }: NeckArm): [number, number] => [torso + a, torso + b]
+  return { ...declined, torso, neck, curve, arm: turned(near), armShort: near.short, farArm: turned(far), farArmShort: far.short }
+}
+
+const twistCrunch: BodyFigure = {
+  ...plateCrunch,
+  name: 'Crunch en banco declinado con giro',
+  poses: [
+    behindNeck(-112, -104, 0, resting, resting),
+    behindNeck(-62, -34, -9, cross, open),
+    behindNeck(-62, -34, -9, open, cross),
+  ],
+  phases: [
+    { to: 1, seconds: 1.6, text: 'Subí girando a un lado' },
+    { to: 1, seconds: 0.6, text: 'Codo hacia la rodilla opuesta' },
+    { to: 0, seconds: 1.8, text: 'Bajá controlado' },
+    { to: 2, seconds: 1.6, text: 'Ahora al otro lado' },
+    { to: 2, seconds: 0.6, text: 'Codo hacia la rodilla opuesta' },
+    { to: 0, seconds: 1.8, text: 'Bajá controlado' },
+  ],
+  gear: DECLINE_BENCH,
+  cues: ['Girá las costillas, no solo los codos.', 'No tires del cuello.'],
+}
+
+/* ── espinales en banco a 45° ── */
+
+const ROMAN_CHAIR: Gear[] = [
+  { kind: 'path', points: [[110, 124], [126, 108]], width: 9 },
+  { kind: 'path', points: [[54, 160], [74, 180 - 4]], width: 6 },
+  line([118, 116], [66, 168], [66, 178]),
+  line([118, 116], [128, 178]),
+  line([48, 178], [146, 178]),
+  { kind: 'disc', at: { at: 'nearAnkle', dx: -6, dy: -6 }, r: 5, solid: true, front: true },
+]
+const extension = (torso: number): Pose => ({
+  anchor: [120, 100], torso, neck: torso, leg: [45, 45], foot: 135, ...onChest(torso),
+})
+const backExtension: BodyFigure = {
+  name: 'Espinales en banco',
+  aliases: [],
+  view: 'side',
+  anchor: 'hip',
+  fixed: ['hip', ...feet],
+  // arriba queda en línea con las piernas (45°), nunca más atrás
+  poses: [extension(45), extension(132)],
+  phases: reps(2.5, 0.4, 2, ['Bajá con la espalda larga', 'Sin redondear', 'Subí hasta quedar derecho']),
+  still: 0,
+  gear: [...ROMAN_CHAIR, { kind: 'disc', at: 'nearHand', r: 11, width: 5, front: true }, { kind: 'disc', at: 'nearHand', r: 2, solid: true, front: true }],
+  zone: lower,
+  cues: ['Disco abrazado al pecho.', 'Espalda larga: el movimiento sale de la cadera.', 'Arriba quedá derecho, sin arquear de más.'],
+}
+
 /* ── de rodillas ── */
 
 const kneel = { leg: [90, -10] as [number, number], foot: -90 }
@@ -329,6 +421,6 @@ const bentHollow = variant(hollow, {
 })
 
 export const CORE: Figure[] = [
-  declineCrunch, floorCrunch, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
+  declineCrunch, floorCrunch, plateCrunch, twistCrunch, backExtension, cableCrunch, bandCrunch, abWheel, barRollout, ...choppers, obliqueCrunch, sideBend, ...pallofs,
   plankSide, kneePlank, twistRaise, kneeRaise, vUps, tuckUps, hollow, bentHollow,
 ]
