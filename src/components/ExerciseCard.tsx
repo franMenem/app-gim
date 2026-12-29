@@ -3,6 +3,7 @@ import { formatPercent, formatPlannedKg, type PlannedLoad } from '../domain/load
 import type { RoutineItem } from '../domain/types'
 import { formatWeight } from '../domain/text'
 import { formatDose } from '../lib/format'
+import { SlashBreaks } from './SlashBreaks'
 import { SetCell, type SetState, type SetValues } from './SetCell'
 
 export type SetView = { setNumber: number; state: SetState; values: SetValues }
@@ -83,17 +84,19 @@ export function ExerciseCard(props: ExerciseCardProps) {
           )}
         </div>
       )}
-      {meta && <span className={metaClass}>{meta}</span>}
+      {meta && <span className={`min-w-0 ${metaClass}`}><SlashBreaks text={meta} /></span>}
       {load?.state === 'ready' && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-2.5">
           <span className={`font-display text-2xl font-bold ${power ? 'text-power' : 'text-fg'}`}>{formatPlannedKg(load)}</span>
-          <span className={metaClass}>{`${formatPercent(load.percent)} de tu RM de ${formatWeight(load.maxKg)} kg`}</span>
+          <span className={`min-w-0 ${metaClass}`}>
+            <SlashBreaks text={`${formatPercent(load.percent)} de tu RM de ${formatWeight(load.maxKg)} kg`} />
+          </span>
         </p>
       )}
       {load?.state === 'noMax' && (
         <div className="flex flex-col items-start gap-2">
           <p className={`m-0 ${metaClass}`}>
-            <span>{`Objetivo ${item.targetLoad}`}</span>
+            <span><SlashBreaks text={`Objetivo ${item.targetLoad}`} /></span>
             <span aria-hidden="true">{' · '}</span>
             <span>Falta tu RM para calcular los kilos</span>
           </p>

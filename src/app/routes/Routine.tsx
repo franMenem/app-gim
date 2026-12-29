@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { NoRoutine } from '../../components/NoRoutine'
 import { OpenSessionNote } from '../../components/OpenSessionNote'
+import { SlashBreaks } from '../../components/SlashBreaks'
 import { WeekPicker } from '../../components/WeekPicker'
 import { box, outline, primary } from '../../components/accountStyles'
 import { useRepos } from '../../data/ReposProvider'
@@ -219,7 +220,7 @@ export function Routine() {
                               {item.name}
                             </span>
                             {editMode && <span className={`text-[13px] font-semibold ${transfer ? 'text-power' : ''}`}>{formatDose(item.sets, item.reps)}</span>}
-                            {item.targetLoad && <span className="text-[13px] text-muted">{item.targetLoad}</span>}
+                            {item.targetLoad && <span className="min-w-0 text-[13px] text-muted"><SlashBreaks text={item.targetLoad} /></span>}
                             {maxes && <PlannedLine targetLoad={item.targetLoad} week={week?.week} maxKg={maxes.get(exerciseKey(item.name))?.weightKg} />}
                           </span>
                           {editMode ? (

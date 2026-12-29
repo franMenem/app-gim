@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useReadableMaxes } from '../data/hooks'
 import { useRepos } from '../data/ReposProvider'
 import { loadEffects } from '../domain/load'
+import { SlashBreaks } from './SlashBreaks'
 import { closingProposals, type ClosingProposal } from '../domain/rm'
 import { formatWeight } from '../domain/text'
 import type { RoutineItem, SetLog } from '../domain/types'
@@ -99,7 +100,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                     <span className="text-sm text-muted">{`Estimado con ${formatWeight(estimate.weightKg)} kg × ${estimate.reps}`}</span>
                   </div>
                   {loadEffects(proposal.targetLoads, week, before, estimate.kg).map((line) => (
-                    <p key={line} className="m-0 text-[15px] font-semibold">{line}</p>
+                    <p key={line} className="m-0 min-w-0 text-[15px] font-semibold"><SlashBreaks text={line} /></p>
                   ))}
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>

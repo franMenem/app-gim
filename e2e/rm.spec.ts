@@ -186,7 +186,8 @@ async function fits(page: Page, box: Locator): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   const cut = await box.evaluate((root) => {
     const edge = root.getBoundingClientRect()
-    return [root, ...Array.from(root.querySelectorAll('*'))]
+    // un `<wbr>` no tiene caja: sus medidas son todas 0 y parecería que se sale
+    return [root, ...Array.from(root.querySelectorAll('*:not(wbr)'))]
       .filter((el) => {
         const { left, right } = el.getBoundingClientRect()
         return left < edge.left - 0.5 || right > edge.right + 0.5 || (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth)
@@ -342,13 +343,38 @@ test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ br
   expect(lines).toBe(1)
 })
 
+/**
+ * Ningún renglón de texto dentro de `box` se sale de `box` ni de la pantalla. Se mide el texto y no las cajas: una
+ * palabra larga se sale de su caja sin agrandarla.
+ */
+async function textFits(box: Locator): Promise<void> {
+  const cut = await box.evaluate((root) => {
+    const edge = root.getBoundingClientRect()
+    const right = Math.min(edge.right, document.documentElement.clientWidth)
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const out: string[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      if (Array.from(range.getClientRects()).some((r) => r.left < edge.left - 0.5 || r.right > right + 0.5)) {
+        out.push(node.parentElement!.textContent!)
+      }
+    }
+    return out
+  })
+  // `soft`: si se corta en más de un lugar, que se vean todos
+  expect.soft(cut).toEqual([])
+}
+
+const LARGA = '40/50/60/65/70/72,5/75/77,5/80/82,5/85/87,5%'
+
 const porSerie = {
   name: 'por-serie.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from(
     'dia,bloque,ejercicio,series,reps,carga\n' +
     'Lunes,Fuerza,Sentadilla,3,5,70/75/80%\n' +
-    'Lunes,Fuerza,Press banca,5,5,"72,5/75/77,5/80/82,5%"\n',
+    `Lunes,Fuerza,Press banca,12,5,"${LARGA}"\n`,
   ),
 }
 
@@ -367,14 +393,30 @@ test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async
   await expect.poll(async () => (await dump(page)).setLogs.map((l) => l.weightKg).sort()).toEqual([42.5, 45, 50])
 
   const bench = card(page, 'Press banca')
-  await loadMax(page, 'Press banca', '100')
-  await expect(bench.getByText('72,5 · 75 · 77,5 · 80 · 82,5 kg')).toBeVisible()
+  // sin RM se muestra el texto escrito
+  await expect(bench.getByText(`Objetivo ${LARGA}`)).toBeVisible()
+  await textFits(bench)
+  await bench.getByRole('button', { name: 'Cargar RM' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Tu RM de Press banca' })
+  await sheet.getByLabel('RM (kg)').fill('100')
+  await expect(sheet.getByText(`Tu carga (${LARGA}) va a ser de`, { exact: false })).toBeVisible()
+  await textFits(sheet)
+  await testInfo.attach('hoja-320', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.waitForTimeout(DOUBLE_TAP_MS)
+  await sheet.getByRole('button', { name: 'Guardar RM' }).click()
+  await expect(sheet).toHaveCount(0)
+
+  await expect(bench.getByText(`${LARGA} de tu RM de 100 kg`)).toBeVisible()
   await fits(page, bench)
+  await textFits(bench)
   await testInfo.attach('dia-320', { body: await bench.screenshot(), contentType: 'image/png' })
 
   await page.getByRole('link', { name: 'Volver al inicio' }).click()
   await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
-  await expect(page.getByText('Con tu RM: 72,5 · 75 · 77,5 · 80 · 82,5 kg')).toBeVisible()
-  await fits(page, page.getByRole('listitem').filter({ hasText: 'Press banca' }))
+  const row = page.getByRole('listitem').filter({ hasText: 'Press banca' })
+  await expect(row.getByText(LARGA, { exact: true })).toBeVisible()
+  await expect(row.getByText('Con tu RM: 40 · 50 · 60', { exact: false })).toBeVisible()
+  await fits(page, row)
+  await textFits(row)
   await testInfo.attach('rutina-320', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

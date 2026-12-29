@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRepos } from '../data/ReposProvider'
 import { loadEffects } from '../domain/load'
+import { SlashBreaks } from './SlashBreaks'
 import type { Estimate } from '../domain/rm'
 import { formatWeight, parseWeight } from '../domain/text'
 import { DOUBLE_TAP_MS } from '../lib/touch'
@@ -109,7 +110,7 @@ export function MaxSheet({ exerciseName, currentKg, estimate, targetLoads, week,
           )}
           {effects.length > 0 && (
             <div aria-live="polite" className="flex flex-col gap-1 rounded-xl border border-accent px-3.5 py-3 text-[15px] font-semibold">
-              {effects.map((line) => <p key={line} className="m-0">{line}</p>)}
+              {effects.map((line) => <p key={line} className="m-0 min-w-0"><SlashBreaks text={line} /></p>)}
             </div>
           )}
           {error && <p role="alert" className="m-0 text-sm font-semibold text-warn">{error}</p>}
