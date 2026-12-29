@@ -17,6 +17,8 @@ export type Session = Stamped & { routineId: string; dayId: string; startedAt: s
 export type SetLog = Stamped & { sessionId: string; itemId?: string; exerciseName: string; exerciseKey: string; setNumber: number;
   weightKg?: number; reps?: number; durationSeconds?: number; doneAt: string }
 export type ExerciseMax = Stamped & { exerciseName: string; exerciseKey: string; weightKg: number; source: 'manual' | 'estimated'; setAt: string }
+/** Un renombre: el `id` es la clave del nombre viejo y `renamedAt` ordena los cambios (ver `domain/aliases.ts`). */
+export type ExerciseAlias = Stamped & { fromName: string; toName: string; renamedAt: string }
 /** `timeOfDay` es "HH:MM" y `days` va de 1 (lunes) a 7 (domingo). */
 export type Reminder = Stamped & { name: string; timeOfDay: string; days: number[]; isActive: boolean }
 /** Lo tomado: `id` es `<reminderId>:<day>`, `day` es "AAAA-MM-DD" y `name`, el que tenía el aviso al marcarlo. */

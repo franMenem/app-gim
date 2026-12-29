@@ -1,7 +1,8 @@
 import type { EntryData } from '../domain/food/amount'
 import type { CustomFoodData } from '../domain/food/customFood'
+import type { RenameKind } from '../domain/rename'
 import type {
-  CalorieGoal, CustomFood, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
+  CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
   SessionOverrides, SetLog,
 } from '../domain/types'
 
@@ -16,11 +17,46 @@ export interface RoutineRepo {
   setWeek(routineId: string, week: number, cutAt?: string): Promise<void>
   remove(routineId: string): Promise<void>
   getItem(itemId: string): Promise<RoutineItem | undefined>
-  updateItem(item: RoutineItem): Promise<void>
+  /**
+   * Sin `edit` guarda la fila tal cual. Con `edit` respeta lo que no se tocó en el editor y, si cambió el nombre,
+   * puede devolver una pregunta en vez de guardar.
+   */
+  updateItem(item: RoutineItem, edit?: ItemEdit): Promise<RenameResult>
   addItem(dayId: string, draft: ItemDraft, position: number): Promise<RoutineItem>
   removeItem(itemId: string): Promise<void>
   moveItem(itemId: string, toPosition: number): Promise<void>
   countDays(): Promise<Record<string, number>>                             // días por rutina; la que no tiene ninguno no está
+}
+
+/** La pregunta que hace falta antes de guardar un nombre nuevo. */
+export type AskKind = Extract<RenameKind, 'ask' | 'reserved'>
+export type ItemEdit = {
+  /** Sin esto no se tocó el campo nombre y queda el guardado, aunque haya cambiado con el editor abierto. */
+  name?: { openedWith: string; answer?: { kind: AskKind; same: boolean; current: string } }
+  keepAlternatives?: boolean
+}
+/** Un ejercicio de una rutina que va a cambiar de nombre. */
+export type RenamePlace = { routineId: string; routine: string; day: string }
+export type NameStats = { sessions: number; maxKg?: number }
+export type RenameQuestion = {
+  kind: AskKind
+  from: string
+  to: string
+  /** El nombre actual del ejercicio que ya usa `to`. */
+  current: string
+  places: RenamePlace[]
+  old: NameStats
+  next: NameStats
+  /** El RM que valdría al juntarlos. */
+  joinedMaxKg?: number
+}
+/** `changed`: la situación cambió entre la pregunta y la respuesta, y no se escribió nada. */
+export type RenameResult = { status: 'saved' } | { status: 'changed' } | { status: 'question'; question: RenameQuestion }
+
+export interface AliasRepo {
+  list(): Promise<ExerciseAlias[]>
+  /** Vuelve a separar el nombre anterior de clave `key`. */
+  separate(key: string): Promise<void>
 }
 
 export interface SessionRepo {
@@ -100,5 +136,5 @@ export interface FoodRepo {
 }
 
 export type Repos = {
-  routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo
+  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo
 }

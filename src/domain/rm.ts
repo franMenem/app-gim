@@ -1,6 +1,6 @@
+import { NO_NAMES, type ExerciseNames } from './aliases'
 import { summarizeHistory } from './history'
 import { hasPercent } from './load'
-import { exerciseKey } from './text'
 import type { ExerciseMax, RoutineItem, SetLog } from './types'
 
 export type Estimate = { kg: number; weightKg: number; reps: number; doneAt: string; rough: boolean }
@@ -84,15 +84,15 @@ export function estimatePoints(logs: SetLog[]): Array<{ date: string; value: num
 export type ClosingProposal = { key: string; name: string; current?: ExerciseMax; estimate: Estimate; targetLoads: string[] }
 
 /** Lo que se pregunta al terminar: `logs` son las series de la sesión que se cierra. */
-export function closingProposals({ items, logs, maxes, now }: {
-  items: RoutineItem[]; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date
+export function closingProposals({ items, logs, maxes, now, names = NO_NAMES }: {
+  items: RoutineItem[]; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date; names?: ExerciseNames
 }): ClosingProposal[] {
   const sorted = [...items].sort((a, b) => a.position - b.position)
   // Cuenta lo que se hizo, no lo que decía la rutina: así entra la alternativa con la carga del ejercicio que reemplazó.
   const done = new Map<string, { name: string; targetLoads: Set<string> }>()
   const add = (log: SetLog, targetLoad?: string) => {
-    const key = exerciseKey(log.exerciseName)
-    const entry = done.get(key) ?? { name: log.exerciseName, targetLoads: new Set<string>() }
+    const key = names.keyOf(log.exerciseName)
+    const entry = done.get(key) ?? { name: names.show(log.exerciseName), targetLoads: new Set<string>() }
     if (targetLoad !== undefined && hasPercent(targetLoad)) entry.targetLoads.add(targetLoad)
     done.set(key, entry)
   }
@@ -103,7 +103,7 @@ export function closingProposals({ items, logs, maxes, now }: {
   return [...done].flatMap(([key, { name, targetLoads }]) => {
     const current = maxes.get(key)
     if (!current && !targetLoads.size) return []
-    const estimate = proposalFor(logs.filter((l) => exerciseKey(l.exerciseName) === key), current, now)
+    const estimate = proposalFor(logs.filter((l) => names.keyOf(l.exerciseName) === key), current, now)
     if (!estimate || estimate.rough) return []
     return [{ key, name, current, estimate, targetLoads: [...targetLoads] }]
   })

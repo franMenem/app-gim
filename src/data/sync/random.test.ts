@@ -39,11 +39,13 @@ let ties = 0
 /** Sesiones abiertas sin rutina por una vuelta atrás (ver la excepción al final de la corrida). */
 let strandedCases = 0
 /** Lo que se sumó después de los entrenamientos: nada lo arregla ni lo revive solo. */
-const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals'])
+const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases'])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
 const maxCases = { removed: 0, oldBackups: 0 }
 /** Semanas elegidas, cortes, sesiones terminadas con su semana y las que la recibieron de un arreglo automático. */
 const weekCases = { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 }
+/** Y por los nombres: cambios con "Sí" y nombres separados. */
+const nameCases = { renamed: 0, separated: 0, lostWithAliases: 0, rolledBackWithAliases: 0, beforeBreak: 0, afterBreak: 0 }
 /** Y por lo propio de la comida. */
 const foodCases = { removed: 0, goalsAgain: 0, oldBackups: 0 }
 
@@ -94,6 +96,11 @@ async function run(seed: number): Promise<void> {
   const chance = (p: number) => random() < p
   const pick = <T>(list: T[]): T | undefined => (list.length ? list[int(list.length)] : undefined)
   const trace: string[] = []
+  // los nombres salen de otra secuencia: sumarlos no cambia qué hace cada semilla con el resto
+  const nameRandom = mulberry32(seed ^ 0x4e4d)
+  const nameChance = (p: number) => nameRandom() < p
+  const nameInt = (n: number) => Math.floor(nameRandom() * n)
+  const nameOf = <T>(list: T[]): T | undefined => (list.length ? list[nameInt(list.length)] : undefined)
   const log = (text: string) => trace.push(text)
 
   const server: FakeServer = createFakeServer({ pageSize: 2 + int(12) })
@@ -245,6 +252,7 @@ async function run(seed: number): Promise<void> {
       if (chance(0.4)) delete backup.foodEntries
       if (chance(0.4)) delete backup.customFoods
       if (chance(0.4)) delete backup.calorieGoals
+      if (nameChance(0.3)) delete backup.exerciseAliases
       backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
@@ -341,6 +349,31 @@ async function run(seed: number): Promise<void> {
       say(`objetivo del ${day}`)
       await write(d, () => d.food.setGoal(day, chance(0.7) ? 1200 + 50 * int(20) : undefined))
     }
+  }
+
+  /** Renombrar y separar, sobre pocos nombres para que se crucen y armen círculos entre los dos dispositivos. */
+  async function rename(d: Device, share = 0.15): Promise<void> {
+    if (!nameChance(share)) return
+    at(d)
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    const alias = nameOf(await d.db.exerciseAliases.toArray())
+    if (alias && nameChance(0.3)) {
+      say(`separa ${alias.fromName}`)
+      nameCases.separated++
+      await write(d, () => d.aliases.separate(alias.id))
+      return
+    }
+    const item = nameOf(await d.db.routineItems.toArray())
+    if (!item) return
+    const changed = { ...item, name: `E${nameInt(6)}` }
+    const edit = { name: { openedWith: item.name }, keepAlternatives: true }
+    say(`cambia el nombre ${item.name} por ${changed.name}`)
+    await write(d, async () => {
+      const result = await d.routines.updateItem(changed, edit)
+      if (result.status !== 'question') return
+      nameCases.renamed++
+      await d.routines.updateItem(changed, { ...edit, name: { openedWith: item.name, answer: { kind: result.question.kind, same: true, current: result.question.current } } })
+    })
   }
 
   /** Tilda una de las primeras series del día, así los dos dispositivos se pisan seguido. */
@@ -493,12 +526,22 @@ async function run(seed: number): Promise<void> {
     }
     points.length = 0
     const back = ahead !== undefined && chance(0.6)
+    // un cambio de nombre sin subir justo antes de que la base se rompa, y otro apenas después
+    const changes = () => nameCases.renamed + nameCases.separated
+    const around = async () => {
+      const before = changes()
+      await rename(devices[nameInt(devices.length)]!, 0.5)
+      return changes() > before ? 1 : 0
+    }
+    nameCases.beforeBreak += await around()
+    if ([...server.rows.keys()].some(key => key.startsWith('exerciseAliases:'))) nameCases[back ? 'rolledBackWithAliases' : 'lostWithAliases']++
     log(back ? '--- la base vuelve a un punto anterior ---' : '--- la base se vacía ---')
     await losing(async () => (back ? server.rollback(point!) : server.wipe()))
     // solo pierden la marca los borrados que ya habían llegado; los pendientes se siguen exigiendo
     for (const [key, list] of writes) for (const w of list) if (w.row === undefined && delivered.has(`${key}@${w.stamp}`)) reset.add(w)
     // afuera de `losing`: lo que pierda la sincronización que se entera no tiene excusa
     if (back) await sync(ahead!, false)
+    nameCases.afterBreak += await around()
   }
 
   /** Cada fila tiene que haber quedado como la última vez que alguien la escribió. */
@@ -538,6 +581,7 @@ async function run(seed: number): Promise<void> {
       } else {
         await operate(d)
         await eat(d)
+        await rename(d)
       }
     }
 
@@ -601,12 +645,16 @@ test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async
   Object.assign(maxCases, { removed: 0, oldBackups: 0 })
   Object.assign(weekCases, { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 })
   Object.assign(foodCases, { removed: 0, goalsAgain: 0, oldBackups: 0 })
+  Object.assign(nameCases, { renamed: 0, separated: 0, lostWithAliases: 0, rolledBackWithAliases: 0, beforeBreak: 0, afterBreak: 0 })
   for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) await run(seed)
   if (RUNS >= 200) {
     expect(ties, 'arreglos empatados con distinto contenido').toBeGreaterThan(0)
     expect(maxCases.removed, 'RM borrados').toBeGreaterThan(0)
     expect(maxCases.oldBackups, 'respaldos sin RM restaurados').toBeGreaterThan(0)
     for (const [name, count] of Object.entries(weekCases)) expect(count, `semanas: ${name}`).toBeGreaterThan(0)
+    expect(nameCases.renamed, 'nombres cambiados').toBeGreaterThan(50)
+    expect(nameCases.separated, 'nombres separados').toBeGreaterThan(5)
+    for (const [name, count] of Object.entries(nameCases)) expect(count, `nombres: ${name}`).toBeGreaterThan(0)
     expect(foodCases.removed, 'comida borrada').toBeGreaterThan(50)
     expect(foodCases.goalsAgain, 'objetivos puestos de nuevo en un día').toBeGreaterThan(20)
     expect(foodCases.oldBackups, 'respaldos sin comida restaurados').toBeGreaterThan(5)

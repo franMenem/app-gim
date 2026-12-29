@@ -20,7 +20,7 @@ export const GUEST = 'app-gimnasio'
 export const NO_ROUTINES = 'Todavía no tenés rutinas.'
 export const TABLES = [
   'routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs',
-  'foodEntries', 'customFoods', 'calorieGoals',
+  'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases',
 ] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>

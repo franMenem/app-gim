@@ -9,12 +9,21 @@ type Props = {
   /** Botones de abajo: quedan fijos mientras la lista se desplaza. */
   footer: ReactNode
   onClose: () => void
+  /** Para nombres largos: parten donde sea y el título se desplaza con el cuerpo, así queda lugar para leer. */
+  longNames?: boolean
 }
 
 /** Hoja inferior con fondo atenuado. Se cierra con Escape o tocando afuera. */
-export function Sheet({ label, title, description, children, footer, onClose }: Props) {
+export function Sheet({ label, title, description, children, footer, onClose, longNames }: Props) {
   const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => dialog.current?.focus(), [])
+
+  const heading = (
+    <div className="flex flex-none flex-col gap-1">
+      <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{title}</h2>
+      {description && <p className="m-0 text-[15px] text-muted">{description}</p>}
+    </div>
+  )
 
   return (
     <div className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
@@ -26,14 +35,14 @@ export function Sheet({ label, title, description, children, footer, onClose }: 
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className="mx-auto flex max-h-[88dvh] w-full max-w-[480px] flex-col gap-4 rounded-t-[20px] border-t border-line bg-surface px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 outline-none"
+        className={`mx-auto flex max-h-[88dvh] w-full max-w-[480px] flex-col gap-4 rounded-t-[20px] border-t border-line bg-surface px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 outline-none${longNames ? ' [overflow-wrap:anywhere]' : ''}`}
       >
         <div className="h-[5px] w-10 flex-none self-center rounded-[3px] bg-line2" />
-        <div className="flex flex-none flex-col gap-1">
-          <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{title}</h2>
-          {description && <p className="m-0 text-[15px] text-muted">{description}</p>}
+        {!longNames && heading}
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+          {longNames && heading}
+          {children}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">{children}</div>
         <div className="flex flex-none flex-col gap-2">{footer}</div>
       </div>
     </div>

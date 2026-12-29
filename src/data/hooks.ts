@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { exerciseNames, NO_NAMES, type ExerciseNames } from '../domain/aliases'
 import { localDay, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
@@ -278,6 +279,18 @@ export function useExerciseLogs(key: string): SetLog[] | undefined {
 export function useAllLogs(): SetLog[] | undefined {
   const { history } = useRepos()
   return useLiveQuery(() => history.allLogs(), [history])
+}
+
+/** Cómo se llama hoy cada ejercicio. Si no se puede leer, como si ninguno hubiera cambiado de nombre. */
+export function useExerciseNames(): ExerciseNames | undefined {
+  const { aliases } = useRepos()
+  return useLiveQuery(async () => {
+    try {
+      return exerciseNames(await aliases.list())
+    } catch {
+      return NO_NAMES
+    }
+  }, [aliases])
 }
 
 const NO_MAXES = new Map<string, ExerciseMax>()

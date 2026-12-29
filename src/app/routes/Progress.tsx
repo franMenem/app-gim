@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FETCHING_TEXT } from '../../components/cloudTexts'
-import { useActiveTree, useAllLogs, useCurrentMaxes, useFirstSync } from '../../data/hooks'
+import { useActiveTree, useAllLogs, useCurrentMaxes, useExerciseNames, useFirstSync } from '../../data/hooks'
 import { headline } from '../../domain/history'
 import { progressGroups, type ProgressRow } from '../../domain/progress'
 import { formatWeight } from '../../domain/text'
@@ -59,11 +59,12 @@ export function Progress() {
   const tree = useActiveTree()
   const logs = useAllLogs()
   const maxes = useCurrentMaxes()
+  const names = useExerciseNames()
   const firstSync = useFirstSync()
   const [showHidden, setShowHidden] = useState(false)
   const groups = useMemo(
-    () => (tree === undefined || !logs || !maxes ? undefined : progressGroups(tree, logs, maxes, new Date())),
-    [tree, logs, maxes],
+    () => (tree === undefined || !logs || !maxes || !names ? undefined : progressGroups(tree, logs, maxes, new Date(), names)),
+    [tree, logs, maxes, names],
   )
 
   const empty = groups !== undefined && !groups.inRoutine.length && !groups.others.length

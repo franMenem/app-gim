@@ -6,7 +6,7 @@ import pytest
 
 from server.sync.tables import TABLES
 
-from .rows import T0, delete, exercise_max, put, routine, routine_day, routine_item, session, set_log, stamp
+from .rows import T0, delete, exercise_alias, exercise_max, put, routine, routine_day, routine_item, session, set_log, stamp
 
 
 def post(api, cursor=0, changes=(), schema=1):
@@ -492,6 +492,30 @@ def test_un_rm_borrado_llega_al_otro_y_vuelve_a_valer_el_anterior(api):
     body = iphone.sync()
     assert body["changes"] == [delete("exerciseMaxes", "m2", stamp(10))]
     assert iphone.rows == everything(api) == {("exerciseMaxes", "m1"): first}
+
+
+def test_un_nombre_anterior_va_y_vuelve_se_borra_y_revive(api):
+    iphone, compu = Device(api), Device(api)
+    first = exercise_alias(updated=stamp(1), renamedAt=stamp(1))
+    iphone.sync([put("exerciseAliases", first)])
+    assert compu.sync()["changes"] == [put("exerciseAliases", first)]
+    compu.sync([delete("exerciseAliases", "sentadila", stamp(2))])
+    assert iphone.sync()["changes"] == [delete("exerciseAliases", "sentadila", stamp(2))]
+    again = exercise_alias(updated=stamp(3), renamedAt=stamp(3), toName="Sentadilla trasera")
+    iphone.sync([put("exerciseAliases", again)])
+    compu.sync()
+    assert compu.rows == everything(api) == {("exerciseAliases", "sentadila"): again}
+
+
+def test_dos_cuentas_no_se_ven_los_nombres_anteriores(api, api_for):
+    other = api_for("beto")
+    mine = [put("exerciseAliases", exercise_alias(updated=stamp(5), toName="Prensa"))]
+    theirs = [put("exerciseAliases", exercise_alias(updated=stamp(1)))]
+    sync(api, 0, mine)
+    assert sync(other)["changes"] == []
+    assert sync(other, 0, theirs)["changes"] == theirs
+    sync(other, 0, [delete("exerciseAliases", "sentadila", stamp(9))])
+    assert sync(api)["changes"] == mine
 
 
 def test_dos_cuentas_no_se_ven_los_rm(api, api_for):

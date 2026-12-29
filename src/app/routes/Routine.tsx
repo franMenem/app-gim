@@ -6,12 +6,11 @@ import { SlashBreaks } from '../../components/SlashBreaks'
 import { WeekPicker } from '../../components/WeekPicker'
 import { box, outline, primary } from '../../components/accountStyles'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
+import { useActiveTree, useExerciseNames, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
 import { moveStep } from '../../domain/editing'
 import { formatPlannedKg, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
 import { routineWeek } from '../../domain/schedule'
-import { exerciseKey } from '../../domain/text'
 import type { RoutineDay, RoutineItem } from '../../domain/types'
 import { formatDose, plural, splitDayTitle } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
@@ -61,6 +60,7 @@ export function Routine() {
   const tree = useActiveTree()
   const open = useOpenSession()
   const maxes = useReadableMaxes()
+  const names = useExerciseNames()
   const [selectedDayId, setSelectedDayId] = useState<string>()
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -221,7 +221,7 @@ export function Routine() {
                             </span>
                             {editMode && <span className={`text-[13px] font-semibold ${transfer ? 'text-power' : ''}`}>{formatDose(item.sets, item.reps)}</span>}
                             {item.targetLoad && <span className="min-w-0 text-[13px] text-muted"><SlashBreaks text={item.targetLoad} /></span>}
-                            {maxes && <PlannedLine targetLoad={item.targetLoad} week={week?.week} maxKg={maxes.get(exerciseKey(item.name))?.weightKg} />}
+                            {maxes && names && <PlannedLine targetLoad={item.targetLoad} week={week?.week} maxKg={maxes.get(names.keyOf(item.name))?.weightKg} />}
                           </span>
                           {editMode ? (
                             <span className="-mr-2 flex flex-none items-center">

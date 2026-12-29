@@ -62,6 +62,19 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
             assert conn.execute(f"select count(*) from {table}").fetchone() == (0,)
 
 
+def test_una_base_que_ya_tiene_hasta_la_007_suma_los_nombres_anteriores(empty_pg, monkeypatch, tmp_path):
+    before = [name for name in MIGRATIONS if name < "008"]
+    for name in before:
+        (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr("server.migrate.MIGRATIONS", tmp_path)
+        assert migrate(empty_pg) == before
+    assert migrate(empty_pg) == [name for name in MIGRATIONS if name not in before]
+    assert "008_exercise_aliases.sql" in [name for name, _ in applied(empty_pg)]
+    with psycopg.connect(empty_pg) as conn:
+        assert conn.execute("select count(*) from exercise_aliases").fetchone() == (0,)
+
+
 def test_las_columnas_coinciden_con_los_modelos(pg):
     common = {"owner_id", "rev", "deleted_at"}
     with psycopg.connect(pg) as conn:

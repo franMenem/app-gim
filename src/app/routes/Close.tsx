@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { MaxProposals } from '../../components/MaxProposals'
 import { Stepper } from '../../components/Stepper'
 import { useRepos } from '../../data/ReposProvider'
-import { useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useExerciseNames, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { RoutineItem } from '../../domain/types'
 import { minutesSince, plural } from '../../lib/format'
 
@@ -21,6 +21,7 @@ export function Close() {
   const tree = useSessionTree(session)
   const week = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
+  const names = useExerciseNames()
   const finishing = useRef(false)
   /** La sesión que se está cerrando: las respuestas son de esa y de ninguna otra. */
   const closingId = useRef<string>()
@@ -41,12 +42,16 @@ export function Close() {
   // la sincronización puede dejar abierta otra sesión: no se la cierra con lo que se estaba respondiendo
   closingId.current ??= session.id
   if (closingId.current !== session.id) return <Navigate to="/" replace />
-  if (logs === undefined || week === undefined) return loading
+  if (logs === undefined || week === undefined || names === undefined) return loading
 
   const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))
   const isDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => done.has(`${item.id}#${n}`))
   const pending = day.items.filter((i) => !isDone(i))
-  const swaps = day.items.flatMap((i) => (session.overrides.swaps[i.id] ? [{ from: i.name, to: session.overrides.swaps[i.id] }] : []))
+  const swaps = day.items.flatMap((i) => {
+    const to = session.overrides.swaps[i.id]
+    // tras juntar dos nombres, el cambio elegido puede ser el mismo ejercicio
+    return to && names.keyOf(to) !== names.keyOf(i.name) ? [{ from: i.name, to: names.show(to) }] : []
+  })
 
   const summary = [
     swaps.length > 0 && `Cambiaste ${swaps.map((s) => `${s.from} por ${s.to}`).join(' y ')}.`,

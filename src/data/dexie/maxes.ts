@@ -4,18 +4,27 @@ import type { MaxRepo } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import { currentMax, newestFirst, nextSetAt } from '../../domain/rm'
 import { exerciseKey } from '../../domain/text'
+import { readNames } from './aliases'
 import type { ExerciseMax } from '../../domain/types'
 
 export function createMaxRepo(db: GymDb): MaxRepo {
-  const forExercise = async (key: string) => (await db.exerciseMaxes.where('exerciseKey').equals(key).toArray()).sort(newestFirst)
+  /** Los de todos los nombres que tuvo el ejercicio, el vigente primero. */
+  const forExercise = async (key: string) => {
+    const keys = (await readNames(db)).keysOf(key)
+    return (await db.exerciseMaxes.where('exerciseKey').anyOf(keys).toArray()).sort(newestFirst)
+  }
 
   return {
-    list: () => db.exerciseMaxes.toArray(),
+    // con la clave final: así los de nombres juntados cuentan como del mismo ejercicio
+    async list() {
+      const names = await readNames(db)
+      return (await db.exerciseMaxes.toArray()).map(row => ({ ...row, exerciseKey: names.keyOf(row.exerciseKey) }))
+    },
 
     forExercise,
 
     async add({ exerciseName, weightKg, source }) {
-      return db.transaction('rw', db.exerciseMaxes, db.outbox, db.meta, async () => {
+      return db.transaction('rw', db.exerciseMaxes, db.exerciseAliases, db.outbox, db.meta, async () => {
         const key = exerciseKey(exerciseName)
         const now = new Date()
         const row: ExerciseMax = {

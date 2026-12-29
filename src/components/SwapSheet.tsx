@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { NO_NAMES, type ExerciseNames } from '../domain/aliases'
 import type { RoutineItem } from '../domain/types'
 import { cancelButton, primaryButton, Sheet } from './Sheet'
 
@@ -9,6 +10,8 @@ type Props = {
   /** `name` es una alternativa del ejercicio o su nombre original (para volver atrás). */
   onChoose: (name: string) => void
   onClose: () => void
+  /** Para comparar por ejercicio y no por cómo está escrito. */
+  names?: ExerciseNames
 }
 
 const radio = (selected: boolean) => (
@@ -18,15 +21,17 @@ const radio = (selected: boolean) => (
 )
 
 /** Hoja "Cambiar ejercicio": elegir una alternativa para hoy o volver al ejercicio de la rutina. */
-export function SwapSheet({ item, currentName, onChoose, onClose }: Props) {
+export function SwapSheet({ item, currentName, onChoose, onClose, names = NO_NAMES }: Props) {
+  const same = (a: string, b: string) => names.keyOf(a) === names.keyOf(b)
   const [selected, setSelected] = useState(currentName)
-  const swapped = currentName !== item.name
+  const swapped = !same(currentName, item.name)
   const originalLabel = swapped ? `Volver a ${item.name}` : `Mantener ${item.name}`
-  const unchanged = selected === currentName
+  const unchanged = same(selected, currentName)
+  const original = same(selected, item.name)
 
   const label = unchanged
     ? `Mantener ${currentName}`
-    : selected === item.name ? `Volver a ${item.name}` : `Cambiar por ${selected}`
+    : original ? `Volver a ${item.name}` : `Cambiar por ${selected}`
 
   if (item.alternatives.length === 0) {
     return (
@@ -55,7 +60,7 @@ export function SwapSheet({ item, currentName, onChoose, onClose }: Props) {
       onClose={onClose}
     >
       {item.alternatives.map((alt) => {
-        const on = selected === alt.name
+        const on = same(selected, alt.name)
         return (
           <button
             key={alt.name}
@@ -74,11 +79,11 @@ export function SwapSheet({ item, currentName, onChoose, onClose }: Props) {
       })}
       <button
         type="button"
-        aria-pressed={selected === item.name}
+        aria-pressed={original}
         onClick={() => setSelected(item.name)}
-        className={`flex min-h-14 flex-none items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${selected === item.name ? 'border-2 border-accent bg-ground' : 'border border-line'}`}
+        className={`flex min-h-14 flex-none items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${original ? 'border-2 border-accent bg-ground' : 'border border-line'}`}
       >
-        {radio(selected === item.name)}
+        {radio(original)}
         <span className="flex-1 text-base font-semibold text-soft">{originalLabel}</span>
       </button>
     </Sheet>

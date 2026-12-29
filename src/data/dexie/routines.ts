@@ -5,6 +5,7 @@ import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import type { RoutineDay, RoutineItem } from '../../domain/types'
 import { lastWeek } from '../../domain/schedule'
 import { bySortedPosition, readTree } from './read'
+import { renameTables, saveRenamedItem } from './aliases'
 
 const now = () => new Date().toISOString()
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max)
@@ -138,13 +139,16 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
 
     getItem: itemId => db.routineItems.get(itemId),
 
-    async updateItem(item) {
-      await db.transaction('rw', db.routineItems, db.outbox, db.meta, async () => {
+    async updateItem(item, edit) {
+      return db.transaction('rw', renameTables(db), async () => {
         const stored = await db.routineItems.get(item.id)
         if (!stored) throw new Error('El ejercicio no existe')
-        const changed = { ...item, createdAt: stored.createdAt, updatedAt: await nextStamp(db) }
+        const written = edit?.keepAlternatives ? { ...item, alternatives: stored.alternatives } : item
+        if (edit?.name) return saveRenamedItem(db, stored, written, edit.name)
+        const changed = { ...written, ...(edit ? { name: stored.name } : {}), createdAt: stored.createdAt, updatedAt: await nextStamp(db) }
         await db.routineItems.put(changed)
         await trackPut(db, 'routineItems', [changed])
+        return { status: 'saved' as const }
       })
     },
 

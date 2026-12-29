@@ -12,6 +12,8 @@ export type ExerciseCardProps = {
   item: RoutineItem
   /** Nombre que se ve y con el que se guardan las series (el de la alternativa si se cambió). */
   name: string
+  /** Si es otro ejercicio que el de la rutina; sin esto, se compara el texto. */
+  swapped?: boolean
   /** "A1", "B2"… cuando el ejercicio forma parte de un grupo. */
   label?: string
   /** Estilo de transferencia explosiva (segundo ejercicio de un grupo del archivo). */
@@ -45,7 +47,7 @@ const icon = (path: string) => (
 export function ExerciseCard(props: ExerciseCardProps) {
   const { item, name, label, power, sets, load, lastTimeText, restText, canJoin } = props
   const [noteOpen, setNoteOpen] = useState(false)
-  const swapped = name !== item.name
+  const swapped = props.swapped ?? name !== item.name
 
   // con los kilos calculados (o a la espera del RM) el objetivo va en su propio renglón
   const target = load?.state === 'ready' || load?.state === 'noMax' ? undefined : item.targetLoad && `Objetivo ${item.targetLoad}`
