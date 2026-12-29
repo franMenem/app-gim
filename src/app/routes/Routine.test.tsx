@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Routine } from './Routine'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
 import { db } from '../../data/db'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 import type { RoutineTree } from '../../domain/types'
 
 let tree: RoutineTree
@@ -220,6 +221,13 @@ describe('semana', () => {
     await db.routines.update(tree.routine.id, { activatedAt: START })
   })
 
+  /** Un entrenamiento terminado, con una serie. */
+  async function train(dayId: string) {
+    const session = await repos.sessions.start(tree.routine.id, dayId)
+    await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
+    await repos.sessions.finish(session.id, {})
+  }
+
   test('sin duración ni cargas por semana no hay control', async () => {
     await repos.routines.setDuration(tree.routine.id, undefined)
     renderRoutine()
@@ -250,41 +258,83 @@ describe('semana', () => {
     expect((await stored()).currentWeek).toBe(3)
   })
 
-  test('+ guarda la semana con comienzo ahora y los kilos cambian solos, sin entrar en edición', async () => {
+  test('+ guarda solo la semana y los kilos cambian, sin entrar en edición', async () => {
     await repos.routines.updateItem({ ...tree.days[0].items[0], targetLoad: 'Sem 1: 50% · Sem 2: 80%' })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
     const { user } = renderRoutine()
     expect(await screen.findByText('Esta semana: 50 kg')).toBeInTheDocument()
-    const before = Date.now()
     await user.click(await more())
     expect(await screen.findByText('Esta semana: 80 kg')).toBeInTheDocument()
-    expect(Date.parse((await stored()).weekStartedAt!)).toBeGreaterThanOrEqual(before)
+    expect((await stored()).currentWeek).toBe(2)
+    expect('weekCutAt' in (await stored())).toBe(false)
   })
 
-  test('volver a la semana con la que se abrió la pantalla recupera su comienzo', async () => {
+  test('sin semana elegida, muestra la propuesta y + la contesta partiendo de ella', async () => {
+    await db.routines.update(tree.routine.id, { activatedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString() })
+    await train(tree.days[0].id)
+    await db.routines.update(tree.routine.id, { currentWeek: undefined })
     const { user } = renderRoutine()
-    await user.click(await more())
-    await user.click(await more())
     await shows('3 de 5')
-    await user.click(await less())
-    await shows('2 de 5')
-    expect((await stored()).weekStartedAt).not.toBe(START)
-    await user.click(await less())
-    await shows('1 de 5')
-    expect(await stored()).toMatchObject({ currentWeek: 1, weekStartedAt: START })
+    await user.click(await more())
+    await shows('4 de 5')
+    expect((await stored()).currentWeek).toBe(4)
   })
 
-  test('si la semana cambió desde otro lado, no restaura el comienzo viejo', async () => {
+  const back = () => screen.queryByRole('button', { name: 'Volver a la semana 1' })
+  const confirmation = () => screen.queryByRole('group', { name: 'Los días hechos dejan de contar.' })
+  const wait = () => new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
+
+  test('"Volver a la semana 1" aparece solo en la última, pide confirmar y pone la 1 y el corte', async () => {
+    await repos.routines.setWeek(tree.routine.id, 4)
     const { user } = renderRoutine()
-    await shows('1 de 5')
-    // otro dispositivo pasó a la 2 y volvió a la 1: lo que se abrió ya no vale
-    const other = '2026-10-15T10:00:00.000Z'
-    await repos.routines.setWeek(tree.routine.id, 1, other)
+    await shows('4 de 5')
+    expect(back()).not.toBeInTheDocument()
     await user.click(await more())
-    await shows('2 de 5')
-    await user.click(await less())
+    await shows('5 de 5')
+
+    await user.click(back()!)
+    await user.click(within(confirmation()!).getByRole('button', { name: 'Cancelar' }))
+    expect(confirmation()).not.toBeInTheDocument()
+    expect((await stored()).currentWeek).toBe(5)
+
+    await user.click(back()!)
+    await wait()
+    const before = Date.now()
+    await user.click(within(confirmation()!).getByRole('button', { name: 'Sí, volver a la 1' }))
     await shows('1 de 5')
-    expect((await stored()).weekStartedAt).toBe(other)
+    expect(confirmation()).not.toBeInTheDocument()
+    expect(back()).not.toBeInTheDocument()
+    expect(Date.parse((await stored()).weekCutAt!)).toBeGreaterThanOrEqual(before)
+  })
+
+  test('el segundo toque de un toque doble no confirma', async () => {
+    await repos.routines.setWeek(tree.routine.id, 5)
+    renderRoutine()
+    await shows('5 de 5')
+    fireEvent.click(back()!)
+    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Sí, volver a la 1' }))
+    expect(confirmation()).toBeInTheDocument()
+    expect((await stored()).currentWeek).toBe(5)
+  })
+
+  test('si se baja de la última, la confirmación se va y no vuelve sola', async () => {
+    await repos.routines.setWeek(tree.routine.id, 5)
+    const { user } = renderRoutine()
+    await shows('5 de 5')
+    await user.click(back()!)
+    await user.click(await less())
+    await shows('4 de 5')
+    expect(confirmation()).not.toBeInTheDocument()
+    await user.click(await more())
+    await shows('5 de 5')
+    expect(confirmation()).not.toBeInTheDocument()
+  })
+
+  test('con una sola semana no ofrece volver', async () => {
+    await repos.routines.setDuration(tree.routine.id, 1)
+    renderRoutine()
+    await shows('1 de 1')
+    expect(back()).not.toBeInTheDocument()
   })
 
   test('con una sesión abierta también se puede cambiar', async () => {

@@ -3,10 +3,9 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { HistoryChart } from '../../components/HistoryChart'
 import { MaxSheet, ROUGH_ESTIMATE } from '../../components/MaxSheet'
 import { MaxList } from '../../components/MaxList'
-import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes } from '../../data/hooks'
+import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes, useRoutineWeek } from '../../data/hooks'
 import { headline, summarizeHistory } from '../../domain/history'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
-import { routineWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import type { ExerciseMax, SetLog } from '../../domain/types'
 import { formatDayMonth, formatShortDate } from '../../lib/format'
@@ -82,6 +81,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
 
   const maxes = useExerciseMaxes(key)
   const tree = useActiveTree()
+  const week = useRoutineWeek(tree)?.week
   const [chart, setChart] = useState<'weight' | 'max'>('weight')
   const [sheet, setSheet] = useState<{ estimate?: Estimate }>()
 
@@ -106,7 +106,6 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const estimates = estimatePoints(logs)
   const showEstimates = chart === 'max' && estimates.length > 0
   const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => exerciseKey(i.name) === key).map((i) => i.targetLoad)
-  const week = tree ? routineWeek(tree)?.week : undefined
   const tab = (value: 'weight' | 'max', text: string) => {
     const active = (value === 'max') === showEstimates
     return (

@@ -153,6 +153,16 @@ describe('cerrar la sesión', () => {
     expect(await repos.sessions.logsForSession(session.id)).toHaveLength(squat.sets)
   })
 
+  test('al terminar queda escrita la semana que se veía', async () => {
+    await repos.routines.setDuration(tree.routine.id, 6)
+    await repos.routines.setWeek(tree.routine.id, 3)
+    await logAll(squat)
+    const { user } = renderClose()
+    await user.click(await screen.findByRole('button', { name: 'Terminar sin responder' }))
+    await screen.findByText('Inicio')
+    expect((await db.sessions.get(session.id))?.week).toBe(3)
+  })
+
   test('sin sesión abierta vuelve al inicio y mientras carga no muestra el resumen', async () => {
     await repos.sessions.finish(session.id, {})
     renderClose()

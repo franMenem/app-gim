@@ -3,8 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { MaxProposals } from '../../components/MaxProposals'
 import { Stepper } from '../../components/Stepper'
 import { useRepos } from '../../data/ReposProvider'
-import { useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
-import { routineWeek } from '../../domain/schedule'
+import { useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { RoutineItem } from '../../domain/types'
 import { minutesSince, plural } from '../../lib/format'
 
@@ -20,6 +19,7 @@ export function Close() {
   const navigate = useNavigate()
   const session = useOpenSession()
   const tree = useSessionTree(session)
+  const week = useRoutineWeek(tree)
   const logs = useSessionLogs(session?.id)
   const finishing = useRef(false)
   /** La sesión que se está cerrando: las respuestas son de esa y de ninguna otra. */
@@ -41,7 +41,7 @@ export function Close() {
   // la sincronización puede dejar abierta otra sesión: no se la cierra con lo que se estaba respondiendo
   closingId.current ??= session.id
   if (closingId.current !== session.id) return <Navigate to="/" replace />
-  if (logs === undefined) return loading
+  if (logs === undefined || week === undefined) return loading
 
   const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))
   const isDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => done.has(`${item.id}#${n}`))
@@ -110,7 +110,7 @@ export function Close() {
       </ul>
       <p className="m-0 -mt-2 text-sm text-muted">{summary}</p>
 
-      {!empty && <MaxProposals items={day.items} logs={logs} week={tree ? routineWeek(tree)?.week : undefined} />}
+      {!empty && <MaxProposals items={day.items} logs={logs} week={week?.week} />}
 
       {empty ? (
         <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">

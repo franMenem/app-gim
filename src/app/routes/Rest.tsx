@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useMetaValue, useOpenSession, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useCurrentMaxes, useMetaValue, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import { plannedLoad } from '../../domain/load'
 import { effectiveName } from '../../domain/overrides'
 import { buildUnits, nextSet, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor, type Prefill } from '../../domain/prefill'
-import { routineWeek } from '../../domain/schedule'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import { remainingSeconds, shiftEnd } from '../../domain/timer'
 import type { RoutineItem, SessionOverrides, SetLog } from '../../domain/types'
@@ -72,6 +71,7 @@ export function Rest() {
   const restFor = useMetaValue('restFor')
   const session = useOpenSession()
   const tree = useSessionTree(session)
+  const week = useRoutineWeek(tree)?.week
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
   const now = useNow(TICK_MS)
@@ -155,7 +155,6 @@ export function Rest() {
   // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
   let nextValues: string | undefined
   if (next && nextItem && nextName && currentMax && lastSession && lastSession.key === nextKey) {
-    const week = tree ? routineWeek(tree)?.week : undefined
     const load = plannedLoad(nextItem.targetLoad, week, currentMax.get(exerciseKey(nextName))?.weightKg)
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }

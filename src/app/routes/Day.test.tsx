@@ -817,6 +817,20 @@ describe('carga por porcentaje del RM', () => {
     expect(await within(await card('Back Squat')).findByText('75% de tu RM de 100 kg')).toBeInTheDocument()
   })
 
+  test('sin semana elegida y ya entrenada, los kilos son los de la semana propuesta por fecha', async () => {
+    await load(squat, 'Sem 1-2: 50% · Sem 3-4: 80%')
+    await repos.routines.setDuration(tree.routine.id, 6)
+    await db.routines.update(tree.routine.id, { activatedAt: daysAgo(15), currentWeek: undefined })
+    await earlierSession()
+    await db.setLogs.add({
+      id: 'antes', sessionId: (await db.sessions.filter((s) => s.id !== session.id).first())!.id, exerciseName: 'Back Squat',
+      exerciseKey: 'back squat', setNumber: 1, reps: 5, doneAt: daysAgo(8), createdAt: daysAgo(8), updatedAt: daysAgo(8),
+    })
+    await addMax('Back Squat', 100)
+    renderDay()
+    expect(await within(await card('Back Squat')).findByText('80% de tu RM de 100 kg')).toBeInTheDocument()
+  })
+
   test('la semana es la elegida en la rutina: al cambiarla cambian los kilos, y no la fecha de la sesión', async () => {
     await load(squat, 'Sem 1: 50% · Sem 2-4: 80%')
     await db.routines.update(tree.routine.id, { activatedAt: daysAgo(30) })
