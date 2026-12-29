@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { MaxProposals } from '../../components/MaxProposals'
 import { Stepper } from '../../components/Stepper'
 import { useRepos } from '../../data/ReposProvider'
-import { useExerciseNames, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useExerciseNames, useInjuries, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { RoutineItem } from '../../domain/types'
 import { minutesSince, plural } from '../../lib/format'
 
@@ -25,8 +25,8 @@ export function Close() {
   const finishing = useRef(false)
   /** La sesión que se está cerrando: las respuestas son de esa y de ninguna otra. */
   const closingId = useRef<string>()
-  const [heel, setHeel] = useState<number>()
-  const [knee, setKnee] = useState<number>()
+  const injuries = useInjuries()
+  const [pains, setPains] = useState<Record<string, number>>({})
   const [notes, setNotes] = useState('')
   const [failed, setFailed] = useState(false)
   const [discardFailed, setDiscardFailed] = useState(false)
@@ -42,7 +42,7 @@ export function Close() {
   // la sincronización puede dejar abierta otra sesión: no se la cierra con lo que se estaba respondiendo
   closingId.current ??= session.id
   if (closingId.current !== session.id) return <Navigate to="/" replace />
-  if (logs === undefined || week === undefined || names === undefined) return loading
+  if (logs === undefined || week === undefined || names === undefined || injuries === undefined) return loading
 
   const done = new Set(logs.flatMap((l) => (l.itemId === undefined ? [] : [`${l.itemId}#${l.setNumber}`])))
   const isDone = (item: RoutineItem) => Array.from({ length: item.sets }, (_, i) => i + 1).every((n) => done.has(`${item.id}#${n}`))
@@ -59,6 +59,7 @@ export function Close() {
   ].filter(Boolean).join(' ')
 
   const empty = logs.length === 0
+  const asked = injuries.filter((i) => i.isActive)
 
   async function discard() {
     if (finishing.current) return
@@ -75,7 +76,7 @@ export function Close() {
     }
   }
 
-  async function finish(closing: { heelPain?: number; kneePain?: number; notes?: string }) {
+  async function finish(closing: { pains?: Record<string, number>; notes?: string }) {
     if (finishing.current) return
     finishing.current = true
     setFailed(false)
@@ -113,7 +114,7 @@ export function Close() {
           <span className="text-[13px] text-muted">{plural(swaps.length, 'cambio', 'cambios').replace(/^\d+ /, '')}</span>
         </li>
       </ul>
-      <p className="m-0 -mt-2 text-sm text-muted">{summary}</p>
+      <p className="m-0 -mt-2 text-sm text-muted [overflow-wrap:anywhere]">{summary}</p>
 
       {!empty && <MaxProposals items={day.items} logs={logs} week={week?.week} />}
 
@@ -124,14 +125,19 @@ export function Close() {
         </section>
       ) : (
         <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="m-0 text-lg font-bold">¿Cómo quedaron las lesiones?</h2>
-            <span className="text-sm text-muted">Opcional. 0 es nada, 10 es el peor dolor.</span>
-          </div>
-          <Stepper label="Talón" value={heel} onChange={setHeel} />
-          <div className="border-t border-line pt-4">
-            <Stepper label="Rodilla" value={knee} onChange={setKnee} />
-          </div>
+          {asked.length > 0 && (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <h2 className="m-0 text-lg font-bold">¿Cómo quedaron las lesiones?</h2>
+                <span className="text-sm text-muted">Opcional. 0 es nada, 10 es el peor dolor.</span>
+              </div>
+              {asked.map((injury, index) => (
+                <div key={injury.id} className={index > 0 ? 'border-t border-line pt-4' : undefined}>
+                  <Stepper label={injury.name} value={pains[injury.id]} onChange={(value) => setPains((all) => ({ ...all, [injury.id]: value }))} />
+                </div>
+              ))}
+            </>
+          )}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="nota-sesion" className="text-[15px] font-semibold">Nota de la sesión</label>
             <textarea
@@ -158,14 +164,19 @@ export function Close() {
           <>
             <button
               type="button"
-              onClick={() => finish({ ...(heel !== undefined ? { heelPain: heel } : {}), ...(knee !== undefined ? { kneePain: knee } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })}
+              onClick={() => finish({
+                pains: Object.fromEntries(asked.flatMap((i) => (pains[i.id] === undefined ? [] : [[i.id, pains[i.id]]]))),
+                ...(notes.trim() ? { notes: notes.trim() } : {}),
+              })}
               className="h-14 rounded-xl bg-accent text-[17px] font-bold text-onaccent"
             >
               Guardar y terminar
             </button>
-            <button type="button" onClick={() => finish({})} className="h-12 font-semibold text-soft">
-              Terminar sin responder
-            </button>
+            {asked.length > 0 && (
+              <button type="button" onClick={() => finish({})} className="h-12 font-semibold text-soft">
+                Terminar sin responder
+              </button>
+            )}
           </>
         )}
       </div>

@@ -1,9 +1,11 @@
 import { NO_NAMES, type ExerciseNames } from './aliases'
+import { cleanKg, halfKg, rmOf, type Body, type BodyResolver, type BodyState, type Rm } from './bodyweight'
 import { summarizeHistory } from './history'
 import { hasPercent } from './load'
 import type { ExerciseMax, RoutineItem, SetLog } from './types'
 
-export type Estimate = { kg: number; weightKg: number; reps: number; doneAt: string; rough: boolean }
+/** `kg` es el RM de lastre y `weightKg`, lo anotado en la serie. Contando el cuerpo, `totalKg` es el estimado entero. */
+export type Estimate = { kg: number; weightKg: number; reps: number; doneAt: string; rough: boolean; totalKg?: number }
 
 const MAX_REPS = 20
 const MAX_PRECISE_REPS = 10
@@ -26,18 +28,25 @@ function highest(estimates: Estimate[]): Estimate | undefined {
     undefined)
 }
 
-export function bestEstimate(sets: SetLog[]): Estimate | undefined {
-  const estimates = sets.flatMap((s): Estimate[] => {
+export function bestEstimate(sets: SetLog[], body?: Body): Estimate | undefined {
+  // contando el cuerpo, la cuenta se hace sobre los totales, cada serie con el peso de su día
+  const estimates = sets.flatMap((s): Array<Estimate & { written: number }> => {
     const { weightKg, reps, durationSeconds, doneAt } = s
     if (weightKg === undefined || reps === undefined || durationSeconds !== undefined) return []
-    const kg = estimateMax(weightKg, reps)
-    return kg === undefined ? [] : [{ kg, weightKg, reps, doneAt, rough: reps > MAX_PRECISE_REPS }]
+    const lifted = body ? cleanKg(weightKg + body.kgAt(doneAt)) : weightKg
+    const kg = estimateMax(lifted, reps)
+    return kg === undefined ? [] : [{ kg, weightKg: lifted, written: weightKg, reps, doneAt, rough: reps > MAX_PRECISE_REPS }]
   })
   const precise = highest(estimates.filter((e) => !e.rough))
   const rough = estimates.filter((e) => e.rough)
-  if (!precise) return highest(rough)
   // Si en una serie larga se levantó más que el máximo que da la corta, la corta fue liviana y no sirve.
-  return highest(rough.filter((e) => e.weightKg > precise.kg)) ?? precise
+  const best = (precise ? (highest(rough.filter((e) => e.weightKg > precise.kg)) ?? precise) : highest(rough)) as
+    (Estimate & { written: number }) | undefined
+  if (!best) return undefined
+  const { written, ...estimate } = best
+  return body
+    ? { ...estimate, weightKg: written, totalKg: estimate.kg, kg: halfKg(estimate.kg - body.nowKg) }
+    : estimate
 }
 
 /** Primero el de `setAt` más nuevo y, a igualdad, el de `id` mayor. */
@@ -62,30 +71,41 @@ export function nextSetAt(now: Date, current: ExerciseMax | undefined): string {
 }
 
 /** Solo propone subir: una serie cómoda estima de menos y no prueba que el RM haya bajado. */
-export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, now: Date): Estimate | undefined {
-  const counts = current
-    ? (s: SetLog) => Date.parse(s.doneAt) > Date.parse(current.setAt)
+export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, now: Date, body?: BodyState): Estimate | undefined {
+  // sin saber si cuenta el cuerpo, cualquier número puede estar mal
+  if (body === 'unknown') return undefined
+  const rm = rmOf(current, body)
+  // un RM solo de lastre no se compara con un estimado que cuenta el cuerpo: primero hay que revisarlo
+  if (rm.old) return undefined
+  const counts = rm.max
+    ? (s: SetLog) => Date.parse(s.doneAt) > Date.parse(rm.max!.setAt)
     : (s: SetLog) => now.getTime() - Date.parse(s.doneAt) <= RECENT_DAYS * DAY_MS
-  const best = bestEstimate(sets.filter(counts))
-  return best && (!current || best.kg > current.weightKg) ? best : undefined
+  const best = bestEstimate(sets.filter(counts), body)
+  if (!best) return undefined
+  if (body) {
+    if (best.kg < 0) return undefined
+    return !rm.max || (best.totalKg! > rm.totalKg! && best.kg > rm.lastreKg!) ? best : undefined
+  }
+  return !rm.max || best.kg > rm.max.weightKg ? best : undefined
 }
 
-export function estimatePoints(logs: SetLog[]): Array<{ date: string; value: number; unit: 'kg'; rough: boolean }> {
+export function estimatePoints(logs: SetLog[], body?: BodyState): Array<{ date: string; value: number; unit: 'kg'; rough: boolean }> {
+  if (body === 'unknown') return []
   // de `summarizeHistory` salen las sesiones con su fecha, de la más nueva a la más vieja
   return summarizeHistory(logs, new Date()).sessions
     .flatMap((session) => {
-      const best = bestEstimate(session.sets)
-      return best ? [{ date: session.date, value: best.kg, unit: 'kg' as const, rough: best.rough }] : []
+      const best = bestEstimate(session.sets, body)
+      return best ? [{ date: session.date, value: Math.max(0, best.kg), unit: 'kg' as const, rough: best.rough }] : []
     })
     .slice(0, MAX_POINTS)
     .reverse()
 }
 
-export type ClosingProposal = { key: string; name: string; current?: ExerciseMax; estimate: Estimate; targetLoads: string[] }
+export type ClosingProposal = { key: string; name: string; current?: ExerciseMax; rm?: Rm; body?: Body; estimate: Estimate; targetLoads: string[] }
 
 /** Lo que se pregunta al terminar: `logs` son las series de la sesión que se cierra. */
-export function closingProposals({ items, logs, maxes, now, names = NO_NAMES }: {
-  items: RoutineItem[]; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date; names?: ExerciseNames
+export function closingProposals({ items, logs, maxes, now, names = NO_NAMES, bodyOf }: {
+  items: RoutineItem[]; logs: SetLog[]; maxes: Map<string, ExerciseMax>; now: Date; names?: ExerciseNames; bodyOf?: BodyResolver
 }): ClosingProposal[] {
   const sorted = [...items].sort((a, b) => a.position - b.position)
   // Cuenta lo que se hizo, no lo que decía la rutina: así entra la alternativa con la carga del ejercicio que reemplazó.
@@ -101,10 +121,12 @@ export function closingProposals({ items, logs, maxes, now, names = NO_NAMES }: 
   for (const log of logs) if (log.itemId === undefined || !inRoutine.has(log.itemId)) add(log)
 
   return [...done].flatMap(([key, { name, targetLoads }]) => {
-    const current = maxes.get(key)
-    if (!current && !targetLoads.size) return []
-    const estimate = proposalFor(logs.filter((l) => names.keyOf(l.exerciseName) === key), current, now)
+    const body = bodyOf?.(name).body
+    if (body === 'unknown') return []
+    const rm = rmOf(maxes.get(key), body)
+    if (!rm.max && !targetLoads.size) return []
+    const estimate = proposalFor(logs.filter((l) => names.keyOf(l.exerciseName) === key), maxes.get(key), now, body)
     if (!estimate || estimate.rough) return []
-    return [{ key, name, current, estimate, targetLoads: [...targetLoads] }]
+    return [{ key, name, current: rm.max, ...(body ? { rm, body } : {}), estimate, targetLoads: [...targetLoads] }]
   })
 }

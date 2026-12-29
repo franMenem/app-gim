@@ -20,7 +20,7 @@ export function Sheet({ label, title, description, children, footer, onClose, lo
 
   const heading = (
     <div className="flex flex-none flex-col gap-1">
-      <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{title}</h2>
+      <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1] [overflow-wrap:anywhere]">{title}</h2>
       {description && <p className="m-0 text-[15px] text-muted">{description}</p>}
     </div>
   )
@@ -39,7 +39,7 @@ export function Sheet({ label, title, description, children, footer, onClose, lo
       >
         <div className="h-[5px] w-10 flex-none self-center rounded-[3px] bg-line2" />
         {!longNames && heading}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [overflow-wrap:anywhere]">
           {longNames && heading}
           {children}
         </div>

@@ -199,6 +199,9 @@ describe('traspaso', () => {
     await source.waterLogs.add({ id: 'w1', ...stamp, day, ml: 250 })
     await source.waterGoals.add({ id: day, ...stamp, day, ml: 2000 })
     await source.runs.add({ id: 'c1', ...stamp, day, name: 'Ronda lunar', distanceMeters: 1000 })
+    await source.injuries.add({ id: 'x1', ...stamp, name: 'Hombro', isActive: true })
+    await source.bodyWeights.add({ id: day, ...stamp, day, kg: 80 })
+    await source.bodyweightExercises.add({ id: 'dominadas', ...stamp, exerciseName: 'Dominadas' })
     const before = await rowsOf(source)
     for (const table of SYNCED_TABLES) expect(before[table].length, table).toBeGreaterThan(0)
 

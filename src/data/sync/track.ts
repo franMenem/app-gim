@@ -15,6 +15,7 @@ export const SYNCED_TABLES = [
   'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases',
   'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
+  'injuries', 'bodyWeights', 'bodyweightExercises',
   'dietDays', 'dietNotes', 'foodMarks',
   'runs',
 ] as const

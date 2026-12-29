@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { SlashBreaks } from '../../components/SlashBreaks'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useRepos } from '../../data/ReposProvider'
-import { useCurrentMaxes, useExerciseNames, useMetaValue, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
+import { useBody, useCurrentMaxes, useExerciseNames, useMetaValue, useOpenSession, useRoutineWeek, useSessionLogs, useSessionTree } from '../../data/hooks'
 import type { ExerciseNames } from '../../domain/aliases'
-import { plannedLoad } from '../../domain/load'
+import { rmLine, rmOf } from '../../domain/bodyweight'
+import { formatPercent, helpText, plannedLoad } from '../../domain/load'
 import { effectiveName } from '../../domain/overrides'
 import { buildUnits, nextSet, unitSetOrder, type Unit } from '../../domain/plan'
 import { prefillFor, type Prefill } from '../../domain/prefill'
@@ -76,6 +78,7 @@ export function Rest() {
   const logs = useSessionLogs(session?.id)
   const currentMax = useCurrentMaxes()
   const names = useExerciseNames()
+  const body = useBody()
   const now = useNow(TICK_MS)
   const leaving = useRef(false)
   const vibrated = useRef(false)
@@ -162,9 +165,13 @@ export function Rest() {
   const nextLabel = nextItem && labelOf(nextUnit, nextItem)
   // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
   let nextValues: string | undefined
+  let nextBody: { line?: string; help?: string } = {}
   // sin saber la semana no se anuncian kilos: podrían ser los de otra
-  if (next && nextItem && nextName && currentMax && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
-    const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, currentMax.get(names.keyOf(nextName))?.weightKg)
+  if (next && nextItem && nextName && currentMax && body && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
+    const rm = rmOf(currentMax.get(names.keyOf(nextName)), body.of(nextName).body)
+    const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, rm.base)
+    if (load.state === 'unknown') nextBody = { help: 'No se pudo leer tu perfil: no puedo calcular los kilos.' }
+    if (load.state === 'ready' && load.body) nextBody = { line: rmLine(rm, formatPercent(load.percent)), help: helpText(load) }
     nextValues = describePrefill(prefillFor(nextItem.reps, next.setNumber, lastSession.logs, load))
   }
   const head = splitDayTitle(day.title).head
@@ -212,9 +219,11 @@ export function Rest() {
         {next && nextItem && nextName ? (
           <>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-lg font-bold">{nextLabel ? `${nextLabel} ` : ''}{nextName} · serie {next.setNumber}</span>
+              <span className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{nextLabel ? `${nextLabel} ` : ''}{nextName} · serie {next.setNumber}</span>
               {nextValues && <span className="shrink-0 font-display text-[22px] font-bold text-accent">{nextValues}</span>}
             </div>
+            {nextBody.line && <span className="min-w-0 text-sm text-muted"><SlashBreaks text={nextBody.line} /></span>}
+            {nextBody.help && <span className="text-sm font-semibold text-warn">{nextBody.help}</span>}
             {nextItem.notes && <span className="text-sm text-muted">{nextItem.notes}</span>}
           </>
         ) : (

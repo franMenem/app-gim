@@ -7,6 +7,7 @@ import pytest
 
 from .conftest import PASSWORD, enter, forbid_database, while_queued
 from .rows import (
+    injury, body_weight, bodyweight_exercise,
     calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, put, reminder, reminder_log, routine, routine_day, routine_item, session,
     set_log, water_goal, water_log, reminder_plan, stock_event,
     diet_day, diet_note, food_mark, run,
@@ -23,6 +24,7 @@ SYNCED = [
     "routines", "routine_days", "routine_items", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
     "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
     "water_logs", "water_goals", "reminder_plans", "stock_events",
+    "injuries", "body_weights", "bodyweight_exercises",
     "diet_days", "diet_notes", "food_marks",
     "runs",
 ]
@@ -43,6 +45,9 @@ ALL_ROWS = [
     put("waterGoals", water_goal()),
     put("reminderPlans", reminder_plan()),
     put("stockEvents", stock_event()),
+    put("injuries", injury()),
+    put("bodyWeights", body_weight()),
+    put("bodyweightExercises", bodyweight_exercise()),
     put("dietDays", diet_day()),
     put("dietNotes", diet_note()),
     put("foodMarks", food_mark()),

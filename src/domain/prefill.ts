@@ -33,10 +33,15 @@ export function prefillFor(reps: string, setNumber: number, lastSessionLogs: Set
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
+  // sin saber cuánto pesa el cuerpo, los kilos de la última vez pueden ser muchos de más
+  if (planned?.state === 'unknown') delete result.weightKg
   if (planned?.state === 'ready') {
     const { stepsKg, lowKg } = planned
     // con un porcentaje por serie, las que sobran usan el último
-    result.weightKg = stepsKg ? stepsKg[Math.min(setNumber, stepsKg.length) - 1] : lowKg
+    const kg = stepsKg ? stepsKg[Math.min(setNumber, stepsKg.length) - 1] : lowKg
+    // bajo 0 haría falta ayuda, que no se anota como kilos: la casilla queda vacía
+    if (kg < 0) delete result.weightKg
+    else result.weightKg = kg
   }
   return result
 }

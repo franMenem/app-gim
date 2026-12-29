@@ -8,6 +8,7 @@
  * origen anota qué filas son de quién (`transfer:<cuenta>`) y el destino de dónde vinieron (`transferFrom`). Se puede
  * repetir cualquier paso.
  */
+import { readNotes } from '../sync/outbox'
 import { backupOf, OpenSessionError } from '../backupService'
 import { findOpenSession, type GymDb } from '../db'
 import type { BackupV1 } from '../../domain/backup'
@@ -17,8 +18,8 @@ import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, TRANSFER_FROM, TRANSFER_PREFIX, trackPut, type SyncedTable } from '../sync/track'
 
-/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías; `runs`: carreras. Faltan si no hay. */
-type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number; runs?: number }
+/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías; `runs`: carreras; `profile`: lesiones, pesos y marcas. Faltan si no hay. */
+type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number; runs?: number; profile?: number }
 /** `reserved`: hay un traspaso a medias para esta cuenta. `free`: lo que no reservó nadie. */
 export type Offer = { reserved: boolean; free: Counts | null }
 /** `at` identifica esta versión de la lista: cambia con ella. */
@@ -75,13 +76,14 @@ export async function offerFor(source: GymDb, accountId: string): Promise<Offer>
     const diet = dietWritten(await loose<DietDay>('dietDays'), await loose<DietNote>('dietNotes'))
     const marks = await count('foodMarks')
     const runs = await count('runs')
+    const profile = await count('injuries') + await count('bodyWeights') + await count('bodyweightExercises')
     const free: Counts = {
       routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs'),
-      ...(diet > 0 && { diet: true as const }), ...(marks > 0 && { marks }), ...(runs > 0 && { runs }),
+      ...(diet > 0 && { diet: true as const }), ...(marks > 0 && { marks }), ...(runs > 0 && { runs }), ...(profile > 0 && { profile }),
     }
     return {
       reserved: (await source.meta.get(reserveKey(accountId))) !== undefined,
-      free: free.routines + free.sessions + free.sets + diet + marks + runs > 0 ? free : null,
+      free: free.routines + free.sessions + free.sets + diet + marks + runs + profile > 0 ? free : null,
     }
   })
 }
@@ -139,9 +141,10 @@ async function reservedRows(source: GymDb, reserved: Reserve): Promise<Rows> {
 async function merge(target: GymDb, table: SyncedTable, rows: Row[]): Promise<void> {
   const store = target.table<Row, string>(table)
   const local = await store.bulkGet(rows.map(r => r.id))
-  const notes = await target.outbox.bulkGet(rows.map(r => rowKey(table, r.id)))
+  const notes = new Map((await readNotes(target, [table])).map(note => [note.id, note]))
   const wins = rows.filter((row, i) => {
-    const kept = local[i]?.updatedAt ?? (notes[i]?.op === 'delete' ? notes[i].updatedAt : undefined)
+    const note = notes.get(row.id)
+    const kept = local[i]?.updatedAt ?? (note?.op === 'delete' ? note.updatedAt : undefined)
     return kept === undefined || Date.parse(row.updatedAt) > Date.parse(kept)
   })
   await store.bulkPut(wins)

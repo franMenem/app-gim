@@ -45,6 +45,12 @@ beforeEach(async () => {
   tree = (await repos.routines.getTree(routine.id))!
   ;[squat, jump] = tree.days[0].items
   session = await repos.sessions.start(routine.id, tree.days[0].id)
+  // como en quien ya venía anotando esos dos dolores
+  const at = session.createdAt
+  await db.injuries.bulkAdd([
+    { id: 'heel', name: 'Talón', isActive: true, createdAt: at, updatedAt: at },
+    { id: 'knee', name: 'Rodilla', isActive: true, createdAt: at, updatedAt: at },
+  ])
 })
 
 describe('resumen', () => {

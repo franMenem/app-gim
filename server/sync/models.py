@@ -181,6 +181,7 @@ class Session(Row):
     notes: Text | None = None
     overrides: Overrides
     week: Int | None = None
+    pains: dict[Ref, Int] | None = None
 
 
 class SetLog(Row):
@@ -201,6 +202,7 @@ class ExerciseMax(Row):
     weight_kg: Float
     source: Text  # texto libre, para poder sumar valores sin actualizar el servidor
     set_at: Stamp
+    counts_body: bool | None = None
 
 
 class Reminder(Row):
@@ -286,6 +288,21 @@ class WaterGoal(Row):
     ml: Positive | None = None
     glass_ml: Positive | None = None
     bottle_ml: Positive | None = None
+
+
+class Injury(Row):
+    # sin los topes de la pantalla (40 caracteres, sin repetidos): ninguna lesión queda sin subir
+    name: Text
+    is_active: bool
+
+
+class BodyWeight(Row):
+    day: CalendarDay
+    kg: Positive
+
+
+class BodyweightExercise(Row):
+    exercise_name: Text
 
 
 # A diferencia de `Weekdays` (avisos), puede estar vacía: un tipo de día sin días marcados.

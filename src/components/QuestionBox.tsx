@@ -4,7 +4,7 @@ import { box, link, outline } from './accountStyles'
 import type { Actions, Question } from './useAccountActions'
 
 /** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
-function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0 }: Extract<Question, { kind: 'ask' }>['counts']): string {
+function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0, profile }: Extract<Question, { kind: 'ask' }>['counts']): string {
   const parts = [
     ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
@@ -12,9 +12,10 @@ function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0 }: Ext
     ...(diet ? ['una dieta'] : []),
     ...(marks > 0 ? [plural(marks, 'anotado sin calorías', 'anotados sin calorías')] : []),
   ]
-  const last = parts.pop()
-  const named = last === undefined ? plural(sets, 'serie', 'series') : parts.length ? `${parts.join(', ')} y ${last}` : last
-  return `En este teléfono hay ${named} sin cuenta.`
+  if (!parts.length && (sets > 0 || !profile)) parts.push(plural(sets, 'serie', 'series'))
+  if (profile) parts.push('datos de tu perfil')
+  const last = parts.pop()!
+  return `En este teléfono hay ${parts.length ? `${parts.join(', ')} y ${last}` : last} sin cuenta.`
 }
 
 /** Sin opción elegida de antemano: las dos respuestas son iguales y el foco queda en la pregunta. */

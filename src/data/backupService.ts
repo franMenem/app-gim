@@ -1,4 +1,5 @@
 import { db as appDb, findOpenSession, type GymDb } from './db'
+import { readNotes } from './sync/outbox'
 import { createMetaRepo } from './dexie/meta'
 import type { BackupV1 } from '../domain/backup'
 import { dietWritten } from '../domain/food/diet'
@@ -34,6 +35,9 @@ export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
     dietNotes: await db.dietNotes.toArray(),
     foodMarks: await db.foodMarks.toArray(),
     runs: await db.runs.toArray(),
+    injuries: await db.injuries.toArray(),
+    bodyWeights: await db.bodyWeights.toArray(),
+    bodyweightExercises: await db.bodyweightExercises.toArray(),
   }))
 }
 
@@ -85,7 +89,7 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
     }
     // sin cuenta, lo anotado de una fila que ya no está viajaría como borrado: se descarta
     if (!connected) {
-      const gone = await db.outbox.filter(o => brought.includes(o.table) && !restored.has(o.key)).primaryKeys()
+      const gone = (await readNotes(db, brought)).filter(o => !restored.has(o.key)).map(o => o.key)
       await db.outbox.bulkDelete(gone)
     }
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })
@@ -98,7 +102,7 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 
 /**
  * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas,
- * comida anotada (con o sin cantidad), agua anotada o carreras.
+ * comida anotada (con o sin cantidad), agua anotada, carreras o cambios en las lesiones o el peso corporal.
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -116,14 +120,16 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   if ((await db.runs.filter(r => last === undefined || new Date(r.createdAt) > last).limit(1).count()) > 0) return true
   if ((await db.foodEntries.filter(e => last === undefined || new Date(e.createdAt) > last).limit(1).count()) > 0) return true
   if ((await db.foodMarks.filter(m => last === undefined || new Date(m.createdAt) > last).limit(1).count()) > 0) return true
-  return (await db.waterLogs.filter(l => last === undefined || new Date(l.createdAt) > last).limit(1).count()) > 0
+  if ((await db.waterLogs.filter(l => last === undefined || new Date(l.createdAt) > last).limit(1).count()) > 0) return true
+  const changed = (row: { updatedAt: string }) => last === undefined || new Date(row.updatedAt) > last
+  return (await db.injuries.filter(changed).limit(1).count()) > 0 || (await db.bodyWeights.filter(changed).limit(1).count()) > 0
 }
 
-export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number; /** Falta si no hay. */ runs?: number }
+export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number; injuries: number; weights: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number; /** Falta si no hay. */ runs?: number }
 
 /** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
 export async function countData(db: GymDb = appDb): Promise<DataCounts> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals, db.dietDays, db.dietNotes, db.foodMarks, db.runs], async () => {
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals, db.dietDays, db.dietNotes, db.foodMarks, db.runs, db.injuries, db.bodyWeights], async () => {
     const diet = dietWritten(await db.dietDays.toArray(), await db.dietNotes.toArray()) + (await db.foodMarks.count())
     const runs = await db.runs.count()
     return {
@@ -133,6 +139,8 @@ export async function countData(db: GymDb = appDb): Promise<DataCounts> {
       entries: await db.foodEntries.count(),
       reminders: (await db.reminders.count()) + (await db.reminderLogs.count()),
       water: (await db.waterLogs.count()) + (await db.waterGoals.count()),
+      injuries: await db.injuries.count(),
+      weights: await db.bodyWeights.count(),
       ...(diet > 0 && { diet }),
       ...(runs > 0 && { runs }),
     }

@@ -13,10 +13,14 @@ export type SessionOverrides = { swaps: Record<string, string>; joins: string[][
 export type Session = Stamped & { routineId: string; dayId: string; startedAt: string; finishedAt?: string;
   heelPain?: number; kneePain?: number; notes?: string; overrides: SessionOverrides
   /** La semana de la rutina que se veía al terminarla; sin terminar, o si la rutina no usa semanas, no está. */
-  week?: number }
+  week?: number
+  /** El dolor de las lesiones propias, por id (ver `domain/pains.ts`); Talón y Rodilla van en sus columnas. */
+  pains?: Record<string, number> }
 export type SetLog = Stamped & { sessionId: string; itemId?: string; exerciseName: string; exerciseKey: string; setNumber: number;
   weightKg?: number; reps?: number; durationSeconds?: number; doneAt: string }
-export type ExerciseMax = Stamped & { exerciseName: string; exerciseKey: string; weightKg: number; source: 'manual' | 'estimated'; setAt: string }
+export type ExerciseMax = Stamped & { exerciseName: string; exerciseKey: string; weightKg: number; source: 'manual' | 'estimated'; setAt: string
+  /** `weightKg` es siempre el lastre; con la marca, además cuenta el peso corporal del día de `setAt`. */
+  countsBody?: boolean }
 /** Un renombre: el `id` es la clave del nombre viejo y `renamedAt` ordena los cambios (ver `domain/aliases.ts`). */
 export type ExerciseAlias = Stamped & { fromName: string; toName: string; renamedAt: string }
 /** `timeOfDay` es "HH:MM" y `days` va de 1 (lunes) a 7 (domingo). */
@@ -66,3 +70,8 @@ export type RunInterval = { distanceMeters?: number; durationSeconds?: number }
  */
 export type Run = Stamped & { day: string; name: string; distanceMeters?: number; durationSeconds?: number
   intervals?: RunInterval[]; restSeconds?: number; notes?: string }
+export type Injury = Stamped & { name: string; isActive: boolean }
+/** El `id` es el día ("AAAA-MM-DD"). */
+export type BodyWeight = Stamped & { day: string; kg: number }
+/** Un ejercicio con peso corporal; el `id` es la clave de su nombre. */
+export type BodyweightExercise = Stamped & { exerciseName: string }

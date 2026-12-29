@@ -126,6 +126,7 @@ describe('actualización a la versión 11', () => {
       expect(await db.reminderLogs.where('day').equals('2026-10-01').count()).toBe(version > 3 ? 1 : 0)
       expect(await db.foodEntries.where('day').equals('2026-10-01').count()).toBe(version > 4 ? 1 : 0)
       expect(await db.exerciseAliases.count()).toBe(version > 5 ? 1 : 0)
+      expect([await db.injuries.count(), await db.bodyWeights.count(), await db.bodyweightExercises.count()]).toEqual([0, 0, 0])
       expect(await db.waterLogs.where('day').equals('2026-10-01').count()).toBe(0)
       expect(await db.waterGoals.count()).toBe(0)
       expect(await db.stockEvents.where('reminderId').equals('a1').count()).toBe(0)
@@ -222,7 +223,7 @@ describe('actualización a la versión 11', () => {
     try {
       expect(db.verno).toBe(11)
       expect(db.tables.map(t => t.name)).toEqual(expect.arrayContaining([...SYNCED_TABLES, 'meta', 'outbox', 'snapshots']))
-      expect(SYNCED_TABLES).toHaveLength(20)
+      expect(SYNCED_TABLES).toHaveLength(23)
       expect(await db.meta.count()).toBe(0)
       expect(await db.outbox.count()).toBe(0)
     } finally {

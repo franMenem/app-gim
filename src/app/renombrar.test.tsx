@@ -241,7 +241,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     const session = await swappedTo('Sentadilla trasera')
     await repos.sessions.logSet({ sessionId: session.id, itemId: squat.id, exerciseName: 'Sentadilla trasera', setNumber: 1, weightKg: 70, reps: 5, doneAt: stamp })
     renderScreen('/cierre', { '/cierre': <Close /> })
-    expect(await screen.findByRole('button', { name: /Terminar sin responder/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Guardar y terminar' })).toBeInTheDocument()
     expect(screen.queryByText(/Cambiaste/)).not.toBeInTheDocument()
   })
 

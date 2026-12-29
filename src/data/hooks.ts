@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { exerciseNames, NO_NAMES, type ExerciseNames } from '../domain/aliases'
+import { bodyResolver, unreadBody, type BodyResolver } from '../domain/bodyweight'
+import type { InjuryEntry } from '../domain/pains'
 import { byName, localDay, reminderLogId, remindersForDay } from '../domain/reminders'
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
-import type { ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Run, Session, SetLog, StockEvent } from '../domain/types'
+import type { BodyWeight, ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Run, Session, SetLog, StockEvent } from '../domain/types'
 import type { ReminderView } from './repositories'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
+import { readNotes } from './sync/outbox'
 import { useCloudContext } from './cloudContext'
 import { findOpenSession } from './db'
 import type { PhoneState } from './reminders/phone'
@@ -400,7 +403,7 @@ export function useCloudStatus(): CloudStatus | undefined {
   const syncing = useSyncExternalStore(subscribeSyncing, () => isSyncing(db))
   const stored = useLiveQuery(async () => {
     const [lastSyncAt, problem] = await db.meta.bulkGet(['lastSyncAt', 'syncProblem'])
-    const outbox = await db.outbox.toArray()
+    const outbox = await db.transaction('r', db.tables, () => readNotes(db))
     const blocked = outbox.filter(o => o.blocked !== undefined).length
     return {
       pending: outbox.length - blocked,
@@ -443,7 +446,8 @@ export function useStalePending(): boolean {
   return useLiveQuery(async () => {
     if (!(await db.meta.get('cloudConnectedAt'))) return false
     const limit = Date.now() - STALE_AFTER_MS
-    return (await db.outbox.filter(o => Date.parse(o.queuedAt) < limit).count()) > 0
+    const notes = await db.transaction('r', db.tables, () => readNotes(db))
+    return notes.some(o => Date.parse(o.queuedAt) < limit)
   }, [db]) ?? false
 }
 
@@ -469,4 +473,34 @@ export function useSnapshotFile(): File | null | undefined {
 export function useRuns(): Run[] | undefined {
   const { runs } = useRepos()
   return useLiveQuery(() => runs.list(), [runs])
+}
+
+export type BodyData = { weights: BodyWeight[]; of: BodyResolver }
+
+/** El peso corporal y qué ejercicios lo cuentan. Si no se puede leer, los RM que cuentan el cuerpo quedan sin calcular. */
+export function useBody(): BodyData | undefined {
+  const { profile, aliases } = useRepos()
+  const today = useToday()
+  const stored = useLiveQuery(async () => {
+    try {
+      const [weights, marks, renames] = await Promise.all([profile.weights(), profile.marks(), aliases.list()])
+      return { weights, marks, names: exerciseNames(renames) }
+    } catch {
+      return { unread: true as const }
+    }
+  }, [profile, aliases])
+  return useMemo(
+    () => stored && ('unread' in stored
+      ? { weights: [], of: unreadBody }
+      : { weights: stored.weights, of: bodyResolver(stored.weights, stored.marks, stored.names, new Date()) }),
+    // `today` cambia el peso actual aunque no cambie nada guardado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stored, today],
+  )
+}
+
+/** Las lesiones, también las que no se preguntan. Si no se pueden leer, ninguna: se puede cerrar igual. */
+export function useInjuries(): InjuryEntry[] | undefined {
+  const { profile } = useRepos()
+  return useLiveQuery(async () => profile.injuries().catch(() => []), [profile])
 }

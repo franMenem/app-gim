@@ -1,6 +1,7 @@
 import { isCalendarDay, isReminderName, isTimeOfDay, isWeekdays } from './reminders'
 import { isDose } from './stock'
 import type {
+  BodyWeight, BodyweightExercise, Injury,
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem, Session, SetLog,
   StockEvent, WaterGoal, WaterLog, DietDay, DietNote, FoodMark, Run,
 } from './types'
@@ -24,6 +25,8 @@ export type BackupV1 = {
   dietDays?: DietDay[]; dietNotes?: DietNote[]; foodMarks?: FoodMark[]
   /** Falta en los respaldos de antes de las carreras. */
   runs?: Run[]
+  /** Faltan en los respaldos de antes del perfil. */
+  injuries?: Injury[]; bodyWeights?: BodyWeight[]; bodyweightExercises?: BodyweightExercise[]
 }
 
 export type BackupValidation =
@@ -83,13 +86,13 @@ const ROW_CHECKS = {
   ),
   sessions: shape(
     { ...STAMP, routineId: str, dayId: str, startedAt: date, overrides: shape({ swaps: objectOf(str), joins: arrayOf(arrayOf(str)) }) },
-    { finishedAt: date, heelPain: int, kneePain: int, notes: str, week: int },
+    { finishedAt: date, heelPain: int, kneePain: int, notes: str, week: int, pains: objectOf(int) },
   ),
   setLogs: shape(
     { ...STAMP, sessionId: str, exerciseName: str, exerciseKey: str, setNumber: int, doneAt: date },
     { itemId: str, weightKg: num, reps: int, durationSeconds: int },
   ),
-  exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }),
+  exerciseMaxes: shape({ ...STAMP, exerciseName: str, exerciseKey: str, weightKg: num, source: str, setAt: date }, { countsBody: bool }),
   reminders: shape({ ...STAMP, name: isReminderName, timeOfDay: isTimeOfDay, days: isWeekdays, isActive: bool }),
   reminderLogs: shape({ ...STAMP, reminderId: str, name: isReminderName, day: isCalendarDay, takenAt: date }, { amount: isDose, dayTimes: int }),
   reminderPlans: shape(
@@ -120,13 +123,16 @@ const ROW_CHECKS = {
     { ...STAMP, day: isCalendarDay, name: str },
     { distanceMeters: int, durationSeconds: int, intervals: v => Array.isArray(v) && v.length > 0 && v.every(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
   ),
+  injuries: shape({ ...STAMP, name: str, isActive: bool }),
+  bodyWeights: shape({ ...STAMP, day: isCalendarDay, kg: positive }),
+  bodyweightExercises: shape({ ...STAMP, exerciseName: str }),
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 /** Tablas sumadas después: un respaldo anterior no las trae. */
 const OPTIONAL: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
-  'waterLogs', 'waterGoals',
+  'waterLogs', 'waterGoals', 'injuries', 'bodyWeights', 'bodyweightExercises',
   'dietDays', 'dietNotes', 'foodMarks', 'runs',
 ])
 

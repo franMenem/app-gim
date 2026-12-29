@@ -5,6 +5,7 @@ import { createDietRepo } from '../dexie/diet'
 import { createFoodRepo } from '../dexie/food'
 import { createMaxRepo } from '../dexie/maxes'
 import { createMetaRepo } from '../dexie/meta'
+import { createProfileRepo } from '../dexie/profile'
 import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createRunRepo } from '../dexie/runs'
@@ -32,6 +33,7 @@ export function createDevice(name: string, server: FakeServer) {
     diet: createDietRepo(db),
     runs: createRunRepo(db),
     meta: createMetaRepo(db),
+    profile: createProfileRepo(db),
   }
 }
 export type Device = ReturnType<typeof createDevice>

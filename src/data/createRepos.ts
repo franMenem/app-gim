@@ -5,6 +5,7 @@ import { createFoodRepo } from './dexie/food'
 import { createHistoryRepo } from './dexie/history'
 import { createMaxRepo } from './dexie/maxes'
 import { createMetaRepo } from './dexie/meta'
+import { createProfileRepo } from './dexie/profile'
 import { createReminderRepo } from './dexie/reminders'
 import { createRoutineRepo } from './dexie/routines'
 import { createRunRepo } from './dexie/runs'
@@ -26,5 +27,6 @@ export function createRepos(): Repos {
     water: createWaterRepo(db),
     diet: createDietRepo(db),
     runs: createRunRepo(db),
+    profile: createProfileRepo(db),
   }
 }

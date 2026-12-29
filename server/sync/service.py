@@ -120,7 +120,7 @@ def _merge(state: dict[Key, dict], incoming: list[Incoming]) -> tuple[list[Key],
                 continue
         if change.record is None:
             stamp = models.format_stamp(change.updated_at)
-            state[change.key] = {**current, "updated_at": stamp, "deleted_at": stamp}
+            state[change.key] = {**current, **TABLES[change.key[0]].emptied_on_delete, "updated_at": stamp, "deleted_at": stamp}
         else:
             state[change.key] = change.record  # sin `deleted_at`: un put más nuevo revive
         changed.pop(change.key, None)

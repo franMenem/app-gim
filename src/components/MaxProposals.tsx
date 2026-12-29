@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
-import { useExerciseNames, useReadableMaxes } from '../data/hooks'
+import { useBody, useExerciseNames, useReadableMaxes, useToday } from '../data/hooks'
 import { useRepos } from '../data/ReposProvider'
+import { cleanKg, isStale, weightOn } from '../domain/bodyweight'
 import { loadEffects } from '../domain/load'
 import { SlashBreaks } from './SlashBreaks'
 import { closingProposals, type ClosingProposal } from '../domain/rm'
 import { formatWeight } from '../domain/text'
 import type { RoutineItem, SetLog } from '../domain/types'
+import { formatDayMonth } from '../lib/format'
 import { DOUBLE_TAP_MS } from '../lib/touch'
+import { ProposalWeight } from './ProposalWeight'
 
 /** `savedId` es la fila que se creó acá; sin ella, es una propuesta que se deshizo. */
 type Answer = { proposal: ClosingProposal; savedId?: string; dismissed?: boolean }
@@ -19,6 +22,8 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const { maxes } = useRepos()
   const current = useReadableMaxes()
   const names = useExerciseNames()
+  const body = useBody()
+  const today = useToday()
   const [answers, setAnswers] = useState(() => new Map<string, Answer>())
   const [errors, setErrors] = useState(() => new Map<string, string>())
   // un toque doble no crea dos filas
@@ -27,8 +32,8 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   const order = useRef<string[]>([])
   const lastAnswer = useRef<{ key: string; at: number }>()
 
-  if (!current || !names) return null
-  const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date(), names }).map((p) => [p.key, p]))
+  if (!current || !names || !body) return null
+  const live = new Map(closingProposals({ items, logs, maxes: current, now: new Date(), names, bodyOf: body.of }).map((p) => [p.key, p]))
   for (const key of live.keys()) if (!order.current.includes(key)) order.current.push(key)
 
   const cards = order.current.flatMap((key) => {
@@ -39,6 +44,12 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
     return proposal ? [{ proposal, savedId: answer?.savedId }] : []
   })
   if (!cards.length) return null
+  // el peso con el que se calculan las propuestas que cuentan el cuerpo; si es viejo, antes de aceptarlas se pide el de hoy
+  const used = weightOn(body.weights, today)
+  const stale = !!used && isStale(used, today)
+  const weightText = used && (used.day === today
+    ? `Con tu peso de hoy: ${formatWeight(used.kg)} kg.`
+    : `Con tu peso de ${formatWeight(used.kg)} kg, del ${formatDayMonth(`${used.day}T12:00:00`)}.`)
 
   const answer = (key: string, value: Answer) => {
     lastAnswer.current = { key, at: Date.now() }
@@ -65,7 +76,7 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   }
 
   const accept = (proposal: ClosingProposal) => once(proposal.key, SAVE_FAILED, async () => {
-    const row = await maxes.add({ exerciseName: proposal.name, weightKg: proposal.estimate.kg, source: 'estimated' })
+    const row = await maxes.add({ exerciseName: proposal.name, weightKg: proposal.estimate.kg, source: 'estimated', countsBody: !!proposal.body })
     answer(proposal.key, { proposal, savedId: row.id })
   })
   const undo = (proposal: ClosingProposal, id: string) => once(proposal.key, UNDO_FAILED, async () => {
@@ -79,8 +90,14 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {cards.map(({ proposal, savedId }) => {
           const { key, name, estimate } = proposal
-          const before = proposal.current?.weightKg
+          // el lastre de hoy y, contando el cuerpo, sobre qué se van a calcular los porcentajes
+          const before = proposal.rm ? proposal.rm.lastreKg : proposal.current?.weightKg
+          const base = proposal.rm ? proposal.rm.base : proposal.current?.weightKg
+          const after = proposal.body
+            ? { totalKg: cleanKg(estimate.kg + proposal.body.nowKg), bodyKg: proposal.body.nowKg }
+            : estimate.kg
           const error = errors.get(key)
+          const needsWeight = stale && !!proposal.body
           return (
             <li key={key} aria-label={name} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3.5">
               {savedId ? (
@@ -100,11 +117,16 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
                     </span>
                     <span className="text-sm text-muted">{`Estimado con ${formatWeight(estimate.weightKg)} kg × ${estimate.reps}`}</span>
                   </div>
-                  {loadEffects(proposal.targetLoads, week, before, estimate.kg).map((line) => (
+                  {loadEffects(proposal.targetLoads, week, base, after).map((line) => (
                     <p key={line} className="m-0 min-w-0 text-[15px] font-semibold"><SlashBreaks text={line} /></p>
                   ))}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>
+                  {proposal.body && !needsWeight && <p className="m-0 text-sm text-soft">{weightText}</p>}
+                  {needsWeight && (
+                    // lo que aparece al guardarlo queda bajo el dedo: se ignoran los toques de un instante
+                    <ProposalWeight used={used!} weights={body.weights} today={today} onSaved={() => { lastAnswer.current = { key: '', at: Date.now() } }} />
+                  )}
+                  <div className={`grid gap-2 ${needsWeight ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                    {!needsWeight && <button type="button" onClick={() => { if (!moved(key)) void accept(proposal) }} className="h-11 rounded-xl border border-accent font-bold text-accent">Actualizar</button>}
                     <button type="button" onClick={() => { if (!moved(key)) answer(key, { proposal, dismissed: true }) }} className="h-11 rounded-xl border border-line2 font-semibold">Ahora no</button>
                   </div>
                 </>

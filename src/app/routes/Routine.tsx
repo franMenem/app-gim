@@ -6,12 +6,13 @@ import { SlashBreaks } from '../../components/SlashBreaks'
 import { WeekPicker } from '../../components/WeekPicker'
 import { box, outline, primary } from '../../components/accountStyles'
 import { useRepos } from '../../data/ReposProvider'
-import { useActiveTree, useExerciseNames, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
+import { useActiveTree, useBody, useExerciseNames, useOpenSession, useReadableMaxes, useRoutineWeek } from '../../data/hooks'
 import { moveStep } from '../../domain/editing'
-import { formatPlannedKg, plannedLoad } from '../../domain/load'
+import { rmLine, rmOf, type BodyState } from '../../domain/bodyweight'
+import { formatPercent, formatPlannedKg, helpText, plannedLoad } from '../../domain/load'
 import { buildUnits } from '../../domain/plan'
 import { routineWeek } from '../../domain/schedule'
-import type { RoutineDay, RoutineItem } from '../../domain/types'
+import type { ExerciseMax, RoutineDay, RoutineItem } from '../../domain/types'
 import { formatDose, plural, splitDayTitle } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
 
@@ -47,11 +48,22 @@ const iconButton = 'flex h-11 w-11 items-center justify-center rounded-[10px] te
 const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
 /** Los kilos de esta semana bajo una carga por porcentaje. */
-function PlannedLine({ targetLoad, week, maxKg }: { targetLoad?: string; week?: number; maxKg?: number }) {
-  const load = plannedLoad(targetLoad, week, maxKg)
+function PlannedLine({ targetLoad, week, max, body }: { targetLoad?: string; week?: number; max?: ExerciseMax; body?: BodyState }) {
+  const rm = rmOf(max, body)
+  const load = plannedLoad(targetLoad, week, rm.base)
+  if (load.state === 'unknown') return <span className="text-[13px] font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular los kilos.</span>
+  if (load.state === 'noMax' && body === 'unknown') return <span className="text-[13px] font-semibold text-warn">No se pudo leer tu perfil: por ahora no se puede cargar tu RM.</span>
   if (load.state === 'noMax') return <span className="text-[13px] font-semibold text-warn">Falta tu RM: cargalo en Progreso</span>
   if (load.state !== 'ready') return null
-  return <span className="text-[13px] font-semibold text-accent">{`${load.weekly ? 'Esta semana' : 'Con tu RM'}: ${formatPlannedKg(load)}`}</span>
+  const line = load.body && rmLine(rm, formatPercent(load.percent))
+  const help = load.body && helpText(load)
+  return (
+    <>
+      <span className="text-[13px] font-semibold text-accent">{`${load.weekly ? 'Esta semana' : 'Con tu RM'}: ${formatPlannedKg(load)}`}</span>
+      {line && <span className="min-w-0 text-[13px] text-muted"><SlashBreaks text={line} /></span>}
+      {help && <span className="text-[13px] font-semibold text-warn">{help}</span>}
+    </>
+  )
 }
 
 export function Routine() {
@@ -61,6 +73,7 @@ export function Routine() {
   const open = useOpenSession()
   const maxes = useReadableMaxes()
   const names = useExerciseNames()
+  const body = useBody()
   const [selectedDayId, setSelectedDayId] = useState<string>()
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -214,14 +227,14 @@ export function Routine() {
                           data-transfer={transfer ? 'true' : undefined}
                           className={`flex items-center justify-between gap-3 py-2 ${index > 0 ? 'border-t border-line' : ''} ${transfer ? 'pl-4 text-powersoft' : ''}`}
                         >
-                          <span className="flex min-w-0 flex-col">
+                          <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
                             <span>
                               {group && <b className={`mr-1.5 font-display ${transfer ? '' : 'text-muted'}`}>{group.label}</b>}
                               {item.name}
                             </span>
                             {editMode && <span className={`text-[13px] font-semibold ${transfer ? 'text-power' : ''}`}>{formatDose(item.sets, item.reps)}</span>}
                             {item.targetLoad && <span className="min-w-0 text-[13px] text-muted"><SlashBreaks text={item.targetLoad} /></span>}
-                            {maxes && names && <PlannedLine targetLoad={item.targetLoad} week={week?.week} maxKg={maxes.get(names.keyOf(item.name))?.weightKg} />}
+                            {maxes && names && body && <PlannedLine targetLoad={item.targetLoad} week={week?.week} max={maxes.get(names.keyOf(item.name))} body={body.of(item.name).body} />}
                           </span>
                           {editMode ? (
                             <span className="-mr-2 flex flex-none items-center">

@@ -4,11 +4,14 @@ import { FormerNames } from '../../components/FormerNames'
 import { HistoryChart } from '../../components/HistoryChart'
 import { MaxSheet, ROUGH_ESTIMATE } from '../../components/MaxSheet'
 import { MaxList } from '../../components/MaxList'
-import { useActiveTree, useDoneInstead, useExerciseLogs, useExerciseMaxes, useExerciseNames, useRoutineWeek } from '../../data/hooks'
+import { Switch } from '../../components/Switch'
+import { useRepos } from '../../data/ReposProvider'
+import { useActiveTree, useBody, useDoneInstead, useExerciseLogs, useExerciseMaxes, useExerciseNames, useRoutineWeek } from '../../data/hooks'
+import { rmLine, rmOf, type BodyInfo, type Rm } from '../../domain/bodyweight'
 import { DONE_WITHOUT_VALUES, haveNoValues, headline, summarizeHistory } from '../../domain/history'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
 import { exerciseKey, formatWeight } from '../../domain/text'
-import type { ExerciseMax, SetLog } from '../../domain/types'
+import type { SetLog } from '../../domain/types'
 import { formatDayMonth, formatShortDate } from '../../lib/format'
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
@@ -32,8 +35,28 @@ function describeSets(sets: SetLog[]): string {
 }
 
 /** El vigente, de dónde salió y, si las series dan para más, la propuesta. */
-function MaxCard({ current, proposal, onOpen }: { current?: ExerciseMax; proposal?: Estimate; onOpen: (estimate?: Estimate) => void }) {
+function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
+  rm: Rm; info: BodyInfo; needsWeight: boolean; proposal?: Estimate; onOpen: (estimate?: Estimate, review?: boolean) => void
+}) {
+  const current = rm.max
+  const line = rmLine(rm)
   const outline = 'flex h-11 flex-none items-center rounded-xl border border-line2 px-4 text-sm font-semibold'
+  if (rm.unknown) {
+    return (
+      <section aria-label="Tu RM" className="flex flex-col rounded-2xl border border-line bg-surface p-3.5">
+        <span className="text-[13px] text-muted">Tu RM</span>
+        <span className="text-[15px] font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular tu RM.</span>
+      </section>
+    )
+  }
+  if (info.body === 'unknown' && !current) {
+    return (
+      <section aria-label="Tu RM" className="flex flex-col rounded-2xl border border-line bg-surface p-3.5">
+        <span className="text-[13px] text-muted">Tu RM</span>
+        <span className="text-[15px] font-semibold text-warn">No se pudo leer tu perfil: por ahora no se puede cargar tu RM.</span>
+      </section>
+    )
+  }
   return (
     <section aria-label="Tu RM" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5">
       <div className="flex items-center justify-between gap-3">
@@ -41,16 +64,22 @@ function MaxCard({ current, proposal, onOpen }: { current?: ExerciseMax; proposa
           <span className="text-[13px] text-muted">Tu RM</span>
           {current ? (
             <>
-              <span className="font-display text-[40px] font-bold leading-[1.1] tabular-nums">{`${formatWeight(current.weightKg)} kg`}</span>
+              <span className="font-display text-[40px] font-bold leading-[1.1] tabular-nums">
+                {`${formatWeight(rm.lastreKg!)} kg${info.marked ? ' de lastre' : ''}`}
+              </span>
+              {line && <span className="text-sm text-soft">{line}</span>}
+              {rm.missingKg !== undefined && <span className="text-sm font-semibold text-warn">{`Te faltarían ${formatWeight(rm.missingKg)} kg de ayuda.`}</span>}
+              {rm.old && <span className="text-sm text-soft">Este RM es solo del lastre: no cuenta tu peso.</span>}
               <span className="text-sm text-muted">{`Desde el ${formatDayMonth(current.setAt)} · ${current.source === 'estimated' ? 'estimado' : 'a mano'}`}</span>
             </>
           ) : (
             <span className="text-[15px]">Todavía no cargaste tu RM</span>
           )}
+          {needsWeight && <span className="text-sm text-soft">Cargá tu peso para contar tu cuerpo.</span>}
         </div>
-        {/* sin RM, "Cargar RM" trae el estimado; "Cambiar" trae el vigente */}
-        <button type="button" onClick={() => onOpen(current ? undefined : proposal)} className={outline}>
-          {current ? 'Cambiar' : 'Cargar RM'}
+        {/* sin RM, "Cargar RM" trae el estimado; "Cambiar" trae el vigente y "Revisar", el que era solo de lastre */}
+        <button type="button" onClick={() => onOpen(current ? undefined : proposal, rm.old)} className={outline}>
+          {!current ? 'Cargar RM' : rm.old ? 'Revisar' : 'Cambiar'}
         </button>
       </div>
       {proposal && (
@@ -68,6 +97,31 @@ function MaxCard({ current, proposal, onOpen }: { current?: ExerciseMax; proposa
   )
 }
 
+/** Marcar el ejercicio como de peso corporal. */
+function BodyweightSwitch({ name, marked }: { name: string; marked: boolean }) {
+  const { profile } = useRepos()
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold">Con peso corporal</span>
+        <Switch
+          label="Con peso corporal"
+          checked={marked}
+          onClick={() => {
+            setFailed(false)
+            profile.setMarked(name, !marked).catch(() => setFailed(true))
+          }}
+        />
+      </div>
+      <p className="m-0 text-sm text-muted">
+        Para dominadas y fondos: anotás solo el lastre y la app suma tu peso. No sirve para los que mueven solo parte del cuerpo, como flexiones o remo invertido.
+      </p>
+      {failed && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo guardar el cambio. Probá de nuevo.</p>}
+    </div>
+  )
+}
+
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function History() {
@@ -81,12 +135,13 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const navigate = useNavigate()
   const logs = useExerciseLogs(key)
   const names = useExerciseNames()
+  const bodyData = useBody()
 
   const maxes = useExerciseMaxes(key)
   const tree = useActiveTree()
   const week = useRoutineWeek(tree)?.week
   const [chart, setChart] = useState<'weight' | 'max'>('weight')
-  const [sheet, setSheet] = useState<{ estimate?: Estimate }>()
+  const [sheet, setSheet] = useState<{ estimate?: Estimate; review?: boolean }>()
 
   const latest = logs?.reduce<SetLog | undefined>((a, l) => (!a || l.doneAt >= a.doneAt ? l : a), undefined)
   const fromState = (location.state as { name?: unknown } | null)?.name
@@ -94,7 +149,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const name = names?.displayName(key) ?? recorded
   const instead = useDoneInstead(logs === undefined || maxes === undefined || !names ? undefined : name)
 
-  if (logs === undefined || maxes === undefined || names === undefined) {
+  if (logs === undefined || maxes === undefined || names === undefined || bodyData === undefined) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -106,9 +161,11 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const count = summary.sessions.length
   const monthAgo = summary.monthAgo && summary.monthAgo.sessionId !== summary.last?.sessionId ? summary.monthAgo : undefined
   const current = maxes?.[0]
+  const info = bodyData.of(name)
+  const rm = rmOf(current, info.body)
   const former = names.formerNames(key)
-  const proposal = proposalFor(logs, current, new Date())
-  const estimates = estimatePoints(logs)
+  const proposal = proposalFor(logs, current, new Date(), info.body)
+  const estimates = estimatePoints(logs, info.body)
   const showEstimates = chart === 'max' && estimates.length > 0
   const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => names.keyOf(i.name) === names.keyOf(key)).map((i) => i.targetLoad)
   const tab = (value: 'weight' | 'max', text: string) => {
@@ -140,7 +197,16 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
 
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
         {/* sin poder leer los RM no se sabe si hay uno: no se dice ni se ofrece nada */}
-        {maxes && <MaxCard current={current} proposal={proposal} onOpen={(estimate) => setSheet({ estimate })} />}
+        {info.body !== 'unknown' && <BodyweightSwitch name={name} marked={info.marked} />}
+        {maxes && (
+          <MaxCard
+            rm={rm}
+            info={info}
+            needsWeight={info.marked && bodyData.weights.length === 0}
+            proposal={proposal}
+            onOpen={(estimate, review) => setSheet({ estimate, review })}
+          />
+        )}
 
         {count === 0 ? (
           <p className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">Todavía no registraste este ejercicio.</p>
@@ -164,12 +230,20 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
             {summary.points.length > 0 && (
               <HistoryChart
                 points={showEstimates ? estimates : summary.points}
-                title={showEstimates ? 'RM estimado por sesión' : undefined}
-                reference={showEstimates && current ? { value: current.weightKg, label: `Tu RM ${formatWeight(current.weightKg)}` } : undefined}
+                title={showEstimates ? 'RM estimado por sesión' : info.marked && summary.points[0].unit === 'kg' ? 'Lastre por sesión' : undefined}
+                // con un RM solo de lastre los puntos cuentan el cuerpo y la línea no: no se comparan
+                reference={showEstimates && rm.max && !rm.old ? { value: rm.lastreKg!, label: `Tu RM ${formatWeight(rm.lastreKg!)}` } : undefined}
                 header={estimates.length > 0 ? <div className="grid grid-cols-2 gap-2">{tab('weight', 'Peso')}{tab('max', 'RM estimado')}</div> : undefined}
               >
                 {showEstimates && (
                   <div className="flex flex-col gap-1 text-sm text-muted">
+                    {typeof info.body === 'object' && (
+                      <p className="m-0">
+                        {info.body.since === undefined
+                          ? `Con tu peso de hoy (${formatWeight(info.body.nowKg)} kg).`
+                          : `Con tu último peso (${formatWeight(info.body.nowKg)} kg, del ${formatDayMonth(`${info.body.since}T12:00:00`)}).`}
+                      </p>
+                    )}
                     <p className="m-0">Si en la serie te sobraban repeticiones, tu RM real es más alto.</p>
                     {estimates.some((p) => p.rough) && <p className="m-0">{ROUGH_ESTIMATE}</p>}
                   </div>
@@ -194,7 +268,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
         {maxes && maxes.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className={sectionTitle}>Tus RM</h2>
-            <MaxList maxes={maxes} />
+            <MaxList maxes={maxes} marked={info.marked} body={info.body} />
           </section>
         )}
 
@@ -217,7 +291,8 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
       {sheet && (
         <MaxSheet
           exerciseName={name}
-          currentKg={current?.weightKg}
+          currentKg={rm.lastreKg}
+          bodyweight={info.marked ? { weights: bodyData.weights, current, review: sheet.review, logs } : undefined}
           estimate={sheet.estimate}
           targetLoads={targetLoads}
           week={week}

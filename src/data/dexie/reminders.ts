@@ -1,4 +1,5 @@
 import type { GymDb } from '../db'
+import { readNotes } from '../sync/outbox'
 import type { ReminderDraft, ReminderRepo, ReminderView, StockDraft } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import {
@@ -246,8 +247,8 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     logsForMonth: month => db.reminderLogs.where('day').startsWith(`${month}-`).sortBy('day'),
 
     async unsyncedIds() {
-      const own = new Set(['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'])
-      const notes = await db.outbox.filter(o => own.has(o.table)).toArray()
+      const own = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
+      const notes = await db.transaction('r', [...own.map(t => db.table(t)), db.outbox, db.meta], () => readNotes(db, own))
       // lo anotado puede estar borrado: el aviso es la primera parte de su id (`<aviso>`, `<aviso>:<día>[:<hora>]`…)
       return [...new Set(notes.map(o => o.id.split(':')[0]))].sort()
     },

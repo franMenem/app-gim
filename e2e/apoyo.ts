@@ -22,7 +22,7 @@ export const TABLES = [
   'routines', 'routineDays', 'routineItems', 'sessions', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs',
   'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals',
-  'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases',
+  'injuries', 'bodyWeights', 'bodyweightExercises',
   'dietDays', 'dietNotes', 'foodMarks',
   'runs',
 ] as const
@@ -341,6 +341,6 @@ export async function startDay(page: Page, day: 'lunes' | 'martes' | 'viernes'):
 
 export async function finishSession(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Terminar sesión' }).click()
-  await page.getByRole('button', { name: 'Terminar sin responder' }).click()
+  await page.getByRole('button', { name: 'Guardar y terminar' }).click()
   await expect(page.getByText('Te toca')).toBeVisible()
 }

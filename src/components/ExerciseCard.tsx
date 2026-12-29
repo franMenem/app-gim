@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { formatPercent, formatPlannedKg, type PlannedLoad } from '../domain/load'
+import { rmLine } from '../domain/bodyweight'
+import { formatPercent, formatPlannedKg, helpText, type PlannedLoad } from '../domain/load'
 import type { RoutineItem } from '../domain/types'
 import { formatWeight } from '../domain/text'
 import { formatDose } from '../lib/format'
@@ -22,6 +23,8 @@ export type ExerciseCardProps = {
   /** Carga calculada desde el porcentaje y el RM; sin ella se muestra el texto del objetivo. */
   load?: PlannedLoad
   onLoadMax?: () => void
+  /** Solo si el ejercicio está marcado con peso corporal. */
+  bodyweight?: { needsWeight: boolean; oldRm: boolean; onReview: () => void }
   lastTimeText?: string
   restText?: string
   canJoin: boolean
@@ -51,13 +54,17 @@ export function ExerciseCard(props: ExerciseCardProps) {
 
   // con los kilos calculados (o a la espera del RM) el objetivo va en su propio renglón
   const target = load?.state === 'ready' || load?.state === 'noMax' ? undefined : item.targetLoad && `Objetivo ${item.targetLoad}`
+  const { bodyweight } = props
+  const help = load?.state === 'ready' && load.body ? helpText(load) : undefined
+  // no se precarga 0: guardaría como dato algo que la persona no dijo
+  const askZero = !!bodyweight && !help && sets.some((set) => set.values.weightKg === undefined)
   const meta = [item.tempo && `Tempo ${item.tempo}`, target, restText].filter(Boolean).join(' · ')
   const metaClass = `text-sm ${power ? 'text-powersoft' : 'text-muted'}`
 
   return (
     <article aria-label={name} className={`flex flex-col gap-2.5 p-3.5 ${power ? 'bg-powerbg' : ''}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="m-0 text-[19px] font-bold">
+        <h3 className="m-0 min-w-0 text-[19px] font-bold [overflow-wrap:anywhere]">
           {label && <span className={`mr-1.5 font-display text-[15px] ${power ? 'text-powermuted' : 'text-muted'}`}>{label}</span>}
           {name}
         </h3>
@@ -91,9 +98,22 @@ export function ExerciseCard(props: ExerciseCardProps) {
         <p className="m-0 flex flex-wrap items-baseline gap-x-2.5">
           <span className={`font-display text-2xl font-bold ${power ? 'text-power' : 'text-fg'}`}>{formatPlannedKg(load)}</span>
           <span className={`min-w-0 ${metaClass}`}>
-            <SlashBreaks text={`${formatPercent(load.percent)} de tu RM de ${formatWeight(load.maxKg)} kg`} />
+            <SlashBreaks text={load.body
+              ? rmLine({ totalKg: load.body.totalKg, base: load.body }, formatPercent(load.percent))!
+              : `${formatPercent(load.percent)} de tu RM de ${formatWeight(load.maxKg)} kg${bodyweight?.oldRm ? ' · Es solo del lastre.' : ''}`} />
           </span>
         </p>
+      )}
+      {load?.state === 'ready' && bodyweight?.oldRm && (
+        <button type="button" onClick={bodyweight.onReview} className={`flex h-11 items-center self-start rounded-[10px] border px-4 text-sm font-semibold ${power ? 'border-power text-power' : 'border-line text-accent'}`}>
+          Revisar
+        </button>
+      )}
+      {help && <p className="m-0 text-sm font-semibold text-warn">{help}</p>}
+      {bodyweight?.needsWeight && <p className={`m-0 ${metaClass}`}>Cargá tu peso para contar tu cuerpo.</p>}
+      {askZero && <p className={`m-0 ${metaClass}`}>Sin lastre, anotá 0 para que cuente.</p>}
+      {load?.state === 'unknown' && (
+        <p className="m-0 text-sm font-semibold text-warn">No se pudo leer tu perfil: no puedo calcular los kilos.</p>
       )}
       {load?.state === 'noMax' && (
         <div className="flex flex-col items-start gap-2">
@@ -102,13 +122,17 @@ export function ExerciseCard(props: ExerciseCardProps) {
             <span aria-hidden="true">{' · '}</span>
             <span>Falta tu RM para calcular los kilos</span>
           </p>
-          <button
-            type="button"
-            onClick={props.onLoadMax}
-            className={`flex h-11 items-center rounded-[10px] border px-4 text-sm font-semibold ${power ? 'border-power text-power' : 'border-line text-accent'}`}
-          >
-            Cargar RM
-          </button>
+          {props.onLoadMax ? (
+            <button
+              type="button"
+              onClick={props.onLoadMax}
+              className={`flex h-11 items-center rounded-[10px] border px-4 text-sm font-semibold ${power ? 'border-power text-power' : 'border-line text-accent'}`}
+            >
+              Cargar RM
+            </button>
+          ) : (
+            <p className="m-0 text-sm font-semibold text-warn">No se pudo leer tu perfil: por ahora no se puede cargar tu RM.</p>
+          )}
         </div>
       )}
       {lastTimeText && <span className="text-sm text-soft">{lastTimeText}</span>}

@@ -1,4 +1,5 @@
 import { NO_NAMES, type ExerciseNames } from './aliases'
+import { rmOf, type BodyResolver } from './bodyweight'
 import { summarizeHistory, type SessionSummary } from './history'
 import { hasPercent } from './load'
 import type { ExerciseMax, RoutineTree, SetLog } from './types'
@@ -16,6 +17,7 @@ export type ProgressGroups = { inRoutine: ProgressRow[]; others: ProgressRow[]; 
 /** Los tres grupos de Progreso. Sin rutina en uso (`tree` nulo) va todo a `others`. */
 export function progressGroups(
   tree: RoutineTree | null, logs: SetLog[], maxes: Map<string, ExerciseMax>, now: Date, names: ExerciseNames = NO_NAMES,
+  bodyOf?: BodyResolver,
 ): ProgressGroups {
   // una sola pasada: hay miles de series
   const byKey = new Map<string, SetLog[]>()
@@ -27,7 +29,8 @@ export function progressGroups(
 
   const rowOf = (key: string, name: string): ProgressRow => {
     const { last, monthAgo } = summarizeHistory(byKey.get(key) ?? [], now)
-    const maxKg = maxes.get(key)?.weightKg
+    // el lastre de hoy
+    const maxKg = rmOf(maxes.get(key), bodyOf?.(name).body).lastreKg
     const comparable = last && monthAgo && monthAgo.sessionId !== last.sessionId
       && last.topWeightKg !== undefined && monthAgo.topWeightKg !== undefined
     return {

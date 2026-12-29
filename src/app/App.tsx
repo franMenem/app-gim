@@ -31,6 +31,7 @@ import { FoodGoal } from './routes/FoodGoal'
 import { FoodNoted } from './routes/FoodNoted'
 import { History } from './routes/History'
 import { Home } from './routes/Home'
+import { Profile } from './routes/Profile'
 import { Progress } from './routes/Progress'
 import { ReminderHistory } from './routes/ReminderHistory'
 import { Reminders } from './routes/Reminders'
@@ -157,6 +158,7 @@ export function App() {
           <Route path="/correr/nueva" element={<EditRun />} />
           <Route path="/correr/:id" element={<EditRun />} />
           <Route path="/cuenta" element={<Account />} />
+          <Route path="/perfil" element={<Profile />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>

@@ -1,4 +1,5 @@
 /** Una corrida de sincronización: sube lo pendiente, baja las novedades y las aplica de una vez. */
+import { readNotes } from './outbox'
 import { checkForUpdate } from '../../lib/pwa'
 import type { GymDb } from '../db'
 import { applyRemote, changeKey, type Sent } from './apply'
@@ -27,13 +28,15 @@ const PUT_ORDER: Record<SyncedTable, number> = {
   foodEntries: 11, customFoods: 12, calorieGoals: 13,
   waterLogs: 14, waterGoals: 15, dietDays: 16, dietNotes: 17, foodMarks: 18,
   runs: 19,
+  // la lesión antes que la sesión que la responde; el peso y la marca antes que el RM que cuenta el cuerpo
+  injuries: 5.5, bodyWeights: 7.3, bodyweightExercises: 7.6,
 }
 const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 
 /** Lo anotado que todavía no viajó en esta corrida (ni está apartado), armado con la fila como está ahora. */
 async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]> {
-  return db.transaction('r', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox], async () => {
-    const waiting = (await db.outbox.toArray())
+  return db.transaction('r', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
+    const waiting = (await readNotes(db))
       .filter(o => o.blocked === undefined && sent.get(o.key)?.token !== o.token)
       .sort((a, b) => rank(a) - rank(b) || a.queuedAt.localeCompare(b.queuedAt))
       .slice(0, size)

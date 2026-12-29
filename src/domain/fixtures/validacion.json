@@ -36,6 +36,9 @@
       "exerciseAliases": ["createdAt", "updatedAt", "renamedAt"],
       "waterLogs": ["createdAt", "updatedAt"],
       "waterGoals": ["createdAt", "updatedAt"],
+      "injuries": ["createdAt", "updatedAt"],
+      "bodyWeights": ["createdAt", "updatedAt"],
+      "bodyweightExercises": ["createdAt", "updatedAt"],
       "dietDays": ["createdAt", "updatedAt"],
       "dietNotes": ["createdAt", "updatedAt"],
       "foodMarks": ["createdAt", "updatedAt"],
@@ -91,12 +94,12 @@
     "invalidos": ["", " ", "\t\n", "\u00a0\u3000", "\u001c\u0085", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊💊", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa👍🏽", "a\u0000", "a\ud800", 5, null]
   },
   "diasDelCalendario": {
-    "campos": { "reminderLogs": ["day"], "stockEvents": ["day"], "foodEntries": ["day"], "calorieGoals": ["day"], "waterLogs": ["day"], "waterGoals": ["day"], "foodMarks": ["day"], "runs": ["day"] },
+    "campos": { "reminderLogs": ["day"], "stockEvents": ["day"], "foodEntries": ["day"], "calorieGoals": ["day"], "waterLogs": ["day"], "waterGoals": ["day"], "bodyWeights": ["day"], "foodMarks": ["day"], "runs": ["day"] },
     "validos": ["2026-12-28", "2028-02-29", "2026-01-01", "0001-01-01", "0099-12-31", "1000-01-01", "9999-12-31"],
     "invalidos": ["2026-02-29", "2026-02-30", "2026-04-31", "2026-13-01", "2026-00-10", "2026-01-00", "0000-01-01", "2026-1-01", "26-01-01", "20261228", "2026-W01-1", "2026-12-28T00:00:00Z", "2026-12-28\n", "2026-12-28 ", "2026-12-00", "2026-1-5", "26-12-28", "28/12/2026", "ayer", 20261228, "", null]
   },
   "positivos": {
-    "campos": { "foodEntries": ["grams", "units"], "customFoods": ["portionGrams"], "waterLogs": ["ml"], "waterGoals": ["ml", "glassMl", "bottleMl"] },
+    "campos": { "foodEntries": ["grams", "units"], "customFoods": ["portionGrams"], "waterLogs": ["ml"], "waterGoals": ["ml", "glassMl", "bottleMl"], "bodyWeights": ["kg"] },
     "validos": [0.001, 0.5, 1, 72.5, 2000, 5000.5],
     "invalidos": [0, -0.001, -1, "1", true, null]
   },

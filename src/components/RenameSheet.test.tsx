@@ -94,3 +94,15 @@ test('con un nombre anterior de otro ejercicio solo deja juntar o cancelar', asy
   await user.click(dialog.getByRole('button', { name: 'Juntar con "Press inclinado"' }))
   expect(onAnswer).toHaveBeenCalledWith(true)
 })
+
+describe('un ejercicio con peso corporal', () => {
+  test('dice el RM como el resto de la app, también con 0 de lastre', () => {
+    const { dialog } = show({ old: { sessions: 2, maxKg: 0, totalKg: 80 } })
+    expect(dialog.getByText('Tiene 2 sesiones y un RM de 0 kg de lastre (80 kg en total).')).toBeInTheDocument()
+  })
+
+  test('al juntar, también el que valdría', () => {
+    const { dialog } = show({ next: { sessions: 8, maxKg: 30, totalKg: 110 }, joinedMaxKg: 30, joinedTotalKg: 110 })
+    expect(dialog.getByText(/Vale el RM cargado más nuevo: 30 kg de lastre \(110 kg en total\)\./)).toBeInTheDocument()
+  })
+})

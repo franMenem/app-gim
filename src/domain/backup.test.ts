@@ -45,6 +45,9 @@ function validBackup(): BackupV1 {
       { id: '2026-10-21', ...stamp, day: '2026-10-21' },
     ],
     exerciseAliases: [{ id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: '2026-10-20T10:40:00.000Z' }],
+    injuries: [{ id: 'x1', ...stamp, name: 'Hombro', isActive: true }],
+    bodyWeights: [{ id: '2026-10-20', ...stamp, day: '2026-10-20', kg: 80 }],
+    bodyweightExercises: [{ id: 'dominadas', ...stamp, exerciseName: 'Dominadas' }],
     dietDays: [{ id: 'dd1', ...stamp, name: 'Mi dieta', position: 0, weekdays: [], meals: { breakfast: [{ id: 'o1', items: [
       { id: 'x1', name: 'Pan', foodId: 'pan', grams: 60, kcalPer100: 250, measure: 'g' }, { id: 'x2', name: 'Fruta' },
     ] }] } }],

@@ -99,6 +99,20 @@ def delete(table: str, id: str, updated: str) -> dict:
     return {"table": table, "op": "delete", "id": id, "updatedAt": updated}
 
 
+def injury(id="x1", updated=T0, **fields):
+    return _row(id, updated, {"name": "Hombro", "isActive": True, **fields})
+
+
+def body_weight(day="2026-12-21", updated=T0, **fields):
+    """El `id` de un peso es su día."""
+    return _row(day, updated, {"day": day, "kg": 80.0, **fields})
+
+
+def bodyweight_exercise(id="dominadas", updated=T0, **fields):
+    """El `id` es la clave del nombre."""
+    return _row(id, updated, {"exerciseName": "Dominadas", **fields})
+
+
 def diet_item(id="x1", **fields):
     """Un renglón con cantidad; sin `foodId` y compañía es uno escrito."""
     return {"id": id, "name": "Pan", "foodId": "pan", "grams": 60.0, "kcalPer100": 250.0, "measure": "g", **fields}

@@ -291,7 +291,7 @@ describe('restaurar como cambio nuevo', () => {
     try {
       await importBackup(snapshot, other)
       expect(withoutStamps(await exportBackup(other))).toEqual(withoutStamps(snapshot))
-      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0, water: 0 })
+      expect(await countData(other)).toEqual({ routines: 1, sessions: 2, sets: 3, entries: 0, reminders: 0, water: 0, injuries: 0, weights: 0 })
       await markBackupDone(at('2026-10-01T00:00:00.000Z'), other)
       expect(await backupReminderDue(at('2026-10-30T00:00:00.000Z'), other)).toBe(true)
       expect(await meta.get('lastBackupAt')).toBeUndefined()
@@ -306,7 +306,8 @@ describe('restaurar un archivo de cada época', () => {
   const REMINDERS = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
   const WATER = ['waterLogs', 'waterGoals'] as const
   const DIET = ['dietDays', 'dietNotes', 'foodMarks'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER, ...DIET, 'runs'] as const
+  const PROFILE = ['injuries', 'bodyWeights', 'bodyweightExercises'] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER, ...DIET, 'runs', ...PROFILE] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -327,16 +328,20 @@ describe('restaurar un archivo de cada época', () => {
     await db.dietNotes.put({ id: 'pautas', text: name, createdAt: at, updatedAt: at })
     await db.foodMarks.put({ id: name, day: '2026-10-19', meal: 'lunch', name, itemId: 'x', createdAt: at, updatedAt: at })
     await db.runs.put({ id: name, day: '2026-10-19', name, distanceMeters: 1000, createdAt: at, updatedAt: at })
+    await db.injuries.put({ id: exerciseKey(name), name, isActive: true, createdAt: at, updatedAt: at })
+    await db.bodyWeights.put({ id: '2026-10-19', day: '2026-10-19', kg: name === 'Antes' ? 80 : 81, createdAt: at, updatedAt: at })
+    await db.bodyweightExercises.put({ id: exerciseKey(name), exerciseName: name, createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos, comida, nombres anteriores, agua, dieta ni carreras', [...ADDED]],
-    ['sin avisos, comida, nombres anteriores, agua, dieta ni carreras', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const]],
-    ['sin comida, nombres anteriores, agua, dieta ni carreras', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const]],
-    ['sin nombres anteriores, agua, dieta ni carreras', ['exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const]],
-    ['sin agua, dieta ni carreras', [...WATER, ...DIET, 'runs' as const]],
-    ['sin dieta ni carreras', [...DIET, 'runs' as const]],
-    ['sin carreras', ['runs' as const]],
+    ['sin RM, avisos, comida, nombres anteriores, agua, dieta, carreras ni perfil', [...ADDED]],
+    ['sin avisos, comida, nombres anteriores, agua, dieta, carreras ni perfil', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE]],
+    ['sin comida, nombres anteriores, agua, dieta, carreras ni perfil', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE]],
+    ['sin nombres anteriores, agua, dieta, carreras ni perfil', ['exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE]],
+    ['sin agua, dieta, carreras ni perfil', [...WATER, ...DIET, 'runs' as const, ...PROFILE]],
+    ['sin dieta, carreras ni perfil', [...DIET, 'runs' as const, ...PROFILE]],
+    ['sin carreras ni perfil', ['runs' as const, ...PROFILE]],
+    ['sin perfil', [...PROFILE]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
@@ -729,5 +734,19 @@ describe('respaldo y carreras', () => {
     expect(await backupReminderDue(at('2026-12-29T08:00:00.000Z'))).toBe(true)
     await markBackupDone(at('2026-12-28T11:00:00.000Z'))
     expect(await backupReminderDue(at('2027-01-10T08:00:00.000Z'))).toBe(false)
+  })
+})
+
+describe('recordatorio de respaldo: el perfil', () => {
+  test.each([
+    ['una lesión', () => createRepos().profile.addInjury('Codo')],
+    ['un peso', () => createRepos().profile.setWeight('2026-10-20', 80)],
+  ])('%s cargada después del último respaldo lo pide', async (_, add) => {
+    freezeAt('2026-10-01T10:00:00.000Z')
+    await markBackupDone(new Date())
+    freezeAt('2026-10-20T10:00:00.000Z')
+    expect(await backupReminderDue(new Date())).toBe(false)
+    await add()
+    expect(await backupReminderDue(new Date())).toBe(true)
   })
 })

@@ -2,6 +2,7 @@ import { findOpenSession, type GymDb } from '../db'
 import { newId } from '../../lib/id'
 import type { SessionRepo } from '../repositories'
 import { nextStamp, sawStamp, setLogId, trackDelete, trackPut } from '../sync/track'
+import { sessionWithPains } from '../../domain/pains'
 import { exerciseKey } from '../../domain/text'
 import { readFinished } from './read'
 import { readRoutineWeek } from './week'
@@ -61,7 +62,7 @@ export function createSessionRepo(db: GymDb): SessionRepo {
           .reduce<string | undefined>((max, l) => (max === undefined || l.doneAt > max ? l.doneAt : max), undefined)
         const forgotten = lastDoneAt !== undefined && Date.parse(at) - Date.parse(lastDoneAt) > FORGOTTEN_AFTER_MS
         const finished = {
-          ...session, finishedAt: forgotten ? lastDoneAt : at, updatedAt: await nextStamp(db),
+          ...sessionWithPains(session, closing.pains ?? {}), finishedAt: forgotten ? lastDoneAt : at, updatedAt: await nextStamp(db),
           ...(closing.heelPain !== undefined ? { heelPain: closing.heelPain } : {}),
           ...(closing.kneePain !== undefined ? { kneePain: closing.kneePain } : {}),
           ...(closing.notes ? { notes: closing.notes } : {}),

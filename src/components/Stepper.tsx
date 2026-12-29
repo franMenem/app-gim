@@ -12,7 +12,7 @@ export function painLabel(value: number): string {
 const labelColor = (value: number) => (value <= 2 ? 'text-done' : value <= 6 ? 'text-power' : 'text-warn')
 
 type Props = {
-  /** "Talón", "Rodilla". */
+  /** El nombre de la lesión. */
   label: string
   /** `undefined` = todavía sin responder. */
   value: number | undefined
@@ -27,8 +27,8 @@ export function Stepper({ label, value, onChange }: Props) {
   const lower = label.toLowerCase()
   return (
     <div role="group" aria-label={label} className="flex items-center gap-3">
-      <span className="flex flex-1 flex-col">
-        <span className="text-base font-semibold">{label}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="break-words text-base font-semibold">{label}</span>
         <span className={`text-sm ${value === undefined ? 'text-muted' : labelColor(value)}`}>
           {value === undefined ? 'Sin responder' : painLabel(value)}
         </span>

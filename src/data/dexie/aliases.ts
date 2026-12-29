@@ -1,4 +1,5 @@
 import type { GymDb } from '../db'
+import { bodyFrom, rmOf } from '../../domain/bodyweight'
 import type { AliasRepo, ItemEdit, NameStats, RenamePlace, RenameQuestion, RenameResult } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import { exerciseNames, separationIds, type ExerciseNames } from '../../domain/aliases'
@@ -28,13 +29,20 @@ export function createAliasRepo(db: GymDb): AliasRepo {
 
 /** Todo lo que lee o escribe `saveRenamedItem`, para abrir la transacción. */
 export const renameTables = (db: GymDb) =>
-  [db.routines, db.routineDays, db.routineItems, db.setLogs, db.exerciseMaxes, db.exerciseAliases, db.outbox, db.meta]
+  [db.routines, db.routineDays, db.routineItems, db.setLogs, db.exerciseMaxes, db.exerciseAliases, db.outbox, db.meta,
+    db.bodyWeights, db.bodyweightExercises]
 
 async function statsOf(db: GymDb, keys: string[]): Promise<NameStats> {
   const logs = (await Promise.all(keys.map((key) =>
     db.setLogs.where('[exerciseKey+doneAt]').between([key, ''], [key, '￿']).toArray()))).flat()
   const max = currentMax(await db.exerciseMaxes.where('exerciseKey').anyOf(keys).toArray())
-  return { sessions: new Set(logs.map((l) => l.sessionId)).size, ...(max ? { maxKg: max.weightKg } : {}) }
+  const marked = (await db.bodyweightExercises.bulkGet(keys)).some(Boolean)
+  const rm = rmOf(max, marked ? bodyFrom(await db.bodyWeights.toArray(), new Date()) : undefined)
+  return {
+    sessions: new Set(logs.map((l) => l.sessionId)).size,
+    ...(rm.lastreKg !== undefined ? { maxKg: rm.lastreKg } : {}),
+    ...(rm.totalKg !== undefined ? { totalKg: rm.totalKg } : {}),
+  }
 }
 
 async function placesOf(db: GymDb, items: RoutineItem[]): Promise<RenamePlace[]> {
@@ -83,13 +91,14 @@ export async function saveRenamedItem(
   if (asks && (!answer || answer.kind !== kind || (kind === 'reserved' && !answer.same))) {
     const keys = new Set(joinedKeys)
     const others = (await db.routineItems.toArray()).filter((i) => i.id !== item.id && renameItem(i, keys, target) !== i)
-    const joinedMax = (await statsOf(db, joinedKeys)).maxKg
+    const { maxKg: joinedMax, totalKg: joinedTotal } = await statsOf(db, joinedKeys)
     const question: RenameQuestion = {
       kind, from: openedWith, to: typed, current: names.show(typed),
       places: await placesOf(db, [stored, ...others]),
       old: await statsOf(db, names.keysOf(openedWith)),
       next: await statsOf(db, names.keysOf(typed)),
       ...(joinedMax !== undefined ? { joinedMaxKg: joinedMax } : {}),
+      ...(joinedTotal !== undefined ? { joinedTotalKg: joinedTotal } : {}),
     }
     return { status: 'question', question }
   }

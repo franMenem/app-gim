@@ -4,7 +4,9 @@ import type { ReminderTime } from '../domain/reminders'
 import type { RenameKind } from '../domain/rename'
 import type { Stock } from '../domain/stock'
 import type { NewNoted } from '../domain/food/diet'
+import type { InjuryEntry } from '../domain/pains'
 import type {
+  BodyWeight, BodyweightExercise,
   CalorieGoal, CustomFood, DietDay, DietItem, DietNote, ExerciseAlias, ExerciseMax, FoodEntry, FoodMark, ItemDraft, Reminder, ReminderLog, ReminderPlan, Routine,
   RoutineDraft, RoutineItem, RoutineTree, Session, SessionOverrides, SetLog, StockEvent, WaterGoal, WaterLog, Run,
 } from '../domain/types'
@@ -41,7 +43,8 @@ export type ItemEdit = {
 }
 /** Un ejercicio de una rutina que va a cambiar de nombre. */
 export type RenamePlace = { routineId: string; routine: string; day: string }
-export type NameStats = { sessions: number; maxKg?: number }
+/** `maxKg` es el RM como se lee hoy; en un ejercicio con peso corporal es el lastre, y `totalKg` el total. */
+export type NameStats = { sessions: number; maxKg?: number; totalKg?: number }
 export type RenameQuestion = {
   kind: AskKind
   from: string
@@ -53,6 +56,7 @@ export type RenameQuestion = {
   next: NameStats
   /** El RM que valdría al juntarlos. */
   joinedMaxKg?: number
+  joinedTotalKg?: number
 }
 /** `changed`: la situación cambió entre la pregunta y la respuesta, y no se escribió nada. */
 export type RenameResult = { status: 'saved' } | { status: 'changed' } | { status: 'question'; question: RenameQuestion }
@@ -71,7 +75,7 @@ export interface SessionRepo {
    * Termina la sesión. Si la última serie se registró hace más de 3 horas (sesión olvidada abierta),
    * `finishedAt` es la hora de esa serie y no la actual.
    */
-  finish(sessionId: string, closing: { heelPain?: number; kneePain?: number; notes?: string }): Promise<void>
+  finish(sessionId: string, closing: { heelPain?: number; kneePain?: number; pains?: Record<string, number>; notes?: string }): Promise<void>
   /** Borra una sesión. Si tiene series y no se pide `withSets`, lanza un error y no borra nada. */
   discard(sessionId: string, options?: { withSets?: boolean }): Promise<void>
   /**
@@ -95,7 +99,7 @@ export interface HistoryRepo {
 export interface MaxRepo {
   list(): Promise<ExerciseMax[]>
   forExercise(exerciseKey: string): Promise<ExerciseMax[]>                 // el vigente primero
-  add(max: Pick<ExerciseMax, 'exerciseName' | 'weightKg' | 'source'>): Promise<ExerciseMax>
+  add(max: Pick<ExerciseMax, 'exerciseName' | 'weightKg' | 'source' | 'countsBody'>): Promise<ExerciseMax>
   remove(id: string): Promise<void>
 }
 
@@ -206,6 +210,29 @@ export interface RunRepo {
   remove(id: string): Promise<void>                                           // no toca las series
 }
 
+/** `taken`: ya hay una activa con ese nombre. */
+export type InjuryResult = 'saved' | 'taken' | 'invalid'
+
+export interface ProfileRepo {
+  /** Todas, también las que no se preguntan; Talón y Rodilla aunque no tengan fila, si alguna vez se respondieron. */
+  injuries(): Promise<InjuryEntry[]>
+  addInjury(name: string): Promise<InjuryResult>
+  renameInjury(id: string, name: string): Promise<InjuryResult>
+  setInjuryActive(id: string, isActive: boolean): Promise<InjuryResult>
+  /** Cuántas sesiones la respondieron. */
+  answersOf(id: string): Promise<number>
+  /** La borra con todas sus respuestas. */
+  removeInjury(id: string): Promise<void>
+  weights(): Promise<BodyWeight[]>                                         // el más nuevo primero
+  setWeight(day: string, kg: number): Promise<void>
+  removeWeight(day: string): Promise<void>
+  removeAllWeights(): Promise<void>
+  marks(): Promise<BodyweightExercise[]>
+  /** Desmarcar saca las marcas de todos los nombres que tuvo el ejercicio. */
+  setMarked(exerciseName: string, marked: boolean): Promise<void>
+}
+
 export type Repos = {
   aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo; diet: DietRepo; runs: RunRepo
+  profile: ProfileRepo
 }

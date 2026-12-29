@@ -44,7 +44,7 @@ export function UnitCard({ unit, members, highlighted, expanded, round, rounds, 
         {title && <span className="font-display text-[15px] font-bold tracking-[0.04em] text-muted">{title}</span>}
         {members.map((m, i) => (
           <span key={m.item.id} className="flex items-baseline justify-between gap-3">
-            <span className={`font-semibold ${m.power ? 'text-powersoft' : ''}`}>
+            <span className={`min-w-0 font-semibold [overflow-wrap:anywhere] ${m.power ? 'text-powersoft' : ''}`}>
               {m.label && <span className="mr-1.5 font-display text-[15px] text-muted">{m.label}</span>}
               {m.name}
             </span>

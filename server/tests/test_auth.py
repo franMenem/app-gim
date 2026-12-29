@@ -71,6 +71,7 @@ def everything(url):
                 "accounts", "routines", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
                 "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
                 "water_logs", "water_goals", "reminder_plans", "stock_events",
+                "injuries", "body_weights", "bodyweight_exercises",
                 "diet_days", "diet_notes", "food_marks", "runs",
             ]
         }

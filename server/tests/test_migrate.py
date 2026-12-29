@@ -50,7 +50,8 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
 
     def rows():
         with psycopg.connect(empty_pg) as conn:
-            return {table: conn.execute(f"select * from {table}").fetchall() for table in tables}
+            # sin los vacíos: una migración posterior puede sumar columnas, que entran sin valor
+            return {table: conn.execute(f"select jsonb_strip_nulls(to_jsonb(t)) from {table} t").fetchall() for table in tables}
 
     saved = rows()
     assert all(len(found) == 1 for found in saved.values())
@@ -225,7 +226,7 @@ def test_la_009_suma_stock_sin_tocar_lo_tomado(empty_pg, monkeypatch, tmp_path):
             "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
             "values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), now(), now(), 1)"
         )
-    assert migrate(empty_pg) == ["009_stock.sql", "010_water.sql", "012_diet.sql", "013_runs.sql"]
+    assert migrate(empty_pg) == ["009_stock.sql", "010_water.sql", "011_profile.sql", "012_diet.sql", "013_runs.sql"]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
 
@@ -247,11 +248,23 @@ def test_de_la_008_a_la_013_entran_en_orden_sobre_una_base_con_datos(empty_pg, m
             "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
             f"values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), {stamps}, 2)"
         )
-    assert migrate(empty_pg) == ["008_exercise_aliases.sql", "009_stock.sql", "010_water.sql", "012_diet.sql", "013_runs.sql"]
+        # una sesión viva y una borrada, las dos con puntajes; y un RM
+        for id_, deleted, rev in (("s1", "null", 3), ("s2", "now()", 4)):
+            conn.execute(
+                "insert into sessions (owner_id, id, routine_id, day_id, started_at, heel_pain, knee_pain, overrides, created_at, updated_at, rev, deleted_at) "
+                f"values ('o', '{id_}', 'r1', 'd1', now(), 2, 3, '{{}}', {stamps}, {rev}, {deleted})"
+            )
+        conn.execute(
+            "insert into exercise_maxes (owner_id, id, exercise_name, exercise_key, weight_kg, source, set_at, created_at, updated_at, rev) "
+            f"values ('o', 'm1', 'Dominadas', 'dominadas', 20, 'manual', now(), {stamps}, 5)"
+        )
+    assert migrate(empty_pg) == ["008_exercise_aliases.sql", "009_stock.sql", "010_water.sql", "011_profile.sql", "012_diet.sql", "013_runs.sql"]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select id, name, time_of_day from reminders").fetchall() == [("a1", "Creatina", "09:00")]
         assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
-        for table in ["exercise_aliases", "reminder_plans", "stock_events", "stock_notices", "water_logs", "water_goals", "diet_days", "diet_notes", "food_marks", "runs"]:
+        assert conn.execute("select id, heel_pain, knee_pain, pains from sessions order by id").fetchall() == [("s1", 2, 3, None), ("s2", None, None, None)]
+        assert conn.execute("select weight_kg, counts_body from exercise_maxes").fetchall() == [(20, None)]
+        for table in ["exercise_aliases", "reminder_plans", "stock_events", "stock_notices", "water_logs", "water_goals", "injuries", "body_weights", "bodyweight_exercises", "diet_days", "diet_notes", "food_marks", "runs"]:
             assert conn.execute(f"select count(*) from {table}").fetchone() == (0,), table
 
 def test_las_carreras_se_suman_sin_tocar_lo_que_ya_estaba(empty_pg, monkeypatch, tmp_path):

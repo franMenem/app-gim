@@ -22,7 +22,7 @@ export function ListRow({ label, detail, onClick, disabled, describedBy, expande
   const description = [detail && detailId, describedBy].filter(Boolean).join(' ')
 
   return (
-    <li>
+    <li className="min-w-0">
       <button
         type="button"
         disabled={disabled}
@@ -32,7 +32,7 @@ export function ListRow({ label, detail, onClick, disabled, describedBy, expande
         onClick={onClick}
         className={`flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left disabled:opacity-40 ${danger ? 'text-warn' : 'text-fg'}`}
       >
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
           <span id={labelId} className="font-semibold">{label}</span>
           {detail && <span id={detailId} className="text-sm text-muted">{detail}</span>}
         </span>

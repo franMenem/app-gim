@@ -109,4 +109,13 @@ describe('cancel', () => {
     act(() => view.result.current.cancel())
     await waitFor(async () => expect(await questionOpen()).toBe(false))
   })
+
+  test.each([
+    [{ routines: 1, sessions: 2, sets: 3, profile: 1 }, '1 rutina, 2 sesiones y datos de tu perfil'],
+    [{ routines: 0, sessions: 0, sets: 0, profile: 2 }, 'datos de tu perfil'],
+  ])('suma los datos del perfil al texto: %j', (counts, text) => {
+    render(<QuestionBox question={{ kind: 'ask', account, counts }} actions={actions()} />)
+    expect(screen.getByRole('group')).toHaveAccessibleName(`En este teléfono hay ${text} sin cuenta. ¿Son tuyas?`)
+  })
+
 })
