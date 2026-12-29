@@ -252,6 +252,12 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(page.getByText('Esta semana: 70 kg')).toBeVisible()
 
   await page.setViewportSize({ width: 320, height: 640 })
+  // en Linux, WebKit deja la primera carga con el zoom del ancho anterior (`innerWidth` 475 con la página a 320)
+  for (let load = 0; load < 2; load++) {
+    await page.reload()
+    await expect(week).toContainText('1 de 3')
+  }
+  expect(await page.evaluate(() => window.innerWidth)).toBe(320)
   await fits(page, page.locator('header'))
   for (const button of [less, more]) {
     const box = (await button.boundingBox())!
