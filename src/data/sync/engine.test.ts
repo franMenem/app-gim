@@ -1729,3 +1729,97 @@ describe('la cuenta entre dos dispositivos sin señal', () => {
     expect(await iphone.db.reminderLogs.get(`${id}:${DAY}`)).toBeDefined()
   })
 })
+
+describe('las tablas de suplementos al actualizar la app', () => {
+  const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7] }
+  const stock = { unit: 'g', dose: 5, warnDays: 3, count: 300 }
+  const DAY = '2026-12-26'
+  const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents']
+
+  test.each(['restaurada', 'vaciada'])('base %s justo al actualizar: lo de antes y lo de las tablas nuevas llega entero', async how => {
+    const { id } = await iphone.reminders.create(draft)
+    await settle()
+    const point = server.checkpoint()
+    later()
+    await iphone.reminders.markTaken(id, DAY)
+    expect(await sync(iphone)).toBe('ok')
+    if (how === 'vaciada') server.wipe()
+    else server.rollback(point)
+    // la compu avanza el `rev` más allá del cursor del iPhone: ya no lo delata
+    for (let i = 0; i < 10; i++) {
+      later()
+      await compu.food.addEntry({ foodId: 'arroz', name: `Arroz ${i}`, grams: 100, kcalPer100: 130, measure: 'g', day: DAY, meal: 'lunch' })
+    }
+    expect(await sync(compu)).toBe('ok')
+    expect(await sync(compu)).toBe('ok')
+
+    later()
+    await updateApp(iphone)
+    await iphone.reminders.update(id, { ...draft, times: [{ time: '09:00' }, { time: '21:00' }], stock })
+    const night = (await iphone.reminders.view(id))!.times[1]
+    later()
+    await iphone.reminders.markTaken(id, DAY, night.slot)
+
+    await settle()
+    await expectSame()
+    expect(server.live('reminderLogs')).toHaveLength(2)
+    expect(server.live('reminderPlans')).toHaveLength(1)
+    expect(server.live('stockEvents')).toHaveLength(1)
+    // la toma de antes del conteo no se resta; la de después, sí
+    expect((await compu.reminders.view(id))!.stock!.remaining).toBe(295)
+  })
+
+  /** La pestaña anterior sobre la misma base: declara hasta la versión 6 y no conoce las tablas nuevas. */
+  function oldPage(device: Device) {
+    const db = new Dexie(device.db.name)
+    db.version(1).stores({
+      routines: 'id, isActive', routineDays: 'id, routineId', routineItems: 'id, dayId', sessions: 'id, finishedAt, dayId',
+      setLogs: 'id, sessionId, [exerciseKey+doneAt]', meta: 'key',
+    })
+    db.version(2).stores({ outbox: 'key', snapshots: 'id' })
+    db.version(3).stores({ exerciseMaxes: 'id, exerciseKey' })
+    db.version(4).stores({ reminders: 'id', reminderLogs: 'id, day' })
+    db.version(5).stores({ foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' })
+    db.version(6).stores({ exerciseAliases: 'id' })
+    const api = server.api()
+    return {
+      api,
+      async sync() {
+        const all = SYNCED_TABLES as unknown as SyncedTable[]
+        const full = [...all]
+        all.splice(0, all.length, ...full.filter(t => !NEW_TABLES.includes(t)))
+        try {
+          later(1000)
+          return await syncNow(db as unknown as Device['db'], api)
+        } finally {
+          all.splice(0, all.length, ...full)
+        }
+      },
+      close: () => db.close(),
+    }
+  }
+
+  test('página vieja con cambios de tablas nuevas pendientes: falla sin perder nada y sube cuando la nueva sincroniza', async () => {
+    const { id } = await iphone.reminders.create(draft)
+    await settle()
+    const old = oldPage(iphone)
+    expect(await old.sync()).toBe('ok') // sin nada nuevo pendiente sigue andando
+
+    later()
+    await iphone.reminders.update(id, { ...draft, stock })
+    const pending = await iphone.db.outbox.toArray()
+    expect(pending.map(o => o.table).sort()).toEqual(['reminderPlans', 'reminders', 'stockEvents'])
+    const before = await snapshot(iphone)
+    old.api.requests.length = 0
+    expect(await old.sync()).toBe('server_error')
+    expect(old.api.requests.flatMap(r => r.changes)).toEqual([])
+    expect(await iphone.db.outbox.toArray()).toEqual(pending)
+    expect(await snapshot(iphone)).toEqual(before)
+    old.close()
+
+    await settle()
+    await expectSame()
+    expect(await iphone.db.outbox.count()).toBe(0)
+    expect(server.live('stockEvents')).toHaveLength(1)
+  })
+})
