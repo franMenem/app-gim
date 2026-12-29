@@ -182,7 +182,7 @@ Una fila por ejercicio, con encabezados. Ejemplo completo: [`data/rutina-demo.cs
 | `series` | sí | Entero, 1 o más |
 | `reps` | sí | Repeticiones o tiempo: `5`, `8-10`, `30 seg` |
 | `tempo` | no | Tempo |
-| `carga` | no | Carga objetivo: texto libre, o un porcentaje de tu RM (el máximo de una repetición) para que la app calcule los kilos: `75%` o `Sem 1-2: 70% · Sem 3-4: 75%` |
+| `carga` | no | Carga objetivo: texto libre, o un porcentaje de tu RM (el máximo de una repetición) para que la app calcule los kilos: `75%`, `70/75/80%` (uno por serie) o `Sem 1-2: 70% · Sem 3-4: 75%` |
 | `descanso_seg` | no | Segundos; vacío es sin cronómetro |
 | `grupo` | no | Filas seguidas con el mismo valor forman un par o superserie |
 | `notas` | no | Notas técnicas |

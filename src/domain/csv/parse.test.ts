@@ -236,6 +236,24 @@ describe('avisos de porcentaje', () => {
     expect(warningsFor({ carga })).toEqual([])
   })
 
+  test('una lista que coincide con las series no avisa', () => {
+    expect(warningsFor({ series: '3', carga: '70/75/80%' })).toEqual([])
+  })
+
+  test.each([
+    ['4', 'Hay 3 porcentajes y 4 series: las que sobran usan 80%.'],
+    ['2', 'Hay 3 porcentajes y 2 series: los de más no se usan.'],
+  ])('con %s series avisa que no coinciden', (series, warning) => {
+    expect(warningsFor({ series, carga: '70/75/80%' })).toEqual([`Fila 2 · ${warning}`])
+  })
+
+  test('un valor bajo en una lista avisa sin frenar', () => {
+    expect(warningsFor({ series: '2', carga: '5/75%' })).toEqual(['Fila 2 · ¿5 % de tu RM? Revisá la carga'])
+    expect(warningsFor({ series: '3', carga: '5/75%' })).toEqual([
+      'Fila 2 · Hay 2 porcentajes y 3 series: las que sobran usan 75%.', 'Fila 2 · ¿5 % de tu RM? Revisá la carga',
+    ])
+  })
+
   test('el porcentaje en reps', () => {
     expect(warningsFor({ reps: '5 al 75%' })).toEqual(['Fila 2 · El porcentaje va en la columna carga.'])
   })

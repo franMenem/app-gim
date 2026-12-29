@@ -416,6 +416,39 @@ describe('ejercicio nuevo', () => {
 test('la carga objetivo explica que puede ser un porcentaje', async () => {
   renderEditor(press.id)
   expect(await screen.findByLabelText('Carga objetivo')).toHaveAccessibleDescription(
-    'Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.',
+    'Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.',
   )
+})
+
+describe('avisos de un porcentaje por serie', () => {
+  const load = () => screen.findByLabelText('Carga objetivo')
+  const MORE = 'Hay 3 porcentajes y 4 series: las que sobran usan 80%.'
+  const LOW = '¿5 % de tu RM? Revisá la carga'
+
+  test('el de cantidades sigue a la carga y a las series', async () => {
+    // Back Squat tiene 4 series
+    const { user } = renderEditor(squat.id)
+    await user.clear(await load())
+    await user.type(await load(), '70/75/80%')
+    expect(screen.getByText(MORE)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Una serie menos' }))
+    expect(screen.queryByText(/porcentajes y/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Una serie menos' }))
+    expect(screen.getByText('Hay 3 porcentajes y 2 series: los de más no se usan.')).toBeInTheDocument()
+  })
+
+  test('el de valor bajo aparece solo o junto al otro, y no impide guardar', async () => {
+    const { user, ubicacion } = renderEditor(squat.id)
+    await user.clear(await load())
+    await user.type(await load(), '5/75/80%')
+    expect(screen.getByText(MORE)).toBeInTheDocument()
+    expect(screen.getByText(LOW)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Una serie menos' }))
+    expect(screen.queryByText(MORE)).not.toBeInTheDocument()
+    expect(screen.getByText(LOW)).toBeInTheDocument()
+    expect(await load()).toHaveAccessibleDescription(new RegExp('La semana se elige en Rutina\\..*Revisá la carga'))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    expect((await stored(squat.id)).targetLoad).toBe('5/75/80%')
+  })
 })

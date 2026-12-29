@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import { hasUnreadPercent } from '../load'
+import { hasUnreadPercent, stepsNotice } from '../load'
 import { formatWeight } from '../text'
 import type { Alternative, ItemDraft, RoutineDraft } from '../types'
 import { CSV_COLUMNS } from './columns'
@@ -42,8 +42,8 @@ const BARE_NUMBER = /^\d*[.,]?\d+$/
 const MAX_AS_FRACTION = 1.2
 
 /** Avisos sobre porcentajes mal ubicados o mal escritos: no frenan la importación. */
-function percentWarnings(load: string, reps: string): string[] {
-  const warnings: string[] = []
+function percentWarnings(load: string, reps: string, sets: number): string[] {
+  const warnings = stepsNotice(load, sets)
   if (hasUnreadPercent(load)) warnings.push(`No entendí el porcentaje de "${load}". Se muestra como texto.`)
   if (reps.includes('%')) warnings.push('El porcentaje va en la columna carga.')
   const value = BARE_NUMBER.test(load) ? Number(load.replace(',', '.')) : 0
@@ -143,7 +143,7 @@ export function parseRoutineCsv(text: string): ParseResult {
     if (groupKey) day.seenGroups.add(groupKey)
 
     if (rowErrors.length > 0) continue
-    warnings.push(...percentWarnings(get('carga'), get('reps')).map((detail) => `Fila ${rowNumber} · ${detail}`))
+    warnings.push(...percentWarnings(get('carga'), get('reps'), sets).map((detail) => `Fila ${rowNumber} · ${detail}`))
 
     const item: ItemDraft = { block: get('bloque'), name: get('ejercicio'), sets, reps: get('reps'), alternatives: parseAlternatives(get('alternativas')) }
     const tempo = get('tempo')

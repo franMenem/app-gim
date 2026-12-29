@@ -4,6 +4,7 @@ import { OpenSessionNote } from '../../components/OpenSessionNote'
 import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useOpenSession } from '../../data/hooks'
 import { groupOptions, regroup, REST_PRESETS, type GroupChoice, type Regroup } from '../../domain/editing'
+import { stepsNotice } from '../../domain/load'
 import type { Alternative, RoutineDay, RoutineItem } from '../../domain/types'
 
 const MAX_SETS = 99
@@ -206,6 +207,7 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
     }
   }
 
+  const loadNotices = stepsNotice(targetLoad, sets)
   const help = rest.mode === 'none' || (rest.mode === 'other' && rest.text.trim() === '') ? 'Sin cronómetro' : restHelp(item, dayItems)
 
   return (
@@ -296,8 +298,19 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ed-carga" className={labelClass}>Carga objetivo</label>
-          <input id="ed-carga" value={targetLoad} onChange={(e) => setTargetLoad(e.target.value)} aria-describedby="ed-carga-ayuda" className={inputClass} />
-          <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75% o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
+          <input
+            id="ed-carga"
+            value={targetLoad}
+            onChange={(e) => setTargetLoad(e.target.value)}
+            aria-describedby={loadNotices.length ? 'ed-carga-ayuda ed-carga-avisos' : 'ed-carga-ayuda'}
+            className={inputClass}
+          />
+          <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
+          {loadNotices.length > 0 && (
+            <div id="ed-carga-avisos" aria-live="polite" className="flex flex-col gap-1">
+              {loadNotices.map((notice) => <p key={notice} className="m-0 text-[13px] font-semibold text-warn">{notice}</p>)}
+            </div>
+          )}
         </div>
 
         <div role="group" aria-labelledby="ed-descanso" className="flex flex-col gap-2">

@@ -80,3 +80,15 @@ test('el archivo de ejemplo tiene un par, ejercicios sueltos y uno de tiempo', (
   expect(items.some((i) => /seg$/.test(i.reps))).toBe(true)
   expect(items.find((i) => i.name === 'Box Jump al cajón')?.alternatives[0].note).toBeTruthy()
 })
+
+test('una carga con un porcentaje por serie vuelve igual', () => {
+  const listed: RoutineDraft = {
+    days: [{ name: 'Lunes', items: [
+      { block: 'Fuerza', name: 'Back Squat', sets: 3, reps: '5', targetLoad: '70/75/80%', alternatives: [] },
+      { block: 'Fuerza', name: 'Press Banca', sets: 3, reps: '5', targetLoad: 'Sem 1-2: 72,5/75% · Sem 3-4: 75/80%', alternatives: [] },
+    ] }],
+  }
+  const parsed = parseRoutineCsv(exportRoutineCsv(treeFromDraft(listed)))
+  expect(parsed.ok && parsed.draft.days[0].items.map((i) => i.targetLoad))
+    .toEqual(['70/75/80%', 'Sem 1-2: 72,5/75% · Sem 3-4: 75/80%'])
+})
