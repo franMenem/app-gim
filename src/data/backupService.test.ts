@@ -301,7 +301,8 @@ describe('restaurar como cambio nuevo', () => {
 describe('restaurar un archivo de cada época', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases'] as const
+  const DIET = ['dietDays', 'dietNotes', 'foodMarks'] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...DIET] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -313,13 +314,17 @@ describe('restaurar un archivo de cada época', () => {
     await food.setGoal('2026-10-19', name === 'Antes' ? 2000 : 2500)
     const at = '2026-10-19T12:00:00.000Z'
     await db.exerciseAliases.put({ id: exerciseKey(name), fromName: name, toName: `${name} nuevo`, renamedAt: at, createdAt: at, updatedAt: at })
+    await db.dietDays.put({ id: name, name, position: 0, weekdays: [], meals: {}, createdAt: at, updatedAt: at })
+    await db.dietNotes.put({ id: 'pautas', text: name, createdAt: at, updatedAt: at })
+    await db.foodMarks.put({ id: name, day: '2026-10-19', meal: 'lunch', name, itemId: 'x', createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos, comida ni nombres anteriores', [...ADDED]],
-    ['sin avisos, comida ni nombres anteriores', [...REMINDERS, ...FOOD, 'exerciseAliases' as const]],
-    ['sin comida ni nombres anteriores', [...FOOD, 'exerciseAliases' as const]],
-    ['sin nombres anteriores', ['exerciseAliases' as const]],
+    ['sin RM, avisos, comida, nombres anteriores ni dieta', [...ADDED]],
+    ['sin avisos, comida, nombres anteriores ni dieta', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...DIET]],
+    ['sin comida, nombres anteriores ni dieta', [...FOOD, 'exerciseAliases' as const, ...DIET]],
+    ['sin nombres anteriores ni dieta', ['exerciseAliases' as const, ...DIET]],
+    ['sin dieta', [...DIET]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()

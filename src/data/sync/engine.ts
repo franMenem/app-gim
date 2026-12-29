@@ -22,7 +22,7 @@ type Pending = { key: string; token: string; change: Change }
 const PUT_ORDER: Record<SyncedTable, number> = {
   // la equivalencia sube antes que los ejercicios: nadie ve el nombre nuevo sin su historial
   exerciseAliases: 2.5, routineItems: 3, routineDays: 4, routines: 5, sessions: 6, setLogs: 7, exerciseMaxes: 8, reminders: 9, reminderLogs: 10,
-  foodEntries: 11, customFoods: 12, calorieGoals: 13,
+  foodEntries: 11, customFoods: 12, calorieGoals: 13, dietDays: 14, dietNotes: 15, foodMarks: 16,
 }
 const rank = (o: OutboxRow) => (o.op === 'put' ? PUT_ORDER[o.table] : o.table === 'setLogs' ? 0 : o.table === 'routines' ? 1 : 2)
 

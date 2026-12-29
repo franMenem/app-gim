@@ -76,3 +76,23 @@ def put(table: str, row: dict) -> dict:
 
 def delete(table: str, id: str, updated: str) -> dict:
     return {"table": table, "op": "delete", "id": id, "updatedAt": updated}
+
+
+def diet_item(id="x1", **fields):
+    """Un renglón con cantidad; sin `foodId` y compañía es uno escrito."""
+    return {"id": id, "name": "Pan", "foodId": "pan", "grams": 60.0, "kcalPer100": 250.0, "measure": "g", **fields}
+
+
+def diet_day(id="dd1", updated=T0, **fields):
+    option = {"id": "o1", "items": [diet_item(), {"id": "x2", "name": "Fruta"}]}
+    base = {"name": "Mi dieta", "position": 0, "weekdays": [], "meals": {"breakfast": [option]}}
+    return _row(id, updated, {**base, **fields})
+
+
+def diet_note(id="pautas", updated=T0, **fields):
+    return _row(id, updated, {"text": "De base: verduras.\nCada tanto: gaseosa.", **fields})
+
+
+def food_mark(id="k1", updated=T0, **fields):
+    base = {"day": "2026-12-21", "meal": "lunch", "name": "Fruta", "itemId": "x2"}
+    return _row(id, updated, {**base, **fields})

@@ -4,7 +4,7 @@ import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -238,6 +238,55 @@ class ExerciseAlias(Row):
     from_name: Text
     to_name: Text
     renamed_at: Stamp
+
+
+# A diferencia de `Weekdays` (avisos), puede estar vacía: un tipo de día sin días marcados.
+DietWeekdays = Annotated[list[Annotated[int, Field(ge=1, le=7)]], AfterValidator(_no_repeats)]
+
+
+class DietItem(Wire):
+    id: Ref
+    name: Text
+    food_id: Ref | None = None
+    grams: Positive | None = None
+    kcal_per100: NotNegative | None = None
+    protein_per100: NotNegative | None = None
+    units: Positive | None = None
+    unit_name: Text | None = None
+    measure: Text | None = None
+
+    @model_validator(mode="after")
+    def all_or_nothing(self):
+        """Con cantidad van el alimento, los gramos, las kcal y la medida; sin cantidad, nada."""
+        needed = (self.food_id, self.grams, self.kcal_per100, self.measure)
+        extras = (self.protein_per100, self.units, self.unit_name)
+        if any(v is None for v in needed) and any(v is not None for v in needed + extras):
+            raise ValueError("la cantidad está incompleta")
+        return self
+
+
+class DietOption(Wire):
+    id: Ref
+    name: Text | None = None
+    items: list[DietItem]
+
+
+class DietDay(Row):
+    name: Text
+    position: Int
+    weekdays: DietWeekdays
+    meals: dict[str, list[DietOption]]  # la clave es la comida; una que no se conoce se guarda igual
+
+
+class DietNote(Row):
+    text: Text
+
+
+class FoodMark(Row):
+    day: CalendarDay
+    meal: Text
+    name: Text
+    item_id: Ref
 
 
 class Delete(Wire):
