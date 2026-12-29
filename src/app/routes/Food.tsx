@@ -7,6 +7,7 @@ import { NotFetchedNotice } from '../../components/NotFetchedNotice'
 import { useDayEntries, useGoals, useHasEntries } from '../../data/foodHooks'
 import { useFirstSync } from '../../data/hooks'
 import { addDays, dayTitle } from '../../domain/food/days'
+import { goalFor } from '../../domain/food/goal'
 import { byMeal, MEALS } from '../../domain/food/totals'
 import { useShownDay } from '../foodDay'
 import { CALORIES_PATH, dayPath } from '../foodPaths'
@@ -24,6 +25,8 @@ export function Food() {
   const loaded = entries && goals && sync ? { entries, goals, sync } : undefined
   // sin leer todavía, las cuatro comidas están igual: se puede anotar
   const groups = loaded ? byMeal(loaded.entries) : MEALS.map(({ id, label }) => ({ meal: id, label, entries: [] }))
+  // un objetivo ya guardado acá no se tapa esperando; otro día sin traer diría "No anotaste nada"
+  const card = loaded && (loaded.sync !== 'waiting' || (day === today && goalFor(loaded.goals, day) !== undefined))
   const show = (other: string) => navigate(dayPath(other, today), { replace: true })
 
   return (
@@ -35,7 +38,7 @@ export function Food() {
             <path d="M15 5l-7 7 7 7" />
           </ArrowButton>
           {/* ancho fijo: las flechas no se corren al cambiar de día */}
-          <span className="min-w-[76px] whitespace-nowrap text-center text-[15px] font-semibold">{dayTitle(day, today)}</span>
+          <span aria-live="polite" className="min-w-[76px] whitespace-nowrap text-center text-[15px] font-semibold">{dayTitle(day, today)}</span>
           <ArrowButton label="Día siguiente" disabled={day === today} onClick={() => show(addDays(day, 1))}>
             <path d="M9 5l7 7-7 7" />
           </ArrowButton>
@@ -51,12 +54,11 @@ export function Food() {
         </div>
       </header>
 
-      {!loaded || loaded.sync === 'waiting' ? (
+      {card && <DayCard entries={loaded.entries} goals={loaded.goals} day={day} today={today} />}
+      {(!loaded || loaded.sync === 'waiting') && (
         <p aria-busy="true" className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">
           {loaded ? FETCHING_TEXT : 'Cargando…'}
         </p>
-      ) : (
-        <DayCard entries={loaded.entries} goals={loaded.goals} day={day} today={today} />
       )}
       {loaded?.sync === 'failed' && <NotFetchedNotice />}
 

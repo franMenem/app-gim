@@ -36,7 +36,8 @@ export function DayCard({ entries, goals, day, today }: { entries: FoodEntry[]; 
       {(detail || protein) && (
         <p className="m-0 flex flex-wrap justify-between gap-x-3 text-sm text-muted">
           {detail && <span>{detail}</span>}
-          {protein && <span className="ml-auto">{`Proteínas: ${protein.atLeast ? 'al menos ' : ''}${formatInt(protein.grams)} g`}</span>}
+          {/* sin `ml-auto`: si baja de renglón queda a la izquierda */}
+          {protein && <span>{`Proteínas: ${protein.atLeast ? 'al menos ' : ''}${formatInt(protein.grams)} g`}</span>}
         </p>
       )}
       {link && (
@@ -45,6 +46,7 @@ export function DayCard({ entries, goals, day, today }: { entries: FoodEntry[]; 
           <span className="ml-auto font-semibold text-accent">{link.label}</span>
         </p>
       )}
+      {day !== today && <span className="sr-only">Ver tu objetivo</span>}
     </Link>
   )
 }

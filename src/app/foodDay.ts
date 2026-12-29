@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { awayTooLong, localDay, resolveDay } from '../domain/food/days'
+import { dayPath } from './foodPaths'
 
 /*
  * Qué día muestra Comida. Quedar mirando otro día no tiene que hacer anotar ahí la comida siguiente: si la app
@@ -17,36 +18,48 @@ const subscribe = (listener: () => void) => {
 
 // en memoria: se anota y se muestra el día en el mismo momento
 let noted = false
+// también en memoria, para que la regla ande sin almacenamiento y aunque otra pestaña borre la marca
+let hiddenSince: number | undefined
+let goBackToToday = false
 
-/** Se llama al anotar, guardar o borrar, antes de ir al día: ese se muestra aunque tocara volver a hoy. */
-export function markNoted(): void {
-  noted = true
+// sin almacenamiento la app sigue andando: queda lo que está en memoria
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
 }
 
-/** Guarda desde cuándo está oculta o, al verse, decide si hay que volver a hoy. */
-function record(): void {
-  // sin almacenamiento la app sigue andando, sin esta regla
+function store(key: string, value: string | null): void {
   try {
-    if (document.visibilityState === 'hidden') {
-      localStorage.setItem(HIDDEN_AT, String(Date.now()))
-      return
-    }
-    const hiddenAt = localStorage.getItem(HIDDEN_AT)
-    if (hiddenAt === null) return
-    localStorage.removeItem(HIDDEN_AT)
-    if (awayTooLong(Number(hiddenAt), Date.now())) localStorage.setItem(BACK_TO_TODAY, '1')
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
   } catch {
     // sin almacenamiento no hay qué recordar
   }
 }
 
-function backToToday(): boolean {
-  try {
-    return localStorage.getItem(BACK_TO_TODAY) !== null
-  } catch {
-    return false
+/** Guarda desde cuándo está oculta o, al verse, decide si hay que volver a hoy. */
+function record(): void {
+  const saved = stored(HIDDEN_AT)
+  // vale la hora más vieja: ni un segundo "hidden" ni otra pestaña la corren
+  const since = Math.min(hiddenSince ?? Infinity, saved === null ? Infinity : Number(saved))
+  if (document.visibilityState === 'hidden') {
+    hiddenSince = since === Infinity ? Date.now() : since
+    store(HIDDEN_AT, String(hiddenSince))
+    return
+  }
+  if (since === Infinity) return
+  hiddenSince = undefined
+  store(HIDDEN_AT, null)
+  if (awayTooLong(since, Date.now())) {
+    goBackToToday = true
+    store(BACK_TO_TODAY, '1')
   }
 }
+
+const backToToday = (): boolean => goBackToToday || stored(BACK_TO_TODAY) !== null
 
 /** A nivel de la app: vale aunque se haya ocultado en otra pantalla. */
 export function useWatchAway(): void {
@@ -85,6 +98,18 @@ export function useToday(): string {
   return today
 }
 
+/**
+ * La única forma de volver al día después de anotar, guardar o borrar: así ese día se muestra aunque tocara volver
+ * a hoy.
+ */
+export function useGoToNotedDay(): (day: string) => void {
+  const navigate = useNavigate()
+  return (day) => {
+    noted = true
+    navigate(dayPath(day, localDay(new Date())), { replace: true })
+  }
+}
+
 /** El día que muestra `/comida`. */
 export function useShownDay(): { day: string; today: string } {
   const today = useToday()
@@ -100,11 +125,8 @@ export function useShownDay(): { day: string; today: string } {
     const keep = noted
     noted = false
     if (!backToToday()) return
-    try {
-      localStorage.removeItem(BACK_TO_TODAY)
-    } catch {
-      return
-    }
+    goBackToToday = false
+    store(BACK_TO_TODAY, null)
     if (!keep && param !== null) navigate('/comida', { replace: true })
     // una vez por cada vez que se muestra
   }, [pending, key])

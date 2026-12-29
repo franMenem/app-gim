@@ -78,13 +78,14 @@ describe('el objetivo (tabla de 5.2)', () => {
     await add({ day: YESTERDAY, kcal: 1950 })
     show(`/comida?dia=${YESTERDAY}`)
     const found = await card()
-    expect(found).toHaveTextContent(/^1\.950 kcal$/)
+    expect(found).toHaveTextContent(/^1\.950 kcalVer tu objetivo$/)
+    expect(screen.getByText('Ver tu objetivo')).toHaveClass('sr-only')
   })
 
   test.each([[undefined], [2200]])('otro día sin anotaciones (objetivo %s): "No anotaste nada", sin barra', async (goal) => {
     if (goal) await repos.food.setGoal(YESTERDAY, goal)
     show(`/comida?dia=${YESTERDAY}`)
-    expect(await card()).toHaveTextContent(/^No anotaste nada$/)
+    expect(await screen.findByRole('link', { name: /No anotaste nada/ })).toHaveTextContent(/^No anotaste nadaVer tu objetivo$/)
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })
@@ -148,7 +149,7 @@ describe('el día de la dirección', () => {
     const { user } = show()
     const next = () => screen.getByRole('button', { name: 'Día siguiente' })
     const previous = () => screen.getByRole('button', { name: 'Día anterior' })
-    expect(screen.getByText('Hoy')).toBeInTheDocument()
+    expect(screen.getByText('Hoy')).toHaveAttribute('aria-live', 'polite')
     expect(next()).toBeDisabled()
 
     await user.click(previous())
@@ -204,6 +205,15 @@ describe('mientras no se sabe', () => {
     expect(await screen.findByText('Trayendo tus datos…')).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByText(CLAIMS)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Agregar a cena' })).toBeInTheDocument()
+  })
+
+  test('esperando, no tapa un objetivo ya guardado acá', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    await repos.food.setGoal(TODAY, 2200)
+    showConnected()
+    expect(await card()).toHaveTextContent('2.200 kcal te faltan')
+    expect(screen.getByText('Trayendo tus datos…')).toBeInTheDocument()
+    expect(screen.queryByText(CLAIMS)).not.toBeInTheDocument()
   })
 
   test('si falló, va el aviso con el camino a Cuenta, y se puede anotar', async () => {

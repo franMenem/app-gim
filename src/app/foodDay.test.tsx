@@ -7,7 +7,7 @@ import { db } from '../data/db'
 import { ReposProvider } from '../data/ReposProvider'
 import { resetDb } from '../test/renderScreen'
 import { App } from './App'
-import { markNoted } from './foodDay'
+import { useGoToNotedDay } from './foodDay'
 
 /* El día que muestra Comida, con la app entera: cada caso termina tocando una comida y mira dónde se anotaría. */
 
@@ -16,8 +16,10 @@ const account = { id: 'a1', username: 'ana', isOwner: false }
 
 let navigate: NavigateFunction
 let location = ''
+let goToNotedDay: (day: string) => void
 function Probe() {
   navigate = useNavigate()
+  goToNotedDay = useGoToNotedDay()
   const { pathname, search } = useLocation()
   location = pathname + search
   return null
@@ -155,11 +157,7 @@ test('recargando /comida?dia= de ayer al día siguiente, va a hoy', async () => 
 })
 
 /** Lo que hacen las pantallas que anotan, guardan o borran al terminar. */
-const finishNoting = (path: string) =>
-  act(() => {
-    markNoted()
-    void navigate(path, { replace: true })
-  })
+const finishNoting = (day: string) => act(() => goToNotedDay(day))
 
 test.each([
   ['sin haberse ocultado', false],
@@ -172,8 +170,10 @@ test.each([
     leave()
     comeBack(at(11, 0, 10))
   } else vi.setSystemTime(at(11, 0, 10))
-  await finishNoting('/comida?dia=2026-03-10')
+  await finishNoting('2026-03-10')
   expect(location).toBe('/comida?dia=2026-03-10')
+  expect(screen.getByText('Ayer')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Agregar a cena' })).toHaveAttribute('href', '/comida/agregar?dia=2026-03-10&comida=cena')
 
   leave()
   comeBack(at(11, 8))
@@ -183,7 +183,7 @@ test.each([
 
 test('la excepción de lo recién anotado vale una sola vez', async () => {
   const { user } = open('/comida/agregar?dia=2026-03-09&comida=cena')
-  await finishNoting('/comida?dia=2026-03-09')
+  await finishNoting('2026-03-09')
   await act(() => void navigate('/rutina'))
   leave()
   comeBack(at(10, 13))
@@ -199,6 +199,28 @@ test('si el almacenamiento falla, la app sigue andando', async () => {
   leave()
   comeBack(at(11, 9))
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
+})
+
+test('con el almacenamiento fallando, quedar en ayer y volver a los 31 minutos muestra hoy', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+  const { user } = open('/comida')
+  await previousDay(user)
+  leave()
+  comeBack(at(10, 12, 31))
+  expect(location).toBe('/comida')
+  expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
+})
+
+test('vale la primera hora: otra pestaña borró la marca y hubo dos "hidden" seguidos', async () => {
+  const { user } = open('/comida')
+  await previousDay(user)
+  leave()
+  localStorage.clear()
+  vi.setSystemTime(at(10, 12, 20))
+  leave()
+  comeBack(at(10, 12, 31))
+  expect(location).toBe('/comida')
 })
 
 test.each(['/comida/agregar', '/comida/agregar?dia=2026-03-11&comida=cena', '/comida/agregar?dia=2026-03-09&comida=postre'])(
