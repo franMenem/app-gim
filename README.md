@@ -29,7 +29,24 @@ Las capturas usan la rutina de demostración y datos inventados.
 - Muestra un croquis animado y los cuidados de los ejercicios que tiene en su catálogo.
 - Al cerrar la sesión permite anotar dolor de talón y de rodilla (opcional) y una nota.
 - Muestra el historial de cada ejercicio, con un gráfico.
-- Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos.
+- Permite editar la rutina, exportarla a CSV y hacer o restaurar un respaldo de todos los datos, comida incluida. Restaurar uno hecho antes de que existiera Comida deja lo de Comida como está.
+- En **Comida** se anota lo que comés, se ven las calorías y proteínas del día contra un objetivo que ponés vos y cómo venís en 2 semanas o 3 meses.
+
+## Comida
+
+Se busca en una tabla de 300 alimentos que viaja con la app, o se carga uno propio desde la etiqueta. Todo anda sin señal, y lo que se busca no sale del teléfono. Los días ya anotados no cambian si después se corrige un alimento.
+
+- Los valores salen de [USDA FoodData Central](https://fdc.nal.usda.gov/) (dominio público), de dos de sus bases: **SR Legacy** (abril de 2018) y **FNDDS** (octubre de 2024). Los nombres son de acá; donde USDA no tiene el alimento, se usa uno parecido o una receta casera, y la app lo dice.
+- Son promedios: cambian según la receta y el tamaño. No reemplazan a un profesional.
+- La app no calcula ni recomienda un objetivo de calorías. Se usa con el que ponés o sin ninguno.
+
+La tabla se arma desde `data/alimentos.csv`, que es la lista elegida a mano. Para regenerarla hay que bajar de la [página de descargas de USDA](https://fdc.nal.usda.gov/download-datasets) el ZIP de SR Legacy en CSV (abril de 2018) y el de FNDDS en JSON (octubre de 2024, el que trae `surveyDownload.json`), sin descomprimirlos ni agregarlos al repo:
+
+```bash
+python3 -I scripts/alimentos.py <zip de SR Legacy> <zip de FNDDS>
+```
+
+El script comprueba que sean esos archivos y, si algo no cierra, lista los errores y no escribe nada. Si sale bien, escribe `src/data/foods.json` y `data/alimentos-revision.md`. Antes de publicar, en esa lista hay que mirar que cada nombre corresponda a la descripción de USDA que tiene al lado, que el origen (directo, parecido o receta) sea cierto y que las kcal y el peso de la unidad sean razonables.
 
 ## Cómo está hecha
 
@@ -54,12 +71,12 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y las rutinas, sesiones y series de cada cuenta |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, las rutinas, sesiones y series de cada cuenta, y lo de Comida: lo anotado, los alimentos propios y los objetivos de calorías |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
 
-- Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
-- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos incluidos.
+- Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos ni la comida. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
+- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos y lo que comés incluidos.
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
 
@@ -96,7 +113,7 @@ npm run test:api       # pruebas del servidor
 npm run probar-nube    # app y servidor en local, con una base propia
 ```
 
-`npm run e2e` también necesita todo eso: `nube.spec.ts`, `cuentas.spec.ts`, `sesion.spec.ts` y `entrar.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `comida.spec.ts`, `nube.spec.ts`, `cuentas.spec.ts`, `sesion.spec.ts` y `entrar.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 
@@ -159,4 +176,4 @@ Una fila por ejercicio, con encabezados. Ejemplo completo: [`data/rutina-demo.cs
 
 ## Aviso
 
-No es consejo médico ni reemplaza a un profesional. La rutina de demostración es solo un ejemplo del formato.
+No es consejo médico ni nutricional, ni reemplaza a un profesional. La rutina de demostración es solo un ejemplo del formato.
