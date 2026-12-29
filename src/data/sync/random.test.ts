@@ -37,7 +37,7 @@ function mulberry32(seed: number) {
  */
 let ties = 0
 /** Lo que se sumó después de los entrenamientos: nada lo arregla ni lo revive solo. */
-const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases'])
+const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents'])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
 const maxCases = { removed: 0, oldBackups: 0 }
 /** Semanas elegidas, cortes, sesiones terminadas con su semana y las que la recibieron de un arreglo automático. */
@@ -246,6 +246,8 @@ async function run(seed: number): Promise<void> {
       if (chance(0.3)) {
         delete backup.reminders
         delete backup.reminderLogs
+        delete backup.reminderPlans
+        delete backup.stockEvents
       }
       if (chance(0.4)) delete backup.foodEntries
       if (chance(0.4)) delete backup.customFoods
@@ -295,22 +297,43 @@ async function run(seed: number): Promise<void> {
     if (!reminder || which === 0) {
       if (list.length >= 3) return
       say('crea un aviso')
-      await write(d, () => d.reminders.create({ name: `A${int(1000)}`, timeOfDay: '09:00', days: [1, 2] }))
+      const extra = chance(0.5) ? { times: [{ time: '09:00' }, { time: '21:00' }] } : {}
+      const stock = chance(0.5) ? { stock: { unit: 'g', dose: 5, warnDays: 3, count: int(100) } } : {}
+      await write(d, () => d.reminders.create({ name: `A${int(1000)}`, timeOfDay: '09:00', days: [1, 2], ...extra, ...stock }))
     } else if (which === 1) {
       say(`cambia el aviso ${reminder.id.slice(0, 4)}`)
-      await write(d, () => d.reminders.update(reminder.id, { name: `A${int(1000)}`, timeOfDay: `1${int(10)}:00`, days: [1 + int(7)] }))
+      const timeOfDay = `1${int(10)}:00`
+      // a veces saca o suma horas, o enciende o apaga la cuenta
+      const current = (await d.reminders.view(reminder.id))!.times
+      const times = !chance(0.4) ? {} : { times: chance(0.5) ? [...current.slice(1), { time: `0${int(10)}:30` }] : current.slice(0, 1) }
+      const stock = !chance(0.3) ? {} : { stock: chance(0.3) ? null : { unit: chance(0.8) ? 'g' : 'ml', dose: 1 + int(9), warnDays: 3, count: int(100) } }
+      if (times.times && times.times.length > 6) return
+      await write(d, () => d.reminders.update(reminder.id, { name: `A${int(1000)}`, timeOfDay, days: [1 + int(7)], ...times, ...stock }))
     } else if (which === 2) {
       say(`pausa o activa ${reminder.id.slice(0, 4)}`)
       await write(d, () => d.reminders.setActive(reminder.id, !reminder.isActive))
     } else if (which === 3 && chance(0.4)) {
       say(`borra el aviso ${reminder.id.slice(0, 4)}`)
       await write(d, () => d.reminders.remove(reminder.id))
-    } else if (which === 4) {
-      say(`toma ${reminder.id.slice(0, 4)} el ${day}`)
-      await write(d, () => d.reminders.markTaken(reminder.id, day))
     } else {
-      say(`deshace ${reminder.id.slice(0, 4)} el ${day}`)
-      await write(d, () => d.reminders.undoTaken(reminder.id, day))
+      const view = (await d.reminders.view(reminder.id))!
+      const { slot } = pick(view.times)!
+      if (view.plan?.unit !== undefined && chance(0.3)) {
+        const event = pick(await d.reminders.stockEvents(reminder.id))
+        if (event && chance(0.3)) {
+          say(`borra un movimiento de ${reminder.id.slice(0, 4)}`)
+          await write(d, () => d.reminders.removeStockEvent(event.id))
+        } else {
+          say(`anota una compra de ${reminder.id.slice(0, 4)}`)
+          await write(d, () => d.reminders.addStock(reminder.id, int(100)))
+        }
+      } else if (which === 4) {
+        say(`toma ${reminder.id.slice(0, 4)} el ${day}`)
+        await write(d, () => d.reminders.markTaken(reminder.id, day, slot))
+      } else {
+        say(`deshace ${reminder.id.slice(0, 4)} el ${day}`)
+        await write(d, () => d.reminders.undoTaken(reminder.id, day, slot))
+      }
     }
   }
 

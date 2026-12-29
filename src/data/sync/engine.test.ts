@@ -1215,3 +1215,65 @@ describe('horas y stock entre dos dispositivos', () => {
     expect(await iphone.db.stockEvents.count()).toBe(0)
   })
 })
+
+describe('la cuenta entre dos dispositivos sin señal', () => {
+  const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7], stock: { unit: 'g', dose: 5, warnDays: 3, count: 300 } }
+  const DAY = '2026-12-26'
+
+  async function shared() {
+    const { id } = await iphone.reminders.create(draft)
+    await syncNow(iphone.db, iphone.api)
+    await syncNow(compu.db, compu.api)
+    later()
+    return id
+  }
+  const meet = async () => {
+    later()
+    for (const d of [iphone, compu, iphone]) expect(await syncNow(d.db, d.api)).toBe('ok')
+  }
+  const left = async (d: Device, id: string) => (await d.reminders.view(id))!.stock!.remaining
+  const both = async (id: string) => [await left(iphone, id), await left(compu, id)]
+
+  test('la misma toma en los dos se descuenta una vez, y deshacerla la devuelve', async () => {
+    const id = await shared()
+    await iphone.reminders.markTaken(id, DAY)
+    later()
+    await compu.reminders.markTaken(id, DAY)
+    await meet()
+    expect(await both(id)).toEqual([295, 295])
+    await compu.reminders.undoTaken(id, DAY)
+    await meet()
+    expect(await both(id)).toEqual([300, 300])
+  })
+
+  test('una compra en uno y una toma en el otro se suman', async () => {
+    const id = await shared()
+    await iphone.reminders.addStock(id, 100)
+    await compu.reminders.markTaken(id, DAY)
+    await meet()
+    expect(await both(id)).toEqual([395, 395])
+  })
+
+  test('una toma anterior a un conteo hecho en el otro no se resta', async () => {
+    const id = await shared()
+    await iphone.reminders.markTaken(id, DAY)
+    later(60 * MIN)
+    await compu.reminders.countStock(id, 100)
+    await meet()
+    expect(await both(id)).toEqual([100, 100])
+  })
+
+  test('una app vieja edita solo la hora: la cambia con el mismo identificador y lo marcado sigue marcado', async () => {
+    const { id } = await iphone.reminders.create({ ...draft, times: [{ time: '09:00' }, { time: '21:00' }] })
+    await iphone.reminders.markTaken(id, DAY)
+    await meet()
+    // como la versión anterior: escribe la fila del aviso y no conoce el plan
+    later()
+    const row = { ...(await compu.db.reminders.get(id))!, timeOfDay: '10:00', updatedAt: await nextStamp(compu.db) }
+    await compu.db.reminders.put(row)
+    await trackPut(compu.db, 'reminders', [row])
+    await meet()
+    expect((await iphone.reminders.view(id))!.times.map(t => [t.slot === '', t.time])).toEqual([[true, '10:00'], [false, '21:00']])
+    expect(await iphone.db.reminderLogs.get(`${id}:${DAY}`)).toBeDefined()
+  })
+})

@@ -78,7 +78,7 @@ function weekdayOf(day: string): number {
   return ((new Date(year, month - 1, date).getDay() + 6) % 7) + 1
 }
 
-const byName = (a: string, b: string) => a.localeCompare(b, 'es')
+export const byName = (a: string, b: string) => a.localeCompare(b, 'es')
 
 export const sortReminders = (reminders: Reminder[]): Reminder[] =>
   [...reminders].sort((a, b) => a.timeOfDay.localeCompare(b.timeOfDay) || byName(a.name, b.name))

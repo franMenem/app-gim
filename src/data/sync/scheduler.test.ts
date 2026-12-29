@@ -110,6 +110,17 @@ describe('startScheduler', () => {
     }
   })
 
+  test('comprar y cambiar las horas también se suben enseguida', async () => {
+    const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1], stock: { unit: 'g', dose: 5, warnDays: 3, count: 10 } }
+    const { id } = await reminders.create(draft)
+    await start()
+    sync.mockClear()
+    await reminders.addStock(id, 5)
+    await flush()
+    await advance(100)
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
   const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
   const anEntry = () => food.addEntry({ ...rice, day: '2026-12-28', meal: 'lunch' })
   const aFood = () => food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
