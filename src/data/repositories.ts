@@ -3,8 +3,9 @@ import type { CustomFoodData } from '../domain/food/customFood'
 import type { RenameKind } from '../domain/rename'
 import type {
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, ItemDraft, Reminder, ReminderLog, Routine, RoutineDraft, RoutineItem, RoutineTree, Session,
-  SessionOverrides, SetLog,
+  SessionOverrides, SetLog, WaterGoal, WaterLog,
 } from '../domain/types'
+import type { Sizes } from '../domain/water'
 
 export interface RoutineRepo {
   importDraft(draft: RoutineDraft, name: string, durationWeeks?: number): Promise<Routine>   // queda activa
@@ -135,6 +136,18 @@ export interface FoodRepo {
   setGoal(day: string, kcal?: number): Promise<void>                          // sin `kcal`, desde ese día no hay objetivo
 }
 
+/** Lo que se guarda desde Ajustes: solo lo que cambió. `goal: null` es sin objetivo. */
+export type WaterSettingsChange = { goal?: number | null; sizes?: Sizes }
+
+export interface WaterRepo {
+  logsForDay(day: string): Promise<WaterLog[]>
+  logsBetween(from: string, to: string): Promise<WaterLog[]>                  // los dos días incluidos
+  add(day: string, ml: number): Promise<WaterLog>
+  remove(id: string): Promise<void>
+  goals(): Promise<WaterGoal[]>                                               // con la fila de los tamaños
+  saveSettings(day: string, change: WaterSettingsChange): Promise<void>       // `day`: desde cuándo vale el objetivo
+}
+
 export type Repos = {
-  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo
+  aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo
 }

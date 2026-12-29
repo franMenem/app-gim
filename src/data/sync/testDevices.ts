@@ -7,6 +7,7 @@ import { createMetaRepo } from '../dexie/meta'
 import { createReminderRepo } from '../dexie/reminders'
 import { createRoutineRepo } from '../dexie/routines'
 import { createSessionRepo } from '../dexie/sessions'
+import { createWaterRepo } from '../dexie/water'
 import { sampleDraft } from '../testFixtures'
 import type { SetLog } from '../../domain/types'
 import { markConnected } from './cloud'
@@ -25,6 +26,7 @@ export function createDevice(name: string, server: FakeServer) {
     maxes: createMaxRepo(db),
     reminders: createReminderRepo(db),
     food: createFoodRepo(db),
+    water: createWaterRepo(db),
     meta: createMetaRepo(db),
   }
 }
