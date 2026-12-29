@@ -29,10 +29,22 @@ export const CURSOR_PREFIX = 'syncCursor'
  * las filas del resto pero avanza su cursor, y puede seguir escribiéndolo (una página vieja abierta) después de
  * actualizar. Así ese cursor no se usa nunca y, al sumar una tabla, se vuelve a bajar todo una vez.
  */
-export const CURSOR_KEY = `${CURSOR_PREFIX}:${[...SYNCED_TABLES].sort().join()}`
+const VERSION_SUFFIX = [...SYNCED_TABLES].sort().join()
+export const CURSOR_KEY = `${CURSOR_PREFIX}:${VERSION_SUFFIX}`
+
+/**
+ * Con esto empiezan las marcas de servidor. Sola es la que compartían las versiones anteriores: ya no se escribe,
+ * y solo la lee la consulta de cursores viejos (`showOldCursors`).
+ */
+export const SERVER_PREFIX = 'serverId'
+/**
+ * El servidor contra el que vale `CURSOR_KEY`: lleva las mismas tablas. Si falta (primera corrida de esta versión) no
+ * se sabe qué tiene el servidor y se vuelve a subir y bajar todo; sumar una tabla no pide nada más.
+ */
+export const SERVER_KEY = `${SERVER_PREFIX}:${VERSION_SUFFIX}`
 
 /** Claves de `meta` que pertenecen a la sincronización. */
-export const CLOUD_META_KEYS = ['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId'] as const
+export const CLOUD_META_KEYS = ['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', SERVER_PREFIX, SERVER_KEY] as const
 
 /** Traspaso entre bases (ver `accounts/transfer.ts`): la reserva de cada cuenta en el origen, y el origen en el destino. */
 export const TRANSFER_PREFIX = 'transfer:'
@@ -90,6 +102,14 @@ export function trackPut(db: GymDb, table: SyncedTable, rows: Stamped[]): Promis
 /** `updatedAt` de cada fila es la fecha del borrado, no la que tenía guardada. */
 export function trackDelete(db: GymDb, table: SyncedTable, rows: Stamped[]): Promise<void> {
   return annotate(db, table, rows, 'delete')
+}
+
+/** Anota como `put` las filas de `table` sin anotación. Las pendientes, borradas o apartadas quedan como están. */
+export async function trackUntracked(db: GymDb, table: SyncedTable): Promise<void> {
+  const queued = new Set(await db.outbox.where('key').startsWith(`${table}:`).primaryKeys())
+  const store = db.table<Stamped, string>(table)
+  const missing = (await store.toCollection().primaryKeys()).filter(id => !queued.has(keyOf(table, id)))
+  if (missing.length > 0) await trackPut(db, table, (await store.bulkGet(missing)) as Stamped[])
 }
 
 /** El identificador de una serie sale de lo que es: tildarla en dos dispositivos da un solo registro. */

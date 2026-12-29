@@ -5,7 +5,9 @@ import { applyRemote, changeKey, type Sent } from './apply'
 import { ApiError, type SyncApi } from './client'
 import { inLine, syncTurn } from './lock'
 import type { Change, Row, SyncOutcome } from './protocol'
-import { CURSOR_KEY, SYNCED_TABLES, trackPut, type OutboxRow, type SyncedTable } from './track'
+import {
+  CURSOR_KEY, CURSOR_PREFIX, SERVER_KEY, SERVER_PREFIX, SYNCED_TABLES, trackPut, trackUntracked, type OutboxRow, type SyncedTable,
+} from './track'
 
 export type { SyncOutcome } from './protocol'
 
@@ -42,14 +44,43 @@ async function nextBatch(db: GymDb, sent: Sent, size: number): Promise<Pending[]
 
 /**
  * La base del servidor es otra o volvió atrás: cursor en 0 y todo lo que hay acá anotado para subir, con sus fechas
- * (gana lo más nuevo). Queda guardado enseguida, así que si la corrida se corta, la próxima sigue desde ahí.
+ * (gana lo más nuevo). Queda guardado enseguida: si la corrida se corta, la próxima vuelve a mandar todo lo anotado desde el
+ * principio y no se aplica nada hasta que una llegue al final (no hay avance parcial).
  */
 async function startOver(db: GymDb, connectedAt: string, serverId: string): Promise<void> {
   await db.transaction('rw', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
     if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
     for (const table of SYNCED_TABLES) await trackPut(db, table, await db.table<Row, string>(table).toArray())
-    await db.meta.bulkPut([{ key: CURSOR_KEY, value: '0' }, { key: 'serverId', value: serverId }])
+    await db.meta.bulkPut([{ key: CURSOR_KEY, value: '0' }, { key: SERVER_KEY, value: serverId }])
   })
+}
+
+/**
+ * Anota para subir las filas que no tengan anotación. No reescribe las que ya la tienen: un `token` nuevo es un cambio
+ * para `scheduler.ts`, que volvería a sincronizar sin esperar, y mientras fallara la corrida no terminaría nunca.
+ */
+async function queueUntracked(db: GymDb, connectedAt: string): Promise<void> {
+  await db.transaction('rw', [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta], async () => {
+    if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
+    for (const table of SYNCED_TABLES) await trackUntracked(db, table)
+  })
+}
+
+/**
+ * Bajar desde 0 no deja ver que este dispositivo había recibido más de lo que el servidor tiene, y eso es lo único que
+ * delata una base restaurada con el mismo identificador. Por eso, antes, cada cursor guardado se le muestra junto con el
+ * servidor que lo entregó; de la respuesta no se usa nada. Como va el identificador, repetir la consulta (respuesta
+ * perdida, corrida cortada) no lo vuelve a cambiar: ya no coincide.
+ */
+async function showOldCursors(db: GymDb, api: SyncApi, connectedAt: string): Promise<void> {
+  for (const { key, value } of await db.meta.where('key').startsWith(CURSOR_PREFIX).toArray()) {
+    // la marca de la misma versión que el cursor; las versiones anteriores a las marcas propias usaban la común
+    const mark = (await db.meta.get(SERVER_PREFIX + key.slice(CURSOR_PREFIX.length))) ?? (await db.meta.get(SERVER_PREFIX))
+    const cursor = Number(value) || 0
+    if (mark === undefined || cursor === 0) continue
+    if ((await db.meta.get('cloudConnectedAt'))?.value !== connectedAt) return
+    await api.sync({ schema: 1, cursor, changes: [], serverId: mark.value })
+  }
 }
 
 /**
@@ -57,8 +88,15 @@ async function startOver(db: GymDb, connectedAt: string, serverId: string): Prom
  * nuevo (repetir no duplica nada) y así vuelve a recibir la versión del servidor de lo que había llegado viejo.
  */
 async function exchange(db: GymDb, api: SyncApi, connectedAt: string, batchSize: number): Promise<void> {
-  let cursor = Number((await db.meta.get(CURSOR_KEY))?.value) || 0
-  let serverId = (await db.meta.get('serverId'))?.value
+  let serverId = (await db.meta.get(SERVER_KEY))?.value
+  // sin marca de esta versión no se sabe qué tiene el servidor (ver `SERVER_KEY`): hasta que una corrida termine bien,
+  // todo lo de acá queda anotado y se baja desde 0, sin mirar el cursor guardado
+  const unmarked = serverId === undefined
+  if (unmarked) {
+    await queueUntracked(db, connectedAt)
+    await showOldCursors(db, api, connectedAt)
+  }
+  let cursor = unmarked ? 0 : Number((await db.meta.get(CURSOR_KEY))?.value) || 0
   let restarted = false
   const sent: Sent = new Map()
   const news = new Map<string, Change>() // la última versión recibida de cada fila

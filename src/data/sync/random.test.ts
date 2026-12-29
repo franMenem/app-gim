@@ -14,7 +14,7 @@ import type { SetLog } from '../../domain/types'
 import { syncNow } from './engine'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES, type SyncedTable } from './track'
+import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES, type SyncedTable } from './track'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const RUNS = Number(env.AZAR_RUNS ?? 200)
@@ -36,6 +36,8 @@ function mulberry32(seed: number) {
  * hicieron el mismo arreglo automático (+1 ms) con datos distintos. Las corridas tienen que pasar por ese caso.
  */
 let ties = 0
+/** Sesiones abiertas sin rutina por una vuelta atrás (ver la excepción al final de la corrida). */
+let strandedCases = 0
 /** Lo que se sumó después de los entrenamientos: nada lo arregla ni lo revive solo. */
 const ADDED: ReadonlySet<string> = new Set(['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals'])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
@@ -485,7 +487,8 @@ async function run(seed: number): Promise<void> {
     let ahead: Device | undefined
     for (const d of devices) {
       // (y de esta misma base: si no, se le pide empezar de cero sin que nadie note la vuelta atrás)
-      const same = point?.id === server.id && (await d.meta.get('serverId')) === server.id
+      // sin marca propia la vuelta atrás se nota igual, por el cursor y la marca común
+      const same = point?.id === server.id && ((await d.meta.get(SERVER_KEY)) ?? (await d.meta.get('serverId'))) === server.id
       if (point && same && (await d.meta.get('cloudConnectedAt')) && Number(await d.meta.get(CURSOR_KEY)) > point.rev) ahead = d
     }
     points.length = 0
@@ -577,7 +580,14 @@ async function run(seed: number): Promise<void> {
     const days = await a.db.routineDays.toArray()
     expect(routines.filter(r => !days.some(d => d.routineId === r.id)).map(r => r.id), 'rutinas sin días').toEqual([])
     const open = sessions.find(s => !s.finishedAt)
-    if (open) {
+    // Excepción: la base volvió atrás y perdió el descarte de una sesión cuya rutina después se borró. Vuelve abierta y ya
+    // nadie tiene la rutina: la app ofrece "Cerrar esta sesión".
+    const stranded = open !== undefined
+      && (writes.get(`sessions:${open.id}`) ?? []).some(w => w.row === undefined && reset.has(w))
+      && (writes.get(`routines:${open.routineId}`) ?? []).some(w => w.row === undefined)
+      && !routines.some(r => r.id === open.routineId)
+    if (stranded) strandedCases++
+    if (open && !stranded) {
       expect(routines.map(r => r.id), 'rutina de la sesión abierta').toContain(open.routineId)
       expect(days.map(d => d.id), 'día de la sesión abierta').toContain(open.dayId)
     }

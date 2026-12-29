@@ -40,7 +40,7 @@ export async function connect(device: Device): Promise<void> {
  * seguir por encima, y `serverId` también: si al volver la base del servidor es otra, hay que subir todo.
  */
 export async function disconnect(device: Device): Promise<void> {
-  await device.db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && key !== 'serverId'))
+  await device.db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && !key.startsWith('serverId')))
   device.api.access = false
 }
 

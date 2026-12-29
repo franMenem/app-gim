@@ -168,6 +168,11 @@ uv run --env-file .env.local python -m server.accounts recuperar <usuario> --app
 uv run --env-file .env.local python -m server.accounts borrar <usuario>                             # borra la cuenta y sus datos del servidor
 ```
 
+### Si hay que tocar la base
+
+- **Si restaurás la base** (una copia o un punto anterior), es obligatorio cambiar enseguida su identificador, desde el editor SQL de Neon: `update server_identity set id = gen_random_uuid()::text;`. Así todos los teléfonos vuelven a subir lo suyo; la app no siempre puede notarlo sola. Las cuentas creadas después del punto restaurado ya no están: hay que crearlas de nuevo.
+- **Si la rehacés desde cero** (sin las cuentas), hay que volver a crear las cuentas y, en cada teléfono, entrar y contestar que sí a "Tu cuenta se creó de nuevo. ¿Sumarle lo que hay en este teléfono?".
+
 ## Formato del CSV
 
 Una fila por ejercicio, con encabezados. Ejemplo completo: [`data/rutina-demo.csv`](data/rutina-demo.csv).
