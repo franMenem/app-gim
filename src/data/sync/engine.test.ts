@@ -11,7 +11,7 @@ import { isSyncing, syncNow } from './engine'
 import { fakeServiceWorker } from '../../test/fakeServiceWorker'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, startWorkout, tick, type Device } from './testDevices'
-import { CURSOR_KEY, SYNCED_TABLES } from './track'
+import { CURSOR_KEY, nextStamp, SYNCED_TABLES, trackDelete, trackPut } from './track'
 
 let server: FakeServer
 let iphone: Device
@@ -1187,5 +1187,41 @@ describe('avisos', () => {
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
     expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
     expect(await iphone.db.outbox.count()).toBe(0)
+  })
+})
+
+describe('agua', () => {
+  const day = '2026-12-26'
+  const put = (device: Device, id: string, ml: number) =>
+    device.db.transaction('rw', device.db.waterLogs, device.db.outbox, device.db.meta, async () => {
+      const row = { id, day, ml, createdAt: new Date().toISOString(), updatedAt: await nextStamp(device.db) }
+      await device.db.waterLogs.add(row)
+      await trackPut(device.db, 'waterLogs', [row])
+    })
+  const undo = (device: Device, id: string) =>
+    device.db.transaction('rw', device.db.waterLogs, device.db.outbox, device.db.meta, async () => {
+      await device.db.waterLogs.delete(id)
+      await trackDelete(device.db, 'waterLogs', [{ id, updatedAt: await nextStamp(device.db) }])
+    })
+  const ids = async (device: Device) => (await device.db.waterLogs.toArray()).map(l => l.id).sort()
+
+  test('un vaso en cada dispositivo sin señal: quedan los dos', async () => {
+    await settle()
+    await put(iphone, 'del-iphone', 250)
+    await put(compu, 'de-la-compu', 250)
+    await settle()
+    expect(await ids(iphone)).toEqual(['de-la-compu', 'del-iphone'])
+    await expectSame()
+  })
+
+  test('deshacer en uno y sumar en el otro', async () => {
+    await put(iphone, 'primero', 250)
+    await settle()
+    later()
+    await undo(compu, 'primero')
+    await put(iphone, 'segundo', 500)
+    await settle()
+    expect(await ids(iphone)).toEqual(['segundo'])
+    await expectSame()
   })
 })

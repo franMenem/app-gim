@@ -36,6 +36,12 @@ function validBackup(): BackupV1 {
       { id: '2026-10-20', ...stamp, day: '2026-10-20', kcal: 2200 },
       { id: '2026-10-21', ...stamp, day: '2026-10-21' },
     ],
+    waterLogs: [{ id: 'w1', ...stamp, day: '2026-10-20', ml: 250 }],
+    waterGoals: [
+      { id: '0001-01-01', ...stamp, day: '0001-01-01', glassMl: 300, bottleMl: 750 },
+      { id: '2026-10-20', ...stamp, day: '2026-10-20', ml: 2000 },
+      { id: '2026-10-21', ...stamp, day: '2026-10-21' },
+    ],
     exerciseAliases: [{ id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: '2026-10-20T10:40:00.000Z' }],
   }
 }
@@ -69,7 +75,7 @@ describe('validateBackup', () => {
   test('acepta un respaldo vacío', () => {
     const empty: BackupV1 = {
       ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
-      foodEntries: [], customFoods: [], calorieGoals: [],
+      foodEntries: [], customFoods: [], calorieGoals: [], waterLogs: [], waterGoals: [],
     }
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
   })
@@ -142,6 +148,11 @@ describe('validateBackup', () => {
     ['objetivo sin día', mutate(b => { delete b.calorieGoals[0].day }), DAMAGED],
     ['dos anotaciones con el mismo id', mutate(b => { b.foodEntries.push(b.foodEntries[0]) }), DAMAGED],
     ['dos objetivos del mismo día', mutate(b => { b.calorieGoals.push(b.calorieGoals[0]) }), DAMAGED],
+    ['vaso sin ml', mutate(b => { delete b.waterLogs[0].ml }), DAMAGED],
+    ['vaso de 0 ml', mutate(b => { b.waterLogs[0].ml = 0 }), DAMAGED],
+    ['vaso sin día', mutate(b => { delete b.waterLogs[0].day }), DAMAGED],
+    ['tamaño de vaso en 0', mutate(b => { b.waterGoals[0].glassMl = 0 }), DAMAGED],
+    ['dos objetivos de agua del mismo día', mutate(b => { b.waterGoals.push(b.waterGoals[1]) }), DAMAGED],
     ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
     ['avisos que no son un arreglo', mutate(b => { b.reminders = {} }), DAMAGED],
     ['lo tomado en null', mutate(b => { b.reminderLogs = null }), DAMAGED],
@@ -169,7 +180,7 @@ test('el origen de un RM es texto, para poder sumar valores', () => {
   expect(validateBackup(mutate(b => { b.exerciseMaxes[0].source = 'medido' })).ok).toBe(true)
 })
 
-test.each(['foodEntries', 'customFoods', 'calorieGoals'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+test.each(['foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
   expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
 })
 

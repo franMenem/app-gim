@@ -8,7 +8,7 @@ import pytest
 from .conftest import PASSWORD, enter, forbid_database, while_queued
 from .rows import (
     calorie_goal, custom_food, exercise_alias, exercise_max, food_entry, put, reminder, reminder_log, routine, routine_day, routine_item, session,
-    set_log,
+    set_log, water_goal, water_log,
 )
 
 OWNER_ROUTES = [
@@ -21,6 +21,7 @@ OWNER_ROUTES = [
 SYNCED = [
     "routines", "routine_days", "routine_items", "sessions", "set_logs", "exercise_maxes", "reminders", "reminder_logs",
     "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
+    "water_logs", "water_goals",
 ]
 ALL_ROWS = [
     put("routines", routine()),
@@ -35,6 +36,8 @@ ALL_ROWS = [
     put("customFoods", custom_food()),
     put("calorieGoals", calorie_goal()),
     put("exerciseAliases", exercise_alias()),
+    put("waterLogs", water_log()),
+    put("waterGoals", water_goal()),
 ]
 SYNC = {"schema": 1, "cursor": 0, "changes": []}
 

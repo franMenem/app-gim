@@ -46,5 +46,7 @@ TABLES = {
         Table("customFoods", "custom_foods", models.CustomFood),
         Table("calorieGoals", "calorie_goals", models.CalorieGoal),
         Table("exerciseAliases", "exercise_aliases", models.ExerciseAlias),
+        Table("waterLogs", "water_logs", models.WaterLog),
+        Table("waterGoals", "water_goals", models.WaterGoal),
     )
 }

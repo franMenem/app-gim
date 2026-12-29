@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, Routine, RoutineDay, RoutineItem, Session, SetLog,
+  WaterGoal, WaterLog,
 } from '../domain/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
@@ -26,6 +27,8 @@ export class GymDb extends Dexie {
   customFoods!: Table<CustomFood, string>
   calorieGoals!: Table<CalorieGoal, string>
   exerciseAliases!: Table<ExerciseAlias, string>
+  waterLogs!: Table<WaterLog, string>
+  waterGoals!: Table<WaterGoal, string>
   meta!: Table<MetaRow, string>
   outbox!: Table<OutboxRow, string>
   snapshots!: Table<SnapshotRow, string>
@@ -47,6 +50,7 @@ export class GymDb extends Dexie {
     this.version(4).stores({ reminders: 'id', reminderLogs: 'id, day' })
     this.version(5).stores({ foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' })
     this.version(6).stores({ exerciseAliases: 'id' })
+    this.version(8).stores({ waterLogs: 'id, day', waterGoals: 'id' })
   }
 }
 

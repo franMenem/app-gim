@@ -135,6 +135,23 @@ describe('traspaso', () => {
     expect((await copies(target))[0].backup.exerciseAliases).toEqual([alias])
   })
 
+  test('una base que solo tiene agua pasa entera', async () => {
+    const source = open()
+    const target = open()
+    const at = '2026-10-19T12:00:00.000Z'
+    const glass = { id: 'w1', day: '2026-10-19', ml: 250, createdAt: at, updatedAt: at }
+    const sizes = { id: '0001-01-01', day: '0001-01-01', glassMl: 300, bottleMl: 750, createdAt: at, updatedAt: at }
+    await source.waterLogs.add(glass)
+    await source.waterGoals.add(sizes)
+
+    await move(source, target)
+
+    expect(await target.waterLogs.toArray()).toEqual([glass])
+    expect(await target.waterGoals.toArray()).toEqual([sizes])
+    expect(await source.waterLogs.count() + await source.waterGoals.count()).toBe(0)
+    expect((await copies(target))[0].backup).toMatchObject({ waterLogs: [glass], waterGoals: [sizes] })
+  })
+
   test('una base que solo tiene comida pasa entera, con su copia de seguridad', async () => {
     const source = open()
     const target = open()
