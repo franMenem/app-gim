@@ -102,8 +102,9 @@ const ate = (data: Partial<FoodEntry> = {}) => repos.food.addEntry({
 })
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => { resolve = done })
-  return { promise, resolve }
+  let reject!: (reason: Error) => void
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail })
+  return { promise, resolve, reject }
 }
 
 describe('el botón del buscador', () => {
@@ -321,6 +322,24 @@ describe('la foto', () => {
     await act(async () => void photo())
     expect(status()).toContain(NO_CODE)
     expect(button('Escanear de nuevo')).toBeInTheDocument()
+  })
+
+  test('si el lector no llega a cargar con la foto ya sacada, lo dice del lector y no de la foto', async () => {
+    const loading = deferred<void>()
+    vi.mocked(loadReader).mockReturnValue(loading.promise)
+    // como el de verdad: antes de leer, carga el lector
+    vi.mocked(readCode).mockImplementation(async () => {
+      await loadReader()
+      return undefined
+    })
+    const app = renderApp(SCAN)
+    await app.user.click(await screen.findByRole('button', { name: 'Sacar una foto' }))
+    await act(async () => void photo())
+    await act(async () => loading.reject(new Error('sin red')))
+    expect(status()).toContain(NO_READER)
+    expect(status()).not.toContain(NO_CODE)
+    expect(button('Escanear de nuevo')).toBeInTheDocument()
+    expect(button('Sacar una foto')).toBeDisabled()
   })
 
   test('cancelar vuelve a escanear', async () => {

@@ -168,6 +168,15 @@ export default function FoodBarcode() {
     setMessage(undefined)
     setScanning(false)
     setSearching(true)
+    // por separado: si no cargó el lector, la foto no tiene la culpa
+    try {
+      await loadReader()
+    } catch {
+      if (signal.aborted) return
+      setSearching(false)
+      setReader('failed')
+      return setMessage({ text: NO_READER })
+    }
     const text = await readCode(file).catch(() => undefined)
     if (signal.aborted) return
     setSearching(false)
