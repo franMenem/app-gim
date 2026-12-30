@@ -129,10 +129,10 @@ describe('groupOptions', () => {
       item('x', { name: 'Plancha' }),
     )
     expect(groupOptions(items, 'x')).toEqual([
-      { value: 'loose', label: 'Suelto' },
-      { value: 'group:A', label: 'Superserie A (con Back Squat y Box Jump)' },
-      { value: 'group:B', label: 'Superserie B (con Press, Remo y Curl)' },
-      { value: 'new', label: 'Nuevo grupo' },
+      { value: 'loose', label: 'Suelto', short: 'Suelto' },
+      { value: 'group:A', label: 'Superserie A (con Back Squat y Box Jump)', short: 'Grupo A: Back Squat y Box Jump' },
+      { value: 'group:B', label: 'Superserie B (con Press, Remo y Curl)', short: 'Grupo B: Press, Remo y Curl' },
+      { value: 'new', label: 'Nuevo grupo', short: 'Nuevo grupo' },
     ])
   })
 
@@ -140,6 +140,46 @@ describe('groupOptions', () => {
     const items = day(item('a1', { name: 'Back Squat', groupKey: 'A' }), item('a2', { name: 'Box Jump', groupKey: 'A' }), item('s', { name: 'Solo', groupKey: 'S' }))
     expect(groupOptions(items, 'a1').map((o) => o.label)).toEqual(['Suelto', 'Par A (con Box Jump)', 'Par S (con Solo)', 'Nuevo grupo'])
     expect(groupOptions(items, 's').map((o) => o.label)).toEqual(['Suelto', 'Superserie A (con Back Squat y Box Jump)', 'Grupo S (sin otros ejercicios)', 'Nuevo grupo'])
+  })
+
+  /** El texto corto del primer grupo, visto desde un ejercicio suelto que está al final. */
+  const shortOf = (key: string, ...names: string[]) =>
+    groupOptions(day(...names.map((name, i) => item(`m${i}`, { name, groupKey: key })), item('x')), 'x')[1].short
+
+  const lunge = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
+  const squat = 'Sentadilla búlgara con mancuernas'
+  const bench = 'Press inclinado con agarre cerrado'
+
+  test('el corto es el texto entero si entra en 32 caracteres', () => {
+    expect(shortOf('A', 'Remo alto')).toBe('Par A (con Remo alto)')
+  })
+
+  test('el corto de un grupo largo pone la clave primero y corta los nombres para llegar a 32', () => {
+    expect(shortOf('C', lunge)).toBe('Grupo C: Ronda lunar…arrio norte')
+    expect(shortOf('A', squat, bench)).toBe('Grupo A: Senta…rnas y Press…rado')
+    expect(shortOf('A', 'Remo', bench)).toBe('Grupo A: Remo y Press in…cerrado')
+    expect(shortOf('A', bench, 'Remo')).toBe('Grupo A: Press in…cerrado y Remo')
+    expect(shortOf('A', squat, 'Remo', 'Curl')).toBe('Grupo A: Sentadi…cuernas y 2 más')
+  })
+
+  test('sin otros ejercicios y con una clave larga, la clave se corta', () => {
+    const items = day(item('s', { groupKey: 'Circuito de movilidad' }))
+    expect(groupOptions(items, 's')[1]).toEqual({
+      value: 'group:Circuito de movilidad',
+      label: 'Grupo Circuito de movilidad (sin otros ejercicios)',
+      short: 'Grupo Circ…dad (sin otros)',
+    })
+  })
+
+  test('dos claves largas que cortadas quedan iguales llevan un número', () => {
+    const items = day(
+      item('a', { name: 'Remo alto', groupKey: 'Circuito de movilidad' }),
+      item('b', { name: 'Remo alto', groupKey: 'Circuito de velocidad' }),
+      item('x'),
+    )
+    expect(groupOptions(items, 'x').map((o) => o.short)).toEqual([
+      'Suelto', '1. Grupo Circ…dad: Remo alto', '2. Grupo Circ…dad: Remo alto', 'Nuevo grupo',
+    ])
   })
 })
 
