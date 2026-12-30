@@ -1,5 +1,6 @@
 import { exerciseKey } from '../text'
 import type { CustomFood, FoodEntry } from '../types'
+import { eanId, offCode } from './barcode'
 import { per100 } from './customFood'
 import { addDays } from './days'
 import type { Food } from './types'
@@ -37,15 +38,42 @@ export function foodOptions(table: readonly Food[], customs: readonly CustomFood
   return [...table, ...customs.map(customOption).filter((o) => o !== undefined)]
 }
 
+const newestFirst = (a: FoodEntry, b: FoodEntry) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt)
+
+/**
+ * Un `off:` ya comido vuelve a ser un alimento: nombre y valores de la anotación más nueva, y la porción de la más
+ * nueva hecha por unidades. `entries` son las de un solo código.
+ */
+export function offEntryOption(entries: readonly FoodEntry[]): FoodOption | undefined {
+  const sorted = [...entries].sort(newestFirst)
+  const newest = sorted[0]
+  if (!newest || offCode(newest.foodId) === undefined) return undefined
+  const byUnits = sorted.find((e) => e.units)
+  return { id: newest.foodId, name: newest.name, kcal: newest.kcalPer100,
+    ...(newest.proteinPer100 !== undefined && { protein: newest.proteinPer100 }), measure: newest.measure,
+    ...(byUnits?.units && { unitName: 'porción/porciones', unitGrams: byUnits.grams / byUnits.units }) }
+}
+
+/** Uno por cada `off:` anotado. Si hay un alimento propio para ese código, gana el propio. */
+export function offOptions(entries: readonly FoodEntry[], customs: readonly CustomFood[]): FoodOption[] {
+  const own = new Set(customs.map((food) => food.id))
+  const byId = new Map<string, FoodEntry[]>()
+  for (const entry of entries) {
+    const code = offCode(entry.foodId)
+    if (code === undefined || own.has(eanId(code))) continue
+    const group = byId.get(entry.foodId)
+    if (group) group.push(entry)
+    else byId.set(entry.foodId, [entry])
+  }
+  return [...byId.values()].map((group) => offEntryOption(group)!)
+}
+
 /** Lo comido en los últimos 90 días, de lo más nuevo a lo más viejo y sin repetir. */
 export function recentOptions(entries: readonly FoodEntry[], options: readonly FoodOption[], today: string): SearchResult[] {
   const since = addDays(today, 1 - RECENT_DAYS)
   const byId = new Map(options.map((o) => [o.id, o]))
   const found = new Map<string, SearchResult>()
-  const newestFirst = entries
-    .filter((e) => e.day >= since)
-    .sort((a, b) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt))
-  for (const { foodId, grams, units } of newestFirst) {
+  for (const { foodId, grams, units } of entries.filter((e) => e.day >= since).sort(newestFirst)) {
     const option = byId.get(foodId)
     if (option && !found.has(foodId)) found.set(foodId, { ...option, last: { grams, ...(units !== undefined && { units }) } })
   }

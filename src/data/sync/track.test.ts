@@ -267,6 +267,10 @@ const FOOD_CASES: Record<keyof FoodRepo, Case[]> = {
   entriesBetween: [async () => () => food.entriesBetween('2026-12-01', '2026-12-28')],
   entry: [async () => () => food.entry('no-existe')],
   recentEntries: [async () => () => food.recentEntries('2026-12-28')],
+  entriesOf: [async () => {
+    await anEntry()
+    return () => food.entriesOf(['arroz'])
+  }],
   hasEntries: [async () => () => food.hasEntries()],
   addEntry: [async () => () => anEntry()],
   updateEntry: [async () => {
@@ -287,6 +291,13 @@ const FOOD_CASES: Record<keyof FoodRepo, Case[]> = {
     async () => {
       const row = await aFood()
       return () => food.saveCustomFood({ name: 'Barra', basis: 'hundred', kcal: 410, measure: 'g' }, row.id)
+    },
+  ],
+  saveFoodForCode: [
+    async () => () => food.saveFoodForCode({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' }, '96385074'),
+    async () => {
+      await food.saveFoodForCode({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' }, '96385074')
+      return () => food.saveFoodForCode({ name: 'Barra', basis: 'hundred', kcal: 410, measure: 'g' }, '96385074')
     },
   ],
   removeCustomFood: [

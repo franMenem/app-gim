@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
@@ -43,6 +43,9 @@ import { Runs } from './routes/Runs'
 import { SignIn } from './routes/SignIn'
 import { Water } from './routes/Water'
 import { WaterSettings } from './routes/WaterSettings'
+
+// el lector de códigos pesa: se baja recién al entrar
+const FoodBarcode = lazy(() => import('./routes/FoodBarcode'))
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -129,6 +132,7 @@ export function App() {
           <Route path="/rutinas" element={<Routines />} />
           <Route path="/comida" element={<Food />} />
           <Route path="/comida/agregar" element={<FoodAdd />} />
+          <Route path="/comida/codigo" element={<Suspense fallback={null}><FoodBarcode /></Suspense>} />
           <Route path="/comida/cantidad" element={<FoodAmount />} />
           <Route path="/comida/anotado/:id" element={<FoodNoted />} />
           <Route path="/comida/alimento" element={<FoodCustom />} />

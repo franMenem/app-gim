@@ -3,12 +3,14 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import { BackLink } from '../../components/BackLink'
 import { AmountForm } from '../../components/food/AmountForm'
 import { FoodPage } from '../../components/food/FoodPage'
+import { OffSource } from '../../components/food/OffSource'
 import { SaveFooter, useSaving } from '../../components/food/Saving'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useDietDay } from '../../data/dietHooks'
 import { useCustomFoods } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useRepos } from '../../data/ReposProvider'
+import { offCode } from '../../domain/food/barcode'
 import { startAmount } from '../../domain/food/amount'
 import { findItem, ITEM_GONE, itemData, itemFrom, itemOption, LINE_MAX } from '../../domain/food/diet'
 import { foodOptions } from '../../domain/food/search'
@@ -74,6 +76,7 @@ export function DietItem() {
   }
 
   const option = foodOptions(FOODS, customs).find((o) => o.id === item.foodId) ?? itemOption(item)
+  const code = offCode(item.foodId)
   return (
     <FoodPage>
       {header(option.name)}
@@ -86,7 +89,9 @@ export function DietItem() {
         onSubmit={(data) => save({ ...itemFrom(data), id: item.id })}
         onRemove={remove}
         {...REMOVE}
-      />
+      >
+        {code !== undefined && <OffSource code={code} per100={{ kcal: option.kcal, measure: option.measure }} />}
+      </AmountForm>
     </FoodPage>
   )
 }

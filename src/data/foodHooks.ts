@@ -29,6 +29,12 @@ export function useRecentEntries(today: string): FoodEntry[] | undefined {
   return useKeyed(today, () => food.recentEntries(today))
 }
 
+/** Todas las anotaciones de esos alimentos, de cualquier fecha. */
+export function useEntriesOf(ids: readonly string[]): FoodEntry[] | undefined {
+  const { food } = useRepos()
+  return useKeyed(JSON.stringify(ids), () => food.entriesOf(ids))
+}
+
 export function useFoodEntry(id: string): FoodEntry | null | undefined {
   const { food } = useRepos()
   return useKeyed(id, async () => (await food.entry(id)) ?? null)

@@ -1,14 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { useCustomFoods, useRecentEntries } from '../../data/foodHooks'
+import { useCustomFoods, useEntriesOf, useRecentEntries } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useToday } from '../../data/hooks'
 import { startAmount, unitsText } from '../../domain/food/amount'
+import { offCode } from '../../domain/food/barcode'
 import { formatAmount, formatInt } from '../../domain/food/numbers'
-import { foodOptions, searchFoods, type SearchResult } from '../../domain/food/search'
+import { foodOptions, offOptions, searchFoods, type SearchResult } from '../../domain/food/search'
 import { keyboardOpen, useVisibleArea } from '../../lib/useVisibleArea'
-import { nextStep, readTarget, stepsBack, targetAmountPath, targetCustomPath } from '../foodPaths'
+import { barcodePath, DIET_PATH, nextStep, readTarget, stepsBack, targetAmountPath, targetCustomPath } from '../foodPaths'
 import { targetBack, targetTitle } from '../useTarget'
 
 /** Debajo del nombre: lo que se comió la última vez o, si nunca, qué es. */
@@ -37,7 +38,12 @@ export function FoodAdd() {
   // fijo al abrir: a la medianoche la lista no parpadea
   const [openedOn] = useState(today)
   const entries = useRecentEntries(openedOn)
-  const options = useMemo(() => customs && foodOptions(FOODS, customs), [customs])
+  // los escaneados solo se ofrecen al anotar: en la dieta no
+  const anotando = !pathname.startsWith(`${DIET_PATH}/`)
+  const offIds = anotando ? [...new Set(entries?.map((e) => e.foodId).filter((id) => offCode(id) !== undefined))].sort() : []
+  const eaten = useEntriesOf(offIds)
+  const options = useMemo(
+    () => customs && eaten && [...foodOptions(FOODS, customs), ...offOptions(eaten, customs)], [customs, eaten])
   const results = useMemo(() => options && entries && searchFoods(query, options, entries, openedOn), [query, options, entries, openedOn])
   const loaded = results !== undefined
   useLayoutEffect(() => {
@@ -65,17 +71,33 @@ export function FoodAdd() {
           backLabel={back.label}
           pop={stepsBack(state) > 0}
         />
-        <input
-          type="search"
-          aria-label="Buscar alimento"
-          placeholder="Buscar alimento"
-          autoFocus
-          autoComplete="off"
-          enterKeyHint="search"
-          value={query}
-          onChange={(e) => changeQuery(e.target.value)}
-          className="box-border h-[52px] w-full flex-none rounded-xl border border-line bg-surface px-3.5 text-[17px] text-fg focus:border-accent"
-        />
+        <div className="flex flex-none gap-2">
+          <input
+            type="search"
+            aria-label="Buscar alimento"
+            placeholder="Buscar alimento"
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => changeQuery(e.target.value)}
+            className="box-border h-[52px] w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 text-[17px] text-fg focus:border-accent"
+          />
+          {target.kind === 'entry' && (
+            <Link
+              to={barcodePath(target.day, target.meal)}
+              state={nextStep(state)}
+              onClick={keepQuery}
+              aria-label="Escanear código de barras"
+              className="flex h-[52px] w-[52px] flex-none items-center justify-center rounded-xl border border-line bg-surface text-accent"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
+                <path strokeWidth="2" d="M3 5v14M9 5v14M17 5v14" />
+                <path strokeWidth="1" d="M6 5v14M13.5 5v14M21 5v14" />
+              </svg>
+            </Link>
+          )}
+        </div>
 
         {/* está siempre: un lector anuncia lo que aparece adentro, no el elemento nuevo */}
         <p role="status" className="m-0 text-muted empty:sr-only">{results?.length === 0 && written ? 'No encontramos ese alimento.' : ''}</p>
@@ -103,6 +125,14 @@ export function FoodAdd() {
                   </Link>
                 </li>
               ))}
+              {results.some((food) => offCode(food.id) !== undefined) && (
+                <li className="border-t border-line px-3.5 text-center text-sm text-muted">
+                  Algunos datos son de{' '}
+                  <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer" className="inline-block py-3 text-accent underline">
+                    Open Food Facts
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
         )}
