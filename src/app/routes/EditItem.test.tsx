@@ -224,9 +224,36 @@ describe('superserie', () => {
     expect(select).toHaveValue('loose')
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Suelto',
-      'Superserie A (con Back Squat y Box Jump)',
+      'Grupo A: Back Squat y Box Jump',
       'Nuevo grupo',
     ])
+  })
+
+  test('al elegir un grupo de texto largo lo muestra entero abajo y guarda el mismo grupo', async () => {
+    const full = 'Superserie A (con Back Squat y Box Jump)'
+    const { user } = renderEditor(press.id)
+    const select = await screen.findByLabelText('Superserie')
+    expect(screen.queryByText(full)).not.toBeInTheDocument()
+    await user.selectOptions(select, 'group:A')
+    expect(screen.getByText(full)).toBeVisible()
+    expect(select).toHaveAccessibleDescription(full)
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(async () => expect((await stored(press.id)).groupKey).toBe('A'))
+  })
+
+  test('con un grupo de texto corto también va entero abajo, porque en un teléfono angosto puede no entrar', async () => {
+    renderEditor(squat.id)
+    const select = await screen.findByLabelText('Superserie')
+    expect(select).toHaveDisplayValue('Par A (con Box Jump)')
+    expect(select).toHaveAccessibleDescription('Par A (con Box Jump)')
+  })
+
+  test('suelto o grupo nuevo no llevan nada abajo', async () => {
+    const { user } = renderEditor(press.id)
+    const select = await screen.findByLabelText('Superserie')
+    expect(select).not.toHaveAccessibleDescription()
+    await user.selectOptions(select, 'new')
+    expect(select).not.toHaveAccessibleDescription()
   })
 
   test('pasar a un grupo existente toma el grupo y su bloque y deja la fila pegada al grupo', async () => {
