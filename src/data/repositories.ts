@@ -5,6 +5,7 @@ import type { RenameKind } from '../domain/rename'
 import type { Stock } from '../domain/stock'
 import type { NewNoted } from '../domain/food/diet'
 import type { InjuryEntry } from '../domain/pains'
+import type { CopiedRanges } from '../domain/labs/copy'
 import type { LabReport, LabResult, LabSource } from '../domain/labs/types'
 import type { SyncOutcome } from './sync/protocol'
 import type {
@@ -251,6 +252,12 @@ export type LabDraft = {
   note?: string
   source: LabSource
   results: LabDraftRow[]
+  /** Los renglones que sumó "Usar los mismos renglones" y de qué análisis; no viajan al guardar. */
+  copiedFrom?: { id: string; rowIds: string[] }
+  /** Las unidades y rangos copiados, para vaciarlos si cambia el laboratorio. */
+  copied?: CopiedRanges
+  /** El laboratorio con el que se copiaron. */
+  copiedLab?: string
 }
 /**
  * `report`: qué pasó con lo que edita. `new`: es un análisis nuevo; `same`: sigue igual; `changed`: cambió (quizás en

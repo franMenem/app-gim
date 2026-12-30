@@ -8,7 +8,7 @@ import { ReposProvider } from '../data/ReposProvider'
 const account = { id: 'a1', username: 'ana', isOwner: false }
 
 /** La app entera sobre una MemoryRouter, para probar lo que depende del historial. */
-export function renderApp(path: string) {
+export function renderApp(path: string, cloud: Omit<Parameters<typeof CloudProvider>[0], 'children'> = {}) {
   const router: { location: string; navigate: NavigateFunction } = { location: '', navigate: () => {} }
   function Probe() {
     router.navigate = useNavigate()
@@ -18,7 +18,7 @@ export function renderApp(path: string) {
   }
   const user = userEvent.setup()
   const view = render(
-    <CloudProvider account={account}>
+    <CloudProvider account={account} {...cloud}>
       <ReposProvider>
         <MemoryRouter initialEntries={[path]}>
           <App />
