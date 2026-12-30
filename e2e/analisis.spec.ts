@@ -201,4 +201,50 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   await iphone.page.getByRole('button', { name: 'Sincronizar ahora' }).click()
   await uploaded(iphone.page)
   await expect.poll(() => serverRows(url)[1]?.note).toBe('¿Puedo entrenar igual?')
+
+  // la pregunta se cambia en otra pestaña mientras se escribe en esta: ni el gesto de atrás sale sin preguntar
+  await openList(iphone.page)
+  await iphone.page.getByRole('link', { name: /14\/12\/2026/ }).click()
+  await iphone.page.getByRole('button', { name: 'Para la consulta' }).click()
+  const other = await iphone.page.context().newPage()
+  await other.goto(iphone.page.url())
+  await other.getByLabel('Tu pregunta').fill('La del otro')
+  await iphone.page.getByLabel('Tu pregunta').fill('La mía')
+  await expect(iphone.page.getByText('Este análisis cambió en otro teléfono')).toBeVisible()
+  await other.close()
+  const asked = iphone.page.getByRole('dialog', { name: 'Antes de salir' })
+  await iphone.page.goBack()
+  await expect(asked).toBeVisible()
+  await expect(iphone.page).toHaveURL(/\/consulta$/)
+  await asked.getByRole('button', { name: 'Seguir acá' }).click()
+  await iphone.page.getByRole('link', { name: 'Volver al análisis' }).click()
+  await asked.getByRole('button', { name: 'Guardar la mía y salir' }).click()
+  await expect(iphone.page).toHaveURL(/\/analisis\/[^/]+$/)
+  await expect(iphone.page.getByText('La mía')).toBeVisible()
+  // sin entradas de más: un solo paso atrás lleva a la lista
+  await iphone.page.goBack()
+  await expect(iphone.page).toHaveURL(/\/analisis$/)
+
+  // marcas de eje largas, con las letras de verdad: nada queda fuera del dibujo ni un valor encima del eje
+  const platelets = (value: string) => ({ Nombre: 'Plaquetas', Valor: value, Unidad: '/mm³', [REFERENCE]: '150000 a 400000' })
+  await loadReport(iphone.page, '2026-03-02', LAB, [platelets('250000')])
+  await loadReport(iphone.page, '2026-12-20', LAB, [platelets('1250000')])
+  await iphone.page.getByRole('link', { name: /Plaquetas/ }).click()
+  await expect(iphone.page.getByTestId('punto')).toHaveCount(2)
+  expect(await outsideChart(iphone.page)).toEqual([])
 })
+
+/** Lo que en el gráfico queda fuera del SVG, o un valor que pisa las marcas del eje. */
+function outsideChart(page: Page): Promise<string[]> {
+  return page.getByRole('img', { name: /^Gráfico de/ }).evaluate(async (svg: Element) => {
+    await document.fonts.ready
+    const view = (svg as SVGSVGElement).viewBox.baseVal
+    const grid = Number(svg.querySelector('line')!.getAttribute('x1'))
+    return Array.from(svg.querySelectorAll<SVGGraphicsElement>('text, circle, path, rect')).flatMap((node) => {
+      const box = node.getBBox()
+      const out = box.x < 0 || box.y < 0 || box.x + box.width > view.width || box.y + box.height > view.height
+      const onAxis = node.getAttribute('font-weight') === '700' && box.x < grid
+      return out || onAxis ? [`${node.textContent || node.nodeName} ${Math.round(box.x)} ${Math.round(box.width)}`] : []
+    })
+  })
+}
