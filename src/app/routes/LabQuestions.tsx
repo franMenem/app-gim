@@ -138,12 +138,25 @@ function useOwnQuestion(report: LabReport) {
       })
   }
 
-  // sin nada propio escrito, se muestra lo que llegó
+  // Sin nada propio sin guardar, se muestra lo que llega. Si no, hay conflicto, y sigue abierto aunque el campo se
+  // vacíe o vuelva a como estaba: solo lo cierra elegir, o que las dos queden iguales.
+  const [clash, setClash] = useState(false)
+  const seen = useRef(remote)
   useEffect(() => {
-    if (remote === latest.current.base) return
+    const arrived = remote !== seen.current
+    seen.current = remote
     const mine = latest.current.text.trim()
-    if (mine === latest.current.base) write(remote)
-    if (mine === latest.current.base || mine === remote) settle(remote)
+    if (remote === latest.current.base) return setClash(false)
+    if (mine === remote) {
+      settle(remote)
+      return setClash(false)
+    }
+    if (!arrived) return
+    if (mine !== latest.current.base) return setClash(true)
+    if (!clash) {
+      write(remote)
+      settle(remote)
+    }
   }, [remote, text])
 
   useEffect(() => {
@@ -169,9 +182,9 @@ function useOwnQuestion(report: LabReport) {
     save,
     failed,
     remote,
-    conflict: remote !== base && text.trim() !== base && text.trim() !== remote,
-    keepMine: () => { settle(remote); save() },
-    keepTheirs: () => { write(remote); settle(remote) },
+    conflict: clash && remote !== base && text.trim() !== remote,
+    keepMine: () => { setClash(false); settle(remote); save() },
+    keepTheirs: () => { setClash(false); write(remote); settle(remote) },
   }
 }
 
