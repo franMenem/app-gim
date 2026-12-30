@@ -3,6 +3,7 @@ name = "app-gimnasio-servidor"
 version = "0.0.0"
 requires-python = ">=3.14"
 dependencies = [
+    "anthropic==2.21.0",
     "fastapi>=0.168.5",
     "itsdangerous>=2.2.0",
     "psycopg[binary]>=3.3.11",
