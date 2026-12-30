@@ -38,6 +38,17 @@ describe('el traspaso al entrar', () => {
     expect((JSON.parse(copy.json) as BackupV1).labReports).toEqual([saved])
   })
 
+  test('sin análisis, la copia interna no los menciona: restaurarla no borra los de ahora', async () => {
+    const [source, target] = [open(), open()]
+    await createLabRepo(source).save(labData())
+    await move(source, target) // cuenta no dueña: nada viaja
+    await source.runs.put({ id: 'r1', day: '2026-12-01', kind: 'continuous', createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z' } as never)
+    await move(source, target)
+    const [copy] = await target.snapshots.toArray()
+    expect(copy).toBeDefined()
+    expect(Object.keys(JSON.parse(copy.json))).not.toContain('labReports')
+  })
+
   test('a una que no es la dueña no se llevan, no se copian y no se borran del origen', async () => {
     const [source, target] = [open(), open()]
     const saved = await createLabRepo(source).save(labData())

@@ -166,6 +166,8 @@ export async function copyInto(source: GymDb, target: GymDb, accountId: string):
   if (!read) return
   const { at, rows } = read
   const backup = backupOf(rows as unknown as Pick<BackupV1, SyncedTable>) // en la base `Row` son las filas enteras
+  // con la tabla vacía, restaurar la copia borraría los análisis que haya en ese momento
+  if (backup.labReports?.length === 0) delete backup.labReports
   const snapshot = { id: `traspaso:${at}`, createdAt: backup.exportedAt, json: JSON.stringify(backup) }
   const from: From = { name: source.name, at }
   const newest = SYNCED_TABLES.flatMap(t => rows[t]).reduce((max, r) => Math.max(max, Date.parse(r.updatedAt)), 0)
