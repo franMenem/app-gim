@@ -379,11 +379,12 @@ describe('tarjeta "Tu RM"', () => {
     expect(await within(screen.getByRole('dialog')).findByText('Tu carga (75%) pasa de 45 a 47,5 kg.')).toBeInTheDocument()
   })
 
-  test('sin pesos igual está, con "Cargar RM"', async () => {
+  test('marcado con peso corporal está aunque no haya pesos, con "Cargar RM"', async () => {
     await addSession('Dominadas', 'd1', 3, [[undefined, 8]])
+    await repos.profile.setMarked('Dominadas', true)
     const { user } = renderHistory('dominadas')
     await user.click(within(await maxCard()).getByRole('button', { name: 'Cargar RM' }))
-    expect(within(screen.getByRole('dialog')).getByLabelText('RM (kg)')).toHaveValue('')
+    expect(screen.getByRole('dialog', { name: 'Tu RM de Dominadas' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'RM estimado' })).not.toBeInTheDocument()
   })
 
@@ -395,6 +396,38 @@ describe('tarjeta "Tu RM"', () => {
     expect(within(await maxCard()).getByText('110 kg')).toBeInTheDocument()
     expect(screen.getByText('Todavía no registraste este ejercicio.')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Tus RM' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+})
+
+describe('ejercicios que no llevan RM', () => {
+  const row = (name: string, reps: string, targetLoad?: string) => ({ block: 'B', name, sets: 3, reps, alternatives: [], ...(targetLoad ? { targetLoad } : {}) })
+  beforeEach(async () => {
+    await repos.routines.importDraft({ days: [{ name: 'Lunes', items: [
+      row('Bici', '5 min', 'Suave'), row('Sentadilla', '5', '75%'), row('Militar', '5', '40 kg'), row('Plancha', '30 seg'),
+    ] }] }, 'R')
+  })
+
+  test.each([['bici', 0], ['dominadas', 1]])('sin peso en ningún lado no hay tarjeta, texto ni botón: %s', async (key, sessions) => {
+    if (sessions) await addSession('Dominadas', 'd1', 3, [[undefined, 8]])
+    renderHistory(key)
+    expect(await screen.findByText(`Historial · ${sessions} ${sessions === 1 ? 'sesión' : 'sesiones'}`)).toBeInTheDocument()
+    // el interruptor sigue: es la forma de decir que lleva lastre
+    expect(await screen.findByRole('switch', { name: 'Con peso corporal' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tu RM' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
+  })
+
+  test.each(['sentadilla', 'militar'])('con porcentaje o kilos en la rutina se ofrece sin ninguna serie: %s', async (key) => {
+    renderHistory(key)
+    expect(within(await maxCard()).getByRole('button', { name: 'Cargar RM' })).toBeInTheDocument()
+  })
+
+  test('un RM ya cargado se ve y se puede cambiar', async () => {
+    await addMax('Plancha', 10, 2)
+    renderHistory('plancha')
+    const card = within(await maxCard())
+    expect(card.getByText('10 kg')).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
   })
 })
 

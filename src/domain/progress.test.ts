@@ -1,4 +1,4 @@
-import { progressGroups } from './progress'
+import { offersMax, progressGroups } from './progress'
 import { exerciseKey } from './text'
 import type { ExerciseMax, RoutineItem, RoutineTree, SetLog } from './types'
 
@@ -107,4 +107,35 @@ test('con miles de series responde enseguida', () => {
   const started = performance.now()
   expect(progressGroups(null, logs, maxes(), now).others).toHaveLength(50)
   expect(performance.now() - started).toBeLessThan(1000)
+})
+
+test.each<[string, Parameters<typeof offersMax>[0], boolean]>([
+  ['sin nada', {}, false],
+  ['bici: tiempo, con un texto de carga que no son kilos', { targetLoads: ['Suave'] }, false],
+  ['RPE, banda, peso corporal o "12RM"', { targetLoads: ['RPE 7', 'Banda media', 'Peso corporal → lastre', '12RM', undefined] }, false],
+  ['porcentaje', { targetLoads: ['75%'] }, true],
+  ['porcentaje por semana', { targetLoads: ['Sem 1-2: 70% · Sem 3-4: 75%'] }, true],
+  ['kilos', { targetLoads: ['40 kg'] }, true],
+  ['kilos en un rango pegado', { targetLoads: ['12-20kg'] }, true],
+  ['kilos por semana', { targetLoads: ['Sem 1-2: 50 kg · Sem 3-4: 55-60'] }, true],
+  ['kilos escritos enteros', { targetLoads: ['10 kilos c/mano'] }, true],
+  ['kilos en una sola de sus apariciones', { targetLoads: ['RPE 7', '5-7 kg'] }, true],
+  ['series sin peso', { logs: [log('Bici', 's', ago(1), { durationSeconds: 300 })] }, false],
+  ['series con peso', { logs: [log('Remo', 's', ago(1), { weightKg: 30 })] }, true],
+  ['RM ya cargado', { hasMax: true }, true],
+  ['marcado con peso corporal', { marked: true }, true],
+])('ofrece RM: %s', (_, evidence, expected) => {
+  expect(offersMax(evidence)).toBe(expected)
+})
+
+test('cada fila dice si el ejercicio lleva RM, juntando sus apariciones en la rutina', () => {
+  const groups = progressGroups(
+    tree(
+      [{ name: 'Bici' }, { name: 'Sentadilla', targetLoad: '75%' }, { name: 'Militar' }],
+      [{ name: 'Militar', targetLoad: '40 kg' }, { name: 'Plancha' }],
+    ),
+    [], maxes(['Plancha', 10]), now,
+  )
+  const rows = [...groups.inRoutine, ...groups.withoutWeights]
+  expect(Object.fromEntries(rows.map((r) => [r.name, r.offersMax]))).toEqual({ Bici: false, Sentadilla: true, Militar: true, Plancha: true })
 })
