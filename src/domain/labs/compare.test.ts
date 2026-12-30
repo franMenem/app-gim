@@ -1,3 +1,4 @@
+import { labCompare } from './units'
 import { questions } from './questions'
 import { compareResult, findPrevious } from './compare'
 import type { LabReport, LabResult } from './types'
@@ -146,4 +147,18 @@ test('con unidades que no se convierten no dice en qué grupo estaba antes', () 
   const found = current.results.map((result) => compareResult(current, result, [previous])!.previousGroup)
   expect(found).toEqual([undefined, 'compare', 'within'])
   expect(questions(current, [previous]).filter((q) => q.includes('antes estaba'))).toEqual(['PCR antes estaba dentro del rango. ¿Importa el cambio?'])
+})
+
+test.each([
+  ['<100', 'mg/dL', 'hasta 110', '8', 'mmol/L', '3,9 a 6,1', 'within'],
+  ['No se detectó', 'mg/dL', '70 a 110', '8', 'mmol/L', '3,9 a 6,1', 'compare'],
+  ['<4000', '/mm³', '1500 a 7000', '75', '%', '40 a 70', undefined],
+])('anterior %s %s: el grupo de antes vale si la unidad es convertible', (value, unit, ref, now, nowUnit, nowRef, group) => {
+  const at = (day: string, name: string, valueText: string, u: string, refText: string) => ({
+    id: day, day, lab: 'Norte', source: 'manual' as const, createdAt: day, updatedAt: day,
+    results: [{ id: 'r', name, sample: 'sangre' as const, valueText, unit: u, refText }],
+  })
+  const name = unit === '/mm³' ? 'Neutrófilos' : 'Glucosa'
+  const current = at('2026-12-14', name, now, nowUnit, nowRef)
+  expect(compareResult(current, current.results[0], [at('2026-06-02', name, value, unit, ref)], labCompare)!.previousGroup).toBe(group)
 })

@@ -136,7 +136,11 @@ export function compareResult(
     comparison.difference = { value, decimals, text: formatDifference(value, decimals) }
   }
   // entre unidades que no se convierten (% y /mm³) son dos medidas: no hubo cambio de grupo
-  const comparable = unitKey(previous.unit) === unitKey(result.unit) || !!comparison.converted
+  // con signo o texto no hay número que pasar: se prueba si las unidades se convierten
+  const convertible = before.kind !== 'number' && !!previous.unit && !!result.unit && !!options.convert?.({
+    name: result.name, sample: result.sample, value: 1, from: previous.unit, to: result.unit,
+  })
+  const comparable = unitKey(previous.unit) === unitKey(result.unit) || !!comparison.converted || convertible
   if (comparable && groupOf(status) !== groupOf(evaluate(result))) comparison.previousGroup = groupOf(status)
   return comparison
 }
