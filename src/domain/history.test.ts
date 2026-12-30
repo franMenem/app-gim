@@ -90,6 +90,14 @@ test('con peso en algunas sesiones, el gráfico queda en kg y omite las sesiones
 })
 
 describe('axisTicks', () => {
+  test('con pasos finos, un rango muy chico usa pasos de 0,01 o 0,001; sin pedirlos, como siempre', () => {
+    expect(axisTicks([1.015, 1.025], -6)).toEqual([1.01, 1.02, 1.03, 1.04])
+    expect(axisTicks([1.018, 1.019], -6)).toEqual([1.017, 1.018, 1.019, 1.02])
+    expect(axisTicks([1.015, 1.025])).toEqual([1, 1.1, 1.2, 1.3])
+    expect(axisTicks([180, 212], -6)).toEqual(axisTicks([180, 212]))
+    expect(axisTicks([250000, 310000], -6)).toEqual(axisTicks([250000, 310000]))
+  })
+
   const NICE = [1, 2, 2.5, 5]
   const isNiceStep = (step: number) => NICE.some((m) => [0.1, 1, 10, 100].some((k) => Math.abs(step - m * k) < 1e-9))
 

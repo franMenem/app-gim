@@ -47,7 +47,9 @@ export function ShapeMark({ kind }: { kind: ShapeKind }) {
 }
 
 const WIDTH = 320
-const [LEFT, RIGHT, TOP, BOTTOM] = [68, 284, 30, 160]
+const [RIGHT, TOP, BOTTOM] = [WIDTH - 36, 30, 160]
+/** Ancho aproximado de un carácter: de una marca del eje (12 px) y de un valor (13 px en negrita). */
+const [TICK_CHAR, VALUE_CHAR] = [7, 8]
 const shortDay = (day: string) => `${formatDay(day).slice(0, 6)}${day.slice(2, 4)}`
 
 /** De las etiquetas que se pisan queda la que va antes en la lista. */
@@ -58,21 +60,23 @@ function fitting<T>(items: T[], overlaps: (a: T, b: T) => boolean): Set<T> {
 }
 
 /**
- * Dónde va escrito cada valor: arriba del punto y, si ahí pisa a otro punto u otro valor, abajo. Se reparten en el
- * orden de la lista; el que no entra no se escribe (está en las mediciones).
+ * Dónde va escrito cada valor: arriba del punto y, si ahí pisa a otro punto u otro valor, abajo, sin meterse en el eje
+ * ni salirse. Se reparten en el orden de la lista; el que no entra no se escribe (está en las mediciones).
  */
-function placeValues<T extends { x: number; y: number; label: string }>(points: T[]): Map<T, number> {
-  const placed = new Map<T, number>()
+function placeValues<T extends { x: number; y: number; label: string }>(points: T[], left: number): Map<T, { x: number; y: number }> {
+  const placed = new Map<T, { x: number; y: number }>()
   const taken: Array<{ x: number; y: number; w: number; h: number; of: T }> =
     points.map((of) => ({ x: of.x, y: of.y, w: 13, h: 13, of }))
   for (const of of points) {
-    const w = of.label.length * 8
-    const y = [of.y - 18, of.y + 18].find((at) => taken.every((box) =>
-      box.of === of || Math.abs(box.x - of.x) >= (box.w + w) / 2 || Math.abs(box.y - at) >= (box.h + 14) / 2))
+    const w = of.label.length * VALUE_CHAR
+    const x = Math.min(Math.max(of.x, left + w / 2), WIDTH - w / 2)
+    // abajo del todo están las fechas
+    const y = [of.y - 18, of.y + 18].find((at) => at <= BOTTOM + 8 && taken.every((box) =>
+      box.of === of || Math.abs(box.x - x) >= (box.w + w) / 2 || Math.abs(box.y - at) >= (box.h + 14) / 2))
     if (y === undefined) continue
-    taken.push({ x: of.x, y, w, h: 14, of })
+    taken.push({ x, y, w, h: 14, of })
     // del centro a la línea de base del texto
-    placed.set(of, y + 5)
+    placed.set(of, { x, y: y + 5 })
   }
   return placed
 }
@@ -80,7 +84,11 @@ function placeValues<T extends { x: number; y: number; label: string }>(points: 
 export function LabChart({ list, name, unit }: { list: Measurement[]; name: string; unit?: string }) {
   const labs = labShapes(list)
   const plotted = list.filter((m) => m.point)
-  const ticks = axisTicks(plotted.map((m) => m.point!.value))
+  const ticks = axisTicks(plotted.map((m) => m.point!.value), -6)
+  // el eje ocupa lo que pida su marca más larga
+  const tickEnd = 4 + Math.max(...ticks.map((tick) => formatNumber(tick).length)) * TICK_CHAR
+  const grid = tickEnd + 6
+  const left = grid + 28
   const [low, high] = [ticks[0], ticks[3]]
   const times = plotted.map((m) => Date.parse(m.report.day))
   const [first, last] = [Math.min(...times), Math.max(...times)]
@@ -91,14 +99,14 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
     return {
       m,
       // el eje va por las fechas: dos análisis juntos quedan juntos
-      x: last === first ? (LEFT + RIGHT) / 2 : LEFT + ((times[i] - first) / (last - first)) * (RIGHT - LEFT),
+      x: last === first ? (left + RIGHT) / 2 : left + ((times[i] - first) / (last - first)) * (RIGHT - left),
       y: BOTTOM - ((value - low) / (high - low)) * (BOTTOM - TOP),
       outside,
       label: arrow + formatNumber(value, decimals),
     }
   })
   const newest = [...points].reverse()
-  const values = placeValues(newest)
+  const values = placeValues(newest, grid)
   const dates = fitting([newest[0], points[0], ...newest.slice(1)], (a, b) => Math.abs(a.x - b.x) < 60)
   // todo el laboratorio, también lo que quedó sin punto: si hubo otro en el medio, no se unen
   const joined = (a: Measurement, b: Measurement) =>
@@ -128,8 +136,8 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
           const y = BOTTOM - ((tick - low) / (high - low)) * (BOTTOM - TOP)
           return (
             <g key={tick}>
-              <line x1="42" x2={WIDTH} y1={y} y2={y} className="stroke-line" />
-              <text x="36" y={y + 4} textAnchor="end" fontSize="12" className="fill-muted">{formatNumber(tick)}</text>
+              <line x1={grid} x2={WIDTH} y1={y} y2={y} className="stroke-line" />
+              <text x={tickEnd} y={y + 4} textAnchor="end" fontSize="12" className="fill-muted">{formatNumber(tick)}</text>
             </g>
           )
         })}
@@ -139,7 +147,7 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
         {points.map((p, i) => (
           <g key={i} data-testid="punto" className={p.outside ? 'text-power' : 'text-fg'}>
             <Shape kind={labs.get(labKey(p.m))!.shape} x={p.x} y={p.y} />
-            {values.has(p) && <text x={p.x} y={values.get(p)} textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">{p.label}</text>}
+            {values.has(p) && <text {...values.get(p)} textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">{p.label}</text>}
             {dates.has(p) && <text x={p.x} y="190" textAnchor="middle" fontSize="12" className="fill-muted">{shortDay(p.m.report.day)}</text>}
           </g>
         ))}
