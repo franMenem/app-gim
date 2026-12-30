@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import * as session from '../data/accounts/session'
 import { db } from '../data/db'
 import { prepareLabelPhoto, toBase64 } from '../lib/labelPhoto'
 import { renderApp } from '../test/renderApp'
@@ -292,11 +293,14 @@ test('salir leyendo no rompe ni navega', async () => {
   const send = held()
   const app = await open()
   const errors = vi.spyOn(console, 'error')
+  const expired = vi.spyOn(session, 'noticeNoAccess')
   photo()
   await waitFor(() => expect(send).toHaveLength(1))
   await app.go('/comida')
-  send[0](json(result()))
+  // un 401: si la lectura siguiera viva, avisaría que la sesión venció
+  send[0](json({ code: 'no_access' }, 401))
   await settle()
+  expect(expired).not.toHaveBeenCalled()
   expect(app.location()).toBe('/comida')
   expect(errors).not.toHaveBeenCalled()
 })
