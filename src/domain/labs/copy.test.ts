@@ -1,4 +1,4 @@
-import { clearCopiedRanges, copyRows, prepareResults, reportsToCopyFrom } from './copy'
+import { clearCopiedRanges, copyRows, prepareResults, reportsToCopyFrom, notListed } from './copy'
 import type { LabReport, LabResult } from './types'
 
 const source: LabReport = {
@@ -63,4 +63,11 @@ test('al guardar se sacan los renglones sin valor, se cuentan, y lo vacío se om
     { id: '4', name: 'TSH', sample: 'sangre', valueText: '2', labMark: 'H', labAlert: false },
   ])
   expect(emptyCount).toBe(1)
+})
+
+test('un renglón que quedó sin unidad cubre la copia, sin quitarle el lugar al que coincide justo', () => {
+  const line = (unit?: string) => ({ id: unit ?? '-', name: 'Neutrófilos', sample: 'sangre' as const, valueText: '', ...(unit ? { unit } : {}) })
+  expect(notListed([line('%')], [line()])).toEqual([])
+  expect(notListed([line('%'), line('/mm³')], [line(), line('%')])).toEqual([])
+  expect(notListed([line('%'), line('/mm³')], [line('/mm³')])).toEqual([line('%')])
 })

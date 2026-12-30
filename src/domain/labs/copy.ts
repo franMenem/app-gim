@@ -28,18 +28,23 @@ export function copyRows(
 }
 
 /**
- * Los que todavía no están en la lista con el mismo nombre, muestra y unidad copiada (sin unidad copiada, cualquiera).
- * Cada renglón que ya está cubre uno solo: un informe puede traer el mismo nombre en % y en /mm³.
+ * Los que todavía no están en la lista con el mismo nombre, muestra y unidad copiada. Cada renglón que ya está cubre uno
+ * solo: un informe puede traer el mismo nombre en % y en /mm³. Sin unidad, copiada o en la lista (se vació al cambiar de
+ * laboratorio), cubre cualquiera, después de las que coinciden justo.
  */
 export function notListed(copies: LabResult[], listed: Array<Partial<LabResult>>): LabResult[] {
   const free = [...listed]
-  return copies.filter((copy) => {
-    const at = free.findIndex((row) => textKey(row.name) === textKey(copy.name) &&
-      (row.sample ?? 'sangre') === copy.sample && (!copy.unit || unitKey(row.unit) === unitKey(copy.unit)))
-    if (at < 0) return true
-    free.splice(at, 1)
-    return false
-  })
+  const missing = new Set(copies)
+  for (const exact of [true, false]) {
+    for (const copy of missing) {
+      const at = free.findIndex((row) => textKey(row.name) === textKey(copy.name) && (row.sample ?? 'sangre') === copy.sample &&
+        (exact ? unitKey(row.unit) === unitKey(copy.unit) : !unitKey(row.unit) || !unitKey(copy.unit)))
+      if (at < 0) continue
+      free.splice(at, 1)
+      missing.delete(copy)
+    }
+  }
+  return [...missing]
 }
 
 /** Si un renglón copiado sigue como se copió: sin valor, sin marca y sin nada cambiado por la persona. */
