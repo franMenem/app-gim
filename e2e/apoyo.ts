@@ -25,6 +25,7 @@ export const TABLES = [
   'injuries', 'bodyWeights', 'bodyweightExercises',
   'dietDays', 'dietNotes', 'foodMarks',
   'runs',
+  'labReports',
 ] as const
 
 export type Dump = Record<(typeof TABLES)[number], Array<Record<string, unknown>>>

@@ -3,6 +3,7 @@ import { GymDb } from '../db'
 import { createAliasRepo } from '../dexie/aliases'
 import { createDietRepo } from '../dexie/diet'
 import { createFoodRepo } from '../dexie/food'
+import { createLabRepo } from '../dexie/labs'
 import { createMaxRepo } from '../dexie/maxes'
 import { createMetaRepo } from '../dexie/meta'
 import { createProfileRepo } from '../dexie/profile'
@@ -34,6 +35,7 @@ export function createDevice(name: string, server: FakeServer) {
     runs: createRunRepo(db),
     meta: createMetaRepo(db),
     profile: createProfileRepo(db),
+    labs: createLabRepo(db),
   }
 }
 export type Device = ReturnType<typeof createDevice>
