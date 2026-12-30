@@ -144,10 +144,17 @@ describe('cámara', () => {
 describe('lectura', () => {
   beforeEach(() => getUserMedia.mockResolvedValue(camera().stream))
 
-  test('analiza el recuadro central: 80 % del ancho por 40 % del alto', async () => {
+  test('analiza el recuadro central de lo que se ve', async () => {
     const { container } = await open()
     await wait(200)
-    expect(drawImage).toHaveBeenCalledWith(container.querySelector('video'), 192, 324, 1536, 432, 0, 0, 1536, 432)
+    expect(drawImage).toHaveBeenCalledWith(container.querySelector('video'), 384, 324, 1152, 432, 0, 0, 1152, 432)
+  })
+
+  test('el marco es 4:3 aunque no haya imagen, y el video lo llena sin deformarse', async () => {
+    const { container } = await open()
+    const video = container.querySelector('video')!
+    expect(video.parentElement).toHaveClass('aspect-[4/3]', 'w-full')
+    expect(video).toHaveClass('absolute', 'h-full', 'w-full', 'object-cover')
   })
 
   test('A, B, B: avisa una vez, con B, y no lee más', async () => {

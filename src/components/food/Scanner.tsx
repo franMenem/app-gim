@@ -1,6 +1,7 @@
 /** La cámara buscando un código. Montado es cámara prendida: para cortarla, se desmonta. */
 import { useEffect, useRef } from 'react'
 import { readCode } from '../../lib/barcodeReader'
+import { scanCrop } from '../../lib/scanCrop'
 
 export type CameraFailure = 'denied' | 'unavailable'
 
@@ -9,8 +10,6 @@ const CAMERA: MediaStreamConstraints = {
   video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
 }
 
-/** El recuadro, en proporción al video: es lo que se ve y lo que se lee. */
-const BOX = { width: 0.8, height: 0.4 }
 const PAUSE_MS = 200
 
 const failureOf = (error: unknown): CameraFailure => {
@@ -20,16 +19,14 @@ const failureOf = (error: unknown): CameraFailure => {
 
 /** El recuadro del cuadro actual; `undefined` si todavía no hay imagen. */
 function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): ImageData | undefined {
-  const { videoWidth, videoHeight } = video
-  const width = Math.round(videoWidth * BOX.width)
-  const height = Math.round(videoHeight * BOX.height)
-  if (width === 0 || height === 0) return undefined
+  const crop = scanCrop(video.videoWidth, video.videoHeight)
+  if (!crop) return undefined
+  const { x, y, width, height } = crop
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) return undefined
-  context.drawImage(video, Math.round((videoWidth - width) / 2), Math.round((videoHeight - height) / 2), width, height,
-    0, 0, width, height)
+  context.drawImage(video, x, y, width, height, 0, 0, width, height)
   return context.getImageData(0, 0, width, height)
 }
 
@@ -109,9 +106,11 @@ export function Scanner(props: { onRead(text: string): void; onFailure(failure: 
     }
   }, [])
 
+  // el alto sale del ancho y no de la imagen: parado, el iPhone manda el video vertical
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-black">
-      <video ref={videoRef} playsInline muted autoPlay className="block w-full" />
+    <div className="relative aspect-[4/3] w-full flex-none overflow-hidden rounded-2xl bg-black">
+      <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
+      {/* las mismas proporciones que `BOX` */}
       <div aria-hidden className="absolute left-[10%] top-[30%] h-[40%] w-[80%] rounded-lg border-2 border-white" />
     </div>
   )
