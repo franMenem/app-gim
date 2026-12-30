@@ -1,13 +1,16 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FoodPage } from '../../components/food/FoodPage'
+import { LabelPhoto } from '../../components/food/LabelPhoto'
 import { SaveFooter, useSaving } from '../../components/food/Saving'
 import { Segmented } from '../../components/food/Segmented'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { useCloudContext } from '../../data/cloudContext'
 import { useCustomFoods } from '../../data/foodHooks'
 import { useToday } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
 import { customDraft, validateCustomFood, type CustomDraft, type CustomFoodData } from '../../domain/food/customFood'
+import { applyReading, type LabelResult, type UnreadField } from '../../domain/food/labelReading'
 import type { CustomFood } from '../../domain/types'
 import { useGoToSearch } from '../foodDay'
 import { readTarget, stepsBack, targetAddPath, targetAmountPath, type Target } from '../foodPaths'
@@ -83,9 +86,21 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
   const [error, setError] = useState<{ field: Field; error: string }>()
   const saving = useSaving()
   const goToSearch = useGoToSearch()
+  // si el dato está viejo, el servidor contesta 403
+  const owner = useCloudContext().account?.isOwner
+  const [reading, setReading] = useState(false)
+  const [unread, setUnread] = useState<UnreadField[]>([])
+
+  function onReading(result: LabelResult) {
+    setDraft((now) => applyReading(now, result).draft)
+    setUnread(applyReading(draft, result).unread)
+    setError(undefined)
+    saving.setConfirming(false)
+  }
 
   const change = (more: Partial<CustomDraft>) => {
     setDraft({ ...draft, ...more })
+    setUnread((fields) => fields.filter((field) => !(field in more)))
     setError(undefined)
     saving.setConfirming(false)
   }
@@ -123,11 +138,15 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
     value: draft[name],
     onChange: (value: string) => change({ [name]: value }),
     error: error?.field === name ? error.error : undefined,
+    unread: draft[name] === '' && unread.some((field) => field === name),
   })
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
-      {code !== undefined && <p className="m-0 text-muted">{`Código ${code}`}</p>}
+    <>
+    {code !== undefined && <p className="m-0 text-muted">{`Código ${code}`}</p>}
+    {owner && <LabelPhoto onReading={onReading} onBusy={setReading} />}
+    {/* mientras lee queda montado y oculto: conserva lo escrito. Con `hidden` como atributo, lo pisaría `flex` */}
+    <form onSubmit={submit} noValidate className={reading ? 'hidden' : 'flex flex-1 flex-col gap-4'}>
       <TextField label="Nombre" {...field('name')} />
       <Segmented
         label="Sólido o líquido"
@@ -150,6 +169,7 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
 
       <SaveFooter saving={saving} submitLabel="Guardar" onRemove={food && (() => void saving.run(() => remove(food.id), explain))} />
     </form>
+    </>
   )
 }
 
@@ -164,12 +184,15 @@ type TextFieldProps = {
   unit?: string
   hint?: string
   decimal?: boolean
+  /** La foto no lo dio. */
+  unread?: boolean
 }
 
-function TextField({ label, name, value, onChange, error, unit, hint, decimal }: TextFieldProps) {
+function TextField({ label, name, value, onChange, error, unit, hint, decimal, unread }: TextFieldProps) {
   const id = useId()
   const hintId = `${id}-ayuda`
   const errorId = `${id}-error`
+  const unreadId = `${id}-sin-leer`
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold text-soft">{label}</label>
@@ -182,13 +205,14 @@ function TextField({ label, name, value, onChange, error, unit, hint, decimal }:
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error !== undefined}
-          aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[unread && unreadId, hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined}
           className={inputClass}
           // lo escrito no pasa por debajo de la medida
           style={unit ? { paddingRight: '3.5rem' } : undefined}
         />
         {unit && <span aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted">{unit}</span>}
       </div>
+      {unread && <p id={unreadId} className="m-0 text-sm text-warn">No se leyó</p>}
       {error && <p id={errorId} role="alert" className="m-0 text-sm text-warn">{error}</p>}
       {hint && <p id={hintId} className="m-0 text-sm text-muted">{hint}</p>}
     </div>
