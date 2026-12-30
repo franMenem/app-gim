@@ -44,6 +44,15 @@ export async function shareLink(url: string): Promise<void> {
   }
 }
 
+/** Lo mismo con un texto. */
+export async function shareText(text: string): Promise<void> {
+  try {
+    await navigator.share({ text })
+  } catch (error) {
+    if ((error as { name?: string } | null)?.name !== 'AbortError') throw error
+  }
+}
+
 /** Copia al portapapeles; falla si el navegador no deja. También va directo desde el toque. */
 export async function copyText(text: string): Promise<void> {
   await navigator.clipboard.writeText(text)

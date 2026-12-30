@@ -3,6 +3,7 @@ import { createAliasRepo } from './dexie/aliases'
 import { createDietRepo } from './dexie/diet'
 import { createFoodRepo } from './dexie/food'
 import { createHistoryRepo } from './dexie/history'
+import { createLabRepo } from './dexie/labs'
 import { createMaxRepo } from './dexie/maxes'
 import { createMetaRepo } from './dexie/meta'
 import { createProfileRepo } from './dexie/profile'
@@ -28,5 +29,6 @@ export function createRepos(): Repos {
     diet: createDietRepo(db),
     runs: createRunRepo(db),
     profile: createProfileRepo(db),
+    labs: createLabRepo(db),
   }
 }

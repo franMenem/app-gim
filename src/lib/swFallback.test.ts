@@ -14,7 +14,7 @@ describe('fallback sin conexión (index.html)', () => {
 
   test.each([
     '/ejemplo-rutina.csv', '/icono.svg', '/pwa-192x192.png', '/favicon.ico', '/manifest.webmanifest', '/sw.js',
-    '/assets/index-abc123.js', '/assets/index-abc123.css', '/assets/barlow-latin-400-normal.woff2', '/datos.json', '/LEEME.TXT',
+    '/assets/index-abc123.js', '/assets/index-abc123.css', '/assets/barlow-latin-400-normal.woff2', '/assets/zxing_reader-abc123.wasm', '/datos.json', '/LEEME.TXT',
   ])('%s es un archivo: no cae en index.html', (path) => expect(denied(path)).toBe(true))
 
   // /api es del servidor: sin señal tiene que fallar, nunca responder con la app

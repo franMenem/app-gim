@@ -1,3 +1,4 @@
+import { endCut, MAX, middleCut, numberAlike } from './optionLabels'
 import type { RoutineItem } from './types'
 
 /** Descansos rápidos del editor, en segundos (20 s, 45 s, 60 s, 90 s, 2 min, 3 min). */
@@ -96,10 +97,44 @@ export function regroup(items: RoutineItem[], itemId: string, choice: GroupChoic
 
 const pick = (toPosition: number | undefined): { toPosition?: number } => (toPosition === undefined ? {} : { toPosition })
 
-/** Opciones del selector "Superserie": suelto, los grupos del día con sus compañeros y un grupo nuevo. */
-export function groupOptions(items: RoutineItem[], itemId: string): Array<{ value: string; label: string }> {
+const MAX_KEY = 8
+
+/** "X", "X y Z", "X, Y y Z". */
+const listed = (names: string[]) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`)
+
+const length = (text: string) => Array.from(text).length
+
+/**
+ * El texto de un grupo dentro del selector: hasta `MAX` caracteres y con la clave primero, que es lo que lo distingue.
+ * Por eso los nombres se cortan por el final, que se lee mejor que por el medio.
+ */
+function shortGroup(key: string, mates: string[], label: string): string {
+  if (length(label) <= MAX) return label
+  const cutKey = middleCut(key, MAX_KEY)
+  if (mates.length === 0) return `Grupo ${cutKey} (sin otros)`
+  const prefix = `Grupo ${cutKey}: `
+  const room = MAX - length(prefix)
+  if (length(listed(mates)) <= room) return prefix + listed(mates)
+  const [first, second] = mates
+  if (mates.length === 1) return prefix + endCut(first, room)
+  if (mates.length > 2) {
+    const more = ` y ${mates.length - 1} más`
+    return prefix + endCut(first, room - length(more)) + more
+  }
+  // dos: mitad y mitad, y lo que le sobra a uno corto lo usa el otro
+  const space = room - length(' y ')
+  const half = Math.floor(space / 2)
+  const max = (other: string) => (length(other) <= half ? space - length(other) : half)
+  return `${prefix}${endCut(first, max(second))} y ${endCut(second, max(first))}`
+}
+
+/**
+ * Opciones del selector "Superserie": suelto, los grupos del día con sus compañeros y un grupo nuevo. `label` es el
+ * texto entero y `short`, el que entra en el selector.
+ */
+export function groupOptions(items: RoutineItem[], itemId: string): Array<{ value: string; label: string; short: string }> {
   const sorted = byPosition(items)
-  const options = [{ value: 'loose', label: 'Suelto' }]
+  const options = [{ value: 'loose', label: 'Suelto', short: 'Suelto' }]
   const seen = new Set<string>()
   for (const entry of sorted) {
     const key = entry.groupKey
@@ -108,12 +143,10 @@ export function groupOptions(items: RoutineItem[], itemId: string): Array<{ valu
     const mates = sorted.filter((o) => o.groupKey === key && o.id !== itemId).map((o) => o.name)
     let label: string
     if (mates.length === 0) label = `Grupo ${key} (sin otros ejercicios)`
-    else {
-      const names = mates.length === 1 ? mates[0] : `${mates.slice(0, -1).join(', ')} y ${mates[mates.length - 1]}`
-      label = `${mates.length === 1 ? 'Par' : 'Superserie'} ${key} (con ${names})`
-    }
-    options.push({ value: `group:${key}`, label })
+    else label = `${mates.length === 1 ? 'Par' : 'Superserie'} ${key} (con ${listed(mates)})`
+    options.push({ value: `group:${key}`, label, short: shortGroup(key, mates, label) })
   }
-  options.push({ value: 'new', label: 'Nuevo grupo' })
-  return options
+  options.push({ value: 'new', label: 'Nuevo grupo', short: 'Nuevo grupo' })
+  const numbered = numberAlike(options.map((o) => ({ full: o.label, short: o.short })))
+  return options.map((o, index) => ({ ...o, short: numbered[index].short }))
 }

@@ -267,6 +267,10 @@ const FOOD_CASES: Record<keyof FoodRepo, Case[]> = {
   entriesBetween: [async () => () => food.entriesBetween('2026-12-01', '2026-12-28')],
   entry: [async () => () => food.entry('no-existe')],
   recentEntries: [async () => () => food.recentEntries('2026-12-28')],
+  entriesOf: [async () => {
+    await anEntry()
+    return () => food.entriesOf(['arroz'])
+  }],
   hasEntries: [async () => () => food.hasEntries()],
   addEntry: [async () => () => anEntry()],
   updateEntry: [async () => {
@@ -287,6 +291,13 @@ const FOOD_CASES: Record<keyof FoodRepo, Case[]> = {
     async () => {
       const row = await aFood()
       return () => food.saveCustomFood({ name: 'Barra', basis: 'hundred', kcal: 410, measure: 'g' }, row.id)
+    },
+  ],
+  saveFoodForCode: [
+    async () => () => food.saveFoodForCode({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' }, '96385074'),
+    async () => {
+      await food.saveFoodForCode({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' }, '96385074')
+      return () => food.saveFoodForCode({ name: 'Barra', basis: 'hundred', kcal: 410, measure: 'g' }, '96385074')
     },
   ],
   removeCustomFood: [
@@ -561,7 +572,7 @@ describe('actualización de una base ya instalada', () => {
   /** Las que existían antes de la versión 3. */
   const OLD = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
   /** Las que sumaron la 3 y las siguientes. */
-  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks', 'runs'] as const
+  const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks', 'runs', 'labReports'] as const
 
   beforeEach(async () => {
     await Dexie.delete(NAME)
@@ -576,7 +587,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(11)
+      expect(upgraded.verno).toBe(12)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)
@@ -657,7 +668,7 @@ describe('actualización de una base ya instalada', () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
-      expect(upgraded.verno).toBe(11)
+      expect(upgraded.verno).toBe(12)
       for (const table of OLD) expect(await upgraded.table(table).count()).toBe(DATA[table].length)
       for (const table of OLD) expect(await upgraded.table(table).toArray()).toEqual(expect.arrayContaining(DATA[table]))
       for (const table of ADDED) expect(await upgraded.table(table).count()).toBe(0)

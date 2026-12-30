@@ -6,7 +6,8 @@ import { byName, localDay, reminderLogId, remindersForDay } from '../domain/remi
 import { currentMaxes } from '../domain/rm'
 import { routineWeek, type RoutineWeek } from '../domain/schedule'
 import type { BodyWeight, ExerciseMax, Reminder, ReminderLog, Routine, RoutineTree, Run, Session, SetLog, StockEvent } from '../domain/types'
-import type { ReminderView } from './repositories'
+import type { LabDraftState, ReminderView } from './repositories'
+import type { LabReport } from '../domain/labs/types'
 import { prepareBackup } from './backupActions'
 import { backupReminderDue, countData, type DataCounts } from './backupService'
 import { readNotes } from './sync/outbox'
@@ -503,4 +504,32 @@ export function useBody(): BodyData | undefined {
 export function useInjuries(): InjuryEntry[] | undefined {
   const { profile } = useRepos()
   return useLiveQuery(async () => profile.injuries().catch(() => []), [profile])
+}
+
+/** Los análisis por fecha de extracción, el más nuevo primero. */
+export function useLabReports(): LabReport[] | undefined {
+  const { labs } = useRepos()
+  return useLiveQuery(() => labs.list(), [labs])
+}
+
+/** Un análisis; `null` si no está (o se borró con la pantalla a la vista). Al cambiar el `id` no devuelve el anterior. */
+export function useLabReport(id: string | undefined): LabReport | null | undefined {
+  const { labs } = useRepos()
+  const result = useLiveQuery(
+    async () => ({ id, report: id === undefined ? null : ((await labs.get(id)) ?? null) }),
+    [labs, id],
+  )
+  return result && result.id === id ? result.report : undefined
+}
+
+/** La carga sin terminar, o `null`. */
+export function useLabDraft(): LabDraftState | null | undefined {
+  const { labs } = useRepos()
+  return useLiveQuery(async () => (await labs.draft()) ?? null, [labs])
+}
+
+/** Los análisis que el servidor rechazó: lo último que se cargó está solo en este teléfono. */
+export function useBlockedLabReports(): ReadonlySet<string> | undefined {
+  const { labs } = useRepos()
+  return useLiveQuery(async () => new Set(await labs.blockedIds()), [labs])
 }

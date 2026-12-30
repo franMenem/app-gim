@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 
 type Props = {
   /** Nombre accesible del diálogo. */
@@ -11,10 +11,12 @@ type Props = {
   onClose: () => void
   /** Para nombres largos: parten donde sea y el título se desplaza con el cuerpo, así queda lugar para leer. */
   longNames?: boolean
+  /** Lo que se ve sin el teclado (`useVisibleArea`): en hojas con campos, así no tapa los botones. */
+  area?: CSSProperties
 }
 
 /** Hoja inferior con fondo atenuado. Se cierra con Escape o tocando afuera. */
-export function Sheet({ label, title, description, children, footer, onClose, longNames }: Props) {
+export function Sheet({ label, title, description, children, footer, onClose, longNames, area }: Props) {
   const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => dialog.current?.focus(), [])
 
@@ -26,7 +28,7 @@ export function Sheet({ label, title, description, children, footer, onClose, lo
   )
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
+    <div className={`fixed z-30 flex items-end bg-black/60 ${area ? 'inset-x-0 top-0 h-dvh' : 'inset-0'}`} style={area} onClick={onClose}>
       <div
         ref={dialog}
         role="dialog"
@@ -35,7 +37,7 @@ export function Sheet({ label, title, description, children, footer, onClose, lo
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className={`mx-auto flex max-h-[88dvh] w-full max-w-[480px] flex-col gap-4 rounded-t-[20px] border-t border-line bg-surface px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 outline-none${longNames ? ' [overflow-wrap:anywhere]' : ''}`}
+        className={`mx-auto flex max-h-[min(88dvh,100%)] w-full max-w-[480px] flex-col gap-4 rounded-t-[20px] border-t border-line bg-surface px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 outline-none${longNames ? ' [overflow-wrap:anywhere]' : ''}`}
       >
         <div className="h-[5px] w-10 flex-none self-center rounded-[3px] bg-line2" />
         {!longNames && heading}

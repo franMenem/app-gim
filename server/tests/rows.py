@@ -137,3 +137,13 @@ def run(id="c1", updated=T0, **fields):
     """Una carrera seguida; por pasadas lleva `intervals` en vez de distancia y tiempo."""
     base = {"day": "2026-12-21", "name": "Ronda lunar", "distanceMeters": 5000, "durationSeconds": 1880}
     return _row(id, updated, {**base, **fields})
+
+
+def lab_result(id="res1", **fields):
+    """Un resultado inventado, con lo mínimo obligatorio."""
+    return {"id": id, "name": "Glucosa", "sample": "sangre", "valueText": "90", **fields}
+
+
+def lab_report(id="lab1", updated=T0, **fields):
+    base = {"day": "2026-12-20", "source": "manual", "results": [lab_result()]}
+    return _row(id, updated, {**base, **fields})

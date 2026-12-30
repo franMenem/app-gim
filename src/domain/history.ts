@@ -72,8 +72,8 @@ export function headline(session: SessionSummary): string {
 }
 
 /** Pasos "redondos" para el eje: 1, 2, 2,5 y 5 por cada potencia de 10. */
-function* niceSteps(): Generator<number> {
-  for (let exp = -1; exp <= 6; exp++) for (const m of [1, 2, 2.5, 5]) yield Math.round(m * 10 ** exp * 1000) / 1000
+function* niceSteps(finest: number): Generator<number> {
+  for (let exp = finest; exp <= 6; exp++) for (const m of [1, 2, 2.5, 5]) yield Number((m * 10 ** exp).toPrecision(2))
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
@@ -81,17 +81,20 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000
 /**
  * Cuatro marcas redondas y parejas para el eje Y que contienen todos los valores, con un margen
  * para que los extremos no queden pegados al borde. Los valores no negativos no generan marcas negativas.
+ * `finest` es la potencia de 10 del paso más chico: para rangos como 1,015 a 1,025.
  */
-export function axisTicks(values: number[]): number[] {
+export function axisTicks(values: number[], finest = -1): number[] {
   const min = Math.min(...values)
   const max = Math.max(...values)
-  const pad = max > min ? (max - min) * 0.1 : Math.max(1, Math.abs(max) * 0.1)
+  // con todos iguales, el margen es de al menos 1, salvo que se pidan pasos finos
+  const pad = max > min ? (max - min) * 0.1 : finest < -1 ? Math.abs(max) * 0.1 || 1 : Math.max(1, Math.abs(max) * 0.1)
+  const round = finest < -1 ? (n: number) => Number(n.toPrecision(12)) : round3
   const low = min >= 0 ? Math.max(0, min - pad) : min - pad
   const high = max + pad
 
-  for (const step of niceSteps()) {
+  for (const step of niceSteps(finest)) {
     const start = low >= 0 ? Math.max(0, Math.floor(low / step) * step) : Math.floor(low / step) * step
-    if (start + 3 * step >= high) return [0, 1, 2, 3].map((i) => round3(start + i * step))
+    if (start + 3 * step >= high) return [0, 1, 2, 3].map((i) => round(start + i * step))
   }
-  return [low, low + (high - low) / 3, low + (2 * (high - low)) / 3, high].map(round3)
+  return [low, low + (high - low) / 3, low + (2 * (high - low)) / 3, high].map(round)
 }

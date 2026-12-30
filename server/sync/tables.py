@@ -15,6 +15,8 @@ class Table:
     model: type[models.Row]
     # el contenido con datos de salud que se vacía al borrar la fila, que en la base queda marcada
     emptied_on_delete: dict[str, Any] = field(default_factory=dict)
+    # solo la acepta la cuenta dueña
+    owner_only: bool = False
 
     @property
     def columns(self) -> tuple[str, ...]:
@@ -60,5 +62,9 @@ TABLES = {
         Table("dietNotes", "diet_notes", models.DietNote),
         Table("foodMarks", "food_marks", models.FoodMark),
         Table("runs", "runs", models.Run),
+        Table(
+            "labReports", "lab_reports", models.LabReport,
+            {"day": None, "lab": None, "note": None, "source": None, "results": None}, owner_only=True,
+        ),
     )
 }

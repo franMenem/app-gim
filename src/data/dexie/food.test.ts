@@ -145,6 +145,53 @@ describe('alimentos propios', () => {
   })
 })
 
+describe('por código de barras', () => {
+  const ID = 'ean:96385074'
+
+  test('entriesOf trae las de cualquier fecha y solo esos ids', async () => {
+    const off = { ...RICE, foodId: 'off:96385074' }
+    await add('2025-01-01', off)
+    await add('2026-12-28', off)
+    await add('2026-12-28')
+    expect((await food.entriesOf(['off:96385074'])).map(e => e.day).sort()).toEqual(['2025-01-01', '2026-12-28'])
+    expect(await food.entriesOf([])).toEqual([])
+  })
+
+  test('saveFoodForCode crea el alimento del código, lo anota para subir, y la segunda vez lo reemplaza', async () => {
+    freezeAt('2026-12-28T15:00:00.000Z')
+    const saved = await food.saveFoodForCode(BAR, '96385074')
+    expect(saved).toEqual({ ...BAR, id: ID, createdAt: '2026-12-28T15:00:00.000Z', updatedAt: '2026-12-28T15:00:00.000Z' })
+    expect(await food.customFood(ID)).toEqual(saved)
+    expect(await notes()).toEqual([[`customFoods:${ID}`, 'put', saved.updatedAt]])
+
+    freezeAt('2026-12-28T16:00:00.000Z')
+    const next: CustomFoodData = { name: 'Barra', basis: 'hundred', kcal: 400, measure: 'g' }
+    const changed = await food.saveFoodForCode(next, '96385074')
+    expect(changed).toStrictEqual({ ...next, id: ID, createdAt: saved.createdAt, updatedAt: '2026-12-28T16:00:00.000Z' })
+    expect(await food.customFoods()).toStrictEqual([changed])
+    expect(await notes()).toEqual([[`customFoods:${ID}`, 'put', changed.updatedAt]])
+  })
+
+  test('después de borrarlo, saveFoodForCode lo vuelve a crear', async () => {
+    await food.saveFoodForCode(BAR, '96385074')
+    await food.removeCustomFood(ID)
+    const again = await food.saveFoodForCode(BAR, '96385074')
+    expect(await food.customFoods()).toEqual([again])
+    expect(await notes()).toEqual([[`customFoods:${ID}`, 'put', again.updatedAt]])
+  })
+
+  test('si no se puede anotar para subir, saveFoodForCode tampoco guarda', async () => {
+    const fail = () => { throw new Error('sin lugar') }
+    db.outbox.hook('creating', fail)
+    try {
+      await expect(food.saveFoodForCode(BAR, '96385074')).rejects.toThrow()
+      expect(await db.customFoods.count()).toBe(0)
+    } finally {
+      db.outbox.hook('creating').unsubscribe(fail)
+    }
+  })
+})
+
 describe('objetivos', () => {
   test('setGoal usa el día como id y el mismo día se pisa conservando createdAt', async () => {
     freezeAt('2026-12-28T15:00:00.000Z')

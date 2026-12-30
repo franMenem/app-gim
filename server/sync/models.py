@@ -2,7 +2,7 @@
 
 import re
 from datetime import UTC, date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 from pydantic.alias_generators import to_camel
@@ -367,6 +367,44 @@ class Run(Row):
     intervals: Annotated[list[RunInterval], Field(min_length=1, max_length=100)] | None = None
     rest_seconds: Int | None = None
     notes: Text | None = None
+
+
+# Los topes de los análisis: los de `LAB_LIMITS` (`src/domain/labs/types.ts`), que la pantalla usa como `maxLength`.
+LabName = Annotated[str, Field(min_length=1, max_length=120)]
+LabValue = Annotated[str, Field(min_length=1, max_length=60)]
+LabMark = Annotated[str, Field(min_length=1, max_length=80)]
+
+
+class LabResult(Wire):
+    id: Id
+    name: LabName
+    sample: Literal["sangre", "orina", "otra"]
+    value_text: LabValue
+    unit: Annotated[str, Field(max_length=30)] | None = None
+    ref_text: Annotated[str, Field(max_length=300)] | None = None
+    lab_mark: LabMark | None = None
+    lab_alert: bool | None = None
+
+    @model_validator(mode="after")
+    def alert_goes_with_mark(self):
+        """Si el laboratorio marcó el valor hay que decir si es un aviso de alerta, y sin marca no hay qué decir."""
+        if (self.lab_mark is None) != (self.lab_alert is None):
+            raise ValueError("labAlert va si y solo si hay labMark")
+        return self
+
+
+def _distinct_ids(value: list[LabResult]) -> list[LabResult]:
+    if len({result.id for result in value}) != len(value):
+        raise ValueError("hay resultados repetidos")
+    return value
+
+
+class LabReport(Row):
+    day: CalendarDay
+    lab: Annotated[str, Field(max_length=80)] | None = None
+    note: Annotated[str, Field(max_length=1000)] | None = None
+    source: Literal["manual", "ia"]
+    results: Annotated[list[LabResult], Field(min_length=1, max_length=150), AfterValidator(_distinct_ids)]
 
 
 class Delete(Wire):

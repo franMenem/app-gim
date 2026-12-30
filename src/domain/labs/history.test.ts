@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'vitest'
+import { measurements } from './history'
+import type { LabReport, LabResult } from './types'
+
+const row = (name: string, valueText: string, extra: Partial<LabResult> = {}): LabResult =>
+  ({ id: `${name} ${valueText}`, name, sample: 'sangre', valueText, ...extra })
+const report = (day: string, results: LabResult[], lab?: string): LabReport =>
+  ({ id: day, day, ...(lab ? { lab } : {}), source: 'manual', results, createdAt: day, updatedAt: day })
+const ofFirst = (current: LabReport, ...others: LabReport[]) => measurements([...others, current], current.results[0])
+
+describe('las mediciones de un resultado', () => {
+  test('todas, de la más vieja a la más nueva, con sus equivalentes y sin otras muestras', () => {
+    const current = report('2026-08-20', [row('Glucosa', '100', { unit: 'mg/dL' })])
+    const found = ofFirst(
+      current,
+      report('2026-12-14', [row('Glucemia', '5,5', { unit: 'mmol/L' })]),
+      report('2026-06-02', [row('Glucosa', '1', { sample: 'orina' }), row('Urea', '30')]),
+      report('2026-01-10', [row('Glucemia en ayunas', '90', { unit: 'mg/dL' })]),
+    )
+    expect(found.map((m) => m.report.day)).toEqual(['2026-01-10', '2026-08-20', '2026-12-14'])
+    expect(found[0].point).toEqual({ value: 90, decimals: 0 })
+    expect(found[0].converted).toBeUndefined()
+    // en la unidad del resultado que se abrió, y marcado como calculado
+    expect(found[2].point!.value).toBeCloseTo(99.08, 2)
+    expect(found[2].converted).toMatchObject({ unit: 'mg/dL', decimals: 0 })
+  })
+
+  test('sin punto: signo, texto, otra unidad no convertible y sin unidad', () => {
+    const current = report('2026-12-14', [row('Ferritina', '22', { unit: 'ng/mL' })])
+    const found = ofFirst(
+      current,
+      report('2026-01-01', [row('Ferritina', '<5', { unit: 'ng/mL' })]),
+      report('2026-02-01', [row('Ferritina', 'trazas')]),
+      report('2026-03-01', [row('Ferritina', '3', { unit: 'mg/dL' })]),
+      report('2026-04-01', [row('Ferritina', '30')]),
+    )
+    expect(found.map((m) => !!m.point)).toEqual([false, false, false, false, true])
+    expect(found.every((m) => !m.repeated)).toBe(true)
+  })
+
+  test('repetido en un análisis: el de la misma unidad; si no hay uno solo, ninguno', () => {
+    const current = report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' }), row('Glucosa', '5,6', { unit: 'mmol/L' })])
+    expect(ofFirst(current).map((m) => !!m.point)).toEqual([true, false])
+    const twice = report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' }), row('Glucemia', '110', { unit: 'mg/dL' })])
+    expect(ofFirst(twice).map((m) => [!!m.point, m.repeated])).toEqual([[false, true], [false, true]])
+    // dos en otras unidades: tampoco se elige una al azar
+    const other = report('2026-06-02', [row('Glucosa', '5', { unit: 'mmol/L' }), row('Glucosa', '1', { unit: 'g/L' })])
+    const found = ofFirst(report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' })]), other)
+    expect(found.map((m) => !!m.point)).toEqual([false, false, true])
+  })
+})

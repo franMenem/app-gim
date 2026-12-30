@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../data/backupActions'
-import { useBackupFile, useBackupReminder } from '../data/hooks'
+import { useBackupFile, useBackupReminder, useDataCounts } from '../data/hooks'
 import { daysSince, plural } from '../lib/format'
 
 /** Aviso de Inicio: pasó una semana sin respaldo y hubo sesiones nuevas (la regla vive en `backupReminderDue`). */
@@ -23,6 +23,7 @@ export function BackupReminder() {
 /** La tarjeta arma el archivo de antemano (solo existe cuando hay que recordar el respaldo, no en cada Inicio). */
 function ReminderCard({ lastBackupAt, onDownloaded }: { lastBackupAt?: string; onDownloaded: () => void }) {
   const file = useBackupFile()
+  const hasLabs = (useDataCounts()?.labs ?? 0) > 0
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -45,6 +46,7 @@ function ReminderCard({ lastBackupAt, onDownloaded }: { lastBackupAt?: string; o
     <section aria-label="Recordatorio de respaldo" className="flex flex-col gap-2 rounded-2xl bg-powerbg p-3.5">
       <p className="m-0 text-[15px] font-semibold text-power">{message}</p>
       <p className="m-0 text-sm text-powersoft">Si se borra la app o perdés el teléfono, se pierde tu historial.</p>
+      {hasLabs && <p className="m-0 text-sm text-powersoft">Incluye tus análisis. Guardalo en un lugar seguro.</p>}
       {(failed || file === null) && <p role="alert" className="m-0 text-sm font-semibold text-warn">No se pudo hacer el respaldo. Probá de nuevo.</p>}
       <button type="button" disabled={busy || !file} onClick={backup} className="h-11 rounded-[10px] bg-power text-sm font-bold text-ground disabled:opacity-40">
         {file === undefined ? 'Preparando…' : 'Hacer respaldo'}

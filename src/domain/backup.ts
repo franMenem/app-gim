@@ -5,6 +5,7 @@ import type {
   CalorieGoal, CustomFood, ExerciseAlias, ExerciseMax, FoodEntry, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem, Session, SetLog,
   StockEvent, WaterGoal, WaterLog, DietDay, DietNote, FoodMark, Run,
 } from './types'
+import type { LabReport } from './labs/types'
 
 export type BackupV1 = {
   app: 'app-gimnasio'; version: 1; exportedAt: string
@@ -25,6 +26,8 @@ export type BackupV1 = {
   dietDays?: DietDay[]; dietNotes?: DietNote[]; foodMarks?: FoodMark[]
   /** Falta en los respaldos de antes de las carreras. */
   runs?: Run[]
+  /** Falta en los respaldos de antes de los análisis. */
+  labReports?: LabReport[]
   /** Faltan en los respaldos de antes del perfil. */
   injuries?: Injury[]; bodyWeights?: BodyWeight[]; bodyweightExercises?: BodyweightExercise[]
 }
@@ -65,6 +68,13 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
 }
 
 const STAMP = { id: str, createdAt: date, updatedAt: date }
+const oneOf = (...values: string[]): Check => v => values.includes(v as string)
+
+/** Solo la forma: los topes de largo y de cantidad los ponen la pantalla y el servidor. */
+const labResult = shape(
+  { id: str, name: str, sample: oneOf('sangre', 'orina', 'otra'), valueText: str },
+  { unit: str, refText: str, labMark: str, labAlert: bool },
+)
 
 /** Con cantidad van el alimento, los gramos, las kcal y la medida; sin cantidad, ninguno de esos ni lo demás. */
 const QUANTITY = ['foodId', 'grams', 'kcalPer100', 'measure']
@@ -123,6 +133,10 @@ const ROW_CHECKS = {
     { ...STAMP, day: isCalendarDay, name: str },
     { distanceMeters: int, durationSeconds: int, intervals: v => Array.isArray(v) && v.length > 0 && v.every(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
   ),
+  labReports: shape(
+    { ...STAMP, day: isCalendarDay, source: oneOf('manual', 'ia'), results: arrayOf(labResult) },
+    { lab: str, note: str },
+  ),
   injuries: shape({ ...STAMP, name: str, isActive: bool }),
   bodyWeights: shape({ ...STAMP, day: isCalendarDay, kg: positive }),
   bodyweightExercises: shape({ ...STAMP, exerciseName: str }),
@@ -133,7 +147,7 @@ const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
 const OPTIONAL: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals', 'injuries', 'bodyWeights', 'bodyweightExercises',
-  'dietDays', 'dietNotes', 'foodMarks', 'runs',
+  'dietDays', 'dietNotes', 'foodMarks', 'runs', 'labReports',
 ])
 
 export function validateBackup(json: unknown): BackupValidation {

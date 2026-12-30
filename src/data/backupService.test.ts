@@ -59,7 +59,7 @@ const withoutStamps = (backup: BackupV1) => {
     reminders: clean(backup.reminders ?? []), reminderLogs: clean(backup.reminderLogs ?? []),
     foodEntries: clean(backup.foodEntries ?? []), customFoods: clean(backup.customFoods ?? []),
     calorieGoals: clean(backup.calorieGoals ?? []), exerciseAliases: clean(backup.exerciseAliases ?? []),
-    waterLogs: clean(backup.waterLogs ?? []), waterGoals: clean(backup.waterGoals ?? []), runs: clean(backup.runs ?? []),
+    waterLogs: clean(backup.waterLogs ?? []), waterGoals: clean(backup.waterGoals ?? []), runs: clean(backup.runs ?? []), labReports: clean(backup.labReports ?? []),
   }
 }
 
@@ -307,7 +307,7 @@ describe('restaurar un archivo de cada época', () => {
   const WATER = ['waterLogs', 'waterGoals'] as const
   const DIET = ['dietDays', 'dietNotes', 'foodMarks'] as const
   const PROFILE = ['injuries', 'bodyWeights', 'bodyweightExercises'] as const
-  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER, ...DIET, 'runs', ...PROFILE] as const
+  const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER, ...DIET, 'runs', ...PROFILE, 'labReports'] as const
 
   /** Algo en cada una de las tablas. */
   async function addOfEach(name: string) {
@@ -331,17 +331,19 @@ describe('restaurar un archivo de cada época', () => {
     await db.injuries.put({ id: exerciseKey(name), name, isActive: true, createdAt: at, updatedAt: at })
     await db.bodyWeights.put({ id: '2026-10-19', day: '2026-10-19', kg: name === 'Antes' ? 80 : 81, createdAt: at, updatedAt: at })
     await db.bodyweightExercises.put({ id: exerciseKey(name), exerciseName: name, createdAt: at, updatedAt: at })
+    await db.labReports.put({ id: name, day: '2026-10-19', source: 'manual', results: [{ id: 'r', name, sample: 'sangre', valueText: '1' }], createdAt: at, updatedAt: at })
   }
 
   test.each([
-    ['sin RM, avisos, comida, nombres anteriores, agua, dieta, carreras ni perfil', [...ADDED]],
-    ['sin avisos, comida, nombres anteriores, agua, dieta, carreras ni perfil', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE]],
-    ['sin comida, nombres anteriores, agua, dieta, carreras ni perfil', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE]],
-    ['sin nombres anteriores, agua, dieta, carreras ni perfil', ['exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE]],
-    ['sin agua, dieta, carreras ni perfil', [...WATER, ...DIET, 'runs' as const, ...PROFILE]],
-    ['sin dieta, carreras ni perfil', [...DIET, 'runs' as const, ...PROFILE]],
-    ['sin carreras ni perfil', ['runs' as const, ...PROFILE]],
-    ['sin perfil', [...PROFILE]],
+    ['sin RM, avisos, comida, nombres anteriores, agua, dieta, carreras, perfil ni análisis', [...ADDED]],
+    ['sin avisos, comida, nombres anteriores, agua, dieta, carreras ni perfil', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['sin comida, nombres anteriores, agua, dieta, carreras ni perfil', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['sin nombres anteriores, agua, dieta, carreras ni perfil', ['exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['sin agua, dieta, carreras ni perfil', [...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['sin dieta, carreras ni perfil', [...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['sin carreras ni perfil', ['runs' as const, ...PROFILE, 'labReports' as const]],
+    ['sin perfil', [...PROFILE, 'labReports' as const]],
+    ['sin análisis', ['labReports' as const]],
     ['con todo', []],
   ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
@@ -357,7 +359,7 @@ describe('restaurar un archivo de cada época', () => {
 
     const validated = validateBackup(file)
     if (!validated.ok) throw new Error(validated.message)
-    await importBackup(validated.backup)
+    await importBackup(validated.backup, db, { isOwner: true })
 
     const after = await exportBackup()
     // lo que quedó no cambió ni en la fecha; lo restaurado sí lleva una nueva

@@ -1,6 +1,6 @@
 # Gimnasio
 
-[![Pruebas](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml)
+[![Pruebas](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml/badge.svg?event=pull_request)](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml)
 
 App web para seguir una rutina de gimnasio serie por serie: se carga desde un CSV, registra peso y repeticiones y guarda el historial de cada ejercicio. Se usa con una cuenta y, una vez adentro, funciona sin señal.
 
@@ -39,7 +39,12 @@ Las capturas usan la rutina de demostración y datos inventados.
 
 ## Comida
 
-Se busca en una tabla de 300 alimentos que viaja con la app, o se carga uno propio desde la etiqueta. Todo anda sin señal, y lo que se busca no sale del teléfono. Los días ya anotados no cambian si después se corrige un alimento.
+Se busca en una tabla de 300 alimentos que viaja con la app, se carga uno propio desde la etiqueta o se escanea el código de barras de un envasado. Lo que se busca no sale del teléfono. Los días ya anotados no cambian si después se corrige un alimento.
+
+- **Código de barras:** con la cámara, con una foto del código o escribiendo el número. Los datos salen de [Open Food Facts](https://world.openfoodfacts.org/), los carga la gente (licencia [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)) y conviene compararlos con la etiqueta. Si el producto no está o no trae calorías, se carga una vez desde la etiqueta y queda guardado con su código.
+- **Lo que sale al escanear:** es la excepción a lo de arriba. Open Food Facts recibe el número del código, la dirección de internet, el dominio de la app y el tipo de navegador; nunca la cuenta ni lo que comés.
+- Todo anda sin señal menos un producto nuevo: ese necesita señal. Los ya comidos o cargados se anotan igual.
+- El código se lee en el teléfono con [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), que usa [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache-2.0); la imagen no se manda a ningún lado.
 
 - Los valores salen de [USDA FoodData Central](https://fdc.nal.usda.gov/) (dominio público), de dos de sus bases: **SR Legacy** (abril de 2018) y **FNDDS** (octubre de 2024). Los nombres son de acá; donde USDA no tiene el alimento, se usa uno parecido o una receta casera, y la app lo dice.
 - Son promedios: cambian según la receta y el tamaño. No reemplazan a un profesional.
@@ -84,12 +89,12 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, carreras, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, carreras, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. De la cuenta dueña, también sus análisis de laboratorio: fecha, laboratorio, nota y cada resultado con su unidad, su referencia y la marca del laboratorio; no se guardan fotos ni archivos, el servidor no acepta análisis de otras cuentas, y al borrar uno se vacía su contenido (quedan su identificador y las fechas de carga y de borrado). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
-| Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
+| Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña. De los análisis, además, la carga sin terminar; en el respaldo que descargás van sin cifrar |
 
 - Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos, los avisos ni la comida. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
-- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos, lo que comés, tus lesiones y tu peso incluidos.
+- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos, lo que comés, tus lesiones, tu peso y los análisis incluidos.
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
 
@@ -138,11 +143,11 @@ npm run probar-nube    # app y servidor en local, con una base propia
 
 Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
-`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `codigo.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 
-Cada PR hacia `main` corre todo eso solo, en tres grupos: **App**, **Servidor** (con Postgres 18, como la base publicada) y **Navegador**. `main` se publica sola en Vercel, así que un ruleset no deja que entre nada sin los tres en verde y con la rama al día. Si un recorrido del navegador falla, la carpeta `recorridos` de esa corrida tiene la grabación, que se abre con `npx playwright show-trace`.
+Cada PR hacia `main` corre solo dos grupos: **App** y **Servidor** (con Postgres 18, como la base publicada). `main` se publica sola en Vercel, así que un ruleset no deja que entre nada sin los dos en verde y con la rama al día. Los recorridos del navegador no corren en los PR: se lanzan a mano desde Actions (**Pruebas** → **Run workflow**) o en la compu con `npm run e2e`. Si un recorrido del navegador falla, la carpeta `recorridos` de esa corrida tiene la grabación, que se abre con `npx playwright show-trace`.
 
 ```bash
 git fetch origin && git rebase origin/main    # poner la rama al día

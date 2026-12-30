@@ -64,6 +64,7 @@ const EMPTY: Dump = {
   injuries: [], bodyWeights: [], bodyweightExercises: [],
   dietDays: [], dietNotes: [], foodMarks: [],
   runs: [],
+  labReports: [],
 }
 
 /** Un aviso ya marcado como tomado, para que las dos tablas de avisos tengan filas. */
