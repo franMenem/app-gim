@@ -385,6 +385,22 @@ describe('detalle', () => {
     expect(screen.queryByRole('button', { name: 'Para la consulta' })).not.toBeInTheDocument()
   })
 
+  test('unidades y nombres equivalentes: convierte el anterior, y con otro laboratorio no resta', async () => {
+    await saveOne([glucose('100'), row('25-OH vitamina D', '70', { unit: 'nmol/L', refText: '75 a 250' })], { day: '2026-06-02' })
+    await repos.labs.save(labData({ day: '2026-08-20', lab: 'Ejemplo Sur', results: [row('Uremia', '6,66', { unit: 'mmol/L' })] }))
+    const report = await saveOne([
+      row('Glucemia', '6,1', { unit: 'mmol/L', refText: '3,9 a 6,1' }),
+      row('Vitamina D (25-OH)', '25', { unit: 'ng/mL', refText: '30 a 100' }),
+      row('Urea', '40', { unit: 'mg/dL' }),
+    ])
+    open(`/analisis/${report.id}`)
+    expect(await screen.findByText('Antes: 100 mg/dL = 5,6 mmol/L, calculado por la app (02/06/2026) · +0,5')).toBeInTheDocument()
+    // mismo laboratorio: 25 − 28,04
+    expect(screen.getByText('Antes: 70 nmol/L = 28 ng/mL, calculado por la app (02/06/2026) · −3')).toBeInTheDocument()
+    expect(screen.getByText('Antes: 6,66 mmol/L (20/08/2026, Ejemplo Sur) · Pueden medir distinto')).toBeInTheDocument()
+    expect(screen.getByText('= 40,0 mg/dL, calculado por la app')).toBeInTheDocument()
+  })
+
   test('con un aviso dentro del rango, va primero y reemplaza al aviso general', async () => {
     const report = await saveOne([glucose('200'), row('Potasio', '4', { refText: '3 a 5', labMark: 'Llamar', labAlert: true })])
     open(`/analisis/${report.id}`)

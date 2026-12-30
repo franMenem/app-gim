@@ -8,11 +8,12 @@ import { cancelButton, Sheet } from '../../components/Sheet'
 import { useBlockedLabReports, useLabReport, useLabReports } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
 import { compareResult, MAY_DIFFER_NOTE, VARIATION_NOTE, type Comparison } from '../../domain/labs/compare'
-import { formatDay, formatNumber } from '../../domain/labs/format'
+import { convertedText, formatDay, formatNumber } from '../../domain/labs/format'
 import { unitKey } from '../../domain/labs/keys'
 import { hasSeveralRanges, parseReference } from '../../domain/labs/reference'
 import { evaluate, groupOf, sortResults, STATUS_LABEL, summarize, warningKind, type LabGroup, type LabStatus } from '../../domain/labs/status'
 import type { LabReport, LabResult } from '../../domain/labs/types'
+import { labCompare } from '../../domain/labs/units'
 import { plural } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
 
@@ -33,11 +34,12 @@ function previousLine(result: LabResult, previous: Comparison): string {
   const { valueText, unit, refText } = previous.result
   const day = formatDay(previous.day)
   const withUnit = [valueText, unit].filter(Boolean).join(' ')
+  const calculated = previous.converted && convertedText(previous.converted)
   if (!previous.sameLab) {
     const before = [withUnit, ...(refText ? [`ref. ${refText}`] : [])].join(', ')
     return `Antes: ${before} (${[day, previous.lab].filter(Boolean).join(', ')}) · ${MAY_DIFFER_NOTE}`
   }
-  const shown = unitKey(unit) === unitKey(result.unit) ? valueText : withUnit
+  const shown = unitKey(unit) === unitKey(result.unit) ? valueText : [withUnit, calculated].filter(Boolean).join(' ')
   return [
     `Antes: ${shown} (${day})`,
     ...(previous.difference ? [previous.difference.text] : []),
@@ -75,6 +77,9 @@ function Extras({ result, previous }: ItemProps) {
     <>
       {result.labMark && <p className="m-0 text-sm font-semibold text-soft [overflow-wrap:anywhere]">{`Marca del laboratorio: ${result.labMark}`}</p>}
       {previous && <p className="m-0 text-sm text-soft [overflow-wrap:anywhere]">{previousLine(result, previous)}</p>}
+      {previous?.converted && !previous.sameLab && (
+        <p className="m-0 text-sm text-soft [overflow-wrap:anywhere]">{convertedText(previous.converted)}</p>
+      )}
     </>
   )
 }
@@ -157,7 +162,7 @@ function Report({ report, reports, removing }: ReportProps) {
   const apart = alerts.some((r) => groupOf(evaluate(r)) !== 'outside')
   const { outside, compare, noRef } = summarize(results)
   const kind = warningKind(results)
-  const previous = new Map(results.map((r) => [r.id, compareResult(report, r, reports)]))
+  const previous = new Map(results.map((r) => [r.id, compareResult(report, r, reports, labCompare)]))
   const counts = [
     plural(results.length, 'resultado', 'resultados'), `${outside} fuera de rango`, `${compare} para comparar vos`,
     ...(noRef ? [`${noRef} sin referencia`] : []),

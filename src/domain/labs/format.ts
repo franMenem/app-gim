@@ -18,6 +18,11 @@ export function formatDifference(value: number, decimals: number): string {
   return (value > 0 ? '+' : '−') + digits
 }
 
+/** Lo que la app pasó a otra unidad, siempre dicho como cálculo suyo. */
+export function convertedText({ value, decimals, unit }: { value: number; decimals: number; unit: string }): string {
+  return `= ${formatNumber(value, decimals)} ${unit}, calculado por la app`
+}
+
 /** De "AAAA-MM-DD" a "DD/MM/AAAA". */
 export function formatDay(day: string): string {
   return day.split('-').reverse().join('/')

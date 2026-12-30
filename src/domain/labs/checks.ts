@@ -55,12 +55,18 @@ function farFromRange(row: LabResult): boolean {
   return high || low
 }
 
-function bigChange(row: LabResult, previous: LabResult): boolean {
-  if (unitKey(row.unit) !== unitKey(previous.unit)) return false
+function bigChange(row: LabResult, previous: LabResult, compare: CompareOptions = {}): boolean {
   const now = parseValue(row.valueText)
   const before = parseValue(previous.valueText)
-  if (now.kind !== 'number' || before.kind !== 'number' || now.value <= 0 || before.value <= 0) return false
-  return tenTimes(now.value, before.value) || tenTimes(before.value, now.value)
+  if (now.kind !== 'number' || before.kind !== 'number') return false
+  let earlier: number | undefined = before.value
+  if (unitKey(row.unit) !== unitKey(previous.unit)) {
+    earlier = compare.convert?.({
+      name: row.name, sample: row.sample, value: before.value, from: previous.unit ?? '', to: row.unit ?? '',
+    })?.value
+  }
+  if (earlier === undefined || now.value <= 0 || earlier <= 0) return false
+  return tenTimes(now.value, earlier) || tenTimes(earlier, now.value)
 }
 
 /** Los controles al cargar. Un renglón sin valor no se guarda, así que no se controla. */
@@ -93,13 +99,13 @@ export function checkReport(
       continue
     }
 
-    const key = `${textKey(row.name)}|${row.sample}|${unitKey(row.unit)}`
+    const key = `${textKey(compare?.nameKey?.(row.name, row.sample) ?? row.name)}|${row.sample}|${unitKey(row.unit)}`
     if (seen.has(key)) add('renglon-repetido')
     seen.add(key)
 
     if (farFromRange(row)) add('valor-lejos-del-rango')
     const previous = findPrevious(draft, row, rows, reports, compare)
-    if (previous && bigChange(row, previous.result)) add('cambio-grande')
+    if (previous && bigChange(row, previous.result, compare)) add('cambio-grande')
     if (!unitKey(row.unit) && nearestMatches(draft, row, reports, compare)?.matches.some((m) => unitKey(m.unit))) {
       add('falta-unidad')
     }

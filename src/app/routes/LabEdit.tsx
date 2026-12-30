@@ -17,6 +17,7 @@ import { checkReport, hasBlocking, type LabIssue } from '../../domain/labs/check
 import { clearCopiedRanges, copyRows, prepareResults, reportsToCopyFrom } from '../../domain/labs/copy'
 import { formatDay } from '../../domain/labs/format'
 import { textKey } from '../../domain/labs/keys'
+import { canonicalName, labCompare } from '../../domain/labs/units'
 import { LAB_LIMITS, type LabReport } from '../../domain/labs/types'
 import { newId } from '../../lib/id'
 import { plural } from '../../lib/format'
@@ -208,11 +209,12 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     ({ id, day: form.day ?? '', createdAt: report?.createdAt, lab: form.lab, results: results.map(asResult) })
 
   const editing = sheet && (form.results.find((row) => row.id === sheet.id) ?? { id: sheet.id })
-  // solo los de ese nombre: con 150 renglones, controlar todos en cada tecla se nota
+  const nameKey = ({ name = '', sample = 'sangre' }: LabDraftRow) => textKey(canonicalName(name, sample))
+  // solo los de ese nombre o sus equivalentes: con 150 renglones, controlar todos en cada tecla se nota
   const sheetIssues = editing
     ? checkReport(
-        position([...form.results.filter((r) => r.id !== editing.id && textKey(r.name) === textKey(editing.name)), editing]),
-        { today, reports },
+        position([...form.results.filter((r) => r.id !== editing.id && nameKey(r) === nameKey(editing)), editing]),
+        { today, reports, compare: labCompare },
       ).filter((found) => found.rowId === editing.id)
     : []
 
@@ -242,7 +244,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     setError(undefined)
     if (settleLab()) return
     const current = latest.current
-    const issues = checkReport(position(current.results), { today, reports })
+    const issues = checkReport(position(current.results), { today, reports, compare: labCompare })
     if (hasBlocking(issues)) return setBlocking(issues.filter((found) => found.level === 'block'))
     setBlocking([])
     const { results, emptyCount } = prepareResults(current.results.map(asResult))

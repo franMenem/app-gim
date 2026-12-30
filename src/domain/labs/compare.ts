@@ -16,6 +16,8 @@ export interface CompareOptions {
     name: string
     sample: LabSample
     value: number
+    /** Con cuántos decimales figura el valor. */
+    decimals?: number
     from: string
     to: string
   }) => { value: number; decimals: number } | null
@@ -116,7 +118,8 @@ export function compareResult(
   let base = before.kind === 'number' && unitKey(previous.unit) === unitKey(result.unit) ? before : null
   if (!base && before.kind === 'number' && previous.unit && result.unit) {
     const converted = options.convert?.({
-      name: result.name, sample: result.sample, value: before.value, from: previous.unit, to: result.unit,
+      name: result.name, sample: result.sample, value: before.value, decimals: before.decimals,
+      from: previous.unit, to: result.unit,
     })
     if (converted) {
       comparison.converted = { ...converted, unit: result.unit }
@@ -126,7 +129,9 @@ export function compareResult(
 
   if (!sameLab) return comparison
   if (now.kind === 'number' && base) {
-    const decimals = Math.min(Math.max(now.decimals, base.decimals), 15)
+    // con un anterior convertido, los decimales más gruesos: los otros serían del redondeo
+    const pick = comparison.converted ? Math.min : Math.max
+    const decimals = Math.min(pick(now.decimals, base.decimals), 15)
     const value = Number((now.value - base.value).toFixed(decimals)) || 0
     comparison.difference = { value, decimals, text: formatDifference(value, decimals) }
   }
