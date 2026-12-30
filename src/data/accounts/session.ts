@@ -104,7 +104,7 @@ async function login(c: Context, username: string, password: string): Promise<Ac
 
 /** Pasa a la cuenta lo reservado (y con `own+free`, lo que no es de nadie). Si no se puede, todo queda como estaba. */
 async function moveInto(c: Context, account: Account, what: 'own' | 'own+free'): Promise<void> {
-  const previous = await reserve(c.db, account.id, what)
+  const previous = await reserve(c.db, account.id, what, account.isOwner)
   const target = openDbOf(c)(dbNameFor(account))
   try {
     await copyInto(c.db, target, account.id)
@@ -148,7 +148,7 @@ export function enter(c: Context, username: string, password: string): Promise<E
     if ('kind' in account) return account
 
     await ask(c, account.id)
-    const offer = await offerFor(c.db, account.id)
+    const offer = await offerFor(c.db, account.id, account.isOwner)
     // un traspaso cortado de esta misma cuenta ya tuvo su "sí": se completa sin preguntar
     if (offer.reserved) {
       try {
@@ -181,7 +181,7 @@ export function answer(c: Context, account: Account, join: boolean): Promise<Ent
     // la pregunta sigue abierta: termina la sesión y contesta
     if (await hasOpenSession(c.db)) return stillAsking(OPEN_ENTER)
     // con "no" igual se termina un traspaso propio: lo que cambió mientras se preguntaba quedaría libre al vaciarlo
-    const what = join ? 'own+free' : (await offerFor(c.db, account.id)).reserved ? 'own' : undefined
+    const what = join ? 'own+free' : (await offerFor(c.db, account.id, account.isOwner)).reserved ? 'own' : undefined
     if (what) {
       try {
         await moveInto(c, account, what)

@@ -119,3 +119,8 @@ describe('cancel', () => {
   })
 
 })
+
+test('los análisis se nombran y se pregunta en singular', () => {
+  render(<QuestionBox question={{ kind: 'ask', account, counts: { routines: 0, sessions: 0, sets: 0, labs: 2 } }} actions={actions()} />)
+  expect(screen.getByRole('group')).toHaveAccessibleName('En este teléfono hay 2 análisis sin cuenta. ¿Es tuyo?')
+})

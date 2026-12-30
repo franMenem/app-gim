@@ -4,11 +4,12 @@ import { box, link, outline } from './accountStyles'
 import type { Actions, Question } from './useAccountActions'
 
 /** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
-function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0, profile }: Extract<Question, { kind: 'ask' }>['counts']): string {
+function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0, profile, labs = 0 }: Extract<Question, { kind: 'ask' }>['counts']): string {
   const parts = [
     ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
     ...(runs > 0 ? [plural(runs, 'carrera', 'carreras')] : []),
+    ...(labs > 0 ? [plural(labs, 'análisis', 'análisis')] : []),
     ...(diet ? ['una dieta'] : []),
     ...(marks > 0 ? [plural(marks, 'anotado sin calorías', 'anotados sin calorías')] : []),
   ]
@@ -25,8 +26,8 @@ export function QuestionBox({ question, actions: { cloud, doing, run }, onCancel
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
   const ask = question.kind === 'ask'
-  // con algo de la dieta la pregunta va en singular: ya no son solo "ellas"
-  const diet = question.kind === 'ask' && Boolean(question.counts.diet || question.counts.marks)
+  // con algo de la dieta o un análisis la pregunta va en singular: ya no son solo "ellas"
+  const diet = question.kind === 'ask' && Boolean(question.counts.diet || question.counts.marks || question.counts.labs)
   const answer = (join: boolean) => void run('answer', () => cloud.answer(question.account, join))
 
   return (

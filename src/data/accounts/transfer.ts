@@ -14,12 +14,13 @@ import { findOpenSession, type GymDb } from '../db'
 import type { BackupV1 } from '../../domain/backup'
 import { dietWritten } from '../../domain/food/diet'
 import type { DietDay, DietNote } from '../../domain/types'
+import { forgetLabReports } from '../labs/local'
 import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, TRANSFER_FROM, TRANSFER_PREFIX, trackPut, type SyncedTable } from '../sync/track'
 
-/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías; `runs`: carreras; `profile`: lesiones, pesos y marcas. Faltan si no hay. */
-type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number; runs?: number; profile?: number }
+/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías; `runs`: carreras; `profile`: lesiones, pesos y marcas; `labs`: análisis. Faltan si no hay. */
+type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number; runs?: number; profile?: number; labs?: number }
 /** `reserved`: hay un traspaso a medias para esta cuenta. `free`: lo que no reservó nadie. */
 export type Offer = { reserved: boolean; free: Counts | null }
 /** `at` identifica esta versión de la lista: cambia con ella. */
@@ -66,7 +67,7 @@ async function takenRows(db: GymDb): Promise<Map<string, string>> {
   return owners
 }
 
-export async function offerFor(source: GymDb, accountId: string): Promise<Offer> {
+export async function offerFor(source: GymDb, accountId: string, isOwner = false): Promise<Offer> {
   return source.transaction('r', [...synced(source), source.meta], async () => {
     const taken = await takenRows(source)
     const count = async (table: SyncedTable) =>
@@ -77,22 +78,25 @@ export async function offerFor(source: GymDb, accountId: string): Promise<Offer>
     const marks = await count('foodMarks')
     const runs = await count('runs')
     const profile = await count('injuries') + await count('bodyWeights') + await count('bodyweightExercises')
+    // los análisis solo pasan a la cuenta dueña
+    const labs = isOwner ? await count('labReports') : 0
     const free: Counts = {
       routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs'),
-      ...(diet > 0 && { diet: true as const }), ...(marks > 0 && { marks }), ...(runs > 0 && { runs }), ...(profile > 0 && { profile }),
+      ...(diet > 0 && { diet: true as const }), ...(marks > 0 && { marks }), ...(runs > 0 && { runs }), ...(profile > 0 && { profile }), ...(labs > 0 && { labs }),
     }
     return {
       reserved: (await source.meta.get(reserveKey(accountId))) !== undefined,
-      free: free.routines + free.sessions + free.sets + diet + marks + runs + profile > 0 ? free : null,
+      free: free.routines + free.sessions + free.sets + diet + marks + runs + profile + labs > 0 ? free : null,
     }
   })
 }
 
 /**
  * Paso 1. La reserva solo crece: se queda con todo lo que ya tenía (con las fechas de ahora), le suma lo que cuelga de
- * eso y, con `own+free`, lo que no tomó nadie. Devuelve la anterior.
+ * eso y, con `own+free`, lo que no tomó nadie. Devuelve la anterior. Los análisis solo entran en la de la cuenta dueña:
+ * a otra no se llevan, no se copian ni se borran del origen.
  */
-export async function reserve(source: GymDb, accountId: string, what: 'own' | 'own+free'): Promise<Reserve | undefined> {
+export async function reserve(source: GymDb, accountId: string, what: 'own' | 'own+free', isOwner = false): Promise<Reserve | undefined> {
   return source.transaction('rw', [...synced(source), source.meta], async () => {
     // acá adentro: la sesión se pudo haber abierto mientras se preguntaba
     if (await findOpenSession(source)) throw new OpenSessionError()
@@ -110,6 +114,7 @@ export async function reserve(source: GymDb, accountId: string, what: 'own' | 'o
     const taken = await takenRows(source)
     const listed = new Set(rows.map(([table, id]) => rowKey(table, id)))
     for (const table of SYNCED_TABLES) {
+      if (table === 'labReports' && !isOwner) continue
       for (const row of await source.table<Row, string>(table).toArray()) {
         const key = rowKey(table, row.id)
         const owner = taken.get(key)
@@ -182,7 +187,7 @@ export async function restoreReserve(source: GymDb, accountId: string, previous:
 
 /** Borra las filas reservadas que no cambiaron y la reserva. Con `onlyAt`, solo si la reserva es esa. */
 async function clearReserved(source: GymDb, accountId: string, onlyAt?: string): Promise<void> {
-  await source.transaction('rw', [...synced(source), source.outbox, source.meta], async () => {
+  await source.transaction('rw', [...synced(source), source.outbox, source.meta, source.snapshots], async () => {
     const reserved = await readReserve(source, accountId)
     if (!reserved || (onlyAt !== undefined && reserved.at !== onlyAt)) return
     const stamps = new Map(reserved.rows.map(([table, id, updatedAt]) => [rowKey(table, id), updatedAt]))
@@ -194,6 +199,8 @@ async function clearReserved(source: GymDb, accountId: string, onlyAt?: string):
       if (gone.length === (await store.count())) await store.clear()
       else await store.bulkDelete(gone)
       await source.outbox.bulkDelete(gone.map(id => rowKey(table, id)))
+      // en una copia del origen quedarían donde borrar el análisis ya no llega
+      if (table === 'labReports') await forgetLabReports(source, new Set(gone))
     }
     await source.meta.delete(reserveKey(accountId))
   })
