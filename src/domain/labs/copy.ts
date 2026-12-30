@@ -27,6 +27,13 @@ export function copyRows(
   return { results, copied }
 }
 
+/** Si un renglón copiado sigue como se copió: sin valor, sin marca y sin nada cambiado por la persona. */
+export function isAsCopied(row: Partial<LabResult>, original: LabResult): boolean {
+  const same = (key: 'name' | 'unit' | 'refText') => (row[key] ?? '') === (original[key] ?? '')
+  return !row.valueText?.trim() && !row.labMark?.trim() && (row.sample ?? 'sangre') === original.sample &&
+    same('name') && same('unit') && same('refText')
+}
+
 /** Al cambiar el laboratorio. Lo que se corrigió a mano queda; `changed` sirve para avisar. */
 export function clearCopiedRanges(
   rows: LabResult[],

@@ -14,7 +14,7 @@ import { LabChangedError, LabGoneError } from '../../data/labs/errors'
 import type { LabDraft, LabDraftRow } from '../../data/repositories'
 import { useRepos } from '../../data/ReposProvider'
 import { checkReport, hasBlocking, type LabIssue } from '../../domain/labs/checks'
-import { clearCopiedRanges, copyRows, prepareResults, reportsToCopyFrom } from '../../domain/labs/copy'
+import { clearCopiedRanges, copyRows, isAsCopied, prepareResults, reportsToCopyFrom } from '../../domain/labs/copy'
 import { formatDay } from '../../domain/labs/format'
 import { textKey } from '../../domain/labs/keys'
 import { canonicalName, labCompare } from '../../domain/labs/units'
@@ -138,12 +138,19 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
   // lo último escrito, para lo que corre fuera del dibujo
   const latest = useRef(form)
   const dirty = useRef(initial !== undefined)
-  const [sheet, setSheet] = useState<{ id: string; original?: LabDraftRow }>()
+  const [sheet, setSheet] = useState<{ id: string; original?: LabDraftRow; before: LabDraft; wasDirty: boolean }>()
+  /** Si se tocó algo en la hoja abierta. */
+  const touched = useRef(false)
   const sheetClosedAt = useRef(0)
   const [blocking, setBlocking] = useState<LabIssue[]>([])
   const [review, setReview] = useState<{ warnings: LabIssue[]; empty: number }>()
   const reviewedAt = useRef(0)
   const [notice, setNotice] = useState<string>()
+  /** Se vaciaron rangos y todavía no se frenó ningún guardado para que se vea. */
+  const unseen = useRef(false)
+  const noticeBox = useRef<HTMLParagraphElement>(null)
+  const [stops, setStops] = useState(0)
+  useEffect(() => noticeBox.current?.scrollIntoView?.({ block: 'center' }), [stops])
   const [error, setError] = useState<string>()
   /** Mientras se guarda o ya se salió: nada vuelve a escribir el borrador. */
   const closed = useRef(false)
@@ -177,8 +184,14 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     const { copied, copiedLab, lab, results } = latest.current
     if (!copied || textKey(copiedLab) === textKey(lab)) return false
     const cleared = clearCopiedRanges(results.map(asResult), copied)
-    change({ ...latest.current, results: cleared.results, copied: undefined, copiedLab: undefined })
+    const { copiedFrom } = latest.current
+    change({
+      ...latest.current, results: cleared.results, copied: undefined, copiedLab: undefined,
+      // lo vaciado por la app no es algo que haya escrito la persona
+      ...(copiedFrom ? { copiedFrom: { ...copiedFrom, rows: clearCopiedRanges(copiedFrom.rows, copied).results } } : {}),
+    })
     if (!cleared.changed) return false
+    unseen.current = true
     setNotice(`Cambiaste el laboratorio: vacié las unidades y los rangos copiados de ${plural(cleared.changed, 'renglón', 'renglones')}.`)
     return true
   }
@@ -187,7 +200,9 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
   const openRow = useRef<(rowId: string) => void>(() => {})
   openRow.current = (rowId) => {
     settleLab()
-    setSheet({ id: rowId, original: latest.current.results.find((row) => row.id === rowId) })
+    touched.current = false
+    const original = latest.current.results.find((row) => row.id === rowId)
+    setSheet({ id: rowId, original, before: latest.current, wasDirty: dirty.current })
   }
   const open = useCallback((rowId: string) => openRow.current(rowId), [])
 
@@ -199,6 +214,17 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     if (latest.current.results.some((r) => r.id === rowId)) {
       change({ ...latest.current, results: latest.current.results.filter((r) => r.id !== rowId) })
     }
+  }
+  /** Deshace solo lo hecho en la hoja; lo que haya llegado de otro teléfono mientras tanto queda. */
+  function cancelSheet() {
+    const { id: rowId, original, before, wasDirty } = sheet!
+    if (!touched.current) return
+    if (wasDirty) return original ? putRow(original) : dropRow(rowId)
+    latest.current = report ? draftFrom(report) : before
+    dirty.current = false
+    setForm(latest.current)
+    setBlocking([])
+    void labs.discardDraft()
   }
   const closeSheet = () => {
     sheetClosedAt.current = Date.now()
@@ -242,7 +268,11 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     // el segundo toque de un toque doble en "Guardar" de la hoja cae acá
     if (closed.current || Date.now() - sheetClosedAt.current < DOUBLE_TAP_MS) return
     setError(undefined)
-    if (settleLab()) return
+    // el aviso puede haber salido al dejar el campo, con este mismo toque
+    if (settleLab() || unseen.current) {
+      unseen.current = false
+      return setStops((n) => n + 1)
+    }
     const current = latest.current
     const issues = checkReport(position(current.results), { today, reports, compare: labCompare })
     if (hasBlocking(issues)) return setBlocking(issues.filter((found) => found.level === 'block'))
@@ -268,10 +298,10 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     setNotice(undefined)
     const current = latest.current
     if (!on) {
-      const copiedIds = new Set(current.copiedFrom?.rowIds)
+      const copied = new Map(current.copiedFrom?.rows.map((row) => [row.id, row]))
       return change({
         ...current,
-        results: current.results.filter((row) => !copiedIds.has(row.id) || !!row.valueText?.trim()),
+        results: current.results.filter((row) => !copied.has(row.id) || !isAsCopied(row, copied.get(row.id)!)),
         copiedFrom: undefined, copied: undefined, copiedLab: undefined,
       })
     }
@@ -282,7 +312,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     change({
       ...current,
       results: [...current.results, ...results],
-      copiedFrom: { id: offer!.id, rowIds: results.map((row) => row.id) }, copied, copiedLab: current.lab,
+      copiedFrom: { id: offer!.id, rows: results }, copied, copiedLab: current.lab,
     })
   }
 
@@ -294,7 +324,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
       </label>
       <label className={field}>
         Laboratorio
-        <input value={form.lab ?? ''} maxLength={LAB_LIMITS.lab} autoComplete="off" onChange={(e) => { setNotice(undefined); change({ ...form, lab: e.target.value }) }} onBlur={() => settleLab()} className={`${inputClass} h-14`} />
+        <input value={form.lab ?? ''} maxLength={LAB_LIMITS.lab} autoComplete="off" onChange={(e) => { setNotice(undefined); unseen.current = false; change({ ...form, lab: e.target.value }) }} onBlur={() => settleLab()} className={`${inputClass} h-14`} />
       </label>
       {offer && (
         <label className="flex min-h-11 items-start gap-3 rounded-2xl bg-surface p-4">
@@ -309,7 +339,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
           </span>
         </label>
       )}
-      {notice && <p role="alert" className={warnBox}>{notice}</p>}
+      {notice && <p ref={noticeBox} role="alert" className={warnBox}>{notice}</p>}
 
       <section aria-label="Resultados cargados" className="flex flex-col gap-2">
         <h2 className={sectionTitle}>Resultados cargados</h2>
@@ -378,14 +408,13 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
           key={editing.id}
           row={editing}
           issues={sheetIssues}
-          onChange={putRow}
+          onChange={(row) => { touched.current = true; putRow(row) }}
           onDone={() => {
             if (!rowHasContent(editing)) dropRow(editing.id)
             closeSheet()
           }}
           onCancel={() => {
-            if (sheet!.original) putRow(sheet!.original)
-            else dropRow(editing.id)
+            cancelSheet()
             closeSheet()
           }}
           onRemove={sheet!.original ? () => { dropRow(editing.id); closeSheet() } : undefined}

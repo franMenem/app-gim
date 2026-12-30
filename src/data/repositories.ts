@@ -252,8 +252,8 @@ export type LabDraft = {
   note?: string
   source: LabSource
   results: LabDraftRow[]
-  /** Los renglones que sumó "Usar los mismos renglones" y de qué análisis; no viajan al guardar. */
-  copiedFrom?: { id: string; rowIds: string[] }
+  /** Los renglones que sumó "Usar los mismos renglones", como quedaron, y de qué análisis; no viajan al guardar. */
+  copiedFrom?: { id: string; rows: LabResult[] }
   /** Las unidades y rangos copiados, para vaciarlos si cambia el laboratorio. */
   copied?: CopiedRanges
   /** El laboratorio con el que se copiaron. */

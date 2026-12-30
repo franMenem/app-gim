@@ -64,7 +64,8 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
         autoCorrect="off"
         autoCapitalize="off"
         enterKeyHint="done"
-        onChange={(e) => onChange({ ...row, [key]: e.target.value })}
+        // otra marca es otra pregunta: la respuesta anterior no vale
+        onChange={(e) => onChange({ ...row, [key]: e.target.value, ...(key === 'labMark' ? { labAlert: undefined } : {}) })}
         className={inputClass}
         {...extra}
       />
