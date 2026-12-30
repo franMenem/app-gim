@@ -135,6 +135,8 @@ export function compareResult(
     const value = Number((now.value - base.value).toFixed(decimals)) || 0
     comparison.difference = { value, decimals, text: formatDifference(value, decimals) }
   }
-  if (groupOf(status) !== groupOf(evaluate(result))) comparison.previousGroup = groupOf(status)
+  // entre unidades que no se convierten (% y /mm³) son dos medidas: no hubo cambio de grupo
+  const comparable = unitKey(previous.unit) === unitKey(result.unit) || !!comparison.converted
+  if (comparable && groupOf(status) !== groupOf(evaluate(result))) comparison.previousGroup = groupOf(status)
   return comparison
 }

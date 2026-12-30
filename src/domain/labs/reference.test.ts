@@ -64,3 +64,18 @@ describe('hasSeveralRanges', () => {
   })
   test.each(['70 a 110', 'Negativo', 'menor de 5 en ayunas', ''])('%s no', (text) => expect(hasSeveralRanges(text)).toBe(false))
 })
+
+test.each([
+  ['4,5 a 11,0 x10^3/µL', '/µL'],
+  ['4,5 a 11,0 10³/µL', '/µL'],
+  ['150000 a 400000 /mm3', '10³/µL'],
+  ['de 4000 a 10000 por mm3', undefined],
+  ['4,5 a 11 10e3/µL', undefined],
+  ['60 a 120 mL/min/1,73 m2', 'mL/min'],
+])('los números de la unidad no son otro tramo: %s', (text, unit) => {
+  expect(hasSeveralRanges(text, unit)).toBe(false)
+})
+
+test('con varios tramos y unidad con números sigue diciendo que son varios', () => {
+  expect(hasSeveralRanges('hasta 100 mm3 · límite 130 a 159', '/mm3')).toBe(true)
+})

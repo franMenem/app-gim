@@ -108,7 +108,10 @@ export function describeReference(refText: string | undefined, unit?: string): s
   return `Se entiende: ${max!.inclusive ? 'hasta' : 'menos de'} ${show(max!)}`
 }
 
+/** Los números que son de la unidad: "mm3", "10^3", "10³", "10e9", "1,73 m2". */
+const UNIT_NUMBERS = /(?:x ?)?10(?:\^\d+|e\d+|[³⁶⁹])|1[.,]73 ?m[2²]|(?<=[a-zµ])[23](?![\d.,])/gi
+
 /** Una referencia con varios tramos ("Óptimo: menor de 100 · Límite: 130 a 159"): la app no la marca. */
 export function hasSeveralRanges(refText: string | undefined, unit?: string): boolean {
-  return parseReference(refText, unit).kind === 'text' && (refText!.match(/\d+(?:[.,]\d+)*/g)?.length ?? 0) >= 3
+  return parseReference(refText, unit).kind === 'text' && (refText!.replace(UNIT_NUMBERS, '').match(/\d+(?:[.,]\d+)*/g)?.length ?? 0) >= 3
 }

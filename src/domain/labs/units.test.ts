@@ -52,7 +52,7 @@ describe('escrituras aceptadas', () => {
     ['Creatinina', ['mg/dL', 'mg%', 'mg/100 mL'], 'umol/L', 1, 88.4],
     ['Hemoglobina', ['g/dL', 'g%', 'g/100 mL'], 'g/L', 1, 10],
     ['Leucocitos', ['/mm³', '/mm3', '/µL', '/uL'], '10³/µL', 1000, 1],
-    ['Plaquetas', ['10³/µL', '10^3/µL', '10e3/µL', 'x10³/mm³', 'mil/mm³', 'miles/mm³', 'K/µL', '10⁹/L', 'G/L'], '/mm³', 1, 1000],
+    ['Plaquetas', ['10³/µL', '10^3/µL', '10e3/µL', 'x10³/mm³', 'mil/mm³', 'miles/mm³', 'K/µL', '10⁹/L', 'G/L', '10^9/L', '10e9/L', 'x10⁹/L', 'x10^3/µL', 'x10³/µL'], '/mm³', 1, 1000],
     ['Ferritina', ['ng/mL', 'µg/L', 'mcg/L', 'ug/L'], 'ng/mL', 1, 1],
     ['Hierro', ['µg/dL', 'µg%', 'mcg/dL'], 'µmol/L', 100, 17.91],
     ['TSH', ['µUI/mL', 'uIU/mL', 'µU/mL', 'uU/mL', 'mcU/mL', 'mUI/L', 'mU/L', 'mIU/L'], 'mUI/L', 1, 1],

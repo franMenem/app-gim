@@ -1,3 +1,4 @@
+import { questions } from './questions'
 import { compareResult, findPrevious } from './compare'
 import type { LabReport, LabResult } from './types'
 
@@ -133,4 +134,16 @@ describe('extensión para la entrega 2', () => {
     })
     expect(result).toMatchObject({ converted: { value: 90, decimals: 0, unit: 'mg/dL' }, difference: { value: 10 } })
   })
+})
+
+test('con unidades que no se convierten no dice en qué grupo estaba antes', () => {
+  const at = (day: string, results: Array<[string, string, string, string]>) => ({
+    id: day, day, lab: 'Norte', source: 'manual' as const, createdAt: day, updatedAt: day,
+    results: results.map(([name, valueText, unit, refText]) => ({ id: name, name, sample: 'sangre' as const, valueText, unit, refText })),
+  })
+  const previous = at('2026-06-02', [['Neutrófilos', '4100', '/mm³', '1500 a 4000'], ['Serología', 'Positivo', '', 'Negativo'], ['PCR', '<1', 'mg/L', 'hasta 5']])
+  const current = at('2026-12-14', [['Neutrófilos', '55', '%', '40 a 70'], ['Serología', 'Negativo', '', 'Negativo'], ['PCR', '9', 'mg/L', 'hasta 5']])
+  const found = current.results.map((result) => compareResult(current, result, [previous])!.previousGroup)
+  expect(found).toEqual([undefined, 'compare', 'within'])
+  expect(questions(current, [previous]).filter((q) => q.includes('antes estaba'))).toEqual(['PCR antes estaba dentro del rango. ¿Importa el cambio?'])
 })

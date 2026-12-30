@@ -17,7 +17,7 @@ const mmol = (factor: number): Units => [[MG_DL, factor], [['g/L'], factor * 100
 const umol = (factor: number): Units => [[MG_DL, factor], [['mg/L'], factor * 0.1], [['µmol/L'], 1]]
 const COUNT: Units = [
   [['/mm³', '/µL'], 0.001],
-  [['10³/µL', '10^3/µL', '10e3/µL', 'x10³/mm³', 'mil/mm³', 'miles/mm³', 'K/µL', '10⁹/L', 'G/L'], 1],
+  [['10³/µL', '10^3/µL', '10e3/µL', 'x10³/mm³', 'mil/mm³', 'miles/mm³', 'K/µL', '10⁹/L', 'G/L', '10^9/L', '10e9/L', 'x10⁹/L', 'x10^3/µL', 'x10³/µL'], 1],
 ]
 
 const TABLE: Array<{ names: string[]; units: Units }> = [
