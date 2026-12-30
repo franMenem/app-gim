@@ -1,4 +1,4 @@
-import { describeReference, parseReference } from './reference'
+import { describeReference, parseReference, hasSeveralRanges } from './reference'
 
 const lim = (value: number, inclusive: boolean) => expect.objectContaining({ value, inclusive })
 const range = (min?: unknown, max?: unknown) => ({ kind: 'range', ...(min ? { min } : {}), ...(max ? { max } : {}) })
@@ -56,4 +56,11 @@ test.each([
 test('sin referencia o ambigua no hay texto', () => {
   expect(describeReference('')).toBeNull()
   expect(describeReference('hasta 1.000')).toBeNull()
+})
+
+describe('hasSeveralRanges', () => {
+  test('con varios tramos', () => {
+    expect(hasSeveralRanges('Óptimo: menor de 100 · Límite: 130 a 159 · Alto: 160 o más')).toBe(true)
+  })
+  test.each(['70 a 110', 'Negativo', 'menor de 5 en ayunas', ''])('%s no', (text) => expect(hasSeveralRanges(text)).toBe(false))
 })

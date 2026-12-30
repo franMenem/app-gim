@@ -9,6 +9,12 @@ export interface AmbiguousRow {
 
 export interface RowAmbiguity {
   form: AmbiguityForm
+  /** El número por el que se pregunta, como está escrito. */
+  token: string
+  /** La elección vale para el valor y también para la referencia. */
+  both: boolean
+  /** Cuánto vale ese número con cada elección, en el orden de `options`. */
+  values: number[]
   /** Cómo queda el renglón con cada elección, primero la mayor. */
   options: { choice: AmbiguityChoice; valueText: string; refText?: string }[]
 }
@@ -46,10 +52,19 @@ export function resolveAmbiguity<T extends AmbiguousRow>(row: T, choice: Ambigui
 }
 
 export function rowAmbiguity(row: AmbiguousRow): RowAmbiguity | null {
-  const { form } = pending(row)
+  const { value, limits, form } = pending(row)
   if (!form) return null
+  const inValue = value.kind === 'ambiguous' && value.form === form
+  const limit = limits.find((found) => found.parsed.form === form)
+  const { readings } = inValue ? value : limit!.parsed
+  const token = inValue
+    ? row.valueText.trim().replace(/^[<>≤≥]\s*/, '')
+    : row.refText!.slice(limit!.start, limit!.end)
   return {
     form,
+    token,
+    both: inValue && limit !== undefined,
+    values: readings.map((reading) => reading.value),
     options: (['mayor', 'menor'] as const).map((choice) => {
       const { valueText, refText } = resolveAmbiguity(row, choice)
       return { choice, valueText, ...(refText === undefined ? {} : { refText }) }

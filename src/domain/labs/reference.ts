@@ -107,3 +107,8 @@ export function describeReference(refText: string | undefined, unit?: string): s
   if (min) return `Se entiende: ${min.inclusive ? 'desde' : 'más de'} ${show(min)}`
   return `Se entiende: ${max!.inclusive ? 'hasta' : 'menos de'} ${show(max!)}`
 }
+
+/** Una referencia con varios tramos ("Óptimo: menor de 100 · Límite: 130 a 159"): la app no la marca. */
+export function hasSeveralRanges(refText: string | undefined, unit?: string): boolean {
+  return parseReference(refText, unit).kind === 'text' && (refText!.match(/\d+(?:[.,]\d+)*/g)?.length ?? 0) >= 3
+}
