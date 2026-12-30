@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { optionLabels } from './optionLabels'
+import { endCut, optionLabels } from './optionLabels'
 
 /* Datos inventados. */
 const item = (name: string, block = 'Principal') => ({ name, block })
@@ -27,5 +27,19 @@ describe('optionLabels', () => {
     const labels = shorts(item(name, 'Entrada en calor'), item(name))
     expect(labels).toEqual(['Ronda…norte (Entrada en calor)', 'Ronda luna…rio norte (Principal)'])
     expect(labels.every((l) => Array.from(l).length <= 32)).toBe(true)
+  })
+})
+
+describe('endCut', () => {
+  test('si entra justo, queda igual', () => {
+    expect(endCut('Ronda lunar', 11)).toBe('Ronda lunar')
+  })
+
+  test('si no entra, se corta por el final', () => {
+    expect(endCut('Ronda lunar', 10)).toBe('Ronda lun…')
+  })
+
+  test('si el corte cae en un espacio, no queda antes de los puntos', () => {
+    expect(endCut('Ronda lunar', 7)).toBe('Ronda…')
   })
 })

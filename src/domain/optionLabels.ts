@@ -10,6 +10,12 @@ export function middleCut(text: string, max: number): string {
   return `${chars.slice(0, head).join('').trimEnd()}…${chars.slice(chars.length - (max - 1 - head)).join('').trimStart()}`
 }
 
+/** Corta por el final: para cuando otra cosa ya distingue las opciones. */
+export function endCut(text: string, max: number): string {
+  const chars = Array.from(text)
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join('').trimEnd()}…`
+}
+
 /** El texto de cada opción. Con el mismo nombre dos veces lleva el bloque; si cortados quedan iguales, un número. */
 export function optionLabels(items: { name: string; block: string }[]): { full: string; short: string }[] {
   const labels = items.map(({ name, block }) => {
