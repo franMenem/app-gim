@@ -44,10 +44,10 @@ async function fillRow(page: Page, fields: Record<string, string>): Promise<void
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
 }
 
-async function start(page: Page, day: string): Promise<void> {
+async function start(page: Page, day: string, lab = LAB): Promise<void> {
   await page.getByRole('button', { name: 'Cargar un análisis' }).click()
   await page.getByLabel('Fecha de extracción').fill(day)
-  await page.getByLabel('Laboratorio', { exact: true }).fill(LAB)
+  await page.getByLabel('Laboratorio', { exact: true }).fill(lab)
 }
 
 const openList = async (page: Page) => {
@@ -144,4 +144,61 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   const compu = await Device.open(browser, 'compu', 4391, API)
   await enterAs(compu.page, 'duenia')
   expect((await rows(compu.page, 'labReports')).map((r) => r.day)).toEqual(['2026-06-02'])
+})
+
+/** Un análisis entero cargado a mano, desde Cuenta. */
+async function loadReport(page: Page, day: string, lab: string, results: Array<Record<string, string>>): Promise<void> {
+  await openList(page)
+  await start(page, day, lab)
+  for (const fields of results) await fillRow(page, fields)
+  await afterSheet(page)
+  await page.getByRole('button', { name: 'Revisar y guardar' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Análisis del ${day.split('-').reverse().join('/')}` })).toBeVisible()
+}
+
+test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se copian', async ({ browser }, info) => {
+  const urlFile = info.outputPath('base.txt')
+  api = await startApi(API_PORT, { URL_FILE: urlFile })
+  const url = readFileSync(urlFile, 'utf8')
+  const iphone = await Device.open(browser, 'iphone', 4390, API, undefined, sized(390, 664))
+  // el portapapeles de este WebKit sin pantalla no se puede leer: se anota lo que la app manda
+  await iphone.page.context().addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void localStorage.setItem('copiado', text) } })
+  })
+  await enterAs(iphone.page, 'duenia')
+
+  const vitamin = (value: string, unit: string, range: string) => ({ Nombre: 'Vitamina D (25-OH)', Valor: value, Unidad: unit, [REFERENCE]: range })
+  await loadReport(iphone.page, '2026-08-20', 'Laboratorio Ejemplo Sur', [vitamin('70', 'nmol/L', '75 a 250')])
+  await loadReport(iphone.page, '2026-12-14', LAB, [vitamin('25', 'ng/mL', '30 a 100'), glucose('104')])
+  await expect(iphone.page.getByText('= 28 ng/mL, calculado por la app')).toBeVisible()
+  await noSideScroll(iphone.page, 'detalle')
+
+  await iphone.page.getByRole('link', { name: /Vitamina D/ }).click()
+  await expect(iphone.page.getByRole('img', { name: /20\/08\/2026: 28, Laboratorio Ejemplo Sur.*14\/12\/2026: 25, Laboratorio Ejemplo Norte/ })).toBeVisible()
+  await expect(iphone.page.getByTestId('punto')).toHaveCount(2)
+  await expect(iphone.page.getByTestId('union')).toHaveCount(0)
+  await expect(iphone.page.getByText('Son laboratorios distintos: pueden medir distinto.')).toBeVisible()
+  await expect(iphone.page.getByText('Ref. 75 a 250')).toBeVisible()
+  await noSideScroll(iphone.page, 'evolución')
+
+  await iphone.page.getByRole('link', { name: 'Volver al análisis' }).click()
+  await iphone.page.getByRole('button', { name: 'Para la consulta' }).click()
+  // el botón está abajo de todo: la pantalla tiene que abrir desde arriba
+  await expect(iphone.page.getByRole('heading', { name: 'Para la consulta' })).toBeInViewport()
+  await iphone.page.getByRole('checkbox', { name: /Hace falta repetir/ }).uncheck()
+  await iphone.page.getByLabel('Tu pregunta').fill('¿Puedo entrenar igual?')
+  await iphone.page.getByRole('button', { name: 'Copiar' }).click()
+  await expect(iphone.page.getByText('Preguntas copiadas.')).toBeVisible()
+  expect(await iphone.page.evaluate(() => localStorage.getItem('copiado'))).toBe([
+    '- ¿Qué significa en mi caso que Vitamina D (25-OH) esté por debajo del rango de este laboratorio?',
+    '- ¿Algo que tomo o que hice antes de la extracción pudo influir?',
+    '- ¿Puedo entrenar igual?',
+  ].join('\n'))
+  await noSideScroll(iphone.page, 'consulta')
+
+  // la pregunta propia es la nota del análisis, y llega al servidor
+  await iphone.page.goto('/cuenta')
+  await iphone.page.getByRole('button', { name: 'Sincronizar ahora' }).click()
+  await uploaded(iphone.page)
+  await expect.poll(() => serverRows(url)[1]?.note).toBe('¿Puedo entrenar igual?')
 })
