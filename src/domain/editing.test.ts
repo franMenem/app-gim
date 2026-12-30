@@ -155,11 +155,11 @@ describe('groupOptions', () => {
   })
 
   test('el corto de un grupo largo pone la clave primero y corta los nombres para llegar a 32', () => {
-    expect(shortOf('C', lunge)).toBe('Grupo C: Ronda lunar…arrio norte')
-    expect(shortOf('A', squat, bench)).toBe('Grupo A: Senta…rnas y Press…rado')
-    expect(shortOf('A', 'Remo', bench)).toBe('Grupo A: Remo y Press in…cerrado')
-    expect(shortOf('A', bench, 'Remo')).toBe('Grupo A: Press in…cerrado y Remo')
-    expect(shortOf('A', squat, 'Remo', 'Curl')).toBe('Grupo A: Sentadi…cuernas y 2 más')
+    expect(shortOf('C', lunge)).toBe('Grupo C: Ronda lunar con cambio…')
+    expect(shortOf('A', squat, bench)).toBe('Grupo A: Sentadill… y Press inc…')
+    expect(shortOf('A', 'Remo', bench)).toBe('Grupo A: Remo y Press inclinado…')
+    expect(shortOf('A', bench, 'Remo')).toBe('Grupo A: Press inclinado… y Remo')
+    expect(shortOf('A', squat, 'Remo', 'Curl')).toBe('Grupo A: Sentadilla búl… y 2 más')
   })
 
   test('sin otros ejercicios y con una clave larga, la clave se corta', () => {
