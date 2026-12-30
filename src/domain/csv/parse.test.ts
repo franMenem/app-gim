@@ -93,6 +93,28 @@ test('respeta comas dentro de comillas en notas', () => {
   expect(draft.days[0].items[0].notes).toBe('Espalda recta, codos pegados, "sin balanceo"')
 })
 
+const SHORT_HEADER = 'dia,bloque,ejercicio,series,reps,notas'
+
+test('dos comillas seguidas dentro de una celda entre comillas son una sola', () => {
+  const { draft } = ok(`${SHORT_HEADER}\nLunes,Fuerza,Remo,3,5,"Bajá ""controlado"", sin apuro"\n`)
+  expect(draft.days[0].items[0].notes).toBe('Bajá "controlado", sin apuro')
+})
+
+test.each([['\n'], ['\r\n']])('un salto de línea %j dentro de una celda no corta la fila', (eol) => {
+  const text = [SHORT_HEADER, `Lunes,Fuerza,Remo,3,5,"Primera línea${eol}segunda línea"`, 'Lunes,Fuerza,Plancha,x,5,', ''].join(eol)
+  expect(fail(text).errors).toEqual([expect.objectContaining({ row: 3, column: 'series' })])
+  const { draft } = ok(text.replace(',x,', ',3,'))
+  expect(draft.days[0].items.map((i) => i.name)).toEqual(['Remo', 'Plancha'])
+  expect(draft.days[0].items[0].notes).toBe(`Primera línea${eol}segunda línea`)
+})
+
+test.each([
+  ['en la última celda', 'Lunes,Fuerza,Remo,3,5,"sin cerrar\n'],
+  ['con filas después', 'Lunes,Fuerza,"Remo,3,5,\nLunes,Fuerza,Plancha,3,5,\n'],
+])('una comilla sin cerrar %s rechaza el archivo', (_, rows) => {
+  expect(fail(`${SHORT_HEADER}\n${rows}`).errors).toEqual([{ message: 'El archivo tiene comillas sin cerrar.' }])
+})
+
 test('recorta espacios y trata vacío como ausente', () => {
   const { draft } = ok(csv([
     HEADER,
