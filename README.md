@@ -43,8 +43,10 @@ Se busca en una tabla de 300 alimentos que viaja con la app, se carga uno propio
 
 - **Código de barras:** con la cámara, con una foto del código o escribiendo el número. Los datos salen de [Open Food Facts](https://world.openfoodfacts.org/), los carga la gente (licencia [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)) y conviene compararlos con la etiqueta. Si el producto no está o no trae calorías, se carga una vez desde la etiqueta y queda guardado con su código.
 - **Lo que sale al escanear:** es la excepción a lo de arriba. Open Food Facts recibe el número del código, la dirección de internet, el dominio de la app y el tipo de navegador; nunca la cuenta ni lo que comés.
-- Todo anda sin señal menos un producto nuevo: ese necesita señal. Los ya comidos o cargados se anotan igual.
+- Todo anda sin señal menos buscar un producto nuevo y leer una etiqueta con una foto. Los ya comidos o cargados se anotan igual.
 - El código se lee en el teléfono con [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), que usa [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache-2.0); la imagen no se manda a ningún lado.
+- **Foto de la etiqueta:** al cargar un alimento propio se le puede sacar una foto a la tabla nutricional; la IA completa los números, los comparás con el paquete y nada se guarda hasta tocar **Guardar**. Cada lectura cuesta plata, así que es solo de la cuenta dueña, con un tope por mes de 100 fotos y USD 5.
+- **Lo que sale con la foto:** a diferencia del código de barras, la foto sí sale del teléfono. Se achica, se le sacan la ubicación y los demás metadatos, y el servidor se la manda a Anthropic para leerla. No se guarda en el teléfono ni en la base. Anthropic no entrena con ella y la borra dentro de los 30 días, salvo excepciones legales o de seguridad.
 
 - Los valores salen de [USDA FoodData Central](https://fdc.nal.usda.gov/) (dominio público), de dos de sus bases: **SR Legacy** (abril de 2018) y **FNDDS** (octubre de 2024). Los nombres son de acá; donde USDA no tiene el alimento, se usa uno parecido o una receta casera, y la app lo dice.
 - Son promedios: cambian según la receta y el tamaño. No reemplazan a un profesional.
@@ -89,7 +91,7 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, carreras, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. De la cuenta dueña, también sus análisis de laboratorio: fecha, laboratorio, nota y cada resultado con su unidad, su referencia y la marca del laboratorio; no se guardan fotos ni archivos, el servidor no acepta análisis de otras cuentas, y al borrar uno se vacía su contenido (quedan su identificador y las fechas de carga y de borrado). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, carreras, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. De la cuenta dueña, también sus análisis de laboratorio: fecha, laboratorio, nota y cada resultado con su unidad, su referencia y la marca del laboratorio; no se guardan fotos ni archivos, el servidor no acepta análisis de otras cuentas, y al borrar uno se vacía su contenido (quedan su identificador y las fechas de carga y de borrado). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria. Por cada lectura de una etiqueta, la función, el mes, el modelo, el costo, el estado, la fecha y la cuenta; nunca la foto ni lo leído. Al borrar una cuenta, esas filas quedan sin decir de quién eran |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
 | Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña. De los análisis, además, la carga sin terminar; en el respaldo que descargás van sin cifrar |
 
@@ -143,7 +145,7 @@ npm run probar-nube    # app y servidor en local, con una base propia
 
 Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
-`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `codigo.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `codigo.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `etiqueta.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 
@@ -173,7 +175,7 @@ Para ver el circuito completo: entrá como `duenia`, abrí **Cuenta** y ahí **P
 
 ## Secretos y comandos de cuentas
 
-Para usar una base de verdad hacen falta `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `COOKIE_SECRET`; para que los avisos lleguen al teléfono, además `VAPID_PRIVATE_KEY` (ver `.env.example`). Los cargás vos, a mano: en Vercel para la app publicada y en `.env.local` en tu máquina, que git ignora. Nunca van al código ni se pegan en un chat.
+Para usar una base de verdad hacen falta `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `COOKIE_SECRET`; para que los avisos lleguen al teléfono, además `VAPID_PRIVATE_KEY`; para leer etiquetas con una foto, `ANTHROPIC_API_KEY`, que es opcional: sin ella la app anda igual y la lectura figura como no disponible (ver `.env.example`). Los cargás vos, a mano: en Vercel para la app publicada y en `.env.local` en tu máquina, que git ignora. Nunca van al código ni se pegan en un chat.
 
 Lo que no se puede hacer desde la app se hace con un comando, que muestra a qué base va y pide confirmación:
 
