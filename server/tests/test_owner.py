@@ -27,6 +27,7 @@ SYNCED = [
     "injuries", "body_weights", "bodyweight_exercises",
     "diet_days", "diet_notes", "food_marks",
     "runs",
+    "lab_reports",  # solo la guarda la cuenta dueña: no está en `ALL_ROWS`
 ]
 ALL_ROWS = [
     put("routines", routine()),
@@ -211,6 +212,12 @@ def test_borrar_quita_la_cuenta_y_sus_filas_y_no_las_de_otra(api, api_for, pg):
     beto = api_for("beto")
     for who in [api, beto]:  # los mismos identificadores de fila en las dos
         assert who.post("/api/sync", json={**SYNC, "changes": ALL_ROWS}).status_code == 200
+    with psycopg.connect(pg) as conn:  # ninguna de las dos es la dueña: los análisis se cargan directo
+        for who in [api, beto]:
+            conn.execute(
+                "insert into lab_reports (owner_id, id, created_at, updated_at, rev) values (%s, 'lab1', now(), now(), 1)",
+                [who.account.id],
+            )
     with connect(pg) as conn:
         links.create_link(conn, "reset", beto.account.id)
         store.delete(conn, beto.account.id)
