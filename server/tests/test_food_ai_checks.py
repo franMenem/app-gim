@@ -105,6 +105,27 @@ def test_con_la_porcion_descartada_se_usa_la_columna_de_100():
     assert (result.basis, result.portion, result.kcal) == ("hundred", None, 450)
 
 
+def test_una_porcion_en_unidades_no_se_toma_como_gramos():
+    result = check(portion_size=1, portion_unit="unidad", per_portion={"kcal": 135}, per_100={"kcal": 450})
+    assert (result.basis, result.portion, result.kcal) == ("hundred", None, 450)
+
+
+@pytest.mark.parametrize(
+    "size, unit, portion",
+    [
+        (0.2, "l", None),
+        (30, None, 30),
+        (30, "", 30),
+        (30, "  ", 30),
+        (30, " G. ", 30),
+        (30, "gramos", 30),
+        (200, "mililitros", 200),
+    ],
+)
+def test_la_porcion_vale_solo_con_una_unidad_conocida_o_sin_unidad(size, unit, portion):
+    assert check(portion_size=size, portion_unit=unit, per_100={"kcal": 45}).portion == portion
+
+
 def test_un_valor_descartado_no_completa_la_columna():
     result = check(portion_size=30, per_portion={"kcal": 500}, per_100={"kcal": 450})
     assert (result.basis, result.kcal) == ("hundred", 450)
@@ -195,6 +216,10 @@ def test_los_macros_tambien_se_miran_en_la_porcion():
         ({"portion_size": 200, "per_portion": {"kcal": 90}, "portion_unit": "ml", "hundred_unit": "g"}, "ml"),
         ({"portion_size": 30, "per_portion": {"kcal": 90}, "hundred_unit": "ml"}, "ml"),
         ({"per_100": {"kcal": 45}, "portion_unit": "taza"}, "g"),
+        ({"per_100": {"kcal": 45}, "hundred_unit": "ml."}, "ml"),
+        ({"per_100": {"kcal": 45}, "hundred_unit": "Mililitros"}, "ml"),
+        ({"per_100": {"kcal": 45}, "hundred_unit": "gr.", "portion_unit": "ml"}, "g"),
+        ({"per_100": {"kcal": 45}, "hundred_unit": "gramos", "portion_unit": "ml"}, "g"),
         ({"per_100": {"kcal": 45}, "hundred_unit": "gr", "portion_unit": "ml"}, "g"),
     ],
 )

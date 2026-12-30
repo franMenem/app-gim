@@ -27,8 +27,8 @@ KCAL_PER_GRAM_OF_PROTEIN = 4
 KCAL_PER_GRAM_OF_CARBS = 4
 KCAL_PER_GRAM_OF_FAT = 9
 
-LIQUID_UNITS = {"ml", "cc", "cm3"}
-SOLID_UNITS = {"g", "gr", "grs"}
+LIQUID_UNITS = {"ml", "cc", "cm3", "mililitros"}
+SOLID_UNITS = {"g", "gr", "grs", "gramos"}
 
 
 def check_label(reading: LabelReading) -> LabelResult | None:
@@ -36,7 +36,7 @@ def check_label(reading: LabelReading) -> LabelResult | None:
     if not reading.is_nutrition_table:
         return None
 
-    portion = _valid_portion(reading.portion_size)
+    portion = _valid_portion(reading.portion_size, reading.portion_unit)
     per_portion = _clean_column(reading.per_portion, size=portion)
     per_100 = _clean_column(reading.per_100, size=100)
 
@@ -66,10 +66,18 @@ def check_label(reading: LabelReading) -> LabelResult | None:
     )
 
 
-def _valid_portion(size: float | None) -> float | None:
-    """El tamaño de la porción, si es creíble."""
+def _normalize_unit(unit: str | None) -> str:
+    """La unidad sin espacios, mayúsculas ni punto final. Vacía si no vino."""
+    return (unit or "").strip().lower().removesuffix(".").strip()
+
+
+def _valid_portion(size: float | None, unit: str | None) -> float | None:
+    """El tamaño de la porción, si es creíble y está en gramos o mililitros (o no dice en qué)."""
     if size is None or not 0 < size <= PORTION_MAX:
         return None
+    normalized = _normalize_unit(unit)
+    if normalized and normalized not in LIQUID_UNITS | SOLID_UNITS:
+        return None  # "1 unidad" o "0,2 l" no son 1 g ni 0,2 g
     return size
 
 
@@ -116,7 +124,7 @@ def _choose_measure(reading: LabelReading, basis: str) -> str:
         units.reverse()
 
     for unit in units:
-        normalized = (unit or "").strip().lower()
+        normalized = _normalize_unit(unit)
         if normalized in LIQUID_UNITS:
             return "ml"
         if normalized in SOLID_UNITS:
