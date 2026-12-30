@@ -11,6 +11,10 @@ export const ALERT_WARNING = 'Llamá ahora al laboratorio o a tu médico, sin es
 export const SAMPLES: Array<[LabSample, string]> = [['sangre', 'Sangre'], ['orina', 'Orina'], ['otra', 'Otra']]
 export const sampleLabel = (sample: LabSample) => SAMPLES.find(([value]) => value === sample)![1]
 
+/** El nombre como se muestra: fuera de la sangre, con la muestra. */
+export const displayName = ({ name, sample }: { name: string; sample: LabSample }) =>
+  sample === 'sangre' ? name : `${name} (${sample})`
+
 export const ISSUE_TEXT: Record<CheckCode, string> = {
   'valor-lejos-del-rango': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el límite de la referencia.',
   'cambio-grande': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el anterior.',
