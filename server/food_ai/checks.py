@@ -28,7 +28,7 @@ KCAL_PER_GRAM_OF_CARBS = 4
 KCAL_PER_GRAM_OF_FAT = 9
 
 LIQUID_UNITS = {"ml", "cc", "cm3"}
-SOLID_UNITS = {"g"}
+SOLID_UNITS = {"g", "gr", "grs"}
 
 
 def check_label(reading: LabelReading) -> LabelResult | None:

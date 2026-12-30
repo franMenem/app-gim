@@ -195,6 +195,7 @@ def test_los_macros_tambien_se_miran_en_la_porcion():
         ({"portion_size": 200, "per_portion": {"kcal": 90}, "portion_unit": "ml", "hundred_unit": "g"}, "ml"),
         ({"portion_size": 30, "per_portion": {"kcal": 90}, "hundred_unit": "ml"}, "ml"),
         ({"per_100": {"kcal": 45}, "portion_unit": "taza"}, "g"),
+        ({"per_100": {"kcal": 45}, "hundred_unit": "gr", "portion_unit": "ml"}, "g"),
     ],
 )
 def test_solido_o_liquido(fields, measure):
