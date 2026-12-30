@@ -43,12 +43,12 @@ export async function kill(child: ChildProcess | undefined): Promise<void> {
 }
 
 /** La API en `port`, con las cuentas de prueba y una base vacía. */
-export async function startApi(port: number): Promise<ChildProcess> {
+export async function startApi(port: number, env: Record<string, string> = {}): Promise<ChildProcess> {
   const health = `http://127.0.0.1:${port}/api/health`
   expect(await isUp(health), `el puerto ${port} ya está ocupado`).toBe(false)
   const api = spawn('uv', ['run', 'python', '-m', 'scripts.servidor_prueba'], {
     stdio: ['pipe', 'ignore', 'inherit'],
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, ...env, PORT: String(port) },
   })
   try {
     await expect.poll(() => isUp(health), { timeout: 30_000 }).toBe(true)
