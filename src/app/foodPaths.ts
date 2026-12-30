@@ -18,6 +18,8 @@ export const addPath = (day: string, meal: Meal) => withMeal('/comida/agregar', 
 
 export const amountPath = (day: string, meal: Meal, foodId: string) => withMeal('/comida/cantidad', day, meal, { alimento: foodId })
 
+export const barcodePath = (day: string, meal: Meal) => withMeal('/comida/codigo', day, meal)
+
 /** Alimento propio: nuevo, o `id` para editarlo. */
 export const customFoodPath = (day: string, meal: Meal, id?: string) =>
   withMeal(id === undefined ? '/comida/alimento' : `/comida/alimento/${encodeURIComponent(id)}`, day, meal)

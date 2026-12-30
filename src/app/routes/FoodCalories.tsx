@@ -40,7 +40,10 @@ export function FoodCalories() {
       ) : (
         <Calories range={range} {...trend(range, entries, goals, today, marks)} average={weekAverage(entries, today, marks)} />
       )}
-      <p className="m-0 text-sm text-muted">Valores de USDA FoodData Central.</p>
+      <p className="m-0 text-sm text-muted">
+        Valores de USDA FoodData Central. Los de productos escaneados, de{' '}
+        <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer" className="text-accent underline">Open Food Facts</a>.
+      </p>
     </FoodPage>
   )
 }

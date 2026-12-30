@@ -3,18 +3,22 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { BackLink } from '../../components/BackLink'
 import { AmountForm } from '../../components/food/AmountForm'
 import { FoodPage } from '../../components/food/FoodPage'
+import { OffSource } from '../../components/food/OffSource'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useDietDay } from '../../data/dietHooks'
-import { useCustomFoods, useRecentEntries } from '../../data/foodHooks'
+import { useCustomFoods, useEntriesOf, useRecentEntries } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useToday } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
+import { offCode } from '../../domain/food/barcode'
 import { keptAmount, originNote, startAmount, type Amount } from '../../domain/food/amount'
 import { findItem, ITEM_GONE, itemData, itemFrom, itemOption } from '../../domain/food/diet'
-import { foodOptions, recentOptions } from '../../domain/food/search'
+import { fallbackName } from '../../domain/food/offProduct'
+import { foodOptions, offEntryOption, recentOptions } from '../../domain/food/search'
 import { useGoToNotedDay } from '../foodDay'
-import { dayPath, nextStep, readTarget, stepsBack, targetAddPath, targetCustomPath } from '../foodPaths'
+import { customFoodPath, dayPath, nextStep, readTarget, stepsBack, targetAddPath, targetCustomPath } from '../foodPaths'
 import { targetTitle, useLeaveDiet } from '../useTarget'
+import type { Carried, FromCode } from './FoodBarcode'
 
 export function FoodAmount() {
   const today = useToday()
@@ -34,6 +38,9 @@ export function FoodAmount() {
   // desde la guía de la dieta: arranca con la cantidad planeada de ese renglón
   const itemId = target?.kind === 'entry' ? params.get('item') : null
   const planned = useDietDay(itemId === null ? '' : params.get('dieta') ?? '')
+  // un escaneado no se guarda como alimento: sale de la consulta o de lo ya anotado
+  const code = id === null ? undefined : offCode(id)
+  const eaten = useEntriesOf(code === undefined ? [] : [id!])
   if (!target || id === null) return <Navigate to="/comida" replace />
 
   const item = itemId === null || !planned ? undefined : findItem(planned, itemId)?.item
@@ -41,7 +48,10 @@ export function FoodAmount() {
   const options = customs && foodOptions(FOODS, customs)
   const listed = options?.find((o) => o.id === id)
   // un alimento de la dieta que ya no existe se usa con la copia del renglón
-  const option = listed ?? (item?.foodId === id ? itemOption(item) : undefined)
+  const consulted = (state as Carried | null)?.producto
+  const producto = consulted?.option.id === id ? consulted : undefined
+  const fromItem = item?.foodId === id ? itemOption(item) : undefined
+  const option = listed ?? fromItem ?? producto?.option ?? (eaten && offEntryOption(eaten))
   const header = (title: string) => (
     <ScreenHeader
       title={title}
@@ -51,7 +61,8 @@ export function FoodAmount() {
     />
   )
 
-  if (!options || !entries || (fromPlan && planned === undefined)) {
+  // antes de decir que ya no está hay que haber leído lo anotado
+  if (!options || !entries || (fromPlan && planned === undefined) || (!option && eaten === undefined)) {
     return <FoodPage>{header('Cantidad')}<p aria-busy="true" className="m-0 text-muted">Cargando…</p></FoodPage>
   }
   if ((fromPlan && !item) || !option) {
@@ -98,6 +109,22 @@ export function FoodAmount() {
         {(typed) => (
           <>
             {note && <p className="m-0 text-sm text-muted">{note}</p>}
+            {code !== undefined && (
+              <OffSource code={code} per100={{ kcal: option.kcal, measure: option.measure }}
+                doubtful={!fromItem && producto?.doubtful}>
+                {target.kind === 'entry' && !fromPlan && (
+                  <Link
+                    to={customFoodPath(target.day, target.meal)}
+                    replace
+                    state={{ pasos: stepsBack(state), codigo: code,
+                      ...(option.name !== fallbackName(code) && { nombre: option.name }) } satisfies FromCode}
+                    className="flex h-12 items-center justify-center text-base font-semibold text-accent"
+                  >
+                    No coincide: cargarlo yo
+                  </Link>
+                )}
+              </OffSource>
+            )}
             {listed && !listed.origin && (
               <Link
                 to={targetCustomPath(target, listed.id)}
