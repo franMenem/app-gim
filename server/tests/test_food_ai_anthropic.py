@@ -125,6 +125,27 @@ def test_un_400_sin_la_forma_de_siempre_es_una_falla(response):
     assert error_kind(lambda request: response) == "failed"
 
 
+def test_el_tope_de_gasto_de_la_cuenta_es_tope_del_mes():
+    details = {"error_code": "enforced_spend_limit_reached"}
+    body = {"type": "error", "error": {"type": "rate_limit_error", "message": "tope", "details": details}}
+    assert error_kind(lambda request: httpx2.Response(429, json=body)) == "month_cap"
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx2.Response(429, text="no es json"),
+        httpx2.Response(429, json=["otra forma"]),
+        httpx2.Response(429, json={"error": "otra forma"}),
+        httpx2.Response(429, json={"error": {"details": None}}),
+        httpx2.Response(429, json={"error": {"details": "otra forma"}}),
+        httpx2.Response(429, json={"error": {"details": {"error_code": "otro"}}}),
+    ],
+)
+def test_un_429_sin_ese_codigo_es_una_falla(response):
+    assert error_kind(lambda request: response) == "failed"
+
+
 @pytest.mark.parametrize("error", [httpx2.ReadTimeout, httpx2.ConnectError])
 def test_demora_y_corte_son_inciertos(error):
     def handle(request):

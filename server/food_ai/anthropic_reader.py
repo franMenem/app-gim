@@ -19,6 +19,8 @@ MONTH_CAP_STARTS = (
     "You have reached your specified API usage limits",
 )
 NO_CREDIT_START = "Your credit balance is too low"
+# el tope de gasto de la cuenta llega como un 429, igual que ir demasiado rápido: los separa este código
+SPEND_LIMIT_CODE = "enforced_spend_limit_reached"
 UNAVAILABLE_STATUSES = {401, 402, 403, 404}  # la clave, la plata o el modelo: reintentar no sirve
 
 
@@ -62,6 +64,8 @@ def _status_kind(status: int, body: object) -> str:
             return "month_cap"
         if message.startswith(NO_CREDIT_START):
             return "unavailable"
+    if status == 429 and _error_code(body) == SPEND_LIMIT_CODE:
+        return "month_cap"
     return "failed"
 
 
@@ -70,3 +74,10 @@ def _message(body: object) -> str:
     error = body.get("error") if isinstance(body, dict) else None
     message = error.get("message") if isinstance(error, dict) else None
     return message if isinstance(message, str) else ""
+
+
+def _error_code(body: object) -> object:
+    """El `error.details.error_code` del cuerpo, o `None` si no vino con esa forma."""
+    error = body.get("error") if isinstance(body, dict) else None
+    details = error.get("details") if isinstance(error, dict) else None
+    return details.get("error_code") if isinstance(details, dict) else None
