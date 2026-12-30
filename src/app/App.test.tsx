@@ -12,7 +12,7 @@ const at = (path: string) =>
   render(
     <CloudProvider account={ana}>
       <ReposProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter useTransitions={false} initialEntries={[path]}>
           <App />
         </MemoryRouter>
       </ReposProvider>
@@ -45,7 +45,7 @@ test('en la página del link se sigue viendo la barra', () => {
 test.each(['/cuenta/link', '/cuenta/link/'])('sin cuenta, %s muestra la página del link y sin barra', async path => {
   render(
     <ReposProvider>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter useTransitions={false} initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </ReposProvider>,

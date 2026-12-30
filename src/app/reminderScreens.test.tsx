@@ -22,7 +22,7 @@ test.each([
   render(
     <CloudProvider account={ana} phone={fakePhone().phone}>
       <ReposProvider>
-        <MemoryRouter initialEntries={[path === '/avisos/x' ? `/avisos/${reminder.id}` : path]}>
+        <MemoryRouter useTransitions={false} initialEntries={[path === '/avisos/x' ? `/avisos/${reminder.id}` : path]}>
           <App />
         </MemoryRouter>
       </ReposProvider>

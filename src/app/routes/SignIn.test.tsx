@@ -86,7 +86,7 @@ function renderApp(path: string, account?: Account) {
   const user = userEvent.setup()
   render(cloudPage(
     <ReposProvider repos={repos}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter useTransitions={false} initialEntries={[path]}>
         <App />
         <Location />
       </MemoryRouter>
@@ -164,7 +164,7 @@ describe('la puerta', () => {
     render(
       <CloudProvider>
         <ReposProvider>
-          <MemoryRouter initialEntries={['/']}>
+          <MemoryRouter useTransitions={false} initialEntries={['/']}>
             <App />
           </MemoryRouter>
         </ReposProvider>

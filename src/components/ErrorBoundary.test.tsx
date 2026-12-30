@@ -28,7 +28,7 @@ test('sin errores muestra la pantalla normal', () => {
 
 test('al navegar a otra ruta el aviso se limpia', async () => {
   render(
-    <MemoryRouter initialEntries={['/mala']}>
+    <MemoryRouter useTransitions={false} initialEntries={['/mala']}>
       <Link to="/buena">ir</Link>
       <RouteErrorBoundary>
         <Routes>

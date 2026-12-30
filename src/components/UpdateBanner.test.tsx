@@ -29,7 +29,7 @@ const at = (path: string) =>
   render(
     <CloudProvider account={ana}>
       <ReposProvider repos={repos}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter useTransitions={false} initialEntries={[path]}>
           <App />
         </MemoryRouter>
       </ReposProvider>
@@ -39,7 +39,7 @@ const at = (path: string) =>
 const alone = () =>
   render(
     <ReposProvider repos={repos}>
-      <MemoryRouter initialEntries={['/rutinas']}>
+      <MemoryRouter useTransitions={false} initialEntries={['/rutinas']}>
         <UpdateBanner />
         <Link to="/">Hoy</Link>
       </MemoryRouter>
@@ -74,7 +74,7 @@ describe('el cartel de versión nueva', () => {
     withNewVersion()
     render(
       <ReposProvider repos={repos}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter useTransitions={false} initialEntries={[path]}>
           <App />
         </MemoryRouter>
       </ReposProvider>,
