@@ -1,8 +1,8 @@
-import { devices, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { devices, expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
-  closeDevices, count, Device, enterAs, importRoutine, kill, ROUTINE_CSV, rows, startApi, uploaded,
+  closeDevices, count, Device, enterAs, importRoutine, kill, ROUTINE_CSV, rows, startApi, uploaded, noSideScroll, sized,
 } from './apoyo'
 
 /*
@@ -40,8 +40,8 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-async function phone(browser: Browser, username = 'ana'): Promise<Device> {
-  const device = await Device.open(browser, 'iphone', APP_PORT, API)
+async function phone(browser: Browser, username = 'ana', options?: BrowserContextOptions): Promise<Device> {
+  const device = await Device.open(browser, 'iphone', APP_PORT, API, undefined, options)
   await device.page.clock.install({ time: NOW })
   await enterAs(device.page, username)
   return device
@@ -546,76 +546,73 @@ async function addTracked(page: Page, name: string, count: string): Promise<void
   await expect(row(page, name)).toBeVisible()
 }
 
-/** Capturas a los dos anchos, sin desplazamiento hacia los costados. */
-async function shots(page: Page, name: string): Promise<void> {
-  const size = page.viewportSize()!
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: size.height })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-    await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`), fullPage: true })
-  }
-  await page.setViewportSize(size)
+/** Captura, sin desplazamiento hacia los costados. */
+async function shot(page: Page, name: string): Promise<void> {
+  await noSideScroll(page, name)
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true })
 }
 
 const account = (page: Page, name: string) => row(page, name).getByRole('link', { name: /^Qued|^Falta/ })
 
-test('tres horas y la cuenta: marcar, desmarcar, comprar, corregir, queda poco y "2/3"', async ({ browser }) => {
-  const { page } = await phone(browser)
-  await page.goto('/avisos')
-  await addTracked(page, 'Creatina', '300')
-  await expect(row(page, 'Creatina')).toContainText('9:00, 15:00 y 21:00 · todos los días')
-  await expect(account(page, 'Creatina')).toContainText('Quedan 300 g · 20 días')
-  await shots(page, 'mis-avisos')
+for (const width of [390, 320]) {
+  test(`tres horas y la cuenta: marcar, desmarcar, comprar, corregir, queda poco y "2/3", a ${width} px`, async ({ browser }) => {
+    const { page } = await phone(browser, 'ana', sized(width, 664))
+    await page.goto('/avisos')
+    await addTracked(page, 'Creatina', '300')
+    await expect(row(page, 'Creatina')).toContainText('9:00, 15:00 y 21:00 · todos los días')
+    await expect(account(page, 'Creatina')).toContainText('Quedan 300 g · 20 días')
+    await shot(page, 'mis-avisos')
 
-  await toToday(page)
-  const rowsToday = today(page).getByRole('listitem')
-  await expect(rowsToday).toHaveCount(3)
-  await takenButton(rowsToday.nth(0)).click()
-  await takenButton(rowsToday.nth(1)).click()
-  await expect.poll(() => count(page, 'reminderLogs')).toBe(2)
-  await toList(page)
-  await expect(account(page, 'Creatina')).toContainText('Quedan 290 g')
-  await toToday(page)
-  await undoButton(rowsToday.nth(1)).click()
-  await toList(page)
-  await expect(account(page, 'Creatina')).toContainText('Quedan 295 g')
-  await toToday(page)
-  await takenButton(rowsToday.nth(1)).click()
+    await toToday(page)
+    const rowsToday = today(page).getByRole('listitem')
+    await expect(rowsToday).toHaveCount(3)
+    await takenButton(rowsToday.nth(0)).click()
+    await takenButton(rowsToday.nth(1)).click()
+    await expect.poll(() => count(page, 'reminderLogs')).toBe(2)
+    await toList(page)
+    await expect(account(page, 'Creatina')).toContainText('Quedan 290 g')
+    await toToday(page)
+    await undoButton(rowsToday.nth(1)).click()
+    await toList(page)
+    await expect(account(page, 'Creatina')).toContainText('Quedan 295 g')
+    await toToday(page)
+    await takenButton(rowsToday.nth(1)).click()
 
-  await toList(page)
-  await page.getByRole('link', { name: /^Historial/ }).click()
-  await expect(page.getByRole('img', { name: '16: hoy, tomado 2 de 3' })).toHaveText('2/3')
-  await shots(page, 'historial')
+    await toList(page)
+    await page.getByRole('link', { name: /^Historial/ }).click()
+    await expect(page.getByRole('img', { name: '16: hoy, tomado 2 de 3' })).toHaveText('2/3')
+    await shot(page, 'historial')
 
-  await page.goto('/avisos')
-  await account(page, 'Creatina').click()
-  await page.getByRole('button', { name: 'Corregir cantidad' }).click()
-  await page.getByLabel('¿Cuánto tenés ahora?').fill('45')
-  await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText('Alcanza para 3 días de toma')).toBeVisible()
-  await shots(page, 'cuenta')
-  await page.goto('/')
-  await expect(page.getByText('Te queda Creatina para 3 días. Comprá más.')).toBeVisible()
-  await shots(page, 'hoy')
+    await page.goto('/avisos')
+    await account(page, 'Creatina').click()
+    await page.getByRole('button', { name: 'Corregir cantidad' }).click()
+    await page.getByLabel('¿Cuánto tenés ahora?').fill('45')
+    await page.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page.getByText('Alcanza para 3 días de toma')).toBeVisible()
+    await shot(page, 'cuenta')
+    await page.goto('/')
+    await expect(page.getByText('Te queda Creatina para 3 días. Comprá más.')).toBeVisible()
+    await shot(page, 'hoy')
 
-  await page.getByRole('link', { name: 'Ver la cuenta de Creatina' }).click()
-  await page.getByRole('button', { name: 'Compré más' }).click()
-  // el foco del campo se dibuja por fuera: tiene que entrar en la hoja, que recorta lo que sobresale
-  await page.getByLabel('¿Cuánto trae?').focus()
-  const room = await page.getByLabel('¿Cuánto trae?').evaluate(input => {
-    let box = input.parentElement!
-    while (getComputedStyle(box).overflowY !== 'auto') box = box.parentElement!
-    const [outer, inner] = [box.getBoundingClientRect(), input.getBoundingClientRect()]
-    return Math.min(inner.left - outer.left, inner.top - outer.top, outer.bottom - inner.bottom)
+    await page.getByRole('link', { name: 'Ver la cuenta de Creatina' }).click()
+    await page.getByRole('button', { name: 'Compré más' }).click()
+    // el foco del campo se dibuja por fuera: tiene que entrar en la hoja, que recorta lo que sobresale
+    await page.getByLabel('¿Cuánto trae?').focus()
+    const room = await page.getByLabel('¿Cuánto trae?').evaluate(input => {
+      let box = input.parentElement!
+      while (getComputedStyle(box).overflowY !== 'auto') box = box.parentElement!
+      const [outer, inner] = [box.getBoundingClientRect(), input.getBoundingClientRect()]
+      return Math.min(inner.left - outer.left, inner.top - outer.top, outer.bottom - inner.bottom)
+    })
+    expect(room).toBeGreaterThanOrEqual(3)
+    await page.getByLabel('¿Cuánto trae?').fill('300')
+    await page.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page.getByText('345 g', { exact: true })).toBeVisible()
+    await page.goto('/')
+    await expect(page.getByText(/Comprá más/)).toHaveCount(0)
+    await uploaded(page)
   })
-  expect(room).toBeGreaterThanOrEqual(3)
-  await page.getByLabel('¿Cuánto trae?').fill('300')
-  await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText('345 g', { exact: true })).toBeVisible()
-  await page.goto('/')
-  await expect(page.getByText(/Comprá más/)).toHaveCount(0)
-  await uploaded(page)
-})
+}
 
 test('dos dispositivos sin señal llegan a la misma cantidad', async ({ browser }) => {
   const first = await phone(browser)

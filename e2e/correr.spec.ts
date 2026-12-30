@@ -1,6 +1,6 @@
-import { expect, test, type Browser, type Page, type ViewportSize } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
-import { allSaved, closeDevices, count, Device, enterAs, finishSession, importRoutine, kill, startApi, startDay } from './apoyo'
+import { allSaved, closeDevices, count, Device, enterAs, finishSession, importRoutine, kill, noSideScroll, sized, startApi, startDay } from './apoyo'
 
 /*
  * Las carreras de punta a punta (datos inventados). Cómo se arma, en `apoyo.ts`. Van en serie porque comparten puertos.
@@ -31,9 +31,9 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-async function connected(browser: Browser, kind: 'iphone' | 'compu', viewport?: ViewportSize): Promise<Device> {
+async function connected(browser: Browser, kind: 'iphone' | 'compu', options?: BrowserContextOptions): Promise<Device> {
   const port = kind === 'iphone' ? 4370 : 4371
-  const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, viewport && { viewport })
+  const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, options)
   await enterAs(device.page, USER)
   return device
 }
@@ -47,9 +47,6 @@ async function sixIntervals(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: 'Segundos' }).fill('45')
   await page.getByRole('textbox', { name: 'Pausa (seg)' }).fill('90')
 }
-
-const noOverflow = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
 
 test('pasadas desde un día tildan el ejercicio; una suelta sin señal se ve en el otro dispositivo', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
@@ -86,41 +83,40 @@ test('pasadas desde un día tildan el ejercicio; una suelta sin señal se ve en 
   await expect(compu.page.getByText('5 km · 31:20 · 6:16 /km')).toBeVisible()
 })
 
-test('con un ejercicio de nombre largo nada se desborda, a 320 ni a 390 px', async ({ browser }) => {
-  const iphone = await connected(browser, 'iphone', { width: 320, height: 640 })
-  const page = iphone.page
-  await importRoutine(page, routine(LONG_NAME))
-  await startDay(page, 'lunes')
-  await noOverflow(page)
+for (const width of [390, 320]) {
+  test(`con un ejercicio de nombre largo nada se desborda, a ${width} px`, async ({ browser }) => {
+    const iphone = await connected(browser, 'iphone', sized(width, 640))
+    const page = iphone.page
+    await importRoutine(page, routine(LONG_NAME))
+    await startDay(page, 'lunes')
+    await noSideScroll(page)
 
-  await page.getByRole('link', { name: 'Anotar carrera' }).click()
-  const select = page.getByRole('combobox', { name: '¿Qué ejercicio era?' })
-  await select.selectOption({ label: LONG_NAME })
-  await sixIntervals(page)
-  await noOverflow(page)
-  await page.setViewportSize({ width: 390, height: 640 })
-  await noOverflow(page)
-  await page.setViewportSize({ width: 320, height: 640 })
-  // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta
-  await select.focus()
-  expect(await select.evaluate((el) => {
-    const clipped: string[] = []
-    for (let node = el.parentElement; node; node = node.parentElement) {
-      if (getComputedStyle(node).overflowX !== 'visible') clipped.push(node.tagName)
+    await page.getByRole('link', { name: 'Anotar carrera' }).click()
+    const select = page.getByRole('combobox', { name: '¿Qué ejercicio era?' })
+    await select.selectOption({ label: LONG_NAME })
+    await sixIntervals(page)
+    await noSideScroll(page)
+    // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta
+    await select.focus()
+    expect(await select.evaluate((el) => {
+      const clipped: string[] = []
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (getComputedStyle(node).overflowX !== 'visible') clipped.push(node.tagName)
+      }
+      return clipped
+    })).toEqual([])
+    await page.getByRole('button', { name: 'Cambiar una por una' }).click()
+    await noSideScroll(page)
+    // en la fila angosta los números se siguen leyendo enteros
+    for (const label of ['Metros', 'Minutos', 'Segundos']) {
+      const box = page.getByRole('group', { name: 'Pasada 1' }).getByRole('textbox', { name: label })
+      expect(await box.evaluate((el: HTMLInputElement) => el.scrollWidth - el.clientWidth), label).toBe(0)
     }
-    return clipped
-  })).toEqual([])
-  await page.getByRole('button', { name: 'Cambiar una por una' }).click()
-  await noOverflow(page)
-  // en la fila angosta los números se siguen leyendo enteros
-  for (const label of ['Metros', 'Minutos', 'Segundos']) {
-    const box = page.getByRole('group', { name: 'Pasada 1' }).getByRole('textbox', { name: label })
-    expect(await box.evaluate((el: HTMLInputElement) => el.scrollWidth - el.clientWidth), label).toBe(0)
-  }
-  await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page).toHaveURL(/\/dia\//)
+    await page.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page).toHaveURL(/\/dia\//)
 
-  await page.goto('/correr')
-  await expect(page.getByRole('list', { name: 'Salidas' })).toBeVisible()
-  await noOverflow(page)
-})
+    await page.goto('/correr')
+    await expect(page.getByRole('list', { name: 'Salidas' })).toBeVisible()
+    await noSideScroll(page)
+  })
+}

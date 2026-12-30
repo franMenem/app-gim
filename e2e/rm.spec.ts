@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
-  activeDb, allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, startApi, startDay,
-  tickNext, uploaded,
+  activeDb, allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, sized, startApi,
+  startDay, tickNext, uploaded,
 } from './apoyo'
 
 /*
@@ -229,10 +229,8 @@ async function tappable(box: Locator): Promise<void> {
 }
 
 test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
-  // todo el recorrido a 320 px desde el principio: en Linux, achicar la ventana con la app abierta deja a WebKit
-  // informando 475 de ancho, y recargar no lo arregla
-  const small = { width: 320, height: 640 }
-  const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, { viewport: small, screen: small })
+  // todo el recorrido a 320 px desde el principio
+  const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   expect(await page.evaluate(() => window.innerWidth)).toBe(320)
   await enterAs(page, 'ana')
   await importRoutine(page, porSemanas)
@@ -379,8 +377,7 @@ const porSerie = {
 }
 
 test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async ({ browser }, testInfo) => {
-  const small = { width: 320, height: 640 }
-  const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, { viewport: small, screen: small })
+  const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   await enterAs(page, 'ana')
   await importRoutine(page, porSerie)
   await startDay(page, 'lunes')

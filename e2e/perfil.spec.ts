@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
-import { allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, kill, startApi, startDay, tickNext, uploaded } from './apoyo'
+import { allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, kill, noSideScroll, sized, startApi, startDay, tickNext, uploaded } from './apoyo'
 
 /*
  * El perfil de punta a punta: una lesión que se responde al terminar, el peso corporal, un ejercicio marcado, un RM
@@ -43,80 +43,77 @@ async function saveMax(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
-/** Las capturas a 390 y 320 px, sin desplazamiento horizontal. */
+/** Captura, sin desplazamiento horizontal. */
 async function shoot(page: Page, name: string): Promise<void> {
-  const original = page.viewportSize()!
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: original.height })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} a ${width}`).toBeLessThanOrEqual(width)
-    await test.info().attach(`${name}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-  }
-  await page.setViewportSize(original)
+  await noSideScroll(page, name)
+  await test.info().attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
 
-test('lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo dispositivo', async ({ browser }) => {
-  const { page } = await Device.open(browser, 'iphone', 4380, API)
-  await enterAs(page, 'ana')
-  await importRoutine(page, rutina)
+for (const width of [390, 320]) {
+  test(`lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo dispositivo, a ${width} px`, async ({ browser }) => {
+    const { page } = await Device.open(browser, 'iphone', 4380, API, undefined, sized(width, 664))
+    await enterAs(page, 'ana')
+    await importRoutine(page, rutina)
 
-  // un RM cargado antes de marcar el ejercicio queda como solo de lastre
-  await startDay(page, 'lunes')
-  await card(page).getByRole('button', { name: 'Cargar RM' }).click()
-  await page.getByLabel('RM (kg)').fill('30')
-  await saveMax(page)
+    // un RM cargado antes de marcar el ejercicio queda como solo de lastre
+    await startDay(page, 'lunes')
+    await card(page).getByRole('button', { name: 'Cargar RM' }).click()
+    await page.getByLabel('RM (kg)').fill('30')
+    await saveMax(page)
 
-  await page.goto('/cuenta')
-  await page.getByRole('button', { name: 'Perfil' }).click()
-  await page.getByRole('button', { name: '+ Agregar lesión' }).click()
-  await page.getByLabel('Nombre').fill(INJURY)
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
-  await page.getByRole('button', { name: INJURY }).click()
-  await shoot(page, 'hoja-lesion')
-  await page.getByRole('button', { name: 'Cancelar' }).click()
-  await page.getByLabel('Peso (kg)').fill('80')
-  await page.getByRole('button', { name: 'Guardar peso' }).click()
-  await expect.poll(() => count(page, 'bodyWeights')).toBe(1)
+    await page.goto('/cuenta')
+    await page.getByRole('button', { name: 'Perfil' }).click()
+    await page.getByRole('button', { name: '+ Agregar lesión' }).click()
+    await page.getByLabel('Nombre').fill(INJURY)
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+    await page.getByRole('button', { name: INJURY }).click()
+    await shoot(page, 'hoja-lesion')
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+    await page.getByLabel('Peso (kg)').fill('80')
+    await page.getByRole('button', { name: 'Guardar peso' }).click()
+    await expect.poll(() => count(page, 'bodyWeights')).toBe(1)
 
-  await page.goto('/historial/dominadas')
-  await page.getByRole('switch', { name: 'Con peso corporal' }).click()
-  await expect.poll(() => count(page, 'bodyweightExercises')).toBe(1)
-  await expect(page.getByText('Este RM es solo del lastre: no cuenta tu peso.')).toBeVisible()
-  await shoot(page, 'ejercicio-sin-revisar')
-  await page.getByRole('region', { name: 'Tu RM' }).getByRole('button', { name: 'Revisar' }).click()
-  await shoot(page, 'hoja-revisar')
-  await saveMax(page)
-  await expect(page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
-  await shoot(page, 'ejercicio')
+    await page.goto('/historial/dominadas')
+    await page.getByRole('switch', { name: 'Con peso corporal' }).click()
+    await expect.poll(() => count(page, 'bodyweightExercises')).toBe(1)
+    await expect(page.getByText('Este RM es solo del lastre: no cuenta tu peso.')).toBeVisible()
+    await shoot(page, 'ejercicio-sin-revisar')
+    await page.getByRole('region', { name: 'Tu RM' }).getByRole('button', { name: 'Revisar' }).click()
+    await shoot(page, 'hoja-revisar')
+    await saveMax(page)
+    await expect(page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+    await shoot(page, 'ejercicio')
 
-  await page.goto('/')
-  await page.getByRole('button', { name: /^Seguir/ }).click()
-  await expect(card(page).getByText('85% de tu RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
-  await expect(card(page).getByRole('button', { name: /la que sigue: 12,5 kg/ })).toBeVisible()
-  await shoot(page, 'dia')
-  await tickNext(page)
-  for (const [route, ready] of [['/rutina', EXERCISE], ['/progreso', 'Progreso'], [`/historial/${EXERCISE.toLowerCase()}`, 'Con peso corporal']]) {
-    await page.goto(route)
-    await expect(page.getByText(ready).first()).toBeVisible()
-    await shoot(page, `nombre-largo${route}`)
-  }
-  await page.goto('/')
-  await page.getByRole('button', { name: /^Seguir/ }).click()
+    await page.goto('/')
+    await page.getByRole('button', { name: /^Seguir/ }).click()
+    await expect(card(page).getByText('85% de tu RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+    await expect(card(page).getByRole('button', { name: /la que sigue: 12,5 kg/ })).toBeVisible()
+    await shoot(page, 'dia')
+    await tickNext(page)
+    for (const [route, ready] of [['/rutina', EXERCISE], ['/progreso', 'Progreso'], [`/historial/${EXERCISE.toLowerCase()}`, 'Con peso corporal']]) {
+      await page.goto(route)
+      await expect(page.getByText(ready).first()).toBeVisible()
+      await shoot(page, `nombre-largo${route}`)
+    }
+    await page.goto('/')
+    await page.getByRole('button', { name: /^Seguir/ }).click()
 
-  await page.getByRole('link', { name: 'Terminar sesión' }).click()
-  await page.getByRole('button', { name: `Subir dolor de ${INJURY.toLowerCase()}` }).click()
-  await shoot(page, 'cierre')
-  await page.getByRole('button', { name: 'Guardar y terminar' }).click()
+    await page.getByRole('link', { name: 'Terminar sesión' }).click()
+    await page.getByRole('button', { name: `Subir dolor de ${INJURY.toLowerCase()}` }).click()
+    await shoot(page, 'cierre')
+    await page.getByRole('button', { name: 'Guardar y terminar' }).click()
 
-  await page.goto('/perfil')
-  await shoot(page, 'perfil')
-  await page.goto('/cuenta')
-  await allSaved(page)
-  await uploaded(page)
+    await page.goto('/perfil')
+    await shoot(page, 'perfil')
+    await page.goto('/cuenta')
+    await allSaved(page)
+    await uploaded(page)
 
-  const compu = await Device.open(browser, 'compu', 4381, API)
-  await enterAs(compu.page, 'ana')
-  expect(await dump(compu.page)).toEqual(await dump(page))
-  await compu.page.goto('/historial/dominadas')
-  await expect(compu.page.getByText('30 kg de lastre')).toBeVisible()
-  await expect(compu.page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
-})
+    const compu = await Device.open(browser, 'compu', 4381, API)
+    await enterAs(compu.page, 'ana')
+    expect(await dump(compu.page)).toEqual(await dump(page))
+    await compu.page.goto('/historial/dominadas')
+    await expect(compu.page.getByText('30 kg de lastre')).toBeVisible()
+    await expect(compu.page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+  })
+}

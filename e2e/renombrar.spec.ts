@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
-  allSaved, closeDevices, Device, dump, enterAs, finishSession, importRoutine, kill, sections, startApi, startDay, tickNext,
-  uploaded,
+  allSaved, closeDevices, Device, dump, enterAs, finishSession, importRoutine, kill, noSideScroll, sections, sized,
+  startApi, startDay, tickNext, uploaded,
 } from './apoyo'
 
 /*
@@ -39,7 +39,7 @@ test.afterEach(async () => {
 })
 
 async function fits(page: Page, box: Locator): Promise<void> {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  await noSideScroll(page)
   const cut = await box.evaluate((root) => {
     const edge = root.getBoundingClientRect()
     return [root, ...Array.from(root.querySelectorAll('*'))]
@@ -70,64 +70,62 @@ async function answer(page: Page, sheet: Locator, name: RegExp | string): Promis
   await expect(sheet).toHaveCount(0)
 }
 
-test('corregir un nombre conserva historial, RM y kilos en los dos dispositivos, y se puede separar', async ({ browser }, info) => {
-  const { page } = await Device.open(browser, 'iphone', 4340, API)
-  await enterAs(page, 'ana')
-  await importRoutine(page, rutina)
-  await startDay(page, 'lunes')
-  await page.getByRole('article', { name: 'Sentadila' }).getByRole('button', { name: 'Cargar RM' }).click()
-  const max = page.getByRole('dialog', { name: 'Tu RM de Sentadila' })
-  await max.getByLabel('RM (kg)').fill('80')
-  await answer(page, max, 'Guardar RM')
-  await tickNext(page)
-  await finishSession(page)
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  test(`corregir un nombre conserva historial, RM y kilos en los dos dispositivos, y se puede separar, a ${width} px`, async ({ browser }, info) => {
+    const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(width, height))
+    await enterAs(page, 'ana')
+    await importRoutine(page, rutina)
+    await startDay(page, 'lunes')
+    await page.getByRole('article', { name: 'Sentadila' }).getByRole('button', { name: 'Cargar RM' }).click()
+    const max = page.getByRole('dialog', { name: 'Tu RM de Sentadila' })
+    await max.getByLabel('RM (kg)').fill('80')
+    await answer(page, max, 'Guardar RM')
+    await tickNext(page)
+    await finishSession(page)
 
-  await rename(page, 'Sentadila', 'Sentadilla')
-  const sheet = page.getByRole('dialog', { name: 'Cambiaste el nombre' })
-  await expect(sheet.getByText('Tiene 1 sesión y un RM de 80 kg.')).toBeVisible()
-  await expect(sheet.getByText('Se cambia en 2 lugares: Lunes y Martes.')).toBeVisible()
-  for (const [width, height] of [[390, 844], [320, 568]]) {
-    await page.setViewportSize({ width, height })
+    await rename(page, 'Sentadila', 'Sentadilla')
+    const sheet = page.getByRole('dialog', { name: 'Cambiaste el nombre' })
+    await expect(sheet.getByText('Tiene 1 sesión y un RM de 80 kg.')).toBeVisible()
+    await expect(sheet.getByText('Se cambia en 2 lugares: Lunes y Martes.')).toBeVisible()
     await fits(page, sheet)
-    await page.screenshot({ path: info.outputPath(`hoja-${width}.png`) })
-  }
-  await page.setViewportSize({ width: 390, height: 844 })
-  await answer(page, sheet, /Sí, solo cambia el nombre/)
+    await page.screenshot({ path: info.outputPath('hoja.png') })
+    await answer(page, sheet, /Sí, solo cambia el nombre/)
 
-  await expect(page.getByText('Con tu RM: 60 kg')).toBeVisible()
-  await sections(page).getByRole('link', { name: 'Progreso' }).click()
-  const row = page.getByRole('link', { name: /Sentadilla/ })
-  await expect(row).toContainText('RM 80 kg')
-  await row.click()
-  await expect(page.getByText('Historial · 1 sesión')).toBeVisible()
+    await expect(page.getByText('Con tu RM: 60 kg')).toBeVisible()
+    await sections(page).getByRole('link', { name: 'Progreso' }).click()
+    const row = page.getByRole('link', { name: /Sentadilla/ })
+    await expect(row).toContainText('RM 80 kg')
+    await row.click()
+    await expect(page.getByText('Historial · 1 sesión')).toBeVisible()
 
-  await page.goto('/cuenta')
-  await allSaved(page)
-  await uploaded(page)
-  const compu = await Device.open(browser, 'compu', 4341, API)
-  await enterAs(compu.page, 'ana')
-  expect((await dump(compu.page)).exerciseAliases).toEqual((await dump(page)).exerciseAliases)
-  await compu.page.goto('/progreso')
-  await compu.page.getByRole('link', { name: /Sentadilla/ }).click()
-  await expect(compu.page.getByText('Historial · 1 sesión')).toBeVisible()
+    await page.goto('/cuenta')
+    await allSaved(page)
+    await uploaded(page)
+    const compu = await Device.open(browser, 'compu', 4341, API)
+    await enterAs(compu.page, 'ana')
+    expect((await dump(compu.page)).exerciseAliases).toEqual((await dump(page)).exerciseAliases)
+    await compu.page.goto('/progreso')
+    await compu.page.getByRole('link', { name: /Sentadilla/ }).click()
+    await expect(compu.page.getByText('Historial · 1 sesión')).toBeVisible()
 
-  const former = compu.page.getByRole('region', { name: 'Nombres anteriores' })
-  await former.getByRole('button', { name: 'Separar Sentadila' }).click()
-  await compu.page.setViewportSize({ width: 320, height: 568 })
-  await fits(compu.page, former)
-  await compu.page.screenshot({ path: info.outputPath('separar-320.png'), fullPage: true })
-  await former.getByRole('button', { name: 'Separar', exact: true }).click()
-  await expect(former).toHaveCount(0)
-  await expect(compu.page.getByText('Historial · 0 sesiones')).toBeVisible()
-  await uploaded(compu.page)
+    const former = compu.page.getByRole('region', { name: 'Nombres anteriores' })
+    await former.getByRole('button', { name: 'Separar Sentadila' }).click()
+    await compu.page.setViewportSize({ width: 320, height: 568 })
+    await fits(compu.page, former)
+    await compu.page.screenshot({ path: info.outputPath('separar-320.png'), fullPage: true })
+    await former.getByRole('button', { name: 'Separar', exact: true }).click()
+    await expect(former).toHaveCount(0)
+    await expect(compu.page.getByText('Historial · 0 sesiones')).toBeVisible()
+    await uploaded(compu.page)
 
-  await page.goto('/cuenta')
-  await allSaved(page)
-  await expect.poll(async () => (await dump(page)).exerciseAliases).toEqual([])
-})
+    await page.goto('/cuenta')
+    await allSaved(page)
+    await expect.poll(async () => (await dump(page)).exerciseAliases).toEqual([])
+  })
+}
 
 test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser }, info) => {
-  const { page } = await Device.open(browser, 'iphone', 4340, API)
+  const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
   await enterAs(page, 'ana')
   await importRoutine(page, rutina)
   await startDay(page, 'lunes')
@@ -137,14 +135,13 @@ test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser 
   await rename(page, 'Press banca', 'Sentadila')
   const sheet = page.getByRole('dialog', { name: 'Ya tenés "Sentadila"' })
   await expect(sheet.getByText('"Press banca" no tiene nada anotado en este teléfono.')).toBeVisible()
-  await page.setViewportSize({ width: 320, height: 568 })
   await fits(page, sheet)
   await page.screenshot({ path: info.outputPath('juntar-320.png') })
 })
 
 test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se puede ver entero', async ({ browser }, info) => {
   const long = 'Sentadillabulgaraconmancuernasydeficitenescalon'
-  const { page } = await Device.open(browser, 'iphone', 4340, API)
+  const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
   await enterAs(page, 'ana')
   await importRoutine(page, rutina)
   await startDay(page, 'lunes')
@@ -153,7 +150,6 @@ test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se pue
 
   await rename(page, 'Sentadila', long)
   const sheet = page.getByRole('dialog', { name: 'Cambiaste el nombre' })
-  await page.setViewportSize({ width: 320, height: 568 })
   await fits(page, sheet)
   await answer(page, sheet, /Sí, solo cambia el nombre/)
   await page.goto('/progreso')

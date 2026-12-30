@@ -333,6 +333,18 @@ export async function tickNext(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/dia\//)
 }
 
+/**
+ * Opciones para que un teléfono nazca con ese tamaño. No se achica ni se agranda con la app abierta: en Linux, WebKit
+ * deja la página con el zoom del ancho anterior (`innerWidth` 475 con la página a 320) y recargar no siempre lo arregla.
+ */
+export const sized = (width: number, height: number) => ({ viewport: { width, height }, screen: { width, height } })
+
+/** La pantalla no se corre de costado, medido contra el ancho del teléfono y no contra el que informe la página. */
+export async function noSideScroll(page: Page, where?: string): Promise<void> {
+  const { width } = page.viewportSize()!
+  expect(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]), where).toEqual([width, width])
+}
+
 export async function startDay(page: Page, day: 'lunes' | 'martes' | 'viernes'): Promise<void> {
   await page.goto('/')
   await page.getByRole('button', { name: `Empezar ${day}` }).click()
