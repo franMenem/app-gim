@@ -261,7 +261,7 @@ def test_la_009_suma_stock_sin_tocar_lo_tomado(empty_pg, monkeypatch, tmp_path):
             "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
             "values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), now(), now(), 1)"
         )
-    assert migrate(empty_pg) == ["009_stock.sql", "010_water.sql", "011_profile.sql", "012_diet.sql", "013_runs.sql", "014_lab_reports.sql"]
+    assert migrate(empty_pg) == ["009_stock.sql", "010_water.sql", "011_profile.sql", "012_diet.sql", "013_runs.sql", "014_lab_reports.sql", "015_ai_usage.sql"]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
 
@@ -293,7 +293,7 @@ def test_de_la_008_a_la_013_entran_en_orden_sobre_una_base_con_datos(empty_pg, m
             "insert into exercise_maxes (owner_id, id, exercise_name, exercise_key, weight_kg, source, set_at, created_at, updated_at, rev) "
             f"values ('o', 'm1', 'Dominadas', 'dominadas', 20, 'manual', now(), {stamps}, 5)"
         )
-    assert migrate(empty_pg) == ["008_exercise_aliases.sql", "009_stock.sql", "010_water.sql", "011_profile.sql", "012_diet.sql", "013_runs.sql", "014_lab_reports.sql"]
+    assert migrate(empty_pg) == ["008_exercise_aliases.sql", "009_stock.sql", "010_water.sql", "011_profile.sql", "012_diet.sql", "013_runs.sql", "014_lab_reports.sql", "015_ai_usage.sql"]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select id, name, time_of_day from reminders").fetchall() == [("a1", "Creatina", "09:00")]
         assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
@@ -335,7 +335,7 @@ def test_los_analisis_se_suman_sin_tocar_lo_que_ya_estaba(empty_pg, monkeypatch,
             "values ('ana', 'c1', '2026-12-21', 'Ronda', now(), now(), 1)"
         )
         saved = conn.execute("select * from runs").fetchall()
-    assert migrate(empty_pg) == ["014_lab_reports.sql"]
+    assert migrate(empty_pg) == ["014_lab_reports.sql", "015_ai_usage.sql"]
     with psycopg.connect(empty_pg) as conn:
         assert conn.execute("select * from runs").fetchall() == saved
         assert conn.execute("select count(*) from lab_reports").fetchone() == (0,)
