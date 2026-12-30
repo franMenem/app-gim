@@ -1,4 +1,4 @@
-import { MAX, middleCut, numberAlike } from './optionLabels'
+import { endCut, MAX, middleCut, numberAlike } from './optionLabels'
 import type { RoutineItem } from './types'
 
 /** Descansos rápidos del editor, en segundos (20 s, 45 s, 60 s, 90 s, 2 min, 3 min). */
@@ -104,7 +104,10 @@ const listed = (names: string[]) => (names.length === 1 ? names[0] : `${names.sl
 
 const length = (text: string) => Array.from(text).length
 
-/** El texto de un grupo dentro del selector: hasta `MAX` caracteres y con la clave primero, que es lo que lo distingue. */
+/**
+ * El texto de un grupo dentro del selector: hasta `MAX` caracteres y con la clave primero, que es lo que lo distingue.
+ * Por eso los nombres se cortan por el final, que se lee mejor que por el medio.
+ */
 function shortGroup(key: string, mates: string[], label: string): string {
   if (length(label) <= MAX) return label
   const cutKey = middleCut(key, MAX_KEY)
@@ -113,16 +116,16 @@ function shortGroup(key: string, mates: string[], label: string): string {
   const room = MAX - length(prefix)
   if (length(listed(mates)) <= room) return prefix + listed(mates)
   const [first, second] = mates
-  if (mates.length === 1) return prefix + middleCut(first, room)
+  if (mates.length === 1) return prefix + endCut(first, room)
   if (mates.length > 2) {
     const more = ` y ${mates.length - 1} más`
-    return prefix + middleCut(first, room - length(more)) + more
+    return prefix + endCut(first, room - length(more)) + more
   }
   // dos: mitad y mitad, y lo que le sobra a uno corto lo usa el otro
   const space = room - length(' y ')
   const half = Math.floor(space / 2)
   const max = (other: string) => (length(other) <= half ? space - length(other) : half)
-  return `${prefix}${middleCut(first, max(second))} y ${middleCut(second, max(first))}`
+  return `${prefix}${endCut(first, max(second))} y ${endCut(second, max(first))}`
 }
 
 /**
