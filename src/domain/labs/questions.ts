@@ -1,5 +1,6 @@
 /** Las preguntas para la consulta: plantillas fijas a partir de lo marcado. Ninguna dice qué tan importante es algo. */
 import { compareResult } from './compare'
+import { shownValue } from './format'
 import { evaluate, groupOf, sortResults } from './status'
 import type { LabReport, LabResult } from './types'
 import { labCompare } from './units'
@@ -16,7 +17,7 @@ export function questions(report: LabReport, reports: LabReport[]): string[] {
       found.push(`¿Qué significa en mi caso que ${nameOf(result)} esté por ${status === 'above' ? 'encima' : 'debajo'} del rango de este laboratorio?`)
     }
     if (group === 'compare') {
-      const value = [result.valueText, result.unit].filter(Boolean).join(' ')
+      const value = [shownValue(result.valueText), result.unit].filter(Boolean).join(' ')
       found.push(`¿Cómo leo ${nameOf(result)} ${value} con la referencia de este laboratorio?`)
     }
     const before = compareResult(report, result, reports, labCompare)?.previousGroup

@@ -14,8 +14,8 @@ import { LabChangedError, LabGoneError } from '../../data/labs/errors'
 import type { LabDraft, LabDraftRow } from '../../data/repositories'
 import { useRepos } from '../../data/ReposProvider'
 import { checkReport, hasBlocking, type LabIssue } from '../../domain/labs/checks'
-import { clearCopiedRanges, copyRows, isAsCopied, prepareResults, reportsToCopyFrom } from '../../domain/labs/copy'
-import { formatDay } from '../../domain/labs/format'
+import { clearCopiedRanges, copyRows, isAsCopied, notListed, prepareResults, reportsToCopyFrom } from '../../domain/labs/copy'
+import { formatDay, shownValue } from '../../domain/labs/format'
 import { textKey } from '../../domain/labs/keys'
 import { canonicalName, labCompare } from '../../domain/labs/units'
 import { LAB_LIMITS, type LabReport } from '../../domain/labs/types'
@@ -117,7 +117,7 @@ const Row = memo(function Row({ row, onOpen }: { row: LabDraftRow; onOpen(id: st
           <span className="text-sm text-muted">{detail}</span>
         </span>
         <span className={`max-w-[45%] text-right [overflow-wrap:anywhere] ${row.valueText ? 'font-semibold' : 'text-sm text-muted'}`}>
-          {row.valueText ? [row.valueText, row.unit].filter(Boolean).join(' ') : 'Sin valor'}
+          {row.valueText ? [shownValue(row.valueText), row.unit].filter(Boolean).join(' ') : 'Sin valor'}
         </span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-muted">
           <path d="M9 5l7 7-7 7" />
@@ -305,7 +305,9 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
         copiedFrom: undefined, copied: undefined, copiedLab: undefined,
       })
     }
-    const { results, copied } = copyRows(offer!, current.lab)
+    const { results: all, copied } = copyRows(offer!, current.lab)
+    // al volver a tildar, lo completado antes ya está
+    const results = notListed(all, current.results)
     if (current.results.length + results.length > LAB_LIMITS.results) {
       return setNotice(`No entran: un análisis tiene hasta ${LAB_LIMITS.results} resultados.`)
     }

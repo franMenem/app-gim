@@ -6,7 +6,7 @@ import { displayName, GONE } from '../../components/labs/texts'
 import { useFromTop } from '../../components/labs/useFromTop'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useLabReport, useLabReports } from '../../data/hooks'
-import { convertedText, formatDay } from '../../domain/labs/format'
+import { convertedText, formatDay, shownValue } from '../../domain/labs/format'
 import { measurements, type Measurement } from '../../domain/labs/history'
 import { textKey } from '../../domain/labs/keys'
 import { groupOf, STATUS_LABEL } from '../../domain/labs/status'
@@ -79,7 +79,7 @@ function Item({ m, shape, written }: { m: Measurement; shape: LabShape; written:
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold">{formatDay(m.report.day)}</span>
         <span className={`min-w-0 text-sm font-semibold ${outside ? 'text-power' : ''}`}>
-          <span className="font-display text-[28px] font-bold">{result.valueText}</span>
+          <span className="font-display text-[28px] font-bold">{shownValue(result.valueText)}</span>
           {result.unit && ` ${result.unit}`}
         </span>
       </div>

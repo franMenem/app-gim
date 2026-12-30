@@ -1,4 +1,4 @@
-import { formatDay, formatDifference, formatNumber } from './format'
+import { formatDay, formatDifference, formatNumber , shownValue } from './format'
 
 test.each([
   [0, undefined, '0'], [5, undefined, '5'], [0.98, undefined, '0,98'], [6500, undefined, '6.500'],
@@ -16,3 +16,12 @@ test('formatDifference lleva signo, con el menos tipográfico, y cero sin signo'
 })
 
 test('formatDay', () => expect(formatDay('2026-06-02')).toBe('02/06/2026'))
+
+test.each([
+  ['1250000', '1.250.000'], ['6500', '6.500'], ['0,70', '0,70'], ['6500,50', '6.500,50'], ['1.250.000', '1.250.000'],
+  ['-1200', '-1.200'], ['6.5', '6,5'], [' 90 ', '90'], ['12345678901234567', '12.345.678.901.234.567'],
+  // signos, textos y lo ambiguo, como están
+  ['<10000', '<10000'], ['Negativo', 'Negativo'], ['6.500', '6.500'], ['1,234.5', '1,234.5'], ['', ''],
+])('cómo se muestra el valor %s', (stored, shown) => {
+  expect(shownValue(stored)).toBe(shown)
+})

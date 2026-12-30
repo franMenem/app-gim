@@ -8,7 +8,7 @@ import { cancelButton, Sheet } from '../../components/Sheet'
 import { useBlockedLabReports, useLabReport, useLabReports } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
 import { compareResult, MAY_DIFFER_NOTE, VARIATION_NOTE, type Comparison } from '../../domain/labs/compare'
-import { convertedText, formatDay, formatNumber } from '../../domain/labs/format'
+import { convertedText, formatDay, formatNumber, shownValue } from '../../domain/labs/format'
 import { unitKey } from '../../domain/labs/keys'
 import { hasSeveralRanges, parseReference } from '../../domain/labs/reference'
 import { evaluate, groupOf, sortResults, STATUS_LABEL, summarize, warningKind, type LabGroup, type LabStatus } from '../../domain/labs/status'
@@ -32,7 +32,8 @@ const PREVIOUS: Partial<Record<LabGroup, string>> = { within: 'Antes estaba dent
 
 /** La línea del resultado anterior. Con otro laboratorio va con su rango y sin diferencia. */
 function previousLine(result: LabResult, previous: Comparison): string {
-  const { valueText, unit, refText } = previous.result
+  const { unit, refText } = previous.result
+  const valueText = shownValue(previous.result.valueText)
   const day = formatDay(previous.day)
   const withUnit = [valueText, unit].filter(Boolean).join(' ')
   const calculated = previous.converted && convertedText(previous.converted)
@@ -107,7 +108,7 @@ function Detailed({ result, previous, to }: ItemProps) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="min-w-0 font-semibold">{displayName(result)}</span>
         <span className={`min-w-0 text-sm font-semibold ${outside ? 'text-power' : ''}`}>
-          <span className="font-display text-[28px] font-bold">{result.valueText}</span>
+          <span className="font-display text-[28px] font-bold">{shownValue(result.valueText)}</span>
           {result.unit && ` ${result.unit}`}
         </span>
       </div>
@@ -144,7 +145,7 @@ function Compact({ result, previous, to }: ItemProps) {
           {/* a la vista lo dice el título del grupo; leído de a uno, cada resultado */}
           {status === 'within' && <span className="sr-only">{STATUS_LABEL[status]}</span>}
         </span>
-        <span className="min-w-0 max-w-[55%] text-right font-semibold tabular-nums">{[result.valueText, result.unit].filter(Boolean).join(' ')}</span>
+        <span className="min-w-0 max-w-[55%] text-right font-semibold tabular-nums">{[shownValue(result.valueText), result.unit].filter(Boolean).join(' ')}</span>
       </div>
       <Extras result={result} previous={previous} />
     </Open>
