@@ -15,6 +15,7 @@ import { syncNow } from './engine'
 import { createFakeServer, type FakeServer } from './fakeServer'
 import { clearDevice, connect, createDevice, disconnect, snapshot, type Device } from './testDevices'
 import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES, type SyncedTable } from './track'
+import { labData } from '../labs/testLabs'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const RUNS = Number(env.AZAR_RUNS ?? 200)
@@ -42,7 +43,7 @@ let strandedCases = 0
 const ADDED: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals', 'injuries', 'bodyWeights', 'bodyweightExercises',
-  'dietDays', 'dietNotes', 'foodMarks', 'runs',
+  'dietDays', 'dietNotes', 'foodMarks', 'runs', 'labReports',
 ])
 /** Que las corridas pasen por lo propio de los RM: los que llegaron a borrarse y los respaldos sin su tabla restaurados. */
 const maxCases = { removed: 0, oldBackups: 0 }
@@ -52,6 +53,8 @@ const weekCases = { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 }
 const nameCases = { renamed: 0, separated: 0, lostWithAliases: 0, rolledBackWithAliases: 0, beforeBreak: 0, afterBreak: 0 }
 /** Y por las carreras. */
 const runCases = { added: 0, removed: 0 }
+/** Y por los análisis. */
+const labCases = { added: 0, edited: 0, removed: 0 }
 /** Y por lo propio del perfil. */
 const profileCases = { injuriesRemoved: 0, weightsRemoved: 0, weightsAgain: 0, answered: 0 }
 /** Y por lo propio de la comida. */
@@ -118,6 +121,9 @@ async function run(seed: number): Promise<void> {
   const runRandom = mulberry32(seed ^ 0x52554e)
   const runChance = (p: number) => runRandom() < p
   const runInt = (n: number) => Math.floor(runRandom() * n)
+  const labRandom = mulberry32(seed ^ 0x4c4142)
+  const labChance = (p: number) => labRandom() < p
+  const labInt = (n: number) => Math.floor(labRandom() * n)
   const log = (text: string) => trace.push(text)
   // lo del perfil también sale de su propia secuencia
   const bodyRandom = mulberry32(seed ^ 0x50f1)
@@ -285,6 +291,7 @@ async function run(seed: number): Promise<void> {
       if (waterChance(0.3)) delete backup.waterLogs
       if (waterChance(0.3)) delete backup.waterGoals
       if (runChance(0.3)) delete backup.runs
+      if (labChance(0.3)) delete backup.labReports
       backups.push(backup)
     } else if (kind === 18 && chance(0.5)) {
       await restore(d)
@@ -470,6 +477,30 @@ async function run(seed: number): Promise<void> {
     }
   }
 
+  /** Análisis: guardar, corregir y borrar, también con otra secuencia. */
+  async function analyze(d: Device): Promise<void> {
+    if (!labChance(0.15)) return
+    at(d)
+    const say = (text: string) => log(`${name(d)}: ${text}`)
+    const list = await d.db.labReports.toArray()
+    const found = list.length ? list[labInt(list.length)] : undefined
+    const data = labData({ day: `2026-12-2${5 + labInt(3)}`, lab: `L${labInt(3)}` })
+    const kind = labInt(4)
+    if (kind >= 2 || !found) {
+      say('carga un análisis')
+      labCases.added++
+      await write(d, () => d.labs.save(data))
+    } else if (kind === 0) {
+      say(`corrige el análisis ${found.id.slice(0, 4)}`)
+      labCases.edited++
+      await write(d, () => d.labs.update(found.id, data, found.updatedAt))
+    } else {
+      say(`borra el análisis ${found.id.slice(0, 4)}`)
+      labCases.removed++
+      await write(d, () => d.labs.remove(found.id))
+    }
+  }
+
   /** Renombrar y separar, sobre pocos nombres para que se crucen y armen círculos entre los dos dispositivos. */
   async function rename(d: Device, share = 0.15): Promise<void> {
     if (!nameChance(share)) return
@@ -645,11 +676,11 @@ async function run(seed: number): Promise<void> {
     if (backup.waterLogs === undefined) waterCases.oldBackups++
     log(`${name(d)}: restaura ${connected ? 'conectado' : 'sin conectar'} un respaldo de ${backup.sessions.length} sesiones y ${backup.setLogs.length} series`)
     if (connected) {
-      await write(d, () => importBackup(backup, d.db))
+      await write(d, () => importBackup(backup, d.db, { isOwner: true }))
       await sync(d, true)
       return
     }
-    const after = await losing(() => importBackup(backup, d.db))
+    const after = await losing(async () => void await importBackup(backup, d.db, { isOwner: true }))
     for (const [key, list] of writes) {
       // un respaldo sin una de las tablas no la toca, ni a lo que tiene pendiente
       if (backup[key.split(':')[0] as keyof BackupV1] === undefined) continue
@@ -732,6 +763,7 @@ async function run(seed: number): Promise<void> {
         await rename(d)
         await drink(d)
         await jog(d)
+        await analyze(d)
       }
     }
 
@@ -808,6 +840,9 @@ test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async
     for (const [name, count] of Object.entries(nameCases)) expect(count, `nombres: ${name}`).toBeGreaterThan(0)
     expect(runCases.added, 'carreras anotadas').toBeGreaterThan(50)
     expect(runCases.removed, 'carreras borradas').toBeGreaterThan(10)
+    expect(labCases.added, 'análisis cargados').toBeGreaterThan(50)
+    expect(labCases.edited, 'análisis corregidos').toBeGreaterThan(10)
+    expect(labCases.removed, 'análisis borrados').toBeGreaterThan(10)
     expect(foodCases.removed, 'comida borrada').toBeGreaterThan(50)
     expect(profileCases.injuriesRemoved, 'lesiones borradas').toBeGreaterThan(20)
     expect(profileCases.answered, 'lesiones respondidas').toBeGreaterThan(20)

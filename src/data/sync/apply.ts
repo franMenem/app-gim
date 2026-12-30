@@ -1,6 +1,7 @@
 /** Aplica en la base local lo que mandó el servidor y ordena los conflictos entre dispositivos. */
 import { findOpenSession, type GymDb } from '../db'
 import { readRoutineWeek } from '../dexie/week'
+import { forgetRemoteLabDeletes } from '../labs/local'
 import type { Routine, RoutineDay, RoutineItem, Session, SetLog } from '../../domain/types'
 import { readNote } from './outbox'
 import type { Change, Row } from './protocol'
@@ -50,7 +51,7 @@ const newestFirst = <T extends { id: string }>(field: (row: T) => string | undef
  */
 export async function applyRemote(db: GymDb, changes: Change[], cursor: number, options: ApplyOptions = {}): Promise<void> {
   const sent: Sent = options.sent ?? new Map()
-  const tables = [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta]
+  const tables = [...SYNCED_TABLES.map(t => db.table(t)), db.outbox, db.meta, db.snapshots]
   await db.transaction('rw', tables, async () => {
     if (options.connectedAt !== undefined && (await db.meta.get('cloudConnectedAt'))?.value !== options.connectedAt) return
 
@@ -88,6 +89,8 @@ export async function applyRemote(db: GymDb, changes: Change[], cursor: number, 
       if (change.op === 'put') await table.put(change.row)
       else await table.delete(change.id)
     }
+
+    await forgetRemoteLabDeletes(db, known)
 
     // lo que viajó y no cambió mientras tanto deja de estar pendiente; lo rechazado queda apartado
     for (const [key, flight] of sent) {

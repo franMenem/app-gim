@@ -28,6 +28,7 @@ const PUT_ORDER: Record<SyncedTable, number> = {
   foodEntries: 11, customFoods: 12, calorieGoals: 13,
   waterLogs: 14, waterGoals: 15, dietDays: 16, dietNotes: 17, foodMarks: 18,
   runs: 19,
+  labReports: 20,
   // la lesión antes que la sesión que la responde; el peso y la marca antes que el RM que cuenta el cuerpo
   injuries: 5.5, bodyWeights: 7.3, bodyweightExercises: 7.6,
 }
