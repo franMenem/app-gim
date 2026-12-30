@@ -93,7 +93,8 @@ for (const width of [390, 320]) {
 
     await page.getByRole('link', { name: 'Anotar carrera' }).click()
     const select = page.getByRole('combobox', { name: '¿Qué ejercicio era?' })
-    await select.selectOption({ label: LONG_NAME })
+    await select.selectOption({ label: 'Ronda lunar con…el barrio norte' })
+    await expect(page.getByText(LONG_NAME, { exact: true })).toBeVisible()
     await sixIntervals(page)
     await noSideScroll(page)
     // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta. Se mira sin enfocarlo: en el

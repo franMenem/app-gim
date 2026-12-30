@@ -292,6 +292,19 @@ describe('desde un día', () => {
     expect(select().value).toBe('')
   })
 
+  test('un nombre largo se acorta en el selector, se muestra entero abajo y se guarda entero', async () => {
+    const name = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
+    await startDay([item(name, 8), item('Remo')])
+    const { user, ubicacion } = render(path)
+    await ready()
+    await user.selectOptions(select(), 'Ronda lunar con…el barrio norte')
+    expect(screen.getByText(name)).toBeInTheDocument()
+    await user.type(field('Distancia (km)'), '2')
+    await user.click(save())
+    await waitFor(() => expect(ubicacion()).toBe('/'))
+    expect((await stored())[0]).toMatchObject({ name })
+  })
+
   test('si la sesión desaparece no se pierde lo escrito y se guarda con el nombre efectivo, sin tildar', async () => {
     await startDay()
     await repos.sessions.setOverrides(session.id, swap({ swaps: {}, joins: [] }, tree.days[0].items[1].id, 'Cuesta'))

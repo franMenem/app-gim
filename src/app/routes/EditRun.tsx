@@ -15,6 +15,7 @@ import {
 } from '../../domain/run'
 import { formatWeight } from '../../domain/text'
 import type { Run } from '../../domain/types'
+import { optionLabels } from '../../domain/optionLabels'
 import { formatShortDate, parseDay, plural } from '../../lib/format'
 
 const NONE = 'none'
@@ -187,7 +188,8 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   const previous = !run && chosenName ? lastRunNamed(runs, chosenName, names) : undefined
   // vienen de la más reciente a la más vieja: cada nombre queda donde se usó por última vez
   const used = [...new Map(runs.map((r) => [names.keyOf(r.name), names.show(r.name)])).values()]
-  const repeated = (of: string) => (day?.items.filter((i) => i.name === of).length ?? 0) > 1
+  const labels = optionLabels(day?.items ?? [])
+  const chosenLabel = item && labels[day!.items.indexOf(item)]
   const { intervals, ...continuous } = readRun(text).measures ?? {}
   const totals = runTotals({ intervals, ...continuous })
   const pace = paceSeconds(totals.distanceMeters, totals.durationSeconds)
@@ -222,10 +224,13 @@ function Form({ run, opened, live, runs, names }: FormProps) {
               {/* en WebKit el texto de un nombre largo se sale del selector y ensancha la página; recortarse a sí mismo no toca el anillo de foco */}
               <select value={choice} onChange={(e) => choose(e.target.value)} className={`${inputClass} overflow-hidden`}>
                 <option value="" disabled>Elegí uno</option>
-                {day.items.map((i) => <option key={i.id} value={i.id}>{repeated(i.name) ? `${i.name} (${i.block})` : i.name}</option>)}
+                {day.items.map((i, index) => <option key={i.id} value={i.id}>{labels[index].short}</option>)}
                 <option value={NONE}>Ninguno</option>
               </select>
             </label>
+            {chosenLabel && chosenLabel.short !== chosenLabel.full && (
+              <p className="m-0 text-sm [overflow-wrap:anywhere]">{chosenLabel.full}</p>
+            )}
             {item && !gone && (
               <p className="m-0 text-sm text-muted">
                 {item.pending === 0 ? 'Ya están todas hechas' : `Se ${item.pending === 1 ? 'va' : 'van'} a marcar ${plural(item.pending, 'serie', 'series')}`}
