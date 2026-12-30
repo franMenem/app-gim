@@ -326,7 +326,11 @@ test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser
   await page.getByRole('link', { name: 'Ver mis rutinas' }).click()
   await page.getByRole('link', { name: 'Tu cuenta' }).click()
   const second = await page.context().newPage()
+  // la segunda sincroniza al abrir: sin esperar esa respuesta, `hangSync` puede retenerla justo antes de recargar
+  // y después no queda ningún pedido en camino
+  const opened = second.waitForEvent('requestfinished', (r) => new URL(r.url()).pathname === '/api/sync')
   await second.goto('/rutinas')
+  await opened
   await expect(second.getByText('Rutina demo')).toBeVisible()
   // la primera no está sincronizando, así la que queda en camino es la de la segunda
   await expect(page.getByRole('button', { name: 'Sincronizar ahora' })).toBeEnabled()

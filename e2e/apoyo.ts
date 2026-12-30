@@ -140,6 +140,10 @@ export class Device {
     })
     // sin la hoja de compartir del sistema, el respaldo se descarga
     await context.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
+    // en el WebKit de Linux de Playwright 1.65, getSubscription() deja la página congelada
+    await context.addInitScript(() => {
+      if ('PushManager' in window) PushManager.prototype.getSubscription = () => Promise.resolve(null)
+    })
     device.page = await context.newPage()
     // la app queda instalada antes de empezar: el WebKit de Playwright deja el service worker clavado en "installing"
     // si la página se recarga apenas dibuja
