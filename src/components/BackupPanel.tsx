@@ -13,15 +13,17 @@ import { OPEN_SESSION_TEXT } from './OpenSessionNote'
 type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
 type Message = { kind: 'ok' | 'error'; text: string }
 
-/** "1 rutina, 2 sesiones y 3 series"; con `maxes`, `entries`, `runs` y `health`, también los RM, las comidas, las carreras, las lesiones y los pesos. */
+/** "1 rutina, 2 sesiones y 3 series"; con `maxes`, `entries`, `runs`, `health` y `labs`, también los RM, las comidas, las carreras, las lesiones y los pesos, y los análisis. */
 function countsText(
   { routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number, runs?: number, health?: { injuries: number; weights: number },
+  labs?: number,
 ): string {
   const parts = [plural(routines, 'rutina', 'rutinas'), plural(sessions, 'sesión', 'sesiones'), plural(sets, 'serie', 'series')]
   if (maxes !== undefined) parts.push(`${maxes} RM`)
   if (entries !== undefined) parts.push(`${formatInt(entries)} ${entries === 1 ? 'comida anotada' : 'comidas anotadas'}`)
   if (runs !== undefined) parts.push(plural(runs, 'carrera', 'carreras'))
   if (health) parts.push(plural(health.injuries, 'lesión', 'lesiones'), plural(health.weights, 'peso corporal', 'pesos corporales'))
+  if (labs !== undefined) parts.push(plural(labs, 'análisis', 'análisis'))
   const last = parts.pop()
   return `${parts.join(', ')} y ${last}`
 }
@@ -55,6 +57,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const backupFile = useBackupFile()
   const hasMaxes = (useCurrentMaxes()?.size ?? 0) > 0
   const cloud = useAccount()
+  const isOwner = cloud.account?.isOwner === true
   const tracked = useReminderViews()?.some(v => v.plan?.unit !== undefined) ?? false
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
@@ -99,9 +102,14 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       // con cuenta primero se baja todo: lo que este dispositivo no tiene reaparecería después
       const before = await cloud.syncNow()
       if (before !== 'ok' && before !== 'not_connected') return setMessage({ kind: 'error', text: RESTORE_BLOCKED[before] })
-      await importBackup(backup)
+      const { draftDiscarded, labsSkipped } = await importBackup(backup, undefined, { isOwner })
       setPending(undefined)
-      setMessage({ kind: 'ok', text: 'Listo: se restauraron tus datos.' })
+      const notes = [
+        'Listo: se restauraron tus datos.',
+        ...(draftDiscarded ? ['Se descartó la carga de análisis que tenías sin terminar.'] : []),
+        ...(labsSkipped > 0 ? ['Los análisis del archivo no se restauraron: solo los guarda la cuenta dueña.'] : []),
+      ]
+      setMessage({ kind: 'ok', text: notes.join(' ') })
       // y después se sube lo restaurado; si no sale ahora, queda pendiente
       if (before === 'ok') void cloud.syncNow().catch(() => undefined)
     } catch (error) {
@@ -137,7 +145,13 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const health = pending?.backup.injuries && { injuries: pending.backup.injuries.length, weights: pending.backup.bodyWeights?.length ?? 0 }
   const countsHealth = !!health && (health.injuries + health.weights > 0 || hereHealth)
   const keepsHealth = pending !== undefined && health === undefined && hereHealth
-  const keepsSomething = keepsFood || keepsWater || keepsDiet || keepsRuns || keepsHealth
+  // y con los análisis, que solo restaura la cuenta dueña
+  const broughtLabs = pending?.backup.labReports
+  const hereLabs = current?.labs ?? 0
+  const countsLabs = isOwner && broughtLabs !== undefined && (broughtLabs.length > 0 || hereLabs > 0)
+  const keepsLabs = pending !== undefined && hereLabs > 0 && (broughtLabs === undefined || !isOwner)
+  const skipsLabs = !isOwner && (broughtLabs?.length ?? 0) > 0
+  const keepsSomething = keepsFood || keepsWater || keepsDiet || keepsRuns || keepsHealth || keepsLabs
 
   const detail =
     backupFile === undefined
@@ -166,6 +180,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           onClick={() => fileInput.current?.click()}
         />
       </ListCard>
+      {(current?.labs ?? 0) > 0 && <p className="m-0 text-[13px] text-muted">Incluye tus análisis. Guardalo en un lugar seguro.</p>}
       <input
         ref={fileInput}
         type="file"
@@ -188,14 +203,14 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       {pending && (
         <div className="flex flex-col gap-2 rounded-xl bg-warnbg p-3.5">
           <p className="m-0 text-sm font-semibold text-warn">
-            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined, countsRuns ? broughtRuns.length : undefined, countsHealth ? health : undefined)}.
+            El respaldo tiene {countsText(pending.counts, countedMaxes, countsFood ? brought.length : undefined, countsRuns ? broughtRuns.length : undefined, countsHealth ? health : undefined, countsLabs ? broughtLabs.length : undefined)}.
           </p>
           {restoredMaxes === undefined && hasMaxes && (
             <p className="m-0 text-sm font-semibold text-warn">Este respaldo no trae RM: los de este dispositivo se conservan.</p>
           )}
           {current && (
             <p className="m-0 text-sm font-semibold text-warn">
-              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined, countsRuns ? hereRuns : undefined, countsHealth ? current : undefined)}.
+              Hoy tenés en el teléfono {countsText(current, undefined, countsFood ? current.entries : undefined, countsRuns ? hereRuns : undefined, countsHealth ? current : undefined, countsLabs ? hereLabs : undefined)}.
             </p>
           )}
           {keepsReminders && <p className="m-0 text-sm font-semibold text-warn">Los avisos y lo tomado quedan como están.</p>}
@@ -204,6 +219,8 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           {keepsDiet && <p className="m-0 text-sm font-semibold text-warn">Tu dieta y lo anotado sin calorías quedan como están.</p>}
           {keepsRuns && <p className="m-0 text-sm font-semibold text-warn">Las carreras quedan como están.</p>}
           {keepsHealth && <p className="m-0 text-sm font-semibold text-warn">Las lesiones y el peso corporal quedan como están.</p>}
+          {keepsLabs && <p className="m-0 text-sm font-semibold text-warn">Tus análisis quedan como están.</p>}
+          {skipsLabs && <p className="m-0 text-sm font-semibold text-warn">Los análisis del archivo no se restauran: solo los guarda la cuenta dueña.</p>}
           {(tracked || pending.backup.reminderPlans?.some(p => p.unit !== undefined)) && (
             <p className="m-0 text-sm font-semibold text-warn">Después revisá las cantidades de tus suplementos.</p>
           )}

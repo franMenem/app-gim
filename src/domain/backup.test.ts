@@ -57,6 +57,13 @@ function validBackup(): BackupV1 {
       { id: 'c1', ...stamp, day: '2026-10-20', name: 'Ronda lunar', distanceMeters: 5000, durationSeconds: 1880, notes: 'suave' },
       { id: 'c2', ...stamp, day: '2026-10-21', name: 'Ronda solar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90 },
     ],
+    labReports: [{
+      id: 'lab1', ...stamp, day: '2026-10-20', lab: 'Ficticio', note: 'nota', source: 'manual',
+      results: [
+        { id: 'res1', name: 'Glucosa', sample: 'sangre', valueText: '104', unit: 'mg/dL', refText: '70 a 110', labMark: 'H', labAlert: false },
+        { id: 'res2', name: 'Leucocitos', sample: 'orina', valueText: 'No detectable' },
+      ],
+    }],
   }
 }
 

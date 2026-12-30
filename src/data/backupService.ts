@@ -3,6 +3,7 @@ import { readNotes } from './sync/outbox'
 import { createMetaRepo } from './dexie/meta'
 import type { BackupV1 } from '../domain/backup'
 import { dietWritten } from '../domain/food/diet'
+import { forgetLabReports, LAB_DRAFT_KEY } from './labs/local'
 import { isKeptMetaKey, nextStamp, sawStamp, SYNCED_TABLES, trackDelete, trackPut, type SyncedTable } from './sync/track'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -38,6 +39,7 @@ export async function exportBackup(db: GymDb = appDb): Promise<BackupV1> {
     injuries: await db.injuries.toArray(),
     bodyWeights: await db.bodyWeights.toArray(),
     bodyweightExercises: await db.bodyweightExercises.toArray(),
+    labReports: await db.labReports.toArray(),
   }))
 }
 
@@ -48,6 +50,9 @@ export class OpenSessionError extends Error {
     this.name = 'OpenSessionError'
   }
 }
+
+/** Lo que hay que avisar de una restauración: si descartó una carga de análisis y cuántos análisis salteó. */
+export type RestoreResult = { draftDiscarded: boolean; labsSkipped: number }
 
 /**
  * Reemplaza todos los datos (y `meta`, menos las claves de la cuenta y las de un traspaso a medias) por los del respaldo,
@@ -62,16 +67,21 @@ export class OpenSessionError extends Error {
  *
  * Sin cuenta solo cambia este dispositivo: cada fila conserva la fecha del archivo y nada se anota como borrado. Al
  * entrar se mezcla con lo de la cuenta (gana lo más nuevo y lo que falta vuelve): un respaldo viejo nunca pisa ni borra.
+ *
+ * Los análisis solo los guarda la cuenta dueña: sin `isOwner` los del archivo se saltean y los de acá quedan. Restaurar
+ * siempre descarta la carga de análisis sin terminar.
  */
-export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void> {
-  await db.transaction('rw', db.tables, async () => {
+export async function importBackup(b: BackupV1, db: GymDb = appDb, { isOwner = false } = {}): Promise<RestoreResult> {
+  return db.transaction('rw', db.tables, async () => {
     // se comprueba acá adentro: la sincronización pudo traer una mientras se confirmaba
     if (await findOpenSession(db)) throw new OpenSessionError()
     const connected = (await db.meta.get('cloudConnectedAt')) !== undefined
     const metaKeys = (await db.meta.toCollection().primaryKeys()) as string[]
+    const draftDiscarded = metaKeys.includes(LAB_DRAFT_KEY)
+    const labsSkipped = isOwner ? 0 : (b.labReports?.length ?? 0)
     await db.meta.bulkDelete(metaKeys.filter(key => !isKeptMetaKey(key)))
     // las fechas del archivo también son fechas vistas: los cambios siguientes tienen que quedar por encima
-    const brought = SYNCED_TABLES.filter(table => b[table] !== undefined)
+    const brought = SYNCED_TABLES.filter(table => b[table] !== undefined && (isOwner || table !== 'labReports'))
     for (const table of brought) for (const row of b[table]!) await sawStamp(db, row.updatedAt)
     const stamp = connected ? await nextStamp(db) : undefined
     const restored = new Set<string>()
@@ -85,6 +95,7 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
       await store.bulkAdd(rows)
       if (stamp !== undefined) await trackDelete(db, table, gone.map(id => ({ id, updatedAt: stamp })))
       await trackPut(db, table, rows)
+      if (table === 'labReports') await forgetLabReports(db, new Set(gone))
       for (const id of kept) restored.add(`${table}:${id}`)
     }
     // sin cuenta, lo anotado de una fila que ya no está viajaría como borrado: se descarta
@@ -93,6 +104,7 @@ export async function importBackup(b: BackupV1, db: GymDb = appDb): Promise<void
       await db.outbox.bulkDelete(gone)
     }
     await db.meta.put({ key: 'lastBackupAt', value: new Date().toISOString() })
+    return { draftDiscarded, labsSkipped }
   })
 }
 
@@ -102,7 +114,7 @@ export async function markBackupDone(now: Date, db: GymDb = appDb): Promise<void
 
 /**
  * Hay que recordarlo si pasaron 7 días desde el último respaldo (o nunca hubo uno) y después hubo sesiones terminadas,
- * comida anotada (con o sin cantidad), agua anotada, carreras o cambios en las lesiones o el peso corporal.
+ * comida anotada (con o sin cantidad), agua anotada, carreras o cambios en las lesiones, el peso corporal o los análisis.
  * Con cuenta y sincronizado en la última semana, los datos ya están a salvo y no se recuerda.
  */
 export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<boolean> {
@@ -122,16 +134,18 @@ export async function backupReminderDue(now: Date, db: GymDb = appDb): Promise<b
   if ((await db.foodMarks.filter(m => last === undefined || new Date(m.createdAt) > last).limit(1).count()) > 0) return true
   if ((await db.waterLogs.filter(l => last === undefined || new Date(l.createdAt) > last).limit(1).count()) > 0) return true
   const changed = (row: { updatedAt: string }) => last === undefined || new Date(row.updatedAt) > last
+  if ((await db.labReports.filter(changed).limit(1).count()) > 0) return true
   return (await db.injuries.filter(changed).limit(1).count()) > 0 || (await db.bodyWeights.filter(changed).limit(1).count()) > 0
 }
 
-export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number; injuries: number; weights: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number; /** Falta si no hay. */ runs?: number }
+export type DataCounts = { routines: number; sessions: number; sets: number; entries: number; /** Avisos y tomas. */ reminders: number; /** Vasos, botellas, objetivos y tamaños. */ water: number; injuries: number; weights: number; /** Dieta, pautas y anotados sin cantidad; falta si no hay. */ diet?: number; /** Falta si no hay. */ runs?: number; /** Análisis; falta si no hay. */ labs?: number }
 
 /** Cuánto hay hoy en el teléfono (lo que reemplazaría una restauración). */
 export async function countData(db: GymDb = appDb): Promise<DataCounts> {
-  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals, db.dietDays, db.dietNotes, db.foodMarks, db.runs, db.injuries, db.bodyWeights], async () => {
+  return db.transaction('r', [db.routines, db.sessions, db.setLogs, db.foodEntries, db.reminders, db.reminderLogs, db.waterLogs, db.waterGoals, db.dietDays, db.dietNotes, db.foodMarks, db.runs, db.injuries, db.bodyWeights, db.labReports], async () => {
     const diet = dietWritten(await db.dietDays.toArray(), await db.dietNotes.toArray()) + (await db.foodMarks.count())
     const runs = await db.runs.count()
+    const labs = await db.labReports.count()
     return {
       routines: await db.routines.count(),
       sessions: await db.sessions.count(),
@@ -143,6 +157,7 @@ export async function countData(db: GymDb = appDb): Promise<DataCounts> {
       weights: await db.bodyWeights.count(),
       ...(diet > 0 && { diet }),
       ...(runs > 0 && { runs }),
+      ...(labs > 0 && { labs }),
     }
   })
 }

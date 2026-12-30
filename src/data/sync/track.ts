@@ -18,6 +18,7 @@ export const SYNCED_TABLES = [
   'injuries', 'bodyWeights', 'bodyweightExercises',
   'dietDays', 'dietNotes', 'foodMarks',
   'runs',
+  'labReports',
 ] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 

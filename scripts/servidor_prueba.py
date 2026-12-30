@@ -2,12 +2,14 @@
 
 Levanta un Postgres temporal (el mismo de las pruebas del servidor), lo migra, crea las cuentas de prueba y atiende en
 el puerto de `PORT` (8790 si falta). Nunca lee `.env.local`. Se apaga con SIGTERM, con Ctrl+C o al cerrarse su entrada
-estándar (así no queda colgado si muere quien lo lanzó), y al apagarse borra la base.
+estándar (así no queda colgado si muere quien lo lanzó), y al apagarse borra la base. Con `URL_FILE`, deja ahí la
+dirección de la base temporal, para que un recorrido pueda mirar qué quedó guardado.
 """
 
 import os
 import signal
 import threading
+from pathlib import Path
 
 import psycopg
 import uvicorn
@@ -65,6 +67,8 @@ def main() -> None:
             conn.execute("create database recorrido")
         migrate(url("recorrido"))
         create_accounts(url("recorrido"), ACCOUNTS)
+        if target := os.environ.get("URL_FILE"):
+            Path(target).write_text(url("recorrido"))
         os.environ.update(
             DATABASE_URL=url("recorrido"),
             COOKIE_SECRET="secreto-de-prueba-para-firmar",

@@ -71,8 +71,8 @@ const reserveOf = async (db: GymDb, accountId: string): Promise<Reserve | undefi
 }
 const copies = async (db: GymDb) => (await db.snapshots.toArray()).map(s => ({ ...s, backup: JSON.parse(s.json) as BackupV1 }))
 
-async function move(source: GymDb, target: GymDb, accountId = ANA, what: 'own' | 'own+free' = 'own+free') {
-  await reserve(source, accountId, what)
+async function move(source: GymDb, target: GymDb, accountId = ANA, what: 'own' | 'own+free' = 'own+free', isOwner = false) {
+  await reserve(source, accountId, what, isOwner)
   await copyInto(source, target, accountId)
   await finishTransfer(target, accountId, open)
 }
@@ -202,10 +202,11 @@ describe('traspaso', () => {
     await source.injuries.add({ id: 'x1', ...stamp, name: 'Hombro', isActive: true })
     await source.bodyWeights.add({ id: day, ...stamp, day, kg: 80 })
     await source.bodyweightExercises.add({ id: 'dominadas', ...stamp, exerciseName: 'Dominadas' })
+    await source.labReports.add({ id: 'lab1', ...stamp, day, source: 'manual', results: [{ id: 'r', name: 'Glucosa', sample: 'sangre', valueText: '90' }] })
     const before = await rowsOf(source)
     for (const table of SYNCED_TABLES) expect(before[table].length, table).toBeGreaterThan(0)
 
-    await move(source, target)
+    await move(source, target, ANA, 'own+free', true) // los análisis solo pasan a la dueña
 
     expect(await rowsOf(target)).toEqual(before)
     expect(keysOf(await rowsOf(source))).toEqual([])
@@ -392,7 +393,8 @@ describe('traspaso', () => {
     const before = await rowsOf(source)
     await move(source, target)
 
-    expect(await rowsOf(target)).toEqual(before)
+    const after = await rowsOf(target)
+    for (const table of SYNCED_TABLES) expect(after[table], table).toEqual(before[table])
     expect(keysOf(await rowsOf(source))).toEqual([])
     expect(await source.outbox.count()).toBe(0)
     expect(await target.snapshots.count()).toBe(2)
@@ -508,7 +510,8 @@ describe.each(HANGING)('cargado después sobre algo reservado: %s', (_case, add)
     await move(source, target, ANA, 'own')
 
     expect(keysOf(await rowsOf(target))).toEqual(expect.arrayContaining(added))
-    expect(await rowsOf(target)).toEqual(before)
+    const after = await rowsOf(target)
+    for (const table of SYNCED_TABLES) expect(after[table], table).toEqual(before[table])
     expect(keysOf(await rowsOf(source))).toEqual([])
   })
 

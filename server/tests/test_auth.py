@@ -72,7 +72,7 @@ def everything(url):
                 "food_entries", "custom_foods", "calorie_goals", "exercise_aliases",
                 "water_logs", "water_goals", "reminder_plans", "stock_events",
                 "injuries", "body_weights", "bodyweight_exercises",
-                "diet_days", "diet_notes", "food_marks", "runs",
+                "diet_days", "diet_notes", "food_marks", "runs", "lab_reports",
             ]
         }
 

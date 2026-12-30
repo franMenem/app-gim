@@ -6,6 +6,7 @@ import { CloudProvider } from '../data/CloudProvider'
 import { db } from '../data/db'
 import { createFakeServer } from '../data/sync/fakeServer'
 import { renderScreen, repos, resetDb, seedRoutine } from '../test/renderScreen'
+import { labData } from '../data/labs/testLabs'
 import { BackupPanel } from './BackupPanel'
 
 beforeEach(resetDb)
@@ -327,5 +328,62 @@ describe('BackupPanel y el perfil', () => {
     await choose(old)
     expect(screen.getByText('Las lesiones y el peso corporal quedan como están.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reemplazar los demás datos' })).toBeInTheDocument()
+  })
+})
+
+describe('BackupPanel y los análisis', () => {
+  const INCLUDES = 'Incluye tus análisis. Guardalo en un lugar seguro.'
+  const KEPT_LABS = 'Tus análisis quedan como están.'
+  const SKIPPED = 'Los análisis del archivo no se restauran: solo los guarda la cuenta dueña.'
+  const owner = { id: 'd1', username: 'duena', isOwner: true }
+  const save = () => repos.labs.save(labData())
+
+  async function chooseAs(account: typeof owner | undefined, backup: unknown) {
+    const view = renderScreen('/cuenta', {
+      '/cuenta': <CloudProvider api={createFakeServer().api()} account={account}><BackupPanel blocked={false} /></CloudProvider>,
+    })
+    await view.user.upload(screen.getByLabelText('Archivo de respaldo'), file(backup))
+    await screen.findByText(/^Hoy tenés en el teléfono/)
+    return view
+  }
+
+  test('avisa que el respaldo los incluye solo si hay alguno', async () => {
+    const view = renderScreen('/cuenta', { '/cuenta': <BackupPanel blocked={false} /> })
+    await screen.findByText(/Nunca hiciste uno/)
+    expect(screen.queryByText(INCLUDES)).toBeNull()
+    await save()
+    expect(await screen.findByText(INCLUDES)).toBeInTheDocument()
+    view.unmount()
+  })
+
+  test('la confirmación dice cuántos hay ahora y cuántos trae el archivo, y avisa que se descartó la carga', async () => {
+    await save()
+    const backup = await exportBackup()
+    await save()
+    await repos.labs.saveDraft({ source: 'manual', results: [] })
+    const { user } = await chooseAs(owner, backup)
+    expect(screen.getByText('El respaldo tiene 0 rutinas, 0 sesiones, 0 series y 1 análisis.')).toBeInTheDocument()
+    expect(screen.getByText('Hoy tenés en el teléfono 0 rutinas, 0 sesiones, 0 series y 2 análisis.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar todos mis datos' }))
+    expect(await screen.findByText(/Listo: se restauraron tus datos\. Se descartó la carga de análisis/)).toBeInTheDocument()
+    expect(await db.labReports.count()).toBe(1)
+  })
+
+  test('un respaldo de antes de los análisis dice que quedan como están', async () => {
+    await save()
+    const { labReports: _l, ...old } = await exportBackup()
+    await chooseAs(owner, old)
+    expect(screen.getByText(KEPT_LABS)).toBeInTheDocument()
+  })
+
+  test('en una cuenta que no es la dueña avisa que no se restauran', async () => {
+    await save()
+    const backup = await exportBackup()
+    await db.labReports.clear()
+    const { user } = await chooseAs(undefined, backup)
+    expect(screen.getByText(SKIPPED)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reemplazar todos mis datos' }))
+    expect(await screen.findByText(/Listo: se restauraron tus datos\. Los análisis del archivo no se restauraron/)).toBeInTheDocument()
+    expect(await db.labReports.count()).toBe(0)
   })
 })

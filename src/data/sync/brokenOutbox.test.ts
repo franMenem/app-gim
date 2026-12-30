@@ -115,7 +115,7 @@ describe('una anotación sin valor', () => {
     await brokenSession()
     await expect(backupReminderDue(new Date(), phone.db)).resolves.toBeTypeOf('boolean')
     await expect(retryAfterUpdate(phone.db, '2')).resolves.toBeUndefined()
-    await expect(importBackup(await exportBackup(phone.db), phone.db)).resolves.toBeUndefined()
+    await expect(importBackup(await exportBackup(phone.db), phone.db)).resolves.toEqual({ draftDiscarded: false, labsSkipped: 0 })
     expect((await readNotes(phone.db)).every(Boolean)).toBe(true)
   })
 })

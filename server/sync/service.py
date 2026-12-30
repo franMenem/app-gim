@@ -85,6 +85,18 @@ def _rejection(change: Any, reason: str) -> dict:
     }
 
 
+def _without_owner_only(incoming: list[Incoming]) -> tuple[list[Incoming], list[dict]]:
+    """Lo que puede mandar una cuenta que no es la dueña, y el rechazo del resto, fila por fila."""
+    allowed, denied = [], []
+    for change in incoming:
+        name, id = change.key
+        if TABLES[name].owner_only:
+            denied.append({"table": name, "id": _echo(id), "reason": "solo la cuenta dueña"})
+        else:
+            allowed.append(change)
+    return allowed, denied
+
+
 def _load(conn: psycopg.Connection, owner_id: str, incoming: list[Incoming]) -> dict[Key, dict]:
     """Las filas que ya existen entre las que llegaron, en una sola consulta."""
     ids: dict[str, list[str]] = {}
@@ -225,10 +237,13 @@ def sync(
         # Un pedido por dueño a la vez: así el orden de `rev` es el de confirmación y nadie saltea un cambio.
         store.lock(conn, owner_id)
         # mientras se esperaba el candado la cuenta pudo borrarse, suspenderse o cambiar de contraseña
-        current_account(conn, owner_id, session_version)
+        account = current_account(conn, owner_id, session_version)
         own, reset = _identity(conn, cursor, server_id)
         if reset:  # sin aplicar nada: el dispositivo vuelve a mandar todo
             return {"serverId": own, "reset": True, "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
+        if not account.is_owner:
+            incoming, denied = _without_owner_only(incoming)
+            rejected += denied
         state = _load(conn, owner_id, incoming)
         changed, stale = _merge(state, incoming)
         _save(conn, owner_id, state, changed)

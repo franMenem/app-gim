@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect, type ReactElement } from 'react'
+import { matchPath, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { RouteErrorBoundary } from '../components/ErrorBoundary'
 import { UpdateBanner } from '../components/UpdateBanner'
@@ -30,6 +30,11 @@ import { FoodCustom } from './routes/FoodCustom'
 import { FoodGoal } from './routes/FoodGoal'
 import { FoodNoted } from './routes/FoodNoted'
 import { History } from './routes/History'
+import { LabDetail } from './routes/LabDetail'
+import { LabEdit } from './routes/LabEdit'
+import { LabHistory } from './routes/LabHistory'
+import { LabQuestions } from './routes/LabQuestions'
+import { Labs } from './routes/Labs'
 import { Home } from './routes/Home'
 import { Profile } from './routes/Profile'
 import { Progress } from './routes/Progress'
@@ -53,6 +58,12 @@ function Placeholder({ title }: { title: string }) {
       <h1 className="font-display text-3xl font-bold">{title}</h1>
     </main>
   )
+}
+
+/** Análisis es solo de la cuenta dueña, también si se escribe la dirección. */
+function OwnerOnly({ children }: { children: ReactElement }) {
+  const { account } = useAccount()
+  return account?.isOwner ? children : <Navigate to="/cuenta" replace />
 }
 
 /** La dirección que manda `avisos-sw.js`, si es de Avisos en esta app. */
@@ -164,6 +175,12 @@ export function App() {
           <Route path="/cuenta" element={<Account />} />
           <Route path="/perfil" element={<Profile />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
+          <Route path="/analisis" element={<OwnerOnly><Labs /></OwnerOnly>} />
+          <Route path="/analisis/nuevo" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
+          <Route path="/analisis/:id/editar" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
+          <Route path="/analisis/:id" element={<OwnerOnly><LabDetail /></OwnerOnly>} />
+          <Route path="/analisis/:id/evolucion/:resultado" element={<OwnerOnly><LabHistory /></OwnerOnly>} />
+          <Route path="/analisis/:id/consulta" element={<OwnerOnly><LabQuestions /></OwnerOnly>} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>
       </RouteErrorBoundary>

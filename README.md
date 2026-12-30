@@ -89,12 +89,12 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 
 | Dónde | Qué |
 |---|---|
-| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, carreras, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
+| Servidor | El usuario, la huella de la contraseña (`scrypt`, nunca la contraseña), si es la cuenta dueña o está suspendida, y lo de cada cuenta: rutinas, sesiones, series, RM, carreras, avisos y lo tomado (con las horas, las dosis y las compras de los suplementos), y lo de Comida (lo anotado, los alimentos propios, los objetivos de calorías, la dieta y sus pautas). También los datos de salud del perfil: lesiones y cómo quedaron, peso corporal y los ejercicios marcados con peso corporal. De la cuenta dueña, también sus análisis de laboratorio: fecha, laboratorio, nota y cada resultado con su unidad, su referencia y la marca del laboratorio; no se guardan fotos ni archivos, el servidor no acepta análisis de otras cuentas, y al borrar uno se vacía su contenido (quedan su identificador y las fechas de carga y de borrado). Si un teléfono tiene los avisos prendidos, también su dirección para notificaciones y su zona horaria |
 | Servidor, un rato | La huella de cada link de un solo uso y los intentos fallidos de ingreso (usuario y huella de la dirección de red; lo de más de un día se borra) |
-| Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña |
+| Dispositivo | Los datos de cada cuenta que entró ahí y los que hayan quedado de cuando se usaba sin cuenta. No se guarda ninguna contraseña. De los análisis, además, la carga sin terminar; en el respaldo que descargás van sin cifrar |
 
 - Desde la app, cada cuenta ve solo lo suyo. En pantalla, la cuenta dueña ve los nombres de usuario, no los entrenamientos, los avisos ni la comida. Pero como puede generar un link de contraseña, podría usarlo para entrar a la cuenta de otra persona; esa persona se enteraría porque su contraseña deja de andar.
-- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos, lo que comés, tus lesiones y tu peso incluidos.
+- Quien administra la base de datos sí puede leer todo lo que hay en ella, entrenamientos, avisos, lo que comés, tus lesiones, tu peso y los análisis incluidos.
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
 

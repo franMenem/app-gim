@@ -5,6 +5,9 @@ import type { RenameKind } from '../domain/rename'
 import type { Stock } from '../domain/stock'
 import type { NewNoted } from '../domain/food/diet'
 import type { InjuryEntry } from '../domain/pains'
+import type { CopiedRanges } from '../domain/labs/copy'
+import type { LabReport, LabResult, LabSource } from '../domain/labs/types'
+import type { SyncOutcome } from './sync/protocol'
 import type {
   BodyWeight, BodyweightExercise,
   CalorieGoal, CustomFood, DietDay, DietItem, DietNote, ExerciseAlias, ExerciseMax, FoodEntry, FoodMark, ItemDraft, Reminder, ReminderLog, ReminderPlan, Routine,
@@ -238,7 +241,51 @@ export interface ProfileRepo {
   setMarked(exerciseName: string, marked: boolean): Promise<void>
 }
 
+/** Lo que se guarda de un análisis. */
+export type LabData = Omit<LabReport, 'id' | 'createdAt' | 'updatedAt'>
+/** Un renglón a medio cargar. */
+export type LabDraftRow = Partial<LabResult> & { id: string }
+/** La carga sin terminar. Con `reportId` edita ese análisis, y `baseUpdatedAt` es su `updatedAt` al empezar. */
+export type LabDraft = {
+  reportId?: string
+  baseUpdatedAt?: string
+  day?: string
+  lab?: string
+  note?: string
+  source: LabSource
+  results: LabDraftRow[]
+  /** Los renglones que sumó "Usar los mismos renglones", como quedaron, y de qué análisis; no viajan al guardar. */
+  copiedFrom?: { id: string; rows: LabResult[] }
+  /** Las unidades y rangos copiados, para vaciarlos si cambia el laboratorio. */
+  copied?: CopiedRanges
+  /** El laboratorio con el que se copiaron. */
+  copiedLab?: string
+}
+/**
+ * `report`: qué pasó con lo que edita. `new`: es un análisis nuevo; `same`: sigue igual; `changed`: cambió (quizás en
+ * otro dispositivo); `gone`: ya no está y no se puede guardar.
+ */
+export type LabDraftState = { draft: LabDraft; report: 'new' | 'same' | 'changed' | 'gone' }
+
+export interface LabRepo {
+  list(): Promise<LabReport[]>                                                // por fecha de extracción, el más nuevo primero
+  get(id: string): Promise<LabReport | undefined>
+  save(data: LabData): Promise<LabReport>                                     // y descarta el borrador de análisis nuevo
+  /**
+   * `baseUpdatedAt`: el `updatedAt` sobre el que se editó. Si ya no está, `LabGoneError`; si cambió,
+   * `LabChangedError` (para guardar lo propio igual, volver a llamar con el `updatedAt` actual).
+   */
+  update(id: string, data: LabData, baseUpdatedAt: string): Promise<LabReport>
+  remove(id: string): Promise<void>                                           // también de las copias internas y el borrador
+  /** `sync` corre antes; si no sale, `LabRemoveAllError` y no se borra nada. */
+  removeAll(sync: () => Promise<SyncOutcome>): Promise<void>
+  draft(): Promise<LabDraftState | undefined>
+  saveDraft(draft: LabDraft): Promise<void>                                   // reemplaza el que haya; `LabGoneError` si ya no está lo que edita
+  discardDraft(): Promise<void>
+  blockedIds(): Promise<string[]>                                             // los que el servidor rechazó
+}
+
 export type Repos = {
   aliases: AliasRepo; routines: RoutineRepo; sessions: SessionRepo; history: HistoryRepo; maxes: MaxRepo; meta: MetaRepo; reminders: ReminderRepo; food: FoodRepo; water: WaterRepo; diet: DietRepo; runs: RunRepo
-  profile: ProfileRepo
+  profile: ProfileRepo; labs: LabRepo
 }

@@ -102,13 +102,13 @@ async function installTen(): Promise<Dexie> {
 
 beforeEach(() => Dexie.delete(NAME))
 
-describe('actualización a la versión 11', () => {
+describe('actualización a la versión 12', () => {
   test.each([1, 2, 3, 4, 5, 6] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
     await install(version)
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(11)
+      expect(db.verno).toBe(12)
       const there = new Map(rowsAt(version).map(([table, , row]) => [table, [row]]))
       for (const table of SYNCED_TABLES) expect(await db.table(table).toArray(), table).toEqual(there.get(table) ?? [])
       // la 1 no anotaba: al pasar por la 2 se anota lo que había. Las demás conservan lo suyo tal cual
@@ -190,7 +190,7 @@ describe('actualización a la versión 11', () => {
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(11)
+      expect(db.verno).toBe(12)
       expect(await db.foodMarks.toArray()).toEqual([MARK])
       expect(await db.routines.toArray()).toEqual([ROUTINE])
       expect((await db.outbox.toArray()).map(o => o.key)).toEqual(['foodMarks:k1'])
@@ -200,7 +200,26 @@ describe('actualización a la versión 11', () => {
     }
   })
 
-  test('una página vieja que quedó abierta sigue leyendo y escribiendo con la base ya en 11', async () => {
+  test('desde la 11: suma los análisis sin tocar lo que había', async () => {
+    const old = await installTen()
+    old.version(11).stores({ runs: 'id, day' })
+    await old.open()
+    const run = { id: 'c', ...stamp, day: '2026-10-01', name: 'Ronda lunar', distanceMeters: 1000 }
+    await old.table('runs').add(run)
+    old.close()
+    const db = new GymDb(NAME)
+    await db.open()
+    try {
+      expect(db.verno).toBe(12)
+      expect(await db.runs.toArray()).toEqual([run])
+      expect((await db.outbox.toArray()).map(o => o.key)).toEqual(['foodMarks:k1'])
+      expect(await db.labReports.where('day').equals('2026-10-01').count()).toBe(0)
+    } finally {
+      db.close()
+    }
+  })
+
+  test('una página vieja que quedó abierta sigue leyendo y escribiendo con la base ya en 12', async () => {
     const old = await installTen()
     await old.open()
     const db = new GymDb(NAME)
@@ -221,9 +240,9 @@ describe('actualización a la versión 11', () => {
     const db = new GymDb(NAME)
     await db.open()
     try {
-      expect(db.verno).toBe(11)
+      expect(db.verno).toBe(12)
       expect(db.tables.map(t => t.name)).toEqual(expect.arrayContaining([...SYNCED_TABLES, 'meta', 'outbox', 'snapshots']))
-      expect(SYNCED_TABLES).toHaveLength(23)
+      expect(SYNCED_TABLES).toHaveLength(24)
       expect(await db.meta.count()).toBe(0)
       expect(await db.outbox.count()).toBe(0)
     } finally {

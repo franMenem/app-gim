@@ -1,0 +1,90 @@
+import { resolveAmbiguity, rowAmbiguity } from './ambiguity'
+import { parseValue } from './numbers'
+
+const num = (value: number, decimals: number) => ({ kind: 'number', value, decimals })
+const signed = (sign: string, value: number, decimals: number) => ({ kind: 'signed', sign, value, decimals })
+const text = (value: string) => ({ kind: 'text', text: value })
+
+test.each([
+  ['104', num(104, 0)], ['0', num(0, 0)], ['0,5', num(0.5, 1)], ['12.345,6', num(12345.6, 1)], ['6,500', num(6.5, 3)],
+  ['1.234.567', num(1234567, 0)], ['1.234.567,8', num(1234567.8, 1)], ['0.98', num(0.98, 2)], ['6.5', num(6.5, 1)],
+  ['6.5000', num(6.5, 4)], ['0.000', num(0, 3)], ['0.500', num(0.5, 3)], ['-0.500', num(-0.5, 3)], ['1234.567', num(1234.567, 3)],
+  ['<0.500', signed('<', 0.5, 3)], ['-5', num(-5, 0)], ['−2,5', num(-2.5, 1)], ['–3', num(-3, 0)],
+  ['—3', num(-3, 0)], ['-0', num(0, 0)], ['  104  ', num(104, 0)], [' 104 ​', num(104, 0)],
+  ['<0,01', signed('<', 0.01, 2)], ['< 5', signed('<', 5, 0)], ['>1.000.000', signed('>', 1000000, 0)],
+  ['≤5', signed('≤', 5, 0)], ['≥ 60', signed('≥', 60, 0)], ['<\u00a05', signed('<', 5, 0)], ['< -2', signed('<', -2, 0)],
+])('parseValue(%j)', (input, expected) => expect(parseValue(input)).toEqual(expected))
+
+test.each([
+  'No detectable', 'trazas', '1/80', 'Negativo', '', '1.2.3', '1.23.456', '1234.567.890', '1.5,6', '1,2,3', '1,234,567.8',
+  '1,23.4', '12 345', '10-20', '5,', ',5', '.5', '104 mg/dL', '<', '++', '+5', '<<5', '1e5', '14/12/2026', '9'.repeat(400),
+])('parseValue(%j) queda como texto', (input) => expect(parseValue(input)).toEqual(text(input.trim())))
+
+const reading = (choice: string, value: number, t: string, decimals: number) => ({ choice, value, text: t, decimals })
+
+test.each([
+  ['1.015', reading('mayor', 1015, '1015', 0), reading('menor', 1.015, '1,015', 3)],
+  ['12.500', reading('mayor', 12500, '12500', 0), reading('menor', 12.5, '12,500', 3)],
+  ['6.500', reading('mayor', 6500, '6500', 0), reading('menor', 6.5, '6,500', 3)],
+  ['-6.500', reading('mayor', -6500, '-6500', 0), reading('menor', -6.5, '-6,500', 3)],
+  ['<1.000', reading('mayor', 1000, '<1000', 0), reading('menor', 1, '<1,000', 3)],
+  ['1,234.5', reading('mayor', 1234.5, '1234,5', 1), reading('menor', 1.2345, '1,2345', 4)],
+])('parseValue(%j) es ambiguo, con sus dos lecturas', (input, mayor, menor) => {
+  expect(parseValue(input)).toMatchObject({ kind: 'ambiguous', readings: [mayor, menor] })
+})
+
+test('el signo del ambiguo se conserva', () => {
+  expect(parseValue('<1.000')).toMatchObject({ kind: 'ambiguous', sign: '<' })
+})
+
+test('lo que se elige ya no es ambiguo', () => {
+  for (const t of ['6500', '6,500', '1234,5', '1,2345', '<1000']) expect(parseValue(t).kind).not.toBe('ambiguous')
+})
+
+describe('ambigüedad de un renglón', () => {
+  test('sin ambigüedad no hay nada que preguntar', () => {
+    expect(rowAmbiguity({ valueText: '104', refText: '70 a 110' })).toBeNull()
+    expect(rowAmbiguity({ valueText: 'Negativo' })).toBeNull()
+  })
+
+  test('se pregunta una sola vez para el valor y los límites', () => {
+    const row = { id: 'a', valueText: '6.500', refText: '4.000 - 10.000', unit: '/mm³' }
+    expect(rowAmbiguity(row)?.options).toEqual([
+      { choice: 'mayor', valueText: '6500', refText: '4000 - 10000' },
+      { choice: 'menor', valueText: '6,500', refText: '4,000 - 10,000' },
+    ])
+    expect(resolveAmbiguity(row, 'mayor')).toEqual({ ...row, valueText: '6500', refText: '4000 - 10000' })
+  })
+
+  test('solo en los límites, con prefijo y unidad: se conserva el resto del texto', () => {
+    const row = { valueText: '5200', refText: 'VN: 4.000 – 10.000 /mm3', unit: '/mm³' }
+    expect(resolveAmbiguity(row, 'mayor')).toEqual({ ...row, refText: 'VN: 4000 – 10000 /mm3' })
+  })
+
+  test('los números sin ambigüedad no se tocan', () => {
+    const row = { valueText: '1.020', refText: '1.005 - 1,030' }
+    expect(resolveAmbiguity(row, 'menor')).toEqual({ valueText: '1,020', refText: '1,005 - 1,030' })
+  })
+
+  test('lo que ya era inequívoco no se pregunta ni se reescribe', () => {
+    const row = { valueText: '0.500', refText: '0.100 - 1.200' }
+    expect(rowAmbiguity(row)?.options).toEqual([
+      { choice: 'mayor', valueText: '0.500', refText: '0.100 - 1200' },
+      { choice: 'menor', valueText: '0.500', refText: '0.100 - 1,200' },
+    ])
+    expect(rowAmbiguity(resolveAmbiguity(row, 'menor'))).toBeNull()
+  })
+
+  test('una referencia que la app no interpreta no se toca ni se pregunta', () => {
+    const refText = 'Óptimo: menor de 1.000 · Límite: 1.300'
+    expect(rowAmbiguity({ valueText: '5', refText })).toBeNull()
+    expect(resolveAmbiguity({ valueText: '1.500', refText }, 'mayor')).toEqual({ valueText: '1500', refText })
+  })
+
+  test('dos formas distintas se preguntan una por vez', () => {
+    const row = { valueText: '1,234.5', refText: 'hasta 2.000' }
+    const first = resolveAmbiguity(row, 'mayor')
+    expect(first).toEqual({ valueText: '1234,5', refText: 'hasta 2.000' })
+    expect(resolveAmbiguity(first, 'mayor')).toEqual({ valueText: '1234,5', refText: 'hasta 2000' })
+  })
+})

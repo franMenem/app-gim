@@ -1,0 +1,146 @@
+/** La hoja "Un resultado". Cada tecla queda en el borrador: cerrar la app a la mitad no pierde nada. */
+import { useEffect, useId, useRef, useState } from 'react'
+import type { LabDraftRow } from '../../data/repositories'
+import { resolveAmbiguity, rowAmbiguity, type RowAmbiguity } from '../../domain/labs/ambiguity'
+import type { LabIssue } from '../../domain/labs/checks'
+import { formatNumber } from '../../domain/labs/format'
+import { describeReference } from '../../domain/labs/reference'
+import { LAB_LIMITS } from '../../domain/labs/types'
+import { numberWords } from '../../domain/labs/words'
+import { useVisibleArea } from '../../lib/useVisibleArea'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
+import { Segmented } from '../food/Segmented'
+import { cancelButton, primaryButton, Sheet } from '../Sheet'
+import { asResult, rowHasContent } from './draft'
+import { ISSUE_TEXT, SAMPLES } from './texts'
+
+const field = 'flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-soft'
+const inputClass = 'h-12 w-full min-w-0 flex-none rounded-xl border border-line bg-ground px-3 text-base font-semibold text-fg'
+const amber = 'flex flex-col gap-2.5 rounded-xl border border-powerline bg-powerbg p-3.5'
+const choice = 'min-h-11 rounded-[10px] border border-line2 px-3 py-1.5 text-[15px] font-semibold [overflow-wrap:anywhere] aria-pressed:border-power aria-pressed:bg-surface2'
+
+type Props = {
+  row: LabDraftRow
+  /** Los controles de este renglón. */
+  issues: LabIssue[]
+  onChange(row: LabDraftRow): void
+  /** Deja lo escrito. */
+  onDone(): void
+  onCancel(): void
+  onRemove?(): void
+}
+
+export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove }: Props) {
+  const area = useVisibleArea()
+  const ids = useId()
+  const openedAt = useRef(Date.now())
+  const nameInput = useRef<HTMLInputElement>(null)
+  const valueInput = useRef<HTMLInputElement>(null)
+  // quién tenía el foco antes de que la hoja se lo lleve
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+
+  useEffect(() => {
+    // en un renglón copiado lo que falta es el valor; en uno nuevo, todo
+    if (!rowHasContent(row)) nameInput.current?.focus()
+    else if (!row.valueText) valueInput.current?.focus()
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const result = asResult(row)
+  const ambiguity = rowAmbiguity(result)
+  const reading = ambiguity ? `Primero decinos qué número es ${ambiguity.token}.` : describeReference(row.refText, row.unit)
+  const warnings = issues.filter((found) => found.code !== 'numero-ambiguo' && found.code !== 'falta-alerta' && found.code !== 'sin-nombre')
+  const marked = !!row.labMark?.trim()
+
+  const text = (label: string, key: 'name' | 'valueText' | 'unit' | 'refText' | 'labMark', max: number, extra: object = {}) => (
+    <label className={field}>
+      {label}
+      <input
+        value={row[key] ?? ''}
+        maxLength={max}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        enterKeyHint="done"
+        // otra marca es otra pregunta: la respuesta anterior no vale
+        onChange={(e) => onChange({ ...row, [key]: e.target.value, ...(key === 'labMark' ? { labAlert: undefined } : {}) })}
+        className={inputClass}
+        {...extra}
+      />
+    </label>
+  )
+
+  return (
+    <Sheet
+      label="Un resultado"
+      title="Un resultado"
+      area={area}
+      // el segundo toque de un toque doble sobre la fila no la cierra
+      onClose={() => { if (Date.now() - openedAt.current >= DOUBLE_TAP_MS) onDone() }}
+      footer={
+        <>
+          <button type="button" onClick={onDone} className={primaryButton}>Guardar</button>
+          <button type="button" onClick={onCancel} className={cancelButton}>Cancelar</button>
+        </>
+      }
+    >
+      {text('Nombre', 'name', LAB_LIMITS.name, { ref: nameInput, autoCapitalize: 'sentences' })}
+      <div className={field}>
+        <span aria-hidden="true">Muestra</span>
+        <Segmented label="Muestra" value={result.sample} options={SAMPLES} onChange={(sample) => onChange({ ...row, sample })} />
+      </div>
+      <div className="grid flex-none grid-cols-2 gap-2">
+        {text('Valor', 'valueText', LAB_LIMITS.valueText, { ref: valueInput })}
+        {text('Unidad', 'unit', LAB_LIMITS.unit)}
+      </div>
+      {ambiguity && <Question ambiguity={ambiguity} onChoose={(which) => onChange(resolveAmbiguity(result, which))} />}
+      {text('Referencia del laboratorio (copiala tal cual)', 'refText', LAB_LIMITS.refText, { 'aria-describedby': `${ids}ref` })}
+      <div id={`${ids}ref`} className="flex flex-col gap-1">
+        <p role="status" className="m-0 text-sm text-soft empty:hidden">{reading}</p>
+        <p className="m-0 text-sm text-muted">La app no pone rangos propios.</p>
+      </div>
+      {text('Marca o aviso del laboratorio (copialo tal cual)', 'labMark', LAB_LIMITS.labMark, { placeholder: 'Opcional', autoCapitalize: 'sentences' })}
+      {marked && (
+        <div role="group" aria-label="Tipo de marca" className={`${amber} flex-none`}>
+          <p className="m-0 font-bold text-power">¿Es un aviso de alerta, o solo una marca como H, L o un asterisco?</p>
+          {([[true, 'Es un aviso de alerta'], [false, 'Es solo una marca']] as const).map(([value, label]) => (
+            <button key={label} type="button" aria-pressed={row.labAlert === value} onClick={() => onChange({ ...row, labAlert: value })} className={choice}>
+              {row.labAlert === value && <span aria-hidden="true">✓ </span>}
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {warnings.length > 0 && (
+        <ul role="status" className={`${amber} m-0 flex-none list-none text-sm font-semibold text-power`}>
+          {warnings.map((found) => <li key={found.code}>{ISSUE_TEXT[found.code]}</li>)}
+        </ul>
+      )}
+      {onRemove && (
+        <button type="button" onClick={onRemove} className="min-h-11 flex-none text-sm font-semibold text-warn">Borrar este resultado</button>
+      )}
+    </Sheet>
+  )
+}
+
+function Question({ ambiguity, onChoose }: { ambiguity: RowAmbiguity; onChoose(which: 'mayor' | 'menor'): void }) {
+  const title = `¿Qué número es ${ambiguity.token}?`
+  return (
+    <div role="group" aria-label={title} className={`${amber} flex-none`}>
+      <p className="m-0 font-bold text-power">{title}</p>
+      {ambiguity.options.map(({ choice: which }, i) => {
+        // sin puntos de miles: serían otra vez el mismo problema
+        const digits = formatNumber(ambiguity.values[i]).replace(/\./g, '')
+        const words = numberWords(ambiguity.values[i])
+        return (
+          <button key={which} type="button" onClick={() => onChoose(which)} className={choice}>
+            {words ? `${digits} (${words})` : digits}
+          </button>
+        )
+      })}
+      {ambiguity.both && <p className="m-0 text-sm text-powersoft">Vale también para la referencia.</p>}
+    </div>
+  )
+}

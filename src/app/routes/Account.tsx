@@ -14,7 +14,8 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { SnapshotDownload } from '../../components/SnapshotDownload'
 import { useAccountActions, type Actions } from '../../components/useAccountActions'
 import type { Account as User } from '../../data/accounts/device'
-import { useCloudStatus, useOpenSession, type CloudStatus } from '../../data/hooks'
+import { useCloudStatus, useLabReports, useOpenSession, type CloudStatus } from '../../data/hooks'
+import { formatDay } from '../../domain/labs/format'
 import { formatDateTime, plural } from '../../lib/format'
 
 const NOTE_ID = 'cuenta-sesion-abierta'
@@ -46,7 +47,7 @@ export function Account() {
         ))
       )}
       {error && <p role="alert" className={warnBox}>{error}</p>}
-      {account && !question && <ProfileRow />}
+      {account && !question && <ProfileRows owner={account.isOwner} />}
       {openSession && (
         <OpenSessionNote dayId={openSession.dayId} id={NOTE_ID} text="Terminá o descartá el entrenamiento para salir o restaurar un respaldo." />
       )}
@@ -70,13 +71,21 @@ export function Account() {
   )
 }
 
-function ProfileRow() {
+function ProfileRows({ owner }: { owner: boolean }) {
   const navigate = useNavigate()
   return (
     <ListCard>
       <ListRow label="Perfil" detail="Lesiones y peso" chevron onClick={() => navigate('/perfil')} />
+      {owner && <LabsRow />}
     </ListCard>
   )
+}
+
+function LabsRow() {
+  const navigate = useNavigate()
+  // vienen por fecha de extracción, el más nuevo primero
+  const last = useLabReports()?.[0]
+  return <ListRow label="Análisis" detail={last && `Último: ${formatDay(last.day)}`} chevron onClick={() => navigate('/analisis')} />
 }
 
 /** Todo lo de este teléfono está en el servidor. */

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { matchPath, NavLink, useLocation } from 'react-router-dom'
 
-const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/', '/avisos/', '/correr/']
+const HIDDEN_PREFIXES = ['/dia/', '/descanso', '/cierre', '/editar/', '/historial/', '/avisos/', '/correr/', '/analisis/']
 // exactas: en `/cuenta/link` se sigue viendo
-const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta', '/perfil', '/comida/agregar', '/comida/cantidad', '/comida/codigo', '/comida/anotado/:id', '/comida/alimento', '/comida/alimento/:id', '/comida/objetivo', '/comida/calorias', '/agua', '/agua/ajustes', '/comida/dieta', '/comida/dieta/:id', '/comida/dieta/renglon', '/comida/dieta/pautas', '/comida/dieta/agregar', '/comida/dieta/cantidad', '/comida/dieta/alimento', '/comida/dieta/alimento/:id', '/comida/renglon', '/comida/marca/:id']
+const HIDDEN_PATHS = ['/rutinas/agregar', '/cuenta', '/perfil', '/analisis', '/comida/agregar', '/comida/cantidad', '/comida/codigo', '/comida/anotado/:id', '/comida/alimento', '/comida/alimento/:id', '/comida/objetivo', '/comida/calorias', '/agua', '/agua/ajustes', '/comida/dieta', '/comida/dieta/:id', '/comida/dieta/renglon', '/comida/dieta/pautas', '/comida/dieta/agregar', '/comida/dieta/cantidad', '/comida/dieta/alimento', '/comida/dieta/alimento/:id', '/comida/renglon', '/comida/marca/:id']
 
 const iconProps = {
   width: 24,

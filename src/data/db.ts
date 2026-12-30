@@ -4,6 +4,7 @@ import type {
   CalorieGoal, CustomFood, DietDay, DietNote, ExerciseAlias, ExerciseMax, FoodEntry, FoodMark, Reminder, ReminderLog, ReminderPlan, Routine, RoutineDay, RoutineItem,
   Session, SetLog, StockEvent, WaterGoal, WaterLog, Run,
 } from '../domain/types'
+import type { LabReport } from '../domain/labs/types'
 import { activeAccount, dbNameFor, GUEST_DB } from './accounts/device'
 import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track'
 
@@ -36,6 +37,7 @@ export class GymDb extends Dexie {
   dietNotes!: Table<DietNote, string>
   foodMarks!: Table<FoodMark, string>
   runs!: Table<Run, string>
+  labReports!: Table<LabReport, string>
   injuries!: Table<Injury, string>
   bodyWeights!: Table<BodyWeight, string>
   bodyweightExercises!: Table<BodyweightExercise, string>
@@ -65,6 +67,7 @@ export class GymDb extends Dexie {
     this.version(9).stores({ injuries: 'id', bodyWeights: 'id', bodyweightExercises: 'id' })
     this.version(10).stores({ dietDays: 'id', dietNotes: 'id', foodMarks: 'id, day' })
     this.version(11).stores({ runs: 'id, day' })
+    this.version(12).stores({ labReports: 'id, day' })
   }
 }
 
