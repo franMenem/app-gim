@@ -530,7 +530,12 @@ async function run(seed: number): Promise<void> {
       if (d === one) {
         await sync(one, chance(0.2))
         pass()
-        await tickSome(one, session.id, session.dayId) // esta el otro no la llega a ver antes de cerrar
+        // durante ese envío pudieron destildarla y descartarla (acá o en el otro): sin sesión la pantalla no deja tildar
+        if (await one.db.sessions.get(session.id)) {
+          await tickSome(one, session.id, session.dayId) // esta el otro no la llega a ver antes de cerrar
+        } else {
+          expect(writes.get(`sessions:${session.id}`)?.some(w => w.row === undefined), 'la sesión desapareció sin que nadie la borrara').toBe(true)
+        }
       }
     }
     await sync(two, chance(0.2))
