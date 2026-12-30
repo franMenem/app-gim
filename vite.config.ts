@@ -40,8 +40,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Todo se guarda al instalar: la app y las fuentes (solo woff2, que es lo que usa Safari); el CSV de ejemplo viaja dentro del código.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
+        // Todo se guarda al instalar: la app y las fuentes (solo woff2, que es lo que usa Safari); el CSV de ejemplo viaja dentro del código. El wasm es el lector de códigos de barras.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest,wasm}'],
         // Cualquier ruta de la app abre sin conexión (también las que llevan un punto, como un ejercicio "press 30.5"); solo los archivos estáticos no caen en index.html.
         navigateFallback: 'index.html',
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
