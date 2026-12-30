@@ -154,6 +154,7 @@ export interface FoodRepo {
   entriesBetween(from: string, to: string): Promise<FoodEntry[]>              // los dos días incluidos
   entry(id: string): Promise<FoodEntry | undefined>
   recentEntries(today: string): Promise<FoodEntry[]>                          // los últimos 90 días, para buscar
+  entriesOf(foodIds: readonly string[]): Promise<FoodEntry[]>                 // de cualquier fecha
   hasEntries(): Promise<boolean>
   addEntry(data: EntryData & Pick<FoodEntry, 'day' | 'meal'>): Promise<FoodEntry>
   updateEntry(id: string, data: EntryData): Promise<void>                     // no cambia ni el día ni la comida
@@ -161,6 +162,7 @@ export interface FoodRepo {
   customFoods(): Promise<CustomFood[]>
   customFood(id: string): Promise<CustomFood | undefined>
   saveCustomFood(data: CustomFoodData, id?: string): Promise<CustomFood>      // sin `id` crea; con `id` reemplaza
+  saveFoodForCode(data: CustomFoodData, code: string): Promise<CustomFood>    // crea o reemplaza `ean:<código>`
   removeCustomFood(id: string): Promise<void>
   goals(): Promise<CalorieGoal[]>
   setGoal(day: string, kcal?: number): Promise<void>                          // sin `kcal`, desde ese día no hay objetivo

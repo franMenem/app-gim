@@ -3,11 +3,13 @@ import { useLocation, useParams } from 'react-router-dom'
 import { BackLink } from '../../components/BackLink'
 import { AmountForm } from '../../components/food/AmountForm'
 import { FoodPage } from '../../components/food/FoodPage'
+import { OffSource } from '../../components/food/OffSource'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useFoodEntry } from '../../data/foodHooks'
 import { FOODS } from '../../data/foods'
 import { useToday } from '../../data/hooks'
 import { useRepos } from '../../data/ReposProvider'
+import { offCode } from '../../domain/food/barcode'
 import { entryAmount, entryOption, originNote } from '../../domain/food/amount'
 import { dayTitle } from '../../domain/food/days'
 import { MEALS } from '../../domain/food/totals'
@@ -49,6 +51,7 @@ export function FoodNoted() {
   }
 
   const note = originNote(FOODS.find((f) => f.id === entry.foodId)?.origin, entry.measure)
+  const code = offCode(entry.foodId)
 
   return (
     <FoodPage>
@@ -75,6 +78,7 @@ export function FoodNoted() {
         }}
       >
         {note && <p className="m-0 text-sm text-muted">{note}</p>}
+        {code !== undefined && <OffSource code={code} />}
       </AmountForm>
     </FoodPage>
   )

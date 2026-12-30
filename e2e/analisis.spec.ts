@@ -11,7 +11,7 @@ import { closeDevices, count, Device, enterAs, kill, noSideScroll, rows, sized, 
  */
 test.setTimeout(180_000)
 
-const API_PORT = 8390
+const API_PORT = 8410
 const API = `http://127.0.0.1:${API_PORT}`
 const LAB = 'Laboratorio Ejemplo Norte'
 const REFERENCE = 'Referencia del laboratorio (copiala tal cual)'
@@ -62,7 +62,7 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   const urlFile = info.outputPath('base.txt')
   api = await startApi(API_PORT, { URL_FILE: urlFile })
   const url = readFileSync(urlFile, 'utf8')
-  const iphone = await Device.open(browser, 'iphone', 4390, API, undefined, sized(390, 664))
+  const iphone = await Device.open(browser, 'iphone', 4410, API, undefined, sized(390, 664))
   await enterAs(iphone.page, 'duenia')
 
   await openList(iphone.page)
@@ -141,7 +141,7 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   expect(await rows(iphone.page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
 
   // en otro dispositivo el borrado llega sin valores
-  const compu = await Device.open(browser, 'compu', 4391, API)
+  const compu = await Device.open(browser, 'compu', 4411, API)
   await enterAs(compu.page, 'duenia')
   expect((await rows(compu.page, 'labReports')).map((r) => r.day)).toEqual(['2026-06-02'])
 })
@@ -160,7 +160,7 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   const urlFile = info.outputPath('base.txt')
   api = await startApi(API_PORT, { URL_FILE: urlFile })
   const url = readFileSync(urlFile, 'utf8')
-  const iphone = await Device.open(browser, 'iphone', 4390, API, undefined, sized(390, 664))
+  const iphone = await Device.open(browser, 'iphone', 4410, API, undefined, sized(390, 664))
   // el portapapeles de este WebKit sin pantalla no se puede leer: se anota lo que la app manda
   await iphone.page.context().addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void localStorage.setItem('copiado', text) } })

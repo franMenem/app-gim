@@ -11,6 +11,7 @@ import { customDraft, validateCustomFood, type CustomDraft, type CustomFoodData 
 import type { CustomFood } from '../../domain/types'
 import { useGoToSearch } from '../foodDay'
 import { readTarget, stepsBack, targetAddPath, targetAmountPath, type Target } from '../foodPaths'
+import type { FromCode } from './FoodBarcode'
 
 const GONE = 'Ese alimento ya no está.'
 
@@ -73,6 +74,8 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
   const repo = useRepos().food
   const navigate = useNavigate()
   const { state } = useLocation()
+  // viene de escanear: el alimento queda asociado a ese código
+  const code = food ? undefined : (state as FromCode | null)?.codigo
   const [draft, setDraft] = useState<CustomDraft>(() => (food
     ? customDraft(food)
     // arranca por porción: si no se mira el selector, pide el tamaño en vez de tomar los números por cada 100
@@ -92,7 +95,7 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
     (food && (await repo.customFood(food.id).then((found) => !found, () => false)) ? GONE : undefined)
 
   async function save(data: CustomFoodData) {
-    const { id } = await repo.saveCustomFood(data, food?.id)
+    const { id } = await (code === undefined ? repo.saveCustomFood(data, food?.id) : repo.saveFoodForCode(data, code))
     const pasos = stepsBack(state)
     // en los dos casos "atrás" no vuelve al formulario
     return food && pasos > 0
@@ -124,6 +127,7 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
+      {code !== undefined && <p className="m-0 text-muted">{`Código ${code}`}</p>}
       <TextField label="Nombre" {...field('name')} />
       <Segmented
         label="Sólido o líquido"

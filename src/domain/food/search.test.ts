@@ -1,4 +1,4 @@
-import { foodOptions, recentOptions, searchFoods } from './search'
+import { foodOptions, offEntryOption, offOptions, recentOptions, searchFoods } from './search'
 import { custom, entry, food } from './testFixtures'
 
 const TODAY = '2026-12-28'
@@ -126,5 +126,49 @@ describe('buscar', () => {
     const eaten = many.map((o) => entry({ foodId: o.id }))
     expect(searchFoods('sopa', many, [], TODAY)).toHaveLength(50)
     expect(searchFoods('', many, eaten, TODAY)).toHaveLength(60)
+  })
+})
+
+describe('un off: ya comido', () => {
+  const ID = 'off:7790000000010'
+  const old = entry({ foodId: ID, name: 'Nombre viejo', day: '2026-06-01', grams: 60, units: 2, kcalPer100: 400 })
+  const recent = entry({ foodId: ID, name: 'Galletitas de ejemplo', day: '2026-12-20', grams: 80, kcalPer100: 450,
+    proteinPer100: 7 })
+
+  it('toma nombre y valores de la más nueva y la porción de una vieja', () => {
+    expect(offEntryOption([old, recent])).toEqual({ id: ID, name: 'Galletitas de ejemplo', kcal: 450, protein: 7,
+      measure: 'g', unitName: 'porción/porciones', unitGrams: 30 })
+  })
+
+  it('a igual día, la más nueva es la anotada después', () => {
+    const later = { ...recent, name: 'Después', createdAt: '2026-12-20T20:00:00.000Z' }
+    expect(offEntryOption([later, recent])?.name).toBe('Después')
+  })
+
+  it('sin ninguna por unidades no tiene porción', () => {
+    const option = offEntryOption([recent])
+    expect(option).not.toHaveProperty('unitGrams')
+    expect(option).not.toHaveProperty('unitName')
+  })
+
+  it('un alimento que no es off: no se arma', () => {
+    expect(offEntryOption([entry({ foodId: 'c' })])).toBeUndefined()
+    expect(offEntryOption([])).toBeUndefined()
+  })
+
+  it('hay una opción por código; las demás anotaciones no cuentan', () => {
+    const other = entry({ foodId: 'off:96385074', name: 'Otro' })
+    expect(ids(offOptions([old, other, recent, entry()], []))).toEqual([ID, 'off:96385074'])
+  })
+
+  it('con un ean: propio del mismo código no está', () => {
+    expect(offOptions([old, recent], [custom({ id: 'ean:7790000000010' })])).toEqual([])
+  })
+
+  it('sale en recientes y en la búsqueda', () => {
+    const entries = [old, recent]
+    const [found] = searchFoods('galle', [...options, ...offOptions(entries, [])], entries, TODAY)
+    expect([found.id, found.last]).toEqual([ID, { grams: 80 }])
+    expect(ids(searchFoods('', [...options, ...offOptions(entries, [])], entries, TODAY))).toEqual([ID])
   })
 })

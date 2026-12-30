@@ -39,7 +39,12 @@ Las capturas usan la rutina de demostración y datos inventados.
 
 ## Comida
 
-Se busca en una tabla de 300 alimentos que viaja con la app, o se carga uno propio desde la etiqueta. Todo anda sin señal, y lo que se busca no sale del teléfono. Los días ya anotados no cambian si después se corrige un alimento.
+Se busca en una tabla de 300 alimentos que viaja con la app, se carga uno propio desde la etiqueta o se escanea el código de barras de un envasado. Lo que se busca no sale del teléfono. Los días ya anotados no cambian si después se corrige un alimento.
+
+- **Código de barras:** con la cámara, con una foto del código o escribiendo el número. Los datos salen de [Open Food Facts](https://world.openfoodfacts.org/), los carga la gente (licencia [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)) y conviene compararlos con la etiqueta. Si el producto no está o no trae calorías, se carga una vez desde la etiqueta y queda guardado con su código.
+- **Lo que sale al escanear:** es la excepción a lo de arriba. Open Food Facts recibe el número del código, la dirección de internet, el dominio de la app y el tipo de navegador; nunca la cuenta ni lo que comés.
+- Todo anda sin señal menos un producto nuevo: ese necesita señal. Los ya comidos o cargados se anotan igual.
+- El código se lee en el teléfono con [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), que usa [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache-2.0); la imagen no se manda a ningún lado.
 
 - Los valores salen de [USDA FoodData Central](https://fdc.nal.usda.gov/) (dominio público), de dos de sus bases: **SR Legacy** (abril de 2018) y **FNDDS** (octubre de 2024). Los nombres son de acá; donde USDA no tiene el alimento, se usa uno parecido o una receta casera, y la app lo dice.
 - Son promedios: cambian según la receta y el tamaño. No reemplazan a un profesional.
@@ -138,7 +143,7 @@ npm run probar-nube    # app y servidor en local, con una base propia
 
 Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
-`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `codigo.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 

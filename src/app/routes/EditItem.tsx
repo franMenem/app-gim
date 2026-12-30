@@ -7,6 +7,7 @@ import type { ItemEdit, RenameQuestion } from '../../data/repositories'
 import { useActiveTree, useOpenSession } from '../../data/hooks'
 import { groupOptions, regroup, REST_PRESETS, type GroupChoice, type Regroup } from '../../domain/editing'
 import { stepsNotice } from '../../domain/load'
+import { MAX, middleCut } from '../../domain/optionLabels'
 import type { Alternative, RoutineDay, RoutineItem } from '../../domain/types'
 
 const MAX_SETS = 99
@@ -130,7 +131,13 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
   const dayItems = isNew ? [...day.items, item] : day.items
   const options = groupOptions(dayItems, item.id)
   // un grupo que el ejercicio ya tiene pero que dejó de existir en el día no puede quedar sin opción
-  const hasOption = options.some((o) => o.value === group)
+  if (!options.some((o) => o.value === group)) {
+    const label = `Grupo ${group.slice('group:'.length)}`
+    options.unshift({ value: group, label, short: middleCut(label, MAX) })
+  }
+  const chosen = options.find((o) => o.value === group)!
+  // a 320 px no entra ni uno de `MAX` caracteres: el texto de un grupo va siempre entero abajo
+  const showsFull = group.startsWith('group:')
 
   function clearError(field: keyof Errors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }))
@@ -327,12 +334,19 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor="ed-grupo" className={labelClass}>Superserie</label>
           <div className="relative">
-            <select id="ed-grupo" value={group} onChange={(e) => setGroup(e.target.value)} className={`${inputClass} appearance-none pr-11`}>
-              {!hasOption && <option value={group}>Grupo {group.slice('group:'.length)}</option>}
-              {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {/* en WebKit un texto largo se sale del selector y ensancha la página; recortarse a sí mismo no toca el anillo de foco */}
+            <select
+              id="ed-grupo"
+              value={group}
+              onChange={(e) => setGroup(e.target.value)}
+              aria-describedby={showsFull ? 'ed-grupo-entero' : undefined}
+              className={`${inputClass} appearance-none overflow-hidden pr-11`}
+            >
+              {options.map((o) => <option key={o.value} value={o.value}>{o.short}</option>)}
             </select>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg>
           </div>
+          {showsFull && <p id="ed-grupo-entero" className="m-0 text-sm [overflow-wrap:anywhere]">{chosen.label}</p>}
         </div>
 
         <div className="flex flex-col gap-1.5">
