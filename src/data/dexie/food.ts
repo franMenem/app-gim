@@ -3,7 +3,9 @@ import { newId } from '../../lib/id'
 import type { FoodRepo } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
 import { addDays } from '../../domain/food/days'
+import { eanId } from '../../domain/food/barcode'
 import { isMark } from '../../domain/food/diet'
+import type { CustomFoodData } from '../../domain/food/customFood'
 import { RECENT_DAYS } from '../../domain/food/search'
 import type { CalorieGoal, CustomFood, FoodEntry, FoodMark } from '../../domain/types'
 
@@ -18,6 +20,14 @@ export function createFoodRepo(db: GymDb): FoodRepo {
     })
   }
 
+  /** Dentro de una transacción. `stored` es la fila que se reemplaza, si la hay. */
+  async function putCustomFood(data: CustomFoodData, id: string, stored: CustomFood | undefined): Promise<CustomFood> {
+    const row: CustomFood = { ...data, id, createdAt: stored?.createdAt ?? now(), updatedAt: await nextStamp(db) }
+    await db.customFoods.put(row)
+    await trackPut(db, 'customFoods', [row])
+    return row
+  }
+
   return {
     entriesForDay: day => db.foodEntries.where('day').equals(day).toArray(),
 
@@ -26,6 +36,13 @@ export function createFoodRepo(db: GymDb): FoodRepo {
     entry: id => db.foodEntries.get(id),
 
     recentEntries: today => db.foodEntries.where('day').aboveOrEqual(addDays(today, 1 - RECENT_DAYS)).toArray(),
+
+    async entriesOf(foodIds) {
+      if (foodIds.length === 0) return []
+      const ids = new Set(foodIds)
+      // `foodId` no está indexado: se mira la tabla entera
+      return db.foodEntries.filter(e => ids.has(e.foodId)).toArray()
+    },
 
     async hasEntries() {
       return (await db.foodEntries.count()) > 0 || (await db.foodMarks.count()) > 0
@@ -84,12 +101,15 @@ export function createFoodRepo(db: GymDb): FoodRepo {
         const stored = id === undefined ? undefined : await db.customFoods.get(id)
         // borrado desde otro dispositivo mientras se editaba: no se revive
         if (id !== undefined && !stored) throw new Error('El alimento no existe')
-        const row: CustomFood = {
-          ...data, id: stored?.id ?? newId(), createdAt: stored?.createdAt ?? now(), updatedAt: await nextStamp(db),
-        }
-        await db.customFoods.put(row)
-        await trackPut(db, 'customFoods', [row])
-        return row
+        return putCustomFood(data, stored?.id ?? newId(), stored)
+      })
+    },
+
+    async saveFoodForCode(data, code) {
+      // a diferencia de `saveCustomFood`, si se había borrado se vuelve a crear: es una carga nueva del código
+      return db.transaction('rw', db.customFoods, db.outbox, db.meta, async () => {
+        const id = eanId(code)
+        return putCustomFood(data, id, await db.customFoods.get(id))
       })
     },
 
