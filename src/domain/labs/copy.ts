@@ -1,5 +1,5 @@
 import { newId } from '../../lib/id'
-import { textKey } from './keys'
+import { textKey, unitKey } from './keys'
 import type { LabReport, LabResult } from './types'
 
 /** Lo que se copió del rango de cada renglón, para vaciarlo si cambia el laboratorio. */
@@ -25,6 +25,21 @@ export function copyRows(
     return { id, name, sample, valueText: '', ...ranges }
   })
   return { results, copied }
+}
+
+/**
+ * Los que todavía no están en la lista con el mismo nombre, muestra y unidad copiada (sin unidad copiada, cualquiera).
+ * Cada renglón que ya está cubre uno solo: un informe puede traer el mismo nombre en % y en /mm³.
+ */
+export function notListed(copies: LabResult[], listed: Array<Partial<LabResult>>): LabResult[] {
+  const free = [...listed]
+  return copies.filter((copy) => {
+    const at = free.findIndex((row) => textKey(row.name) === textKey(copy.name) &&
+      (row.sample ?? 'sangre') === copy.sample && (!copy.unit || unitKey(row.unit) === unitKey(copy.unit)))
+    if (at < 0) return true
+    free.splice(at, 1)
+    return false
+  })
 }
 
 /** Si un renglón copiado sigue como se copió: sin valor, sin marca y sin nada cambiado por la persona. */
