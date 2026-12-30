@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { applyRemote } from '../sync/apply'
 import { retrySync } from '../sync/cloud'
 import { syncNow } from '../sync/engine'
 import { createFakeServer, type FakeServer } from '../sync/fakeServer'
 import { clearDevice, connect, createDevice, type Device } from '../sync/testDevices'
+import { LAB_DRAFT_KEY } from './local'
 import { labData } from './testLabs'
 
 let server: FakeServer
@@ -47,16 +49,57 @@ describe('los análisis entre dos teléfonos', () => {
     expect(JSON.parse((await compu.db.snapshots.get('copia'))!.json).labReports).toEqual([other])
   })
 
+  // si la edición propia sube bien, el servidor contesta con ella y el borrado ni llega; rechazada, llega y pierde
   test('un borrado que pierde contra una edición propia más nueva no limpia nada', async () => {
     const saved = await iphone.labs.save(labData())
     await sync(iphone, compu)
+    await compu.db.snapshots.put({ id: 'copia', createdAt: saved.createdAt, json: JSON.stringify({ labReports: [saved] }) })
     await iphone.labs.remove(saved.id)
     await sync(iphone)
     const edited = await compu.labs.update(saved.id, labData({ lab: 'Corregido' }), saved.updatedAt)
     await compu.labs.saveDraft({ reportId: saved.id, baseUpdatedAt: edited.updatedAt, source: 'manual', results: [] })
+    server.rejects = table => (table === 'labReports' ? 'campo inválido' : undefined)
     await sync(compu)
     expect(await compu.labs.list()).toEqual([edited])
     expect((await compu.labs.draft())?.report).toBe('same')
+    expect(JSON.parse((await compu.db.snapshots.get('copia'))!.json).labReports).toEqual([saved])
+    expect(await compu.labs.blockedIds()).toEqual([saved.id])
+  })
+
+  // la corrida deja una sola versión por fila, así que estos dos lotes se le pasan directo a `applyRemote`
+  describe('un mismo lote con el borrado y otra versión del análisis', () => {
+    async function setup() {
+      const saved = await compu.labs.save(labData())
+      await sync(compu)
+      await compu.db.snapshots.put({ id: 'copia', createdAt: saved.createdAt, json: JSON.stringify({ labReports: [saved] }) })
+      await compu.labs.saveDraft({ reportId: saved.id, baseUpdatedAt: saved.updatedAt, source: 'manual', results: [] })
+      return saved
+    }
+    const copied = async () => JSON.parse((await compu.db.snapshots.get('copia'))!.json).labReports
+    const draftRow = () => compu.db.meta.get(LAB_DRAFT_KEY)
+
+    test('borrado y después vuelto a guardar: no limpia nada', async () => {
+      const saved = await setup()
+      const again = { ...saved, updatedAt: '2999-01-02T00:00:00.000Z' }
+      await applyRemote(compu.db, [
+        { table: 'labReports', op: 'delete', id: saved.id, updatedAt: '2999-01-01T00:00:00.000Z' },
+        { table: 'labReports', op: 'put', row: again },
+      ], 99)
+      expect(await compu.db.labReports.get(saved.id)).toEqual(again)
+      expect(await draftRow()).toBeDefined()
+      expect(await copied()).toEqual([saved])
+    })
+
+    test('guardado y después borrado: limpia', async () => {
+      const saved = await setup()
+      await applyRemote(compu.db, [
+        { table: 'labReports', op: 'put', row: { ...saved, updatedAt: '2999-01-01T00:00:00.000Z' } },
+        { table: 'labReports', op: 'delete', id: saved.id, updatedAt: '2999-01-02T00:00:00.000Z' },
+      ], 99)
+      expect(await compu.db.labReports.get(saved.id)).toBeUndefined()
+      expect(await draftRow()).toBeUndefined()
+      expect(await copied()).toBeUndefined()
+    })
   })
 
   test('uno rechazado queda en el teléfono, se puede saber cuál es, y lo demás sube', async () => {
