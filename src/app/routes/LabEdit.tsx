@@ -14,6 +14,7 @@ import { LabChangedError, LabGoneError } from '../../data/labs/errors'
 import type { LabDraft, LabDraftRow } from '../../data/repositories'
 import { useRepos } from '../../data/ReposProvider'
 import { checkReport, hasBlocking, type LabIssue } from '../../domain/labs/checks'
+import { rowAmbiguity } from '../../domain/labs/ambiguity'
 import { clearCopiedRanges, copyRows, isAsCopied, notListed, prepareResults, reportsToCopyFrom } from '../../domain/labs/copy'
 import { formatDay, shownValue } from '../../domain/labs/format'
 import { textKey } from '../../domain/labs/keys'
@@ -108,6 +109,8 @@ function Stored({ id, initial }: { id?: string; initial?: LabDraft }) {
 }
 
 const Row = memo(function Row({ row, onOpen }: { row: LabDraftRow; onOpen(id: string): void }) {
+  // sin esto, un "6.500" por aclarar se lee igual que un 6500
+  const unclear = !!row.valueText?.trim() && !!rowAmbiguity(asResult(row))
   const detail = [sampleLabel(row.sample ?? 'sangre'), ...(row.refText ? [`Ref. ${row.refText}`] : [])].join(' · ')
   return (
     <li>
@@ -115,6 +118,7 @@ const Row = memo(function Row({ row, onOpen }: { row: LabDraftRow; onOpen(id: st
         <span className="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
           <span className="font-semibold">{row.name || 'Sin nombre'}</span>
           <span className="text-sm text-muted">{detail}</span>
+          {unclear && <span className="text-sm font-semibold text-power">Falta aclarar el número</span>}
         </span>
         <span className={`max-w-[45%] text-right [overflow-wrap:anywhere] ${row.valueText ? 'font-semibold' : 'text-sm text-muted'}`}>
           {row.valueText ? [shownValue(row.valueText), row.unit].filter(Boolean).join(' ') : 'Sin valor'}
@@ -296,13 +300,18 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
 
   function copy(on: boolean) {
     setNotice(undefined)
+    // tocar la casilla no siempre saca el foco del laboratorio: lo de otro se vacía antes
+    settleLab()
     const current = latest.current
     if (!on) {
-      const copied = new Map(current.copiedFrom?.rows.map((row) => [row.id, row]))
+      const added = new Map(current.copiedFrom?.rows.map((row) => [row.id, row]))
+      const results = current.results.filter((row) => !added.has(row.id) || !isAsCopied(row, added.get(row.id)!))
+      // los que quedan siguen teniendo rangos de ese laboratorio: se recuerda cuáles
+      const kept = Object.entries(current.copied ?? {}).filter(([rowId]) => results.some((row) => row.id === rowId))
       return change({
-        ...current,
-        results: current.results.filter((row) => !copied.has(row.id) || !isAsCopied(row, copied.get(row.id)!)),
-        copiedFrom: undefined, copied: undefined, copiedLab: undefined,
+        ...current, results, copiedFrom: undefined,
+        copied: kept.length ? Object.fromEntries(kept) : undefined,
+        copiedLab: kept.length ? current.copiedLab : undefined,
       })
     }
     const { results: all, copied } = copyRows(offer!, current.lab)
@@ -314,7 +323,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     change({
       ...current,
       results: [...current.results, ...results],
-      copiedFrom: { id: offer!.id, rows: results }, copied, copiedLab: current.lab,
+      copiedFrom: { id: offer!.id, rows: results }, copied: { ...current.copied, ...copied }, copiedLab: current.lab,
     })
   }
 

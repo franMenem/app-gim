@@ -898,3 +898,85 @@ describe('última pasada de la revisión', () => {
     expect(await stored()).toHaveLength(0)
   })
 })
+
+describe('rangos copiados que quedan al destildar, y números por aclarar', () => {
+  const REF = REFERENCE
+  const previous = () => saveOne([glucose('90'), row('Urea', '30', { unit: 'mg/dL', refText: '10 a 50' })], { day: '2026-06-02' })
+
+  /** Copia del mismo laboratorio, completa Glucosa (con referencia propia en Urea) y destilda. */
+  const untick = async () => {
+    await previous()
+    const app = open('/analisis/nuevo')
+    await app.user.type(await screen.findByLabelText('Laboratorio'), 'Ejemplo Norte')
+    await app.user.click(screen.getByRole('checkbox'))
+    await app.user.click(button(/^Glucosa/))
+    await app.user.type(field('Valor'), '95')
+    await app.user.click(button('Guardar'))
+    pause()
+    await app.user.click(button(/^Urea/))
+    await app.user.clear(field(REF))
+    await app.user.type(field(REF), 'hasta 45')
+    await app.user.click(button('Guardar'))
+    pause()
+    await app.user.click(screen.getByRole('checkbox'))
+    await waitFor(async () => expect((await draftRows()).map((r) => r.name)).toEqual(['Glucosa', 'Urea']))
+    return app
+  }
+  const ranges = async () => (await draftRows()).map((r) => [r.name, r.unit, r.refText])
+  const CLEARED = [['Glucosa', undefined, undefined], ['Urea', undefined, 'hasta 45']]
+  const toSouth = async (app: ReturnType<typeof open>) => {
+    await app.user.clear(field('Laboratorio'))
+    await app.user.type(field('Laboratorio'), 'Ejemplo Sur')
+    await app.user.tab()
+  }
+
+  test('destildar y cambiar de laboratorio vacía lo copiado, avisa y deja lo escrito', async () => {
+    const app = await untick()
+    await toSouth(app)
+    await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
+    expect(screen.getByRole('alert')).toHaveTextContent('vacié las unidades y los rangos copiados de 2 renglones')
+  })
+
+  test('vale también después de cerrar y seguir el borrador', async () => {
+    const first = await untick()
+    first.unmount()
+    const app = open('/analisis/nuevo')
+    await screen.findByLabelText('Laboratorio')
+    await findButton(/^Glucosa/)
+    await toSouth(app)
+    await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
+  })
+
+  test('destildar, cambiar de laboratorio y volver a tildar no repite ni deja rangos del otro', async () => {
+    await repos.labs.save(labData({ day: '2026-03-01', lab: 'Ejemplo Sur', results: [row('Glucosa', '80', { unit: 'mmol/L', refText: '3,9 a 6,1' })] }))
+    const app = await untick()
+    await toSouth(app)
+    await app.user.click(screen.getByRole('checkbox'))
+    await waitFor(async () => expect((await draftRows()).map((r) => r.name)).toEqual(['Glucosa', 'Urea']))
+    expect(await ranges()).toEqual(CLEARED)
+  })
+
+  test('volver a tildar sin cambiar de laboratorio no olvida que lo que quedó era copiado', async () => {
+    const app = await untick()
+    await app.user.click(screen.getByRole('checkbox'))
+    await toSouth(app)
+    await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
+  })
+
+  test.each([['el valor', '6.500', ''], ['la referencia', '90', '4.000 a 10.000']])('la fila dice que falta aclarar un número en %s', async (_, value, ref) => {
+    const app = open('/analisis/nuevo')
+    await app.user.click(await findButton('Agregar resultado'))
+    await app.user.type(field('Nombre'), 'Recuento')
+    await app.user.type(field('Valor'), value)
+    if (ref) await app.user.type(field(REF), ref)
+    await app.user.click(button('Guardar'))
+    pause()
+    expect(button(/^Recuento/)).toHaveTextContent('Falta aclarar el número')
+    await app.user.click(button(/^Recuento/))
+    await app.user.clear(field('Valor'))
+    await app.user.type(field('Valor'), '6500')
+    if (ref) await app.user.clear(field(REF))
+    await app.user.click(button('Guardar'))
+    expect(button(/^Recuento/)).not.toHaveTextContent('Falta aclarar el número')
+  })
+})
