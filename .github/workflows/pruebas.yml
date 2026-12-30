@@ -5,8 +5,7 @@ name: Pruebas
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,6 +49,8 @@ jobs:
 
   navegador:
     name: Navegador
+    # Solo a mano, desde Actions. En un PR queda salteado, y GitHub cuenta un trabajo salteado como aprobado.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

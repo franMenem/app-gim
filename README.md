@@ -1,6 +1,6 @@
 # Gimnasio
 
-[![Pruebas](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml)
+[![Pruebas](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml/badge.svg?event=pull_request)](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml)
 
 App web para seguir una rutina de gimnasio serie por serie: se carga desde un CSV, registra peso y repeticiones y guarda el historial de cada ejercicio. Se usa con una cuenta y, una vez adentro, funciona sin señal.
 
@@ -147,7 +147,7 @@ Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run tes
 
 ### En GitHub
 
-Cada PR hacia `main` corre todo eso solo, en tres grupos: **App**, **Servidor** (con Postgres 18, como la base publicada) y **Navegador**. `main` se publica sola en Vercel, así que un ruleset no deja que entre nada sin los tres en verde y con la rama al día. Si un recorrido del navegador falla, la carpeta `recorridos` de esa corrida tiene la grabación, que se abre con `npx playwright show-trace`.
+Cada PR hacia `main` corre solo dos grupos: **App** y **Servidor** (con Postgres 18, como la base publicada). `main` se publica sola en Vercel, así que un ruleset no deja que entre nada sin los dos en verde y con la rama al día. Los recorridos del navegador no corren en los PR: se lanzan a mano desde Actions (**Pruebas** → **Run workflow**) o en la compu con `npm run e2e`. Si un recorrido del navegador falla, la carpeta `recorridos` de esa corrida tiene la grabación, que se abre con `npx playwright show-trace`.
 
 ```bash
 git fetch origin && git rebase origin/main    # poner la rama al día
