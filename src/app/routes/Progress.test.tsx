@@ -79,6 +79,20 @@ test('sin rutina en uso hay un solo grupo, sin plegado, y dice cuando no cambió
   expect(screen.queryByRole('button', { name: /Sin pesos todavía/ })).not.toBeInTheDocument()
 })
 
+test('"Cargar RM" solo en los ejercicios que llevan peso; un RM cargado se ve siempre', async () => {
+  const row = (name: string, reps: string, targetLoad?: string) => ({ block: 'B', name, sets: 3, reps, alternatives: [], ...(targetLoad ? { targetLoad } : {}) })
+  await repos.routines.importDraft({ days: [{ name: 'Lunes', items: [
+    row('Bici', '5 min', 'Suave'), row('Sentadilla', '5', '75%'), row('Militar', '5', '40 kg'), row('Plancha', '30 seg'),
+  ] }] }, 'R')
+  await repos.maxes.add({ exerciseName: 'Plancha', weightKg: 10, source: 'manual' })
+  const { user } = renderProgress()
+  await user.click(await screen.findByRole('button', { name: /Sin pesos todavía/ }))
+  expect(screen.getByRole('link', { name: /Bici/ })).not.toHaveTextContent('RM')
+  expect(screen.getByRole('link', { name: /Sentadilla/ })).toHaveTextContent('Cargar RM')
+  expect(screen.getByRole('link', { name: /Militar/ })).toHaveTextContent('Cargar RM')
+  expect(screen.getByRole('link', { name: /Plancha/ })).toHaveTextContent('RM 10 kg')
+})
+
 test('sin nada anotado lo explica, después de cargar', async () => {
   renderProgress()
   expect(screen.getByText('Cargando…')).toBeInTheDocument()

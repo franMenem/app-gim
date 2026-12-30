@@ -9,6 +9,7 @@ import { useRepos } from '../../data/ReposProvider'
 import { useActiveTree, useBody, useDoneInstead, useExerciseLogs, useExerciseMaxes, useExerciseNames, useRoutineWeek } from '../../data/hooks'
 import { rmLine, rmOf, type BodyInfo, type Rm } from '../../domain/bodyweight'
 import { DONE_WITHOUT_VALUES, haveNoValues, headline, summarizeHistory } from '../../domain/history'
+import { offersMax } from '../../domain/progress'
 import { estimatePoints, proposalFor, type Estimate } from '../../domain/rm'
 import { exerciseKey, formatWeight } from '../../domain/text'
 import type { SetLog } from '../../domain/types'
@@ -149,7 +150,8 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const name = names?.displayName(key) ?? recorded
   const instead = useDoneInstead(logs === undefined || maxes === undefined || !names ? undefined : name)
 
-  if (logs === undefined || maxes === undefined || names === undefined || bodyData === undefined) {
+  // con la rutina sin leer no se sabe si el ejercicio lleva RM
+  if (logs === undefined || maxes === undefined || names === undefined || bodyData === undefined || tree === undefined) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
         <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -168,6 +170,8 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const estimates = estimatePoints(logs, info.body)
   const showEstimates = chart === 'max' && estimates.length > 0
   const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => names.keyOf(i.name) === names.keyOf(key)).map((i) => i.targetLoad)
+  // lo que no se pudo leer se sigue avisando en la tarjeta
+  const showMax = info.body === 'unknown' || offersMax({ hasMax: current !== undefined, marked: info.marked, targetLoads, logs })
   const tab = (value: 'weight' | 'max', text: string) => {
     const active = (value === 'max') === showEstimates
     return (
@@ -198,7 +202,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
         {/* sin poder leer los RM no se sabe si hay uno: no se dice ni se ofrece nada */}
         {info.body !== 'unknown' && <BodyweightSwitch name={name} marked={info.marked} />}
-        {maxes && (
+        {maxes && showMax && (
           <MaxCard
             rm={rm}
             info={info}

@@ -34,7 +34,7 @@ function Row({ row, unread }: { row: ProgressRow; unread: boolean }) {
           )}
         </span>
         {row.maxKg === undefined ? (
-          !unread && <span className="flex-none text-sm font-semibold text-accent">Cargar RM</span>
+          !unread && row.offersMax && <span className="flex-none text-sm font-semibold text-accent">Cargar RM</span>
         ) : (
           <span className="flex-none whitespace-nowrap">
             <span className="text-xs font-semibold text-muted">RM</span>{' '}
