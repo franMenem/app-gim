@@ -1,8 +1,8 @@
 /** Un análisis: los avisos, los resultados por grupo con su anterior, y editar o borrar. */
 import { useRef, useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { outline, warnBox } from '../../components/accountStyles'
-import { ALERT_WARNING, GONE, REJECTED, REVIEW_WARNING } from '../../components/labs/texts'
+import { ALERT_WARNING, displayName, GONE, REJECTED, REVIEW_WARNING } from '../../components/labs/texts'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { cancelButton, Sheet } from '../../components/Sheet'
 import { useBlockedLabReports, useLabReport, useLabReports } from '../../data/hooks'
@@ -69,11 +69,24 @@ function Bar({ result, status }: { result: LabResult; status: LabStatus }) {
   )
 }
 
-const displayName = ({ name, sample }: LabResult) => (sample === 'sangre' ? name : `${name} (${sample})`)
+/** `to`: la evolución de este resultado, que se abre al tocarlo. */
+type ItemProps = { result: LabResult; previous: Comparison | null; to: string }
 
-type ItemProps = { result: LabResult; previous: Comparison | null }
+/** Una fila entera que se toca. */
+function Open({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  return (
+    <li>
+      <Link to={to} state={{ fromDetail: true }} className="flex items-center gap-2 py-2 pl-4 pr-2 text-fg [overflow-wrap:anywhere]">
+        <div className={`flex min-w-0 flex-1 flex-col ${className}`}>{children}</div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-muted">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
+    </li>
+  )
+}
 
-function Extras({ result, previous }: ItemProps) {
+function Extras({ result, previous }: Omit<ItemProps, 'to'>) {
   return (
     <>
       {result.labMark && <p className="m-0 text-sm font-semibold text-soft [overflow-wrap:anywhere]">{`Marca del laboratorio: ${result.labMark}`}</p>}
@@ -86,11 +99,11 @@ function Extras({ result, previous }: ItemProps) {
 }
 
 /** Lo que pide atención: valor grande, referencia completa y estado en palabras. */
-function Detailed({ result, previous }: ItemProps) {
+function Detailed({ result, previous, to }: ItemProps) {
   const status = evaluate(result)
   const outside = groupOf(status) === 'outside'
   return (
-    <li className="flex flex-col gap-2 px-4 py-3.5 [overflow-wrap:anywhere]">
+    <Open to={to} className="gap-2 py-1.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="min-w-0 font-semibold">{displayName(result)}</span>
         <span className={`min-w-0 text-sm font-semibold ${outside ? 'text-power' : ''}`}>
@@ -115,14 +128,14 @@ function Detailed({ result, previous }: ItemProps) {
       )}
       <Bar result={result} status={status} />
       <Extras result={result} previous={previous} />
-    </li>
+    </Open>
   )
 }
 
-function Compact({ result, previous }: ItemProps) {
+function Compact({ result, previous, to }: ItemProps) {
   const status = evaluate(result)
   return (
-    <li className="flex flex-col gap-1 px-4 py-2 [overflow-wrap:anywhere]">
+    <Open to={to} className="gap-1">
       <div className="flex min-h-10 items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col">
           <span>{displayName(result)}</span>
@@ -134,7 +147,7 @@ function Compact({ result, previous }: ItemProps) {
         <span className="min-w-0 max-w-[55%] text-right font-semibold tabular-nums">{[result.valueText, result.unit].filter(Boolean).join(' ')}</span>
       </div>
       <Extras result={result} previous={previous} />
-    </li>
+    </Open>
   )
 }
 
@@ -174,7 +187,11 @@ function Report({ report, reports, removing }: ReportProps) {
   const section = (title: string, rows: LabResult[], Item: (props: ItemProps) => ReactNode, note?: string) => rows.length > 0 && (
     <section key={title} aria-label={title} className="flex flex-col gap-2">
       <h2 className={sectionTitle}>{title}</h2>
-      <ul className={card}>{rows.map((r) => <Item key={r.id} result={r} previous={previous.get(r.id)!} />)}</ul>
+      <ul className={`${card} overflow-hidden`}>
+        {rows.map((r) => (
+          <Item key={r.id} result={r} previous={previous.get(r.id)!} to={`/analisis/${report.id}/evolucion/${encodeURIComponent(r.id)}`} />
+        ))}
+      </ul>
       {note && <p className="m-0 text-sm text-muted">{note}</p>}
     </section>
   )
@@ -248,6 +265,7 @@ function Actions({ report, removing }: { report: LabReport; removing: { current:
   return (
     <>
       {failed && <p role="alert" className={warnBox}>No se pudo borrar. Probá de nuevo.</p>}
+      <button type="button" onClick={() => navigate(`/analisis/${report.id}/consulta`, { state: { fromDetail: true } })} className={outline}>Para la consulta</button>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => navigate(`/analisis/${report.id}/editar`, { state: { fromDetail: true } })} className={outline}>Editar</button>
         <button type="button" onClick={() => { setFailed(false); askedAt.current = Date.now(); setAsking(true) }} className={`${outline} text-warn`}>Borrar</button>

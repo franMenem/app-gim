@@ -1,7 +1,7 @@
 /** Las pantallas de Análisis. Todos los datos son inventados. */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { fireEvent } from '@testing-library/dom'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db } from '../data/db'
 import { createFakeServer } from '../data/sync/fakeServer'
 import { labData } from '../data/labs/testLabs'
@@ -63,7 +63,7 @@ describe('solo la cuenta dueña', () => {
     expect(screen.queryByRole('button', { name: 'Análisis' })).not.toBeInTheDocument()
   })
 
-  test.each(['/analisis', '/analisis/nuevo', '/analisis/x/editar', '/analisis/x'])('otra cuenta en %s no ve nada de análisis', async (path) => {
+  test.each(['/analisis', '/analisis/nuevo', '/analisis/x/editar', '/analisis/x', '/analisis/x/consulta', '/analisis/x/evolucion/Glucosa'])('otra cuenta en %s no ve nada de análisis', async (path) => {
     const report = await saveOne([glucose('90')])
     const app = open(path.replace('x', report.id), guest)
     await waitFor(() => expect(app.location()).toBe('/cuenta'))
@@ -382,7 +382,6 @@ describe('detalle', () => {
     expect(screen.getByText('Coincide con la referencia')).toBeInTheDocument()
     expect(screen.getByText('Dentro del rango no quiere decir que esté todo bien.')).toBeInTheDocument()
     expect(screen.getByText('Una diferencia chica puede ser variación normal o de la medición.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Para la consulta' })).not.toBeInTheDocument()
   })
 
   test('unidades y nombres equivalentes: convierte el anterior, y con otro laboratorio no resta', async () => {
@@ -446,5 +445,194 @@ describe('detalle', () => {
     await screen.findByRole('button', { name: 'Editar' })
     await act(() => repos.labs.remove(report.id))
     expect(await screen.findByText('Este análisis se borró')).toBeInTheDocument()
+  })
+})
+
+describe('evolución', () => {
+  const vitamin = (valueText: string, unit = 'ng/mL', refText = '30 a 100') => row('25-OH vitamina D', valueText, { unit, refText })
+  const chart = () => screen.findByRole('img', { name: /^Gráfico de/ })
+  const measurementItems = () => within(screen.getByRole('region', { name: 'Mediciones' })).getAllByRole('listitem')
+
+  test('se abre tocando el resultado, con la dirección sin nombres ni valores, y vuelve al detalle', async () => {
+    const report = await saveOne([vitamin('25')])
+    const app = open(`/analisis/${report.id}`)
+    await app.user.click(await screen.findByRole('link', { name: /25-OH vitamina D/ }))
+    expect(app.location()).toBe(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
+    await app.user.click(await screen.findByRole('link', { name: 'Volver al análisis' }))
+    expect(app.location()).toBe(`/analisis/${report.id}`)
+  })
+
+  test('dos laboratorios con unidades distintas: se ven juntos, sin unir puntos ni restar', async () => {
+    await saveOne([vitamin('33')], { day: '2025-11-10' })
+    await repos.labs.save(labData({ day: '2026-08-20', lab: 'Ejemplo Sur', results: [vitamin('70', 'nmol/L', '75 a 250')] }))
+    const report = await saveOne([vitamin('25')])
+    open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
+    expect(await chart()).toHaveAccessibleName(
+      'Gráfico de 25-OH vitamina D en ng/mL. 10/11/2025: 33, Ejemplo Norte. 20/08/2026: 28, Ejemplo Sur, por debajo del rango. 14/12/2026: 25, Ejemplo Norte, por debajo del rango.',
+    )
+    expect(screen.getAllByTestId('punto')).toHaveLength(3)
+    expect(screen.queryByTestId('union')).not.toBeInTheDocument()
+    expect(screen.getByText('Son laboratorios distintos: pueden medir distinto. Por eso no se muestra la diferencia.')).toBeInTheDocument()
+    const [newest, middle] = measurementItems()
+    expect(newest).toHaveTextContent('14/12/2026')
+    // el rango se evalúa en la unidad original, y lo convertido va aparte
+    expect(middle).toHaveTextContent('70 nmol/L')
+    expect(middle).toHaveTextContent('Ejemplo Sur')
+    expect(middle).toHaveTextContent('Ref. 75 a 250')
+    expect(middle).toHaveTextContent('↓ Por debajo')
+    expect(middle).toHaveTextContent('= 28 ng/mL, calculado por la app')
+    expect(document.body.textContent).not.toMatch(/[+−]\d/)
+  })
+
+  test('une los seguidos del mismo laboratorio; signo y texto quedan sin punto', async () => {
+    await saveOne([vitamin('<8')], { day: '2026-01-01' })
+    await saveOne([vitamin('31')], { day: '2026-03-01' })
+    await saveOne([vitamin('pendiente')], { day: '2026-05-01' })
+    const report = await saveOne([vitamin('35')])
+    open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
+    await chart()
+    expect(screen.getAllByTestId('punto')).toHaveLength(2)
+    expect(screen.getAllByTestId('union')).toHaveLength(1)
+    expect(measurementItems()).toHaveLength(4)
+    expect(screen.queryByText(/pueden medir distinto/i)).not.toBeInTheDocument()
+  })
+
+  test('con una sola medición, y sin laboratorio', async () => {
+    const report = await saveOne([vitamin('25')], { lab: undefined })
+    open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
+    expect(await chart()).toHaveAccessibleName(/Sin laboratorio/)
+    expect(screen.getAllByTestId('punto')).toHaveLength(1)
+    expect(document.body.innerHTML).not.toContain('NaN')
+  })
+
+  test('sin ningún número no hay gráfico', async () => {
+    const report = await saveOne([row('Proteínas', 'No detectable', { sample: 'orina', refText: 'No detectable' })])
+    open(`/analisis/${report.id}/evolucion/Prote%C3%ADnas`)
+    expect(await screen.findByRole('heading', { name: 'Proteínas (orina)' })).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Mediciones' })
+    expect(screen.queryByRole('img', { name: /Gráfico/ })).not.toBeInTheDocument()
+    expect(measurementItems()).toHaveLength(1)
+  })
+
+  test('un resultado que no está, y un análisis borrado', async () => {
+    const report = await saveOne([vitamin('25')])
+    const app = open(`/analisis/${report.id}/evolucion/otro`)
+    expect(await screen.findByText('Ese resultado ya no está en este análisis.')).toBeInTheDocument()
+    await app.go(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
+    await chart()
+    await act(() => repos.labs.remove(report.id))
+    expect(await screen.findByText('Este análisis se borró')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Gráfico/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('para la consulta', () => {
+  const ALWAYS = ['¿Hace falta repetir algo? ¿Cuándo?', '¿Algo que tomo o que hice antes de la extracción pudo influir?']
+  const HIGH = '¿Qué significa en mi caso que Glucosa esté por encima del rango de este laboratorio?'
+  const own = () => screen.findByLabelText('Tu pregunta')
+  const clipboard = () => {
+    const writeText = vi.fn(async (_text: string) => {})
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    return writeText
+  }
+  const note = async () => (await stored())[0]?.note
+  const remoteNote = (id: string, text: string) =>
+    act(() => db.labReports.update(id, { note: text, updatedAt: '2999-01-01T00:00:00.000Z' }))
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'share')
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+
+  test('se abre desde el detalle; destildar no copia esa, y la propia queda como nota', async () => {
+    const report = await saveOne([glucose('200')])
+    const app = open(`/analisis/${report.id}`)
+    await app.user.click(await findButton('Para la consulta'))
+    expect(app.location()).toBe(`/analisis/${report.id}/consulta`)
+    const writeText = clipboard()
+    expect((await screen.findAllByRole('checkbox')).every((box) => (box as HTMLInputElement).checked)).toBe(true)
+    await app.user.click(screen.getByRole('checkbox', { name: ALWAYS[0] }))
+    await app.user.type(await own(), '¿Puedo entrenar igual?')
+    await app.user.click(button('Copiar'))
+    expect(writeText).toHaveBeenCalledWith([HIGH, ALWAYS[1], '¿Puedo entrenar igual?'].map((q) => `- ${q}`).join('\n'))
+    expect(await screen.findByText('Preguntas copiadas.')).toBeInTheDocument()
+    await waitFor(async () => expect(await note()).toBe('¿Puedo entrenar igual?'))
+    expect((await stored())[0].results).toHaveLength(1)
+    expect(document.body.textContent).not.toMatch(/crítico|grave|normal|mejoró|empeoró/i)
+    // las casillas no se guardan
+    app.unmount()
+    open(`/analisis/${report.id}/consulta`)
+    expect(await screen.findByRole('checkbox', { name: ALWAYS[0] })).toBeChecked()
+    expect(await own()).toHaveValue('¿Puedo entrenar igual?')
+  })
+
+  test('comparte el texto si el teléfono puede; si no, solo copia', async () => {
+    const report = await saveOne([glucose('90')])
+    const app = open(`/analisis/${report.id}/consulta`)
+    await findButton('Copiar')
+    expect(screen.queryByRole('button', { name: 'Compartir' })).not.toBeInTheDocument()
+    app.unmount()
+    const share = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    const again = open(`/analisis/${report.id}/consulta`)
+    await again.user.click(await findButton('Compartir'))
+    expect(share).toHaveBeenCalledWith({ text: ALWAYS.map((q) => `- ${q}`).join('\n') })
+  })
+
+  test('si no se puede copiar, deja el texto a la vista', async () => {
+    const report = await saveOne([glucose('90')])
+    const app = open(`/analisis/${report.id}/consulta`)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('no') } } })
+    await app.user.click(await findButton('Copiar'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo copiar.')
+  })
+
+  test('escrita y salir enseguida también la guarda', async () => {
+    const report = await saveOne([glucose('90')])
+    const app = open(`/analisis/${report.id}/consulta`)
+    await app.user.type(await own(), 'Mía')
+    app.unmount()
+    await waitFor(async () => expect(await note()).toBe('Mía'))
+  })
+
+  test('con una edición sin terminar de este análisis no la pisa', async () => {
+    const report = await saveOne([glucose('90')], { note: 'guardada' })
+    const draft = { reportId: report.id, baseUpdatedAt: report.updatedAt, source: 'manual' as const, day: report.day, results: report.results, note: 'en el borrador' }
+    await repos.labs.saveDraft(draft)
+    const app = open(`/analisis/${report.id}/consulta`)
+    expect(await screen.findByText(/cambios sin terminar/)).toBeInTheDocument()
+    expect(await own()).toHaveAttribute('readonly')
+    app.unmount()
+    expect((await repos.labs.draft())?.draft).toEqual(draft)
+    expect(await note()).toBe('guardada')
+  })
+
+  test('sin haber escrito, muestra la que llegó de otro teléfono', async () => {
+    const report = await saveOne([glucose('90')])
+    open(`/analisis/${report.id}/consulta`)
+    await own()
+    await remoteNote(report.id, 'del otro')
+    await waitFor(async () => expect(await own()).toHaveValue('del otro'))
+    expect(screen.queryByText('Este análisis cambió en otro teléfono')).not.toBeInTheDocument()
+  })
+
+  test.each([['Dejar esa', 'del otro'], ['Guardar la mía', 'mía']])('cambió en otro teléfono mientras se escribía: %s', async (choice, expected) => {
+    const report = await saveOne([glucose('90')])
+    const app = open(`/analisis/${report.id}/consulta`)
+    await app.user.type(await own(), 'mía')
+    await remoteNote(report.id, 'del otro')
+    expect(await screen.findByText('Este análisis cambió en otro teléfono')).toBeInTheDocument()
+    await app.user.click(button(choice))
+    await waitFor(async () => expect(await note()).toBe(expected))
+    expect(await own()).toHaveValue(expected)
+  })
+
+  test('borrado mientras se escribe: avisa y no lo recrea', async () => {
+    const report = await saveOne([glucose('90')])
+    const app = open(`/analisis/${report.id}/consulta`)
+    await app.user.type(await own(), 'mía')
+    await act(() => repos.labs.remove(report.id))
+    expect(await screen.findByText('Este análisis se borró')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Tu pregunta')).not.toBeInTheDocument()
+    expect(await stored()).toEqual([])
   })
 })
