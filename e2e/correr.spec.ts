@@ -96,8 +96,8 @@ for (const width of [390, 320]) {
     await select.selectOption({ label: LONG_NAME })
     await sixIntervals(page)
     await noSideScroll(page)
-    // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta
-    await select.focus()
+    // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta. Se mira sin enfocarlo: en el
+    // WebKit de Linux, después de `focus()` los clics de más abajo caen fuera de la ventana
     expect(await select.evaluate((el) => {
       const clipped: string[] = []
       for (let node = el.parentElement; node; node = node.parentElement) {
