@@ -166,7 +166,9 @@ test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se pue
   await warning.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('juntar-largo-320.png') })
   // el título se desplaza con el resto: si quedara fijo, en esta pantalla no quedaría lugar para leer
-  await expect(warning).toBeInViewport({ ratio: 1 })
+  // WebKit 27 recorta en píxeles enteros la caja que desliza y deja afuera fracciones de píxel: 0,99 de la altura
+  // del aviso es menos que el medio píxel que ya admite la comprobación de abajo
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
   const shown = await warning.evaluate((el) => {
     const box = el.getBoundingClientRect()
     const scroller = el.parentElement!.getBoundingClientRect()
