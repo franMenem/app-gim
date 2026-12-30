@@ -57,6 +57,26 @@ function fitting<T>(items: T[], overlaps: (a: T, b: T) => boolean): Set<T> {
   return new Set(kept)
 }
 
+/**
+ * Dónde va escrito cada valor: arriba del punto y, si ahí pisa a otro punto u otro valor, abajo. Se reparten en el
+ * orden de la lista; el que no entra no se escribe (está en las mediciones).
+ */
+function placeValues<T extends { x: number; y: number; label: string }>(points: T[]): Map<T, number> {
+  const placed = new Map<T, number>()
+  const taken: Array<{ x: number; y: number; w: number; h: number; of: T }> =
+    points.map((of) => ({ x: of.x, y: of.y, w: 13, h: 13, of }))
+  for (const of of points) {
+    const w = of.label.length * 8
+    const y = [of.y - 18, of.y + 18].find((at) => taken.every((box) =>
+      box.of === of || Math.abs(box.x - of.x) >= (box.w + w) / 2 || Math.abs(box.y - at) >= (box.h + 14) / 2))
+    if (y === undefined) continue
+    taken.push({ x: of.x, y, w, h: 14, of })
+    // del centro a la línea de base del texto
+    placed.set(of, y + 5)
+  }
+  return placed
+}
+
 export function LabChart({ list, name, unit }: { list: Measurement[]; name: string; unit?: string }) {
   const labs = labShapes(list)
   const plotted = list.filter((m) => m.point)
@@ -78,7 +98,7 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
     }
   })
   const newest = [...points].reverse()
-  const values = fitting(newest, (a, b) => Math.abs(a.x - b.x) < (a.label.length + b.label.length) * 4 + 3 && Math.abs(a.y - b.y) < 16)
+  const values = placeValues(newest)
   const dates = fitting([newest[0], points[0], ...newest.slice(1)], (a, b) => Math.abs(a.x - b.x) < 60)
   // todo el laboratorio, también lo que quedó sin punto: si hubo otro en el medio, no se unen
   const joined = (a: Measurement, b: Measurement) =>
@@ -119,7 +139,7 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
         {points.map((p, i) => (
           <g key={i} data-testid="punto" className={p.outside ? 'text-power' : 'text-fg'}>
             <Shape kind={labs.get(labKey(p.m))!.shape} x={p.x} y={p.y} />
-            {values.has(p) && <text x={p.x} y={p.y - 13} textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">{p.label}</text>}
+            {values.has(p) && <text x={p.x} y={values.get(p)} textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">{p.label}</text>}
             {dates.has(p) && <text x={p.x} y="190" textAnchor="middle" fontSize="12" className="fill-muted">{shortDay(p.m.report.day)}</text>}
           </g>
         ))}

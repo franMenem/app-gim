@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import { warnBox } from '../../components/accountStyles'
 import { LabChart, labKey, labShapes, ShapeMark, type LabShape } from '../../components/labs/LabChart'
 import { displayName, GONE } from '../../components/labs/texts'
+import { useFromTop } from '../../components/labs/useFromTop'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useLabReport, useLabReports } from '../../data/hooks'
 import { convertedText, formatDay } from '../../domain/labs/format'
@@ -22,6 +23,7 @@ function labsNote(list: Measurement[]): string | null {
 }
 
 export function LabHistory() {
+  useFromTop()
   const { id, resultado } = useParams()
   const fromDetail = !!(useLocation().state as { fromDetail?: boolean } | null)?.fromDetail
   const report = useLabReport(id)

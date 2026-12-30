@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { box, outline, primary, warnBox } from '../../components/accountStyles'
 import { GONE, REJECTED } from '../../components/labs/texts'
+import { useFromTop } from '../../components/labs/useFromTop'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { useBlockedLabReports, useLabDraft, useLabReport, useLabReports } from '../../data/hooks'
 import { LabChangedError, LabGoneError } from '../../data/labs/errors'
@@ -19,6 +20,7 @@ import { canShareLink, copyText, shareText } from '../../lib/share'
 const SAVE_AFTER_MS = 800
 
 export function LabQuestions() {
+  useFromTop()
   const { id } = useParams()
   const fromDetail = !!(useLocation().state as { fromDetail?: boolean } | null)?.fromDetail
   const report = useLabReport(id)
