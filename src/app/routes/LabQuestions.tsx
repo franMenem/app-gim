@@ -2,12 +2,13 @@
  * Para la consulta: las preguntas de plantilla, la propia (que es la nota del análisis) y copiar o compartir. Lo que se
  * destilda no se guarda.
  */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { box, outline, primary, warnBox } from '../../components/accountStyles'
 import { GONE, REJECTED } from '../../components/labs/texts'
 import { useFromTop } from '../../components/labs/useFromTop'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { cancelButton, primaryButton, Sheet } from '../../components/Sheet'
 import { useBlockedLabReports, useLabDraft, useLabReport, useLabReports } from '../../data/hooks'
 import { LabChangedError, LabGoneError } from '../../data/labs/errors'
 import { useRepos } from '../../data/ReposProvider'
@@ -27,21 +28,70 @@ export function LabQuestions() {
   const reports = useLabReports()
   const back = report === null ? '/analisis' : `/analisis/${id}`
 
+  const header = (
+    <div>
+      <ScreenHeader
+        title="Para la consulta"
+        back={back}
+        backLabel={report === null ? 'Volver a Análisis' : 'Volver al análisis'}
+        pop={fromDetail && report !== null}
+      />
+      {report && <p className="m-0 ml-[38px] text-muted [overflow-wrap:anywhere]">{[formatDay(report.day), report.lab].filter(Boolean).join(' · ')}</p>}
+    </div>
+  )
+
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-4 px-5 pb-10 pt-6">
-      <div>
-        <ScreenHeader
-          title="Para la consulta"
-          back={back}
-          backLabel={report === null ? 'Volver a Análisis' : 'Volver al análisis'}
-          pop={fromDetail && report !== null}
-        />
-        {report && <p className="m-0 ml-[38px] text-muted [overflow-wrap:anywhere]">{[formatDay(report.day), report.lab].filter(Boolean).join(' · ')}</p>}
-      </div>
+      {report && reports ? <Questions key={report.id} report={report} reports={reports} header={header} fromDetail={fromDetail} /> : header}
       {report === null && <p role="alert" className={warnBox}>{GONE}</p>}
-      {report && reports && <Questions key={report.id} report={report} reports={reports} />}
     </main>
   )
+}
+
+/**
+ * Con la nota en conflicto, salir perdería lo escrito sin decir nada: primero se elige. El gesto de atrás no se puede
+ * frenar, así que mientras dura el conflicto hay una entrada de más en el historial: el gesto la consume, la pantalla
+ * sigue y pregunta. `onBack` es para el enlace de volver.
+ */
+function useLeaveGuard(conflict: boolean, detail: string, fromDetail: boolean) {
+  const navigate = useNavigate()
+  const { pathname, state } = useLocation()
+  const holding = !!(state as { hold?: boolean } | null)?.hold
+  const held = useRef(false)
+  const [asking, setAsking] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+
+  useEffect(() => {
+    if (conflict) {
+      if (holding) return
+      if (held.current) setAsking(true)
+      held.current = true
+      navigate(pathname, { state: { ...(state as object | null), hold: true } })
+    } else if (holding) {
+      // resuelto: se saca la entrada de más
+      held.current = false
+      navigate(-1)
+    } else {
+      held.current = false
+      setAsking(false)
+      if (!leaving) return
+      setLeaving(false)
+      if (fromDetail) navigate(-1)
+      else navigate(detail, { replace: true })
+    }
+  }, [conflict, holding, leaving])
+
+  return {
+    asking: asking && conflict,
+    stay: () => setAsking(false),
+    leave: () => setLeaving(true),
+    onBack: (event: MouseEvent) => {
+      if (!conflict || !(event.target as Element).closest('a')) return
+      event.preventDefault()
+      event.stopPropagation()
+      setAsking(true)
+    },
+  }
 }
 
 /**
@@ -94,7 +144,7 @@ function useOwnQuestion(report: LabReport) {
     const mine = latest.current.text.trim()
     if (mine === latest.current.base) write(remote)
     if (mine === latest.current.base || mine === remote) settle(remote)
-  }, [remote, base])
+  }, [remote, text])
 
   useEffect(() => {
     const timer = setTimeout(save, SAVE_AFTER_MS)
@@ -125,13 +175,16 @@ function useOwnQuestion(report: LabReport) {
   }
 }
 
-function Questions({ report, reports }: { report: LabReport; reports: LabReport[] }) {
+type QuestionsProps = { report: LabReport; reports: LabReport[]; header: ReactNode; fromDetail: boolean }
+
+function Questions({ report, reports, header, fromDetail }: QuestionsProps) {
   const navigate = useNavigate()
   const ids = useId()
   const rejected = useBlockedLabReports()?.has(report.id)
   const pending = useLabDraft()
   const editing = pending?.draft.reportId === report.id
   const own = useOwnQuestion(report)
+  const guard = useLeaveGuard(own.conflict && !editing, `/analisis/${report.id}`, fromDetail)
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
   const [result, setResult] = useState<{ text: string; problem?: 'copy' | 'share' }>()
 
@@ -159,6 +212,7 @@ function Questions({ report, reports }: { report: LabReport; reports: LabReport[
 
   return (
     <>
+      <div onClickCapture={guard.onBack}>{header}</div>
       {rejected && <p role="status" className={warnBox}>{REJECTED}</p>}
       <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-2xl bg-surface p-0">
         {all.map((question) => (
@@ -220,6 +274,23 @@ function Questions({ report, reports }: { report: LabReport; reports: LabReport[
         </>
       )}
       <p className="m-0 text-sm text-muted">Son preguntas fijas, no las escribe una IA. La app no sabe las respuestas.</p>
+      {guard.asking && (
+        <Sheet
+          label="Antes de salir"
+          title="Antes de salir"
+          onClose={guard.stay}
+          footer={
+            <>
+              <button type="button" onClick={() => { own.keepMine(); guard.leave() }} className={primaryButton}>Guardar la mía y salir</button>
+              <button type="button" onClick={() => { own.keepTheirs(); guard.leave() }} className={`${outline} h-12 flex-none`}>Dejar la otra y salir</button>
+              <button type="button" onClick={guard.stay} className={cancelButton}>Seguir acá</button>
+            </>
+          }
+        >
+          <p className="m-0">Tu pregunta se cambió en otro teléfono y todavía no elegiste con cuál quedarte.</p>
+          <p className="m-0 whitespace-pre-wrap text-sm text-soft">{own.remote ? `La otra dice: «${own.remote}»` : 'Allá se borró la pregunta.'}</p>
+        </Sheet>
+      )}
     </>
   )
 }
