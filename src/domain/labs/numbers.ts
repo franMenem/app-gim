@@ -68,8 +68,9 @@ export function parseNumber(token: string): ParsedNumber | null {
   }
   if (/^\d+\.\d+$/.test(body)) {
     const [whole, fraction] = body.split('.')
-    if (fraction.length !== 3) return number(whole, fraction)
-    return ambiguous('punto', read(sign, (whole + fraction).replace(/^0+(?=\d)/, ''), ''), read(sign, whole, fraction))
+    // Un separador de miles no sigue a un 0 solo ni a más de tres cifras.
+    if (fraction.length !== 3 || whole === '0' || whole.length > 3) return number(whole, fraction)
+    return ambiguous('punto', read(sign, whole + fraction, ''), read(sign, whole, fraction))
   }
   if (/^\d{1,3}(\.\d{3}){2,}$/.test(body) || /^\d{1,3}(\.\d{3})+,\d+$/.test(body)) {
     const [whole, fraction] = body.split(',')

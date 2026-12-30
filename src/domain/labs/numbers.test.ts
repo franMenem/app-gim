@@ -8,7 +8,8 @@ const text = (value: string) => ({ kind: 'text', text: value })
 test.each([
   ['104', num(104, 0)], ['0', num(0, 0)], ['0,5', num(0.5, 1)], ['12.345,6', num(12345.6, 1)], ['6,500', num(6.5, 3)],
   ['1.234.567', num(1234567, 0)], ['1.234.567,8', num(1234567.8, 1)], ['0.98', num(0.98, 2)], ['6.5', num(6.5, 1)],
-  ['6.5000', num(6.5, 4)], ['0.000', num(0, 3)], ['-5', num(-5, 0)], ['−2,5', num(-2.5, 1)], ['–3', num(-3, 0)],
+  ['6.5000', num(6.5, 4)], ['0.000', num(0, 3)], ['0.500', num(0.5, 3)], ['-0.500', num(-0.5, 3)], ['1234.567', num(1234.567, 3)],
+  ['<0.500', signed('<', 0.5, 3)], ['-5', num(-5, 0)], ['−2,5', num(-2.5, 1)], ['–3', num(-3, 0)],
   ['—3', num(-3, 0)], ['-0', num(0, 0)], ['  104  ', num(104, 0)], [' 104 ​', num(104, 0)],
   ['<0,01', signed('<', 0.01, 2)], ['< 5', signed('<', 5, 0)], ['>1.000.000', signed('>', 1000000, 0)],
   ['≤5', signed('≤', 5, 0)], ['≥ 60', signed('≥', 60, 0)], ['<\u00a05', signed('<', 5, 0)], ['< -2', signed('<', -2, 0)],
@@ -22,11 +23,11 @@ test.each([
 const reading = (choice: string, value: number, t: string, decimals: number) => ({ choice, value, text: t, decimals })
 
 test.each([
+  ['1.015', reading('mayor', 1015, '1015', 0), reading('menor', 1.015, '1,015', 3)],
+  ['12.500', reading('mayor', 12500, '12500', 0), reading('menor', 12.5, '12,500', 3)],
   ['6.500', reading('mayor', 6500, '6500', 0), reading('menor', 6.5, '6,500', 3)],
   ['-6.500', reading('mayor', -6500, '-6500', 0), reading('menor', -6.5, '-6,500', 3)],
   ['<1.000', reading('mayor', 1000, '<1000', 0), reading('menor', 1, '<1,000', 3)],
-  ['1234.567', reading('mayor', 1234567, '1234567', 0), reading('menor', 1234.567, '1234,567', 3)],
-  ['0.500', reading('mayor', 500, '500', 0), reading('menor', 0.5, '0,500', 3)],
   ['1,234.5', reading('mayor', 1234.5, '1234,5', 1), reading('menor', 1.2345, '1,2345', 4)],
 ])('parseValue(%j) es ambiguo, con sus dos lecturas', (input, mayor, menor) => {
   expect(parseValue(input)).toMatchObject({ kind: 'ambiguous', readings: [mayor, menor] })
@@ -63,6 +64,15 @@ describe('ambigüedad de un renglón', () => {
   test('los números sin ambigüedad no se tocan', () => {
     const row = { valueText: '1.020', refText: '1.005 - 1,030' }
     expect(resolveAmbiguity(row, 'menor')).toEqual({ valueText: '1,020', refText: '1,005 - 1,030' })
+  })
+
+  test('lo que ya era inequívoco no se pregunta ni se reescribe', () => {
+    const row = { valueText: '0.500', refText: '0.100 - 1.200' }
+    expect(rowAmbiguity(row)?.options).toEqual([
+      { choice: 'mayor', valueText: '0.500', refText: '0.100 - 1200' },
+      { choice: 'menor', valueText: '0.500', refText: '0.100 - 1,200' },
+    ])
+    expect(rowAmbiguity(resolveAmbiguity(row, 'menor'))).toBeNull()
   })
 
   test('una referencia que la app no interpreta no se toca ni se pregunta', () => {

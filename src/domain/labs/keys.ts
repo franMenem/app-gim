@@ -19,5 +19,5 @@ export function unitKey(unit: string | undefined): string {
     .replace(/μ/g, 'µ') // mu griega y signo micro: la misma letra
     .replace(/iu/g, 'ui')
     .replace(/mm³/g, 'mm3')
-    .replace(/(^|[^a-z])(?:mc|µ)(?=(?:g|ui|l)(?![a-z]))/g, '$1u')
+    .replace(/(^|[^a-z])(?:mc|µ)(?=(?:g|ui|l|mol)(?![a-z]))/g, '$1u')
 }
