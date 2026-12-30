@@ -404,10 +404,25 @@ describe('detalle', () => {
   test('con un aviso dentro del rango, va primero y reemplaza al aviso general', async () => {
     const report = await saveOne([glucose('200'), row('Potasio', '4', { refText: '3 a 5', labMark: 'Llamar', labAlert: true })])
     open(`/analisis/${report.id}`)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Tu laboratorio marcó este valor: «Llamar»')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu laboratorio marcó Potasio: «Llamar»')
     expect(screen.getByRole('alert')).toHaveTextContent('Llamá ahora al laboratorio')
     expect(screen.queryByText(/La app no sabe qué tan importante/)).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Con aviso del laboratorio')
+  })
+
+  test('con dos avisos los lista, cada uno con su nombre', async () => {
+    const alert = (labMark: string) => ({ labMark, labAlert: true })
+    const report = await saveOne([row('Potasio', '7', alert('Alto')), row('Sodio', '120', { ...alert('Bajo'), sample: 'orina' })])
+    open(`/analisis/${report.id}`)
+    const items = within(await screen.findByRole('alert')).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(['Potasio: «Alto»', 'Sodio (orina): «Bajo»'])
+  })
+
+  test('cada resultado dentro del rango lo dice también para lectores de pantalla', async () => {
+    const report = await saveOne([glucose('90'), row('Urea', '30', { refText: '10 a 50' })])
+    open(`/analisis/${report.id}`)
+    const section = await screen.findByRole('region', { name: 'Dentro del rango del laboratorio' })
+    for (const item of within(section).getAllByRole('listitem')) expect(item).toHaveTextContent('Dentro del rango')
   })
 
   test('borrar con confirmación, sin que dos toques borren', async () => {

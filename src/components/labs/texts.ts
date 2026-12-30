@@ -12,8 +12,8 @@ export const SAMPLES: Array<[LabSample, string]> = [['sangre', 'Sangre'], ['orin
 export const sampleLabel = (sample: LabSample) => SAMPLES.find(([value]) => value === sample)![1]
 
 export const ISSUE_TEXT: Record<CheckCode, string> = {
-  'valor-lejos-del-rango': '¿Está bien copiado? Es 10 veces mayor o menor que el límite de la referencia.',
-  'cambio-grande': '¿Está bien copiado? Es 10 veces mayor o menor que el anterior.',
+  'valor-lejos-del-rango': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el límite de la referencia.',
+  'cambio-grande': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el anterior.',
   'falta-unidad': 'Falta la unidad, y en el análisis anterior la tenía.',
   'marca-revisar': 'El laboratorio marcó este valor. ¿Están bien copiados el valor y la referencia?',
   'renglon-repetido': 'Hay dos renglones con el mismo nombre, muestra y unidad.',

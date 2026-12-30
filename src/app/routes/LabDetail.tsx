@@ -19,6 +19,7 @@ import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 const card = 'm-0 flex list-none flex-col divide-y divide-line rounded-2xl bg-surface p-0'
+const alertTitle = 'm-0 text-lg font-bold leading-snug text-warn'
 
 const GROUPS: Array<[LabGroup, string]> = [
   ['outside', 'Fuera del rango del laboratorio'],
@@ -127,6 +128,8 @@ function Compact({ result, previous }: ItemProps) {
           <span>{displayName(result)}</span>
           {result.refText && <span className="text-sm text-muted">{`Ref. ${result.refText}`}</span>}
           {status === 'match' && <span className="text-sm text-muted">{STATUS_LABEL[status]}</span>}
+          {/* a la vista lo dice el título del grupo; leído de a uno, cada resultado */}
+          {status === 'within' && <span className="sr-only">{STATUS_LABEL[status]}</span>}
         </span>
         <span className="min-w-0 max-w-[55%] text-right font-semibold tabular-nums">{[result.valueText, result.unit].filter(Boolean).join(' ')}</span>
       </div>
@@ -185,11 +188,16 @@ function Report({ report, reports, removing }: ReportProps) {
       {rejected && <p role="status" className={warnBox}>{REJECTED}</p>}
       {kind === 'alert' && (
         <div role="alert" className="flex flex-col gap-2.5 rounded-2xl border-2 border-warn bg-warnbg p-4 [overflow-wrap:anywhere]">
-          {alerts.map((r) => (
-            <p key={r.id} className="m-0 text-lg font-bold leading-snug text-warn">
-              {`Tu laboratorio marcó ${alerts.length > 1 ? `${displayName(r)}` : 'este valor'}: «${r.labMark}»`}
-            </p>
-          ))}
+          {alerts.length === 1 ? (
+            <p className={alertTitle}>{`Tu laboratorio marcó ${displayName(alerts[0])}: «${alerts[0].labMark}»`}</p>
+          ) : (
+            <>
+              <p className={alertTitle}>Tu laboratorio marcó estos resultados:</p>
+              <ul className={`${alertTitle} flex flex-col gap-1.5 pl-5`}>
+                {alerts.map((r) => <li key={r.id}>{`${displayName(r)}: «${r.labMark}»`}</li>)}
+              </ul>
+            </>
+          )}
           <p className="m-0">{ALERT_WARNING}</p>
         </div>
       )}
