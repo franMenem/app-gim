@@ -15,6 +15,7 @@ from server.accounts import routes as account_routes
 from server.accounts.store import Account
 from server.db import request_db
 from server.errors import ApiError
+from server.food_ai import routes as food_ai_routes
 from server.reminders import queue
 from server.reminders import routes as reminder_routes
 from server.reminders import service as reminders
@@ -84,6 +85,7 @@ def server_error(_: Request, __: Exception):
 
 app.include_router(account_routes.router)
 app.include_router(reminder_routes.router)
+app.include_router(food_ai_routes.router)
 
 
 @app.get("/api/health")
