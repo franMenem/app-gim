@@ -75,6 +75,11 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
         return { serverId: server.id, reset: true, cursor: 0, changes: [], hasMore: false, rejected: [] }
       }
       const rejected: SyncResponse['rejected'] = []
+      /** Lo que un arreglo automático recupera: con la fecha del borrado + 1 ms. */
+      const revive = (s: Stored) => {
+        const updatedAt = s.updatedAt + 1
+        Object.assign(s, { deleted: false, updatedAt, rev: ++rev, row: { ...s.row, updatedAt: new Date(updatedAt).toISOString() } })
+      }
       const changed = new Set<string>() // conserva el orden del último cambio
       const stale = new Set<string>()
 
@@ -109,9 +114,18 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
         const used = new Set([...rows.values()].filter(s => s.table === 'setLogs' && !s.deleted).map(s => (s.row as Row & { sessionId: string }).sessionId))
         for (const s of rows.values()) {
           if (s.table !== 'sessions' || !s.deleted || !used.has(s.row.id)) continue
-          const updatedAt = s.updatedAt + 1
-          Object.assign(s, { deleted: false, updatedAt, rev: ++rev, row: { ...s.row, updatedAt: new Date(updatedAt).toISOString() } })
+          revive(s)
         }
+      }
+      // ninguna rutina viva queda sin sus días (FUN-34): vuelven, con los ejercicios borrados junto a ellos (su día
+      // quedó a 1 ms). Se mira en todos los pedidos, también en los que no traen cambios
+      type Child = Row & { routineId: string; dayId: string }
+      const routineAlive = (day: Stored) => rows.get(`routines:${(day.row as Child).routineId}`)?.deleted === false
+      for (const s of rows.values()) if (s.table === 'routineDays' && s.deleted && routineAlive(s)) revive(s)
+      for (const s of rows.values()) {
+        if (s.table !== 'routineItems' || !s.deleted) continue
+        const day = rows.get(`routineDays:${(s.row as Child).dayId}`)
+        if (day && !day.deleted && day.updatedAt === s.updatedAt + 1 && routineAlive(day)) revive(s)
       }
 
       const found = [...rows.entries()].filter(([, s]) => s.rev > request.cursor).sort((a, b) => a[1].rev - b[1].rev)

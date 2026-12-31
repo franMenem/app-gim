@@ -181,6 +181,34 @@ def _keep_sessions_with_sets(conn: psycopg.Connection, owner_id: str) -> dict[Ke
     return {("sessions", record["id"]): record for (record,) in rows}
 
 
+_ROUTINE_ALIVE = (
+    "exists (select 1 from routines r where r.owner_id = d.owner_id and r.id = d.routine_id and r.deleted_at is null)"
+)
+_REVIVE = "updated_at = {t}.deleted_at + interval '1 millisecond', deleted_at = null, rev = nextval('sync_rev')"
+
+
+def _keep_routines_whole(conn: psycopg.Connection, owner_id: str) -> dict[Key, dict]:
+    """Ninguna rutina viva queda sin sus días: los borrados vuelven, con los ejercicios que se borraron junto a ellos.
+
+    Pasa si un dispositivo la borra y otro, sin saberlo, la edita después. Los días solo se borran con su rutina; un
+    ejercicio también se quita suelto, así que vuelve solo si su día quedó exactamente a 1 ms de ese borrado (vale
+    también para el que llega en un pedido posterior al de su día). La fecha es la de `_keep_sessions_with_sets`.
+    Es una sola sentencia para no sumar consultas al pedido.
+    """
+    rows = conn.execute(
+        f"with days as (update routine_days d set {_REVIVE.format(t='d')} where d.owner_id = %(owner)s "
+        f"and d.deleted_at is not null and {_ROUTINE_ALIVE} returning d.*), "
+        "live as (select owner_id, id, routine_id, updated_at from days union all "
+        "select owner_id, id, routine_id, updated_at from routine_days where owner_id = %(owner)s and deleted_at is null), "
+        f"items as (update routine_items i set {_REVIVE.format(t='i')} from live d where i.owner_id = %(owner)s "
+        "and i.deleted_at is not null and d.owner_id = i.owner_id and d.id = i.day_id "
+        f"and d.updated_at = i.deleted_at + interval '1 millisecond' and {_ROUTINE_ALIVE} returning i.*) "
+        "select 'routineDays', to_jsonb(days) from days union all select 'routineItems', to_jsonb(items) from items",
+        {"owner": owner_id},
+    )
+    return {(name, record["id"]): record for name, record in rows}
+
+
 def _news(conn: psycopg.Connection, owner_id: str, cursor: int) -> list[tuple[str, int, dict]]:
     """Filas de todas las tablas con `rev` mayor al cursor, en orden. Una de más avisa que sigue."""
     queries, params = [], []
@@ -251,6 +279,8 @@ def sync(
             reminders.plan_after_sync(conn, owner_id)
         if changed:
             state.update(_keep_sessions_with_sets(conn, owner_id))
+        # también sin cambios: repara lo que ya estaba roto o volvió a estarlo al restaurar la base
+        state.update(_keep_routines_whole(conn, owner_id))
         found = _news(conn, owner_id, cursor)
 
     page = found[:PAGE_SIZE]
