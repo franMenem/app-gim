@@ -160,7 +160,7 @@ wheels = [
 ]
 
 [[package]]
-name = "app-gimnasio-servidor"
+name = "app-gimnasio-server"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
