@@ -186,7 +186,7 @@ uv run --env-file .env.local python -m server.accounts borrar <usuario>         
 
 ### Si hay que tocar la base
 
-- **Si restaurás la base** (una copia o un punto anterior), es obligatorio cambiar enseguida su identificador, desde el editor SQL de Neon: `update server_identity set id = gen_random_uuid()::text;`. Así todos los teléfonos vuelven a subir lo suyo; la app no siempre puede notarlo sola. Las cuentas creadas después del punto restaurado ya no están: hay que crearlas de nuevo.
+- **Si restaurás la base** (una copia o un punto anterior), es obligatorio cambiar su identificador antes de volver a abrirla a los dispositivos, desde el editor SQL de Neon: `update server_identity set id = gen_random_uuid()::text;`. Así todos los teléfonos vuelven a subir lo suyo; la app no siempre puede notarlo sola, y si alguno sincroniza antes del cambio puede que otro nunca suba lo que la base perdió. Las cuentas creadas después del punto restaurado ya no están: hay que crearlas de nuevo.
 - **Si la rehacés desde cero** (sin las cuentas), hay que volver a crear las cuentas y, en cada teléfono, entrar y contestar que sí a "Tu cuenta se creó de nuevo. ¿Sumarle lo que hay en este teléfono?".
 
 ## Formato del CSV
