@@ -1,6 +1,6 @@
-# The protection on `main` requires these jobs by name: App, Servidor and Navegador. If one is renamed, the ruleset
+# The protection on `main` requires these jobs by name: App, Server and Browser. If one is renamed, the ruleset
 # has to be changed too.
-name: Pruebas
+name: Tests
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pruebas-${{ github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -30,8 +30,8 @@ jobs:
       - run: npm test
         env: { TZ: America/Argentina/Buenos_Aires }
 
-  servidor:
-    name: Servidor
+  server:
+    name: Server
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -47,8 +47,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked pytest
 
-  navegador:
-    name: Navegador
+  browser:
+    name: Browser
     # Manual only, from Actions. On a PR it is skipped, and GitHub counts a skipped job as passed.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -81,4 +81,4 @@ jobs:
         timeout-minutes: 15
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
-        with: { name: recorridos, path: test-results, retention-days: 7, if-no-files-found: ignore }
+        with: { name: e2e-results, path: test-results, retention-days: 7, if-no-files-found: ignore }

@@ -1,6 +1,6 @@
 # Gimnasio
 
-[![Pruebas](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml/badge.svg?event=pull_request)](https://github.com/franMenem/app-gim/actions/workflows/pruebas.yml)
+[![Tests](https://github.com/franMenem/app-gim/actions/workflows/tests.yml/badge.svg?event=pull_request)](https://github.com/franMenem/app-gim/actions/workflows/tests.yml)
 
 A web app for following a gym routine set by set. You load the routine from a CSV file, log weight and reps, and it keeps the history of every exercise. It needs an account, and once you are signed in it works offline.
 
@@ -147,7 +147,7 @@ To run or debug a single server test, without splitting the work: `npm run test:
 
 ### On GitHub
 
-Each pull request against `main` runs only two jobs: **App** and **Server** (with Postgres 18, like the deployed database). `main` is deployed to Vercel automatically, so a ruleset blocks any merge unless the branch is up to date and three jobs pass: `App`, `Server` and `Browser` (a skipped `Browser` counts as passed). The browser tests do not run on pull requests. You start them by hand from Actions (**Pruebas** → **Run workflow**) or run them on your computer with `npm run e2e`. If a browser test fails, the `recorridos` folder of that run has the recording, which opens with `npx playwright show-trace`.
+Each pull request against `main` runs only two jobs: **App** and **Server** (with Postgres 18, like the deployed database). `main` is deployed to Vercel automatically, so a ruleset blocks any merge unless the branch is up to date and three jobs pass: `App`, `Server` and `Browser` (a skipped `Browser` counts as passed). The browser tests do not run on pull requests. You start them by hand from Actions (**Tests** → **Run workflow**) or run them on your computer with `npm run e2e`. If a browser test fails, the `e2e-results` folder of that run has the recording, which opens with `npx playwright show-trace`.
 
 ```bash
 git fetch origin && git rebase origin/main    # bring the branch up to date
