@@ -26,7 +26,7 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-test('una sesión completa sobrevive a perder la conexión', async ({ browser }) => {
+test('a full session survives losing the connection', async ({ browser }) => {
   const iphone = await Device.open(browser, 'iphone', PORT, `http://127.0.0.1:${API_PORT}`)
   const page = iphone.page
   await enterAs(page, 'ana')

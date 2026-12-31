@@ -39,7 +39,7 @@ async function connect(page: Page, { join = false } = {}): Promise<void> {
   await entered(page, USER)
 }
 
-test('una sesión sin señal en el iPhone aparece completa en la compu', async ({ browser }) => {
+test('a session done offline on the iPhone shows up complete on the computer', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const computer = await open(browser, 'computer')
   await seedGuest(iphone.page, () => importRoutine(iphone.page, ROUTINE_CSV))
@@ -96,7 +96,7 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
   await expect(computer.page.getByRole('list', { name: 'Sesiones' })).toContainText('12,5 kg · 15')
 })
 
-test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguales', async ({ browser }) => {
+test('restoring on the computer a backup made on the iPhone leaves both the same', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const computer = await open(browser, 'computer')
   await seedGuest(iphone.page, () => importRoutine(iphone.page, ROUTINE_CSV))
@@ -142,7 +142,7 @@ test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguale
   for (const table of TABLES) expect(withoutStamp(restored[table]), table).toEqual(withoutStamp(file[table]))
 })
 
-test('activar otra rutina en la compu no corta la sesión en curso del iPhone', async ({ browser }) => {
+test('activating another routine on the computer does not cut off the session in progress on the iPhone', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const computer = await open(browser, 'computer')
   await seedGuest(iphone.page, async () => {

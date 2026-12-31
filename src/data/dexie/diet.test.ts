@@ -27,15 +27,15 @@ async function one(): Promise<{ id: string; option: string }> {
   return { id, option: (await optionsOf(id))[0].id }
 }
 
-describe('cargar', () => {
-  test('con "new" crea "Mi dieta" y la anota para subir', async () => {
+describe('entering the diet', () => {
+  test('with "new" it creates "Mi dieta" and records it for upload', async () => {
     const { id, option } = await one()
     expect(await diet.list()).toMatchObject([{ id, name: 'Mi dieta', position: 0, weekdays: [],
       meals: { lunch: [{ id: option, items: [{ id: 'a' }, { id: 'b' }] }] } }])
     expect((await db.outbox.toArray()).map((o) => o.key)).toEqual([`dietDays:${id}`])
   })
 
-  test('con "new" y ya una fila, agrega a la de menor posición y devuelve su id', async () => {
+  test('with "new" and a row already there, it adds to the one with the lowest position and returns its id', async () => {
     const { id } = await one()
     await diet.create()
     expect(await diet.addItems('new', 'lunch', 'new', [written('c')])).toBe(id)
@@ -43,13 +43,13 @@ describe('cargar', () => {
     expect(await diet.list()).toHaveLength(2)
   })
 
-  test('a una opción que existe se le suman renglones', async () => {
+  test('lines are added to an option that exists', async () => {
     const { id, option } = await one()
     await diet.addItems(id, 'lunch', option, [written('c')])
     expect((await optionsOf(id))[0].items.map((i) => i.id)).toEqual(['a', 'b', 'c'])
   })
 
-  test('un id concreto que no está no crea nada, y una opción que no está tampoco', async () => {
+  test('a specific id that is not there creates nothing, and neither does an option that is not there', async () => {
     const { id } = await one()
     await expect(diet.addItems('borrada', 'lunch', 'new', [written('c')])).rejects.toThrow(DIET_GONE)
     await expect(diet.addItems(id, 'lunch', 'borrada', [written('c')])).rejects.toThrow(OPTION_GONE)
@@ -59,14 +59,14 @@ describe('cargar', () => {
     expect(await diet.list()).toHaveLength(1)
   })
 
-  test('no pasa de 200 alimentos por tipo de día', async () => {
+  test('does not go over 200 foods per day type', async () => {
     const { id, option } = await one()
     const many = Array.from({ length: 199 }, (_, i) => written(`m${i}`))
     await expect(diet.addItems(id, 'lunch', option, many)).rejects.toThrow(DIET_FULL)
     expect((await optionsOf(id))[0].items).toHaveLength(2)
   })
 
-  test('cambiar, sacar y que la opción vacía se vaya', async () => {
+  test('change, remove, and the empty option goes away', async () => {
     const { id } = await one()
     await diet.updateItem(id, written('a', 'Leche'))
     expect((await optionsOf(id))[0].items[0].name).toBe('Leche')
@@ -75,13 +75,13 @@ describe('cargar', () => {
     expect(await day(id)).toMatchObject({ meals: {} })
   })
 
-  test('dos cambios seguidos sin esperar quedan los dos', async () => {
+  test('two changes in a row without waiting are both kept', async () => {
     const { id, option } = await one()
     await Promise.all([diet.addItems(id, 'lunch', option, [written('c')]), diet.addItems(id, 'lunch', option, [written('d')])])
     expect((await optionsOf(id))[0].items).toHaveLength(4)
   })
 
-  test('nada revive una dieta borrada', async () => {
+  test('nothing revives a deleted diet', async () => {
     const { id, option } = await one()
     await diet.remove(id)
     await expect(diet.addItems(id, 'lunch', option, [written('c')])).rejects.toThrow(DIET_GONE)
@@ -91,7 +91,7 @@ describe('cargar', () => {
     expect((await db.outbox.toArray()).map((o) => o.op)).toEqual(['delete'])
   })
 
-  test('lo que no cambia nada no escribe', async () => {
+  test('what changes nothing does not write', async () => {
     const { id, option } = await one()
     await diet.setOptionName(id, option, 'Bol')
     await diet.setNote('Cada tanto: gaseosa.')
@@ -104,14 +104,14 @@ describe('cargar', () => {
     expect([await stamps(), await queued(), await diet.note()]).toEqual(before)
   })
 
-  test('unas pautas vacías que nunca se escribieron no crean la fila', async () => {
+  test('empty guidelines that were never written do not create the row', async () => {
     await diet.setNote('')
     expect(await diet.note()).toBeUndefined()
   })
 })
 
-describe('tipos de día', () => {
-  test('agregar, copiar y marcar días: cada día de la semana queda en uno', async () => {
+describe('day types', () => {
+  test('add, copy and mark days: each weekday ends up in one', async () => {
     const { id } = await one()
     const second = await diet.create()
     const third = await diet.create(id)
@@ -130,7 +130,7 @@ describe('tipos de día', () => {
     expect((await stamps())[id]).toBe(untouched)
   })
 
-  test('armar desde un día anotado crea la dieta, y si ya hay una fila vacía la llena', async () => {
+  test('building from a logged day creates the diet, and if there is already an empty row it fills it', async () => {
     const meals = { lunch: [{ id: 'o', items: [written('a')] }] }
     const id = await diet.addMeals('new', meals)
     expect(await diet.list()).toMatchObject([{ id, name: 'Mi dieta', meals }])
@@ -140,11 +140,11 @@ describe('tipos de día', () => {
   })
 })
 
-describe('anotado sin cantidad', () => {
+describe('logged without a quantity', () => {
   const RICE = { day: '2026-12-28', meal: 'lunch' as const, foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const }
   const FRUIT = { day: '2026-12-28', meal: 'lunch' as const, name: 'Fruta', itemId: 'a' }
 
-  test('addNoted guarda todo en su orden y lo anota para subir', async () => {
+  test('addNoted saves everything in its order and records it for upload', async () => {
     await food.addNoted([FRUIT, RICE])
     const [mark] = await food.marksForDay('2026-12-28')
     const [entry] = await food.entriesForDay('2026-12-28')
@@ -155,13 +155,13 @@ describe('anotado sin cantidad', () => {
     expect(await food.marksBetween('2026-12-27', '2026-12-28')).toHaveLength(1)
   })
 
-  test('si falla a mitad no queda nada', async () => {
+  test('if it fails halfway nothing is left', async () => {
     await expect(food.addNoted([FRUIT, { ...RICE, grams: (() => 1) as never }])).rejects.toThrow()
     expect(await db.foodMarks.count()).toBe(0)
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('cuenta como algo anotado y se puede borrar', async () => {
+  test('counts as something logged and can be deleted', async () => {
     await food.addNoted([FRUIT])
     expect(await food.hasEntries()).toBe(true)
     const [mark] = await food.marksForDay('2026-12-28')
@@ -171,7 +171,7 @@ describe('anotado sin cantidad', () => {
   })
 })
 
-describe('entre dos dispositivos', () => {
+describe('between two devices', () => {
   const server = createFakeServer()
   const a = createDevice('dieta-a', server)
   const b = createDevice('dieta-b', server)
@@ -180,7 +180,7 @@ describe('entre dos dispositivos', () => {
     b.db.close()
   })
 
-  test('la dieta, las pautas y lo anotado sin cantidad llegan al otro, también los borrados', async () => {
+  test('the diet, the guidelines and what was logged without a quantity reach the other one, deletions too', async () => {
     await clearDevice(a)
     await clearDevice(b)
     await connect(a)

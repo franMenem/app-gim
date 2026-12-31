@@ -34,7 +34,7 @@ async function finishedSession(dayIndex = 0): Promise<Session> {
 }
 
 describe('HistoryRepo', () => {
-  test('logsForExercise junta series de cualquier sesión, abierta o terminada, por clave y en orden de hora', async () => {
+  test('logsForExercise gathers sets from any session, open or finished, by key and in time order', async () => {
     const old = await finishedSession()
     const current = await sessions.start(routine.id, tree.days[0].id)
     await log(current, 'back squat', 1, '2026-10-20T10:00:00.000Z', 80, 5)
@@ -49,7 +49,7 @@ describe('HistoryRepo', () => {
     expect(await history.logsForExercise('no hecho')).toEqual([])
   })
 
-  test('lastSessionLogs devuelve las series de la sesión más reciente de ese ejercicio, excluyendo la actual', async () => {
+  test("lastSessionLogs returns the sets of that exercise's most recent session, excluding the current one", async () => {
     const older = await finishedSession()
     const recent = await finishedSession()
     const other = await finishedSession(1) // another recent session but without that exercise
@@ -73,7 +73,7 @@ describe('HistoryRepo', () => {
     expect(await history.lastSessionLogs('nunca hecho', current.id)).toEqual([])
   })
 
-  test('lastValuedLogs saltea las series sin ningún valor: usa la última sesión que anotó algo', async () => {
+  test('lastValuedLogs skips sets without any value: it uses the last session that logged something', async () => {
     const weighted = await finishedSession()
     const bodyweight = await finishedSession()
     const mixed = await finishedSession()
@@ -94,7 +94,7 @@ describe('HistoryRepo', () => {
     expect(await history.lastValuedLogs('back squat', weighted.id)).toEqual([])
   })
 
-  test('lastSessionLogs elige la sesión por hora de la serie y no por orden de creación', async () => {
+  test("lastSessionLogs picks the session by the set's time and not by creation order", async () => {
     const a = await finishedSession()
     const b = await finishedSession()
     await log(b, 'Back Squat', 1, '2026-10-06T10:00:00.000Z', 70, 5) // created later but done earlier
@@ -103,7 +103,7 @@ describe('HistoryRepo', () => {
     expect(last.map(l => l.sessionId)).toEqual([a.id])
   })
 
-  test('doneInstead cuenta las alternativas usadas en lugar de un ejercicio con ese nombre', async () => {
+  test('doneInstead counts the alternatives used instead of an exercise with that name', async () => {
     const squat = tree.days[0].items[0]
     const jump = tree.days[0].items[1]
     const s1 = await finishedSessionWithSet()
@@ -139,7 +139,7 @@ describe('HistoryRepo', () => {
     expect(await history.doneInstead('Press Banca')).toEqual([])
   })
 
-  test('doneInstead ignora los cambios de ejercicios que ya no existen', async () => {
+  test('doneInstead ignores the swaps of exercises that no longer exist', async () => {
     const squat = tree.days[0].items[0]
     const s1 = await finishedSessionWithSet()
     await sessions.setOverrides(s1.id, { swaps: { [squat.id]: 'Front Squat', 'item-borrado': 'Front Squat' }, joins: [] })
@@ -147,7 +147,7 @@ describe('HistoryRepo', () => {
     expect(await history.doneInstead('Back Squat')).toEqual([])
   })
 
-  test('doneInstead ignora las sesiones sin series, terminadas o abiertas', async () => {
+  test('doneInstead ignores sessions without sets, finished or open', async () => {
     const squat = tree.days[0].items[0]
     const swapped = { swaps: { [squat.id]: 'Front Squat' }, joins: [] }
     const empty = await finishedSession()
@@ -161,7 +161,7 @@ describe('HistoryRepo', () => {
   })
 })
 
-test('allLogs trae las series de todos los ejercicios, cada uno en el mismo orden que logsForExercise', async () => {
+test('allLogs returns the sets of all exercises, each in the same order as logsForExercise', async () => {
   const s = await sessions.start(routine.id, tree.days[0].id)
   await log(s, 'Remo', 2, '2026-10-20T10:10:00.000Z')
   await log(s, 'Back Squat', 1, '2026-10-20T10:05:00.000Z')

@@ -47,10 +47,10 @@ beforeEach(async () => {
   await resetDb()
 })
 
-describe('Perfil', () => {
+describe('Profile', () => {
   const open = () => renderScreen('/perfil', { '/perfil': <Profile /> })
 
-  test('agrega, renombra, deja de preguntar y borra con confirmación', async () => {
+  test('adds, renames, stops asking and deletes with confirmation', async () => {
     const { user } = open()
     expect(await screen.findByText('Si cargás una lesión, al terminar de entrenar te pregunto cómo quedó.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '+ Agregar lesión' }))
@@ -70,7 +70,7 @@ describe('Perfil', () => {
     await waitFor(async () => expect(await db.injuries.count()).toBe(0))
   })
 
-  test('volver a preguntar con un nombre ocupado avisa', async () => {
+  test('asking again with a name already taken warns', async () => {
     await repos.profile.addInjury('Codo')
     const [{ id }] = await repos.profile.injuries()
     await repos.profile.setInjuryActive(id, false)
@@ -81,7 +81,7 @@ describe('Perfil', () => {
     expect(await screen.findByText('Ya tenés una lesión activa con ese nombre.')).toBeInTheDocument()
   })
 
-  test.each(['19', '401', 'x'])('no guarda un peso de %s', async (value) => {
+  test.each(['19', '401', 'x'])('does not save a weight of %s', async (value) => {
     const { user } = open()
     await user.type(await screen.findByLabelText('Peso (kg)'), value)
     await user.click(screen.getByRole('button', { name: 'Guardar peso' }))
@@ -89,7 +89,7 @@ describe('Perfil', () => {
     expect(await db.bodyWeights.count()).toBe(0)
   })
 
-  test('guarda el peso de hoy con coma y no acepta una fecha futura', async () => {
+  test("saves today's weight with a decimal comma and does not accept a future date", async () => {
     const { user } = open()
     await user.type(await screen.findByLabelText('Peso (kg)'), '80,5')
     expect(screen.getByLabelText('Fecha')).toHaveAttribute('max', localDay(new Date()))
@@ -97,7 +97,7 @@ describe('Perfil', () => {
     await waitFor(async () => expect(await db.bodyWeights.toArray()).toMatchObject([{ day: localDay(new Date()), kg: 80.5 }]))
   })
 
-  test('al borrar pesos avisa distinto según queden o no', async () => {
+  test('when deleting weights the warning differs depending on whether any are left', async () => {
     await repos.profile.setMarked('Dominadas', true)
     await repos.profile.setWeight('2026-01-01', 80)
     await repos.profile.setWeight('2026-01-02', 81)
@@ -112,7 +112,7 @@ describe('Perfil', () => {
     await waitFor(async () => expect(await db.bodyWeights.count()).toBe(0))
   })
 
-  test('lista los ejercicios marcados y abrirlo no escribe en las sesiones', async () => {
+  test('lists the marked exercises, and opening it does not write to the sessions', async () => {
     await start(item('Dominadas'))
     await repos.profile.setMarked('Dominadas', true)
     await db.outbox.clear()
@@ -122,13 +122,13 @@ describe('Perfil', () => {
   })
 })
 
-describe('cierre', () => {
+describe('closing the workout', () => {
   const open = () => renderScreen('/cierre', { '/cierre': <Close />, '/': <div>Inicio</div>, '/dia/:dayId': <div>Día</div> })
   const log = () => repos.sessions.logSet({
     sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString(),
   })
 
-  test('sin lesiones no pregunta por el dolor y la nota se guarda', async () => {
+  test('without injuries it does not ask about pain, and the note is saved', async () => {
     await start(item('Remo'))
     await log()
     const { user } = open()
@@ -140,7 +140,7 @@ describe('cierre', () => {
     expect(await db.sessions.get(session.id)).not.toHaveProperty('pains')
   })
 
-  test('pregunta por las activas y guarda cada respuesta en su lugar', async () => {
+  test('asks about the active ones and saves each answer in its place', async () => {
     await start(item('Remo'))
     await log()
     await repos.profile.addInjury('Hombro')
@@ -157,7 +157,7 @@ describe('cierre', () => {
     await waitFor(async () => expect(await db.sessions.get(session.id)).toMatchObject({ kneePain: 0, pains: { [own]: 1 } }))
   })
 
-  test('propone el RM en lastre, con lo que cambia, y lo guarda contando el cuerpo', async () => {
+  test('suggests the 1RM as added weight, with what changes, and saves it counting the body', async () => {
     await pullUps({ weightKg: 10 })
     await start(item('Dominadas', '85%'))
     await new Promise((r) => setTimeout(r, 5))
@@ -173,7 +173,7 @@ describe('cierre', () => {
   })
 })
 
-describe('cierre con un peso que no es de hoy', () => {
+describe('closing with a weight that is not from today', () => {
   const open = () => renderScreen('/cierre', { '/cierre': <Close />, '/': <div>Inicio</div>, '/dia/:dayId': <div>Día</div> })
 
   /** One set of "Dominadas" and another of "Sentadilla" that propose raising their 1RM. */
@@ -195,7 +195,7 @@ describe('cierre con un peso que no es de hoy', () => {
   const card = async (name = 'Dominadas') => within(await screen.findByRole('listitem', { name }))
   const saved = () => repos.maxes.forExercise('dominadas')
 
-  test('dice qué peso usa y de cuándo, y si no es viejo deja actualizar', async () => {
+  test('says which weight it uses and from when, and if it is not old it lets you update', async () => {
     const day = daysAgo(30)
     await session_(day)
     const own = await card()
@@ -204,7 +204,7 @@ describe('cierre con un peso que no es de hoy', () => {
     expect((await card('Sentadilla')).queryByText(/Con tu peso/)).not.toBeInTheDocument()
   })
 
-  test('con más de 30 días no deja actualizar sin el peso; las otras sí, y "Sigue igual" lo guarda', async () => {
+  test('older than 30 days it does not let you update without the weight; the others do, and "Sigue igual" saves it', async () => {
     const day = daysAgo(31)
     const { user } = await session_(day)
     const own = await card()
@@ -226,7 +226,7 @@ describe('cierre con un peso que no es de hoy', () => {
     await waitFor(async () => expect((await saved())[0]).toMatchObject({ weightKg: 36.5, countsBody: true }))
   })
 
-  test('escribir el peso de hoy recalcula la propuesta', async () => {
+  test("typing today's weight recalculates the suggestion", async () => {
     const { user } = await session_(daysAgo(40))
     const own = await card()
     await user.click(own.getByRole('button', { name: 'Guardar peso' }))
@@ -237,7 +237,7 @@ describe('cierre con un peso que no es de hoy', () => {
     expect((await repos.profile.weights())[0]).toMatchObject({ day: localDay(new Date()), kg: 82 })
   })
 
-  test('si con el peso de hoy ya no hay nada que proponer, la tarjeta lo dice en vez de irse', async () => {
+  test("if with today's weight there is nothing left to suggest, the card says so instead of leaving", async () => {
     const day = daysAgo(40)
     const { user } = await session_(day)
     // the 1RM is from when they weighed 80: its total does not change with today's weight
@@ -253,7 +253,7 @@ describe('cierre con un peso que no es de hoy', () => {
     expect(await saved()).toHaveLength(1)
   })
 
-  test('un peso muy distinto pide confirmar antes de guardarlo', async () => {
+  test('a very different weight asks for confirmation before saving it', async () => {
     const day = daysAgo(40)
     const { user } = await session_(day)
     const own = await card()
@@ -267,10 +267,10 @@ describe('cierre con un peso que no es de hoy', () => {
   })
 })
 
-describe('día, descanso y rutina', () => {
+describe('day, rest and routine', () => {
   const openDay = () => renderScreen(`/dia/${session.dayId}`, { '/dia/:dayId': <Day />, '/descanso': <div>Descanso</div> })
 
-  test('85%: precarga 12,5 kg de lastre y muestra la línea del total', async () => {
+  test('85%: prefills 12,5 kg of added weight and shows the total line', async () => {
     await pullUps()
     await start(item('Dominadas', '85%'))
     openDay()
@@ -279,7 +279,7 @@ describe('día, descanso y rutina', () => {
     expect(screen.queryByText(ZERO)).not.toBeInTheDocument()
   })
 
-  test('70%: casilla vacía, sin lastre y la ayuda; tildarla no anota peso', async () => {
+  test('70%: empty box, no added weight and the help; ticking it records no weight', async () => {
     await pullUps()
     await start(item('Dominadas', '70%'))
     const { user } = openDay()
@@ -291,7 +291,7 @@ describe('día, descanso y rutina', () => {
     expect((await db.setLogs.toArray())[0]).not.toHaveProperty('weightKg')
   })
 
-  test('un RM solo de lastre se calcula como antes, avisa y ofrece revisarlo', async () => {
+  test('a 1RM of added weight only is calculated as before, warns and offers to review it', async () => {
     await pullUps({ countsBody: false })
     await start(item('Dominadas', '85%'))
     const { user } = openDay()
@@ -301,7 +301,7 @@ describe('día, descanso y rutina', () => {
     expect(screen.getByLabelText('RM de lastre (kg)')).toHaveValue('30')
   })
 
-  test('sin casillas con peso pide anotar 0, y sin peso corporal cargado lo avisa', async () => {
+  test('with no weight on any set it asks you to log 0, and without a bodyweight entered it says so', async () => {
     await repos.profile.setMarked('Dominadas', true)
     await start(item('Dominadas'))
     openDay()
@@ -309,14 +309,14 @@ describe('día, descanso y rutina', () => {
     expect(screen.getByText('Cargá tu peso para contar tu cuerpo.')).toBeInTheDocument()
   })
 
-  test('sin marcar no dice nada nuevo', async () => {
+  test('without being marked it says nothing new', async () => {
     await start(item('Dominadas'))
     openDay()
     await screen.findByRole('article', { name: 'Dominadas' })
     expect(screen.queryByText(ZERO)).not.toBeInTheDocument()
   })
 
-  test('el descanso muestra la línea y la ayuda', async () => {
+  test('the rest screen shows the line and the help', async () => {
     await pullUps()
     await start(item('Dominadas', '70%'))
     await repos.meta.set('restEndAt', new Date(Date.now() + 60_000).toISOString())
@@ -327,7 +327,7 @@ describe('día, descanso y rutina', () => {
     expect(screen.getByText('× 5')).toBeInTheDocument()
   })
 
-  test('la rutina muestra los kilos y la línea', async () => {
+  test('the routine shows the kilos and the line', async () => {
     await pullUps()
     await repos.routines.importDraft(draft(item('Dominadas', '85%')), 'Rutina')
     renderScreen('/rutina', { '/rutina': <Routine /> })
@@ -336,7 +336,7 @@ describe('día, descanso y rutina', () => {
   })
 })
 
-describe('pantalla del ejercicio y progreso', () => {
+describe('exercise screen and progress', () => {
   const open = () => renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
   const card = async () => within(await screen.findByRole('region', { name: 'Tu RM' }))
   const saved = () => repos.maxes.forExercise('dominadas')
@@ -346,7 +346,7 @@ describe('pantalla del ejercicio y progreso', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   }
 
-  test('el interruptor marca y desmarca', async () => {
+  test('the switch marks and unmarks', async () => {
     const { user } = open()
     const toggle = await screen.findByRole('switch', { name: 'Con peso corporal' })
     await user.click(toggle)
@@ -355,7 +355,7 @@ describe('pantalla del ejercicio y progreso', () => {
     await waitFor(async () => expect(await db.bodyweightExercises.count()).toBe(0))
   })
 
-  test('muestra el lastre de hoy, el total y en "Tus RM" el peso de ese día', async () => {
+  test('shows today\'s added weight, the total and in "Tus RM" the weight of that day', async () => {
     await pullUps()
     open()
     const max = await card()
@@ -364,7 +364,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect(within(screen.getByRole('list', { name: 'Tus RM' })).getByText('30 kg · con 80 kg ese día · 110 en total')).toBeInTheDocument()
   })
 
-  test('"Cambiar" sin tocar el número no suma filas', async () => {
+  test('"Cambiar" without touching the number adds no rows', async () => {
     await pullUps()
     const { user } = open()
     await user.click((await card()).getByRole('button', { name: 'Cambiar' }))
@@ -373,7 +373,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect(await saved()).toHaveLength(1)
   })
 
-  test('"Cambiar" con el total por debajo del peso guarda 0 y lo aclara', async () => {
+  test('"Cambiar" with the total below bodyweight saves 0 and explains it', async () => {
     await pullUps({ weightKg: 0 })
     await repos.profile.setWeight('2026-01-01', 80)
     await repos.profile.setWeight(localDay(new Date()), 90)
@@ -387,7 +387,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect((await saved())[0]).toMatchObject({ weightKg: 0, countsBody: true })
   })
 
-  test('"Revisar" guarda aunque el número no cambie, con el mismo origen', async () => {
+  test('"Revisar" saves even if the number does not change, with the same source', async () => {
     await pullUps({ countsBody: false })
     const { user } = open()
     expect((await card()).getByText('Este RM es solo del lastre: no cuenta tu peso.')).toBeInTheDocument()
@@ -396,7 +396,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect((await saved())[0]).toMatchObject({ weightKg: 30, countsBody: true, source: 'manual' })
   })
 
-  test('"Revisar" de un RM estimado ofrece el recalculado con series anteriores', async () => {
+  test('"Revisar" on an estimated 1RM offers the one recalculated from earlier sets', async () => {
     await start(item('Dominadas'))
     await repos.sessions.logSet({
       sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 10, reps: 5,
@@ -413,7 +413,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect((await saved())[0]).toMatchObject({ weightKg: 25, countsBody: true, source: 'estimated' })
   })
 
-  test('sin peso cargado, escribirlo recalcula el estimado y lo guarda junto con el RM', async () => {
+  test('without a weight entered, typing it recalculates the estimate and saves it along with the 1RM', async () => {
     await start(item('Dominadas'))
     await repos.sessions.logSet({
       sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 10, reps: 5,
@@ -431,7 +431,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect(await db.bodyWeights.toArray()).toMatchObject([{ kg: 80 }])
   })
 
-  test('con series de 0 kg, el estimado aparece al escribir el peso', async () => {
+  test('with 0 kg sets, the estimate appears on typing the weight', async () => {
     await start(item('Dominadas'))
     await repos.sessions.logSet({
       sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 0, reps: 5,
@@ -445,7 +445,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect(screen.getByLabelText('RM de lastre (kg)')).toHaveValue('13')
   })
 
-  test('"Cambiar" sin tocar el número guarda solo el peso, y después aparece "Revisar"', async () => {
+  test('"Cambiar" without touching the number saves only the weight, and then "Revisar" appears', async () => {
     await repos.profile.setMarked('Dominadas', true)
     await repos.maxes.add({ exerciseName: 'Dominadas', weightKg: 20, source: 'manual' })
     const { user } = open()
@@ -457,7 +457,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect((await card()).getByRole('button', { name: 'Revisar' })).toBeInTheDocument()
   })
 
-  test('el gráfico de un ejercicio marcado: título del lastre, puntos con el peso de hoy y sin línea con un RM viejo', async () => {
+  test("the chart of a marked exercise: added weight title, points with today's weight and no line with an old 1RM", async () => {
     await start(item('Dominadas'))
     await repos.sessions.logSet({
       sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 10, reps: 5,
@@ -472,7 +472,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toContain('25 kg')
   })
 
-  test('progreso muestra el lastre de hoy', async () => {
+  test("progress shows today's added weight", async () => {
     await pullUps()
     await repos.profile.setWeight('2026-01-01', 80)
     await repos.profile.setWeight(localDay(new Date()), 90)
@@ -489,7 +489,7 @@ const daysAgo = (n: number) => {
 }
 const dayText = (day: string) => formatDayMonth(`${day}T12:00:00`)
 
-describe('un peso que no es de hoy', () => {
+describe('a weight that is not from today', () => {
   const open = () => renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
   const card = async () => within(await screen.findByRole('region', { name: 'Tu RM' }))
   const save = () => screen.getByRole('button', { name: 'Guardar RM' })
@@ -504,7 +504,7 @@ describe('un peso que no es de hoy', () => {
     return rendered
   }
 
-  test('el día dice de cuándo es el último peso', async () => {
+  test('the day says when the last weight is from', async () => {
     const day = daysAgo(3)
     await repos.profile.setMarked('Dominadas', true)
     await repos.profile.setWeight(day, 80)
@@ -514,14 +514,14 @@ describe('un peso que no es de hoy', () => {
     expect(await screen.findByText(`85% de tu RM: 110 kg en total. Tu último peso: 80 kg, del ${dayText(day)}.`)).toBeInTheDocument()
   })
 
-  test('la hoja del RM dice qué peso usa y de cuándo, y si no es viejo no lo pide', async () => {
+  test('the 1RM bottom sheet says which weight it uses and from when, and if it is not old it does not ask for it', async () => {
     const day = daysAgo(30)
     await withWeight(day)
     expect(screen.getByText(`Calculo con tu peso de 80 kg, del ${dayText(day)}.`)).toBeInTheDocument()
     expect(screen.queryByLabelText('Tu peso de hoy (kg)')).not.toBeInTheDocument()
   })
 
-  test('con más de 30 días no guarda sin el peso de hoy, y "sigue igual" guarda uno nuevo', async () => {
+  test('older than 30 days it does not save without today\'s weight, and "sigue igual" saves a new one', async () => {
     const day = daysAgo(31)
     const { user } = await withWeight(day)
     await user.clear(screen.getByLabelText('RM de lastre (kg)'))
@@ -536,7 +536,7 @@ describe('un peso que no es de hoy', () => {
     expect((await repos.maxes.forExercise('dominadas'))[0]).toMatchObject({ weightKg: 35, countsBody: true })
   })
 
-  test('con un peso viejo, escribir el de hoy recalcula lo que no se tocó; muy distinto pide confirmar', async () => {
+  test("with an old weight, typing today's recalculates what was not touched; a very different one asks for confirmation", async () => {
     const day = daysAgo(40)
     const { user } = await withWeight(day)
     await user.type(screen.getByLabelText('Tu peso de hoy (kg)'), '95')
@@ -551,7 +551,7 @@ describe('un peso que no es de hoy', () => {
     expect((await repos.profile.weights())[0]).toMatchObject({ day: localDay(new Date()), kg: 95 })
   })
 
-  test('Perfil pide confirmar un peso muy distinto, sin impedirlo', async () => {
+  test('Profile asks to confirm a very different weight, without preventing it', async () => {
     const day = daysAgo(2)
     await repos.profile.setWeight(day, 80)
     const { user } = renderScreen('/perfil', { '/perfil': <Profile /> })
@@ -565,11 +565,11 @@ describe('un peso que no es de hoy', () => {
   })
 })
 
-describe('si no se puede leer el perfil', () => {
+describe('if the profile cannot be read', () => {
   const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
   const UNREAD = 'No se pudo leer tu perfil: no puedo calcular los kilos.'
 
-  test('el día no precarga kilos en un RM que cuenta el cuerpo, y lo dice', async () => {
+  test('the day does not prefill kilos for a 1RM that counts the body, and says so', async () => {
     await pullUps()
     await start(item('Dominadas', '85%'))
     await repos.sessions.logSet({
@@ -583,7 +583,7 @@ describe('si no se puede leer el perfil', () => {
     expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
   })
 
-  test('la rutina y la pantalla del ejercicio tampoco muestran kilos calculados', async () => {
+  test('the routine and the exercise screen do not show calculated kilos either', async () => {
     await pullUps()
     await repos.routines.importDraft(draft(item('Dominadas', '85%')), 'Rutina')
     fail()
@@ -592,7 +592,7 @@ describe('si no se puede leer el perfil', () => {
     expect(screen.queryByText(/Con tu RM/)).not.toBeInTheDocument()
   })
 
-  test('la pantalla del ejercicio no lee el RM como lastre', async () => {
+  test('the exercise screen does not read the 1RM as added weight', async () => {
     await pullUps()
     fail()
     renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
@@ -602,11 +602,11 @@ describe('si no se puede leer el perfil', () => {
   })
 })
 
-describe('sin poder leer el perfil no se ofrece cargar un RM', () => {
+describe('without being able to read the profile, entering a 1RM is not offered', () => {
   const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
   const UNREAD = 'No se pudo leer tu perfil: por ahora no se puede cargar tu RM.'
 
-  test('en el día', async () => {
+  test('on the day', async () => {
     await start(item('Dominadas', '85%'))
     fail()
     renderScreen(`/dia/${session.dayId}`, { '/dia/:dayId': <Day /> })
@@ -614,14 +614,14 @@ describe('sin poder leer el perfil no se ofrece cargar un RM', () => {
     expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
   })
 
-  test('en la pantalla del ejercicio', async () => {
+  test('on the exercise screen', async () => {
     fail()
     renderScreen('/historial/dominadas', { '/historial/:exerciseKey': <History /> })
     expect(await screen.findByText(UNREAD)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
   })
 
-  test('en la rutina y en Progreso', async () => {
+  test('on the routine and on Progress', async () => {
     await repos.routines.importDraft(draft(item('Dominadas', '85%')), 'Rutina')
     fail()
     renderScreen('/rutina', { '/rutina': <Routine /> })
@@ -629,7 +629,7 @@ describe('sin poder leer el perfil no se ofrece cargar un RM', () => {
     expect(screen.queryByText(/cargalo en Progreso/)).not.toBeInTheDocument()
   })
 
-  test('Progreso no dice "Cargar RM"', async () => {
+  test('Progress does not say "Cargar RM"', async () => {
     await pullUps()
     await start(item('Dominadas'))
     await repos.sessions.logSet({
@@ -643,10 +643,10 @@ describe('sin poder leer el perfil no se ofrece cargar un RM', () => {
   })
 })
 
-describe('borrar en Perfil', () => {
+describe('deleting in Profile', () => {
   const open = () => renderScreen('/perfil', { '/perfil': <Profile /> })
 
-  test('el segundo toque de un toque doble no borra el peso', async () => {
+  test('the second tap of a double tap does not delete the weight', async () => {
     await repos.profile.setWeight(localDay(new Date()), 80)
     const { user } = open()
     await user.click(await screen.findByRole('button', { name: 'Borrar el peso de 80 kg' }))
@@ -657,7 +657,7 @@ describe('borrar en Perfil', () => {
     await waitFor(async () => expect(await db.bodyWeights.count()).toBe(0))
   })
 
-  test('sin respuestas no dice "0 respuestas"', async () => {
+  test('without answers it does not say "0 respuestas"', async () => {
     await repos.profile.addInjury('Codo')
     const { user } = open()
     await user.click(await screen.findByRole('button', { name: 'Codo' }))
@@ -666,7 +666,7 @@ describe('borrar en Perfil', () => {
   })
 })
 
-test('al cambiar el día, la línea deja de decir "Hoy"', async () => {
+test('when the day changes, the line stops saying "Hoy"', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
     vi.setSystemTime(new Date(2026, 11, 29, 23, 50))
@@ -683,12 +683,12 @@ test('al cambiar el día, la línea deja de decir "Hoy"', async () => {
   }
 })
 
-describe('un porcentaje distinto en cada serie, con peso corporal', () => {
+describe('a different percentage on each set, with bodyweight', () => {
   const three = (targetLoad: string, sets = 3) => ({ ...item('Dominadas', targetLoad), sets })
   const openDay = () => renderScreen(`/dia/${session.dayId}`, { '/dia/:dayId': <Day />, '/descanso': <div>Descanso</div> })
   const set = (n: number) => screen.getByRole('button', { name: new RegExp(`^Serie ${n}\\b`) })
 
-  test('el día muestra los kilos de cada serie, deja vacía la que pide ayuda y repite la última en las de más', async () => {
+  test('the day shows the kilos of each set, leaves empty the one that needs help and repeats the last one in extra sets', async () => {
     await pullUps()
     await start(three('70/75/85%', 4))
     openDay()
@@ -702,7 +702,7 @@ describe('un porcentaje distinto en cada serie, con peso corporal', () => {
     expect(set(4)).toHaveAccessibleName(/12,5 kg/)
   })
 
-  test('sin poder leer el perfil no precarga ninguna serie', async () => {
+  test('without being able to read the profile it prefills no set', async () => {
     await pullUps()
     await start(three('70/75/85%'))
     await repos.sessions.logSet({
@@ -716,7 +716,7 @@ describe('un porcentaje distinto en cada serie, con peso corporal', () => {
     expect(set(3)).not.toHaveAccessibleName(/kg/)
   })
 
-  test('la rutina muestra los mismos kilos y la línea del total', async () => {
+  test('the routine shows the same kilos and the total line', async () => {
     await pullUps()
     await repos.routines.importDraft(draft(three('70/75/85%')), 'Rutina')
     renderScreen('/rutina', { '/rutina': <Routine /> })

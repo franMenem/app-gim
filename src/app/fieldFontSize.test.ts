@@ -30,7 +30,7 @@ function fieldTags(source: string): string[] {
   return tags
 }
 
-test('todo campo de la app tiene al menos 16 px de fuente', () => {
+test('every field in the app has a font of at least 16 px', () => {
   const offenders: string[] = []
   let checked = 0
   for (const file of sourceFiles('src')) {
@@ -48,7 +48,7 @@ test('todo campo de la app tiene al menos 16 px de fuente', () => {
   expect(offenders).toEqual([])
 })
 
-test('la hoja de estilos fija 16 px en los campos como red de seguridad', () => {
+test('the stylesheet sets 16 px on fields as a safety net', () => {
   const css = readFileSync('src/index.css', 'utf8')
   expect(css).toMatch(/input,\s*select,\s*textarea\s*\{[^}]*font-size:\s*16px/)
 })

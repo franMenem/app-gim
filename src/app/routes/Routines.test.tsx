@@ -39,8 +39,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('rutina activa y anteriores', () => {
-  test('Exportar CSV comparte dentro del toque, sin esperar nada', async () => {
+describe('active and previous routines', () => {
+  test('"Exportar CSV" shares within the tap, without waiting for anything', async () => {
     await seedRoutine()
     share.mockResolvedValue('shared')
     const { user } = renderRoutines()
@@ -49,7 +49,7 @@ describe('rutina activa y anteriores', () => {
     expect(share).toHaveBeenCalledTimes(1)
   })
 
-  test('Exportar CSV comparte un archivo que vuelve a importarse igual', async () => {
+  test('"Exportar CSV" shares a file that imports back the same', async () => {
     await seedRoutine()
     share.mockResolvedValue('shared')
     const { user } = renderRoutines()
@@ -64,7 +64,7 @@ describe('rutina activa y anteriores', () => {
     expect(parsed.ok && parsed.draft).toEqual(sampleDraft())
   })
 
-  test('muestra la activa con sus conteos y usar una guardada la cambia', async () => {
+  test('shows the active one with its counts, and using a saved one changes it', async () => {
     const first = await repos.routines.importDraft(sampleDraft(), 'Rutina vieja')
     await seedRoutine()
     const { user } = renderRoutines()
@@ -87,7 +87,7 @@ describe('rutina activa y anteriores', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Rutina vieja' })).toBeInTheDocument()
   })
 
-  test('si no se puede activar una rutina, lo avisa', async () => {
+  test('if a routine cannot be activated, it warns', async () => {
     await repos.routines.importDraft(sampleDraft(), 'Rutina vieja')
     await seedRoutine()
     vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('falla'))
@@ -96,7 +96,7 @@ describe('rutina activa y anteriores', () => {
     expect(await screen.findByText('No se pudo activar la rutina')).toBeInTheDocument()
   })
 
-  test('si no se puede guardar la duración, lo avisa', async () => {
+  test('if the duration cannot be saved, it warns', async () => {
     await seedRoutine()
     vi.spyOn(repos.routines, 'setDuration').mockRejectedValue(new Error('falla'))
     const { user } = renderRoutines()
@@ -106,7 +106,7 @@ describe('rutina activa y anteriores', () => {
     expect(await screen.findByText('No se pudo guardar la duración')).toBeInTheDocument()
   })
 
-  test('las guardadas cuentan sus sesiones terminadas y dicen hasta cuándo se usaron', async () => {
+  test('saved ones count their finished sessions and say until when they were used', async () => {
     const { routine, tree } = await seedRoutine()
     const s = await repos.sessions.start(routine.id, tree.days[0].id)
     await repos.sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
@@ -116,7 +116,7 @@ describe('rutina activa y anteriores', () => {
     expect(await screen.findByText(/^2 días · Usada hasta el .* · 1 sesión$/)).toBeInTheDocument()
   })
 
-  test('la duración se edita y se guarda; vacía vuelve a "Sin duración"', async () => {
+  test('the duration is edited and saved; empty goes back to "Sin duración"', async () => {
     const { routine } = await seedRoutine()
     const { user } = renderRoutines()
     await openOptions(user)
@@ -134,7 +134,7 @@ describe('rutina activa y anteriores', () => {
     await waitFor(async () => expect((await repos.routines.getTree(routine.id))?.routine.durationWeeks).toBeUndefined())
   })
 
-  test('lo que se cambia mientras la duración anterior se está guardando no se pierde', async () => {
+  test('what is changed while the previous duration is being saved is not lost', async () => {
     const { routine } = await seedRoutine()
     const original = repos.routines.setDuration.bind(repos.routines)
     let release!: () => void
@@ -157,7 +157,7 @@ describe('rutina activa y anteriores', () => {
     await waitFor(() => expect(input).toHaveValue(''))
   })
 
-  test('si la duración guardada cambia, el campo la muestra sin volver a montarse', async () => {
+  test('if the saved duration changes, the field shows it without remounting', async () => {
     const { routine } = await seedRoutine()
     const { user } = renderRoutines()
     await openOptions(user)
@@ -170,7 +170,7 @@ describe('rutina activa y anteriores', () => {
     expect(input).toHaveFocus()
   })
 
-  test('una duración inválida no se guarda y avisa', async () => {
+  test('an invalid duration is not saved and warns', async () => {
     const { routine } = await seedRoutine()
     const { user } = renderRoutines()
     await openOptions(user)
@@ -181,8 +181,8 @@ describe('rutina activa y anteriores', () => {
   })
 })
 
-describe('con una sesión abierta', () => {
-  test('Usar está deshabilitado con "Terminá la sesión abierta para hacer esto"', async () => {
+describe('with an open session', () => {
+  test('"Usar" is disabled with "Terminá la sesión abierta para hacer esto"', async () => {
     const { routine, tree } = await seedRoutine()
     await repos.routines.importDraft(sampleDraft(), 'Rutina nueva')
     await repos.sessions.start(routine.id, tree.days[0].id)
@@ -194,8 +194,8 @@ describe('con una sesión abierta', () => {
   })
 })
 
-describe('encabezado y pie', () => {
-  test('la inicial del usuario abre Cuenta y Agregar rutina está siempre', async () => {
+describe('header and footer', () => {
+  test('the user\'s initial opens Account and "Agregar rutina" is always there', async () => {
     await repos.meta.set('lastSyncAt', new Date().toISOString())
     renderRoutines()
     const account = screen.getByRole('link', { name: 'Tu cuenta' })
@@ -217,11 +217,11 @@ const rejected = () => {
   return db.outbox.put({ key: 'sessions:x', table: 'sessions', id: 'x', op: 'delete', updatedAt: now, queuedAt: now, token: 'x', blocked: 'no' })
 }
 
-describe('aviso de la cuenta', () => {
+describe('account notice', () => {
   test.each([
     ['el acceso venció', 'no_access', NO_ACCESS],
     ['hay una versión nueva', 'update_required', NEW_VERSION],
-  ])('si %s, lo dice con un enlace a Cuenta', async (_, value, text) => {
+  ])('if %s, it says so with a link to Account', async (_, value, text) => {
     await seedRoutine()
     await problem(value)
     renderRoutines()
@@ -229,14 +229,14 @@ describe('aviso de la cuenta', () => {
     expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/cuenta')
   })
 
-  test('si el servidor rechazó cambios, lo dice', async () => {
+  test('if the server rejected changes, it says so', async () => {
     await rejected()
     renderRoutines()
     expect(await screen.findByText(REJECTED)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toBeInTheDocument()
   })
 
-  test('las dos cosas juntas van en una caja con un solo enlace', async () => {
+  test('both things together go in one box with a single link', async () => {
     await problem('no_access')
     await rejected()
     renderRoutines()
@@ -245,7 +245,7 @@ describe('aviso de la cuenta', () => {
     expect(screen.getAllByRole('link', { name: 'Ver Cuenta' })).toHaveLength(1)
   })
 
-  test.each(['offline', 'server_error'])('con %s no avisa nada acá', async (value) => {
+  test.each(['offline', 'server_error'])('with %s it warns nothing here', async (value) => {
     await seedRoutine()
     await problem(value)
     await repos.meta.set('lastSyncAt', new Date().toISOString())
@@ -257,8 +257,8 @@ describe('aviso de la cuenta', () => {
 
 const NOT_FETCHED = 'Todavía no pudimos traer los datos de tu cuenta.'
 
-describe('sin rutinas, antes de la primera sincronización', () => {
-  test('mientras puede llegar, dice que está trayendo los datos', async () => {
+describe('without routines, before the first sync', () => {
+  test('while it can still arrive, it says it is fetching the data', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     renderRoutines()
     expect(await screen.findByText('Trayendo tus datos…')).toHaveAttribute('aria-busy', 'true')
@@ -266,7 +266,7 @@ describe('sin rutinas, antes de la primera sincronización', () => {
     expect(screen.getByRole('link', { name: 'Agregar rutina' })).toBeInTheDocument()
   })
 
-  test('si falló, lo dice con el camino a Cuenta', async () => {
+  test('if it failed, it says so with the way to Account', async () => {
     await problem('offline')
     renderRoutines()
     expect(await screen.findByText(NOT_FETCHED)).toBeInTheDocument()
@@ -274,7 +274,7 @@ describe('sin rutinas, antes de la primera sincronización', () => {
     expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/cuenta')
   })
 
-  test('si arriba ya está el aviso de cuenta, no repite el enlace', async () => {
+  test('if the account notice is already above, it does not repeat the link', async () => {
     await problem('no_access')
     renderRoutines()
     expect(await screen.findByText(NOT_FETCHED)).toBeInTheDocument()
@@ -282,12 +282,12 @@ describe('sin rutinas, antes de la primera sincronización', () => {
   })
 })
 
-describe('días y guardadas', () => {
+describe('days and saved routines', () => {
   const draftWith = (...names: string[]) => ({
     days: names.map((name) => ({ name, items: sampleDraft().days[0].items })),
   })
 
-  test('los días de la semana van en dos letras y los demás nombres enteros; el nombre completo siempre se lee', async () => {
+  test('weekdays go in two letters and other names in full; the full name is always read out', async () => {
     await repos.routines.importDraft(draftWith('Lunes', 'miercoles', 'Torso y brazos'), 'Libre')
     renderRoutines()
     const items = within(await screen.findByRole('list', { name: 'Días' })).getAllByRole('listitem')
@@ -297,7 +297,7 @@ describe('días y guardadas', () => {
     expect(spoken).toEqual(['Lunes', 'miercoles', 'Torso y brazos'])
   })
 
-  test('cada guardada dice cuántos días tiene', async () => {
+  test('each saved one says how many days it has', async () => {
     await repos.routines.importDraft(draftWith('Lunes'), 'Un día')
     await repos.routines.importDraft(draftWith('A', 'B', 'C'), 'Tres días')
     await seedRoutine()
@@ -334,8 +334,8 @@ async function askDelete(user: ReturnType<typeof userEvent.setup>, name: string)
   return dialog
 }
 
-describe('borrar una guardada', () => {
-  test('pide confirmación y, al aceptar, la borra, lo anuncia y deja el foco en el título sin desplazar', async () => {
+describe('deleting a saved one', () => {
+  test('asks to confirm and, on accepting, deletes it, announces it and leaves focus on the title without scrolling', async () => {
     await seedSaved('Vieja', 'Otra')
     const { user } = renderRoutines()
     await screen.findAllByText('2 días · Todavía sin usar')
@@ -362,7 +362,7 @@ describe('borrar una guardada', () => {
     expect(scroll).not.toHaveBeenCalled()
   })
 
-  test('borrar la última guardada saca la sección', async () => {
+  test('deleting the last saved one removes the section', async () => {
     await seedSaved('Vieja')
     const { user } = renderRoutines()
     await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Sí, borrar' }))
@@ -370,7 +370,7 @@ describe('borrar una guardada', () => {
     expect(await names()).toEqual(['Rutina 5 días'])
   })
 
-  test('cancelar no borra y devuelve el foco al tachito', async () => {
+  test('cancelling does not delete and returns focus to the trash button', async () => {
     await seedSaved('Vieja')
     const { user } = renderRoutines()
     await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Cancelar' }))
@@ -379,7 +379,7 @@ describe('borrar una guardada', () => {
     expect(await names()).toContain('Vieja')
   })
 
-  test('el segundo toque de un toque doble en el tachito no cierra la hoja ni borra', async () => {
+  test('the second tap of a double tap on the trash button neither closes the bottom sheet nor deletes', async () => {
     await seedSaved('Vieja')
     const remove = vi.spyOn(repos.routines, 'removeSaved')
     const { user } = renderRoutines()
@@ -397,7 +397,7 @@ describe('borrar una guardada', () => {
     expect(sheet()).not.toBeInTheDocument()
   })
 
-  test('mientras borra no acepta otro toque ni se puede cerrar', async () => {
+  test('while deleting it does not take another tap and cannot be closed', async () => {
     await seedSaved('Vieja')
     let release!: () => void
     const remove = vi.spyOn(repos.routines, 'removeSaved')
@@ -418,7 +418,7 @@ describe('borrar una guardada', () => {
     expect(sheet()).not.toBeInTheDocument()
   })
 
-  test.each(['Sí, borrar', 'Cancelar'])('después de "%s" una capa tapa toda la ventana por el toque doble', async (button) => {
+  test.each(['Sí, borrar', 'Cancelar'])('after "%s" a layer covers the whole window because of the double tap', async (button) => {
     await seedSaved('Vieja', 'Otra')
     const { user } = renderRoutines()
     const dialog = await askDelete(user, 'Vieja')
@@ -432,7 +432,7 @@ describe('borrar una guardada', () => {
     expect(shield()).not.toBeInTheDocument()
   })
 
-  test('con una sesión abierta el tachito está deshabilitado y lo explica', async () => {
+  test('with an open session the trash button is disabled and it explains why', async () => {
     const { routine, tree } = await seedSaved('Vieja')
     await repos.sessions.start(routine.id, tree.days[0].id)
     renderRoutines()
@@ -443,7 +443,7 @@ describe('borrar una guardada', () => {
     expect(trash).toHaveAccessibleDescription(/2 días · Todavía sin usar Terminá la sesión abierta/)
   })
 
-  test('dos con el mismo nombre se distinguen por su línea, y se borra la elegida', async () => {
+  test('two with the same name are told apart by their line, and the chosen one is deleted', async () => {
     await seedSaved('Fuerza')
     await repos.routines.importDraft({ days: [{ name: 'Viernes', items: [] }] }, 'Fuerza')
     await repos.routines.activate((await repos.routines.list()).find((r) => r.name === 'Rutina 5 días')!.id)
@@ -465,7 +465,7 @@ describe('borrar una guardada', () => {
   test.each([
     ['había otra', ['Vieja'], 'Para borrarla, primero usá otra rutina.'],
     ['es la única', [], 'Para borrarla, primero agregá otra.'],
-  ])('la rutina en uso no tiene tachito y su panel dice qué hacer si %s', async (_, saved, text) => {
+  ])('the routine in use has no trash button and its panel says what to do if %s', async (_, saved, text) => {
     await seedSaved(...saved)
     const { user } = renderRoutines()
     await openOptions(user)
@@ -474,7 +474,7 @@ describe('borrar una guardada', () => {
     expect(screen.queryByRole('button', { name: 'Borrar Rutina 5 días' })).not.toBeInTheDocument()
   })
 
-  test('si no se puede guardar el borrado, cierra, lo avisa arriba y sube la pantalla', async () => {
+  test('if the deletion cannot be saved, it closes, warns at the top and scrolls up', async () => {
     await seedSaved('Vieja')
     vi.spyOn(repos.routines, 'removeSaved').mockRejectedValue(new Error('falla'))
     const { user } = renderRoutines()
@@ -490,7 +490,7 @@ describe('borrar una guardada', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  test('si pasó a estar en uso mientras se confirmaba, no la borra y lo dice', async () => {
+  test('if it became the one in use while confirming, it does not delete it and says so', async () => {
     await seedSaved('Vieja')
     const { user } = renderRoutines()
     const dialog = await askDelete(user, 'Vieja')
@@ -509,7 +509,7 @@ describe('borrar una guardada', () => {
     expect(await names()).toContain('Vieja')
   })
 
-  test('si apareció una sesión abierta, no borra y solo queda el aviso de la sesión', async () => {
+  test('if an open session appeared, it does not delete and only the session notice remains', async () => {
     const { routine, tree } = await seedSaved('Vieja')
     const { user } = renderRoutines()
     const dialog = await askDelete(user, 'Vieja')
@@ -525,7 +525,7 @@ describe('borrar una guardada', () => {
     expect(await names()).toContain('Vieja')
   })
 
-  test('si ya la borró otro dispositivo, es como si se hubiera borrado acá', async () => {
+  test('if another device already deleted it, it is as if it had been deleted here', async () => {
     await seedSaved('Vieja')
     const { user } = renderRoutines()
     const dialog = await askDelete(user, 'Vieja')
@@ -541,7 +541,7 @@ describe('borrar una guardada', () => {
     expect(scroll).not.toHaveBeenCalled()
   })
 
-  test('cancelar cuando la fila ya no está deja el foco en el título', async () => {
+  test('cancelling when the row is already gone leaves focus on the title', async () => {
     await seedSaved('Vieja')
     const { user } = renderRoutines()
     const dialog = await askDelete(user, 'Vieja')
@@ -552,7 +552,7 @@ describe('borrar una guardada', () => {
     expect(title()).toHaveFocus()
   })
 
-  test('el historial y el progreso de un ejercicio hecho con esa rutina quedan igual', async () => {
+  test('the history and progress of an exercise done with that routine stay the same', async () => {
     await seedSaved()
     const old = await repos.routines.importDraft(sampleDraft(), 'Vieja')
     const tree = (await repos.routines.getTree(old.id))!
@@ -590,8 +590,8 @@ describe('borrar una guardada', () => {
   })
 })
 
-describe('después de tocar Usar', () => {
-  test('sube al principio, avisa cuál quedó, deja el foco en el título y tapa el segundo toque', async () => {
+describe('after tapping "Usar"', () => {
+  test('scrolls to the top, says which one was set, leaves focus on the title and blocks the second tap', async () => {
     await seedSaved('Vieja')
     const { user } = renderRoutines()
     const use = await screen.findByRole('button', { name: 'Usar Vieja' })
@@ -615,7 +615,7 @@ describe('después de tocar Usar', () => {
     await waitFor(() => expect(status).toBeEmptyDOMElement())
   })
 
-  test('el error de activar va debajo del título, sube la pantalla y también tapa el segundo toque', async () => {
+  test('the activation error goes below the title, scrolls up and also blocks the second tap', async () => {
     await seedSaved('Vieja')
     vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('falla'))
     const { user } = renderRoutines()

@@ -94,7 +94,7 @@ def failure(response, status, code):
 @pytest.mark.parametrize(
     "method, path", [("GET", "/api/avisos/clave"), ("PUT", DEVICE), ("DELETE", DEVICE), ("POST", TEST)]
 )
-def test_sin_sesion_no_se_abre_la_base(client, env, method, path):
+def test_without_a_session_the_database_is_not_opened(client, env, method, path):
     opened = forbid_database(env)
     failure(client.request(method, path, json=body()), 401, "no_access")
     assert opened == []
@@ -103,27 +103,27 @@ def test_sin_sesion_no_se_abre_la_base(client, env, method, path):
 # --- the key -------------------------------------------------------------------------------------
 
 
-def test_la_clave_publica_sale_de_la_privada(api, key):
+def test_the_public_key_is_derived_from_the_private_one(api, key):
     expected = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     response = api.get("/api/avisos/clave")
     assert response.status_code == 200
     assert response.json() == {"publicKey": b64(expected)}
 
 
-def test_la_clave_generada_como_dice_el_ejemplo_sirve(api, env):
+def test_key_generated_as_the_example_says_works(api, env):
     import secrets
 
     env.setenv("VAPID_PRIVATE_KEY", base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))
     assert len(api.get("/api/avisos/clave").json()["publicKey"]) == 87
 
 
-def test_sin_clave_no_hay_avisos(api, env, caplog):
+def test_without_a_key_there_are_no_reminders(api, env, caplog):
     failure(api.get("/api/avisos/clave"), 503, "reminders_off")
     assert "VAPID_PRIVATE_KEY" not in caplog.text
 
 
 @pytest.mark.parametrize("broken", ["no es una clave", "AAAA", "A" * 43, "ñ" * 43, b64(b"\xff" * 32)])
-def test_una_clave_mal_formada_queda_en_el_registro_sin_su_valor(world, api, env, caplog, broken):
+def test_malformed_key_is_logged_without_its_value(world, api, env, caplog, broken):
     env.setenv("VAPID_PRIVATE_KEY", broken)
     failure(api.get("/api/avisos/clave"), 503, "reminders_off")
     assert "VAPID_PRIVATE_KEY" in caplog.text and broken not in caplog.text
@@ -144,7 +144,7 @@ def test_una_clave_mal_formada_queda_en_el_registro_sin_su_valor(world, api, env
         "https://WEB.Push.Apple.com/abc",
     ],
 )
-def test_se_aceptan_los_servicios_conocidos(world, api, endpoint):
+def test_known_services_are_accepted(world, api, endpoint):
     assert register(api, endpoint=endpoint).status_code == 204
     assert devices(world) == [(endpoint,)]
 
@@ -181,12 +181,12 @@ def test_se_aceptan_los_servicios_conocidos(world, api, endpoint):
         "https://web.push.apple.com/" + "a" * 2022,
     ],
 )
-def test_no_se_aceptan_otras_direcciones(world, api, gates, endpoint):
+def test_other_addresses_are_not_accepted(world, api, gates, endpoint):
     failure(register(api, endpoint=endpoint), 422, "invalid_request")
     assert devices(world) == []
 
 
-def test_una_direccion_de_2048_caracteres_entra(api, gates):
+def test_address_of_2048_characters_is_accepted(api, gates):
     prefix = "https://web.push.apple.com/"
     assert register(api, endpoint=prefix + "a" * (2048 - len(prefix))).status_code == 204
 
@@ -209,7 +209,7 @@ def test_una_direccion_de_2048_caracteres_entra(api, gates):
         {"timezone": ""},
     ],
 )
-def test_no_se_aceptan_claves_ni_zonas_rotas(world, api, fields):
+def test_broken_keys_and_zones_are_not_accepted(world, api, fields):
     failure(register(api, **fields), 422, "invalid_request")
     assert devices(world) == []
 
@@ -218,17 +218,17 @@ def test_no_se_aceptan_claves_ni_zonas_rotas(world, api, fields):
     "origin",
     [None, "null", "http://testserver", "https://testserver/", "https://otro.example", "https://testserver:443"],
 )
-def test_el_origen_tiene_que_ser_el_sitio_del_pedido(world, api, origin):
+def test_the_origin_must_be_the_requests_site(world, api, origin):
     failure(register(api, origin=origin), 403, "bad_origin")
     assert devices(world) == []
 
 
-def test_el_host_sale_de_host_y_no_de_un_encabezado_que_ponga_cualquiera(world, api):
+def test_the_host_comes_from_host_and_not_from_a_header_anyone_can_set(world, api):
     headers = {"Origin": "https://otro.example", "X-Forwarded-Host": "otro.example", "Forwarded": "host=otro.example"}
     failure(api.put(DEVICE, json=body(), headers=headers), 403, "bad_origin")
 
 
-def test_registrar_guarda_el_dispositivo_planea_y_encola(world, api, gates):
+def test_registering_saves_the_device_plans_and_queues(world, api, gates):
     world.reminder(time_of_day="13:00")
     response = register(api)
     assert response.status_code == 204 and response.content == b""
@@ -240,7 +240,7 @@ def test_registrar_guarda_el_dispositivo_planea_y_encola(world, api, gates):
     assert gates.published == [(world.owner, madrid)]
 
 
-def test_registrar_de_nuevo_actualiza_el_mismo(world, api, env):
+def test_registering_again_updates_the_same_one(world, api, env):
     register(api)
     env.setattr(service, "utcnow", lambda: at("09:00"))
     new_auth = b64(b"b" * 16)
@@ -248,14 +248,14 @@ def test_registrar_de_nuevo_actualiza_el_mismo(world, api, env):
     assert devices(world, "auth, timezone, seen_at") == [(new_auth, "America/Bogota", at("09:00"))]
 
 
-def test_una_suscripcion_dada_de_baja_no_se_vuelve_a_registrar(world, api, gates):
+def test_deactivated_subscription_is_not_registered_again(world, api, gates):
     register(api)
     world.run("update push_devices set gone_at = now()")
     failure(register(api, timezone="America/Bogota"), 410, "subscription_gone")
     assert devices(world, "timezone, gone_at is not null") == [("Europe/Madrid", True)]
 
 
-def test_el_mismo_telefono_con_otra_cuenta_pasa_a_esa_y_pierde_sus_envios(world, api, api_for):
+def test_the_same_phone_with_another_account_moves_to_it_and_loses_its_sends(world, api, api_for):
     world.reminder(time_of_day="13:00")
     register(api)
     assert len(world.rows()) == 1
@@ -265,7 +265,7 @@ def test_el_mismo_telefono_con_otra_cuenta_pasa_a_esa_y_pierde_sus_envios(world,
     assert world.rows() == []
 
 
-def test_si_la_cuenta_cierra_sesiones_en_el_medio_no_se_registra(world, api, env):
+def test_if_the_account_closes_sessions_midway_it_is_not_registered(world, api, env):
     from server.accounts import store
 
     original = store.lock
@@ -279,7 +279,7 @@ def test_si_la_cuenta_cierra_sesiones_en_el_medio_no_se_registra(world, api, env
     assert devices(world) == []
 
 
-def test_si_el_plan_falla_no_queda_nada(world, api, env):
+def test_if_planning_fails_nothing_is_left(world, api, env):
     def fail(*_):
         raise RuntimeError("plan roto")
 
@@ -298,7 +298,7 @@ def seed(world, count, seen=at("07:00")):
         )
 
 
-def test_al_registrar_el_11_se_borra_el_que_hace_mas_que_no_se_ve(world, api, make_account):
+def test_registering_the_11th_deletes_the_one_not_seen_for_longest(world, api, make_account):
     other = make_account("beto")
     world.device("ajeno", owner=other.id)
     world.run("update push_devices set seen_at = '2000-01-01'")
@@ -311,13 +311,13 @@ def test_al_registrar_el_11_se_borra_el_que_hace_mas_que_no_se_ve(world, api, ma
     ]
 
 
-def test_el_recien_registrado_no_se_borra_aunque_parezca_el_mas_viejo(world, api):
+def test_the_newly_registered_one_is_not_deleted_even_if_it_looks_oldest(world, api):
     seed(world, 10, seen=at("12:00"))  # a clock running ahead
     register(api)
     assert [e for (e,) in devices(world)] == [*[f"viejo{n:02d}" for n in range(1, 10)], ENDPOINT]
 
 
-def test_registrar_pasa_a_la_cola_el_token_del_pedido(api, env, key, broker, pg, monkeypatch):
+def test_registering_passes_the_request_token_to_the_queue(api, env, key, broker, pg, monkeypatch):
     env.delenv("VERCEL_QUEUE_TOKEN")
     monkeypatch.setattr(service, "utcnow", lambda: at("08:00"))
     World(pg, api.account).reminder(time_of_day="13:00")
@@ -328,7 +328,7 @@ def test_registrar_pasa_a_la_cola_el_token_del_pedido(api, env, key, broker, pg,
     assert headers["authorization"] == f"Bearer {token}"
 
 
-def test_sincronizar_pasa_a_la_cola_el_token_del_pedido(api, env, key, broker, pg, monkeypatch):
+def test_syncing_passes_the_request_token_to_the_queue(api, env, key, broker, pg, monkeypatch):
     env.delenv("VERCEL_QUEUE_TOKEN")
     monkeypatch.setattr(service, "utcnow", lambda: at("08:00"))
     world = World(pg, api.account)
@@ -347,7 +347,7 @@ def test_sincronizar_pasa_a_la_cola_el_token_del_pedido(api, env, key, broker, p
 # --- delete --------------------------------------------------------------------------------------
 
 
-def test_borrar_saca_solo_el_propio(world, api, api_for):
+def test_delete_removes_only_your_own(world, api, api_for):
     register(api)
     other = api_for("beto")
     assert forget(other).status_code == 204
@@ -357,14 +357,14 @@ def test_borrar_saca_solo_el_propio(world, api, api_for):
     assert forget(api).status_code == 204  # already gone
 
 
-def test_la_direccion_va_en_el_cuerpo(world, api):
+def test_the_address_goes_in_the_body(world, api):
     register(api)
     failure(api.delete(DEVICE, params={"endpoint": ENDPOINT}), 422, "invalid_request")
     assert devices(world) == [(ENDPOINT,)]
 
 
 @pytest.mark.parametrize("path, method", [(DEVICE, "DELETE"), (TEST, "POST")])
-def test_una_direccion_que_no_puede_ser_no_rompe(world, api, path, method):
+def test_impossible_address_does_not_break(world, api, path, method):
     for endpoint in ["a\x00b", "a" * 2049, 3]:
         failure(api.request(method, path, json={"endpoint": endpoint}), 422, "invalid_request")
 
@@ -376,7 +376,7 @@ def probe(client, endpoint=ENDPOINT):
     return client.post(TEST, json={"endpoint": endpoint})
 
 
-def test_la_prueba_va_solo_al_dispositivo_pedido(world, api, gates):
+def test_the_test_goes_only_to_the_requested_device(world, api, gates):
     register(api)
     register(api, endpoint=ENDPOINT + "-otro")
     response = probe(api)
@@ -384,14 +384,14 @@ def test_la_prueba_va_solo_al_dispositivo_pedido(world, api, gates):
     assert gates.tests == [(ENDPOINT, P256DH, AUTH, ORIGIN)]
 
 
-def test_un_dispositivo_ajeno_o_que_no_esta_da_404(world, api, api_for, gates):
+def test_someone_elses_or_missing_device_gets_404(world, api, api_for, gates):
     register(api)
     failure(probe(api_for("beto")), 404, "not_found")
     failure(probe(api, ENDPOINT + "-nada"), 404, "not_found")
     assert gates.tests == []
 
 
-def test_una_prueba_cada_10_segundos(world, api, gates, env):
+def test_one_test_every_10_seconds(world, api, gates, env):
     register(api)
     assert probe(api).status_code == 204
     env.setattr(service, "utcnow", lambda: at("08:00") + timedelta(seconds=9))
@@ -401,7 +401,7 @@ def test_una_prueba_cada_10_segundos(world, api, gates, env):
     assert len(gates.tests) == 2
 
 
-def test_dos_pruebas_a_la_vez_mandan_una_sola(world, api, gates):
+def test_two_simultaneous_tests_send_only_one(world, api, gates):
     register(api)
     gates.delay = 0.3
     with ThreadPoolExecutor(2) as pool:
@@ -410,21 +410,21 @@ def test_dos_pruebas_a_la_vez_mandan_una_sola(world, api, gates):
     assert len(gates.tests) == 1
 
 
-def test_sin_respuesta_cuenta_como_mandada(world, api, gates):
+def test_no_response_counts_as_sent(world, api, gates):
     register(api)
     gates.result = push.Result.NO_RESPONSE
     assert probe(api).status_code == 204
 
 
 @pytest.mark.parametrize("result", [push.Result.RETRY, push.Result.REJECTED])
-def test_si_no_se_pudo_mandar_da_502(world, api, gates, result):
+def test_if_it_could_not_be_sent_502(world, api, gates, result):
     register(api)
     gates.result = result
     failure(probe(api), 502, "push_failed")
     assert devices(world, "gone_at") == [(None,)]
 
 
-def test_si_la_suscripcion_ya_no_existe_se_da_de_baja(world, api, gates):
+def test_if_the_subscription_no_longer_exists_it_is_deactivated(world, api, gates):
     world.reminder(time_of_day="13:00")
     register(api)
     gates.result = push.Result.GONE
@@ -435,7 +435,7 @@ def test_si_la_suscripcion_ya_no_existe_se_da_de_baja(world, api, gates):
     assert len(gates.tests) == 1  # a deactivated one is not written to again
 
 
-def test_sin_clave_no_se_prueba(world, api, env, gates):
+def test_without_a_key_no_test_is_sent(world, api, env, gates):
     register(api)
     env.delenv("VAPID_PRIVATE_KEY")
     failure(probe(api), 503, "reminders_off")

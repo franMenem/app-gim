@@ -61,8 +61,8 @@ const addMax = (exerciseName: string, weightKg: number) => maxes.add({ exerciseN
 const raw = async () => ({ logs: await db.setLogs.toArray(), maxes: await db.exerciseMaxes.toArray() })
 const weights = async (name: string) => (await history.logsForExercise(name)).map((l) => l.weightKg)
 
-describe('preguntar antes de cambiar un nombre', () => {
-  test('un nombre distinto pregunta y no escribe nada hasta la respuesta', async () => {
+describe('asking before changing a name', () => {
+  test('a different name asks and writes nothing until answered', async () => {
     await log('Sentadila', 70, '2026-10-01T10:00:00.000Z')
     await addMax('Sentadila', 80)
     const before = await picture()
@@ -78,7 +78,7 @@ describe('preguntar antes de cambiar un nombre', () => {
     expect(await table()).toEqual([])
   })
 
-  test('"Sí": cambia en todos lados, guarda la equivalencia y no toca series ni RM', async () => {
+  test('"Sí": changes it everywhere, saves the alias and touches neither sets nor 1RMs', async () => {
     await log('Sentadila', 70, '2026-10-01T10:00:00.000Z')
     await addMax('Sentadila', 80)
     const before = await raw()
@@ -95,20 +95,20 @@ describe('preguntar antes de cambiar un nombre', () => {
     expect((await db.outbox.toArray()).map((o) => o.table)).toContain('exerciseAliases')
   })
 
-  test('"No, es otro": solo ese ejercicio y ninguna equivalencia', async () => {
+  test('"No, es otro": only that exercise and no alias', async () => {
     expect((await rename('Lunes', 0, 'Hack', 'other')).status).toBe('saved')
     expect((await find('Lunes', 0)).name).toBe('Hack')
     expect((await find('Jueves', 0)).name).toBe('Sentadila')
     expect(await table()).toEqual([])
   })
 
-  test('cambiar mayúsculas o acentos sin equivalencias no pregunta y toca solo ese', async () => {
+  test('changing case or accents without aliases does not ask and touches only that one', async () => {
     expect((await rename('Lunes', 0, 'sentadíla')).status).toBe('saved')
     expect((await find('Lunes', 0)).name).toBe('sentadíla')
     expect((await find('Jueves', 0)).name).toBe('Sentadila')
   })
 
-  test('las series de las dos claves salen juntas y en orden de hora', async () => {
+  test('the sets of both keys come out together and in time order', async () => {
     await log('Sentadilla', 90, '2026-10-02T10:00:00.000Z')
     await log('Sentadila', 70, '2026-10-01T10:00:00.000Z')
     await log('Sentadila', 75, '2026-10-03T10:00:00.000Z')
@@ -118,7 +118,7 @@ describe('preguntar antes de cambiar un nombre', () => {
     expect(await weights('Sentadila')).toEqual([70, 90, 75])
   })
 
-  test('el RM que se carga después cuenta contra todo el grupo y guarda la clave del nombre recibido', async () => {
+  test('a 1RM added afterwards counts for the whole group and stores the key of the name received', async () => {
     await addMax('Sentadila', 80)
     await rename('Lunes', 0, 'Sentadilla', 'same')
     const saved = await addMax('Sentadilla', 85)
@@ -126,7 +126,7 @@ describe('preguntar antes de cambiar un nombre', () => {
     expect((await maxes.forExercise('sentadila')).map((m) => m.weightKg)).toEqual([85, 80])
   })
 
-  test('al juntar no quedan alternativas repetidas ni iguales al ejercicio', async () => {
+  test('merging leaves no alternatives that are repeated or the same as the exercise', async () => {
     const press = await find('Jueves', 1)
     await routines.updateItem({ ...press, alternatives: [{ name: 'Fondos' }, { name: 'Sentadila' }, { name: 'Sentadilla' }] })
     const remo = await find('Lunes', 1)
@@ -136,7 +136,7 @@ describe('preguntar antes de cambiar un nombre', () => {
     expect((await find('Lunes', 1)).alternatives.map((a) => a.name)).toEqual(['Jalón'])
   })
 
-  test('"en su lugar hiciste" no lista el propio ejercicio después de juntarlo con esa alternativa', async () => {
+  test('"en su lugar hiciste" does not list the exercise itself after merging it with that alternative', async () => {
     const remo = await find('Lunes', 1)
     const session = await sessions.start('r', 'd')
     await sessions.logSet({ sessionId: session.id, exerciseName: 'Sentadila', setNumber: 1, doneAt: '2026-10-01T10:00:00.000Z' })
@@ -148,13 +148,13 @@ describe('preguntar antes de cambiar un nombre', () => {
   })
 })
 
-describe('con equivalencias', () => {
+describe('with aliases', () => {
   beforeEach(async () => {
     await log('Sentadila', 70, '2026-10-01T10:00:00.000Z')
     await rename('Lunes', 0, 'Sentadilla', 'same')
   })
 
-  test('volver al nombre anterior no pregunta y alcanza todo el grupo', async () => {
+  test('going back to the previous name does not ask and reaches the whole group', async () => {
     expect((await rename('Lunes', 0, 'Sentadila')).status).toBe('saved')
     expect(await picture()).toEqual([
       'Jueves 0: Sentadila', 'Jueves 1: Press (Fondos)', 'Lunes 0: Sentadila', 'Lunes 1: Remo (Sentadila, Jalón)', 'Viernes 0: Sentadila',
@@ -165,7 +165,7 @@ describe('con equivalencias', () => {
     expect(await weights('Sentadilla')).toEqual([70])
   })
 
-  test('actualizar un ejercicio que quedó con el nombre viejo tampoco pregunta', async () => {
+  test('updating an exercise left with the old name does not ask either', async () => {
     const thursday = await find('Jueves', 0)
     await routines.updateItem({ ...thursday, name: 'Sentadila' })
     expect((await rename('Jueves', 0, 'Sentadilla')).status).toBe('saved')
@@ -173,7 +173,7 @@ describe('con equivalencias', () => {
     expect(await table()).toEqual(['sentadila>Sentadilla'])
   })
 
-  test('corregir acentos en el nombre actual cambia la equivalencia sin cambiar su orden', async () => {
+  test('correcting accents in the current name changes the alias without changing its order', async () => {
     const [before] = await aliases.list()
     expect((await rename('Lunes', 0, 'Sentadílla')).status).toBe('saved')
     const [after] = await aliases.list()
@@ -181,7 +181,7 @@ describe('con equivalencias', () => {
     expect((await find('Viernes', 0)).name).toBe('Sentadílla')
   })
 
-  test('corregir acentos de un nombre anterior toca solo donde figura, sin cambiar equivalencias', async () => {
+  test('correcting accents of a former name touches only where it appears, without changing aliases', async () => {
     const thursday = await find('Jueves', 0)
     await routines.updateItem({ ...thursday, name: 'Sentadila' })
     const before = await aliases.list()
@@ -191,7 +191,7 @@ describe('con equivalencias', () => {
     expect(await aliases.list()).toEqual(before)
   })
 
-  test('deshacer todo: volver a escribir el nombre viejo y separar el otro', async () => {
+  test('undoing everything: type the old name again and separate the other one', async () => {
     await rename('Lunes', 0, 'Sentadila')
     await aliases.separate('sentadilla')
     expect(await table()).toEqual([])
@@ -199,7 +199,7 @@ describe('con equivalencias', () => {
     expect((await db.outbox.toArray()).some((o) => o.table === 'exerciseAliases' && o.op === 'delete')).toBe(true)
   })
 
-  test('un nombre anterior de otro ejercicio queda reservado: juntar toma el nombre actual de ese otro', async () => {
+  test("another exercise's former name stays reserved: merging takes that one's current name", async () => {
     const result = await rename('Jueves', 1, 'sentadila')
     expect(result).toMatchObject({ status: 'question', question: { kind: 'reserved', current: 'Sentadilla' } })
     if (result.status !== 'question') return
@@ -210,7 +210,7 @@ describe('con equivalencias', () => {
     expect(await table()).toEqual(['press>Sentadilla', 'sentadila>Sentadilla'])
   })
 
-  test('"Sí" desde un ejercicio que quedó con el nombre viejo mueve todo el grupo', async () => {
+  test('"Sí" from an exercise left with the old name moves the whole group', async () => {
     const thursday = await find('Jueves', 0)
     await routines.updateItem({ ...thursday, name: 'Sentadila' })
     await rename('Jueves', 0, 'Hack', 'same')
@@ -221,7 +221,7 @@ describe('con equivalencias', () => {
     expect(await weights('Hack')).toEqual([70])
   })
 
-  test('"Juntar" renombra también los del otro grupo escritos de otra forma', async () => {
+  test('"Juntar" also renames the other group\'s ones written differently', async () => {
     const at = '2026-10-01T09:00:00.000Z'
     await db.exerciseAliases.add({ id: 'hack viejo', fromName: 'Hack viejo', toName: 'Hack', renamedAt: at, createdAt: at, updatedAt: at })
     const remo = await find('Lunes', 1)
@@ -233,7 +233,7 @@ describe('con equivalencias', () => {
     expect((await find('Jueves', 1)).name).toBe('Hack')
   })
 
-  test('un RM cargado después de juntar es posterior a todos los del grupo, aunque este reloj atrase', async () => {
+  test("a 1RM added after merging is later than all the group's, even if this clock runs behind", async () => {
     await addMax('Sentadila', 80)
     const [max] = await db.exerciseMaxes.toArray()
     await db.exerciseMaxes.put({ ...max, setAt: '2099-01-01T00:00:00.000Z' })
@@ -242,7 +242,7 @@ describe('con equivalencias', () => {
     expect((await maxes.forExercise('sentadilla')).map((m) => m.weightKg)).toEqual([85, 80])
   })
 
-  test('un cambio nuevo queda después de los ya vistos, aunque este reloj atrase', async () => {
+  test('a new change comes after those already seen, even if this clock runs behind', async () => {
     const [first] = await aliases.list()
     await db.exerciseAliases.put({ ...first, renamedAt: '2099-01-01T00:00:00.000Z' })
     await rename('Lunes', 0, 'Hack', 'same')
@@ -251,14 +251,14 @@ describe('con equivalencias', () => {
     expect((await names()).show('Sentadila')).toBe('Hack')
   })
 
-  test('corregir acentos de un nombre anterior alcanza los que quedaron con ese nombre, y no los actuales', async () => {
+  test('correcting accents of a former name reaches those left with that name, not the current ones', async () => {
     for (const day of ['Jueves', 'Viernes']) await routines.updateItem({ ...(await find(day, 0)), name: 'Sentadila' })
     await rename('Jueves', 0, 'Sentadíla')
     expect((await find('Viernes', 0)).name).toBe('Sentadíla')
     expect((await find('Lunes', 0)).name).toBe('Sentadilla')
   })
 
-  test('si el nombre actual del otro cambió entre la hoja y la respuesta, no escribe nada', async () => {
+  test("if the other's current name changed between the sheet and the answer, it writes nothing", async () => {
     const press = await find('Jueves', 1)
     const edit: ItemEdit = { name: { openedWith: press.name }, keepAlternatives: true }
     const asked = await routines.updateItem({ ...press, name: 'Sentadila' }, edit)
@@ -271,14 +271,14 @@ describe('con equivalencias', () => {
     expect(await picture()).toEqual(before)
   })
 
-  test('al quitar una alternativa repetida, su nota pasa a la que queda', async () => {
+  test('on removing a repeated alternative, its note passes to the one that stays', async () => {
     const press = await find('Jueves', 1)
     await routines.updateItem({ ...press, alternatives: [{ name: 'Sentadilla' }, { name: 'Sentadila', note: 'Con pausa' }, { name: 'Fondos' }] })
     await rename('Jueves', 0, 'Sentadila')
     expect((await find('Jueves', 1)).alternatives).toEqual([{ name: 'Sentadila', note: 'Con pausa' }, { name: 'Fondos' }])
   })
 
-  test('separar después de juntar deja series y RM como estaban', async () => {
+  test('separating after merging leaves sets and 1RMs as they were', async () => {
     await log('Press', 40, '2026-10-02T10:00:00.000Z')
     await addMax('Press', 50)
     const before = await raw()
@@ -296,7 +296,7 @@ describe('con equivalencias', () => {
 test.each([
   ['de dos', ['Dos', 'Uno'], 'dos'],
   ['de tres', ['Dos', 'Tres', 'Uno'], 'dos'],
-])('con un círculo %s, separar no los vuelve a unir', async (_, chain, key) => {
+])('with a cycle %s, separating does not join them again', async (_, chain, key) => {
   const full = ['Uno', ...chain]
   for (let i = 0; i + 1 < full.length; i++) {
     const at = `2026-10-01T10:0${i}:00.000Z`
@@ -307,8 +307,8 @@ test.each([
   expect(found.keyOf(key)).not.toBe(found.keyOf('Uno'))
 })
 
-describe('con el editor abierto', () => {
-  test('sin tocar el nombre se conserva el que llegó, y sin tocar las alternativas, las que llegaron', async () => {
+describe('with the editor open', () => {
+  test('keeps the name that arrived when the name is untouched, and the alternatives that arrived when those are', async () => {
     const opened = await find('Lunes', 1)
     await routines.updateItem({ ...opened, name: 'Remo con barra', alternatives: [{ name: 'Polea' }] })
     const result = await routines.updateItem({ ...opened, sets: 5 }, { keepAlternatives: true })
@@ -317,7 +317,7 @@ describe('con el editor abierto', () => {
     expect(await table()).toEqual([])
   })
 
-  test('tocado cuando del otro lado respondieron "Sí": el grupo ya incluye ese nombre y se mueve junto', async () => {
+  test('name edited after the other side answered "Sí": the group already includes that name and moves along', async () => {
     const opened = await find('Lunes', 0)
     await rename('Jueves', 0, 'Sentadilla', 'same')
     const edit: ItemEdit = { name: { openedWith: opened.name }, keepAlternatives: true }
@@ -328,7 +328,7 @@ describe('con el editor abierto', () => {
     expect((await names()).show('Sentadila')).toBe('Sentadilla trasera')
   })
 
-  test('tocado cuando del otro lado respondieron "No": el otro nombre queda aparte', async () => {
+  test('name edited after the other side answered "No": the other name stays apart', async () => {
     const opened = await find('Lunes', 0)
     await routines.updateItem({ ...opened, name: 'Hack' })
     await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: true, current: 'Sentadilla' } } })
@@ -336,7 +336,7 @@ describe('con el editor abierto', () => {
     expect((await names()).keyOf('Hack')).toBe('hack')
   })
 
-  test('si la situación cambió entre la hoja y la respuesta, no escribe nada', async () => {
+  test('if the situation changed between the sheet and the answer, it writes nothing', async () => {
     const opened = await find('Lunes', 0)
     const before = await picture()
     // the sheet was the `ask` one; meanwhile the new name became a previous name of another exercise
@@ -351,7 +351,7 @@ describe('con el editor abierto', () => {
     expect(await table()).toEqual(['sentadilla>Prensa'])
   })
 
-  test('si ya no hace falta preguntar, tampoco aplica la respuesta vieja', async () => {
+  test('if there is no longer anything to ask, it does not apply the old answer either', async () => {
     const opened = await find('Lunes', 0)
     const at = '2026-10-01T10:00:00.000Z'
     await db.exerciseAliases.add({ id: 'sentadilla', fromName: 'Sentadilla', toName: 'Sentadila', renamedAt: at, createdAt: at, updatedAt: at })
@@ -361,7 +361,7 @@ describe('con el editor abierto', () => {
     expect(await picture()).toEqual(before)
   })
 
-  test('si falla a mitad de camino no queda nada escrito', async () => {
+  test('if it fails halfway nothing is left written', async () => {
     const before = await picture()
     vi.spyOn(db.exerciseAliases, 'put').mockRejectedValueOnce(new Error('sin lugar'))
     await expect(rename('Lunes', 0, 'Sentadilla', 'same')).rejects.toThrow()
@@ -370,8 +370,8 @@ describe('con el editor abierto', () => {
   })
 })
 
-describe('renombrar un ejercicio con peso corporal', () => {
-  test('la pregunta trae el RM como se lee: lastre de hoy y total', async () => {
+describe('renaming a bodyweight exercise', () => {
+  test("the question carries the 1RM as it reads: today's added weight and total", async () => {
     const { profile } = createRepos()
     await profile.setMarked('Sentadila', true)
     await profile.setWeight('2026-01-01', 80)
@@ -384,7 +384,7 @@ describe('renombrar un ejercicio con peso corporal', () => {
     ['uno marcado y el otro no', true, false, true],
     ['los dos marcados', true, true, false],
     ['ninguno', false, false, false],
-  ])('al juntar %s la pregunta lo sabe', async (_, old, next, mixed) => {
+  ])('when merging, %s: the question knows it', async (_, old, next, mixed) => {
     const { profile } = createRepos()
     await profile.setMarked('Sentadila', old)
     await profile.setMarked('Prensa', next)
@@ -395,7 +395,7 @@ describe('renombrar un ejercicio con peso corporal', () => {
     expect(result.question.mixedBody ?? false).toBe(mixed)
   })
 
-  test.each(['marcado antes de renombrar', 'marcado después'])('%s: al separar, los dos siguen contando el cuerpo', async (when) => {
+  test.each(['marcado antes de renombrar', 'marcado después'])('%s: on separating, both still count bodyweight', async (when) => {
     const { profile } = createRepos()
     await profile.setWeight('2026-01-01', 80)
     await addMax('Sentadila', 30)
@@ -412,7 +412,7 @@ describe('renombrar un ejercicio con peso corporal', () => {
     expect((await db.outbox.toArray()).map((o) => o.table).sort()).toEqual(['bodyweightExercises', 'exerciseAliases'])
   })
 
-  test('separar sin marcas no marca nada', async () => {
+  test('separating without marks marks nothing', async () => {
     await addMax('Sentadila', 30)
     await rename('Lunes', 0, 'Sentadilla', 'same')
     await aliases.separate('sentadila')

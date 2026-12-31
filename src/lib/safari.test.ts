@@ -6,7 +6,7 @@ const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', 
   query: '?raw', import: 'default', eager: true,
 }) as Record<string, string>
 
-test('el código de la app no usa lookbehind en expresiones regulares', () => {
+test('the app code does not use lookbehind in regular expressions', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(50)
   expect(Object.keys(sources).filter((path) => /\(\?<[=!]/.test(sources[path]))).toEqual([])
 })

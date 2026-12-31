@@ -23,8 +23,8 @@ beforeEach(async () => {
   vi.useRealTimers()
 })
 
-describe('Carrera', () => {
-  test('vacía', async () => {
+describe('Run', () => {
+  test('empty', async () => {
     render()
     expect(await screen.findByText('Todavía no anotaste ninguna carrera.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
@@ -32,7 +32,7 @@ describe('Carrera', () => {
     expect(chart()).not.toBeInTheDocument()
   })
 
-  test('kilómetros de esta semana y la anterior, y la lista con su resumen', async () => {
+  test("this week's and last week's kilometers, and the list with their summary", async () => {
     await save(daysAgo(0), 'Rodaje', 5000, 1880)
     await save(daysAgo(7), 'Rodaje', 10_000)
     const old = await repos.runs.save({ day: '2026-03-01', name: 'Cuestas', intervals: Array.from({ length: 8 }, () => ({ durationSeconds: 20 })) })
@@ -45,13 +45,13 @@ describe('Carrera', () => {
     expect(rows[2]).toHaveAttribute('href', `/correr/${old.id}`)
   })
 
-  test('sin kilómetros en la semana dice las salidas', async () => {
+  test('without kilometers in the week it says the outings', async () => {
     await save(daysAgo(0), 'Rodaje', undefined, 600)
     render()
     expect(await screen.findByText('Esta semana 1 salida · La anterior 0 salidas')).toBeInTheDocument()
   })
 
-  test('un chip por nombre y el gráfico de ritmo desde dos salidas, sin correr las fechas un día', async () => {
+  test('one chip per name and the pace chart from two outings on, without shifting dates by a day', async () => {
     await save('2026-03-01', 'Rodaje', 5000, 1750)
     await save('2026-03-08', 'Rodaje', 5000, 1700)
     await save('2026-03-09', 'Cuestas', 2000, 900)
@@ -65,7 +65,7 @@ describe('Carrera', () => {
     for (const mark of screen.getAllByTestId('y-tick')) expect(mark.textContent).toMatch(/^\d+:\d\d$/)
   })
 
-  test('el nombre viejo y el nuevo de un ejercicio renombrado van juntos', async () => {
+  test('the old and the new name of a renamed exercise go together', async () => {
     await save('2026-03-01', 'Ronda vieja', 1000, 300)
     await save('2026-03-08', 'Ronda lunar', 1000, 290)
     const at = '2026-03-02T00:00:00.000Z'

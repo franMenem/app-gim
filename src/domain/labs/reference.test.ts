@@ -23,13 +23,13 @@ test.each([
 test.each([
   ['VN 70 a 110', 'mg/dL'], ['VN: 70 a 110', 'mg/dL'], ['VR 70-110 mg/dl', 'mg/dL'], ['Ref. 70 - 110 mg/dL', 'mg/dL'],
   ['ref.: de 70 a 110', undefined], ['70 mg/dL a 110 mg/dL', 'mg/dL'], ['70 a 110mg/dL', 'mg/dL'],
-])('admite prefijo y la unidad del renglón: %j', (input, unit) => {
+])("accepts a prefix and the row's unit: %j", (input, unit) => {
   expect(parseReference(input, unit)).toEqual(both(70, 110))
 })
 
 test.each([
   ['4,5 a 11,0 x10^3/µL', 'x10^3/uL'], ['4,5 a 11,0 10³/µL', '10³/µL'], ['4,5 - 11,0 /mm3', '/mm³'],
-])('unidades con números: %j', (input, unit) => expect(parseReference(input, unit)).toEqual(both(4.5, 11)))
+])('units with numbers: %j', (input, unit) => expect(parseReference(input, unit)).toEqual(both(4.5, 11)))
 
 test.each([
   ['Óptimo: menor de 100 · Límite: 130 a 159', 'mg/dL'], ['70 a 110 mg/dL', undefined], ['70 a 110 g/L', 'mg/dL'],
@@ -37,14 +37,14 @@ test.each([
   ['de 70 - 110', undefined], ['hasta 200 (deseable)', undefined], ['<= 200', undefined], ['menor 5', undefined],
   ['Negativo', undefined], ['1/80', undefined], ['70 a', undefined], ['70 110', undefined], ['1.2.3 a 4', undefined],
   ['V.N. 70 a 110', undefined], ['70 a 110 a 120', undefined], ['mg/dL', 'mg/dL'],
-])('%j es texto', (input, unit) => expect(parseReference(input, unit)).toEqual({ kind: 'text', text: input }))
+])('%j is text', (input, unit) => expect(parseReference(input, unit)).toEqual({ kind: 'text', text: input }))
 
-test('vacía es ninguna', () => {
+test('an empty one is none', () => {
   expect(parseReference(undefined)).toEqual({ kind: 'none' })
   expect(parseReference('   ')).toEqual({ kind: 'none' })
 })
 
-test.each(['menor de 6.500', 'hasta 1.000', '4.000 - 10.000', '1,5 a 1,234.5'])('%j es ambigua', (input) => {
+test.each(['menor de 6.500', 'hasta 1.000', '4.000 - 10.000', '1,5 a 1,234.5'])('%j is ambiguous', (input) => {
   expect(parseReference(input)).toEqual({ kind: 'ambiguous' })
 })
 
@@ -55,16 +55,16 @@ test.each([
   ['Negativo', 'La app no puede comparar con esta referencia. La vas a ver completa.'],
 ])('describeReference(%j)', (input, expected) => expect(describeReference(input)).toBe(expected))
 
-test('sin referencia o ambigua no hay texto', () => {
+test('with no reference or an ambiguous one there is no text', () => {
   expect(describeReference('')).toBeNull()
   expect(describeReference('hasta 1.000')).toBeNull()
 })
 
 describe('hasSeveralRanges', () => {
-  test('con varios tramos', () => {
+  test('with several ranges', () => {
     expect(hasSeveralRanges('Óptimo: menor de 100 · Límite: 130 a 159 · Alto: 160 o más')).toBe(true)
   })
-  test.each(['70 a 110', 'Negativo', 'menor de 5 en ayunas', ''])('%s no', (text) => expect(hasSeveralRanges(text)).toBe(false))
+  test.each(['70 a 110', 'Negativo', 'menor de 5 en ayunas', ''])('%s does not', (text) => expect(hasSeveralRanges(text)).toBe(false))
 })
 
 test.each([
@@ -74,10 +74,10 @@ test.each([
   ['de 4000 a 10000 por mm3', undefined],
   ['4,5 a 11 10e3/µL', undefined],
   ['60 a 120 mL/min/1,73 m2', 'mL/min'],
-])('los números de la unidad no son otro tramo: %s', (text, unit) => {
+])('the numbers in the unit are not another range: %s', (text, unit) => {
   expect(hasSeveralRanges(text, unit)).toBe(false)
 })
 
-test('con varios tramos y unidad con números sigue diciendo que son varios', () => {
+test('with several ranges and a unit with numbers it still says there are several', () => {
   expect(hasSeveralRanges('hasta 100 mm3 · límite 130 a 159', '/mm3')).toBe(true)
 })

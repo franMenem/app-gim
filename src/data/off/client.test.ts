@@ -19,18 +19,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('consulta a Open Food Facts', () => {
+describe('Open Food Facts lookup', () => {
   test('200', async () => {
     fetchMock.mockResolvedValue(reply(found()))
     expect(await fetchOffProduct(CODE)).toMatchObject({ kind: 'ok', product: { code: CODE, kcal: 450 } })
   })
 
-  test('200 sin calorías, con su nombre', async () => {
+  test('200 without calories, with its name', async () => {
     fetchMock.mockResolvedValue(reply(found({})))
     expect(await fetchOffProduct(CODE)).toEqual({ kind: 'noKcal', name: 'Galletitas' })
   })
 
-  test('404 product_not_found es "no está"', async () => {
+  test('404 product_not_found is "not there"', async () => {
     fetchMock.mockResolvedValue(reply({ status: 'failure', result: { id: 'product_not_found' } }, 404))
     expect(await fetchOffProduct(CODE)).toEqual({ kind: 'missing' })
   })
@@ -44,12 +44,12 @@ describe('consulta a Open Food Facts', () => {
     ['200 sin product', async () => reply({ status: 'success' })],
     ['200 con null', async () => reply('null')],
     ['500 con product', async () => reply(found(), 500)],
-  ])('%s: no está respondiendo', async (_, answer) => {
+  ])('%s: it is not responding', async (_, answer) => {
     fetchMock.mockImplementation(answer)
     expect(await fetchOffProduct(CODE)).toEqual({ kind: 'unavailable' })
   })
 
-  test('sin señal no se consulta', async () => {
+  test('offline, no lookup is made', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     expect(await fetchOffProduct(CODE)).toEqual({ kind: 'offline' })
     expect(fetchMock).not.toHaveBeenCalled()
@@ -60,7 +60,7 @@ describe('consulta a Open Food Facts', () => {
     init!.signal!.addEventListener('abort', () => reject(new DOMException('cortado', 'AbortError')))
   }))
 
-  test('espera hasta 8 s', async () => {
+  test('waits up to 8 s', async () => {
     vi.useFakeTimers()
     hang()
     let answer: unknown
@@ -73,7 +73,7 @@ describe('consulta a Open Food Facts', () => {
     expect(OFF_TIMEOUT_MS).toBe(8000)
   })
 
-  test('quien pregunta puede cortar la consulta', async () => {
+  test('the caller can abort the lookup', async () => {
     hang()
     const controller = new AbortController()
     const answer = fetchOffProduct(CODE, controller.signal)
@@ -82,12 +82,12 @@ describe('consulta a Open Food Facts', () => {
     expect(fetchMock.mock.calls[0][1]!.signal!.aborted).toBe(true)
   })
 
-  test('con la señal ya cortada no se consulta', async () => {
+  test('with the signal already aborted no lookup is made', async () => {
     expect(await fetchOffProduct(CODE, AbortSignal.abort())).toEqual({ kind: 'unavailable' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  test('solo viaja el código', async () => {
+  test('only the code is sent', async () => {
     fetchMock.mockResolvedValue(reply(found()))
     await fetchOffProduct(CODE)
     expect(fetchMock).toHaveBeenCalledTimes(1)

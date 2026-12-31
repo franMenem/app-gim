@@ -55,12 +55,12 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('la altura se mide desde arriba y desde el borde de la página', () => {
+test('height is measured from the top and from the edge of the page', () => {
   expect(toPdfPage([{ str: 'a', transform: [8, 0, 0, 9, 38, 710], width: 5 }, { type: 'beginMarkedContent' }], [10, 10, 610, 810]))
     .toEqual([{ str: 'a', x: 28, y: 100, size: 9, width: 5 }])
 })
 
-test('devuelve los textos por página y suelta todo', async () => {
+test('returns the texts per page and releases everything', async () => {
   const task = document([[item('uno')], [item('dos')]])
   await expect(readPdfText(file())).resolves.toEqual([
     [{ str: 'uno', x: 28, y: 700, size: 8, width: 12 }], [{ str: 'dos', x: 28, y: 700, size: 8, width: 12 }],
@@ -70,7 +70,7 @@ test('devuelve los textos por página y suelta todo', async () => {
   expect(workers[0].terminate).toHaveBeenCalled()
 })
 
-test('abre sin dibujar, sin fuentes, sin XFA, sin wasm y sin leer a medias', async () => {
+test('opens with no rendering, no fonts, no XFA, no wasm and no partial reading', async () => {
   document([[item('uno')]])
   await readPdfText(file())
   expect(pdf.getDocument.mock.calls[0][0]).toMatchObject({
@@ -79,13 +79,13 @@ test('abre sin dibujar, sin fuentes, sin XFA, sin wasm y sin leer a medias', asy
   })
 })
 
-test('sin las funciones del navegador no baja nada', async () => {
+test('without the browser functions it downloads nothing', async () => {
   vi.stubGlobal('Promise', Object.assign(class extends Promise<unknown> {}, { withResolvers: undefined }))
   expect(await code(readPdfText(file()))).toBe('unsupported')
   expect(workers).toEqual([])
 })
 
-test.each([[true, 'download'], [false, 'offline']])('si el lector no baja (con señal: %s) no abre el PDF', async (online, expected) => {
+test.each([[true, 'download'], [false, 'offline']])('if the reader does not download (online: %s) it does not open the PDF', async (online, expected) => {
   boot = 'error'
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
   expect(await code(readPdfText(file()))).toBe(expected)
@@ -93,7 +93,7 @@ test.each([[true, 'download'], [false, 'offline']])('si el lector no baja (con s
   expect(workers[0].terminate).toHaveBeenCalled()
 })
 
-test('después de una bajada fallida se puede reintentar', async () => {
+test('after a failed download it can be retried', async () => {
   boot = 'error'
   await code(readPdfText(file()))
   boot = 'ready'
@@ -102,7 +102,7 @@ test('después de una bajada fallida se puede reintentar', async () => {
 })
 
 test.each([['PasswordException', 'password'], ['InvalidPDFException', 'invalid'], ['UnknownErrorException', 'invalid']])(
-  '%s es %s', async (errorName, expected) => {
+  '%s is %s', async (errorName, expected) => {
     const failed = Promise.reject(Object.assign(new Error('detalle del archivo'), { name: errorName }))
     failed.catch(() => {})
     const task = document([], failed)
@@ -114,23 +114,23 @@ test.each([['PasswordException', 'password'], ['InvalidPDFException', 'invalid']
     expect(workers[0].terminate).toHaveBeenCalled()
   })
 
-test('un archivo demasiado pesado no se abre', async () => {
+test('a file that is too large is not opened', async () => {
   expect(await code(readPdfText(file(PDF_LIMITS.bytes + 1)))).toBe('too-large')
   expect(workers).toEqual([])
 })
 
-test('demasiadas páginas', async () => {
+test('too many pages', async () => {
   const task = document(Array.from({ length: PDF_LIMITS.pages + 1 }, () => [item('a')]))
   expect(await code(readPdfText(file()))).toBe('too-many-pages')
   expect(task.destroy).toHaveBeenCalled()
 })
 
-test('sin texto en ninguna página es escaneado', async () => {
+test('with no text on any page it is scanned', async () => {
   document([[item(' ')], []])
   expect(await code(readPdfText(file()))).toBe('scanned')
 })
 
-test('a los 30 segundos se corta y se suelta', async () => {
+test('at 30 seconds it is cut off and released', async () => {
   vi.useFakeTimers()
   const task = document([], new Promise(() => {}))
   const result = code(readPdfText(file()))
@@ -140,7 +140,7 @@ test('a los 30 segundos se corta y se suelta', async () => {
   expect(workers[0].terminate).toHaveBeenCalled()
 })
 
-test('un lector que no contesta es una bajada fallida', async () => {
+test('a reader that does not answer is a failed download', async () => {
   vi.useFakeTimers()
   boot = 'silent'
   const result = code(readPdfText(file()))
@@ -148,7 +148,7 @@ test('un lector que no contesta es una bajada fallida', async () => {
   expect(await result).toBe('download')
 })
 
-test('cancelar antes, durante la bajada y durante la lectura', async () => {
+test('cancelling before, during the download and during the reading', async () => {
   expect(await code(readPdfText(file(), { signal: AbortSignal.abort() }))).toBe('cancelled')
   expect(workers).toEqual([])
 

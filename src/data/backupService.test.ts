@@ -64,7 +64,7 @@ const withoutStamps = (backup: BackupV1) => {
 }
 
 describe('exportBackup / importBackup', () => {
-  test('exportar e importar devuelve los mismos datos', async () => {
+  test('exporting and importing returns the same data', async () => {
     await seed()
     freezeAt('2026-10-23T09:00:00.000Z')
     const exported = await exportBackup()
@@ -90,7 +90,7 @@ describe('exportBackup / importBackup', () => {
     expect((await sessions.getOpen())?.dayId).toBe(exported.routineDays.find(d => d.name === 'Martes')!.id)
   })
 
-  test('la semana elegida, el corte y la de cada entrenamiento van y vuelven en el respaldo', async () => {
+  test("the chosen week, the cutoff and each workout's week go and come back in the backup", async () => {
     const { routine, s1 } = await seed()
     await finishOpen()
     await routines.setWeek(routine.id, 3, '2026-10-21T00:00:00.000Z')
@@ -105,7 +105,7 @@ describe('exportBackup / importBackup', () => {
     expect((await db.sessions.get(s1.id))?.week).toBe(1)
   })
 
-  test('importar reemplaza: lo que había y no está en el respaldo desaparece', async () => {
+  test('importing replaces: what was there and is not in the backup disappears', async () => {
     const { routine } = await seed()
     const snapshot = await exportBackup()
 
@@ -129,7 +129,7 @@ describe('exportBackup / importBackup', () => {
     expect(await meta.get('restEndAt')).toBeUndefined()
   })
 
-  test('importar graba lastBackupAt con la hora de la importación', async () => {
+  test('importing writes lastBackupAt with the time of the import', async () => {
     await seed()
     await finishOpen()
     const snapshot = await exportBackup()
@@ -144,7 +144,7 @@ describe('exportBackup / importBackup', () => {
     expect((await db.meta.toCollection().primaryKeys()).sort()).toEqual(['lastBackupAt', 'lastStamp'])
   })
 
-  test('si algo falla en medio de la importación, la transacción no deja datos a medias', async () => {
+  test('if something fails in the middle of the import, the transaction leaves no half data', async () => {
     const { routine } = await seed()
     await finishOpen()
     await meta.set('lastBackupAt', '2026-10-21T00:00:00.000Z')
@@ -167,7 +167,7 @@ describe('exportBackup / importBackup', () => {
     expect(await meta.get('lastBackupAt')).toBe('2026-10-21T00:00:00.000Z')
   })
 
-  test('un respaldo inválido no toca los datos actuales', async () => {
+  test('an invalid backup does not touch the current data', async () => {
     await seed()
     const before = await exportBackup()
     const broken = JSON.parse(JSON.stringify(before))
@@ -181,8 +181,8 @@ describe('exportBackup / importBackup', () => {
   })
 })
 
-describe('restaurar como cambio nuevo', () => {
-  test('con una sesión abierta no importa nada, aunque se la haya abierto recién', async () => {
+describe('restore as a new change', () => {
+  test('with an open session it imports nothing, even if it has just been opened', async () => {
     await seed()
     const snapshot = await exportBackup()
     snapshot.routines[0].name = 'No debería quedar'
@@ -193,7 +193,7 @@ describe('restaurar como cambio nuevo', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('conectado: lo que desaparece queda anotado como borrado y lo que entra como put, con una fecha posterior a todo', async () => {
+  test('connected: what disappears is recorded as deleted and what comes in as put, with a date later than everything', async () => {
     const { routine } = await seed()
     await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await finishOpen()
@@ -215,7 +215,7 @@ describe('restaurar como cambio nuevo', () => {
     expect((await db.routines.get(routine.id))!.updatedAt).toBe(outbox[0].updatedAt)
   })
 
-  test('conectado: las fechas del archivo cuentan como vistas y la restauración queda por encima', async () => {
+  test("connected: the file's dates count as seen and the restore lands above them", async () => {
     await seed()
     await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await finishOpen()
@@ -225,7 +225,7 @@ describe('restaurar como cambio nuevo', () => {
     expect((await db.routines.get(snapshot.routines[0].id))!.updatedAt > '2030-01-01T00:00:00.000Z').toBe(true)
   })
 
-  test('sin conectar: cada fila conserva su fecha y se anota como put con ella; nada se anota como borrado', async () => {
+  test('not connected: each row keeps its date and is recorded as put with it; nothing is recorded as deleted', async () => {
     const { routine } = await seed()
     await finishOpen()
     const snapshot = await exportBackup()
@@ -249,7 +249,7 @@ describe('restaurar como cambio nuevo', () => {
     expect((await db.meta.get('lastStamp'))!.value >= seen).toBe(true)
   })
 
-  test('no vacía lo pendiente ni las copias, y conserva las claves de la nube', async () => {
+  test('does not empty what is pending or the copies, and keeps the cloud keys', async () => {
     await seed()
     await finishOpen()
     const snapshot = await exportBackup()
@@ -272,7 +272,7 @@ describe('restaurar como cambio nuevo', () => {
     expect(await meta.get('syncProblem')).toBe('offline')
   })
 
-  test('conserva las marcas de un traspaso a medias', async () => {
+  test('keeps the markers of a half-done transfer', async () => {
     await seed()
     await finishOpen()
     const snapshot = await exportBackup()
@@ -285,7 +285,7 @@ describe('restaurar como cambio nuevo', () => {
     expect(await meta.get('transferFrom')).toBe('{"name":"app-gimnasio","at":"x"}')
   })
 
-  test('las funciones trabajan sobre la base que se les pasa', async () => {
+  test('the functions work on the database passed to them', async () => {
     await seed()
     const snapshot = await exportBackup()
     const other = new GymDb('otro-dispositivo')
@@ -302,7 +302,7 @@ describe('restaurar como cambio nuevo', () => {
   })
 })
 
-describe('restaurar un archivo de cada época', () => {
+describe('restoring a file from each era', () => {
   const FOOD = ['foodEntries', 'customFoods', 'calorieGoals'] as const
   const REMINDERS = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
   const WATER = ['waterLogs', 'waterGoals'] as const
@@ -346,7 +346,7 @@ describe('restaurar un archivo de cada época', () => {
     ['sin perfil', [...PROFILE, 'labReports' as const]],
     ['sin análisis', ['labReports' as const]],
     ['con todo', []],
-  ])('%s: lo que trae se reemplaza y lo que no trae queda igual', async (_, missing: Array<(typeof ADDED)[number]>) => {
+  ])('%s: what it brings is replaced and what it does not bring stays the same', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
     await finishOpen()
     await addOfEach('Antes')
@@ -373,7 +373,7 @@ describe('restaurar un archivo de cada época', () => {
   })
 })
 
-describe('respaldo y RM', () => {
+describe('backup and 1RM', () => {
   const add = (weightKg: number) => maxes.add({ exerciseName: 'Back Squat', weightKg, source: 'manual' })
   const oldBackup = () => {
     const result = validateBackup(JSON.parse(JSON.stringify(mainBackup)))
@@ -381,7 +381,7 @@ describe('respaldo y RM', () => {
     return result.backup
   }
 
-  test('exportar incluye los RM y restaurar los devuelve, reemplazando los de ahora', async () => {
+  test('exporting includes the 1RMs and restoring brings them back, replacing the current ones', async () => {
     const saved = await add(61)
     const exported = await exportBackup()
     expect(exported.exerciseMaxes).toEqual([saved])
@@ -395,7 +395,7 @@ describe('respaldo y RM', () => {
     expect((await db.outbox.toArray()).map(o => o.key)).toEqual([`exerciseMaxes:${saved.id}`])
   })
 
-  test('sin RM el respaldo lleva la tabla vacía, y restaurarlo los borra', async () => {
+  test('without 1RMs the backup carries the empty table, and restoring it deletes them', async () => {
     const empty = await exportBackup()
     expect(empty.exerciseMaxes).toEqual([])
     await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
@@ -408,7 +408,7 @@ describe('respaldo y RM', () => {
   test.each([
     ['con cuenta', true],
     ['sin cuenta', false],
-  ])('un respaldo anterior a los RM, %s, no toca ni sus filas ni sus anotaciones', async (_name, connected) => {
+  ])('a backup older than 1RMs, %s, touches neither their rows nor their pending records', async (_name, connected) => {
     if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await add(61)
     const gone = await add(64)
@@ -438,14 +438,14 @@ async function seedFood() {
 const foodRows = async () => Promise.all(FOOD_TABLES.map(t => db.table(t).toArray()))
 const foodNotes = async () => (await db.outbox.toArray()).filter(o => (FOOD_TABLES as readonly string[]).includes(o.table))
 
-describe('respaldo y comida', () => {
+describe('backup and food', () => {
   const oldBackup = () => {
     const result = validateBackup(JSON.parse(JSON.stringify(mainBackup)))
     if (!result.ok) throw new Error(result.message)
     return result.backup
   }
 
-  test('exportar incluye la comida y restaurar la devuelve, reemplazando la de ahora', async () => {
+  test('exporting includes the food and restoring brings it back, replacing the current one', async () => {
     const { own, entry } = await seedFood()
     const exported = await exportBackup()
     expect(exported.foodEntries).toEqual([entry])
@@ -464,7 +464,7 @@ describe('respaldo y comida', () => {
       [['calorieGoals', 'put'], ['customFoods', 'put'], ['foodEntries', 'put']])
   })
 
-  test('sin comida el respaldo lleva las listas vacías, y restaurarlo la borra y sincroniza el borrado', async () => {
+  test('without food the backup carries the lists empty, and restoring it deletes it and syncs the deletion', async () => {
     const empty = await exportBackup()
     for (const table of FOOD_TABLES) expect(empty[table]).toEqual([])
     await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
@@ -481,7 +481,7 @@ describe('respaldo y comida', () => {
   test.each([
     ['con cuenta', true],
     ['sin cuenta', false],
-  ])('un respaldo sin las claves, %s, no toca ni las filas ni lo pendiente', async (_name, connected) => {
+  ])('a backup without the keys, %s, touches neither the rows nor what is pending', async (_name, connected) => {
     if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await seedFood()
     const gone = await eat()
@@ -496,7 +496,7 @@ describe('respaldo y comida', () => {
     expect(await db.setLogs.count()).toBe(mainBackup.setLogs.length)
   })
 
-  test.each(FOOD_TABLES)('cada tabla va por separado: sin la clave %s queda como está y las otras se reemplazan', async missing => {
+  test.each(FOOD_TABLES)('each table goes separately: without the key %s it stays as it is and the others are replaced', async missing => {
     const empty = await exportBackup()
     delete empty[missing]
     await seedFood()
@@ -505,7 +505,7 @@ describe('respaldo y comida', () => {
   })
 })
 
-describe('recordatorio de respaldo', () => {
+describe('backup reminder', () => {
   async function finishedSessionAt(finishedAtIso: string) {
     freezeAt(finishedAtIso)
     const routine = (await routines.getActiveTree())?.routine ?? (await routines.importDraft(sampleDraft(), 'R'))
@@ -515,22 +515,22 @@ describe('recordatorio de respaldo', () => {
     await sessions.finish(s.id, {})
   }
 
-  test('nunca hecho y con sesiones terminadas → true', async () => {
+  test('never done and with finished sessions → true', async () => {
     await finishedSessionAt('2026-10-20T11:00:00.000Z')
     expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(true)
   })
 
-  test('nunca hecho y sin sesiones → false', async () => {
+  test('never done and without sessions → false', async () => {
     expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(false)
   })
 
-  test('nunca hecho y solo una sesión abierta → false', async () => {
+  test('never done and only an open session → false', async () => {
     const routine = await routines.importDraft(sampleDraft(), 'R')
     await sessions.start(routine.id, (await routines.getTree(routine.id))!.days[0].id)
     expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(false)
   })
 
-  test('hecho hace 3 días → false, aunque haya sesiones nuevas', async () => {
+  test('done 3 days ago → false, even with new sessions', async () => {
     await finishedSessionAt('2026-10-18T11:00:00.000Z')
     const now = at('2026-10-21T12:00:00.000Z')
     await markBackupDone(new Date(now.getTime() - 3 * DAY))
@@ -538,14 +538,14 @@ describe('recordatorio de respaldo', () => {
     expect(await backupReminderDue(now)).toBe(false)
   })
 
-  test('hecho hace 8 días sin sesiones nuevas → false', async () => {
+  test('done 8 days ago with no new sessions → false', async () => {
     await finishedSessionAt('2026-10-10T11:00:00.000Z')
     const now = at('2026-10-21T12:00:00.000Z')
     await markBackupDone(new Date(now.getTime() - 8 * DAY))
     expect(await backupReminderDue(now)).toBe(false)
   })
 
-  test('hecho hace 8 días y con una sesión terminada después → true', async () => {
+  test('done 8 days ago and with a session finished afterwards → true', async () => {
     await finishedSessionAt('2026-10-10T11:00:00.000Z')
     const now = at('2026-10-21T12:00:00.000Z')
     await markBackupDone(new Date(now.getTime() - 8 * DAY))
@@ -553,7 +553,7 @@ describe('recordatorio de respaldo', () => {
     expect(await backupReminderDue(now)).toBe(true)
   })
 
-  test('el umbral es exactamente 7 días', async () => {
+  test('the threshold is exactly 7 days', async () => {
     await finishedSessionAt('2026-10-10T11:00:00.000Z')
     const now = at('2026-10-21T12:00:00.000Z')
     await markBackupDone(new Date(now.getTime() - 7 * DAY + 1000))
@@ -562,19 +562,19 @@ describe('recordatorio de respaldo', () => {
     expect(await backupReminderDue(new Date(now.getTime() + 1000))).toBe(true)
   })
 
-  test('una sesión terminada sin ninguna serie no cuenta como sesión nueva', async () => {
+  test('a finished session without any set does not count as a new session', async () => {
     const routine = await routines.importDraft(sampleDraft(), 'R')
     const s = await sessions.start(routine.id, (await routines.getTree(routine.id))!.days[0].id)
     await sessions.finish(s.id, {})
     expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(false)
   })
 
-  test('nunca hecho y con comida anotada → true, aunque no haya sesiones', async () => {
+  test('never done and with food logged → true, even without sessions', async () => {
     await eat()
     expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(true)
   })
 
-  test('solo comida: cuenta la anotada después del último respaldo, por la hora en que se anotó', async () => {
+  test('food only: what was logged after the last backup counts, by the time it was logged', async () => {
     freezeAt('2026-10-10T11:00:00.000Z')
     await eat()
     const now = at('2026-10-21T12:00:00.000Z')
@@ -585,32 +585,32 @@ describe('recordatorio de respaldo', () => {
     expect(await backupReminderDue(now)).toBe(true)
   })
 
-  test('lo anotado sin cantidad también son datos sin respaldar', async () => {
+  test('what was logged without a quantity is also data not backed up', async () => {
     await food.addNoted([{ day: '2026-12-28', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
     expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(true)
     expect((await countData()).diet).toBe(1)
   })
 
-  test('una dieta sin alimentos y unas pautas vacías no cuentan como datos', async () => {
+  test('a diet without foods and empty guidelines do not count as data', async () => {
     const at = '2026-12-28T10:00:00.000Z'
     await db.dietDays.put({ id: 'd', name: 'Mi dieta', position: 0, weekdays: [], meals: {}, createdAt: at, updatedAt: at })
     await db.dietNotes.put({ id: 'pautas', text: ' ', createdAt: at, updatedAt: at })
     expect((await countData()).diet).toBeUndefined()
   })
 
-  test('un alimento propio o un objetivo solos no lo disparan', async () => {
+  test('a custom food or a goal alone do not trigger it', async () => {
     await food.saveCustomFood({ name: 'Barrita', basis: 'hundred', kcal: 400, measure: 'g' })
     await food.setGoal('2026-12-28', 2200)
     expect(await backupReminderDue(new Date(Date.now() + DAY))).toBe(false)
   })
 
-  test('markBackupDone guarda lastBackupAt', async () => {
+  test('markBackupDone saves lastBackupAt', async () => {
     await markBackupDone(at('2026-10-21T12:00:00.000Z'))
     expect(await meta.get('lastBackupAt')).toBe('2026-10-21T12:00:00.000Z')
   })
 })
 
-describe('avisos en el respaldo', () => {
+describe('reminders in the backup', () => {
   const DAY_OF = '2026-12-28'
   async function taken(name: string) {
     const reminder = await reminders.create({ name, timeOfDay: '09:00', days: [1] })
@@ -623,7 +623,7 @@ describe('avisos en el respaldo', () => {
   /** Like one saved by a version from before reminders. */
   const old = ({ reminders: _r, reminderLogs: _l, ...rest }: BackupV1): BackupV1 => rest
 
-  test('ida y vuelta: exportar los incluye y restaurar los reemplaza', async () => {
+  test('round trip: exporting includes them and restoring replaces them', async () => {
     await taken('Creatina')
     const file = JSON.parse(JSON.stringify(await exportBackup()))
     expect([file.version, file.reminders.length, file.reminderLogs.length]).toEqual([1, 1, 1])
@@ -642,7 +642,7 @@ describe('avisos en el respaldo', () => {
     expect(ops).toEqual([['reminderLogs', 'delete'], ['reminderLogs', 'put'], ['reminders', 'delete'], ['reminders', 'put']])
   })
 
-  test.each([true, false])('restaurar uno viejo no toca los avisos, lo tomado ni lo que falta subir de ellos (conectado: %s)', async connected => {
+  test.each([true, false])('restoring an old one does not touch reminders, their taken log or their pending uploads (connected: %s)', async connected => {
     await routines.importDraft(sampleDraft(), 'Del archivo')
     const file = old(await exportBackup())
     if (connected) await connect()
@@ -660,18 +660,18 @@ describe('avisos en el respaldo', () => {
     expect((await db.routines.toArray()).map(r => r.name)).toEqual(['Del archivo'])
   })
 
-  test('con las listas vacías sí los borra', async () => {
+  test('with empty lists it does delete them', async () => {
     await taken('Creatina')
     await importBackup({ ...(await exportBackup()), reminders: [], reminderLogs: [] })
     expect([await names(), await logNames()]).toEqual([[], []])
   })
 })
 
-describe('el agua y el respaldo', () => {
+describe('water and the backup', () => {
   const stamp = '2026-10-20T12:00:00.000Z'
   const glass = () => db.waterLogs.add({ id: 'w1', day: '2026-10-20', ml: 250, createdAt: stamp, updatedAt: stamp })
 
-  test('un vaso después del último respaldo hace recordarlo, y se cuenta', async () => {
+  test('a glass after the last backup triggers the reminder, and it is counted', async () => {
     expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(false)
     await glass()
     expect(await backupReminderDue(at('2026-10-21T08:00:00.000Z'))).toBe(true)
@@ -680,7 +680,7 @@ describe('el agua y el respaldo', () => {
     expect(await backupReminderDue(at('2026-10-30T08:00:00.000Z'))).toBe(false)
   })
 
-  test('ida y vuelta: restaurar lo devuelve y una lista vacía sí reemplaza', async () => {
+  test('round trip: restoring brings it back and an empty list does replace', async () => {
     const empty = await exportBackup()
     await glass()
     await db.waterGoals.put({ id: '2026-10-20', day: '2026-10-20', ml: 2000, createdAt: stamp, updatedAt: stamp })
@@ -696,14 +696,14 @@ describe('el agua y el respaldo', () => {
   })
 })
 
-describe('respaldo y carreras', () => {
+describe('backup and runs', () => {
   const RUN = {
     id: 'c1', day: '2026-12-28', name: 'Ronda lunar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90,
     createdAt: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z',
   }
   const notes = async () => (await db.outbox.toArray()).filter((o) => o.table === 'runs').map((o) => [o.key, o.op])
 
-  test('exportar las incluye y restaurar las devuelve; la que sobra va como borrado', async () => {
+  test('exporting includes them and restoring brings them back; the extra one goes as a deletion', async () => {
     await db.runs.add(RUN)
     const exported = await exportBackup()
     expect(exported.runs).toEqual([RUN])
@@ -719,7 +719,7 @@ describe('respaldo y carreras', () => {
     expect((await notes()).sort()).toEqual([['runs:c1', 'put'], ['runs:c2', 'delete']])
   })
 
-  test('un respaldo que no las trae no las toca', async () => {
+  test('a backup that does not bring them does not touch them', async () => {
     const old = await exportBackup()
     delete old.runs
     await db.runs.add(RUN)
@@ -729,7 +729,7 @@ describe('respaldo y carreras', () => {
     expect(await db.runs.toArray()).toEqual([RUN])
   })
 
-  test('cuentan entre los datos del teléfono y para el recordatorio', async () => {
+  test("they count among the phone's data and for the reminder", async () => {
     expect(await countData()).not.toHaveProperty('runs')
     expect(await backupReminderDue(at('2026-12-29T08:00:00.000Z'))).toBe(false)
     await db.runs.add(RUN)
@@ -740,11 +740,11 @@ describe('respaldo y carreras', () => {
   })
 })
 
-describe('recordatorio de respaldo: el perfil', () => {
+describe('backup reminder: the profile', () => {
   test.each([
     ['una lesión', () => createRepos().profile.addInjury('Codo')],
     ['un peso', () => createRepos().profile.setWeight('2026-10-20', 80)],
-  ])('%s cargada después del último respaldo lo pide', async (_, add) => {
+  ])('%s added after the last backup asks for it', async (_, add) => {
     freezeAt('2026-10-01T10:00:00.000Z')
     await markBackupDone(new Date())
     freezeAt('2026-10-20T10:00:00.000Z')

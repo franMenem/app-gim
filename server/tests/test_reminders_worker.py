@@ -92,38 +92,38 @@ def message(moment="2026-12-21T12:00:00.000Z", owner="cuenta"):
     return {"owner": owner, "at": moment}
 
 
-def test_un_mensaje_llega_a_mandar_fuera_del_bucle_y_se_da_por_atendido(queue_client, broker, seen, database):
+def test_message_reaches_delivery_outside_the_loop_and_is_acknowledged(queue_client, broker, seen, database):
     assert deliver_message(queue_client, message()).status_code == 200
     assert seen.calls == [("deliver", "cuenta", datetime(2026, 12, 21, 12, 0, tzinfo=UTC), True)]
     assert acked(broker) and delays(broker) == []
 
 
-def test_un_mensaje_del_horario_hace_la_corrida(queue_client, broker, seen, database):
+def test_scheduled_message_runs_the_full_run(queue_client, broker, seen, database):
     assert deliver_message(queue_client, {"scheduleId": "avisos-plan"}).status_code == 200
     assert seen.calls == [("run_all", True)]
     assert acked(broker)
 
 
-def test_si_falta_algo_pide_que_se_lo_entreguen_de_nuevo(queue_client, broker, seen, database):
+def test_if_something_is_left_it_asks_for_redelivery(queue_client, broker, seen, database):
     seen.result = 600
     assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [600] and not acked(broker)
 
 
-def test_la_demora_pedida_no_pasa_de_lo_que_admite_la_cola(queue_client, broker, seen, database):
+def test_the_requested_delay_does_not_exceed_what_the_queue_allows(queue_client, broker, seen, database):
     seen.result = 7200
     assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [3600] and not acked(broker)
 
 
-def test_una_falla_inesperada_vuelve_a_entregarse(queue_client, broker, seen, database, caplog):
+def test_unexpected_failure_is_redelivered(queue_client, broker, seen, database, caplog):
     seen.error = RuntimeError("detalle privado")
     assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [60] and not acked(broker)
     assert "RuntimeError" in caplog.text and "detalle privado" not in caplog.text
 
 
-def test_con_la_base_caida_el_mensaje_vuelve_a_entregarse(queue_client, broker, caplog):
+def test_with_the_database_down_the_message_is_redelivered(queue_client, broker, caplog):
     for body in [message(), {"scheduleId": "avisos-plan"}]:
         broker.requests.clear()
         with pytest.MonkeyPatch.context() as patch:
@@ -147,7 +147,7 @@ def test_con_la_base_caida_el_mensaje_vuelve_a_entregarse(queue_client, broker, 
         {"owner": "secreto", "at": "2026-12-21T12:00:00"},
     ],
 )
-def test_un_mensaje_mal_formado_se_registra_sin_su_contenido_y_se_descarta(queue_client, broker, seen, caplog, body):
+def test_malformed_message_is_logged_without_its_content_and_dropped(queue_client, broker, seen, caplog, body):
     caplog.set_level(logging.INFO, logger="server")
     assert deliver_message(queue_client, body).status_code == 200
     assert seen.calls == [] and acked(broker)
@@ -155,12 +155,12 @@ def test_un_mensaje_mal_formado_se_registra_sin_su_contenido_y_se_descarta(queue
     assert "secreto" not in caplog.text and "creto" not in caplog.text
 
 
-def test_con_otro_grupo_se_rechaza(queue_client, broker, seen):
+def test_with_another_group_it_is_rejected(queue_client, broker, seen):
     assert deliver_message(queue_client, message(), group="server_Dreminders_Dworker_Dhandle").status_code == 500
     assert seen.calls == [] and not acked(broker)
 
 
-def test_la_reserva_del_mensaje_se_renueva_por_mas_que_la_corrida(queue_client, broker, seen, database, monkeypatch):
+def test_the_message_lease_is_renewed_for_longer_than_the_run(queue_client, broker, seen, database, monkeypatch):
     def slow(conn, owner_id, moment):
         time.sleep(1)
 
@@ -171,11 +171,11 @@ def test_la_reserva_del_mensaje_se_renueva_por_mas_que_la_corrida(queue_client, 
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/", "/api/cola"])
-def test_no_expone_nada_mas(queue_client, path):
+def test_exposes_nothing_else(queue_client, path):
     assert queue_client.get(path).status_code in (404, 405)
 
 
-def test_la_corrida_entera_encola_con_el_token_que_trae_el_pedido(queue_client, broker, env, pg, make_account):
+def test_the_full_run_queues_with_the_token_the_request_brings(queue_client, broker, env, pg, make_account):
     env.delenv("VERCEL_QUEUE_TOKEN")
     env.setenv("VAPID_PRIVATE_KEY", "clave de mentira: acá no se firma nada")
     env.setattr(service, "utcnow", lambda: at("08:00"))

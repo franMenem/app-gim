@@ -56,8 +56,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('cámara', () => {
-  test('pide la cámara trasera sin audio y el video es playsinline', async () => {
+describe('camera', () => {
+  test('asks for the rear camera without audio and the video is playsinline', async () => {
     const { stream } = camera()
     getUserMedia.mockResolvedValue(stream)
     const { container } = await open()
@@ -81,13 +81,13 @@ describe('cámara', () => {
     expect(onFailure.mock.calls).toEqual([[failure]])
   })
 
-  test('sin mediaDevices no hay cámara', async () => {
+  test('without mediaDevices there is no camera', async () => {
     vi.stubGlobal('navigator', {})
     await open()
     expect(onFailure.mock.calls).toEqual([['unavailable']])
   })
 
-  test('pista cortada', async () => {
+  test('track ended', async () => {
     const { stream, track } = camera()
     getUserMedia.mockResolvedValue(stream)
     await open()
@@ -95,7 +95,7 @@ describe('cámara', () => {
     expect(onFailure.mock.calls).toEqual([['unavailable']])
   })
 
-  test('al desmontar detiene las pistas', async () => {
+  test('on unmount it stops the tracks', async () => {
     const { stream, track } = camera()
     getUserMedia.mockResolvedValue(stream)
     const view = await open()
@@ -104,7 +104,7 @@ describe('cámara', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
-  test('desmontado antes del permiso, detiene las pistas cuando llega', async () => {
+  test('unmounted before the permission, it stops the tracks when they arrive', async () => {
     const { stream, track } = camera()
     const asked = deferred<MediaStream>()
     getUserMedia.mockReturnValue(asked.promise)
@@ -114,7 +114,7 @@ describe('cámara', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
-  test('oculta detiene, visible vuelve a pedir', async () => {
+  test('hidden stops, visible asks again', async () => {
     const first = camera()
     const second = camera()
     getUserMedia.mockResolvedValueOnce(first.stream).mockResolvedValueOnce(second.stream)
@@ -126,7 +126,7 @@ describe('cámara', () => {
     expect(second.track.stop).not.toHaveBeenCalled()
   })
 
-  test('oculta y visible antes de que resuelva el primer pedido: queda viva una sola', async () => {
+  test('hidden and visible before the first request resolves: only one is left alive', async () => {
     const first = camera()
     const second = camera()
     const asked = [deferred<MediaStream>(), deferred<MediaStream>()]
@@ -141,23 +141,23 @@ describe('cámara', () => {
   })
 })
 
-describe('lectura', () => {
+describe('reading', () => {
   beforeEach(() => getUserMedia.mockResolvedValue(camera().stream))
 
-  test('analiza el recuadro central de lo que se ve', async () => {
+  test('analyzes the central box of what is seen', async () => {
     const { container } = await open()
     await wait(200)
     expect(drawImage).toHaveBeenCalledWith(container.querySelector('video'), 384, 324, 1152, 432, 0, 0, 1152, 432)
   })
 
-  test('el marco es 4:3 aunque no haya imagen, y el video lo llena sin deformarse', async () => {
+  test('the frame is 4:3 even without an image, and the video fills it without distortion', async () => {
     const { container } = await open()
     const video = container.querySelector('video')!
     expect(video.parentElement).toHaveClass('aspect-[4/3]', 'w-full')
     expect(video).toHaveClass('absolute', 'h-full', 'w-full', 'object-cover')
   })
 
-  test('A, B, B: avisa una vez, con B, y no lee más', async () => {
+  test('A, B, B: notifies once, with B, and reads no more', async () => {
     readings('A', 'B', 'B', 'B', 'B')
     await open()
     await wait(2000)
@@ -165,21 +165,21 @@ describe('lectura', () => {
     expect(read).toHaveBeenCalledTimes(3)
   })
 
-  test('un cuadro sin lectura no reinicia la cuenta', async () => {
+  test('a frame without a reading does not reset the count', async () => {
     readings('A', undefined, 'A')
     await open()
     await wait(600)
     expect(onRead.mock.calls).toEqual([['A']])
   })
 
-  test('una lectura distinta sí', async () => {
+  test('a different reading does', async () => {
     readings('A', 'B', 'A')
     await open()
     await wait(1000)
     expect(onRead).not.toHaveBeenCalled()
   })
 
-  test('si readCode falla, sigue leyendo', async () => {
+  test('if readCode fails, it keeps reading', async () => {
     read.mockRejectedValueOnce(new Error('cuadro roto'))
     readings('A', 'A')
     await open()
@@ -187,7 +187,7 @@ describe('lectura', () => {
     expect(onRead.mock.calls).toEqual([['A']])
   })
 
-  test('no empieza otra lectura con una sin terminar, y la siguiente sale 200 ms después', async () => {
+  test('does not start another reading with one unfinished, and the next one goes out 200 ms later', async () => {
     const slow = deferred<string | undefined>()
     read.mockReturnValueOnce(slow.promise)
     await open()

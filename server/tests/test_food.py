@@ -24,14 +24,14 @@ def by_key(changes):
 
 
 @pytest.mark.parametrize("changes", [MINIMAL, COMPLETE], ids=["sin opcionales", "con opcionales"])
-def test_ida_y_vuelta_de_las_tres_tablas(api, changes):
+def test_round_trip_of_the_three_tables(api, changes):
     assert sync(api, 0, changes)["rejected"] == []
     response = post(api)
     assert "null" not in response.text
     assert by_key(response.json()["changes"]) == by_key(changes)
 
 
-def test_un_objetivo_sin_kcal_pisa_a_uno_con_kcal(api):
+def test_goal_without_kcal_overwrites_one_with_kcal(api):
     iphone, computer = Device(api), Device(api)
     iphone.sync([put("calorieGoals", calorie_goal(updated=stamp(1), kcal=2200.0))])
     computer.sync()
@@ -41,7 +41,7 @@ def test_un_objetivo_sin_kcal_pisa_a_uno_con_kcal(api):
 
 
 @pytest.mark.parametrize("newest_first", [True, False])
-def test_el_objetivo_del_mismo_dia_en_dos_dispositivos_deja_el_mas_nuevo(api, newest_first):
+def test_same_day_goal_on_two_devices_keeps_the_newest(api, newest_first):
     old = put("calorieGoals", calorie_goal(updated=stamp(1), kcal=1800.0))
     new = put("calorieGoals", calorie_goal(updated=stamp(2), kcal=2400.0))
     iphone, computer = Device(api), Device(api)
@@ -52,7 +52,7 @@ def test_el_objetivo_del_mismo_dia_en_dos_dispositivos_deja_el_mas_nuevo(api, ne
     assert iphone.rows == computer.rows == everything(api) == {("calorieGoals", "2026-12-21"): new["row"]}
 
 
-def test_un_borrado_de_cada_tabla_llega_al_otro(api):
+def test_deletion_from_each_table_reaches_the_other_device(api):
     iphone, computer = Device(api), Device(api)
     iphone.sync(COMPLETE)
     computer.sync()
@@ -62,7 +62,7 @@ def test_un_borrado_de_cada_tabla_llega_al_otro(api):
     assert iphone.rows == everything(api) == {}
 
 
-def test_dos_cuentas_no_se_ven_ni_se_pisan_la_comida(api, api_for):
+def test_two_accounts_neither_see_nor_overwrite_each_others_food(api, api_for):
     other = api_for("beto")
     sync(api, 0, COMPLETE)
     assert sync(other)["changes"] == []
@@ -90,7 +90,7 @@ def without(row, field):
         ("calorieGoals", without(calorie_goal() | {"id": "mala"}, "day"), "day"),
     ],
 )
-def test_una_fila_de_comida_invalida_se_rechaza_y_las_demas_entran(api, table, row, field):
+def test_invalid_food_row_is_rejected_and_the_rest_go_in(api, table, row, field):
     body = sync(api, 0, [put(table, row), put("routines", routine())])
     assert body["rejected"] == [{"table": table, "id": "mala", "reason": f"campo inválido: {field}"}]
     assert list(everything(api)) == [("routines", "r1")]
@@ -98,7 +98,7 @@ def test_una_fila_de_comida_invalida_se_rechaza_y_las_demas_entran(api, table, r
 
 # JSON does not have them, but Python's reader accepts them; the last is an integer that does not fit in a float
 @pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity", "1e400", "1" + "0" * 400])
-def test_un_numero_que_no_es_finito_se_rechaza_sin_frenar_a_los_demas(api, number):
+def test_non_finite_number_is_rejected_without_blocking_the_rest(api, number):
     changes = [put("foodEntries", food_entry("mala", grams="NUMERO")), put("routines", routine())]
     raw = json.dumps({"schema": 1, "cursor": 0, "changes": changes}).replace('"NUMERO"', number)
     response = api.post("/api/sync", content=raw, headers={"content-type": "application/json"})

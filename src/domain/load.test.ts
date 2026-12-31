@@ -22,7 +22,7 @@ test.each([
   ['70-75% del RM', fixed(70, 75)],
   ['1%', fixed(1)],
   ['120%', fixed(120)],
-])('porcentaje fijo: %j', (input, expected) => {
+])('fixed percentage: %j', (input, expected) => {
   expect(parseLoad(input)).toEqual(expected)
 })
 
@@ -32,7 +32,7 @@ test.each([
   'Sem 1-2: 60 kg · Sem 3-4: 65 kg', 'RPE 7 · Sem 1: 70%', '70% Sem 3: 75%',
   'Sem 4-3: 70%', 'Sem 1-2: 70% · Sem 4-3: 75%',
   'Sem 1-4: 70% · Sem 4-6: 80%', 'Sem 3-4: 75% · Sem 1-3: 70%', 'Sem 2: 70% · Sem 2: 75%', 'Sem 1-4: 70% · Sem 2: 60 kg',
-])('no hay nada que calcular: %j', (input) => {
+])('there is nothing to calculate: %j', (input) => {
   expect(parseLoad(input)).toEqual(text)
 })
 
@@ -49,24 +49,24 @@ test.each([
   'sem 1–2: 70% · SEM 3–4: 75%',
   'Semanas 1-2: 70% · Semanas 3-4: 75%',
   'Semana 1-2 : 70% · semana 3 - 4: 75% ·',
-])('por semanas: %j', (input) => {
+])('by weeks: %j', (input) => {
   expect(parseLoad(input)).toEqual(twoBlocks)
 })
 
-test.each(['xSem 1: 70%', '2sem 1: 70%', 'ásem 1: 70%'])('"sem" pegado a una letra o un número no es un encabezado: %j', (input) => {
+test.each(['xSem 1: 70%', '2sem 1: 70%', 'ásem 1: 70%'])('"sem" stuck to a letter or a number is not a heading: %j', (input) => {
   expect(parseLoad(input)).toEqual(text)
 })
 
-test('dos encabezados pegados siguen siendo dos', () => {
+test('two headings stuck together are still two', () => {
   expect(parseLoad('Sem 1:Sem 2: 70%')).toEqual({ kind: 'weeks', weeks: [{ from: 1, to: 1 }, { from: 2, to: 2, percent: { low: 70 } }] })
 })
 
-test('una sola semana por tramo, con decimales y rangos', () => {
+test('a single week per segment, with decimals and ranges', () => {
   expect(parseLoad('Semana 1: 72,5% del 1RM, Sem 2: 70-75%')).toEqual({ kind: 'weeks', weeks: [
     { from: 1, to: 1, percent: { low: 72.5 } }, { from: 2, to: 2, percent: { low: 70, high: 75 } }] })
 })
 
-test('un tramo que no es porcentaje queda sin porcentaje solo para sus semanas', () => {
+test('a segment that is not a percentage is left without one only for its weeks', () => {
   expect(parseLoad('Sem 1-4: 70% · Sem 5: 70 kg')).toEqual({ kind: 'weeks', weeks: [
     { from: 1, to: 4, percent: { low: 70 } }, { from: 5, to: 5 }] })
 })
@@ -76,23 +76,23 @@ test.each([
   [9.9, 10], [10, 10], [11.25, 12.5], [11.24, 10], [8.4, 8], [8.5, 9], [0.3, 1], [1.4, 1], [100, 100], [101.2, 100],
   // floating-point error leaves the tie just below
   [(0.1 + 0.2) * 37.5, 12.5],
-])('redondea %d kg a %d', (kg, expected) => {
+])('rounds %d kg to %d', (kg, expected) => {
   expect(roundLoad(kg)).toBe(expected)
 })
 
-test('un empate que la coma flotante deja apenas abajo redondea hacia arriba', () => {
+test('a tie that floating point leaves just below rounds up', () => {
   expect(roundLoad(11.249999999999998)).toBe(12.5)
 })
 
 test.each([
   ['75%', true], ['Sem 1: 70 kg · Sem 2: 75%', true], ['70 kg', false], [undefined, false],
-])('hasPercent(%j) es %s', (input, expected) => {
+])('hasPercent(%j) is %s', (input, expected) => {
   expect(hasPercent(input)).toBe(expected)
 })
 
 const weekly = 'Sem 1-2: 70% · Sem 3: 70 kg · Sem 4: 70-75%'
 
-test('plannedLoad sin porcentaje o sin porcentaje para la semana es none', () => {
+test('plannedLoad with no percentage, or none for the week, is none', () => {
   expect(plannedLoad(undefined, 1, 100)).toEqual({ state: 'none' })
   expect(plannedLoad('60 kg', 1, 100)).toEqual({ state: 'none' })
   expect(plannedLoad(weekly, 3, 100)).toEqual({ state: 'none' })
@@ -100,64 +100,64 @@ test('plannedLoad sin porcentaje o sin porcentaje para la semana es none', () =>
   expect(plannedLoad(weekly, 9, undefined)).toEqual({ state: 'none' })
 })
 
-test('plannedLoad por semanas sin semana es none', () => {
+test('plannedLoad by weeks without a week is none', () => {
   expect(plannedLoad(weekly, undefined, 100)).toEqual({ state: 'none' })
 })
 
-test('plannedLoad sin RM es noMax', () => {
+test('plannedLoad without a 1RM is noMax', () => {
   expect(plannedLoad('75%', undefined, undefined)).toEqual({ state: 'noMax', percent: { low: 75 }, weekly: false })
   expect(plannedLoad(weekly, 2, undefined)).toEqual({ state: 'noMax', percent: { low: 70 }, weekly: true })
 })
 
-test('plannedLoad con RM da los kilos', () => {
+test('plannedLoad with a 1RM gives the kilos', () => {
   expect(plannedLoad('75%', undefined, 61)).toEqual({ state: 'ready', percent: { low: 75 }, weekly: false, maxKg: 61, lowKg: 45 })
   expect(plannedLoad(weekly, 4, 61)).toEqual(
     { state: 'ready', percent: { low: 70, high: 75 }, weekly: true, maxKg: 61, lowKg: 42.5, highKg: 45 })
 })
 
-test('formatPercent usa coma decimal', () => {
+test('formatPercent uses a decimal comma', () => {
   expect(formatPercent({ low: 75 })).toBe('75%')
   expect(formatPercent({ low: 72.5, high: 75 })).toBe('72,5-75%')
 })
 
-test('formatPlannedKg muestra un solo valor si los dos redondean igual', () => {
+test('formatPlannedKg shows a single value if both round to the same', () => {
   expect(formatPlannedKg({ lowKg: 45 })).toBe('45 kg')
   expect(formatPlannedKg({ lowKg: 42.5, highKg: 45 })).toBe('42,5 a 45 kg')
   expect(formatPlannedKg({ lowKg: 45, highKg: 45 })).toBe('45 kg')
 })
 
-test('loadEffects dice de cuánto a cuánto pasa la carga fija', () => {
+test('loadEffects says from how much to how much the fixed load goes', () => {
   expect(loadEffects(['75%'], undefined, 61, 64)).toEqual(['Tu carga (75%) pasa de 45 a 47,5 kg.'])
 })
 
-test('loadEffects sin RM previo dice cuánto va a ser, y "de esta semana" si es por semanas', () => {
+test('loadEffects without a previous 1RM says what it will be, and "de esta semana" if it goes by weeks', () => {
   expect(loadEffects(['75%'], undefined, undefined, 64)).toEqual(['Tu carga (75%) va a ser de 47,5 kg.'])
   expect(loadEffects(['Sem 1-2: 70% · Sem 3-4: 75%'], 3, undefined, 64)).toEqual(['Tu carga de esta semana (75%) va a ser de 47,5 kg.'])
   expect(loadEffects(['Sem 1-2: 75%'], 1, 61, 64)).toEqual(['Tu carga de esta semana (75%) pasa de 45 a 47,5 kg.'])
 })
 
-test('loadEffects da un renglón por porcentaje distinto', () => {
+test('loadEffects gives one line per distinct percentage', () => {
   expect(loadEffects(['75%', '75 %', '50%', '80 kg', undefined], undefined, undefined, 100)).toEqual([
     'Tu carga (75%) va a ser de 75 kg.', 'Tu carga (50%) va a ser de 50 kg.',
   ])
 })
 
-test('loadEffects no dice nada si los kilos no cambian o no hay qué calcular', () => {
+test('loadEffects says nothing if the kilos do not change or there is nothing to calculate', () => {
   expect(loadEffects(['75%'], undefined, 61, 61.5)).toEqual([])
   expect(loadEffects(['Sem 1-2: 75%'], undefined, 61, 64)).toEqual([])
   expect(loadEffects(['Sem 1-2: 75%'], 5, 61, 64)).toEqual([])
   expect(loadEffects([], 1, 61, 64)).toEqual([])
 })
 
-test('loadEffects escribe los rangos con guion', () => {
+test('loadEffects writes ranges with a hyphen', () => {
   expect(loadEffects(['70-75%'], undefined, 61, 70)).toEqual(['Tu carga (70-75%) pasa de 42,5-45 a 50-52,5 kg.'])
 })
 
 describe('hasUnreadPercent', () => {
-  test.each(['bajar 10%', 'RPE 8 (75%)', 'Sem 1: 70% · Sem 2: 75% suave', 'Sem 1-4: 70% · Sem 4-6: 80%'])('"%s" tiene un porcentaje sin entender', (text) => {
+  test.each(['bajar 10%', 'RPE 8 (75%)', 'Sem 1: 70% · Sem 2: 75% suave', 'Sem 1-4: 70% · Sem 4-6: 80%'])('"%s" has a percentage that was not understood', (text) => {
     expect(hasUnreadPercent(text)).toBe(true)
   })
-  test.each([undefined, '75%', '75 kg', 'Sem 1: 70% · Sem 2: 60 kg'])('"%s" no', (text) => {
+  test.each([undefined, '75%', '75 kg', 'Sem 1: 70% · Sem 2: 60 kg'])('"%s" does not', (text) => {
     expect(hasUnreadPercent(text)).toBe(false)
   })
 })
@@ -174,13 +174,13 @@ test.each([
   ['5/75%', list(5, 75)],
   ['75/75/75%', fixed(75)],
   ['5/5%', fixed(5)],
-])('un porcentaje por serie: %j', (input, expected) => {
+])('one percentage per set: %j', (input, expected) => {
   expect(parseLoad(input)).toEqual(expected)
 })
 
 test.each([
   '75% 80%', '70/75', '75%/80', '70//75%', '/75%', '60-65/70%', '70/130%', '0/75%', 'RPE 8 / 75%', '60% y 70%', '5 al 75%',
-])('una lista mal escrita no se calcula: %j', (input) => {
+])('a badly written list is not calculated: %j', (input) => {
   expect(parseLoad(input)).toEqual(text)
 })
 
@@ -188,17 +188,17 @@ test.each([
   'Sem 1-2: 70/75% · Sem 3-4: 75/80%',
   'Sem 1-2: 70/75% / Sem 3-4: 75/80%',
   'Sem 1-2: 70%/75% / Sem 3-4: 75 / 80 %',
-])('listas por semanas: %j', (input) => {
+])('lists by weeks: %j', (input) => {
   expect(parseLoad(input)).toEqual({ kind: 'weeks', weeks: [
     { from: 1, to: 2, percent: { low: 70, steps: [70, 75] } }, { from: 3, to: 4, percent: { low: 75, steps: [75, 80] } }] })
 })
 
-test('una semana con la barra como separador y como lista a la vez', () => {
+test('a week with the slash as a separator and as a list at the same time', () => {
   expect(parseLoad('Sem 1: 70% / 75% / Sem 2: 80%')).toEqual({ kind: 'weeks', weeks: [
     { from: 1, to: 1, percent: { low: 70, steps: [70, 75] } }, { from: 2, to: 2, percent: { low: 80 } }] })
 })
 
-test('plannedLoad con una lista da los kilos de cada serie', () => {
+test('plannedLoad with a list gives the kilos for each set', () => {
   expect(plannedLoad('70/75/80%', undefined, 61)).toEqual(
     { state: 'ready', percent: { low: 70, steps: [70, 75, 80] }, weekly: false, maxKg: 61, lowKg: 42.5, stepsKg: [42.5, 45, 50] })
   expect(plannedLoad('70/75/80%', undefined, undefined)).toEqual(
@@ -207,24 +207,24 @@ test('plannedLoad con una lista da los kilos de cada serie', () => {
   expect(plannedLoad('Sem 1: 70/75% · Sem 2: 80%', 2, 61)).not.toHaveProperty('stepsKg')
 })
 
-test('las listas se escriben con barra en el porcentaje y con punto en los kilos', () => {
+test('lists are written with a slash in the percentage and a middle dot in the kilos', () => {
   expect(formatPercent({ low: 72.5, steps: [72.5, 75, 80] })).toBe('72,5/75/80%')
   expect(formatPlannedKg({ lowKg: 42.5, stepsKg: [42.5, 45, 50] })).toBe('42,5 · 45 · 50 kg')
   expect(formatPlannedKg({ lowKg: 45, stepsKg: [45, 45, 50] })).toBe('45 · 45 · 50 kg')
   expect(formatPlannedKg({ lowKg: 15, stepsKg: [15, 15] })).toBe('15 kg')
 })
 
-test('loadEffects escribe las listas con barra, y nada si no cambian', () => {
+test('loadEffects writes lists with a slash, and nothing if they do not change', () => {
   expect(loadEffects(['70/75/80%'], undefined, 61, 64)).toEqual(['Tu carga (70/75/80%) pasa de 42,5/45/50 a 45/47,5/50 kg.'])
   expect(loadEffects(['70/75/80%'], undefined, undefined, 64)).toEqual(['Tu carga (70/75/80%) va a ser de 45/47,5/50 kg.'])
   expect(loadEffects(['70/75/80%'], undefined, 61, 61.5)).toEqual([])
 })
 
-test('loadEffects junta las series que quedan en los mismos kilos', () => {
+test('loadEffects merges the sets that end up at the same kilos', () => {
   expect(loadEffects(['70/72,5%'], undefined, 20, 40)).toEqual(['Tu carga (70/72,5%) pasa de 15 a 27,5/30 kg.'])
 })
 
-test('hasUnreadPercent con listas', () => {
+test('hasUnreadPercent with lists', () => {
   expect(hasUnreadPercent('70/75/80%')).toBe(false)
   expect(hasUnreadPercent('Sem 1: 70/75% · Sem 2: 80%')).toBe(false)
   expect(hasUnreadPercent('60-65/70%')).toBe(true)

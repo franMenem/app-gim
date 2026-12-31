@@ -151,7 +151,7 @@ async function fakeRoutes(page: Page): Promise<() => Promise<Sent[]>> {
   return () => page.evaluate(() => (window as unknown as { reminderRequests: Sent[] }).reminderRequests.splice(0))
 }
 
-test('desde Hoy: agregar un aviso, marcarlo tomado, deshacer, volver a marcar y verlo en el historial', async ({ browser }) => {
+test('from Today: add a reminder, mark it taken, undo, mark it again and see it in the history', async ({ browser }) => {
   const { page } = await phone(browser)
   await page.goto('/')
   await page.getByRole('link', { name: 'Avisos y suplementos' }).click()
@@ -189,7 +189,7 @@ test('desde Hoy: agregar un aviso, marcarlo tomado, deshacer, volver a marcar y 
   await uploaded(page)
 })
 
-test('cambiar nombre y hora, pausar, reactivar y borrar: lo tomado queda en el historial', async ({ browser }) => {
+test('change name and time, pause, resume and delete: the taken log stays in the history', async ({ browser }) => {
   const { page } = await phone(browser)
   await withReminder(page, 'Omega 3')
   await toToday(page)
@@ -240,7 +240,7 @@ test('cambiar nombre y hora, pausar, reactivar y borrar: lo tomado queda en el h
   expect(await count(page, 'reminderLogs')).toBe(1)
 })
 
-test('dos teléfonos de la misma cuenta se ven lo creado, lo tomado y lo borrado; otra cuenta no ve nada', async ({ browser }) => {
+test("two phones on the same account see each other's additions, taken doses and deletions; another account sees nothing", async ({ browser }) => {
   const first = await phone(browser)
   const a = first.page
   const b = await anotherPhone(browser, first, 'ana')
@@ -285,7 +285,7 @@ test('dos teléfonos de la misma cuenta se ven lo creado, lo tomado y lo borrado
   expect(await rows(b, 'reminderLogs')).toMatchObject([{ name: 'Creatina', day: TODAY }])
 })
 
-test('sin señal se crea y se marca, se avisa que falta subir y al volver la señal se sube', async ({ browser }) => {
+test('offline it is created and marked, a notice says it is not uploaded yet and once back online it is uploaded', async ({ browser }) => {
   const device = await phone(browser)
   const { page } = device
   await page.goto('/avisos')
@@ -311,7 +311,7 @@ test('sin señal se crea y se marca, se avisa que falta subir y al volver la se�
   await expect(page.getByText(UNSYNCED_LINE)).toHaveCount(0)
 })
 
-test('lo que abre la notificación muestra ese aviso y marca el día que dice, aunque sea el de ayer', async ({ browser }) => {
+test("what the notification opens shows that reminder and marks the day it says, even if it is yesterday's", async ({ browser }) => {
   const { page } = await phone(browser)
   const id = await withReminder(page, 'Creatina')
 
@@ -335,7 +335,7 @@ test('lo que abre la notificación muestra ese aviso y marca el día que dice, a
   await expect(takenButton(page)).toHaveCount(0)
 })
 
-test('la app armada: el service worker suma avisos-sw.js, navega al recibir el mensaje y abre Avisos sin conexión', async ({ browser }) => {
+test('the built app: the service worker adds avisos-sw.js, navigates on receiving the message and opens Reminders offline', async ({ browser }) => {
   const device = await phone(browser)
   const { page } = device
   const id = await withReminder(page, 'Creatina')
@@ -376,7 +376,7 @@ test('la app armada: el service worker suma avisos-sw.js, navega al recibir el m
   expect(await page.evaluate(() => 'samePage' in window)).toBe(false) // it loaded again, from the service worker
 })
 
-test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browser }) => {
+test('turn on on this phone, send a test one and turn off', async ({ browser }) => {
   const { page } = await phone(browser)
   await fakePush(page)
   const sent = await fakeRoutes(page)
@@ -411,7 +411,7 @@ test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browse
   expect(await page.evaluate(() => 'unsubscribed' in window)).toBe(true)
 })
 
-test('sin la clave en el servidor, la pantalla dice que todavía no están disponibles', async ({ browser }) => {
+test('without the key on the server, the screen says they are not available yet', async ({ browser }) => {
   const { page } = await phone(browser)
   await fakePush(page) // without this it does not get to asking: this browser cannot receive notifications
   const key = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/avisos/clave')
@@ -470,7 +470,7 @@ async function measure(page: Page, screen: string, width: number): Promise<void>
   expect.soft(found.short, `${where}: menos de 44 px de alto`).toEqual([])
 }
 
-test('a 390 y 320 px, un nombre de 80 caracteres sin espacios no desborda y los botones miden 44 px', async ({ browser }) => {
+test('at 390 and 320 px, an 80-character name without spaces does not overflow and the buttons are 44 px', async ({ browser }) => {
   const NAME = 'W'.repeat(80)
   const { page } = await phone(browser)
   await fakePush(page)
@@ -555,7 +555,7 @@ async function shot(page: Page, name: string): Promise<void> {
 const account = (page: Page, name: string) => row(page, name).getByRole('link', { name: /^Qued|^Falta/ })
 
 for (const width of [390, 320]) {
-  test(`tres horas y la cuenta: marcar, desmarcar, comprar, corregir, queda poco y "2/3", a ${width} px`, async ({ browser }) => {
+  test(`three times a day and the count: tick, untick, buy, correct, running low and "2/3", at ${width} px`, async ({ browser }) => {
     const { page } = await phone(browser, 'ana', sized(width, 664))
     await page.goto('/avisos')
     await addTracked(page, 'Creatina', '300')
@@ -614,7 +614,7 @@ for (const width of [390, 320]) {
   })
 }
 
-test('dos dispositivos sin señal llegan a la misma cantidad', async ({ browser }) => {
+test('two offline devices end up with the same amount', async ({ browser }) => {
   const first = await phone(browser)
   const second = await Device.open(browser, 'iphone', APP_PORT + 1, API)
   // ten minutes ahead: its purchase has to fall after the count that the first one makes

@@ -18,7 +18,7 @@ def by_key(changes):
 
 
 @pytest.mark.parametrize("changes", [CHANGES, [put("dietDays", diet_day(meals={})), put("dietNotes", diet_note(text=""))]])
-def test_ida_y_vuelta_con_lo_de_adentro_en_camel_case(api, changes):
+def test_round_trip_with_nested_fields_in_camel_case(api, changes):
     assert sync(api, 0, changes)["rejected"] == []
     response = post(api)
     assert "null" not in response.text
@@ -40,18 +40,18 @@ def test_ida_y_vuelta_con_lo_de_adentro_en_camel_case(api, changes):
         (diet_day(meals={"lunch": [{"id": "o", "items": [diet_item(kcalPer100=-1.0)]}]}), "meals"),
     ],
 )
-def test_una_dieta_mal_formada_se_rechaza(api, row, field):
+def test_malformed_diet_is_rejected(api, row, field):
     assert sync(api, 0, [put("dietDays", row)])["rejected"] == [
         {"table": "dietDays", "id": "dd1", "reason": f"campo inválido: {field}"}]
     assert sync(api)["changes"] == []
 
 
-def test_los_topes_de_pantalla_no_se_validan(api):
+def test_screen_limits_are_not_validated(api):
     row = diet_day(name="x" * 200, meals={"lunch": [{"id": "o", "items": [{"id": f"i{n}", "name": "y" * 300} for n in range(250)]}]})
     assert sync(api, 0, [put("dietDays", row)])["rejected"] == []
 
 
-def test_un_borrado_llega_al_otro(api):
+def test_deletion_reaches_the_other_device(api):
     iphone, computer = Device(api), Device(api)
     iphone.sync(CHANGES)
     computer.sync()
@@ -61,7 +61,7 @@ def test_un_borrado_llega_al_otro(api):
     assert iphone.rows == everything(api) == {}
 
 
-def test_dos_cuentas_no_se_ven_ni_se_pisan_la_dieta(api, api_for):
+def test_two_accounts_neither_see_nor_overwrite_each_others_diet(api, api_for):
     other = api_for("beto")
     sync(api, 0, CHANGES)
     assert sync(other)["changes"] == []

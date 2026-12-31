@@ -40,7 +40,7 @@ async function oldData(name = 'Back Squat') {
   await repos.maxes.add({ exerciseName: name, weightKg: 100, source: 'manual' })
 }
 
-test('Progreso muestra una sola fila con el nombre actual, su última vez y su RM', async () => {
+test('Progress shows a single row with the current name, its last time and its 1RM', async () => {
   await oldData()
   await renamedSquat()
   renderScreen('/progreso', { '/progreso': <Progress /> })
@@ -51,7 +51,7 @@ test('Progreso muestra una sola fila con el nombre actual, su última vez y su R
   expect(screen.queryByRole('link', { name: /Back Squat/ })).not.toBeInTheDocument()
 })
 
-test('Progreso usa el nombre actual también fuera de la rutina', async () => {
+test('Progress uses the current name outside the routine too', async () => {
   await oldData('Viejo')
   await db.exerciseAliases.add(alias('viejo', 'Viejo', 'Nuevo'))
   renderScreen('/progreso', { '/progreso': <Progress /> })
@@ -59,17 +59,17 @@ test('Progreso usa el nombre actual también fuera de la rutina', async () => {
   expect(screen.queryByRole('link', { name: /Viejo/ })).not.toBeInTheDocument()
 })
 
-test('la rutina calcula los kilos con el RM cargado con el nombre viejo', async () => {
+test('the routine calculates the kilos with the 1RM entered under the old name', async () => {
   await oldData()
   await renamedSquat()
   renderScreen('/rutina', { '/rutina': <Routine /> })
   expect(await screen.findByText('Con tu RM: 70 kg')).toBeInTheDocument()
 })
 
-describe('historial', () => {
+describe('history', () => {
   const route = { '/historial/:exerciseKey': <History /> }
 
-  test('muestra el nombre actual y los anteriores, y deja separarlos', async () => {
+  test('shows the current name and the former ones, and lets you separate them', async () => {
     await oldData()
     await renamedSquat()
     const { user } = renderScreen('/historial/back%20squat', route)
@@ -87,7 +87,7 @@ describe('historial', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Back Squat' })).toBeInTheDocument()
   })
 
-  test('sin cambios de nombre no aparece la sección', async () => {
+  test('without renames the section does not appear', async () => {
     await oldData()
     renderScreen('/historial/back%20squat', route)
     expect(await screen.findByRole('heading', { level: 1, name: 'Back Squat' })).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('historial', () => {
   })
 })
 
-describe('sesión abierta con una alternativa elegida, y llega el renombre de otro dispositivo', () => {
+describe('open session with a chosen alternative, and the rename from another device arrives', () => {
   let sessionId: string
 
   beforeEach(async () => {
@@ -108,7 +108,7 @@ describe('sesión abierta con una alternativa elegida, y llega el renombre de ot
 
   const day = () => renderScreen(`/dia/${tree.days[0].id}`, { '/dia/:dayId': <Day />, '/descanso': <Rest /> })
 
-  test('la tarjeta y la hoja "Cambiar" usan el nombre actual, y la serie se guarda con él', async () => {
+  test('the card and the "Cambiar" bottom sheet use the current name, and the set is saved with it', async () => {
     const { user } = day()
     const card = await screen.findByRole('article', { name: 'Sentadilla frontal' })
     expect(within(card).getByText('En lugar de Back Squat')).toBeInTheDocument()
@@ -120,7 +120,7 @@ describe('sesión abierta con una alternativa elegida, y llega el renombre de ot
     await waitFor(async () => expect((await repos.sessions.logsForSession(sessionId)).map((l) => l.exerciseName)).toEqual(['Sentadilla frontal']))
   })
 
-  test('el cierre nombra el cambio y propone el RM con el nombre actual', async () => {
+  test('closing the workout names the swap and suggests the 1RM with the current name', async () => {
     await repos.maxes.add({ exerciseName: 'Front Squat', weightKg: 80, source: 'manual' })
     await repos.sessions.logSet({ sessionId, itemId: squat.id, exerciseName: 'Front Squat', setNumber: 1, weightKg: 100, reps: 5, doneAt: new Date(Date.now() + 1000).toISOString() })
     renderScreen('/cierre', { '/cierre': <Close /> })
@@ -129,7 +129,7 @@ describe('sesión abierta con una alternativa elegida, y llega el renombre de ot
   })
 })
 
-test('si el cambio elegido ahora es el mismo ejercicio, no dice "En lugar de"', async () => {
+test('if the chosen swap is now the same exercise, it does not say "En lugar de"', async () => {
   const session = await repos.sessions.start(tree.routine.id, tree.days[0].id)
   await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Front Squat'))
   await db.exerciseAliases.add(alias('front squat', 'Front Squat', 'Back Squat'))
@@ -138,22 +138,22 @@ test('si el cambio elegido ahora es el mismo ejercicio, no dice "En lugar de"', 
   expect(within(card).queryByText(/En lugar de/)).not.toBeInTheDocument()
 })
 
-describe('el dibujo', () => {
+describe('the figure', () => {
   const names = exerciseNames([alias('back squat', 'Back Squat', 'Zeta'), alias('zeta', 'Zeta', 'Omega')])
 
-  test.each(['Omega', 'Zeta'])('%s hereda el de un nombre anterior', (name) => {
+  test.each(['Omega', 'Zeta'])('%s inherits the one from a former name', (name) => {
     render(<HowToSheet name={name} names={names} onClose={() => undefined} />)
     expect(screen.getByRole('img', { name: 'Dibujo de Back Squat' })).toBeInTheDocument()
   })
 
-  test('sin equivalencia no se hereda', () => {
+  test('without an alias nothing is inherited', () => {
     render(<HowToSheet name="Omega" onClose={() => undefined} />)
     expect(screen.getByText('Todavía no hay dibujo de este ejercicio.')).toBeInTheDocument()
   })
 })
 
 /** A re-imported CSV: the alias already exists and the routine's exercise still has the old name. */
-describe('un ejercicio que quedó con el nombre viejo', () => {
+describe('an exercise left with the old name', () => {
   const day = () => renderScreen(`/dia/${tree.days[0].id}`, { '/dia/:dayId': <Day /> })
   const card = (name = 'Back Squat') => screen.findByRole('article', { name })
 
@@ -169,7 +169,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
   }
   const swaps = async () => (await repos.sessions.getOpen())!.overrides.swaps
 
-  test('un cambio elegido con su nombre actual no es otro ejercicio: ni "En lugar de" ni nota "para"', async () => {
+  test('a swap chosen by its current name is not another exercise: neither "En lugar de" nor a "para" note', async () => {
     await swappedTo('Sentadilla trasera')
     const { user } = day()
     const found = await card('Sentadilla trasera')
@@ -179,7 +179,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     expect(screen.queryByText(/Nota de tu rutina para/)).not.toBeInTheDocument()
   })
 
-  test('elegir en "Cambiar" el mismo ejercicio con otro nombre es no cambiar', async () => {
+  test('choosing in "Cambiar" the same exercise under another name means not swapping', async () => {
     await swappedTo('Goblet Squat')
     const { user } = day()
     await user.click(within(await card('Goblet Squat')).getByRole('button', { name: 'Cambiar' }))
@@ -190,7 +190,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     await waitFor(async () => expect(await swaps()).toEqual({}))
   })
 
-  test('con el nombre actual puesto, la hoja "Cambiar" ofrece mantener y marca las dos formas', async () => {
+  test('with the current name set, the "Cambiar" bottom sheet offers to keep it and marks both forms', async () => {
     await swappedTo('Sentadilla trasera')
     const { user } = day()
     await user.click(within(await card('Sentadilla trasera')).getByRole('button', { name: 'Cambiar' }))
@@ -200,14 +200,14 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     expect(sheet.getByRole('button', { name: 'Mantener Sentadilla trasera' })).toBeInTheDocument()
   })
 
-  test('el día calcula los kilos con el RM del nombre nuevo', async () => {
+  test('the day calculates the kilos with the 1RM of the new name', async () => {
     await repos.maxes.add({ exerciseName: 'Sentadilla trasera', weightKg: 100, source: 'manual' })
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
     day()
     expect(within(await card()).getByText('70% de tu RM de 100 kg')).toBeInTheDocument()
   })
 
-  test('la hoja de RM sigue abierta si llega un cambio de nombre, y junta las cargas del grupo', async () => {
+  test('the 1RM bottom sheet stays open if a rename arrives, and combines the loads of the group', async () => {
     await repos.routines.updateItem({ ...tree.days[0].items[1], name: 'Frontal', targetLoad: '60%' })
     await db.exerciseAliases.add(alias('frontal', 'Frontal', 'Goblet Squat'))
     await swappedTo('Goblet Squat')
@@ -223,7 +223,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     expect(screen.getByRole('dialog', { name: 'Tu RM de Goblet Squat' })).toBeInTheDocument()
   })
 
-  test('el descanso usa el nombre actual, su RM y su historial', async () => {
+  test('the rest screen uses the current name, its 1RM and its history', async () => {
     await repos.maxes.add({ exerciseName: 'Sentadilla trasera', weightKg: 100, source: 'manual' })
     const press = tree.days[0].items[2]
     await db.exerciseAliases.add(alias('press viejo', 'Press viejo', 'Press nuevo'))
@@ -237,7 +237,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     expect(await screen.findByText(/70 kg/)).toBeInTheDocument()
   })
 
-  test('el cierre no lo cuenta como un cambio', async () => {
+  test('closing the workout does not count it as a swap', async () => {
     const session = await swappedTo('Sentadilla trasera')
     await repos.sessions.logSet({ sessionId: session.id, itemId: squat.id, exerciseName: 'Sentadilla trasera', setNumber: 1, weightKg: 70, reps: 5, doneAt: stamp })
     renderScreen('/cierre', { '/cierre': <Close /> })
@@ -245,13 +245,13 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     expect(screen.queryByText(/Cambiaste/)).not.toBeInTheDocument()
   })
 
-  test('la rutina muestra los kilos del RM cargado con el nombre nuevo', async () => {
+  test('the routine shows the kilos from the 1RM entered under the new name', async () => {
     await repos.maxes.add({ exerciseName: 'Sentadilla trasera', weightKg: 100, source: 'manual' })
     renderScreen('/rutina', { '/rutina': <Routine /> })
     expect(await screen.findByText('Con tu RM: 70 kg')).toBeInTheDocument()
   })
 
-  test('con un porcentaje por serie, la hoja de RM, la rutina y el día usan el RM del nombre nuevo', async () => {
+  test('with a percentage per set, the 1RM bottom sheet, the routine and the day use the 1RM of the new name', async () => {
     await repos.routines.updateItem({ ...(await repos.routines.getItem(squat.id))!, targetLoad: '70/75/80%' })
     const session = await repos.sessions.start(tree.routine.id, tree.days[0].id)
     const first = day()
@@ -275,7 +275,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     }
   })
 
-  test('"Cómo se hace" hereda el dibujo del nombre anterior', async () => {
+  test('"Cómo se hace" inherits the figure from the former name', async () => {
     await db.exerciseAliases.add(alias('sentadilla trasera', 'Sentadilla trasera', 'Zeta'))
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
     await repos.routines.updateItem({ ...squat, name: 'Zeta' })

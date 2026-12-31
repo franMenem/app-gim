@@ -85,7 +85,7 @@ async function shownLink(page: Page, title: string): Promise<string> {
   return url.pathname + url.hash
 }
 
-test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro navegador', async ({ browser }) => {
+test('invite, create the account, sign in, merge what was already logged and see it the same in another browser', async ({ browser }) => {
   const computer = await open(browser, 'computer')
   await enterAs(computer.page, 'duenia')
   await computer.page.getByRole('button', { name: 'Personas' }).click()
@@ -149,7 +149,7 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
   expect(await dump(computer.page)).toEqual(before)
 })
 
-test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin señal y con cambios sin subir', async ({ browser }) => {
+test('two people in the same browser: each one sees only their own data, also offline and with changes not uploaded', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const page = iphone.page
 
@@ -210,7 +210,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   expect(await dump(computer.page)).toEqual(ofBeto)
 })
 
-test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarlas', async ({ browser }) => {
+test('an interrupted transfer holds on to its rows: another account adds its own without touching them', async ({ browser }) => {
   const { page } = await open(browser, 'iphone')
   await seedGuest(page, async () => {
     await importRoutine(page, ROUTINE_CSV)
@@ -292,7 +292,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   expect(await dump(page, betoDb)).toEqual(ofBeto)
 })
 
-test('salir con una sincronización en camino no repone la cookie', async ({ browser }) => {
+test('signing out with a sync in flight does not bring the cookie back', async ({ browser }) => {
   const slow = await slowSync(API_PORT)
   const { page } = await open(browser, 'iphone', slow.url)
   await enterAs(page, 'ana')
@@ -317,7 +317,7 @@ test('salir con una sincronización en camino no repone la cookie', async ({ bro
   expect(await sessionCookie(page)).toBeUndefined()
 })
 
-test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser }) => {
+test('with two tabs open, signing out in one empties the other', async ({ browser }) => {
   const slow = await slowSync(API_PORT)
   const { page } = await open(browser, 'iphone', slow.url)
   await enterAs(page, 'ana')
@@ -349,7 +349,7 @@ test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser
   expect(await sessionCookie(page)).toBeUndefined()
 })
 
-test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenando y vuelve a entrar sin perder nada', async ({ browser }) => {
+test('changing the password locks out the other device, which keeps training and signs back in without losing anything', async ({ browser }) => {
   const NEXT = 'otra-clave-de-prueba'
   const iphone = await open(browser, 'iphone')
   const computer = await open(browser, 'computer')

@@ -10,7 +10,7 @@ beforeEach(async () => {
 })
 
 describe('MetaRepo', () => {
-  test('get devuelve undefined si no hay valor, set lo guarda y lo reemplaza', async () => {
+  test('get returns undefined if there is no value, set saves it and replaces it', async () => {
     expect(await meta.get('lastBackupAt')).toBeUndefined()
     await meta.set('lastBackupAt', '2026-10-20T10:00:00.000Z')
     expect(await meta.get('lastBackupAt')).toBe('2026-10-20T10:00:00.000Z')
@@ -19,7 +19,7 @@ describe('MetaRepo', () => {
     expect(await db.meta.count()).toBe(1)
   })
 
-  test('set con undefined borra la clave', async () => {
+  test('set with undefined deletes the key', async () => {
     await meta.set('restEndAt', '2026-10-20T10:03:00.000Z')
     await meta.set('restEndAt', undefined)
     expect(await meta.get('restEndAt')).toBeUndefined()

@@ -12,25 +12,25 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('aviso para instalar en la pantalla de inicio', () => {
-  test('en Safari de iPhone sin instalar (standalone === false) se muestra', () => {
+describe('notice to add to the home screen', () => {
+  test('in Safari on an iPhone without the app installed (standalone === false) it shows', () => {
     nav.standalone = false
     render(<InstallNotice>{TEXT}</InstallNotice>)
     expect(screen.getByText(TEXT)).toBeInTheDocument()
   })
 
-  test('con la app instalada (standalone === true) no aparece', () => {
+  test('with the app installed (standalone === true) it does not show', () => {
     nav.standalone = true
     render(<InstallNotice>{TEXT}</InstallNotice>)
     expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
   })
 
-  test('en computadoras y Android (standalone no existe) no aparece', () => {
+  test('on computers and Android (standalone does not exist) it does not show', () => {
     render(<InstallNotice>{TEXT}</InstallNotice>)
     expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
   })
 
-  test('se puede cerrar y el cierre se recuerda', async () => {
+  test('can be closed and the closing is remembered', async () => {
     nav.standalone = false
     const user = userEvent.setup()
     const first = render(<InstallNotice>{TEXT}</InstallNotice>)
@@ -43,7 +43,7 @@ describe('aviso para instalar en la pantalla de inicio', () => {
     expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
   })
 
-  test('si localStorage falla, el aviso igual se muestra y se cierra', async () => {
+  test('if localStorage fails, the notice still shows and closes', async () => {
     nav.standalone = false
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })

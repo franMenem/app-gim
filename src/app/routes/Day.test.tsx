@@ -73,8 +73,8 @@ beforeEach(async () => {
   session = await repos.sessions.start(routine.id, tree.days[0].id)
 })
 
-describe('encabezado y estructura', () => {
-  test('muestra el día, el aviso, el tiempo y cuántos ejercicios van hechos', async () => {
+describe('header and structure', () => {
+  test('shows the day, the notice, the time and how many exercises are done', async () => {
     await db.sessions.update(session.id, { startedAt: new Date(Date.now() - 32 * 60000).toISOString() })
     await finish(mobility)
     renderDay()
@@ -87,7 +87,7 @@ describe('encabezado y estructura', () => {
     expect(bar).toHaveAttribute('aria-valuemax', '5')
   })
 
-  test('el título largo del día va debajo del encabezado, en una línea chica', async () => {
+  test('the long day title goes under the header, on a small line', async () => {
     await db.routineDays.update(tree.days[0].id, { title: 'Gym A · Piernas (cuádriceps) + pecho + tríceps + core' })
     renderDay()
 
@@ -98,13 +98,13 @@ describe('encabezado y estructura', () => {
     expect(screen.getByText(/ejercicios$/)).toBeInTheDocument()
   })
 
-  test('un título sin " · " queda entero en el encabezado y no agrega la línea chica', async () => {
+  test('a title without " · " stays whole in the header and adds no small line', async () => {
     renderDay()
     await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
     expect(screen.getByRole('banner').querySelectorAll('span.truncate')).toHaveLength(0)
   })
 
-  test('una serie sola muestra solo las repeticiones, en la tarjeta abierta y en la compacta', async () => {
+  test('a single set shows only the reps, on both the open card and the compact one', async () => {
     await db.routineItems.update(mobility.id, { sets: 1, reps: '60 seg c/zona' })
     await db.routineItems.update(plank.id, { sets: 1, reps: '60 seg c/zona' })
     renderDay()
@@ -118,13 +118,13 @@ describe('encabezado y estructura', () => {
     expect(screen.getByRole('button', { name: /Press Militar/ })).toHaveTextContent('3 × 8-10')
   })
 
-  test('un ejercicio cuenta como hecho solo cuando todas sus series están tildadas', async () => {
+  test('an exercise counts as done only when all its sets are ticked', async () => {
     await finish(mobility, 1)
     renderDay()
     expect(await screen.findByText(/0 de 5 ejercicios/)).toBeInTheDocument()
   })
 
-  test('un bloque con todas sus series hechas se muestra plegado', async () => {
+  test('a block with all its sets done is shown collapsed', async () => {
     await finish(mobility)
     const { user } = renderDay()
 
@@ -137,7 +137,7 @@ describe('encabezado y estructura', () => {
     expect(await screen.findByText('Movilidad de cadera')).toBeInTheDocument()
   })
 
-  test('la unidad que sigue está resaltada y las demás aparecen compactas hasta tocarlas', async () => {
+  test('the next unit is highlighted and the others appear compact until tapped', async () => {
     await finish(mobility)
     const { user } = renderDay()
     const squatCard = await card('Back Squat')
@@ -149,7 +149,7 @@ describe('encabezado y estructura', () => {
     expect(await card('Press Militar')).toBeInTheDocument()
   })
 
-  test('el segundo ejercicio de un par del archivo se marca como transferencia explosiva', async () => {
+  test('the second exercise of a pair from the file is marked as explosive transfer', async () => {
     await finish(mobility)
     renderDay()
     await card('Box Jump')
@@ -159,7 +159,7 @@ describe('encabezado y estructura', () => {
     expect(within(await card('Box Jump')).getByText('A2')).toBeInTheDocument()
   })
 
-  test('muestra tempo, carga objetivo y la nota del ejercicio al tocar Nota', async () => {
+  test('shows tempo, target load and the exercise note on tapping "Nota"', async () => {
     await finish(mobility)
     const { user } = renderDay()
     const squatCard = within(await card('Back Squat'))
@@ -170,7 +170,7 @@ describe('encabezado y estructura', () => {
     expect(within(await card('Box Jump')).queryByRole('button', { name: 'Nota' })).not.toBeInTheDocument()
   })
 
-  test('muestra "La vez anterior" con el peso y las repeticiones de cada serie', async () => {
+  test('shows "La vez anterior" with the weight and reps of each set', async () => {
     const previous = await earlierSession()
     for (const n of [1, 2, 3]) await log(squat, n, { weightKg: 72.5, reps: 5, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
     await finish(mobility)
@@ -179,8 +179,8 @@ describe('encabezado y estructura', () => {
   })
 })
 
-describe('registrar series', () => {
-  test('tocar la serie que sigue la registra con la precarga y resalta la siguiente del par (A2 serie 1)', async () => {
+describe('logging sets', () => {
+  test('tapping the next set logs it with the prefill and highlights the next one in the pair (A2 set 1)', async () => {
     const previous = await earlierSession()
     for (const n of [1, 2, 3]) await log(squat, n, { weightKg: 72.5, reps: 5, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
     await finish(mobility)
@@ -200,7 +200,7 @@ describe('registrar series', () => {
     expect(screen.getByText('PAR A · VUELTA 1 DE 3')).toBeInTheDocument()
   })
 
-  test('sin historial la precarga toma las repeticiones de "reps" y los ejercicios con tiempo registran la duración', async () => {
+  test('without history the prefill takes the reps from "reps" and timed exercises log the duration', async () => {
     await finish(mobility)
     await finish(squat)
     await finish(jump)
@@ -215,7 +215,7 @@ describe('registrar series', () => {
     expect(saved.weightKg).toBeUndefined()
   })
 
-  test('tocar dos veces seguidas la misma serie la registra una sola vez', async () => {
+  test('tapping the same set twice in a row logs it only once', async () => {
     await finish(mobility)
     const { user } = renderDay()
     const button = await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })
@@ -226,7 +226,7 @@ describe('registrar series', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('se puede tildar una serie fuera de orden y "lo que sigue" se recalcula', async () => {
+  test('a set can be ticked out of order and what comes next is recalculated', async () => {
     await finish(mobility)
     const { user } = renderDay()
     const squatCard = within(await card('Back Squat'))
@@ -235,7 +235,7 @@ describe('registrar series', () => {
     expect(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' })).toBeInTheDocument()
   })
 
-  test('recargar la pantalla con la sesión abierta conserva las series tildadas', async () => {
+  test('reloading the screen with the session open keeps the ticked sets', async () => {
     await finish(mobility)
     const first = renderDay()
     await first.user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ }))
@@ -247,7 +247,7 @@ describe('registrar series', () => {
     expect(await repos.sessions.logsForSession(session.id)).toHaveLength(mobility.sets + 1)
   })
 
-  test('un ejercicio cambiado por una alternativa guarda con el nombre de la alternativa y precarga de su historial', async () => {
+  test("an exercise swapped for an alternative saves under the alternative's name and prefills from its history", async () => {
     const earlier = await earlierSession()
     await log(squat, 1, { weightKg: 60, reps: 6, doneAt: '2026-10-06T10:30:00.000Z' }, earlier, 'Front Squat')
     await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Front Squat'))
@@ -263,7 +263,7 @@ describe('registrar series', () => {
     expect(saved).toMatchObject({ itemId: squat.id, exerciseName: 'Front Squat', exerciseKey: 'front squat', weightKg: 60, reps: 6 })
   })
 
-  test('una superserie armada en la sesión se alterna serie a serie y avisa que vale solo hoy', async () => {
+  test('a superset made in the session alternates set by set and notes that it applies only today', async () => {
     await repos.sessions.setOverrides(session.id, join(session.overrides, [press.id, plank.id]))
     await finish(mobility)
     await finish(squat)
@@ -277,8 +277,8 @@ describe('registrar series', () => {
   })
 })
 
-describe('editar y destildar', () => {
-  test('editar el peso a "72,5" guarda 72.5 y lo muestra como "72,5 kg"', async () => {
+describe('editing and unticking', () => {
+  test('editing the weight to "72,5" saves 72.5 and shows it as "72,5 kg"', async () => {
     await finish(mobility)
     const done = await log(squat, 1, { weightKg: 70, reps: 5 })
     const { user } = renderDay()
@@ -301,7 +301,7 @@ describe('editar y destildar', () => {
     expect(stored.reps).toBe(5)
   })
 
-  test('también acepta el peso con punto y vaciarlo deja la serie sin peso', async () => {
+  test('also accepts the weight with a dot, and emptying it leaves the set without weight', async () => {
     await finish(mobility)
     const done = await log(squat, 1, { weightKg: 70, reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
     const { user } = renderDay()
@@ -322,7 +322,7 @@ describe('editar y destildar', () => {
     expect(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1 hecha: 5 repeticiones' })).toBeInTheDocument()
   })
 
-  test('un peso que no es un número no se guarda y avisa', async () => {
+  test('a weight that is not a number is not saved and it warns', async () => {
     await finish(mobility)
     const done = await log(squat, 1, { weightKg: 70, reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
     const { user } = renderDay()
@@ -335,7 +335,7 @@ describe('editar y destildar', () => {
     expect((await db.setLogs.get(done.id))?.weightKg).toBe(70)
   })
 
-  test('destildar borra la serie y vuelve a ser la que sigue', async () => {
+  test('unticking deletes the set and it becomes the next one again', async () => {
     await finish(mobility)
     const done = await log(squat, 1, { weightKg: 70, reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
     const { user } = renderDay()
@@ -347,7 +347,7 @@ describe('editar y destildar', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('mantener presionada una serie pendiente abre el editor y guardar la tilda con esos valores', async () => {
+  test('long-pressing a pending set opens the editor, and saving ticks it with those values', async () => {
     await finish(mobility)
     const { user } = renderDay()
     const cell = await within(await card('Back Squat')).findByRole('button', { name: /Serie 2: 5 repeticiones/ })
@@ -365,7 +365,7 @@ describe('editar y destildar', () => {
     expect(saved).toMatchObject({ setNumber: 2, weightKg: 80, reps: 5, exerciseName: 'Back Squat' })
   })
 
-  test('soltar antes de los 500 ms es un toque común y no abre el editor', async () => {
+  test('releasing before 500 ms is an ordinary tap and does not open the editor', async () => {
     await finish(mobility)
     const { user } = renderDay()
     const cell = await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })
@@ -375,8 +375,8 @@ describe('editar y destildar', () => {
   })
 })
 
-describe('descanso', () => {
-  test('al tildar una serie con descanso guarda restEndAt y navega a /descanso', async () => {
+describe('rest', () => {
+  test('ticking a set with rest saves restEndAt and navigates to /descanso', async () => {
     await finish(mobility)
     await finish(squat)
     await finish(jump)
@@ -392,7 +392,7 @@ describe('descanso', () => {
     expect(await repos.meta.get('restFor')).toBe('90')
   })
 
-  test('sin descanso (vacío o 0) se queda en el día', async () => {
+  test('without rest (empty or 0) it stays on the day', async () => {
     await finish(mobility)
     const { user, currentPath } = renderDay()
     await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })) // restSeconds 0
@@ -402,7 +402,7 @@ describe('descanso', () => {
     expect(screen.queryByText('Pantalla de descanso')).not.toBeInTheDocument()
   })
 
-  test('editar una serie ya hecha no dispara el descanso', async () => {
+  test('editing a set already done does not start the rest', async () => {
     await finish(mobility)
     await finish(press)
     await log(squat, 1, { reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
@@ -414,10 +414,10 @@ describe('descanso', () => {
   })
 })
 
-describe('pantalla encendida', () => {
+describe('screen kept on', () => {
   afterEach(() => { Reflect.deleteProperty(navigator, 'wakeLock') })
 
-  test('mientras la sesión está abierta pide que la pantalla no se apague', async () => {
+  test('while the session is open it asks for the screen not to turn off', async () => {
     const release = vi.fn(async () => undefined)
     const request = vi.fn(async () => ({ released: false, release }))
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } })
@@ -429,8 +429,8 @@ describe('pantalla encendida', () => {
   })
 })
 
-describe('navegación', () => {
-  test('Historial lleva al historial del ejercicio con el nombre que se está haciendo', async () => {
+describe('navigation', () => {
+  test('"Historial" leads to the history of the exercise under the name being done', async () => {
     await finish(mobility)
     await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Sentadilla frontal'))
     const { user, currentPath } = renderDay()
@@ -438,47 +438,47 @@ describe('navegación', () => {
     expect(currentPath()).toBe('/historial/sentadilla%20frontal')
   })
 
-  test('Terminar sesión lleva al cierre', async () => {
+  test('"Terminar sesión" leads to closing the workout', async () => {
     const { user, currentPath } = renderDay()
     await user.click(await screen.findByRole('link', { name: 'Terminar sesión' }))
     expect(currentPath()).toBe('/cierre')
   })
 
-  test('el botón de volver lleva al inicio sin cerrar la sesión', async () => {
+  test('the back button leads home without closing the session', async () => {
     const { user, currentPath } = renderDay()
     await user.click(await screen.findByRole('link', { name: 'Volver al inicio' }))
     expect(currentPath()).toBe('/')
     expect(await repos.sessions.getOpen()).toBeDefined()
   })
 
-  test('sin sesión abierta vuelve al inicio', async () => {
+  test('without an open session it goes back home', async () => {
     await repos.sessions.finish(session.id, {})
     const { currentPath } = renderDay()
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
     expect(currentPath()).toBe('/')
   })
 
-  test('si la sesión abierta es de otro día, abre ese día', async () => {
+  test('if the open session is for another day, it opens that day', async () => {
     const { currentPath } = renderDay(tree.days[1].id)
     await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
     expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
   })
 
-  test('mientras carga no muestra el inicio ni un mensaje de vacío', async () => {
+  test('while loading it shows neither home nor an empty message', async () => {
     renderDay()
     expect(screen.queryByText('Inicio')).not.toBeInTheDocument()
     expect(screen.getByText('Cargando…')).toBeInTheDocument()
     await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
   })
 
-  test('Cambiar y Juntar con otro ejercicio ya están como botones (los implementa la Tarea 15)', async () => {
+  test('"Cambiar" and "Juntar con otro ejercicio" are already there as buttons', async () => {
     await finish(mobility)
     renderDay()
     expect(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
     expect(within(await card('Back Squat')).queryByRole('button', { name: 'Juntar con otro ejercicio' })).not.toBeInTheDocument() // belongs to a pair from the file
   })
 
-  test('un ejercicio suelto sin series hechas ofrece Juntar con otro ejercicio', async () => {
+  test('a single exercise with no sets done offers "Juntar con otro ejercicio"', async () => {
     await finish(mobility)
     await finish(squat)
     await finish(jump)
@@ -487,10 +487,10 @@ describe('navegación', () => {
   })
 })
 
-describe('cuando algo falla', () => {
+describe('when something fails', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  test('si falla la precarga del historial, el día igual se abre y precarga desde "reps"', async () => {
+  test('if prefilling from history fails, the day still opens and prefills from "reps"', async () => {
     vi.spyOn(repos.history, 'lastValuedLogs').mockRejectedValue(new Error('sin historial'))
     await finish(mobility)
     renderDay()
@@ -498,7 +498,7 @@ describe('cuando algo falla', () => {
     expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
   })
 
-  test('cambiar un ejercicio que no se puede guardar muestra su propio mensaje', async () => {
+  test('a swap that cannot be saved shows its own message', async () => {
     vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
     await finish(mobility)
     const { user } = renderDay()
@@ -509,7 +509,7 @@ describe('cuando algo falla', () => {
     expect(screen.queryByText(/No se pudo guardar la serie/)).not.toBeInTheDocument()
   })
 
-  test('juntar ejercicios que no se puede guardar muestra su propio mensaje', async () => {
+  test('a join that cannot be saved shows its own message', async () => {
     vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
     await finish(mobility)
     await finish(squat)
@@ -522,7 +522,7 @@ describe('cuando algo falla', () => {
     expect(await screen.findByText('No se pudieron juntar los ejercicios')).toBeInTheDocument()
   })
 
-  test('separar una superserie que no se puede guardar muestra su propio mensaje', async () => {
+  test('a superset split that cannot be saved shows its own message', async () => {
     await repos.sessions.setOverrides(session.id, join(session.overrides, [press.id, plank.id]))
     await finish(mobility)
     await finish(squat)
@@ -534,7 +534,7 @@ describe('cuando algo falla', () => {
     expect(await screen.findByText('No se pudo separar la superserie')).toBeInTheDocument()
   })
 
-  test('el aviso no se borra al empezar otra operación, sino cuando esa termina bien', async () => {
+  test('the message is not cleared when another operation starts, only when that one succeeds', async () => {
     const failing = vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
     await finish(mobility)
     const { user } = renderDay()
@@ -555,7 +555,7 @@ describe('cuando algo falla', () => {
     await waitFor(() => expect(screen.queryByText('No se pudo cambiar el ejercicio')).not.toBeInTheDocument())
   })
 
-  test('si no se puede guardar una serie, el aviso sigue siendo el de la serie', async () => {
+  test('if a set cannot be saved, the message is still the one for the set', async () => {
     await finish(mobility)
     vi.spyOn(repos.sessions, 'logSet').mockRejectedValue(new Error('falla'))
     const { user } = renderDay()
@@ -564,8 +564,8 @@ describe('cuando algo falla', () => {
   })
 })
 
-describe('descartar la sesión', () => {
-  test('mientras no hay ninguna serie ofrece Descartar sesión y al tocarlo borra la sesión y vuelve al inicio', async () => {
+describe('discarding the session', () => {
+  test('while there is no set it offers "Descartar sesión", and tapping it deletes the session and goes back home', async () => {
     const { user, currentPath } = renderDay()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
     await waitFor(() => expect(currentPath()).toBe('/'))
@@ -573,14 +573,14 @@ describe('descartar la sesión', () => {
     expect(await db.sessions.count()).toBe(0)
   })
 
-  test('con una serie registrada ya no se ofrece', async () => {
+  test('with one set logged it is no longer offered', async () => {
     await log(mobility, 1)
     renderDay()
     await card('Movilidad de cadera')
     expect(screen.queryByRole('button', { name: 'Descartar sesión' })).not.toBeInTheDocument()
   })
 
-  test('si no se puede descartar, lo avisa', async () => {
+  test('if it cannot be discarded, it warns', async () => {
     vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('falla'))
     const { user } = renderDay()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
@@ -589,8 +589,8 @@ describe('descartar la sesión', () => {
   })
 })
 
-describe('con otra rutina activa', () => {
-  test('con otra rutina activa, la sesión abierta se puede seguir, descansar y terminar', async () => {
+describe('with another routine active', () => {
+  test('with another routine active, the open session can be continued, rested and finished', async () => {
     await repos.routines.updateItem({ ...squat, groupKey: undefined, restSeconds: 90 })
     await repos.routines.importDraft(draft(), 'Otra rutina') // remains active
     await finish(mobility)
@@ -618,7 +618,7 @@ describe('con otra rutina activa', () => {
   })
 })
 
-describe('la sincronización cambia la sesión abierta con la pantalla a la vista', () => {
+describe('sync changes the open session with the screen in view', () => {
   /** What `applyRemote` does on a conflict: the local one is closed and another one, of the same day, is left open. */
   const switchSession = () =>
     db.transaction('rw', db.sessions, async () => {
@@ -626,7 +626,7 @@ describe('la sincronización cambia la sesión abierta con la pantalla a la vist
       await db.sessions.add({ ...session, id: 'otra', startedAt: new Date().toISOString() })
     })
 
-  test('el editor abierto para la sesión anterior se cierra: nada se escribe en la nueva', async () => {
+  test('the editor open for the previous session closes: nothing is written to the new one', async () => {
     const view = renderDay()
     const sets = await screen.findAllByRole('button', { name: /Serie 1/ })
     fireEvent.pointerDown(sets[0]) // long press opens the editor
@@ -637,7 +637,7 @@ describe('la sincronización cambia la sesión abierta con la pantalla a la vist
     expect(await db.setLogs.count()).toBe(0)
   })
 
-  test('las series de la sesión anterior no aparecen como hechas en la nueva', async () => {
+  test('the sets of the previous session do not show as done in the new one', async () => {
     await finish(squat)
     renderDay()
     await screen.findByRole('progressbar')
@@ -647,8 +647,8 @@ describe('la sincronización cambia la sesión abierta con la pantalla a la vist
   })
 })
 
-describe('Close con la sesión cambiada', () => {
-  test('lo que se estaba respondiendo no se guarda en otra sesión: vuelve a Inicio', async () => {
+describe('Close with the session changed', () => {
+  test('what was being answered is not saved to another session: it goes back home', async () => {
     await log(squat, 1)
     const view = renderScreen('/cierre', { '/': <div>Inicio</div>, '/cierre': <Close /> })
     await view.user.type(await screen.findByLabelText('Nota de la sesión'), 'me dolió')
@@ -662,8 +662,8 @@ describe('Close con la sesión cambiada', () => {
   })
 })
 
-describe('Rest con la sesión cambiada', () => {
-  test('muestra la sesión nueva sin series de la anterior y saltear no escribe en ninguna sesión', async () => {
+describe('Rest with the session changed', () => {
+  test("shows the new session without the previous one's sets, and skipping writes to no session", async () => {
     await log(squat, 1)
     await repos.meta.set('restEndAt', new Date(Date.now() + 60_000).toISOString())
     await repos.meta.set('restFor', '60')
@@ -686,7 +686,7 @@ describe('Rest con la sesión cambiada', () => {
   })
 })
 
-describe('carga por porcentaje del RM', () => {
+describe('load as a percentage of the 1RM', () => {
   const addMax = (name: string, weightKg: number) => repos.maxes.add({ exerciseName: name, weightKg, source: 'manual' })
   const load = (item: RoutineItem, targetLoad: string) => db.routineItems.update(item.id, { targetLoad })
   const squatLogs = async () => (await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === squat.id)
@@ -698,7 +698,7 @@ describe('carga por porcentaje del RM', () => {
     await finish(mobility)
   })
 
-  test('con RM muestra los kilos y de dónde salen, en vez del objetivo', async () => {
+  test('with a 1RM it shows the kilos and where they come from, instead of the target', async () => {
     await addMax('Back Squat', 61)
     renderDay()
     const squatCard = within(await card('Back Squat'))
@@ -709,7 +709,7 @@ describe('carga por porcentaje del RM', () => {
     expect(squatCard.getByRole('button', { name: 'Serie 3: 45 kg por 5' })).toBeInTheDocument()
   })
 
-  test('tildar registra los kilos calculados, y no la última sesión', async () => {
+  test('ticking logs the calculated kilos, not those of the last session', async () => {
     const previous = await earlierSession()
     await log(squat, 1, { weightKg: 70, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
     await addMax('Back Squat', 61)
@@ -718,7 +718,7 @@ describe('carga por porcentaje del RM', () => {
     await waitFor(async () => expect((await squatLogs()).map((l) => l.weightKg)).toEqual([45]))
   })
 
-  test('con porcentaje las repeticiones salen de la rutina, no de la última sesión', async () => {
+  test('with a percentage the reps come from the routine, not from the last session', async () => {
     const previous = await earlierSession()
     await log(squat, 1, { weightKg: 60, reps: 8, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
     await addMax('Back Squat', 100)
@@ -727,7 +727,7 @@ describe('carga por porcentaje del RM', () => {
     await waitFor(async () => expect((await squatLogs()).filter((l) => l.sessionId === session.id)).toMatchObject([{ weightKg: 75, reps: 5 }]))
   })
 
-  test('con peso fijo siguen saliendo las repeticiones de la última vez', async () => {
+  test('with a fixed weight the reps still come from last time', async () => {
     await load(squat, '75 kg')
     const previous = await earlierSession()
     await log(squat, 1, { weightKg: 60, reps: 8, doneAt: '2026-10-06T10:30:00.000Z' }, previous)
@@ -735,7 +735,7 @@ describe('carga por porcentaje del RM', () => {
     expect(within(await card('Back Squat')).getByRole('button', { name: 'Serie 1, la que sigue: 60 kg por 8' })).toBeInTheDocument()
   })
 
-  test('cambiar el RM mueve las series sin hacer y no las hechas', async () => {
+  test('changing the 1RM moves the sets not done and not the done ones', async () => {
     await addMax('Back Squat', 61)
     await log(squat, 1, { weightKg: 45 })
     renderDay()
@@ -746,7 +746,7 @@ describe('carga por porcentaje del RM', () => {
     expect(squatCard.getByRole('button', { name: 'Serie 1 hecha: 45 kg por 5' })).toBeInTheDocument()
   })
 
-  test('sin RM dice que falta, precarga la última vez y deja cargarlo desde la tarjeta', async () => {
+  test('without a 1RM it says it is missing, prefills last time and lets you enter it from the card', async () => {
     const previous = await earlierSession()
     await log(squat, 1, { weightKg: 50, reps: 5, doneAt: daysAgo(3) }, previous)
     const { user } = renderDay()
@@ -774,7 +774,7 @@ describe('carga por porcentaje del RM', () => {
   })
 
   test.each(['list', 'forExercise'] as const)(
-    'si falla maxes.%s, al tildar se registran los mismos kilos que muestra la casilla', async (method) => {
+    'if maxes.%s fails, ticking logs the same kilos the box shows', async (method) => {
       await addMax('Back Squat', 61)
       const earlier = await earlierSession()
       await log(squat, 1, { weightKg: 50, doneAt: '2026-10-06T10:00:00.000Z' }, earlier)
@@ -786,7 +786,7 @@ describe('carga por porcentaje del RM', () => {
       await waitFor(async () => expect((await squatLogs()).filter((l) => l.sessionId === session.id).map((l) => l.weightKg)).toEqual([shown]))
     })
 
-  test('editar una serie sin hacer arranca con los kilos calculados', async () => {
+  test('editing a set not done starts with the calculated kilos', async () => {
     await addMax('Back Squat', 61)
     renderDay()
     const squatCard = within(await card('Back Squat'))
@@ -795,13 +795,13 @@ describe('carga por porcentaje del RM', () => {
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('45')
   })
 
-  describe('un porcentaje por serie', () => {
+  describe('a percentage per set', () => {
     const logged = async (item: RoutineItem) => (await repos.sessions.logsForSession(session.id))
       .filter((l) => l.itemId === item.id).sort((a, b) => a.setNumber - b.setNumber).map((l) => l.weightKg)
 
     beforeEach(() => load(squat, '70/75/80%'))
 
-    test('muestra los kilos en cada casilla y la lista en el encabezado', async () => {
+    test('shows the kilos in each box and the list in the header', async () => {
       await addMax('Back Squat', 61)
       renderDay()
       const squatCard = within(await card('Back Squat'))
@@ -811,7 +811,7 @@ describe('carga por porcentaje del RM', () => {
       expect(squatCard.getByRole('button', { name: 'Serie 3: 50 kg por 5' })).toBeInTheDocument()
     })
 
-    test('tildar la 3 antes que la 1 registra el peso de cada serie', async () => {
+    test("ticking set 3 before set 1 logs each set's weight", async () => {
       await addMax('Back Squat', 61)
       const { user } = renderDay()
       const squatCard = within(await card('Back Squat'))
@@ -821,7 +821,7 @@ describe('carga por porcentaje del RM', () => {
       await waitFor(async () => expect(await logged(squat)).toEqual([42.5, 50]))
     })
 
-    test('en un par, cada vuelta usa el porcentaje de esa vuelta en cada ejercicio', async () => {
+    test("in a pair, each round uses that round's percentage in each exercise", async () => {
       await load(jump, '50/60%')
       await addMax('Back Squat', 61)
       await addMax('Box Jump', 100)
@@ -834,7 +834,7 @@ describe('carga por porcentaje del RM', () => {
       expect(within(await card('Back Squat')).getByRole('button', { name: 'Serie 2: 45 kg por 5' })).toBeInTheDocument()
     })
 
-    test('cambiar el RM mueve solo las series sin hacer', async () => {
+    test('changing the 1RM moves only the sets not done', async () => {
       await addMax('Back Squat', 61)
       await log(squat, 1, { weightKg: 42.5 })
       renderDay()
@@ -844,7 +844,7 @@ describe('carga por porcentaje del RM', () => {
       expect(squatCard.getByRole('button', { name: 'Serie 1 hecha: 42,5 kg por 5' })).toBeInTheDocument()
     })
 
-    test('sin RM muestra el texto escrito', async () => {
+    test('without a 1RM it shows the text as written', async () => {
       renderDay()
       const squatCard = within(await card('Back Squat'))
       expect(squatCard.getByText('Objetivo 70/75/80%')).toBeInTheDocument()
@@ -852,7 +852,7 @@ describe('carga por porcentaje del RM', () => {
     })
   })
 
-  test('la alternativa usa su propio RM', async () => {
+  test('the alternative uses its own 1RM', async () => {
     await addMax('Back Squat', 61)
     await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Front Squat'))
     const { user } = renderDay()
@@ -867,14 +867,14 @@ describe('carga por porcentaje del RM', () => {
     expect(await front.findByText('75% de tu RM de 40 kg')).toBeInTheDocument()
   })
 
-  test('por semanas sin duración en la rutina, vale la semana 1', async () => {
+  test('by weeks and without a duration in the routine, week 1 applies', async () => {
     await load(squat, 'Sem 1-2: 75%')
     await addMax('Back Squat', 100)
     renderDay()
     expect(await within(await card('Back Squat')).findByText('75% de tu RM de 100 kg')).toBeInTheDocument()
   })
 
-  test('sin semana elegida y ya entrenada, los kilos son los de la semana propuesta por fecha', async () => {
+  test('without a chosen week and already trained, the kilos are those of the week suggested by date', async () => {
     await load(squat, 'Sem 1-2: 50% · Sem 3-4: 80%')
     await repos.routines.setDuration(tree.routine.id, 6)
     await db.routines.update(tree.routine.id, { activatedAt: daysAgo(15), currentWeek: undefined })
@@ -888,7 +888,7 @@ describe('carga por porcentaje del RM', () => {
     expect(await within(await card('Back Squat')).findByText('80% de tu RM de 100 kg')).toBeInTheDocument()
   })
 
-  test('la semana es la elegida en la rutina: al cambiarla cambian los kilos, y no la fecha de la sesión', async () => {
+  test('the week is the one chosen in the routine, not the session date: changing it changes the kilos', async () => {
     await load(squat, 'Sem 1: 50% · Sem 2-4: 80%')
     await db.routines.update(tree.routine.id, { activatedAt: daysAgo(30) })
     await db.sessions.update(session.id, { startedAt: daysAgo(9) })
@@ -901,7 +901,7 @@ describe('carga por porcentaje del RM', () => {
     expect(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 80 kg por 5' })).toBeInTheDocument()
   })
 
-  test('un rango muestra los dos y precarga el más bajo', async () => {
+  test('a range shows both and prefills the lower one', async () => {
     await load(squat, '70-75%')
     await addMax('Back Squat', 61)
     renderDay()
@@ -910,7 +910,7 @@ describe('carga por porcentaje del RM', () => {
     expect(squatCard.getByRole('button', { name: /Serie 1, la que sigue: 42,5 kg/ })).toBeInTheDocument()
   })
 
-  test('el ejercicio de transferencia usa sus colores', async () => {
+  test('the transfer exercise uses its own colors', async () => {
     await load(jump, '50%')
     await addMax('Box Jump', 40)
     renderDay()
@@ -921,7 +921,7 @@ describe('carga por porcentaje del RM', () => {
     expect(detail.previousSibling).toHaveClass('text-power')
   })
 
-  test('si los RM no se pueden leer, el día abre igual y precarga como siempre', async () => {
+  test('if the 1RMs cannot be read, the day still opens and prefills as usual', async () => {
     vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('base rota'))
     vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('base rota'))
     const { user } = renderDay()
@@ -930,7 +930,7 @@ describe('carga por porcentaje del RM', () => {
     await waitFor(async () => expect(await squatLogs()).toHaveLength(1))
   })
 
-  test('la hoja se cierra si cambia la sesión abierta', async () => {
+  test('the bottom sheet closes if the open session changes', async () => {
     const { user } = renderDay()
     await user.click(await within(await card('Back Squat')).findByRole('button', { name: 'Cargar RM' }))
     await screen.findByRole('dialog')
@@ -940,8 +940,8 @@ describe('carga por porcentaje del RM', () => {
   })
 })
 
-describe('carreras', () => {
-  test('ofrece anotar una arriba de "Terminar sesión"', async () => {
+describe('runs', () => {
+  test('offers to log one above "Terminar sesión"', async () => {
     renderDay()
     const link = await screen.findByRole('link', { name: 'Anotar carrera' })
     expect(link).toHaveAttribute('href', '/correr/nueva?de=dia')
@@ -951,7 +951,7 @@ describe('carreras', () => {
   test.each([
     [{}, 'Hecho'],
     [{ reps: 4 }, '– · 4'],
-  ])('las series sin valores de la última vez: con %o en la segunda dice "%s"', async (second, shown) => {
+  ])('sets without values last time: with %o on the second it says "%s"', async (second, shown) => {
     const earlier = await earlierSession()
     await log(mobility, 1, { reps: undefined, doneAt: '2026-10-06T10:00:00.000Z' }, earlier)
     await log(mobility, 2, { reps: undefined, doneAt: '2026-10-06T10:01:00.000Z', ...second }, earlier)
@@ -960,7 +960,7 @@ describe('carreras', () => {
     expect(await screen.findByText(`La vez anterior (${date}): ${shown}`)).toBeInTheDocument()
   })
 
-  test('después de una vez tildada sin valores, precarga y tilda con los kilos de la anterior', async () => {
+  test('after a time ticked without values, prefills and ticks with the kilos from the one before', async () => {
     const weighted = await earlierSession()
     await log(press, 1, { weightKg: 30, reps: 8, doneAt: '2026-09-29T10:00:00.000Z' }, weighted)
     const ticked = await earlierSession()

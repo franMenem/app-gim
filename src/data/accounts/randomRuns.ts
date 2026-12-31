@@ -724,7 +724,7 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
   const [random, directed] = [seeds(RUNS), seeds(DIRECTED)]
   const share = (total: number) => Math.floor(total / SHARDS)
 
-  test(`corridas al azar (parte ${part} de ${SHARDS}: ${random.length} libres y ${directed.length} con guion) no mezclan datos entre personas ni pierden nada`, async () => {
+  test(`random runs (part ${part} of ${SHARDS}: ${random.length} free and ${directed.length} scripted) neither mix data between people nor lose anything`, async () => {
     seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0, diet: 0 }
     for (const seed of random) await run(seed)
     for (const seed of directed) await run(seed, true)

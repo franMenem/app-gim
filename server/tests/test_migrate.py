@@ -20,7 +20,7 @@ def applied(url):
         return conn.execute("select name, applied_at from schema_migrations order by name").fetchall()
 
 
-def test_migrar_dos_veces_no_hace_nada_la_segunda(empty_pg):
+def test_migrating_twice_does_nothing_the_second_time(empty_pg):
     assert migrate(empty_pg) == MIGRATIONS
     before = applied(empty_pg)
     assert [name for name, _ in before] == MIGRATIONS
@@ -28,7 +28,7 @@ def test_migrar_dos_veces_no_hace_nada_la_segunda(empty_pg):
     assert applied(empty_pg) == before
 
 
-def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty_pg, monkeypatch, tmp_path):
+def test_database_already_up_to_005_adds_food_and_keeps_its_data(empty_pg, monkeypatch, tmp_path):
     before = [name for name in MIGRATIONS if name < "006"]
     assert [name[:3] for name in before] == ["001", "002", "003", "004", "005"]
     for name in before:
@@ -65,7 +65,7 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
             assert conn.execute(f"select count(*) from {table}").fetchone() == (0,)
 
 
-def test_una_base_que_ya_tiene_hasta_la_007_suma_los_nombres_anteriores(empty_pg, monkeypatch, tmp_path):
+def test_database_already_up_to_007_adds_previous_names(empty_pg, monkeypatch, tmp_path):
     before = [name for name in MIGRATIONS if name < "008"]
     for name in before:
         (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
@@ -78,7 +78,7 @@ def test_una_base_que_ya_tiene_hasta_la_007_suma_los_nombres_anteriores(empty_pg
         assert conn.execute("select count(*) from exercise_aliases").fetchone() == (0,)
 
 
-def test_con_la_tabla_en_uso_la_migracion_corta_sola_y_se_puede_repetir(empty_pg, monkeypatch, tmp_path):
+def test_with_the_table_in_use_the_migration_gives_up_by_itself_and_can_be_rerun(empty_pg, monkeypatch, tmp_path):
     (tmp_path / "001_base.sql").write_text("create table en_uso (id int)", encoding="utf-8")
     # the first statement goes through and the second is left waiting: neither one may remain
     (tmp_path / "002_cambio.sql").write_text("create table nueva (id int); alter table en_uso add column x int", encoding="utf-8")
@@ -111,7 +111,7 @@ def test_con_la_tabla_en_uso_la_migracion_corta_sola_y_se_puede_repetir(empty_pg
     assert migrate(empty_pg) == ["002_cambio.sql"]
 
 
-def test_las_columnas_coinciden_con_los_modelos(pg):
+def test_columns_match_the_models(pg):
     common = {"owner_id", "rev", "deleted_at"}
     with psycopg.connect(pg) as conn:
         for table in TABLES.values():
@@ -120,7 +120,7 @@ def test_las_columnas_coinciden_con_los_modelos(pg):
             assert {name for (name,) in rows} == set(table.columns) | common, table.sql_name
 
 
-def test_no_hay_claves_foraneas_y_estan_los_indices(pg):
+def test_there_are_no_foreign_keys_and_the_indexes_exist(pg):
     with psycopg.connect(pg) as conn:
         # the account ones do have them; the training ones do not
         query = "select count(*) from pg_constraint where contype = 'f' and conrelid::regclass::text = any(%s)"
@@ -147,7 +147,7 @@ def add_send(conn, device, state="pending", due="2026-12-21T12:00:00Z", time_of_
     )
 
 
-def test_las_tablas_de_envio_cuidan_sus_reglas(pg):
+def test_send_tables_enforce_their_rules(pg):
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute(
             "insert into accounts (id, username, username_key, password_hash) values ('ana', 'ana', 'ana', 'x')"
@@ -186,7 +186,7 @@ def with_password(url):
     return url.replace("postgres@", "postgres:clave-secreta@")
 
 
-def test_el_comando_pide_confirmacion_y_muestra_la_base_sin_la_clave(empty_pg):
+def test_the_command_asks_for_confirmation_and_shows_the_database_without_the_password(empty_pg):
     result = run({"DATABASE_URL": with_password(empty_pg)}, stdin="n\n")
     assert result.returncode != 0
     dbname = empty_pg.split("?")[0].rsplit("/", 1)[1]
@@ -196,20 +196,20 @@ def test_el_comando_pide_confirmacion_y_muestra_la_base_sin_la_clave(empty_pg):
         assert conn.execute("select to_regclass('schema_migrations')").fetchone() == (None,)
 
 
-def test_el_comando_usa_la_direccion_sin_pool_y_con_si_no_pregunta(empty_pg):
+def test_the_command_uses_the_unpooled_url_and_with_yes_does_not_ask(empty_pg):
     env_vars = {"DATABASE_URL": "postgresql://nadie@localhost:1/otra", "DATABASE_URL_UNPOOLED": empty_pg}
     result = run(env_vars, "--yes")
     assert result.returncode == 0, result.stderr
     assert [name for name, _ in applied(empty_pg)] == MIGRATIONS
 
 
-def test_el_comando_sin_direccion_avisa():
+def test_the_command_without_a_url_says_so():
     result = run({}, "--yes")
     assert result.returncode != 0
     assert "DATABASE_URL" in result.stderr
 
 
-def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_datos(empty_pg):
+def test_database_created_with_the_first_migration_adds_the_new_ones_without_losing_data(empty_pg):
     """The `npm run local-cloud` folder may come from before."""
     first = ROOT / "db" / "migrations" / MIGRATIONS[0]
     with psycopg.connect(empty_pg, autocommit=True) as conn:
@@ -226,7 +226,7 @@ def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_
         assert conn.execute("select count(*) from server_identity").fetchone() == (1,)
 
 
-def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_pg):
+def test_the_routine_week_is_added_over_the_existing_routines(empty_pg):
     """007 is applied after the first six are already deployed, with routines saved."""
     with psycopg.connect(empty_pg, autocommit=True) as conn:
         conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
@@ -249,7 +249,7 @@ def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_p
         assert conn.execute("select week from sessions").fetchone() == (None,)
 
 
-def test_la_009_suma_stock_sin_tocar_lo_tomado(empty_pg, monkeypatch, tmp_path):
+def test_009_adds_stock_without_touching_the_taken_log(empty_pg, monkeypatch, tmp_path):
     for name in MIGRATIONS:
         if name < "009":
             (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
@@ -266,7 +266,7 @@ def test_la_009_suma_stock_sin_tocar_lo_tomado(empty_pg, monkeypatch, tmp_path):
         assert conn.execute("select id, amount, day_times from reminder_logs").fetchall() == [("a1:2026-12-21", None, None)]
 
 
-def test_de_la_008_a_la_013_entran_en_orden_sobre_una_base_con_datos(empty_pg, monkeypatch, tmp_path):
+def test_from_008_on_migrations_apply_in_order_over_a_database_with_data(empty_pg, monkeypatch, tmp_path):
     for name in MIGRATIONS:
         if name < "008":
             (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
@@ -302,7 +302,7 @@ def test_de_la_008_a_la_013_entran_en_orden_sobre_una_base_con_datos(empty_pg, m
         for table in ["exercise_aliases", "reminder_plans", "stock_events", "stock_notices", "water_logs", "water_goals", "injuries", "body_weights", "bodyweight_exercises", "diet_days", "diet_notes", "food_marks", "runs", "lab_reports"]:
             assert conn.execute(f"select count(*) from {table}").fetchone() == (0,), table
 
-def test_las_carreras_se_suman_sin_tocar_lo_que_ya_estaba(empty_pg, monkeypatch, tmp_path):
+def test_runs_are_added_without_touching_existing_data(empty_pg, monkeypatch, tmp_path):
     before = [name for name in MIGRATIONS if name < "013"]
     for name in before:
         (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
@@ -321,7 +321,7 @@ def test_las_carreras_se_suman_sin_tocar_lo_que_ya_estaba(empty_pg, monkeypatch,
         assert conn.execute("select count(*) from runs").fetchone() == (0,)
 
 
-def test_los_analisis_se_suman_sin_tocar_lo_que_ya_estaba(empty_pg, monkeypatch, tmp_path):
+def test_lab_reports_are_added_without_touching_existing_data(empty_pg, monkeypatch, tmp_path):
     before = [name for name in MIGRATIONS if name < "014"]
     assert len(before) == 13
     for name in before:

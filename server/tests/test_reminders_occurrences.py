@@ -35,11 +35,11 @@ def found(reminders, zone, now):
         ("2027-11-07", "01:30", NY, "2027-11-07T05:30"),
     ],
 )
-def test_la_hora_de_un_dia_en_una_zona(day, time, zone, expected):
+def test_the_time_of_a_day_in_a_zone(day, time, zone, expected):
     assert due_at(day, time, zone) == at(expected)
 
 
-def test_solo_entran_las_horas_futuras_de_las_proximas_14_horas():
+def test_only_future_times_within_the_next_14_hours_are_included():
     now = at("2026-12-21T12:00")  # 9:00 in Buenos Aires
     reminders = [
         Reminder("ya", "09:00", EVERY_DAY),  # it is right now: not in the future
@@ -54,7 +54,7 @@ def test_solo_entran_las_horas_futuras_de_las_proximas_14_horas():
     ]
 
 
-def test_el_dia_de_la_semana_es_el_del_telefono():
+def test_the_weekday_is_the_phones():
     now = at("2026-12-21T01:00")  # Monday in UTC, Sunday 22:00 in Buenos Aires
     assert found([Reminder("domingo", "23:00", [7])], BA, now) == [
         ("domingo", "2026-12-20", "23:00", at("2026-12-21T02:00"))
@@ -73,19 +73,19 @@ def test_el_dia_de_la_semana_es_el_del_telefono():
         ("2027-11-07T06:00", "01:30", []),
     ],
 )
-def test_el_cambio_de_hora_en_los_dos_sentidos(now, time, expected):
+def test_clock_change_in_both_directions(now, time, expected):
     assert [(o[1], o[3]) for o in found([Reminder("a", time, EVERY_DAY)], NY, at(now))] == [
         (day, at(moment)) for day, moment in expected
     ]
 
 
-def test_una_zona_que_no_existe_falla():
+def test_unknown_zone_fails():
     with pytest.raises(ZoneInfoNotFoundError):
         upcoming([Reminder("a", "09:00", EVERY_DAY)], "Marte/Olympus", at("2026-12-21T12:00"))
 
 
 @pytest.mark.parametrize("case", HOURS, ids=[case["nombre"] for case in HOURS])
-def test_las_horas_de_un_aviso_son_las_mismas_que_en_la_app(case):
+def test_the_times_of_a_reminder_are_the_same_as_in_the_app(case):
     row, plan = case["aviso"], case["plan"]
     stamp = datetime.fromisoformat
     found = reminder_times(
@@ -98,12 +98,12 @@ def test_las_horas_de_un_aviso_son_las_mismas_que_en_la_app(case):
     assert [{"slot": slot, "time": time} for slot, time in found] == case["horas"]
 
 
-def test_un_aviso_con_tres_horas_cae_tres_veces():
+def test_reminder_with_three_times_occurs_three_times():
     reminders = [Reminder("a", time, EVERY_DAY) for time in ("10:00", "15:00", "21:00")]
     assert [o[2] for o in found(reminders, BA, at("2026-12-21T12:00"))] == ["10:00", "15:00", "21:00"]
 
 
-def test_dos_horas_distintas_que_el_cambio_oficial_junta_siguen_siendo_dos():
+def test_two_different_times_merged_by_the_clock_change_remain_two():
     # in New York 2:30 on 2027-03-14 does not exist and falls at the same time as 3:30
     reminders = [Reminder("a", time, EVERY_DAY) for time in ("02:30", "03:30")]
     assert [o[2] for o in found(reminders, NY, at("2027-03-14T05:00"))] == ["02:30", "03:30"]

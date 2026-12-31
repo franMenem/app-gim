@@ -40,12 +40,12 @@ const draft: RoutineDraft = {
   ],
 }
 
-test('exportar e importar devuelve la misma rutina', () => {
+test('exporting and importing returns the same routine', () => {
   const parsed = parseRoutineCsv(exportRoutineCsv(treeFromDraft(draft)))
   expect(parsed.ok && parsed.draft).toEqual(draft)
 })
 
-test('el archivo usa BOM, CRLF y encabezados en el orden del formato', () => {
+test('the file uses a BOM, CRLF and headers in the order of the format', () => {
   const text = exportRoutineCsv(treeFromDraft(draft))
   expect(text.startsWith('﻿')).toBe(true)
   const lines = text.slice(1).split('\r\n')
@@ -53,25 +53,25 @@ test('el archivo usa BOM, CRLF y encabezados en el orden del formato', () => {
   expect(text.slice(1)).not.toMatch(/(?<!\r)\n/)
 })
 
-test('titulo_dia y aviso_dia solo van en la primera fila de cada día', () => {
+test('titulo_dia and aviso_dia only go in the first row of each day', () => {
   const lines = exportRoutineCsv(treeFromDraft(draft)).slice(1).split('\r\n')
   expect(lines[1].startsWith('Lunes,Gym A,"Calentá bien, sin apuro",')).toBe(true)
   expect(lines[2].startsWith('Lunes,,,')).toBe(true)
   expect(lines[3].startsWith('Lunes,,,')).toBe(true)
 })
 
-test('exporta los ejercicios por posición aunque vengan desordenados', () => {
+test('exports exercises by position even if they arrive out of order', () => {
   const tree = treeFromDraft(draft)
   tree.days[0].items.reverse()
   const parsed = parseRoutineCsv(exportRoutineCsv(tree))
   expect(parsed.ok && parsed.draft.days[0].items.map((i) => i.name)).toEqual(['Back Squat', 'Box Jump', 'Plancha'])
 })
 
-test('el archivo de ejemplo es válido', () => {
+test('the example file is valid', () => {
   expect(parseRoutineCsv(readFileSync('src/assets/example-routine.csv', 'utf8')).ok).toBe(true)
 })
 
-test('el archivo de ejemplo tiene un par, ejercicios sueltos y uno de tiempo', () => {
+test('the example file has a pair, standalone exercises and a timed one', () => {
   const parsed = parseRoutineCsv(readFileSync('src/assets/example-routine.csv', 'utf8'))
   if (!parsed.ok) throw new Error('inválido')
   const items = parsed.draft.days.flatMap((d) => d.items)
@@ -81,7 +81,7 @@ test('el archivo de ejemplo tiene un par, ejercicios sueltos y uno de tiempo', (
   expect(items.find((i) => i.name === 'Box Jump al cajón')?.alternatives[0].note).toBeTruthy()
 })
 
-test('una carga con un porcentaje por serie vuelve igual', () => {
+test('a load with one percentage per set comes back unchanged', () => {
   const listed: RoutineDraft = {
     days: [{ name: 'Lunes', items: [
       { block: 'Fuerza', name: 'Back Squat', sets: 3, reps: '5', targetLoad: '70/75/80%', alternatives: [] },

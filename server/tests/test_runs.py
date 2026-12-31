@@ -14,7 +14,7 @@ def by_interval_run(**fields):
     return row
 
 
-def test_ida_y_vuelta_de_las_dos_formas_con_las_pasadas_en_camel_case(api):
+def test_round_trip_of_both_shapes_with_intervals_in_camel_case(api):
     changes = [put("runs", run()), put("runs", by_interval_run())]
     assert sync(api, 0, changes)["rejected"] == []
     response = post(api)
@@ -35,12 +35,12 @@ def test_ida_y_vuelta_de_las_dos_formas_con_las_pasadas_en_camel_case(api):
         (run(intervals=[]), "intervals"),
     ],
 )
-def test_una_carrera_mal_formada_se_rechaza(api, row, field):
+def test_malformed_run_is_rejected(api, row, field):
     assert sync(api, 0, [put("runs", row)])["rejected"] == [{"table": "runs", "id": "c1", "reason": f"campo inválido: {field}"}]
     assert sync(api)["changes"] == []
 
 
-def test_un_borrado_llega_al_otro(api):
+def test_deletion_reaches_the_other_device(api):
     iphone, computer = Device(api), Device(api)
     iphone.sync([put("runs", run())])
     computer.sync()

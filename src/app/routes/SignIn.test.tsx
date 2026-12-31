@@ -136,9 +136,9 @@ const released = () => waitFor(async () => expect(await questionOpen()).toBe(fal
 const question = () => screen.findByRole('group', { name: /¿Son tuyas\?/ })
 const signIn = () => screen.getByRole('button', { name: 'Entrar' })
 
-describe('la puerta', () => {
+describe('the gate', () => {
   test.each(['/', '/rutinas', '/rutinas/agregar', '/cuenta', '/dia/x', '/no-existe'])(
-    'sin cuenta, %s muestra Entrar, sin barra, y la dirección queda en /',
+    'without an account, %s shows "Entrar", without a bar, and the URL stays at /',
     async path => {
       renderApp(path)
       expect(screen.getByRole('heading', { name: 'Gimnasio', level: 1 })).toBeInTheDocument()
@@ -148,7 +148,7 @@ describe('la puerta', () => {
     },
   )
 
-  test('con la cuenta activa que ya estaba guardada, el primer dibujo es la app', async () => {
+  test('with the active account already saved, the first paint is the app', async () => {
     // just as the previous version wrote it
     localStorage.setItem('cuentaActiva', '{"id":"cuenta-ana","username":"ana","isOwner":false}')
     vi.resetModules() // the account is read when the modules load
@@ -182,7 +182,7 @@ describe('la puerta', () => {
     accountDb.close()
   })
 
-  test.each(['no_access', 'offline', 'server_error'])('con %s, Hoy muestra la rutina y deja empezar', async problem => {
+  test.each(['no_access', 'offline', 'server_error'])('with %s, Today shows the routine and lets you start', async problem => {
     await guestData()
     await markConnected(db)
     await repos.meta.set('syncProblem', problem)
@@ -194,8 +194,8 @@ describe('la puerta', () => {
   })
 })
 
-describe('el formulario', () => {
-  test('usuario, contraseña, Entrar, ¿Olvidaste la contraseña? y cómo crear una cuenta', async () => {
+describe('the form', () => {
+  test('username, password, "Entrar", "¿Olvidaste la contraseña?" and how to create an account', async () => {
     const view = renderSignIn()
     expect(screen.getByRole('heading', { name: 'Gimnasio' })).toBeInTheDocument()
     expect(screen.getByText('Para crear una cuenta necesitás un link de invitación.')).toBeInTheDocument()
@@ -214,7 +214,7 @@ describe('el formulario', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Pedile un link a quien te invitó.')
   })
 
-  test('entrar sin datos previos: pide la recarga y el formulario queda quieto', async () => {
+  test('signing in without previous data: it asks for the reload and the form stays still', async () => {
     const view = renderSignIn()
     await enterAs(view)
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
@@ -225,7 +225,7 @@ describe('el formulario', () => {
     expect(screen.getByRole('button', { name: 'Entrando…' })).toBeDisabled()
   })
 
-  test('la contraseña se borra del formulario al entrar o si falla', async () => {
+  test('the password is cleared from the form on signing in or if it fails', async () => {
     const view = renderSignIn()
     await enterAs(view, 'otra clave mal')
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuario o contraseña incorrectos.')
@@ -238,13 +238,13 @@ describe('el formulario', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  test('sin señal lo dice', async () => {
+  test('offline it says so', async () => {
     device.online = false
     await enterAs(renderSignIn())
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión. Entrá cuando tengas señal.')
   })
 
-  test('dos toques seguidos en Entrar hacen un solo pedido', async () => {
+  test('two taps in a row on "Entrar" make a single request', async () => {
     const view = renderSignIn()
     await fillLogin(view)
     const form = signIn().closest('form')!
@@ -257,7 +257,7 @@ describe('el formulario', () => {
     expect(paths()).toEqual(['/api/login'])
   })
 
-  test('con la base que no se puede leer, el formulario se usa y da el error', async () => {
+  test('with a database that cannot be read, the form works and gives the error', async () => {
     // a closed database is no use for testing: `liveQuery` swallows that error
     const filter = vi.spyOn(db.sessions, 'filter').mockImplementation(() => {
       throw new Error('ilegible')
@@ -272,7 +272,7 @@ describe('el formulario', () => {
   })
 })
 
-describe('un entrenamiento sin cuenta abierto', () => {
+describe('an open workout without an account', () => {
   const group = () => screen.findByRole('region', { name: 'Entrenamiento sin terminar' })
   const rest = async () => [await repos.meta.get('restEndAt'), await repos.meta.get('restFor')]
   /** There is no notice anymore and "Entrar" gets enabled. */
@@ -283,7 +283,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(await rest()).toEqual([undefined, undefined])
   }
 
-  test('no deja entrar y dice por qué, aunque se puede escribir', async () => {
+  test('does not let you sign in and says why, although you can type', async () => {
     await openSession()
     const view = renderSignIn()
     expect(await screen.findByText(OPEN)).toBeInTheDocument()
@@ -299,7 +299,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     vi.spyOn(Date, 'now').mockReturnValue(now)
   }
 
-  test('sin series solo se puede descartar', async () => {
+  test('without sets it can only be discarded', async () => {
     await openSession()
     const view = renderSignIn()
     expect(within(await group()).getByText('Lunes · 0 series')).toBeInTheDocument()
@@ -309,7 +309,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(await db.sessions.count()).toBe(0)
   })
 
-  test('con series, "Terminarlo y guardarlo" las conserva, con la semana de la rutina', async () => {
+  test('with sets, "Terminarlo y guardarlo" keeps them, with the routine\'s week', async () => {
     const session = await openSession(2)
     await repos.routines.setDuration(session.routineId, 6)
     await repos.routines.setWeek(session.routineId, 2)
@@ -322,7 +322,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(await db.setLogs.count()).toBe(2)
   })
 
-  test('con series, descartar pide confirmación diciendo cuántas se borran', async () => {
+  test('with sets, discarding asks to confirm, saying how many are deleted', async () => {
     await openSession(2)
     const view = renderSignIn()
     await view.user.click(await screen.findByRole('button', { name: 'Descartarlo' }))
@@ -339,7 +339,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect([await db.sessions.count(), await db.setLogs.count()]).toEqual([0, 0])
   })
 
-  test.each(['Terminarlo y guardarlo', 'Descartarlo'])('sin su día: "%s" funciona igual', async name => {
+  test.each(['Terminarlo y guardarlo', 'Descartarlo'])('without its day: "%s" works the same', async name => {
     await openSession(1)
     await db.routineDays.clear()
     const view = renderSignIn()
@@ -352,7 +352,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     await canEnter(view)
   })
 
-  test('el segundo toque de un toque doble en "Descartarlo" no confirma', async () => {
+  test('the second tap of a double tap on "Descartarlo" does not confirm', async () => {
     await openSession(2)
     const view = renderSignIn()
     await view.user.click(await screen.findByRole('button', { name: 'Descartarlo' }))
@@ -362,7 +362,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(screen.getByRole('button', { name: 'Sí, descartarlo' })).toBeEnabled()
   })
 
-  test('dos toques seguidos hacen una sola acción', async () => {
+  test('two taps in a row make a single action', async () => {
     await openSession(1)
     const finish = vi.spyOn(repos.sessions, 'finish')
     renderSignIn()
@@ -375,7 +375,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(finish).toHaveBeenCalledTimes(1)
   })
 
-  test('si falla lo dice y deja reintentar', async () => {
+  test('if it fails it says so and lets you retry', async () => {
     await openSession(1)
     vi.spyOn(repos.sessions, 'finish').mockRejectedValueOnce(new Error('no'))
     const view = renderSignIn()
@@ -387,10 +387,10 @@ describe('un entrenamiento sin cuenta abierto', () => {
   })
 })
 
-describe('los avisos', () => {
+describe('the notices', () => {
   const notice = () => screen.queryByRole('region', { name: 'Instalar la app' })
 
-  test('en Safari sin datos pide instalar antes de entrar, y se puede cerrar', async () => {
+  test('in Safari without data it asks you to install before signing in, and it can be closed', async () => {
     nav.standalone = false
     const view = renderSignIn()
     expect(await screen.findByText(INSTALL)).toBeInTheDocument()
@@ -399,7 +399,7 @@ describe('los avisos', () => {
     expect(notice()).not.toBeInTheDocument()
   })
 
-  test('en Safari con datos, va todo en el aviso de los datos y no se puede cerrar', async () => {
+  test('in Safari with data, everything goes in the data notice and it cannot be closed', async () => {
     nav.standalone = false
     await guestData()
     renderSignIn()
@@ -410,7 +410,7 @@ describe('los avisos', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar aviso' })).not.toBeInTheDocument()
   })
 
-  test('en Safari con un entrenamiento abierto no pide ni ofrece un respaldo', async () => {
+  test('in Safari with an open workout it neither asks for nor offers a backup', async () => {
     nav.standalone = false
     await openSession()
     renderSignIn()
@@ -420,7 +420,7 @@ describe('los avisos', () => {
     expect(notice()).not.toBeInTheDocument()
   })
 
-  test('fuera de Safari: con datos solo el aviso de los datos; sin datos, ninguno', async () => {
+  test('outside Safari: with data only the data notice; without data, none', async () => {
     renderSignIn()
     await settle()
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
@@ -430,7 +430,7 @@ describe('los avisos', () => {
     expect(notice()).not.toBeInTheDocument()
   })
 
-  test('"Bajar un respaldo" comparte el archivo armado de antemano', async () => {
+  test('"Bajar un respaldo" shares the file built beforehand', async () => {
     await guestData()
     vi.mocked(shareOrDownload).mockResolvedValueOnce('downloaded')
     const view = renderSignIn()
@@ -440,7 +440,7 @@ describe('los avisos', () => {
     expect(vi.mocked(shareOrDownload).mock.calls[0][0].name).toMatch(/\.json$/)
   })
 
-  test('si el respaldo falla lo dice', async () => {
+  test('if the backup fails it says so', async () => {
     await guestData()
     vi.mocked(shareOrDownload).mockRejectedValueOnce(new Error('no'))
     const view = renderSignIn()
@@ -449,7 +449,7 @@ describe('los avisos', () => {
   })
 })
 
-describe('una versión nueva esperando', () => {
+describe('a new version waiting', () => {
   /** `apply` counts the times a version is told to activate. */
   const applier = () => {
     sw = fakeServiceWorker()
@@ -460,7 +460,7 @@ describe('una versión nueva esperando', () => {
     await new Promise<void>(resolve => setTimeout(resolve, 30))
   })
 
-  test('la que ya esperaba se aplica al abrir', async () => {
+  test('the one already waiting is applied on opening', async () => {
     const apply = applier()
     await newVersion(apply)
     renderSignIn()
@@ -468,7 +468,7 @@ describe('una versión nueva esperando', () => {
     expect(apply).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   })
 
-  test('se aplica si llega después del montaje', async () => {
+  test('it is applied if it arrives after mounting', async () => {
     const apply = applier()
     renderSignIn()
     await settle()
@@ -477,7 +477,7 @@ describe('una versión nueva esperando', () => {
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
   })
 
-  test('no con un entrenamiento abierto; al descartarlo, sí', async () => {
+  test('not with an open workout; on discarding it, yes', async () => {
     const apply = applier()
     await openSession()
     await newVersion(apply)
@@ -489,7 +489,7 @@ describe('una versión nueva esperando', () => {
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
   })
 
-  test.each(['Usuario', 'Contraseña'])('no si ya se escribió en %s', async field => {
+  test.each(['Usuario', 'Contraseña'])('not if something was already typed in %s', async field => {
     const apply = applier()
     const view = renderSignIn()
     await view.user.type(screen.getByLabelText(field), 'a')
@@ -498,7 +498,7 @@ describe('una versión nueva esperando', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
-  test('no mientras se comparte un respaldo, ni después', async () => {
+  test('not while a backup is being shared, nor afterwards', async () => {
     const apply = applier()
     await repos.routines.importDraft(sampleDraft(), 'Vieja')
     let shared!: (outcome: 'downloaded') => void
@@ -513,7 +513,7 @@ describe('una versión nueva esperando', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
-  test.each([true, false])('mientras se lee la base no, y después solo si no se escribió (escribió: %s)', async types => {
+  test.each([true, false])('not while the database is being read, and afterwards only if nothing was typed (typed: %s)', async types => {
     nav.standalone = false
     const apply = applier()
     await newVersion(apply)
@@ -532,7 +532,7 @@ describe('una versión nueva esperando', () => {
     expect(apply).toHaveBeenCalledTimes(types ? 0 : 1)
   })
 
-  test('no con la pregunta abierta; después de Cancelar, sí', async () => {
+  test('not with the question open; after "Cancelar", yes', async () => {
     const apply = applier()
     await guestData()
     const view = renderSignIn()
@@ -548,8 +548,8 @@ describe('una versión nueva esperando', () => {
   })
 })
 
-describe('la pregunta', () => {
-  test('la pregunta muestra las cantidades y no tiene opción elegida', async () => {
+describe('the question', () => {
+  test('the question shows the counts and has no option selected', async () => {
     await guestData(2)
     await enterAs(renderSignIn())
     const group = await question()
@@ -566,7 +566,7 @@ describe('la pregunta', () => {
     [{ routines: 1, sessions: 0 }, 'En este teléfono hay 1 rutina sin cuenta.'],
     [{ routines: 0, sessions: 1 }, 'En este teléfono hay 1 sesión sin cuenta.'],
     [{ routines: 0, sessions: 0 }, 'En este teléfono hay 2 series sin cuenta.'],
-  ])('omite lo que está en cero (%o)', async (has, text) => {
+  ])('omits what is at zero (%o)', async (has, text) => {
     const now = new Date().toISOString()
     const stamps = { createdAt: now, updatedAt: now }
     if (has.routines) await db.routines.add({ ...stamps, id: 'r', name: 'R', formatVersion: 1, isActive: true })
@@ -579,7 +579,7 @@ describe('la pregunta', () => {
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
-  test.each(['Sí, sumarlas a mi cuenta', 'No, dejarlas aparte'])('contestar "%s" entra y deja la pregunta quieta hasta la recarga', async name => {
+  test.each(['Sí, sumarlas a mi cuenta', 'No, dejarlas aparte'])('answering "%s" signs in and keeps the question still until the reload', async name => {
     await guestData()
     const view = renderSignIn()
     await enterAs(view)
@@ -590,7 +590,7 @@ describe('la pregunta', () => {
     expect(await repos.routines.list()).toHaveLength(name.startsWith('Sí') ? 0 : 1)
   })
 
-  test('con la pregunta abierta, lo que falla con `asking` deja la pregunta y se puede volver a contestar', async () => {
+  test('with the question open, what fails with `asking` leaves the question and it can be answered again', async () => {
     await guestData()
     const view = renderSignIn()
     await enterAs(view)
@@ -608,7 +608,7 @@ describe('la pregunta', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled())
   })
 
-  test('si falla sin `asking`, vuelve al formulario con el error', async () => {
+  test('if it fails without `asking`, goes back to the form with the error', async () => {
     await guestData()
     const view = renderSignIn()
     await enterAs(view)
@@ -622,7 +622,7 @@ describe('la pregunta', () => {
   })
 
   test.each(['sale bien', 'falla'])(
-    'Cancelar vuelve enseguida; otra cuenta espera a la salida anterior (%s) y no se lleva datos',
+    '"Cancelar" returns right away; another account waits for the previous sign-out (%s) and takes no data',
     async outcome => {
       await guestData()
       const beto = cloud.add('beto', PASSWORD)
@@ -656,7 +656,7 @@ describe('la pregunta', () => {
     },
   )
 
-  test('irse de la pantalla con la pregunta abierta la cancela', async () => {
+  test('leaving the screen with the question open cancels it', async () => {
     await guestData()
     const view = renderSignIn()
     await enterAs(view)
@@ -667,7 +667,7 @@ describe('la pregunta', () => {
     await waitFor(() => expect(paths()).toEqual(['/api/login', '/api/logout']))
   })
 
-  test('el doble montaje de StrictMode no cancela una pregunta recién abierta', async () => {
+  test('the StrictMode double mount does not cancel a just opened question', async () => {
     await guestData()
     const view = renderSignIn({ strict: true })
     await enterAs(view)
@@ -700,7 +700,7 @@ describe('la pregunta', () => {
     await release()
   }
 
-  test('irse mientras se contesta: si sale bien, no cancela nada', async () => {
+  test('leaving while answering: if it goes well, cancels nothing', async () => {
     await leaveWhileAnswering()
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
     await released()
@@ -709,7 +709,7 @@ describe('la pregunta', () => {
     expect(paths()).toEqual(['/api/login'])
   })
 
-  test('irse mientras se contesta: si la pregunta sigue abierta, se suelta', async () => {
+  test('leaving while answering: if the question is still open, it is released', async () => {
     await leaveWhileAnswering(async () => {
       const tree = (await repos.routines.getActiveTree())!
       await repos.sessions.start(tree.routine.id, tree.days[0].id)
@@ -720,7 +720,7 @@ describe('la pregunta', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  test('irse mientras el servidor contesta: cuando llega la pregunta, se cancela sola', async () => {
+  test('leaving while the server replies: when the question arrives, it cancels itself', async () => {
     await guestData()
     let release!: () => void
     device.beforeServer = path => (path === '/api/login' ? new Promise<void>(resolve => { release = resolve }) : undefined)
@@ -734,17 +734,17 @@ describe('la pregunta', () => {
   })
 })
 
-describe('la copia de antes de sumar los datos', () => {
+describe('the copy from before adding the data', () => {
   const COPY = 'Bajar la copia de antes de sumar los datos'
 
-  test('si quedó una en el espacio sin cuenta, se puede bajar', async () => {
+  test('if one was left in the space without an account, it can be downloaded', async () => {
     await db.snapshots.put({ id: 'antes-de-la-nube', createdAt: '2026-12-20T12:00:00.000Z', json: '{"a":1}' })
     const view = renderSignIn()
     await view.user.click(await screen.findByRole('button', { name: COPY }))
     expect(vi.mocked(shareOrDownload).mock.calls[0][0].name).toBe('respaldo-antes-de-sumar-2026-12-20.json')
   })
 
-  test('sin copia, o si no se puede leer, no aparece y el formulario sigue', async () => {
+  test('without a copy, or if it cannot be read, it does not appear and the form carries on', async () => {
     vi.spyOn(db.snapshots, 'toArray').mockRejectedValue(new Error('no se puede leer'))
     renderSignIn()
     await settle()

@@ -31,7 +31,7 @@ function fail(text: string) {
 
 const base = { dia: 'Lunes', bloque: 'Fuerza', series: '3', reps: '5' }
 
-test('agrupa días y bloques por orden de aparición y toma título y aviso del primero no vacío', () => {
+test('groups days and blocks by order of appearance and takes title and notice from the first non-empty one', () => {
   const text = csv([
     HEADER,
     row({ ...base, ejercicio: 'Sentadilla' }),
@@ -53,7 +53,7 @@ test('agrupa días y bloques por orden de aparición y toma título y aviso del 
   })
 })
 
-test('lee todos los campos opcionales de un ejercicio', () => {
+test('reads every optional field of an exercise', () => {
   const { draft } = ok(csv([
     HEADER,
     row({ ...base, ejercicio: 'Back Squat', tempo: '3-1-1', carga: 'Sem 1-2: 75 kg', descanso_seg: '180', grupo: 'A', notas: 'Bajá controlado' }),
@@ -64,7 +64,7 @@ test('lee todos los campos opcionales de un ejercicio', () => {
   })
 })
 
-test('separa alternativas con | y su nota con ::', () => {
+test('splits alternatives on | and their note on ::', () => {
   const { draft } = ok(csv([
     HEADER,
     row({ ...base, ejercicio: 'Box jump', alternativas: 'Sprint en bici 6 seg :: si preferís algo sin impacto | Kettlebell swing' }),
@@ -73,7 +73,7 @@ test('separa alternativas con | y su nota con ::', () => {
     { name: 'Sprint en bici 6 seg', note: 'si preferís algo sin impacto' }, { name: 'Kettlebell swing' }])
 })
 
-test('acepta BOM, CRLF y ; como separador', () => {
+test('accepts a BOM, CRLF and ; as the separator', () => {
   const rows = [
     HEADER,
     row({ ...base, ejercicio: 'Sentadilla', titulo_dia: 'Gym A', notas: 'una, dos', alternativas: 'Prensa :: si duele la rodilla' }),
@@ -85,7 +85,7 @@ test('acepta BOM, CRLF y ; como separador', () => {
   expect(ok(csv(rows, { sep: ';', bom: true, eol: '\r\n' })).draft).toEqual(reference)
 })
 
-test('respeta comas dentro de comillas en notas', () => {
+test('keeps commas inside quotes in notes', () => {
   const { draft } = ok(csv([
     HEADER,
     row({ ...base, ejercicio: 'Remo', notas: 'Espalda recta, codos pegados, "sin balanceo"' }),
@@ -95,12 +95,12 @@ test('respeta comas dentro de comillas en notas', () => {
 
 const SHORT_HEADER = 'dia,bloque,ejercicio,series,reps,notas'
 
-test('dos comillas seguidas dentro de una celda entre comillas son una sola', () => {
+test('two quotes in a row inside a quoted cell are a single one', () => {
   const { draft } = ok(`${SHORT_HEADER}\nLunes,Fuerza,Remo,3,5,"Bajá ""controlado"", sin apuro"\n`)
   expect(draft.days[0].items[0].notes).toBe('Bajá "controlado", sin apuro')
 })
 
-test.each([['\n'], ['\r\n']])('un salto de línea %j dentro de una celda no corta la fila', (eol) => {
+test.each([['\n'], ['\r\n']])('a %j line break inside a cell does not split the row', (eol) => {
   const text = [SHORT_HEADER, `Lunes,Fuerza,Remo,3,5,"Primera línea${eol}segunda línea"`, 'Lunes,Fuerza,Plancha,x,5,', ''].join(eol)
   expect(fail(text).errors).toEqual([expect.objectContaining({ row: 3, column: 'series' })])
   const { draft } = ok(text.replace(',x,', ',3,'))
@@ -111,11 +111,11 @@ test.each([['\n'], ['\r\n']])('un salto de línea %j dentro de una celda no cort
 test.each([
   ['en la última celda', 'Lunes,Fuerza,Remo,3,5,"sin cerrar\n'],
   ['con filas después', 'Lunes,Fuerza,"Remo,3,5,\nLunes,Fuerza,Plancha,3,5,\n'],
-])('una comilla sin cerrar %s rechaza el archivo', (_, rows) => {
+])('an unclosed quote %s rejects the file', (_, rows) => {
   expect(fail(`${SHORT_HEADER}\n${rows}`).errors).toEqual([{ message: 'El archivo tiene comillas sin cerrar.' }])
 })
 
-test('recorta espacios y trata vacío como ausente', () => {
+test('trims spaces and treats empty as absent', () => {
   const { draft } = ok(csv([
     HEADER,
     row({ ...base, dia: '  Lunes ', ejercicio: ' Sentadilla ', tempo: '   ' }),
@@ -125,20 +125,20 @@ test('recorta espacios y trata vacío como ausente', () => {
   expect(draft.days[0].items[0]).not.toHaveProperty('tempo')
 })
 
-test('el orden de las columnas y las mayúsculas del encabezado no importan', () => {
+test('column order and header capitalization do not matter', () => {
   const text = 'Ejercicio,DIA,Bloque,Reps,Series\nSentadilla,Lunes,Fuerza,5,3\n'
   expect(ok(text).draft).toEqual<RoutineDraft>({
     days: [{ name: 'Lunes', items: [{ block: 'Fuerza', name: 'Sentadilla', sets: 3, reps: '5', alternatives: [] }] }],
   })
 })
 
-test('falta una columna obligatoria en el encabezado', () => {
+test('a required column is missing from the header', () => {
   const header = HEADER.filter((h) => h !== 'series')
   const result = fail(csv([header, header.map(() => 'x')]))
   expect(result).toEqual({ ok: false, errors: [{ message: 'Al archivo le falta la columna "series".' }] })
 })
 
-test('informa todas las columnas obligatorias que faltan', () => {
+test('reports every missing required column', () => {
   const result = fail('dia,ejercicio\nLunes,Sentadilla\n')
   expect(result.errors.map((e) => e.message)).toEqual([
     'Al archivo le falta la columna "bloque".',
@@ -147,7 +147,7 @@ test('informa todas las columnas obligatorias que faltan', () => {
   ])
 })
 
-test('informa todos los errores por fila y no devuelve draft', () => {
+test('reports every error by row and returns no draft', () => {
   const rows = [HEADER]
   for (let i = 0; i < 30; i++) rows.push(row({ ...base, ejercicio: `Ejercicio ${i + 1}` }))
   rows[13] = row({ ...base, ejercicio: 'Remo', series: 'cuatro' })   // row 14
@@ -159,13 +159,13 @@ test('informa todos los errores por fila y no devuelve draft', () => {
   expect(result.errors).toHaveLength(2)
 })
 
-test.each([['0'], ['-2'], ['2.5'], ['']])('series "%s" es un error', (series) => {
+test.each([['0'], ['-2'], ['2.5'], ['']])('sets "%s" is an error', (series) => {
   const result = fail(csv([HEADER, row({ ...base, ejercicio: 'Remo', series })]))
   expect(result.errors).toHaveLength(1)
   expect(result.errors[0]).toMatchObject({ row: 2, column: 'series' })
 })
 
-test('descanso_seg vacío queda sin cronómetro; negativo o no numérico es error', () => {
+test('an empty descanso_seg means no timer; negative or non-numeric is an error', () => {
   const valid = ok(csv([
     HEADER,
     row({ ...base, ejercicio: 'A' }),
@@ -187,7 +187,7 @@ test('descanso_seg vacío queda sin cronómetro; negativo o no numérico es erro
   ])
 })
 
-test('falta bloque, reps o dia en una fila', () => {
+test('bloque, reps or dia is missing in a row', () => {
   const result = fail(csv([
     HEADER,
     row({ ...base, ejercicio: 'A', bloque: '' }),
@@ -199,7 +199,7 @@ test('falta bloque, reps o dia en una fila', () => {
   ])
 })
 
-test('un grupo repetido en filas no consecutivas del mismo día es error', () => {
+test('a group repeated in non-consecutive rows of the same day is an error', () => {
   const result = fail(csv([
     HEADER,
     row({ ...base, ejercicio: 'Sentadilla', grupo: 'A' }),
@@ -212,7 +212,7 @@ test('un grupo repetido en filas no consecutivas del mismo día es error', () =>
   expect(result.errors).toHaveLength(1)
 })
 
-test('el mismo grupo en días distintos no es error', () => {
+test('the same group on different days is not an error', () => {
   const { draft } = ok(csv([
     HEADER,
     row({ ...base, ejercicio: 'Sentadilla', grupo: 'A' }),
@@ -223,64 +223,64 @@ test('el mismo grupo en días distintos no es error', () => {
   expect(draft.days.map((d) => d.items.map((i) => i.groupKey))).toEqual([['A', 'A'], ['A', 'A']])
 })
 
-test('columnas desconocidas se ignoran con aviso', () => {
+test('unknown columns are ignored with a warning', () => {
   const header = [...HEADER, 'musculo']
   const result = ok(csv([header, [...row({ ...base, ejercicio: 'Sentadilla' }), 'piernas']]))
   expect(result.warnings).toEqual(['Se ignoró la columna "musculo".'])
   expect(result.draft.days[0].items[0]).not.toHaveProperty('musculo')
 })
 
-test('un archivo válido sin columnas desconocidas no tiene avisos', () => {
+test('a valid file without unknown columns has no warnings', () => {
   expect(ok(csv([HEADER, row({ ...base, ejercicio: 'Sentadilla' })])).warnings).toEqual([])
 })
 
-test('archivo vacío o solo encabezado', () => {
+test('an empty or header-only file', () => {
   for (const text of ['', '\n\n', csv([HEADER]), csv([HEADER, row({})])]) {
     expect(fail(text).errors).toEqual([{ message: 'El archivo no tiene ejercicios.' }])
   }
 })
 
-test('las filas en blanco no corren la numeración de la planilla', () => {
+test('blank rows do not shift the spreadsheet row numbering', () => {
   const text = csv([HEADER, row({ ...base, ejercicio: 'A' }), HEADER.map(() => ''), row({ ...base, ejercicio: 'B', series: 'x' })])
   expect(fail(text).errors).toEqual([
     expect.objectContaining({ row: 4, column: 'series' }),
   ])
 })
 
-describe('avisos de porcentaje', () => {
+describe('percentage warnings', () => {
   const warningsFor = (values: Partial<Record<string, string>>) => ok(csv([HEADER, row({ ...base, ejercicio: 'Sentadilla', ...values })])).warnings
 
-  test.each(['bajar 10%', 'RPE 8 (75%)', '130%', 'Sem 1-2: 70% · Sem 3-4: 75% y bajar', 'Sem 1-4: 70% · Sem 4-6: 80%'])('avisa que no entendió "%s"', (carga) => {
+  test.each(['bajar 10%', 'RPE 8 (75%)', '130%', 'Sem 1-2: 70% · Sem 3-4: 75% y bajar', 'Sem 1-4: 70% · Sem 4-6: 80%'])('warns that it did not understand "%s"', (carga) => {
     expect(warningsFor({ carga })).toEqual([`Fila 2 · No entendí el porcentaje de "${carga}". Se muestra como texto.`])
   })
 
-  test.each(['75%', '70-75%', 'Sem 1-2: 70% · Sem 3-4: 75%', 'Sem 1-2: 70% · Sem 3: 70 kg', '75 kg', '2', '0', ''])('no avisa con "%s"', (carga) => {
+  test.each(['75%', '70-75%', 'Sem 1-2: 70% · Sem 3-4: 75%', 'Sem 1-2: 70% · Sem 3: 70 kg', '75 kg', '2', '0', ''])('does not warn for "%s"', (carga) => {
     expect(warningsFor({ carga })).toEqual([])
   })
 
-  test('una lista que coincide con las series no avisa', () => {
+  test('a list that matches the sets does not warn', () => {
     expect(warningsFor({ series: '3', carga: '70/75/80%' })).toEqual([])
   })
 
   test.each([
     ['4', 'Hay 3 porcentajes y 4 series: las que sobran usan 80%.'],
     ['2', 'Hay 3 porcentajes y 2 series: los de más no se usan.'],
-  ])('con %s series avisa que no coinciden', (series, warning) => {
+  ])('with %s sets, warns that they do not match', (series, warning) => {
     expect(warningsFor({ series, carga: '70/75/80%' })).toEqual([`Fila 2 · ${warning}`])
   })
 
-  test('un valor bajo en una lista avisa sin frenar', () => {
+  test('a low value in a list warns without blocking', () => {
     expect(warningsFor({ series: '2', carga: '5/75%' })).toEqual(['Fila 2 · ¿5 % de tu RM? Revisá la carga'])
     expect(warningsFor({ series: '3', carga: '5/75%' })).toEqual([
       'Fila 2 · Hay 2 porcentajes y 3 series: las que sobran usan 75%.', 'Fila 2 · ¿5 % de tu RM? Revisá la carga',
     ])
   })
 
-  test('el porcentaje en reps', () => {
+  test('a percentage written in reps', () => {
     expect(warningsFor({ reps: '5 al 75%' })).toEqual(['Fila 2 · El porcentaje va en la columna carga.'])
   })
 
-  test.each([['0.75', '75'], ['0,725', '72,5'], ['1', '100'], ['1.2', '120']])('un número suelto como "%s" parece un porcentaje', (carga, percent) => {
+  test.each([['0.75', '75'], ['0,725', '72,5'], ['1', '100'], ['1.2', '120']])('a bare number such as "%s" looks like a percentage', (carga, percent) => {
     expect(warningsFor({ carga })).toEqual([`Fila 2 · "${carga}" parece un porcentaje: escribilo como ${percent}%.`])
   })
 })

@@ -83,11 +83,11 @@ def assert_no_access(response):
     assert "set-cookie" not in response.headers
 
 
-def test_health_no_pide_nada(client):
+def test_health_requires_nothing(client):
     assert client.get("/api/health").json() == {"ok": True}
 
 
-def test_entrar_devuelve_la_cuenta_y_deja_la_cookie(client, env, ana):
+def test_sign_in_returns_the_account_and_sets_the_cookie(client, env, ana):
     env.delenv("COOKIE_SECURE")
     response = login(client)
     assert response.status_code == 200
@@ -98,19 +98,19 @@ def test_entrar_devuelve_la_cuenta_y_deja_la_cookie(client, env, ana):
     assert {"httponly", "samesite=strict", "path=/api", f"max-age={MAX_AGE}", "secure"} <= set(parts)
 
 
-def test_con_COOKIE_SECURE_0_la_cookie_sirve_en_http_local(client, ana):
+def test_with_COOKIE_SECURE_0_the_cookie_works_on_local_http(client, ana):
     assert "secure" not in login(client).headers["set-cookie"].lower()
     assert client.get("/api/protected", headers={"X-Account": ana.id}).json() == {"id": ana.id}
 
 
 @pytest.mark.parametrize("typed", ["Ana", " ana ", "ANA"])
-def test_el_usuario_ignora_mayusculas_y_espacios_de_los_bordes(client, ana, typed):
+def test_username_ignores_case_and_surrounding_spaces(client, ana, typed):
     response = login(client, typed)
     assert response.status_code == 200
     assert response.json()["account"]["id"] == ana.id
 
 
-def test_usuario_inexistente_y_clave_mala_responden_igual(client, ana, monkeypatch):
+def test_unknown_user_and_wrong_password_answer_the_same(client, ana, monkeypatch):
     from server import passwords
 
     original, checked = passwords.verify_password, []
@@ -124,20 +124,20 @@ def test_usuario_inexistente_y_clave_mala_responden_igual(client, ana, monkeypat
 
 
 @pytest.mark.parametrize("username", ["", "x" * 200, "ana\x00", "señora"])
-def test_un_usuario_imposible_da_401_y_cuenta_para_la_direccion(client, ana, pg, username):
+def test_impossible_username_gets_401_and_counts_against_the_address(client, ana, pg, username):
     response = login(client, username)
     assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
     with psycopg.connect(pg) as conn:
         assert conn.execute("select username_key, length(ip_hash) from login_attempts").fetchall() == [("", 64)]
 
 
-def test_un_sustituto_suelto_en_la_clave_no_rompe_el_servidor(client, ana):
+def test_lone_surrogate_in_the_password_does_not_break_the_server(client, ana):
     raw = '{"username":"ana","password":"clave rara \\ud800"}'
     response = client.post("/api/login", content=raw, headers={"content-type": "application/json"})
     assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
 
 
-def test_clave_de_mas_de_128_caracteres_401_sin_calcular_scrypt(client, ana, monkeypatch):
+def test_password_over_128_characters_gets_401_without_computing_scrypt(client, ana, monkeypatch):
     from server import passwords
 
     monkeypatch.setattr(passwords.hashlib, "scrypt", lambda *a, **k: pytest.fail("se calculó scrypt"))
@@ -146,7 +146,7 @@ def test_clave_de_mas_de_128_caracteres_401_sin_calcular_scrypt(client, ana, mon
         assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
 
 
-def test_suspendida_con_clave_correcta_403_y_con_incorrecta_401(client, ana, pg):
+def test_suspended_account_gets_403_with_the_right_password_and_401_with_a_wrong_one(client, ana, pg):
     run_sql(pg, "update accounts set disabled_at = now()")
     right = login(client)
     assert right.status_code == 403
@@ -156,14 +156,14 @@ def test_suspendida_con_clave_correcta_403_y_con_incorrecta_401(client, ana, pg)
     assert (wrong.status_code, wrong.json()["code"]) == (401, "bad_credentials")
 
 
-def test_pedido_de_login_mal_formado_422_sin_repetir_lo_recibido(client, ana):
+def test_malformed_login_request_gets_422_without_echoing_the_input(client, ana):
     response = client.post("/api/login", json={"username": "ana", "password": 12345678})
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_request"
     assert "12345678" not in response.text
 
 
-def test_sin_cookie_o_sin_X_Account_401(client, ana):
+def test_without_cookie_or_X_Account_401(client, ana):
     assert_no_access(client.get("/api/protected"))
     assert_no_access(client.get("/api/protected", headers={"X-Account": ana.id}))
     login(client)
@@ -171,7 +171,7 @@ def test_sin_cookie_o_sin_X_Account_401(client, ana):
     assert_no_access(client.post("/api/logout"))
 
 
-def test_X_Account_de_otra_cuenta_401_sin_tocar_la_cookie_ni_los_datos(api, make_account, pg):
+def test_X_Account_of_another_account_gets_401_without_touching_cookie_or_data(api, make_account, pg):
     other = make_account("beto")
     before = everything(pg)
     body = {"schema": 1, "cursor": 0, "changes": [put("routines", routine())]}
@@ -184,7 +184,7 @@ def test_X_Account_de_otra_cuenta_401_sin_tocar_la_cookie_ni_los_datos(api, make
 
 
 @pytest.mark.parametrize("path", ["/api/sync", "/api/logout"])
-def test_sin_credenciales_validas_401_sin_abrir_la_base(api, env, monkeypatch, path):
+def test_without_valid_credentials_401_without_opening_the_database(api, env, monkeypatch, path):
     good, mine = api.cookies["gym"], api.account.id
     api.cookies.clear()
     del api.headers["X-Account"]
@@ -208,7 +208,7 @@ def test_sin_credenciales_validas_401_sin_abrir_la_base(api, env, monkeypatch, p
         "update accounts set disabled_at = now()",
     ],
 )
-def test_un_sync_que_esperaba_mientras_se_cerraba_la_sesion_no_escribe_ni_repone_la_cookie(api, pg, change):
+def test_sync_waiting_while_the_session_was_closed_neither_writes_nor_resets_the_cookie(api, pg, change):
     body = {"schema": 1, "cursor": 0, "changes": [put("routines", routine())]}
     response = while_queued(
         pg, api.account.id, lambda: api.post("/api/sync", json=body), lambda conn: conn.execute(change)
@@ -225,13 +225,13 @@ def test_un_sync_que_esperaba_mientras_se_cerraba_la_sesion_no_escribe_ni_repone
         "delete from accounts",
     ],
 )
-def test_session_version_vieja_cuenta_suspendida_o_borrada_401(api, pg, change):
+def test_old_session_version_suspended_or_deleted_account_gets_401(api, pg, change):
     assert api.get("/api/protected").status_code == 200
     run_sql(pg, change)
     assert_no_access(api.get("/api/protected"))
 
 
-def test_cookie_alterada_o_firmada_con_otra_clave_401(client, env, ana):
+def test_tampered_cookie_or_signed_with_another_key_gets_401(client, env, ana):
     login(client)
     good = client.cookies["gym"]
     # a character in the middle of the signature: changing the last one can give the same bytes
@@ -240,11 +240,11 @@ def test_cookie_alterada_o_firmada_con_otra_clave_401(client, env, ana):
         assert_no_access(get(client, bad, ana.id))
 
 
-def test_cookie_vencida_401(client, env, ana):
+def test_expired_cookie_401(client, env, ana):
     assert_no_access(get(client, signed(env, f"{ana.id}:1", age=MAX_AGE + 60), ana.id))
 
 
-def test_sync_renueva_la_cookie_y_las_demas_rutas_privadas_no(api, env):
+def test_sync_renews_the_cookie_and_other_private_routes_do_not(api, env):
     stale = signed(env, f"{api.account.id}:1")
     api.cookies.clear()
     headers = {"cookie": f"gym={stale}"}
@@ -256,7 +256,7 @@ def test_sync_renueva_la_cookie_y_las_demas_rutas_privadas_no(api, env):
     assert re.match(r"gym=([^;]+)", cookie).group(1) != stale
 
 
-def test_logout_borra_la_cookie(api):
+def test_logout_deletes_the_cookie(api):
     response = api.post("/api/logout")
     assert response.status_code == 204
     cookies = response.headers.get_list("set-cookie")
@@ -265,14 +265,14 @@ def test_logout_borra_la_cookie(api):
     assert api.get("/api/protected").status_code == 401
 
 
-def test_solo_la_duena_pasa_require_owner(api, api_for, pg):
+def test_only_the_owner_passes_require_owner(api, api_for, pg):
     response = api.get("/api/solo-duena")
     assert (response.status_code, response.json()["code"]) == (403, "not_owner")
     run_sql(pg, "update accounts set is_owner = true where id = %s", [api.account.id])
     assert api.get("/api/solo-duena").json() == {"id": api.account.id}
 
 
-def test_un_usuario_repetido_409(make_account):
+def test_repeated_username_409(make_account):
     from server.errors import ApiError
 
     make_account("Ana")
@@ -281,7 +281,7 @@ def test_un_usuario_repetido_409(make_account):
     assert (taken.value.status, taken.value.code) == (409, "username_taken")
 
 
-def test_acentos_compuestos_y_descompuestos_son_la_misma_clave(client, make_account):
+def test_composed_and_decomposed_accents_are_the_same_password(client, make_account):
     composed = unicodedata.normalize("NFC", "canción del ñandú")
     decomposed = unicodedata.normalize("NFD", composed)
     assert composed != decomposed
@@ -291,7 +291,7 @@ def test_acentos_compuestos_y_descompuestos_son_la_misma_clave(client, make_acco
     assert login(client, "beto", composed).status_code == 200
 
 
-def test_una_ruta_que_no_existe_responde_json(client):
+def test_unknown_route_answers_json(client):
     response = client.get("/api/no-existe")
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
@@ -306,7 +306,7 @@ def run_server_import(env_vars):
 
 @pytest.mark.parametrize("missing", ["DATABASE_URL", "COOKIE_SECRET"])
 @pytest.mark.parametrize("empty", [False, True])
-def test_sin_DATABASE_URL_o_COOKIE_SECRET_no_arranca(missing, empty):
+def test_without_DATABASE_URL_or_COOKIE_SECRET_it_does_not_start(missing, empty):
     env_vars = {k: v for k, v in ENV.items() if k != missing}
     if empty:
         env_vars[missing] = ""
@@ -317,7 +317,7 @@ def test_sin_DATABASE_URL_o_COOKIE_SECRET_no_arranca(missing, empty):
         assert value not in result.stderr + result.stdout
 
 
-def test_sin_APP_ACCESS_CODE_ni_ANTHROPIC_API_KEY_arranca_igual():
+def test_without_APP_ACCESS_CODE_or_ANTHROPIC_API_KEY_it_still_starts():
     result = run_server_import(ENV)
     assert result.returncode == 0, result.stderr
 
@@ -326,19 +326,19 @@ def test_sin_APP_ACCESS_CODE_ni_ANTHROPIC_API_KEY_arranca_igual():
 PRODUCTION = {**{k: v for k, v in ENV.items() if k != "COOKIE_SECURE"}, "COOKIE_SECRET": "x" * 32}
 
 
-def test_con_un_secreto_corto_el_servidor_no_arranca_y_no_lo_muestra():
+def test_with_a_short_secret_the_server_does_not_start_and_does_not_show_it():
     result = run_server_import({**PRODUCTION, "COOKIE_SECRET": "z" * 31})
     assert result.returncode != 0
     assert "COOKIE_SECRET" in result.stderr and "secrets.token_hex(32)" in result.stderr
     assert "z" * 31 not in result.stderr + result.stdout
 
 
-def test_con_el_largo_justo_arranca():
+def test_with_exactly_the_minimum_length_it_starts():
     result = run_server_import(PRODUCTION)
     assert result.returncode == 0, result.stderr
 
 
-def test_en_local_con_COOKIE_SECURE_0_se_acepta_corta():
+def test_locally_with_COOKIE_SECURE_0_a_short_secret_is_accepted():
     result = run_server_import({**ENV, "COOKIE_SECRET": "corto"})
     assert result.returncode == 0, result.stderr
 
@@ -355,7 +355,7 @@ def test_en_local_con_COOKIE_SECURE_0_se_acepta_corta():
         ("delete from accounts", None, False),
     ],
 )
-def test_current_account_dice_si_la_sesion_sigue_vigente(ana, pg, change, version, current):
+def test_current_account_tells_whether_the_session_is_still_valid(ana, pg, change, version, current):
     from server.auth import current_account
     from server.db import connect
     from server.errors import ApiError
@@ -384,7 +384,7 @@ def test_current_account_dice_si_la_sesion_sigue_vigente(ana, pg, change, versio
         ("/api/password", {"current": PASSWORD, "next": "x" * 1025}),
     ],
 )
-def test_un_texto_enorme_se_rechaza_sin_mirarlo_ni_repetirlo(client, ana, monkeypatch, path, body):
+def test_huge_text_is_rejected_without_inspecting_or_echoing_it(client, ana, monkeypatch, path, body):
     """Normalizing a million characters takes more than a second: the length is checked first."""
     assert login(client).status_code == 200
     monkeypatch.setattr(passwords, "_normalize", lambda _: pytest.fail("se normalizó"))

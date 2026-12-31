@@ -90,7 +90,7 @@ async function reloadAndSync(page: Page): Promise<void> {
 
 const names = async (page: Page) => (await rows(page, 'foodEntries')).map((e) => String(e.name)).sort()
 
-test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corregir y borrar', async ({ browser }) => {
+test('on the iPhone: set a goal, log by unit, by grams and a custom food, edit and delete', async ({ browser }) => {
   const { page } = await connected(browser, 'iphone')
   await expect(card(page)).toContainText('Todavía sin objetivo')
   await setGoal(page, '2.200')
@@ -149,7 +149,7 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
 // Lower is what is left with the keyboard open. Each size opens its own browser: shrinking one with this screen open
 // leaves Linux WebKit zooming the page out endlessly (in iPhone Safari, rotating or opening the keyboard does not).
 for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { width: 320, height: 400 }]) {
-  test(`al buscar se desplaza la lista y lo demás queda quieto, a ${size.width}x${size.height}`, async ({ browser }) => {
+  test(`searching scrolls the list and the rest stays put, at ${size.width}x${size.height}`, async ({ browser }) => {
     const { page } = await connected(browser, 'iphone', size)
     await page.getByRole('link', { name: 'Agregar a almuerzo' }).click()
     const search = page.getByRole('searchbox', { name: 'Buscar alimento' })
@@ -169,7 +169,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { 
   })
 }
 
-test('lo anotado sin señal sigue al recargar y, cuando vuelve, se ve en la compu', async ({ browser }) => {
+test('what was logged offline is still there after reloading and, once back online, shows up on the computer', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const computer = await connected(browser, 'computer')
   await note(iphone.page, 'Desayuno', 'Banana')
@@ -193,7 +193,7 @@ test('lo anotado sin señal sigue al recargar y, cuando vuelve, se ve en la comp
   expect(synced.foodEntries).toHaveLength(2)
 })
 
-test('lo borrado en uno desaparece en el otro y, del objetivo cambiado en los dos, queda el más nuevo', async ({ browser }) => {
+test('what is deleted on one disappears on the other and, of the goal changed on both, the newer one stays', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const computer = await connected(browser, 'computer')
   await note(iphone.page, 'Desayuno', 'Banana')
@@ -222,7 +222,7 @@ test('lo borrado en uno desaparece en el otro y, del objetivo cambiado en los do
   expect(synced.calorieGoals).toEqual([expect.objectContaining({ kcal: 2500 })])
 })
 
-test('con "atrás" del navegador no se vuelve a la búsqueda ni se anota dos veces', async ({ browser }) => {
+test('the browser\'s "back" does not return to the search or log twice', async ({ browser }) => {
   const { page } = await connected(browser, 'iphone')
   const sections = page.getByRole('navigation', { name: 'Secciones' })
   const tabs = async () => {
@@ -266,7 +266,7 @@ test('con "atrás" del navegador no se vuelve a la búsqueda ni se anota dos vec
   await backLeavesFood(1)
 })
 
-test('el respaldo trae la comida a los dos, y uno de antes de Comida la deja como está', async ({ browser }) => {
+test('the backup brings the food back to both, and one made before Food leaves it as it is', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const computer = await connected(browser, 'computer')
   await setGoal(iphone.page, '2.200')

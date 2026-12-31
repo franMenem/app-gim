@@ -11,7 +11,7 @@ afterEach(() => {
 describe.each([['sin Web Locks', false], ['con Web Locks', true]])('%s', (_name, withLocks) => {
   const setUp = () => void (withLocks && (uninstall = installFakeLocks()))
 
-  test('inTurn corre de a uno, en orden, y un fallo no traba al siguiente', async () => {
+  test('inTurn runs one at a time, in order, and a failure does not block the next one', async () => {
     setUp()
     const calls: string[] = []
     let release!: () => void
@@ -30,7 +30,7 @@ describe.each([['sin Web Locks', false], ['con Web Locks', true]])('%s', (_name,
     expect(calls).toEqual(['entra', 'termina', 'sigue'])
   })
 
-  test('la pregunta está abierta hasta que se suelta, y no traba el turno', async () => {
+  test('the question is open until it is released, and does not block the lock', async () => {
     setUp()
     expect(await questionOpen()).toBe(false)
     const release = await holdQuestion()
@@ -46,7 +46,7 @@ describe.each([['sin Web Locks', false], ['con Web Locks', true]])('%s', (_name,
   })
 })
 
-test('la pregunta abierta en otra pestaña también cuenta', async () => {
+test('the question open in another tab also counts', async () => {
   uninstall = installFakeLocks()
   let close!: () => void
   const other = navigator.locks.request('cuentas:pregunta', { mode: 'shared' }, () => new Promise<void>(resolve => { close = resolve }))

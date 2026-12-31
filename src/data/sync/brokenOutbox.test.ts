@@ -75,15 +75,15 @@ async function brokenSession() {
   return session
 }
 
-describe('una anotación sin valor', () => {
-  test('se lee como pendiente, armada desde la fila', async () => {
+describe('a record without a value', () => {
+  test('reads as pending, built from the row', async () => {
     const session = await brokenSession()
     const notes = await readNotes(phone.db)
     expect(notes.every(Boolean)).toBe(true)
     expect(notes.find((n) => n.key === `sessions:${session.id}`)).toMatchObject({ table: 'sessions', id: session.id, op: 'put' })
   })
 
-  test('el cambio sube igual y la anotación se va', async () => {
+  test('the change uploads all the same and the record goes away', async () => {
     const session = await brokenSession()
     expect(await syncNow(phone.db, phone.api)).toBe('ok')
     expect(await phone.db.outbox.count()).toBe(0)
@@ -91,7 +91,7 @@ describe('una anotación sin valor', () => {
     expect(await other.db.sessions.get(session.id)).toMatchObject({ notes: 'sin subir' })
   })
 
-  test('algo del servidor más viejo no le pisa el cambio local', async () => {
+  test('something older from the server does not overwrite the local change', async () => {
     const session = await brokenSession()
     const local = (await phone.db.sessions.get(session.id))!
     const older = { ...local, notes: 'del otro', updatedAt: '2020-01-01T00:00:00.000Z' }
@@ -100,7 +100,7 @@ describe('una anotación sin valor', () => {
     expect(await readNotes(phone.db)).toContainEqual(expect.objectContaining({ key: `sessions:${session.id}` }))
   })
 
-  test('un borrado roto sigue siendo un borrado', async () => {
+  test('a broken deletion is still a deletion', async () => {
     const { session } = await startWorkout(phone)
     await syncNow(phone.db, phone.api)
     await phone.sessions.discard(session.id)
@@ -110,7 +110,7 @@ describe('una anotación sin valor', () => {
     expect(await other.db.sessions.get(session.id)).toBeUndefined()
   })
 
-  test('el recordatorio, el respaldo y volver a conectar no fallan', async () => {
+  test('the reminder, the backup and reconnecting do not fail', async () => {
     await disconnect(phone)
     await brokenSession()
     await expect(backupReminderDue(new Date(), phone.db)).resolves.toBeTypeOf('boolean')
@@ -120,7 +120,7 @@ describe('una anotación sin valor', () => {
   })
 })
 
-test('rearma la anotación de cualquier tabla que se sincronice, guardada o borrada', async () => {
+test('rebuilds the record of any synced table, saved or deleted', async () => {
   const updatedAt = '2026-12-01T12:00:00.000Z'
   await phone.db.outbox.clear()
   for (const table of SYNCED_TABLES) {

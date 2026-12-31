@@ -5,33 +5,33 @@ import { entry } from './testFixtures'
 const bread: FoodOption = { id: 'pan', name: 'Pan', kcal: 270, protein: 9, measure: 'g', unitName: 'rodaja/rodajas', unitGrams: 30 }
 const oil: FoodOption = { id: 'aceite', name: 'Aceite', kcal: 884, measure: 'ml' }
 
-describe('cantidad', () => {
-  it('arranca en 1 unidad, o en 100 g', () => {
+describe('amount', () => {
+  it('starts at 1 unit, or at 100 g', () => {
     expect(startAmount(bread)).toEqual({ mode: 'units', text: '1', grams: 30, unitGrams: 30 })
     expect(startAmount(oil)).toEqual({ mode: 'grams', text: '100', grams: 100 })
   })
 
-  it('arranca con la última: unidades con el peso actual, o gramos', () => {
+  it('starts with the last one: units with the current weight, or grams', () => {
     expect(startAmount(bread, { grams: 50, units: 2 })).toMatchObject({ mode: 'units', text: '2', grams: 60 })
     expect(startAmount(bread, { grams: 45 })).toMatchObject({ mode: 'grams', text: '45', grams: 45 })
     expect(startAmount(oil, { grams: 50, units: 2 })).toMatchObject({ mode: 'grams', text: '50', grams: 50 })
   })
 
-  it('cambiar de forma convierte y conserva los gramos exactos', () => {
+  it('switching mode converts and keeps the exact grams', () => {
     const grams = startAmount(bread, { grams: 100 })
     const units = switchMode(grams, 'units')
     expect(units).toMatchObject({ mode: 'units', text: '3,33', grams: 100 })
     expect(switchMode(units, 'grams')).toMatchObject({ text: '100', grams: 100 })
   })
 
-  it('lo escrito manda', () => {
+  it('what is typed wins', () => {
     expect(setAmountText(startAmount(bread), '1,5')).toMatchObject({ text: '1,5', grams: 45 })
     expect(setAmountText(startAmount(oil), '1.500')).toMatchObject({ grams: 1500 })
     expect(setAmountText(startAmount(oil), '').grams).toBeUndefined()
     expect(switchMode(setAmountText(startAmount(bread), 'x'), 'grams')).toMatchObject({ mode: 'grams', text: 'x' })
   })
 
-  it('+ y − mueven de a media unidad o 10 g, desde lo que se ve y sin pasar de 0', () => {
+  it('+ and − move by half a unit or 10 g, from what is shown and without going below 0', () => {
     expect(stepAmount(startAmount(bread), 1)).toMatchObject({ text: '1,5', grams: 45 })
     expect(stepAmount(startAmount(bread), -1)).toMatchObject({ text: '0,5', grams: 15 })
     expect(stepAmount(stepAmount(startAmount(bread), -1), -1)).toMatchObject({ text: '0', grams: 0 })
@@ -43,7 +43,7 @@ describe('cantidad', () => {
     expect(stepAmount(third, 1).grams).toBeCloseTo(3.83 * 30, 10)
   })
 
-  it('más de 0 y hasta 5.000 g, con el motivo', () => {
+  it('more than 0 and up to 5,000 g, with the reason', () => {
     const at = (text: string, option = oil) => amountError(setAmountText(startAmount(option), text), option.measure)
     expect(at('5.000')).toBeUndefined()
     expect(at('0,1')).toBeUndefined()
@@ -54,7 +54,7 @@ describe('cantidad', () => {
     expect(at('dos')).toBe('Escribí un número.')
   })
 
-  it('singular hasta 1, plural desde ahí', () => {
+  it('singular up to 1, plural above that', () => {
     expect(unitsText(0.5, 'unidad/unidades')).toBe('0,5 unidad')
     expect(unitsText(1, 'porción/porciones')).toBe('1 porción')
     expect(unitsText(1.5, 'unidad/unidades')).toBe('1,5 unidades')
@@ -62,7 +62,7 @@ describe('cantidad', () => {
     expect(unitsText(1.001, 'unidad/unidades')).toBe('1 unidad')
   })
 
-  it('la copia que se anota: por unidades lleva units y unitName', () => {
+  it('the copy that gets logged: by units it carries units and unitName', () => {
     expect(entryData(bread, startAmount(bread))).toEqual({ foodId: 'pan', name: 'Pan', grams: 30, kcalPer100: 270,
       proteinPer100: 9, measure: 'g', units: 1, unitName: 'rodaja/rodajas' })
     expect(entryData(oil, startAmount(oil))).toStrictEqual({ foodId: 'aceite', name: 'Aceite', grams: 100, kcalPer100: 884,
@@ -71,7 +71,7 @@ describe('cantidad', () => {
     expect(entryData(oil, setAmountText(startAmount(oil), '0'))).toBeUndefined()
   })
 
-  it('lo anotado se edita con sus valores y el peso de unidad que tenía', () => {
+  it('a log entry is edited with its values and the unit weight it had', () => {
     const saved = entry({ foodId: 'pan', name: 'Pan de antes', grams: 50, kcalPer100: 250, units: 2, unitName: 'rodaja/rodajas' })
     const option = entryOption(saved)
     expect(option).toMatchObject({ id: 'pan', name: 'Pan de antes', kcal: 250, unitGrams: 25 })
@@ -81,7 +81,7 @@ describe('cantidad', () => {
     expect(switchMode(amount, 'grams')).toMatchObject({ text: '50', grams: 50 })
   })
 
-  it('anotado por gramos solo tiene gramos', () => {
+  it('an entry logged by grams has only grams', () => {
     const saved = entry({ grams: 123.456 })
     expect(entryOption(saved).unitGrams).toBeUndefined()
     expect(entryAmount(saved)).toEqual({ mode: 'grams', text: '123,46', grams: 123.456 })
@@ -89,7 +89,7 @@ describe('cantidad', () => {
   })
 })
 
-it('el origen de los de la tabla; los propios no tienen', () => {
+it('the origin note of the foods from the table; custom ones have none', () => {
   const base = 'Es un valor promedio: cambia según la receta y el tamaño. Si sabés el peso, usá gramos.'
   expect(originNote('direct', 'g')).toBe(base)
   expect(originNote('similar', 'g')).toBe(`${base} No hay datos de este alimento: usamos los de uno parecido.`)

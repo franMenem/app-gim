@@ -50,7 +50,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 }
 
 for (const width of [390, 320]) {
-  test(`lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo dispositivo, a ${width} px`, async ({ browser }) => {
+  test(`injury, bodyweight, marked exercise and reviewed 1RM, the same on the second device, at ${width} px`, async ({ browser }) => {
     const { page } = await Device.open(browser, 'iphone', 4380, API, undefined, sized(width, 664))
     await enterAs(page, 'ana')
     await importRoutine(page, routineFile)

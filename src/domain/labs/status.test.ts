@@ -28,13 +28,13 @@ test.each([
   // no reference, inverted, ambiguous
   ['90', undefined, 'no-ref'], ['90', '  ', 'no-ref'], ['Negativo', undefined, 'no-ref'],
   ['90', '110 a 70', 'compare'], ['6.500', '4000 a 10000', 'compare'], ['5000', '4.000 - 10.000', 'compare'],
-])('%j con %j: %s', (value, ref, expected) => expect(evaluate(row(value, ref))).toBe(expected))
+])('%j with %j: %s', (value, ref, expected) => expect(evaluate(row(value, ref))).toBe(expected))
 
-test('usa la unidad del renglón', () => {
+test("uses the row's unit", () => {
   expect(evaluate(row('90', '70 a 110 mg/dL', { unit: 'mg/dl' }))).toBe('within')
 })
 
-test('etiquetas y grupos', () => {
+test('labels and groups', () => {
   expect(STATUS_LABEL).toEqual({
     within: 'Dentro del rango', above: '↑ Por encima', below: '↓ Por debajo', compare: 'Compará vos',
     match: 'Coincide con la referencia', 'no-ref': 'Sin referencia',
@@ -52,17 +52,17 @@ const results = [
   row('60', '70 a 110', { id: 'fuera2' }),
 ]
 
-test('orden: alerta, fuera, comparar, sin referencia, dentro, sin alterar la lista', () => {
+test('order: alert, outside, compare, no reference, within, without altering the list', () => {
   expect(sortResults(results).map((r) => r.id)).toEqual(['alerta', 'fuera', 'fuera2', 'comparar', 'sinref', 'dentro'])
   expect(results[0].id).toBe('dentro')
 })
 
-test('conteos y aviso', () => {
+test('counts and alert flag', () => {
   expect(summarize(results)).toEqual({ outside: 2, compare: 1, noRef: 1, within: 2, hasAlert: true })
   expect(summarize([])).toEqual({ outside: 0, compare: 0, noRef: 0, within: 0, hasAlert: false })
 })
 
-test('aviso de arriba de los resultados', () => {
+test('warning above the results', () => {
   expect(warningKind(results)).toBe('alert')
   expect(warningKind([results[3]])).toBe('review')
   expect(warningKind([results[2]])).toBe('review')

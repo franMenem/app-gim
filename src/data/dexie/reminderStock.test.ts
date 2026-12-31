@@ -20,14 +20,14 @@ beforeEach(async () => {
 })
 afterEach(() => vi.useRealTimers())
 
-describe('varias horas', () => {
-  test('una sola hora y sin cuenta no escribe plan', async () => {
+describe('several times', () => {
+  test('a single time and no count writes no plan', async () => {
     const { id } = await reminders.create(base)
     expect(await db.reminderPlans.count()).toBe(0)
     expect(await hours(id)).toEqual([{ slot: '', time: '09:00' }])
   })
 
-  test('la primera es la de siempre, las otras llevan identificador propio y las dos filas la misma fecha', async () => {
+  test('the first is the usual one, the others have their own identifier and both rows the same date', async () => {
     const created = await reminders.create({ ...base, times: times('09:00', '21:00', '15:00') })
     const plan = (await db.reminderPlans.get(created.id))!
     expect(plan).toMatchObject({ mainSlot: '', mainTime: '09:00', updatedAt: created.updatedAt })
@@ -38,7 +38,7 @@ describe('varias horas', () => {
     expect(found.every(t => !t.slot.includes(':'))).toBe(true)
   })
 
-  test('cambiar una hora conserva su identificador y lo marcado', async () => {
+  test('changing a time keeps its identifier and what was marked', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     const [main, night] = await hours(id)
     await reminders.markTaken(id, DAY, night.slot)
@@ -47,7 +47,7 @@ describe('varias horas', () => {
     expect(await db.reminderLogs.get(`${id}:${DAY}:${night.slot}`)).toBeDefined()
   })
 
-  test('borrar la principal: la que queda conserva su identificador y su estado, y el vacío no vuelve', async () => {
+  test('deleting the main one: the remaining one keeps its identifier and state, and the empty one does not come back', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     const [main, night] = await hours(id)
     await reminders.markTaken(id, DAY, main.slot)
@@ -62,7 +62,7 @@ describe('varias horas', () => {
     expect((await hours(id)).some(t => t.slot === '')).toBe(false)
   })
 
-  test('volver a una sola hora, la de siempre, borra el plan con la misma fecha', async () => {
+  test('going back to a single time, the usual one, deletes the plan with the same date', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     at(`${DAY}T08:01:00`)
     await reminders.update(id, { ...base, times: [(await hours(id))[0]] })
@@ -71,20 +71,20 @@ describe('varias horas', () => {
     expect(note).toMatchObject({ op: 'delete', updatedAt: (await db.reminders.get(id))!.updatedAt })
   })
 
-  test('sin lista de horas, guardar cambia la principal y deja las demás', async () => {
+  test('without a list of times, saving changes the main one and leaves the rest', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     await reminders.update(id, { ...base, timeOfDay: '10:00' })
     expect((await hours(id)).map(t => t.time)).toEqual(['10:00', '21:00'])
   })
 
-  test('horas repetidas, más de 6 o mal escritas no se guardan', async () => {
+  test('repeated times, more than 6 or badly written ones are not saved', async () => {
     for (const bad of [times('09:00', '09:00'), times(), times('9:00'), times('01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00')]) {
       await expect(reminders.create({ ...base, times: bad })).rejects.toThrow('Aviso inválido')
     }
     expect(await db.reminders.count()).toBe(0)
   })
 
-  test('marcar por hora guarda cuántas había, y deshacer saca solo esa', async () => {
+  test('marking by time stores how many there were, and undoing removes only that one', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     const night = (await hours(id))[1]
     expect(await reminders.markTaken(id, DAY, night.slot)).toMatchObject({ id: `${id}:${DAY}:${night.slot}`, dayTimes: 2 })
@@ -93,7 +93,7 @@ describe('varias horas', () => {
     expect((await db.reminderLogs.toArray()).map(l => l.id)).toEqual([`${id}:${DAY}`])
   })
 
-  test('pausar desde un aparato atrasado no revierte las horas extra ni la principal del plan', async () => {
+  test("pausing from a device that is behind does not revert the extra times or the plan's main one", async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     // the new plan arrived and the reminder not yet
     const plan = (await db.reminderPlans.get(id))!
@@ -105,7 +105,7 @@ describe('varias horas', () => {
     expect((await db.outbox.get(`reminderPlans:${id}`))!.updatedAt).toBe(plan.updatedAt)
   })
 
-  test('borrar la principal anota su hora: pausar desde un aparato atrasado no la revive ni pierde la que quedó', async () => {
+  test('deleting the main one records its time: pausing from a device behind does not revive it or lose the remaining one', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     const [, night] = await hours(id)
     const stale = (await db.reminders.get(id))!
@@ -118,7 +118,7 @@ describe('varias horas', () => {
     expect((await db.reminders.get(id))!.timeOfDay).toBe('21:00')
   })
 
-  test('si una hora borrada vuelve a ser la principal, deja de estar anotada', async () => {
+  test('if a deleted time becomes the main one again, it is no longer recorded', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
     const [, night] = await hours(id)
     await reminders.update(id, { ...base, times: [night] })
@@ -127,18 +127,18 @@ describe('varias horas', () => {
     expect((await hours(id)).map(t => t.time)).toEqual(['09:00'])
   })
 
-  test('las vistas salen por la primera hora y después el nombre', async () => {
+  test('views are ordered by first time and then by name', async () => {
     await reminders.create({ ...base, name: 'Zinc', timeOfDay: '07:00' })
     await reminders.create({ ...base, name: 'Magnesio', times: times('21:00', '06:00') })
     expect((await reminders.views()).map(v => v.reminder.name)).toEqual(['Magnesio', 'Zinc'])
   })
 })
 
-describe('la cuenta', () => {
+describe('the count', () => {
   const tracked = () => reminders.create({ ...base, stock: { ...STOCK, count: 300 } })
   const left = async (id: string) => (await view(id)).stock?.remaining
 
-  test('activarla carga lo que hay, marcar resta una dosis y desmarcar la devuelve', async () => {
+  test('turning it on loads what there is, marking subtracts a dose and unmarking gives it back', async () => {
     const { id } = await tracked()
     expect(await left(id)).toBe(300)
     at(`${DAY}T09:00:00`)
@@ -148,7 +148,7 @@ describe('la cuenta', () => {
     expect(await left(id)).toBe(300)
   })
 
-  test('cambiar la dosis no cambia lo que ya se descontó', async () => {
+  test('changing the dose does not change what was already deducted', async () => {
     const { id } = await tracked()
     at(`${DAY}T09:00:00`)
     expect(await reminders.markTaken(id, DAY)).toMatchObject({ amount: 5 })
@@ -156,7 +156,7 @@ describe('la cuenta', () => {
     expect(await left(id)).toBe(295)
   })
 
-  test('una dosis de menos de 0,01 o con más de 2 decimales no se guarda', async () => {
+  test('a dose under 0.01 or with more than 2 decimals is not saved', async () => {
     for (const dose of [0, 0.009, 1.005, -1]) {
       await expect(reminders.create({ ...base, stock: { ...STOCK, dose, count: 1 } })).rejects.toThrow('Aviso inválido')
     }
@@ -167,7 +167,7 @@ describe('la cuenta', () => {
     expect(await db.stockEvents.count()).toBe(0)
   })
 
-  test('con el reloj atrasado, lo anotado después de un conteo sigue contando', async () => {
+  test('with the clock behind, what is recorded after a count still counts', async () => {
     at(`${DAY}T10:00:00`)
     const { id } = await tracked()
     at(`${DAY}T09:00:00`)
@@ -177,7 +177,7 @@ describe('la cuenta', () => {
     expect(Date.parse(bought.happenedAt)).toBe(Date.parse(count.happenedAt) + 1)
   })
 
-  test('con el reloj atrasado, un conteo queda después de lo que ya estaba tomado', async () => {
+  test('with the clock behind, a count lands after what was already taken', async () => {
     at(`${DAY}T10:00:00`)
     const { id } = await tracked()
     at(`${DAY}T11:00:00`)
@@ -187,7 +187,7 @@ describe('la cuenta', () => {
     expect(await left(id)).toBe(50)
   })
 
-  test('comprar, corregir y borrar un movimiento', async () => {
+  test('buy, correct and delete a stock event', async () => {
     const { id } = await tracked()
     at(`${DAY}T10:00:00`)
     const bought = await reminders.addStock(id, 100)
@@ -202,12 +202,12 @@ describe('la cuenta', () => {
     expect((await db.outbox.get(`stockEvents:${bought.id}`))!.op).toBe('delete')
   })
 
-  test('sin cuenta no se puede anotar una compra', async () => {
+  test('without a count, a purchase cannot be recorded', async () => {
     const { id } = await reminders.create(base)
     await expect(reminders.addStock(id, 1)).rejects.toThrow()
   })
 
-  test('apagarla deja el plan solo si hace falta, y no borra los movimientos', async () => {
+  test('turning it off keeps the plan only if needed, and does not delete the stock events', async () => {
     const { id } = await tracked()
     await reminders.update(id, { ...base, stock: null })
     expect(await db.reminderPlans.count()).toBe(0)
@@ -215,13 +215,13 @@ describe('la cuenta', () => {
     expect((await view(id)).stock).toBeUndefined()
   })
 
-  test('guardar sin tocar la cuenta la conserva', async () => {
+  test('saving without touching the count keeps it', async () => {
     const { id } = await tracked()
     await reminders.update(id, { ...base, name: 'Otra' })
     expect(await db.reminderPlans.get(id)).toMatchObject(STOCK)
   })
 
-  test('borrar el aviso borra el plan y los movimientos, no lo tomado, y todo queda por subir', async () => {
+  test('deleting the reminder deletes the plan and stock events, not the taken log, and all is left to upload', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00'), stock: { ...STOCK, count: 30 } })
     const night = (await hours(id))[1]
     await reminders.markTaken(id, DAY, night.slot)

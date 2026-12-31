@@ -163,7 +163,7 @@ def one(world):
 # --- plan ----------------------------------------------------------------------------------------
 
 
-def test_planear_deja_un_renglon_por_aviso_dispositivo_y_dia_y_repetir_no_duplica(world):
+def test_planning_leaves_one_row_per_reminder_device_and_day_and_repeating_does_not_duplicate(world):
     world.device()
     world.device("e2", zone="Europe/Madrid")
     world.reminder(time_of_day="13:00")
@@ -176,14 +176,14 @@ def test_planear_deja_un_renglon_por_aviso_dispositivo_y_dia_y_repetir_no_duplic
     assert world.rows() == first
 
 
-def test_solo_se_planean_horas_futuras(world):
+def test_only_future_times_are_planned(world):
     world.device()
     world.reminder(time_of_day="09:00")
     world.plan(at("14:00"))  # created at 14:00 for 9:00: it does not go off today
     assert world.rows() == []
 
 
-def test_un_dispositivo_dado_de_baja_no_se_planea(world):
+def test_deactivated_device_is_not_planned(world):
     world.device()
     world.run("update push_devices set gone_at = now()")
     world.reminder()
@@ -191,7 +191,7 @@ def test_un_dispositivo_dado_de_baja_no_se_planea(world):
     assert world.rows() == []
 
 
-def test_se_planean_los_primeros_50_avisos_activos_por_id(world):
+def test_the_first_50_active_reminders_by_id_are_planned(world):
     world.device()
     for number in range(52):
         world.reminder(f"a{number:02d}")
@@ -209,14 +209,14 @@ def test_se_planean_los_primeros_50_avisos_activos_por_id(world):
     ],
     ids=["pausado", "borrado", "otro día"],
 )
-def test_planear_saca_los_pendientes_futuros_que_ya_no_van(ready, change):
+def test_planning_removes_future_pending_ones_that_no_longer_apply(ready, change):
     change(ready)
     ready.plan()
     assert ready.rows() == []
 
 
 @pytest.mark.parametrize("state", ["sending", "sent", "skipped"])
-def test_planear_no_toca_lo_que_ya_no_esta_pendiente(ready, state):
+def test_planning_does_not_touch_what_is_no_longer_pending(ready, state):
     ready.run("update reminder_sends set state = %s", [state])
     before = ready.rows()
     ready.reminder(active=False)
@@ -228,13 +228,13 @@ def test_planear_no_toca_lo_que_ya_no_esta_pendiente(ready, state):
     assert ready.rows() == before
 
 
-def test_un_vencido_pendiente_se_deja_para_el_envio(ready):
+def test_overdue_pending_one_is_left_for_delivery(ready):
     ready.reminder(active=False)
     ready.plan(at("09:30"))
     assert [(r[2], r[3]) for r in ready.rows()] == [(at("09:00"), "pending")]
 
 
-def test_cambiar_de_zona_corrige_la_hora_y_hay_que_volver_a_encolar(ready, gates):
+def test_changing_zone_fixes_the_time_and_requires_queuing_again(ready, gates):
     ready.enqueue()
     ready.run("update push_devices set timezone = 'America/Bogota'")  # UTC-5: 9:00 falls two hours later
     ready.plan()
@@ -243,7 +243,7 @@ def test_cambiar_de_zona_corrige_la_hora_y_hay_que_volver_a_encolar(ready, gates
     assert gates.published == [(ready.owner, at("09:00")), (ready.owner, at("11:00"))]
 
 
-def test_si_por_la_zona_la_hora_quedo_atras_va_sin_demora(ready, gates):
+def test_if_the_zone_puts_the_time_in_the_past_it_goes_without_delay(ready, gates):
     ready.enqueue()
     ready.run("update push_devices set timezone = 'America/Noronha'")  # UTC-2: 9:00 there was 8:00 here
     ready.plan(at("08:30"))
@@ -254,7 +254,7 @@ def test_si_por_la_zona_la_hora_quedo_atras_va_sin_demora(ready, gates):
     assert [s[1:3] for s in gates.sent] == [("a1", MONDAY)]
 
 
-def test_un_vencido_al_que_le_cambia_la_zona_tambien_se_corrige(ready):
+def test_overdue_one_whose_zone_changes_is_also_fixed(ready):
     ready.run("update push_devices set timezone = 'America/Bogota'")
     ready.plan(at("09:30"))
     assert [(r[2], r[3]) for r in ready.rows()] == [(at("11:00"), "pending")]
@@ -263,7 +263,7 @@ def test_un_vencido_al_que_le_cambia_la_zona_tambien_se_corrige(ready):
 # --- queue ---------------------------------------------------------------------------------------
 
 
-def test_un_mensaje_por_cada_hora_distinta(world, gates):
+def test_one_message_per_distinct_time(world, gates):
     world.device()
     world.device("e2")
     world.reminder("a1", "09:00")
@@ -277,7 +277,7 @@ def test_un_mensaje_por_cada_hora_distinta(world, gates):
     assert len(gates.published) == 2
 
 
-def test_la_cola_caida_se_corta_en_la_primera_falla_y_no_lanza(world, gates, caplog):
+def test_queue_that_is_down_stops_at_the_first_failure_and_does_not_raise(world, gates, caplog):
     world.device()
     world.reminder("a1", "09:00")
     world.reminder("a2", "10:00")
@@ -292,7 +292,7 @@ def test_la_cola_caida_se_corta_en_la_primera_falla_y_no_lanza(world, gates, cap
     assert len(gates.published) == 2
 
 
-def test_una_cola_lenta_se_corta_al_pasar_el_tope_total(world, gates):
+def test_slow_queue_is_cut_off_past_the_total_budget(world, gates):
     world.device()
     for hour in range(9, 14):
         world.reminder(f"a{hour}", f"{hour:02d}:00")
@@ -308,21 +308,21 @@ def test_una_cola_lenta_se_corta_al_pasar_el_tope_total(world, gates):
 # --- send ----------------------------------------------------------------------------------------
 
 
-def test_a_su_hora_se_manda_una_sola_vez(ready, gates):
+def test_at_its_time_it_is_sent_only_once(ready, gates):
     assert ready.deliver() is None
     assert ready.deliver() is None
     assert gates.sent == [("e1", "a1", MONDAY, 7200)]
     assert one(ready) == "sent"
 
 
-def test_el_mensaje_que_llega_un_segundo_antes_pide_volver(ready, gates):
+def test_message_arriving_a_second_early_asks_to_come_back(ready, gates):
     assert ready.deliver(now=at("09:00") - timedelta(seconds=1)) == 1
     assert ready.deliver(now=at("09:00") - timedelta(minutes=30)) == 1800
     assert gates.sent == []
     assert one(ready) == "pending"
 
 
-def test_suena_en_los_dos_telefonos(ready, gates):
+def test_rings_on_both_phones(ready, gates):
     ready.device("e2")
     ready.plan()
     ready.deliver()
@@ -344,14 +344,14 @@ def test_suena_en_los_dos_telefonos(ready, gates):
     ],
     ids=["pausado", "borrado", "sin fila", "otra hora", "otro día", "tomado", "suspendida", "sesión", "baja"],
 )
-def test_lo_que_ya_no_vale_se_saltea(ready, gates, change):
+def test_what_no_longer_applies_is_skipped(ready, gates, change):
     change(ready)
     assert ready.deliver() is None
     assert gates.sent == []
     assert one(ready) == "skipped"
 
 
-def test_un_tomado_deshecho_o_de_otro_dia_no_frena(ready, gates):
+def test_undone_or_other_day_taken_log_does_not_stop_it(ready, gates):
     ready.taken(day="2026-12-20")
     ready.taken()
     ready.run("update reminder_logs set deleted_at = now() where day = %s", [MONDAY])
@@ -360,17 +360,17 @@ def test_un_tomado_deshecho_o_de_otro_dia_no_frena(ready, gates):
 
 
 @pytest.mark.parametrize("late, sends", [(timedelta(hours=2), 1), (timedelta(hours=2, seconds=1), 0)])
-def test_pasadas_2_horas_ya_no_se_manda(ready, gates, late, sends):
+def test_after_2_hours_it_is_no_longer_sent(ready, gates, late, sends):
     assert ready.deliver(now=at("09:00") + late) is None
     assert len(gates.sent) == sends
 
 
-def test_el_vencimiento_cuenta_desde_la_hora_del_aviso(ready, gates):
+def test_expiry_counts_from_the_reminder_time(ready, gates):
     ready.deliver(now=at("09:30"))
     assert gates.sent[0][3] == 5400
 
 
-def test_cambiado_a_las_22_despues_de_sonar_vuelve_a_sonar(ready, gates):
+def test_moved_to_22_after_ringing_it_rings_again(ready, gates):
     ready.deliver()
     ready.reminder(time_of_day="22:00")
     ready.plan(at("09:05"))
@@ -378,7 +378,7 @@ def test_cambiado_a_las_22_despues_de_sonar_vuelve_a_sonar(ready, gates):
     assert len(gates.sent) == 2
 
 
-def test_cambiado_a_las_22_y_ya_tomado_no_vuelve_a_sonar(ready, gates):
+def test_moved_to_22_and_already_taken_it_does_not_ring_again(ready, gates):
     ready.deliver()
     ready.taken()
     ready.reminder(time_of_day="22:00")
@@ -387,7 +387,7 @@ def test_cambiado_a_las_22_y_ya_tomado_no_vuelve_a_sonar(ready, gates):
     assert len(gates.sent) == 1
 
 
-def test_una_suscripcion_vencida_da_de_baja_el_dispositivo(world, gates):
+def test_expired_subscription_deactivates_the_device(world, gates):
     world.device()
     world.device("e2")
     world.reminder("a1", "09:00")
@@ -410,7 +410,7 @@ def test_una_suscripcion_vencida_da_de_baja_el_dispositivo(world, gates):
     assert len(world.rows()) == 6
 
 
-def test_si_se_registro_de_nuevo_mientras_apple_contestaba_410_no_se_da_de_baja(world, gates):
+def test_if_it_registered_again_while_apple_answered_410_it_is_not_deactivated(world, gates):
     world.device()
     world.reminder("a1")
     world.reminder("a2")
@@ -422,7 +422,7 @@ def test_si_se_registro_de_nuevo_mientras_apple_contestaba_410_no_se_da_de_baja(
     assert set(world.states().values()) == {"pending"}
 
 
-def test_una_falla_pasajera_vuelve_a_pendiente_y_se_reintenta_hasta_las_2_horas(ready, gates):
+def test_transient_failure_returns_to_pending_and_is_retried_up_to_2_hours(ready, gates):
     gates.results["e1"] = push.Result.RETRY
     assert ready.deliver() == 60
     assert one(ready) == "pending"
@@ -435,7 +435,7 @@ def test_una_falla_pasajera_vuelve_a_pendiente_y_se_reintenta_hasta_las_2_horas(
 
 
 @pytest.mark.parametrize("result, state", [(push.Result.NO_RESPONSE, "sent"), (push.Result.REJECTED, "skipped")])
-def test_sin_respuesta_o_rechazado_no_se_reintenta(ready, gates, caplog, result, state):
+def test_no_response_or_rejected_is_not_retried(ready, gates, caplog, result, state):
     caplog.set_level(logging.INFO)
     gates.results["e1"] = result
     assert ready.deliver() is None
@@ -447,7 +447,7 @@ class Crash(BaseException):
     pass
 
 
-def test_si_el_servidor_se_cae_entre_tomar_y_mandar_se_retoma_a_los_5_minutos(ready, gates):
+def test_if_the_server_dies_between_claiming_and_sending_it_is_resumed_after_5_minutes(ready, gates):
     def crash():
         raise Crash
 
@@ -463,7 +463,7 @@ def test_si_el_servidor_se_cae_entre_tomar_y_mandar_se_retoma_a_los_5_minutos(re
     assert one(ready) == "sent"
 
 
-def test_otro_envio_en_el_medio_no_manda_dos_veces(ready, gates):
+def test_another_delivery_midway_does_not_send_twice(ready, gates):
     second = []
 
     def meanwhile():
@@ -476,14 +476,14 @@ def test_otro_envio_en_el_medio_no_manda_dos_veces(ready, gates):
     assert len(gates.sent) == 1
 
 
-def test_el_envio_espera_el_candado_y_no_toma_lo_que_otro_ya_tomo(ready, gates):
+def test_delivery_waits_for_the_lock_and_does_not_claim_what_another_already_claimed(ready, gates):
     claimed = "update reminder_sends set state = 'sending', claimed_at = %s"
     result = while_queued(ready.url, ready.owner, ready.deliver, lambda conn: conn.execute(claimed, [at("09:00")]))
     assert result == 60
     assert gates.sent == []
 
 
-def test_dos_envios_a_la_vez_no_mandan_dos_veces(world, gates):
+def test_two_simultaneous_deliveries_do_not_send_twice(world, gates):
     world.device()
     for number in range(25):
         world.reminder(f"a{number:02d}")
@@ -505,7 +505,7 @@ class Clock:
         return self.seconds
 
 
-def test_a_los_40_segundos_deja_el_resto_pendiente(world, gates):
+def test_after_40_seconds_it_leaves_the_rest_pending(world, gates):
     world.device()
     for number in range(25):
         world.reminder(f"a{number:02d}")
@@ -521,7 +521,7 @@ def test_a_los_40_segundos_deja_el_resto_pendiente(world, gates):
     assert sorted(world.states().values()) == ["pending"] * 20 + ["sent"] * 5
 
 
-def test_toma_todas_las_tandas(world, gates):
+def test_claims_every_batch(world, gates):
     world.device()
     for number in range(25):
         world.reminder(f"a{number:02d}")
@@ -531,7 +531,7 @@ def test_toma_todas_las_tandas(world, gates):
     assert len(gates.sent) == 25  # each one once per run
 
 
-def test_sin_clave_no_se_toca_nada(ready, gates, env):
+def test_without_a_key_nothing_is_touched(ready, gates, env):
     env.delenv("VAPID_PRIVATE_KEY")
     before = ready.rows()
     ready.reminder("a2", "10:00")
@@ -547,7 +547,7 @@ def test_sin_clave_no_se_toca_nada(ready, gates, env):
 # --- every 6 hours -------------------------------------------------------------------------------
 
 
-def test_la_corrida_planea_encola_manda_lo_atrasado_y_limpia(world, gates, make_account):
+def test_the_run_plans_queues_sends_overdue_ones_and_cleans_up(world, gates, make_account):
     other = make_account("beto")
     world.device()
     world.device("e-beto", owner=other.id)
@@ -570,7 +570,7 @@ def test_la_corrida_planea_encola_manda_lo_atrasado_y_limpia(world, gates, make_
     assert world.run("select day from reminder_sends where reminder_id = 'x'") == [("2026-12-15",)]
 
 
-def test_la_falla_de_una_cuenta_no_frena_a_las_demas(world, gates, make_account, caplog):
+def test_one_accounts_failure_does_not_stop_the_others(world, gates, make_account, caplog):
     other = make_account("beto")
     world.device("roto", zone="Marte/Olympus")
     world.device("sano", owner=other.id)
@@ -590,7 +590,7 @@ def test_la_falla_de_una_cuenta_no_frena_a_las_demas(world, gates, make_account,
     assert "falla" in caplog.text or "RuntimeError" in caplog.text
 
 
-def test_el_tope_de_la_cola_en_la_corrida_es_uno_solo_para_todas_las_cuentas(world, gates, make_account, monkeypatch):
+def test_the_queue_budget_in_the_run_is_shared_by_all_accounts(world, gates, make_account, monkeypatch):
     monkeypatch.setattr(service, "RUN_BUDGET", 0.3)
     world.device()
     world.reminder()
@@ -604,7 +604,7 @@ def test_el_tope_de_la_cola_en_la_corrida_es_uno_solo_para_todas_las_cuentas(wor
     assert gates.timeouts[1] < gates.timeouts[0] <= 0.3
 
 
-def test_en_la_corrida_el_tiempo_de_planear_se_descuenta_del_de_mandar(ready, gates, monkeypatch):
+def test_in_the_run_planning_time_is_deducted_from_sending_time(ready, gates, monkeypatch):
     clock = Clock()
     monkeypatch.setattr(service.time, "monotonic", clock)
 
@@ -618,7 +618,7 @@ def test_en_la_corrida_el_tiempo_de_planear_se_descuenta_del_de_mandar(ready, ga
     assert ("a1", MONDAY, "09:00") in ready.states()
 
 
-def test_un_dispositivo_con_zona_rota_no_frena_a_los_demas(world, gates):
+def test_device_with_a_broken_zone_does_not_stop_the_others(world, gates):
     world.device("roto", zone="Marte/Olympus")
     world.device("sano")
     world.reminder()
@@ -644,7 +644,7 @@ def phone(api, pg, gates, monkeypatch):
     return world
 
 
-def test_sincronizar_un_aviso_lo_planea_y_lo_encola(phone, gates):
+def test_syncing_a_reminder_plans_and_queues_it(phone, gates):
     phone.sync(put("reminders", reminder()))
     assert [(r[2], r[3], r[4]) for r in phone.rows()] == [(at("09:00"), "pending", True)]
     assert gates.published == [(phone.owner, at("09:00"))]
@@ -652,7 +652,7 @@ def test_sincronizar_un_aviso_lo_planea_y_lo_encola(phone, gates):
     assert phone.rows() == []
 
 
-def test_lo_que_no_es_un_aviso_no_planea_pero_igual_repone_lo_que_falta_encolar(phone, gates, monkeypatch):
+def test_non_reminder_changes_do_not_plan_but_still_queue_what_is_missing(phone, gates, monkeypatch):
     gates.queue_error = RuntimeError("sin cola")
     assert phone.sync(put("reminders", reminder()))["rejected"] == []
     assert [r[4] for r in phone.rows()] == [False]
@@ -663,7 +663,7 @@ def test_lo_que_no_es_un_aviso_no_planea_pero_igual_repone_lo_que_falta_encolar(
     assert len(gates.published) == 1
 
 
-def test_una_cola_lenta_no_frena_la_sincronizacion(phone, gates, monkeypatch):
+def test_slow_queue_does_not_stop_the_sync(phone, gates, monkeypatch):
     monkeypatch.setattr(service, "REQUEST_BUDGET", 0.1)
     gates.queue_delay = 0.2
     phone.sync(put("reminders", reminder()), put("reminders", reminder("a2", timeOfDay="10:00")))
@@ -673,7 +673,7 @@ def test_una_cola_lenta_no_frena_la_sincronizacion(phone, gates, monkeypatch):
     assert [r[4] for r in phone.rows()] == [True, True]
 
 
-def test_si_planear_falla_la_sincronizacion_igual_guarda(phone, monkeypatch):
+def test_if_planning_fails_the_sync_still_saves(phone, monkeypatch):
     def broken(conn, owner_id, now):
         conn.execute("select 1 / 0")
 
@@ -682,7 +682,7 @@ def test_si_planear_falla_la_sincronizacion_igual_guarda(phone, monkeypatch):
     assert phone.run("select id from reminders") == [("a1",)]
 
 
-def test_si_encolar_falla_por_la_base_la_sincronizacion_igual_contesta(phone, monkeypatch):
+def test_if_queuing_fails_because_of_the_database_the_sync_still_responds(phone, monkeypatch):
     def broken(*_):
         raise psycopg.OperationalError("se cortó")
 

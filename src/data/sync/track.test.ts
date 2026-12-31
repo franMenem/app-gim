@@ -376,8 +376,8 @@ const ALL_CASES = [
   ...Object.entries(DIET_CASES).flatMap(([name, list]) => list.map((c, i) => [`diet.${name} #${i + 1}`, c] as const)),
 ]
 
-describe('cada método que escribe en los repositorios anota exactamente las filas que cambió', () => {
-  test('no queda ningún método sin caso', () => {
+describe('each repository method that writes records exactly the rows it changed', () => {
+  test('no method is left without a case', () => {
     expect(Object.keys(ROUTINE_CASES).sort()).toEqual(Object.keys(repos.routines).sort())
     expect(Object.keys(SESSION_CASES).sort()).toEqual(Object.keys(repos.sessions).sort())
     expect(Object.keys(MAX_CASES).sort()).toEqual(Object.keys(repos.maxes).sort())
@@ -405,8 +405,8 @@ describe('cada método que escribe en los repositorios anota exactamente las fil
   })
 })
 
-describe('anotaciones', () => {
-  test('si la escritura falla, no queda nada anotado', async () => {
+describe('pending records', () => {
+  test('if the write fails, nothing is left recorded', async () => {
     await db.outbox.clear()
     const before = await photo()
     const stamp = await meta.get('lastStamp')
@@ -418,7 +418,7 @@ describe('anotaciones', () => {
     expect(await meta.get('lastStamp')).toBe(stamp)
   })
 
-  test('si falla la anotación, tampoco queda el dato', async () => {
+  test('if recording fails, the data is not left either', async () => {
     const s = await open()
     await db.outbox.clear()
     vi.spyOn(db.outbox, 'bulkPut').mockRejectedValue(new Error('disco lleno'))
@@ -431,7 +431,7 @@ describe('anotaciones', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('con lastStamp en el futuro, startedAt y finishedAt salen del reloj real', async () => {
+  test('with lastStamp in the future, startedAt and finishedAt come from the real clock', async () => {
     await meta.set('lastStamp', FUTURE)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-03-01T10:00:00.000Z'))
@@ -456,7 +456,7 @@ describe('anotaciones', () => {
     expect(done.updatedAt > s.updatedAt).toBe(true)
   })
 
-  test('crear y borrar antes de sincronizar deja una sola anotación, delete', async () => {
+  test('creating and deleting before syncing leaves a single record, delete', async () => {
     await db.outbox.clear()
     const added = await routines.addItem(tree.days[1].id, { block: 'Pecho', name: 'Aperturas', sets: 3, reps: '10', alternatives: [] }, 99)
     const queuedAt = (await db.outbox.get(`routineItems:${added.id}`))!.queuedAt
@@ -466,7 +466,7 @@ describe('anotaciones', () => {
     expect(rows[0]).toMatchObject({ key: `routineItems:${added.id}`, table: 'routineItems', id: added.id, op: 'delete', queuedAt })
   })
 
-  test('anotar de nuevo conserva queuedAt, renueva el token y destraba una rechazada', async () => {
+  test('recording again keeps queuedAt, renews the token and unblocks a rejected one', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-03-01T10:00:00.000Z'))
     await routines.setDuration(routine.id, 4)
@@ -484,7 +484,7 @@ describe('anotaciones', () => {
     expect(second.blocked).toBeUndefined()
   })
 
-  test('nextStamp supera a toda fecha vista, aunque el reloj atrase y la fila ya no exista', async () => {
+  test('nextStamp exceeds every date seen, even if the clock runs behind and the row no longer exists', async () => {
     await db.transaction('rw', db.meta, () => sawStamp(db, FUTURE))
     await db.transaction('rw', db.meta, () => sawStamp(db, '2020-01-01T00:00:00.000Z')) // an older one does not lower it
     expect(await meta.get('lastStamp')).toBe(FUTURE)
@@ -499,7 +499,7 @@ describe('anotaciones', () => {
     expect(await meta.get('lastStamp')).toBe(b)
   })
 
-  test('destildar y volver a tildar la misma serie usa el mismo id y deja un put', async () => {
+  test('unticking and ticking the same set again uses the same id and leaves a put', async () => {
     const s = await open()
     await db.outbox.clear()
     const first = await aSet(s.id)
@@ -513,7 +513,7 @@ describe('anotaciones', () => {
     expect(rows[0].updatedAt).toBe(again.updatedAt)
   })
 
-  test('logSet sobre una serie que ya existe la reemplaza, no duplica', async () => {
+  test('logSet on a set that already exists replaces it, does not duplicate', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-03-01T10:00:00.000Z'))
     const s = await open()
@@ -525,7 +525,7 @@ describe('anotaciones', () => {
     expect(second.updatedAt > first.updatedAt).toBe(true)
   })
 
-  test('sin itemId cada serie tiene un id propio', async () => {
+  test('without itemId each set has its own id', async () => {
     const s = await open()
     const log = { sessionId: s.id, exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() }
     const a = await sessions.logSet(log)
@@ -533,7 +533,7 @@ describe('anotaciones', () => {
     expect(a.id).not.toBe(b.id)
   })
 
-  test('dos ejercicios con la misma position quedan en un orden estable por id', async () => {
+  test('two exercises with the same position stay in a stable order by id', async () => {
     const dayId = tree.days[1].id
     await db.routineItems.where('dayId').equals(dayId).delete()
     const base = { ...item(), dayId, position: 0 }
@@ -543,21 +543,21 @@ describe('anotaciones', () => {
     expect((await routines.getTree(routine.id))!.days[1].items.map(i => i.id)).toEqual(['c', 'a', 'b'])
   })
 
-  test('la clave del cursor lleva las tablas que se sincronizan: sumar una vuelve a bajar todo', () => {
+  test('the cursor key carries the synced tables: adding one downloads everything again', () => {
     expect(CURSOR_KEY).toBe(`syncCursor:${[...SYNCED_TABLES].sort().join()}`)
     expect(CURSOR_KEY).not.toBe('syncCursor')
   })
 
-  test('la marca de servidor cambia junto con el cursor al sumar una tabla: nadie tiene que acordarse', () => {
+  test('the server mark changes along with the cursor when a table is added: nobody has to remember', () => {
     expect(SERVER_KEY.slice('serverId'.length)).toBe(CURSOR_KEY.slice('syncCursor'.length))
   })
 
-  test('las claves de la nube incluyen lastStamp', () => {
+  test('the cloud keys include lastStamp', () => {
     expect(CLOUD_META_KEYS).toEqual(['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', 'serverId', SERVER_KEY])
   })
 })
 
-describe('actualización de una base ya instalada', () => {
+describe('upgrading an already installed database', () => {
   const NAME = 'actualizacion-v1'
   /** The schema already installed on the phone: do not touch. */
   const V1 = {
@@ -590,7 +590,7 @@ describe('actualización de una base ya instalada', () => {
     old.close()
   })
 
-  test('conserva los datos y anota todas las filas', async () => {
+  test('keeps the data and records all the rows', async () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     try {
@@ -611,7 +611,7 @@ describe('actualización de una base ya instalada', () => {
     }
   })
 
-  test('si la actualización falla, la base queda en la versión 1 y entera, y se puede reintentar', async () => {
+  test('if the upgrade fails, the database stays on version 1 and whole, and it can be retried', async () => {
     // fails halfway: when it has already recorded some tables
     let calls = 0
     const real = crypto.randomUUID.bind(crypto)
@@ -638,7 +638,7 @@ describe('actualización de una base ya instalada', () => {
     retry.close()
   })
 
-  test('de la versión 1 a la última no queda cursor propio: lo que la app vieja ignoró se vuelve a pedir', async () => {
+  test('from version 1 to the latest no cursor of its own remains: what the old app ignored is requested again', async () => {
     const old = new Dexie(NAME)
     await old.open()
     await old.table('meta').put({ key: 'syncCursor', value: '42' })
@@ -649,7 +649,7 @@ describe('actualización de una base ya instalada', () => {
     upgraded.close()
   })
 
-  test('de la versión 2 a la última conserva datos, meta, anotaciones y copias', async () => {
+  test('from version 2 to the latest it keeps data, meta, pending records and copies', async () => {
     await Dexie.delete(NAME)
     const old = new Dexie(NAME)
     old.version(1).stores(V1)

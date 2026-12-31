@@ -60,7 +60,7 @@ async function liftNext(page: Page, kg: string): Promise<void> {
   await expect.poll(() => count(page, 'setLogs')).toBe(before + 1)
 }
 
-test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser }) => {
+test('a double tap on "Cargar RM" does not save the estimate', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API)
   await enterAs(page, 'ana')
   await importRoutine(page, routineFile)
@@ -97,7 +97,7 @@ test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser 
   expect(await count(page, 'exerciseMaxes')).toBe(0)
 })
 
-test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo en los dos dispositivos', async ({ browser }) => {
+test("from the routine's percentage to kilos, and from the workout to the new 1RM on both devices", async ({ browser }) => {
   const iphone = await Device.open(browser, 'iphone', 4311, API)
   const page = iphone.page
   await enterAs(page, 'ana')
@@ -228,7 +228,7 @@ async function tappable(box: Locator): Promise<void> {
   }
 }
 
-test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
+test('the week is chosen in Routine, and on completing the days Today asks whether to move on to the next one', async ({ browser }) => {
   // the whole e2e test at 320 px from the beginning
   const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   expect(await page.evaluate(() => window.innerWidth)).toBe(320)
@@ -322,7 +322,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   expect(await weeks(computer.page)).toEqual([1, 1, 2])
 })
 
-test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ browser }) => {
+test('the menu holds five tabs at 320 px without cutting any off', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API)
   await enterAs(page, 'ana')
   await page.setViewportSize({ width: 320, height: 640 })
@@ -376,7 +376,7 @@ const bySet = {
   ),
 }
 
-test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async ({ browser }, testInfo) => {
+test('one percentage per set: each with its own kilos, also at 320 px', async ({ browser }, testInfo) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   await enterAs(page, 'ana')
   await importRoutine(page, bySet)

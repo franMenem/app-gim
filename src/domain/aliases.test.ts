@@ -16,7 +16,7 @@ function orders<T>(list: T[]): T[][] {
 }
 
 describe('exerciseNames', () => {
-  test('sin equivalencias, la clave es la del nombre y no hay otro que mostrar', () => {
+  test("with no aliases, the key is the name's own and there is no other name to show", () => {
     const names = exerciseNames([])
     expect(names.keyOf('  Sentadílla ')).toBe('sentadilla')
     expect(names.keysOf('Sentadilla')).toEqual(['sentadilla'])
@@ -25,7 +25,7 @@ describe('exerciseNames', () => {
     expect(names.formerNames('Sentadilla')).toEqual([])
   })
 
-  test('sigue las cadenas: A es B y B es C, entonces A es C', () => {
+  test('follows chains: A is B and B is C, so A is C', () => {
     const names = exerciseNames([alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2)])
     for (const name of ['Uno', 'Dos', 'Tres']) {
       expect(names.keyOf(name)).toBe('tres')
@@ -38,7 +38,7 @@ describe('exerciseNames', () => {
   test.each([
     ['de dos', [alias('Uno', 'Dos', 1), alias('Dos', 'Uno', 2)], 'uno', ['Dos']],
     ['de tres', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'uno', ['Tres', 'Dos']],
-  ])('un círculo %s se corta igual en cualquier orden de llegada', (_, aliases, root, former) => {
+  ])('a cycle (%s) is broken the same way in any arrival order', (_, aliases, root, former) => {
     for (const order of orders(aliases)) {
       const names = exerciseNames(order)
       expect(names.keyOf('Dos')).toBe(root)
@@ -48,17 +48,17 @@ describe('exerciseNames', () => {
     }
   })
 
-  test('volver a un nombre anterior muestra ese nombre', () => {
+  test('going back to a previous name shows that name', () => {
     const names = exerciseNames([alias('Dos', 'Uno', 2)])
     expect(names.show('Dos')).toBe('Uno')
   })
 
-  test('el nombre que se muestra es el del cambio más nuevo que apunta a la raíz', () => {
+  test('the name shown is the one from the newest change that points to the root', () => {
     const names = exerciseNames([alias('Uno', 'Tres', 1), alias('Dos', 'Trés', 2)])
     expect(names.show('Uno')).toBe('Trés')
   })
 
-  test('un nombre que solo cambia en acentos es la misma clave', () => {
+  test('a name that differs only in accents is the same key', () => {
     const names = exerciseNames([alias('Uno', 'Dos', 1)])
     expect(names.keyOf('Dós')).toBe('dos')
     expect(names.show('Dós')).toBe('Dos')
@@ -66,7 +66,7 @@ describe('exerciseNames', () => {
 })
 
 describe('separationIds', () => {
-  test('sin círculo, borra solo la del nombre que se separa', () => {
+  test('with no cycle, removes only the alias of the name being separated', () => {
     expect(separationIds([alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2)], 'dos')).toEqual(['dos'])
   })
 
@@ -74,7 +74,7 @@ describe('separationIds', () => {
     ['de dos', [alias('Uno', 'Dos', 1), alias('Dos', 'Uno', 2)], 'dos'],
     ['de tres, el del medio', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'dos'],
     ['de tres, el último', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'tres'],
-  ])('con un círculo %s, no quedan unidos por la que se ignoraba', (_, aliases, key) => {
+  ])('with a cycle (%s), the names are not left joined by the alias that was ignored', (_, aliases, key) => {
     const gone = separationIds(aliases, key)
     const names = exerciseNames(aliases.filter((a) => !gone.includes(a.id)))
     expect(names.keyOf(key)).not.toBe(names.keyOf('Uno'))

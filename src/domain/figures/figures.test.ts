@@ -63,7 +63,7 @@ const body = (name: string) => findFigure(name) as BodyFigure
 const skeletons = (figure: BodyFigure) => frames(figure).map((f) => solve(figure, f.pose!))
 
 describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
-  test('los miembros conservan su largo durante todo el movimiento', () => {
+  test('the limbs keep their length throughout the whole movement', () => {
     for (const frame of frames(figure)) {
       for (const [actual, expected] of segments(solve(figure, frame.pose!), frame.pose!)) {
         const length = expected * (figure.scale ?? 1)
@@ -73,7 +73,7 @@ describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
     }
   })
 
-  test('el anclaje y los apoyos no se mueven', () => {
+  test('the anchor and the support points do not move', () => {
     const start = solve(figure, figure.poses[0])
     for (const frame of frames(figure)) {
       const now = solve(figure, frame.pose!)
@@ -86,7 +86,7 @@ describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
     }
   })
 
-  test('manos y pies llegan a sus puntos de contacto', () => {
+  test('hands and feet reach their contact points', () => {
     for (const frame of frames(figure)) {
       const pose = frame.pose!
       const s = solve(figure, pose)
@@ -104,7 +104,7 @@ describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
 })
 
 describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
-  test('nada sale del viewBox ni atraviesa el piso, y el encuadre lo contiene', () => {
+  test('nothing leaves the viewBox or goes through the floor, and the framing contains it', () => {
     const box = frameBox(figure)
     for (const frame of frames(figure)) {
       for (const shape of scene(figure, frame)) {
@@ -127,7 +127,7 @@ describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
     }
   })
 
-  test('el ritmo es un bucle que vuelve al principio y los cuidados son 2 o 3', () => {
+  test('the rhythm is a loop that returns to the start and there are 2 or 3 cues', () => {
     expect(figure.phases[figure.phases.length - 1].to).toBe(0)
     expect(cycleSeconds(figure)).toBeGreaterThan(0)
     for (const phase of figure.phases) expect(figure.poses[phase.to]).toBeDefined()
@@ -137,13 +137,13 @@ describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
   })
 })
 
-describe('catálogo', () => {
-  test('los nombres y alias no se repiten', () => {
+describe('catalog', () => {
+  test('names and aliases are not repeated', () => {
     const keys = FIGURES.flatMap((f) => [f.name, ...f.aliases].map(exerciseKey))
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  test('los 20 ejercicios de la primera tanda, con el nombre del CSV, encuentran su croquis', () => {
+  test('the 20 exercises of the first batch, named as in the CSV, find their figure', () => {
     const parsed = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
     if (!parsed.ok) throw new Error('El CSV de la rutina no se pudo leer')
     const inCsv = new Set(parsed.draft.days.flatMap((d) => d.items.map((i) => i.name)))
@@ -154,7 +154,7 @@ describe('catálogo', () => {
     expect(new Set(FIRST_BATCH.map((n) => findFigure(n))).size).toBe(20)
   })
 
-  test('todo ejercicio principal del CSV tiene croquis, salvo las excepciones anotadas', () => {
+  test('every main exercise in the CSV has a figure, except for the listed exceptions', () => {
     /** CSV name → why it has no drawing. */
     const EXCEPTIONS: Record<string, string> = {}
     const parsed = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
@@ -164,7 +164,7 @@ describe('catálogo', () => {
     expect(main.filter((name) => !findFigure(name))).toEqual(Object.keys(EXCEPTIONS))
   })
 
-  test('toda figura dibujada a mano dice desde dónde se mira', () => {
+  test('every hand-drawn figure says where it is seen from', () => {
     const sketches = FIGURES.filter((f) => f.view === 'sketch')
     expect(sketches.length).toBeGreaterThan(0)
     for (const figure of sketches) expect([figure.name, figure.viewLabel]).toEqual([figure.name, expect.stringMatching(/^(Visto desde arriba|Visto desde atrás|Primer plano del pie|Primer plano de la muñeca|Primer plano de la planta|De costado y de frente|De costado y desde arriba)$/)])
@@ -172,7 +172,7 @@ describe('catálogo', () => {
     expect(findFigure('CARs de tobillo')).toMatchObject({ viewLabel: 'Primer plano del pie' })
   })
 
-  test('los primeros planos tienen las mismas piezas en todas las poses', () => {
+  test('close-ups have the same pieces in every pose', () => {
     for (const figure of FIGURES) {
       if (figure.view !== 'sketch') continue
       const shapeOf = (pose: typeof figure.poses[number]) => pose.map((s) => (s.type === 'line' ? `l${s.points.length}` : 'c'))
@@ -180,22 +180,22 @@ describe('catálogo', () => {
     }
   })
 
-  test('la búsqueda ignora mayúsculas y tildes, y no adivina', () => {
+  test('the search ignores case and accents, and does not guess', () => {
     expect(findFigure('  box jump AL CAJON ')?.name).toBe('Box Jump al cajón')
     expect(findFigure('Remo invertido con un ejercicio que no existe')).toBeUndefined()
   })
 
-  test('una aclaración al final del paréntesis no cambia el ejercicio', () => {
+  test('a clarification at the end of the parentheses does not change the exercise', () => {
     expect(findFigure('Leg Extension (rango parcial, sin estrés articular)')).toBe(findFigure('Leg Extension'))
   })
 
-  test('los cuidados obligatorios están', () => {
+  test('the mandatory cues are there', () => {
     expect(findFigure('Back Squat')?.cues).toContain('Bajá hasta que el muslo quede paralelo al piso. Más abajo, solo sin dolor y con los talones apoyados.')
     expect(findFigure('Box Jump al cajón')?.cues.join(' ')).toMatch(/bajá caminando.*sin impacto.*sprint en bici/is)
     expect(findFigure('Peso muerto convencional')?.cues.join(' ')).toMatch(/si la espalda se redondea, la serie termina/i)
   })
 
-  test('en los fondos el hombro llega a la altura del codo y no más abajo', () => {
+  test('in "Fondos en paralelas" the shoulder goes down to elbow height and no lower', () => {
     const dips = body('Fondos en paralelas')
     for (const s of skeletons(dips)) {
       expect(s.nearShoulder[1]).toBeLessThanOrEqual(s.nearElbow[1] + 0.3)
@@ -205,7 +205,7 @@ describe('catálogo', () => {
     expect(bottom.nearShoulder[1]).toBeCloseTo(bottom.nearElbow[1], 0)
   })
 
-  test.each(['Peso muerto convencional', 'Peso muerto rumano (RDL)'])('en %s la barra va pegada a las piernas, por delante', (name) => {
+  test.each(['Peso muerto convencional', 'Peso muerto rumano (RDL)'])('in "%s" the bar stays close to the legs, in front of them', (name) => {
     for (const s of skeletons(body(name))) {
       const bar = s.nearHand
       const gap = Math.min(toSegment(bar, s.nearHip, s.nearKnee), toSegment(bar, s.nearKnee, s.nearAnkle))
@@ -216,20 +216,20 @@ describe('catálogo', () => {
     }
   })
 
-  test('en el peso muerto rumano la barra baja apenas debajo de la rodilla', () => {
+  test('in "Peso muerto rumano (RDL)" the bar goes down to just below the knee', () => {
     const rdl = body('Peso muerto rumano (RDL)')
     const bottom = solve(rdl, rdl.poses[rdl.still])
     expect(bottom.nearHand[1] - bottom.nearKnee[1]).toBeGreaterThan(0)
     expect(bottom.nearHand[1] - bottom.nearKnee[1]).toBeLessThan(10)
   })
 
-  test('en el press militar la barra no tapa la cara', () => {
+  test('in "Press militar" the bar does not cover the face', () => {
     const press = body('Press militar')
     const bar = press.gear.find((g) => g.kind === 'bar')!
     for (const s of skeletons(press)) expect(distance(s.head, s.nearHand)).toBeGreaterThan(10 * press.scale! + bar.radius + 1)
   })
 
-  test('en la Leg Extension la rodilla trabaja solo entre 90° y 45° de flexión', () => {
+  test('in "Leg Extension" the knee works only between 90° and 45° of flexion', () => {
     for (const name of ['Leg Extension rango 90°→45°', 'Extensión de rodilla sentado con banda, rango 90°→45°']) {
       for (const s of skeletons(body(name))) {
         const thigh = Math.atan2(s.nearKnee[1] - s.nearHip[1], s.nearKnee[0] - s.nearHip[0])
@@ -244,7 +244,7 @@ describe('catálogo', () => {
   test.each([
     'Monster walk lateral con banda', 'Caminata lateral con minibanda en las rodillas', 'Lateral Step-Down', 'Lateral Lunge excéntrico',
     'Estocada lateral con peso corporal y ida corta, pie completo apoyado', 'Elevaciones laterales', 'Cossack Squat',
-  ])('en %s ninguna rodilla se mete hacia adentro', (name) => {
+  ])('in "%s" no knee caves inward', (name) => {
     /** How far the knee sticks out from the hip→ankle line (positive: to the right). */
     const out = (hip: Pt, knee: Pt, ankle: Pt) => knee[0] - (hip[0] + ((ankle[0] - hip[0]) * (knee[1] - hip[1])) / (ankle[1] - hip[1]))
     for (const s of skeletons(body(name))) {
@@ -260,23 +260,23 @@ describe('catálogo', () => {
     'Curl femoral deslizante con toalla en puente',
   ]
 
-  test('los 13 de carrera, caminata y accesorios encuentran su croquis', () => {
+  test('the 13 running, walking and accessory exercises find their figure', () => {
     for (const name of NEW_BATCH) expect(findFigure(name)?.name, name).toBe(name)
   })
 
   /** The foot touches the floor (y = 180) with the ankle or with the toe. */
   const onFloor = (ankle: Pt, toe: Pt) => Math.max(ankle[1], toe[1]) >= 175
 
-  test.each(['Caminata suave', 'Caminata rápida', 'Marcha de carrera contra la pared'])('en %s siempre hay un pie apoyado', (name) => {
+  test.each(['Caminata suave', 'Caminata rápida', 'Marcha de carrera contra la pared'])('in "%s" one foot is always on the ground', (name) => {
     for (const s of skeletons(body(name))) expect(onFloor(s.nearAnkle, s.nearToe) || onFloor(s.farAnkle, s.farToe)).toBe(true)
   })
 
-  test('en el trote hay momentos con los dos pies en el aire', () => {
+  test('in "Trote suave" there are moments with both feet in the air', () => {
     const flying = skeletons(body('Trote suave')).filter((s) => !onFloor(s.nearAnkle, s.nearToe) && !onFloor(s.farAnkle, s.farToe))
     expect(flying.length).toBeGreaterThan(20)
   })
 
-  test.each(['Pasadas en cinta inclinada', 'Pasadas en subida', 'Aceleraciones progresivas en subida'])('en %s ningún pie atraviesa la cuesta', (name) => {
+  test.each(['Pasadas en cinta inclinada', 'Pasadas en subida', 'Aceleraciones progresivas en subida'])('in "%s" neither foot goes through the slope', (name) => {
     /** The surface going uphill: 152 high at x = 120 and it rises 1 for every 4 of advance. */
     const slope = (x: number) => 152 - (x - 120) / 4
     for (const s of skeletons(body(name))) {
@@ -284,13 +284,13 @@ describe('catálogo', () => {
     }
   })
 
-  test('en el curl con toalla la cadera no baja', () => {
+  test('in "Curl femoral deslizante con toalla en puente" the hip does not drop', () => {
     const curl = body('Curl femoral deslizante con toalla en puente')
     const start = solve(curl, curl.poses[0]).hip[1]
     for (const s of skeletons(curl)) expect(s.hip[1]).toBeLessThanOrEqual(start + 0.001)
   })
 
-  test('en los espinales el tronco no pasa de la línea de las piernas ni se arquea', () => {
+  test('in "Espinales en banco" the torso does not go past the line of the legs or arch', () => {
     const spine = body('Espinales en banco')
     for (const frame of frames(spine)) {
       const s = solve(spine, frame.pose!)
@@ -300,7 +300,7 @@ describe('catálogo', () => {
     }
   })
 
-  test('los dos crunch declinados tienen la cabeza abajo de la cadera al empezar', () => {
+  test('both decline crunches start with the head below the hip', () => {
     for (const name of ['Crunch en banco declinado con disco en el pecho', 'Crunch en banco declinado con giro']) {
       const crunch = body(name)
       const s = solve(crunch, crunch.poses[0])
@@ -314,11 +314,11 @@ describe('catálogo', () => {
     'Carrera intermitente 15-15', 'Caída a posición de freno', 'Pique con cambio de dirección abierto',
   ]
 
-  test('los 7 de carrera en llano y frenado encuentran su croquis', () => {
+  test('the 7 flat running and braking exercises find their figure', () => {
     for (const name of FLAT_BATCH) expect(findFigure(name)?.name, name).toBe(name)
   })
 
-  test('en la caída a posición de freno termina con los talones apoyados y sin bajar del paralelo', () => {
+  test('"Caída a posición de freno" ends with the heels down and no lower than parallel', () => {
     const drop = body('Caída a posición de freno')
     const end = solve(drop, drop.poses[1])
     expect(end.nearAnkle[1]).toBeCloseTo(end.nearToe[1], 4)
@@ -327,7 +327,7 @@ describe('catálogo', () => {
     for (const s of skeletons(drop)) expect(s.hip[1]).toBeLessThan(s.nearKnee[1])
   })
 
-  test('en los piques cortos el tronco sale más inclinado que en las pasadas y se endereza', () => {
+  test('in "Piques cortos en llano" the torso starts leaning more than in "Pasadas en llano" and straightens up', () => {
     const start = body('Piques cortos en llano')
     const pushing = start.poses[start.still]
     const flying = body('Pasadas en llano').poses[body('Pasadas en llano').still]
@@ -336,7 +336,7 @@ describe('catálogo', () => {
     for (const frame of last) expect(frame.pose!.torso).toBeLessThan(20)
   })
 
-  test('en el cambio de dirección el giro es de 45° y no más cerrado', () => {
+  test('in the change of direction the turn is 45° and no sharper', () => {
     const cut = findFigure('Pique con cambio de dirección abierto')!
     expect(cut).toMatchObject({ view: 'sketch', viewLabel: 'Visto desde arriba' })
     if (cut.view !== 'sketch') return
@@ -349,7 +349,7 @@ describe('catálogo', () => {
 
   const slopeAt = (x: number) => 152 - (x - 120) / 4
 
-  test.each(['Caminata rápida en cinta inclinada', 'Caminata muy rápida en cinta inclinada'])('en %s siempre hay un pie apoyado en la cinta', (name) => {
+  test.each(['Caminata rápida en cinta inclinada', 'Caminata muy rápida en cinta inclinada'])('in "%s" one foot is always on the belt', (name) => {
     for (const s of skeletons(body(name))) {
       const gaps = [[s.nearAnkle, s.nearToe], [s.farAnkle, s.farToe]].map((foot) => Math.min(...foot.map(([x, y]) => slopeAt(x) - y)))
       expect(Math.min(...gaps)).toBeLessThan(5)
@@ -357,7 +357,7 @@ describe('catálogo', () => {
     }
   })
 
-  test('en los fondos con tronco inclinado el hombro no baja del codo y el tronco va adelante', () => {
+  test('in "Fondos en paralelas con tronco inclinado" the shoulder does not go below the elbow and the torso leans forward', () => {
     const dips = body('Fondos en paralelas con tronco inclinado')
     for (const s of skeletons(dips)) {
       expect(s.nearShoulder[1]).toBeLessThanOrEqual(s.nearElbow[1] + 0.001)
@@ -365,7 +365,7 @@ describe('catálogo', () => {
     }
   })
 
-  test('en la sentadilla goblet profunda la cadera sí baja de la rodilla', () => {
+  test('in "Sentadilla goblet profunda en pausa de 5 seg" the hip does go below the knee', () => {
     const squat = body('Sentadilla goblet profunda en pausa de 5 seg')
     const bottom = solve(squat, squat.poses[squat.still])
     expect(bottom.hip[1]).toBeGreaterThan(bottom.nearKnee[1] + 8)
@@ -560,7 +560,7 @@ describe('catálogo', () => {
     'Wrist Curl barra',
   ]
 
-  test.each(MORE_NAMES)('%s tiene croquis', (name) => {
+  test.each(MORE_NAMES)('%s has a figure', (name) => {
     expect(findFigure(name)).toBeDefined()
   })
 
@@ -601,17 +601,17 @@ describe('catálogo', () => {
     ['Woodchoppers polea baja (abajo-arriba)', 'Woodchopper polea baja → alta (explosivo)'],
   ]
 
-  test.each(ALIASES)('%s muestra el croquis de %s', (alias, figure) => {
+  test.each(ALIASES)('%s shows the figure of %s', (alias, figure) => {
     const found = findFigure(figure)
     expect(found?.name).toBe(figure)
     expect(findFigure(alias)).toBe(found)
   })
 
-  test.each(ALTERNATIVES)('la alternativa %s tiene croquis', (name) => {
+  test.each(ALTERNATIVES)('the alternative %s has a figure', (name) => {
     expect(findFigure(name)).toBeDefined()
   })
 
-  test('en el rack pull la barra sale de los bloques, a la altura de la rodilla o apenas debajo', () => {
+  test('in the rack pull the bar starts from the blocks, at knee height or just below', () => {
     const pull = body('Peso muerto desde bloques (rack pull)')
     const bottom = solve(pull, pull.poses[pull.still])
     const blocks = pull.gear.find((g) => g.kind === 'box')!
@@ -622,31 +622,31 @@ describe('catálogo', () => {
   })
 
   test.each(['Buenos días con barra liviana', 'Peso muerto rumano (RDL), liviano', 'Peso muerto desde bloques (rack pull)', 'Peso muerto con apoyo de los dedos del otro pie (kickstand), sin carga'])(
-    'en %s la espalda queda larga', (name) => {
+    'in "%s" the back stays long', (name) => {
       expect(body(name).poses.every((p) => !p.curve)).toBe(true)
     })
 
-  test('en la sumo el muslo no pasa del paralelo', () => {
+  test('in "Sentadilla sumo goblet con pausa abajo" the thigh does not go past parallel', () => {
     for (const s of skeletons(body('Sentadilla sumo goblet con pausa abajo'))) {
       expect(s.hip[1]).toBeLessThanOrEqual(s.nearKnee[1] + 1)
       expect(s.hip[1]).toBeLessThanOrEqual(s.farKnee[1] + 1)
     }
   })
 
-  test('en los fondos en banco el hombro no baja del codo', () => {
+  test('in "Fondos en banco con disco sobre las piernas" the shoulder does not go below the elbow', () => {
     for (const s of skeletons(body('Fondos en banco con disco sobre las piernas'))) {
       expect(s.nearShoulder[1]).toBeLessThanOrEqual(s.nearElbow[1] + 0.001)
     }
   })
 
-  test('el step-down frontal avisa que la rodilla no se va hacia adentro', () => {
+  test('the front step-down warns that the knee must not cave inward', () => {
     expect(body('Step-down frontal desde un cajón de 15 cm').cues.join(' ')).toContain('hacia adentro')
   })
 
   /** Degrees the segment rises from horizontal. */
   const lift = (from: Pt, to: Pt) => (Math.atan2(from[1] - to[1], Math.abs(to[0] - from[0])) * 180) / Math.PI
 
-  test('en los espinales en el piso se sube poco: brazos, pecho y piernas entre 0 y 15 grados', () => {
+  test('in "Espinales en el piso (Superman)" the lift is small: arms, chest and legs between 0 and 15 degrees', () => {
     const superman = body('Espinales en el piso (Superman)')
     const parts = (s: Skeleton) => [lift(s.hip, s.shoulder), lift(s.hip, s.nearAnkle), lift(s.nearShoulder, s.nearHand)]
     for (const s of skeletons(superman)) {
@@ -660,7 +660,7 @@ describe('catálogo', () => {
     for (const angle of parts(solve(superman, superman.poses[superman.still]))) expect(angle).toBeGreaterThanOrEqual(10)
   })
 
-  test('en la elevación de rodillas básica las rodillas llegan a la cadera y el tronco casi no se mueve', () => {
+  test('in "Elevación de rodillas colgado" the knees reach hip height and the torso barely moves', () => {
     const raise = body('Elevación de rodillas colgado')
     const top = solve(raise, raise.poses[raise.still])
     expect(Math.abs(top.nearKnee[1] - top.hip[1])).toBeLessThan(4)
@@ -670,7 +670,7 @@ describe('catálogo', () => {
     }
   })
 
-  test('los fire hydrants se ven desde atrás, con la cadera nivelada y la rodilla abriéndose al costado', () => {
+  test('the fire hydrants are seen from behind, with the hip level and the knee opening out to the side', () => {
     const hydrants = findFigure('Círculos de rodilla en cuadrupedia (fire hydrants)')!
     if (hydrants.view !== 'sketch') throw new Error('se esperaba un dibujo desde atrás')
     expect(hydrants.viewLabel).toBe('Visto desde atrás')
@@ -681,7 +681,7 @@ describe('catálogo', () => {
     expect(knee[hydrants.still][0] - knee[0][0]).toBeGreaterThan(40)
   })
 
-  test('en la sentadilla el muslo queda paralelo al piso, no más abajo', () => {
+  test('in "Back Squat" the thigh ends up parallel to the floor, no lower', () => {
     const squat = body('Back Squat')
     for (const frame of frames(squat)) {
       const s = solve(squat, frame.pose!)

@@ -24,15 +24,15 @@ const names = async () => (await repos.profile.injuries()).map((i) => [i.name, i
 const idOf = async (name: string) => (await repos.profile.injuries()).find((i) => i.name === name)!.id
 const notes = async () => (await db.outbox.toArray()).map((o) => `${o.table}:${o.op}`)
 
-describe('lesiones', () => {
-  test('al cerrar, Talón y Rodilla van a sus columnas y las propias a pains', async () => {
+describe('injuries', () => {
+  test('on finishing, "Talón" and "Rodilla" go to their columns and custom ones to pains', async () => {
     expect(await repos.profile.addInjury(' Hombro ')).toBe('saved')
     const own = await idOf('Hombro')
     const id = await done({ heel: 3, knee: 0, [own]: 5 })
     expect(await db.sessions.get(id)).toMatchObject({ heelPain: 3, kneePain: 0, pains: { [own]: 5 } })
   })
 
-  test('sin filas, las fijas aparecen solo si alguna sesión las respondió, y abrir la lista no escribe nada', async () => {
+  test('without rows, the fixed ones appear only if some session answered them, and opening the list writes nothing', async () => {
     expect(await names()).toEqual([])
     await done({ knee: 2 })
     const before = await db.outbox.count()
@@ -41,7 +41,7 @@ describe('lesiones', () => {
     expect(await db.injuries.count()).toBe(0)
   })
 
-  test('renombrar o dejar de preguntar una fija crea su fila', async () => {
+  test('renaming or ceasing to ask about a fixed one creates its row', async () => {
     await done({ heel: 1, knee: 1 })
     expect(await repos.profile.renameInjury('heel', 'Tobillo')).toBe('saved')
     await repos.profile.setInjuryActive('knee', false)
@@ -49,7 +49,7 @@ describe('lesiones', () => {
     expect((await db.injuries.toArray()).map((i) => i.id).sort()).toEqual(['heel', 'knee'])
   })
 
-  test('el nombre no se repite entre las activas, tampoco contra las virtuales, al crear, renombrar o reactivar', async () => {
+  test('the name is not repeated among active ones, nor against virtual ones, on creating, renaming or reactivating', async () => {
     await done({ heel: 1 })
     expect(await repos.profile.addInjury('talon')).toBe('taken')
     expect(await repos.profile.addInjury('x'.repeat(41))).toBe('invalid')
@@ -61,7 +61,7 @@ describe('lesiones', () => {
     expect(await repos.profile.setInjuryActive(elbow, true)).toBe('taken')
   })
 
-  test('borrar con sus respuestas quita la columna o la clave de todas las sesiones y las anota', async () => {
+  test('deleting along with its answers removes the column or key from all sessions and records them', async () => {
     await repos.profile.addInjury('Hombro')
     const own = await idOf('Hombro')
     const first = await done({ heel: 3, [own]: 5 })
@@ -81,22 +81,22 @@ describe('lesiones', () => {
     expect(await names()).toEqual([])
   })
 
-  test('una respuesta sin lesión no se muestra y sigue guardada', async () => {
+  test('an answer without an injury is not shown and stays saved', async () => {
     const id = await done({ 'no-existe': 4 })
     expect(await names()).toEqual([])
     expect(await db.sessions.get(id)).toMatchObject({ pains: { 'no-existe': 4 } })
   })
 })
 
-describe('peso corporal y marcas', () => {
-  test('un peso por día, y el más nuevo primero', async () => {
+describe('bodyweight and marks', () => {
+  test('one weight per day, and the newest first', async () => {
     await repos.profile.setWeight('2026-12-20', 80)
     await repos.profile.setWeight('2026-12-27', 82)
     await repos.profile.setWeight('2026-12-20', 79.5)
     expect((await repos.profile.weights()).map((w) => [w.id, w.kg])).toEqual([['2026-12-27', 82], ['2026-12-20', 79.5]])
   })
 
-  test('borrar pesos no escribe ningún RM', async () => {
+  test('deleting weights writes no 1RM', async () => {
     await repos.profile.setWeight('2026-12-20', 80)
     await repos.profile.setWeight('2026-12-27', 82)
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 30, source: 'manual', countsBody: true })
@@ -110,7 +110,7 @@ describe('peso corporal y marcas', () => {
     expect(maxes[0]).toMatchObject({ weightKg: 30, countsBody: true })
   })
 
-  test('marcar crea la fila con la clave del nombre y desmarcar borra las de todo el grupo', async () => {
+  test("marking creates the row with the name's key and unmarking deletes those of the whole group", async () => {
     await repos.profile.setMarked('Dominadas', true)
     expect((await repos.profile.marks()).map((m) => m.id)).toEqual(['dominadas'])
     const at = '2026-12-01T10:00:00.000Z'
@@ -121,7 +121,7 @@ describe('peso corporal y marcas', () => {
   })
 })
 
-describe('respaldo y traspaso', () => {
+describe('backup and transfer', () => {
   async function seedProfile() {
     await repos.profile.addInjury('Hombro')
     await repos.profile.setWeight('2026-12-20', 80)
@@ -129,7 +129,7 @@ describe('respaldo y traspaso', () => {
     await repos.maxes.add({ exerciseName: 'Dominadas', weightKg: 0, source: 'manual', countsBody: true })
   }
 
-  test('el respaldo nuevo lleva las tres tablas, pains y countsBody, y vuelve igual', async () => {
+  test('the new backup carries the three tables, pains and countsBody, and comes back the same', async () => {
     await seedProfile()
     await done({ [await idOf('Hombro')]: 2 })
     const backup = JSON.parse(JSON.stringify(await exportBackup()))
@@ -143,7 +143,7 @@ describe('respaldo y traspaso', () => {
     expect((await db.exerciseMaxes.toArray())[0].countsBody).toBe(true)
   })
 
-  test('un respaldo viejo no toca las tablas nuevas', async () => {
+  test('an old backup does not touch the new tables', async () => {
     await seedProfile()
     const { injuries: _i, bodyWeights: _w, bodyweightExercises: _m, ...old } = await exportBackup()
     await importBackup(JSON.parse(JSON.stringify(old)))
@@ -157,7 +157,7 @@ describe('respaldo y traspaso', () => {
     ['bodyweightExercises', { exerciseName: null }],
     ['sessions', { pains: { x: 1.5 } }],
     ['exerciseMaxes', { countsBody: 'sí' }],
-  ])('rechaza una fila inválida de %s: %j', async (table, change) => {
+  ])('rejects an invalid row of %s: %j', async (table, change) => {
     await seedProfile()
     await done({})
     const backup = JSON.parse(JSON.stringify(await exportBackup()))
@@ -165,7 +165,7 @@ describe('respaldo y traspaso', () => {
     expect(validateBackup(backup)).toMatchObject({ ok: false })
   })
 
-  test('con solo datos del perfil, también se ofrece sumarlos a la cuenta', async () => {
+  test('with only profile data, adding it to the account is also offered', async () => {
     await resetDb()
     expect((await offerFor(db, 'a1')).free).toBeNull()
     await repos.profile.setWeight('2026-12-20', 80)

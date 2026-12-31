@@ -20,7 +20,7 @@ def compute(case, events, logs):
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case["nombre"] for case in CASES])
-def test_lo_que_queda_es_lo_mismo_que_en_la_app(case):
+def test_what_is_left_matches_the_app(case):
     stamp = datetime.fromisoformat
     events = [
         Event(e["id"], e["kind"], e["amount"], e["unit"], e["day"], stamp(e["happenedAt"])) for e in case["movimientos"]

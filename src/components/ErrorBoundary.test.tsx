@@ -11,7 +11,7 @@ function Boom(): never {
 beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
 afterEach(() => vi.restoreAllMocks())
 
-test('si una pantalla falla muestra el aviso y un botón para recargar', async () => {
+test('if a screen fails it shows the message and a button to reload', async () => {
   const reload = vi.fn()
   vi.stubGlobal('location', { ...window.location, reload })
   render(<ErrorBoundary><Boom /></ErrorBoundary>)
@@ -21,12 +21,12 @@ test('si una pantalla falla muestra el aviso y un botón para recargar', async (
   vi.unstubAllGlobals()
 })
 
-test('sin errores muestra la pantalla normal', () => {
+test('without errors it shows the normal screen', () => {
   render(<ErrorBoundary><p>Todo bien</p></ErrorBoundary>)
   expect(screen.getByText('Todo bien')).toBeInTheDocument()
 })
 
-test('al navegar a otra ruta el aviso se limpia', async () => {
+test('on navigating to another route the message is cleared', async () => {
   render(
     <MemoryRouter useTransitions={false} initialEntries={['/mala']}>
       <Link to="/buena">ir</Link>

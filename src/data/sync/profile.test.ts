@@ -27,8 +27,8 @@ const sync = async (device: Device) => {
   expect(await syncNow(device.db, device.api)).toBe('ok')
 }
 
-describe('el perfil en dos dispositivos', () => {
-  test('lesiones, pesos, marcas, puntajes y la marca del RM llegan al otro, y los borrados también', async () => {
+describe('the profile on two devices', () => {
+  test("injuries, weights, marks, scores and the 1RM's mark reach the other one, and deletions too", async () => {
     const { session } = await startWorkout(iphone)
     await iphone.profile.addInjury('Hombro')
     const [{ id }] = await iphone.profile.injuries()
@@ -49,7 +49,7 @@ describe('el perfil en dos dispositivos', () => {
     expect(await iphone.db.sessions.get(session.id)).not.toHaveProperty('pains')
   })
 
-  test('el mismo día en los dos queda una sola fila: la última', async () => {
+  test('the same day on both leaves a single row: the last one', async () => {
     await iphone.profile.setWeight('2026-12-20', 80)
     later()
     await computer.profile.setWeight('2026-12-20', 81)
@@ -60,7 +60,7 @@ describe('el perfil en dos dispositivos', () => {
     expect(server.live('bodyWeights')).toHaveLength(1)
   })
 
-  test('de a una fila, el peso y la marca suben antes que el RM', async () => {
+  test('one row at a time, the weight and the mark upload before the 1RM', async () => {
     await iphone.maxes.add({ exerciseName: 'Dominadas', weightKg: 30, source: 'manual', countsBody: true })
     later()
     await iphone.profile.setWeight('2026-12-20', 80)

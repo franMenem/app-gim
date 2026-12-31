@@ -17,7 +17,7 @@ test.each([
   ['/avisos/nuevo', 'Nuevo aviso'],
   ['/avisos/historial', 'Historial'],
   ['/avisos/x', 'Cambiar aviso'],
-])('%s abre %s sin la barra de abajo', async (path, title) => {
+])('%s opens %s without the bottom bar', async (path, title) => {
   const reminder = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
   render(
     <CloudProvider account={ana} phone={fakePhone().phone}>

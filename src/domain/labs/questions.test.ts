@@ -12,7 +12,7 @@ const ALWAYS = [
   '¿Algo que tomo o que hice antes de la extracción pudo influir?',
 ]
 
-test('las plantillas, según lo marcado y el cambio en el mismo laboratorio', () => {
+test('the templates, based on what is flagged and the change within the same lab', () => {
   const previous = report('2026-06-02', [
     row('Colesterol total', '195', { refText: 'hasta 200' }),
     row('glucemia', '120', { refText: '70 a 110' }),
@@ -34,8 +34,8 @@ test('las plantillas, según lo marcado y el cambio en el mismo laboratorio', ()
   ])
 })
 
-describe('casos', () => {
-  test('con otro laboratorio no hay pregunta del cambio, y sin nada marcado quedan las dos de siempre', () => {
+describe('cases', () => {
+  test('with another lab there is no question about the change, and with nothing flagged the usual two remain', () => {
     const previous = report('2026-06-02', [row('glucosa', '90', { refText: '70 a 110' })], 'Sur')
     const current = report('2026-12-14', [row('glucosa', '200', { refText: '70 a 110' })])
     expect(questions(current, [previous])).toEqual([
@@ -45,7 +45,7 @@ describe('casos', () => {
     expect(questions(report('2026-12-14', [row('Sodio', '140')]), [])).toEqual(ALWAYS)
   })
 
-  test('lo que se copia: las elegidas y la propia, sin la que quedó vacía', () => {
+  test("what gets copied: the chosen ones and the user's own, without the empty one", () => {
     expect(questionsText(['¿A?', '¿B?'], '  ¿Mía?\ncon dos líneas ')).toBe('- ¿A?\n- ¿B?\n- ¿Mía?\ncon dos líneas')
     expect(questionsText([], '   ')).toBe('')
   })

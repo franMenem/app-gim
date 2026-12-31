@@ -29,14 +29,14 @@ const sync = async (...devices: Device[]) => {
   for (const device of devices) expect(await syncNow(device.db, device.api)).toBe('ok')
 }
 
-describe('los análisis entre dos teléfonos', () => {
-  test('uno guardado llega entero al otro', async () => {
+describe('lab reports between two phones', () => {
+  test('a saved one reaches the other in full', async () => {
     const saved = await iphone.labs.save(labData({ lab: 'Ficticio' }))
     await sync(iphone, computer)
     expect(await computer.labs.list()).toEqual([saved])
   })
 
-  test('al recibir el borrado se va también de las copias internas y del borrador que lo editaba', async () => {
+  test('on receiving the deletion it also leaves the internal copies and the draft that was editing it', async () => {
     const saved = await iphone.labs.save(labData())
     const other = await iphone.labs.save(labData())
     await sync(iphone, computer)
@@ -51,7 +51,7 @@ describe('los análisis entre dos teléfonos', () => {
 
   // if one's own edit uploads fine, the server answers with it and the deletion never arrives; rejected, it arrives
   // and loses
-  test('un borrado que pierde contra una edición propia más nueva no limpia nada', async () => {
+  test('a deletion that loses to a newer own edit cleans up nothing', async () => {
     const saved = await iphone.labs.save(labData())
     await sync(iphone, computer)
     await computer.db.snapshots.put({ id: 'copia', createdAt: saved.createdAt, json: JSON.stringify({ labReports: [saved] }) })
@@ -68,7 +68,7 @@ describe('los análisis entre dos teléfonos', () => {
   })
 
   // the run leaves a single version per row, so these two batches are passed directly to `applyRemote`
-  describe('un mismo lote con el borrado y otra versión del análisis', () => {
+  describe('a single batch with the deletion and another version of the lab report', () => {
     async function setup() {
       const saved = await computer.labs.save(labData())
       await sync(computer)
@@ -79,7 +79,7 @@ describe('los análisis entre dos teléfonos', () => {
     const copied = async () => JSON.parse((await computer.db.snapshots.get('copia'))!.json).labReports
     const draftRow = () => computer.db.meta.get(LAB_DRAFT_KEY)
 
-    test('borrado y después vuelto a guardar: no limpia nada', async () => {
+    test('deleted and then saved again: cleans up nothing', async () => {
       const saved = await setup()
       const again = { ...saved, updatedAt: '2999-01-02T00:00:00.000Z' }
       await applyRemote(computer.db, [
@@ -91,7 +91,7 @@ describe('los análisis entre dos teléfonos', () => {
       expect(await copied()).toEqual([saved])
     })
 
-    test('guardado y después borrado: limpia', async () => {
+    test('saved and then deleted: cleans up', async () => {
       const saved = await setup()
       await applyRemote(computer.db, [
         { table: 'labReports', op: 'put', row: { ...saved, updatedAt: '2999-01-01T00:00:00.000Z' } },
@@ -103,7 +103,7 @@ describe('los análisis entre dos teléfonos', () => {
     })
   })
 
-  test('uno rechazado queda en el teléfono, se puede saber cuál es, y lo demás sube', async () => {
+  test('a rejected one stays on the phone, it can be told which it is, and the rest uploads', async () => {
     server.rejects = table => (table === 'labReports' ? 'solo la cuenta dueña' : undefined)
     const saved = await iphone.labs.save(labData())
     await iphone.runs.save({ day: '2026-12-20', name: 'Ronda', distanceMeters: 1000 })
@@ -117,7 +117,7 @@ describe('los análisis entre dos teléfonos', () => {
     expect(server.live('labReports')).toEqual([saved])
   })
 
-  test('borrar todos sincroniza antes, así alcanza lo cargado en el otro', async () => {
+  test('deleting all syncs first, so it covers what was added on the other one', async () => {
     await computer.labs.save(labData())
     await sync(computer)
     await iphone.labs.removeAll(() => retrySync(iphone.db, iphone.api))

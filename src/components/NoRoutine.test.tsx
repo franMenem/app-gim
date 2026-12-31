@@ -22,7 +22,7 @@ const HEADING = 'Todavía no tenés una rutina'
 const FAILED = 'Todavía no pudimos traer los datos de tu cuenta.'
 
 describe('NoRoutine', () => {
-  test('mientras no sabe, dice que está trayendo los datos, debajo de lo de arriba', async () => {
+  test('while it does not know, it says it is fetching the data, below what is on top', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     show()
     expect(screen.getByText('Cargando…')).toBeInTheDocument() // still reading the phone
@@ -31,7 +31,7 @@ describe('NoRoutine', () => {
     expect(screen.queryByRole('heading', { name: HEADING })).not.toBeInTheDocument()
   })
 
-  test('si la primera sincronización falló, muestra la pantalla vacía con el aviso y el camino a Cuenta', async () => {
+  test('if the first sync failed, it shows the empty screen with the notice and the way to Account', async () => {
     await db.meta.put({ key: 'syncProblem', value: 'offline' })
     show()
     expect(await screen.findByRole('heading', { name: HEADING })).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('NoRoutine', () => {
     expect(screen.getByRole('link', { name: 'Agregar una rutina' })).toHaveAttribute('href', '/rutinas/agregar')
   })
 
-  test('ya sincronizada, es la pantalla vacía de siempre', async () => {
+  test('once synced, it is the usual empty screen', async () => {
     await db.meta.put({ key: 'lastSyncAt', value: new Date().toISOString() })
     show()
     expect(await screen.findByRole('heading', { name: HEADING })).toBeInTheDocument()

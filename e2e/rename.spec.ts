@@ -71,7 +71,7 @@ async function answer(page: Page, sheet: Locator, name: RegExp | string): Promis
 }
 
 for (const [width, height] of [[390, 844], [320, 568]]) {
-  test(`corregir un nombre conserva historial, RM y kilos en los dos dispositivos, y se puede separar, a ${width} px`, async ({ browser }, info) => {
+  test(`correcting a name keeps history, 1RM and kilos on both devices, and it can be split off, at ${width} px`, async ({ browser }, info) => {
     const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(width, height))
     await enterAs(page, 'ana')
     await importRoutine(page, routineFile)
@@ -124,7 +124,7 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
   })
 }
 
-test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser }, info) => {
+test('a name that already has history warns before merging', async ({ browser }, info) => {
   const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
   await enterAs(page, 'ana')
   await importRoutine(page, routineFile)
@@ -139,7 +139,7 @@ test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser 
   await page.screenshot({ path: info.outputPath('juntar-320.png') })
 })
 
-test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se puede ver entero', async ({ browser }, info) => {
+test('with long names without spaces, nothing sticks out at 320 px and the warning can be seen whole', async ({ browser }, info) => {
   const long = 'Sentadillabulgaraconmancuernasydeficitenescalon'
   const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
   await enterAs(page, 'ana')

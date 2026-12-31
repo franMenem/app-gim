@@ -41,7 +41,7 @@ async function write(page: Page, lines: string, group?: string): Promise<void> {
   await press(page, 'Agregar')
 }
 
-test('escribir una dieta con dos opciones y pautas, anotar una, sin señal, y verla en otro dispositivo', async ({ browser }) => {
+test('write a diet with two options and guidelines, log one, offline, and see it on another device', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const page = iphone.page
 
@@ -73,7 +73,7 @@ test('escribir una dieta con dos opciones y pautas, anotar una, sin señal, y ve
   await expect(computer.page.getByText('Cada tanto: gaseosa.')).toBeVisible()
 })
 
-test('anotar desde la guía no corre el botón, ni con la tarjeta que se achica ni en un día anterior vacío', async ({ browser }) => {
+test('logging from the guide does not move the button, either when the card shrinks or on an empty earlier day', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const page = iphone.page
   await page.locator('a[href="/comida/objetivo"]').click()
@@ -104,7 +104,7 @@ test('anotar desde la guía no corre el botón, ni con la tarjeta que se achica 
   await expect.poll(async () => Math.abs((await row.boundingBox())!.y - top)).toBeLessThan(2)
 })
 
-test('nombres largos a 390 y 320 px: nada se sale de la pantalla', async ({ browser }, info) => {
+test('long names at 390 and 320 px: nothing goes off screen', async ({ browser }, info) => {
   const iphone = await connected(browser, 'iphone', { width: 390, height: 844 })
   const page = iphone.page
   await page.getByRole('link', { name: 'Cargar tu dieta' }).click()
@@ -121,7 +121,7 @@ test('nombres largos a 390 y 320 px: nada se sale de la pantalla', async ({ brow
   }
 })
 
-test('a 320 px los días de una dieta y "Pautas" se pueden tocar: 44 px o más', async ({ browser }) => {
+test('at 320 px a diet\'s days and "Pautas" can be tapped: 44 px or more', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone', { width: 320, height: 700 })
   const page = iphone.page
   await page.getByRole('link', { name: 'Cargar tu dieta' }).click()

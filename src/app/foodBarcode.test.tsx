@@ -107,8 +107,8 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-describe('el botón del buscador', () => {
-  test('está al anotar y no en la dieta; lleva a Escanear, sin menú de abajo', async () => {
+describe('the search screen button', () => {
+  test('it is there when logging and not in the diet; it opens the Scan screen, without the bottom menu', async () => {
     const diet = renderApp('/comida/dieta/agregar?dieta=new&comida=cena&opcion=new')
     await screen.findByRole('searchbox')
     expect(screen.queryByRole('link', { name: 'Escanear código de barras' })).not.toBeInTheDocument()
@@ -126,8 +126,8 @@ describe('el botón del buscador', () => {
   })
 })
 
-describe('de un código a la cantidad', () => {
-  test('número, Buscar, Anotar', async () => {
+describe('from a barcode to the amount', () => {
+  test('number, "Buscar", "Anotar"', async () => {
     const app = await openScan()
     await search(app)
     expect(await amountBox()).toHaveValue('1')
@@ -147,7 +147,7 @@ describe('de un código a la cantidad', () => {
     expect(app.location()).toBe('/rutina')
   })
 
-  test('atrás desde la cantidad vuelve al buscador, no al escáner', async () => {
+  test('back from the amount returns to the search screen, not to the scanner', async () => {
     const app = await openScan()
     await search(app)
     await amountBox()
@@ -155,7 +155,7 @@ describe('de un código a la cantidad', () => {
     expect(app.location()).toBe(ADD)
   })
 
-  test('lectura de cámara: el número va al campo y se consulta una sola vez', async () => {
+  test('camera read: the number goes into the field and is looked up only once', async () => {
     const response = deferred<Response>()
     answer.mockReturnValue(response.promise)
     await openScan()
@@ -169,7 +169,7 @@ describe('de un código a la cantidad', () => {
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
-  test('valores que no cierran: avisa y deja anotar', async () => {
+  test('values that do not add up: it warns and still allows logging', async () => {
     answer.mockImplementation(async () => json({ product: product({ nutriments: { 'energy-kcal_100g': 120, 'energy-kj_100g': 251 } }) }))
     const app = await openScan()
     await search(app)
@@ -177,7 +177,7 @@ describe('de un código a la cantidad', () => {
     expect(button('Anotar')).toBeEnabled()
   })
 
-  test('recargar la cantidad de un off: sin anotar no lo pierde', async () => {
+  test('reloading the amount screen of an off: product that was never logged does not lose it', async () => {
     const option = { id: OFF, name: NAME, kcal: 450, measure: 'g' }
     renderApp({ pathname: '/comida/cantidad', search: `?dia=${TODAY}&comida=cena&alimento=${encodeURIComponent(OFF)}`,
       state: { pasos: 0, producto: { option, doubtful: true } } })
@@ -186,19 +186,19 @@ describe('de un código a la cantidad', () => {
     expect(screen.getByText(/no cierran/)).toBeInTheDocument()
   })
 
-  test('un off: sin estado ni anotaciones ya no está', async () => {
+  test('an off: product with neither state nor entries is no longer there', async () => {
     renderApp(AMOUNT(OFF))
     expect(await says('Ese alimento ya no está.')).toBeInTheDocument()
   })
 
-  test('un propio borrado que tiene anotaciones sigue diciendo que no está', async () => {
+  test('a deleted custom food that has entries still says it is no longer there', async () => {
     await ate({ foodId: 'borrado' })
     renderApp(AMOUNT('borrado'))
     expect(await says('Ese alimento ya no está.')).toBeInTheDocument()
   })
 })
 
-describe('estados', () => {
+describe('states', () => {
   test.each<[string, () => void, string, boolean]>([
     ['código del comercio', () => {}, 'Es un código del comercio, no del producto.', false],
     ['sin señal', () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false), 'Sin señal. Podés cargarlo desde la etiqueta.', true],
@@ -231,7 +231,7 @@ describe('estados', () => {
     expect(app.location()).toBe(ADD)
   })
 
-  test('un número inválido no corta la cámara', async () => {
+  test('an invalid number does not stop the camera', async () => {
     const app = await openScan()
     await search(app, '7790000000011')
     expect(status()).toContain(INVALID)
@@ -242,7 +242,7 @@ describe('estados', () => {
     expect(asked).not.toHaveBeenCalled()
   })
 
-  test.each<[CameraFailure, string]>([['denied', DENIED], ['unavailable', NO_CAMERA]])('cámara %s', async (failure, text) => {
+  test.each<[CameraFailure, string]>([['denied', DENIED], ['unavailable', NO_CAMERA]])('camera %s', async (failure, text) => {
     const app = await openScan()
     await act(async () => scanner.onFailure(failure))
     expect(status()).toContain(text)
@@ -253,7 +253,7 @@ describe('estados', () => {
     expect(status()).not.toContain(text)
   })
 
-  test('a los 20 s aparece la ayuda y la cámara sigue', async () => {
+  test('at 20 s the help appears and the camera stays on', async () => {
     vi.useRealTimers()
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     vi.setSystemTime(new Date(2026, 2, 10, 12, 0))
@@ -265,7 +265,7 @@ describe('estados', () => {
     expect(camera()).toBeInTheDocument()
   })
 
-  test('si el lector no carga se apaga solo Sacar una foto, y Escanear de nuevo lo vuelve a cargar', async () => {
+  test('if the reader fails to load only "Sacar una foto" is disabled, and "Escanear de nuevo" loads it again', async () => {
     vi.mocked(loadReader).mockRejectedValueOnce(new Error('sin red'))
     const app = renderApp(SCAN)
     expect(await screen.findByRole('button', { name: 'Escanear de nuevo' })).toBeInTheDocument()
@@ -281,7 +281,7 @@ describe('estados', () => {
     expect(button('Sacar una foto')).toBeEnabled()
   })
 
-  test('Escanear de nuevo borra la falla de cámara y el mensaje', async () => {
+  test('"Escanear de nuevo" clears the camera failure and the message', async () => {
     const app = await openScan()
     await act(async () => scanner.onFailure('denied'))
     await app.user.click(button('Escanear de nuevo'))
@@ -291,8 +291,8 @@ describe('estados', () => {
   })
 })
 
-describe('la foto', () => {
-  test('saca la foto con la cámara del teléfono y lee el código; el campo queda vacío', async () => {
+describe('the photo', () => {
+  test('takes the photo with the phone camera and reads the barcode; the field stays empty', async () => {
     vi.mocked(readCode).mockResolvedValue(CODE)
     const app = await openScan()
     const input = fileInput()
@@ -315,7 +315,7 @@ describe('la foto', () => {
   test.each<[string, () => void]>([
     ['sin código', () => vi.mocked(readCode).mockResolvedValue(undefined)],
     ['que no se puede leer', () => vi.mocked(readCode).mockRejectedValue(new Error('rota'))],
-  ])('foto %s', async (_, prepare) => {
+  ])('photo %s', async (_, prepare) => {
     prepare()
     const app = await openScan()
     await app.user.click(button('Sacar una foto'))
@@ -324,7 +324,7 @@ describe('la foto', () => {
     expect(button('Escanear de nuevo')).toBeInTheDocument()
   })
 
-  test('si el lector no llega a cargar con la foto ya sacada, lo dice del lector y no de la foto', async () => {
+  test('if the reader fails to load once the photo is taken, the message is about the reader and not the photo', async () => {
     const loading = deferred<void>()
     vi.mocked(loadReader).mockReturnValue(loading.promise)
     // like the real one: before reading, it loads the reader
@@ -342,14 +342,14 @@ describe('la foto', () => {
     expect(button('Sacar una foto')).toBeDisabled()
   })
 
-  test('cancelar vuelve a escanear', async () => {
+  test('cancelling goes back to scanning', async () => {
     const app = await openScan()
     await app.user.click(button('Sacar una foto'))
     await act(async () => void fileInput().dispatchEvent(new Event('cancel')))
     expect(camera()).toBeInTheDocument()
   })
 
-  test('una foto vieja que responde tarde no cambia la pantalla', async () => {
+  test('an old photo that answers late does not change the screen', async () => {
     const reading = deferred<string>()
     vi.mocked(readCode).mockReturnValue(reading.promise)
     const app = await openScan()
@@ -363,8 +363,8 @@ describe('la foto', () => {
   })
 })
 
-describe('respuestas viejas', () => {
-  test('salir con la consulta en camino no navega al responder', async () => {
+describe('stale responses', () => {
+  test('leaving while the lookup is in flight does not navigate when it answers', async () => {
     const response = deferred<Response>()
     answer.mockReturnValue(response.promise)
     const app = await openScan()
@@ -374,7 +374,7 @@ describe('respuestas viejas', () => {
     expect(app.location()).toBe(ADD)
   })
 
-  test('escribir otro número con la consulta en camino la descarta', async () => {
+  test('typing another number while the lookup is in flight discards it', async () => {
     const response = deferred<Response>()
     answer.mockReturnValue(response.promise)
     const app = await openScan()
@@ -385,7 +385,7 @@ describe('respuestas viejas', () => {
     expect(button('Escanear de nuevo')).toBeInTheDocument()
   })
 
-  test('escribir borra el "Cargarlo desde la etiqueta" anterior y queda Escanear de nuevo', async () => {
+  test('typing clears the previous "Cargarlo desde la etiqueta" and leaves "Escanear de nuevo"', async () => {
     answer.mockImplementation(async () => json({ result: { id: 'product_not_found' } }, 404))
     const app = await openScan()
     await search(app)
@@ -397,7 +397,7 @@ describe('respuestas viejas', () => {
   })
 })
 
-describe('cargarlo desde la etiqueta', () => {
+describe('loading it from the label', () => {
   async function fill(app: Awaited<ReturnType<typeof openScan>>) {
     await app.user.type(screen.getByRole('textbox', { name: 'Tamaño de la porción' }), '40')
     await app.user.type(screen.getByRole('textbox', { name: /Calorías/ }), '200')
@@ -405,7 +405,7 @@ describe('cargarlo desde la etiqueta', () => {
     await amountBox()
   }
 
-  test('no está: nombre vacío, se guarda con el código y el reescaneo va directo', async () => {
+  test('not found: empty name, it is saved under the barcode and scanning it again goes straight to it', async () => {
     answer.mockImplementation(async () => json({ result: { id: 'product_not_found' } }, 404))
     const app = await openScan()
     await search(app)
@@ -436,7 +436,7 @@ describe('cargarlo desde la etiqueta', () => {
     expect(asked).not.toHaveBeenCalled()
   })
 
-  test('sin calorías precarga el nombre', async () => {
+  test('without calories the name is prefilled', async () => {
     answer.mockImplementation(async () => json({ product: product({ nutriments: {} }) }))
     const app = await openScan()
     await search(app)
@@ -444,7 +444,7 @@ describe('cargarlo desde la etiqueta', () => {
     expect(await screen.findByRole('textbox', { name: 'Nombre' })).toHaveValue(NAME)
   })
 
-  test('"No coincide" reemplaza la cantidad, precarga el nombre, y guardado el off: deja de salir', async () => {
+  test('"No coincide" replaces the amount screen, prefills the name, and once saved the off: one stops showing up', async () => {
     await ate()
     const app = await openScan()
     await search(app)
@@ -462,7 +462,7 @@ describe('cargarlo desde la etiqueta', () => {
     expect(screen.queryByRole('link', { name: new RegExp(NAME) })).not.toBeInTheDocument()
   })
 
-  test('un nombre que es el de relleno no se precarga', async () => {
+  test('a name that is just the placeholder is not prefilled', async () => {
     await ate({ name: `Producto ${CODE}` })
     const app = renderApp(AMOUNT(OFF))
     await amountBox()
@@ -471,8 +471,8 @@ describe('cargarlo desde la etiqueta', () => {
   })
 })
 
-describe('lo ya comido', () => {
-  test('sale en recientes y en la búsqueda con "Última vez", y con la línea de la fuente', async () => {
+describe('what was already eaten', () => {
+  test('shows up in recents and in search with "Última vez", and with the source line', async () => {
     await ate()
     const app = renderApp(ADD)
     const row = await screen.findByRole('link', { name: /Galletitas/ })
@@ -493,7 +493,7 @@ describe('lo ya comido', () => {
     expect(screen.queryByText(/Algunos datos son de/)).not.toBeInTheDocument()
   })
 
-  test('en el buscador de la dieta no está', async () => {
+  test('it is not in the diet search screen', async () => {
     await ate()
     const app = renderApp('/comida/dieta/agregar?dieta=new&comida=cena&opcion=new')
     await app.user.type(await screen.findByRole('searchbox'), 'galletitas de ejemplo')
@@ -501,7 +501,7 @@ describe('lo ya comido', () => {
     expect(screen.queryByText(/Algunos datos son de/)).not.toBeInTheDocument()
   })
 
-  test('lo anotado muestra la línea de la fuente, sin el resto', async () => {
+  test('a logged entry shows the source line, without the rest', async () => {
     const entry = await ate()
     renderApp(`/comida/anotado/${entry.id}`)
     await amountBox()
@@ -511,7 +511,7 @@ describe('lo ya comido', () => {
     expect(screen.queryByText('No coincide: cargarlo yo')).not.toBeInTheDocument()
   })
 
-  test('desde la dieta, el renglón y la guía usan los valores del renglón', async () => {
+  test('from the diet, the line and the guide use the values of the line', async () => {
     await ate()
     const item = { id: 'r', name: NAME, foodId: OFF, grams: 30, units: 1, unitName: 'porción/porciones', kcalPer100: 400, measure: 'g' as const }
     const dietId = await repos.diet.addItems('new', 'dinner', 'new', [item])

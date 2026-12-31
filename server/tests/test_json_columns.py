@@ -20,7 +20,7 @@ def stored(table: str, row: dict) -> dict:
     return service._parse(put(table, row)).record
 
 
-def test_los_objetos_internos_quedan_en_camel_case_y_las_claves_de_un_diccionario_no_se_tocan(monkeypatch):
+def test_nested_objects_stay_in_camel_case_and_dictionary_keys_are_untouched(monkeypatch):
     monkeypatch.setitem(service.TABLES, "probe", Table("probe", "probe", Probe))
     inner = {"longName": "x"}
     row = {"id": "p", "createdAt": T0, "updatedAt": T0, "singleItem": inner, "itemList": [inner, {}],
@@ -34,7 +34,7 @@ def test_los_objetos_internos_quedan_en_camel_case_y_las_claves_de_un_diccionari
     assert record["by_key"] == {"una_clave": [inner], "otraClave": []}
 
 
-def test_alternatives_y_overrides_quedan_como_antes_tambien_las_claves_con_guion_bajo():
+def test_alternatives_and_overrides_stay_as_before_including_underscored_keys():
     alternatives = [{"name": "Prensa", "note": "liviano"}, {"name": "Zancadas"}]
     overrides = {"swaps": {"item_uno": "Prensa", "itemDos": "Remo"}, "joins": [["item_uno", "itemDos"]]}
 

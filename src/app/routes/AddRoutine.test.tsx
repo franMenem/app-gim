@@ -37,8 +37,8 @@ beforeEach(async () => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-describe('importar una rutina', () => {
-  test('importar un CSV válido muestra la vista previa y al guardar queda como rutina activa', async () => {
+describe('importing a routine', () => {
+  test('importing a valid CSV shows the preview and on saving it becomes the active routine', async () => {
     const { user } = renderAdd()
     await screen.findByRole('heading', { name: 'Agregar rutina' })
 
@@ -64,7 +64,7 @@ describe('importar una rutina', () => {
     expect(screen.getByText('En uso')).toBeInTheDocument()
   })
 
-  test('importar un CSV con errores los lista por fila y no guarda nada', async () => {
+  test('importing a CSV with errors lists them by row and saves nothing', async () => {
     const bad = [
       'dia,bloque,ejercicio,series,reps',
       'Lunes,Fuerza,Back Squat,cuatro,5',
@@ -83,7 +83,7 @@ describe('importar una rutina', () => {
     expect(await repos.routines.list()).toHaveLength(0)
   })
 
-  test('un error de archivo sin fila (le falta una columna) también se muestra', async () => {
+  test('a file error without a row (a column is missing) is shown too', async () => {
     const { user } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', csvFile('dia,bloque\nLunes,Fuerza'))
     const alert = await screen.findByRole('alert')
@@ -91,13 +91,13 @@ describe('importar una rutina', () => {
     expect(await repos.routines.list()).toHaveLength(0)
   })
 
-  test('una columna desconocida se avisa en la vista previa', async () => {
+  test('an unknown column is flagged in the preview', async () => {
     const { user } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', csvFile(`${VALID_CSV.replace('notas', 'comentarios')}`))
     expect(await screen.findByText('Se ignoró la columna "comentarios".')).toBeInTheDocument()
   })
 
-  test('un CSV guardado en Windows-1252 con ";" (Excel en español) se lee con sus tildes', async () => {
+  test('a Windows-1252 CSV with ";" (Excel in Spanish) is read with its accents', async () => {
     const csv = [
       'dia;bloque;ejercicio;series;reps',
       'Lunes;Fuerza;Sentadilla búlgara;3;8',
@@ -110,7 +110,7 @@ describe('importar una rutina', () => {
     expect(tree?.days[0].items[0].name).toBe('Sentadilla búlgara')
   })
 
-  test('un CSV UTF-8 con BOM se lee igual', async () => {
+  test('a UTF-8 CSV with BOM is read the same way', async () => {
     const csv = '\ufeffdia,bloque,ejercicio,series,reps\nLunes,Fuerza,Sentadilla búlgara,3,8'
     const { user } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', new File([Buffer.from(csv, 'utf8')], 'bom.csv', { type: 'text/csv' }))
@@ -119,7 +119,7 @@ describe('importar una rutina', () => {
     expect((await repos.routines.getActiveTree())?.days[0].items[0].name).toBe('Sentadilla búlgara')
   })
 
-  test('si el texto sigue con caracteres rotos, se rechaza con un mensaje claro y no se guarda nada', async () => {
+  test('if the text still has broken characters, it is rejected with a clear message and nothing is saved', async () => {
     const csv = 'dia,bloque,ejercicio,series,reps\nLunes,Fuerza,Sentadilla b\ufffdlgara,3,8'
     const { user } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', new File([Buffer.from(csv, 'utf8')], 'roto.csv', { type: 'text/csv' }))
@@ -129,7 +129,7 @@ describe('importar una rutina', () => {
     expect(await repos.routines.list()).toHaveLength(0)
   })
 
-  test('una duración que no es un número entero de semanas impide guardar', async () => {
+  test('a duration that is not a whole number of weeks prevents saving', async () => {
     const { user } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', csvFile(VALID_CSV))
     await user.type(await screen.findByLabelText('Duración en semanas (opcional)'), '0')
@@ -138,13 +138,13 @@ describe('importar una rutina', () => {
   })
 })
 
-describe('agregar rutina', () => {
-  test('tiene el camino de vuelta a Mis rutinas', () => {
+describe('adding a routine', () => {
+  test('has the way back to "Mis rutinas"', () => {
     renderAdd()
     expect(screen.getByRole('link', { name: 'Volver a Mis rutinas' })).toHaveAttribute('href', '/rutinas')
   })
 
-  test('se pueden guardar dos rutinas seguidas sin salir de la pantalla', async () => {
+  test('two routines can be saved in a row without leaving the screen', async () => {
     const { user, currentPath } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', csvFile(VALID_CSV, 'primera.csv'))
     await user.click(await screen.findByRole('button', { name: 'Guardar rutina' }))
@@ -160,7 +160,7 @@ describe('agregar rutina', () => {
     expect(currentPath()).toBe('/rutinas/agregar')
   })
 
-  test('con una sesión abierta no deja elegir ni guardar', async () => {
+  test('with an open session it does not let you choose or save', async () => {
     const { routine, tree } = await seedRoutine()
     await repos.sessions.start(routine.id, tree.days[0].id)
     renderAdd()
@@ -171,7 +171,7 @@ describe('agregar rutina', () => {
     expect(screen.getByRole('link', { name: 'Volver a la sesión' })).toHaveAttribute('href', `/dia/${tree.days[0].id}`)
   })
 
-  test('si la sesión se abre con la vista previa a la vista, tampoco deja guardar', async () => {
+  test('if the session is opened with the preview on screen, it does not let you save either', async () => {
     const { routine, tree } = await seedRoutine()
     const { user } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', csvFile(VALID_CSV))
@@ -181,8 +181,8 @@ describe('agregar rutina', () => {
   })
 })
 
-describe('el ejemplo y el formato', () => {
-  test('Bajar un ejemplo comparte el CSV de ejemplo dentro del toque (ya no es un enlace de descarga)', async () => {
+describe('the example and the format', () => {
+  test('"Bajar un ejemplo" shares the example CSV within the tap (it is no longer a download link)', async () => {
     share.mockResolvedValue('downloaded')
     renderAdd()
     fireEvent.click(screen.getByRole('button', { name: 'Bajar un ejemplo' }))
@@ -194,7 +194,7 @@ describe('el ejemplo y el formato', () => {
     expect(parsed.ok).toBe(true)
   })
 
-  test('"Cómo se arma el archivo" despliega y cierra las columnas', async () => {
+  test('"Cómo se arma el archivo" expands and collapses the columns', async () => {
     const { user } = renderAdd()
     const row = screen.getByRole('button', { name: 'Cómo se arma el archivo' })
     expect(row).toHaveAccessibleDescription('Las 13 columnas, explicadas')

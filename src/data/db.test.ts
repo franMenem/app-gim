@@ -102,8 +102,8 @@ async function installTen(): Promise<Dexie> {
 
 beforeEach(() => Dexie.delete(NAME))
 
-describe('actualización a la versión 12', () => {
-  test.each([1, 2, 3, 4, 5, 6] as const)('desde la %i: conserva los datos y lo pendiente, suma las tablas y se vuelve a bajar todo', async version => {
+describe('upgrade to version 12', () => {
+  test.each([1, 2, 3, 4, 5, 6] as const)('from %i: keeps the data and pending changes, adds the tables and pulls everything again', async version => {
     await install(version)
     const db = new GymDb(NAME)
     await db.open()
@@ -137,7 +137,7 @@ describe('actualización a la versión 12', () => {
     }
   })
 
-  test.each([2, 3, 4, 5, 6] as const)('desde la %i: la primera sincronización sube lo pendiente y baja lo que la versión anterior salteó', async version => {
+  test.each([2, 3, 4, 5, 6] as const)('from %i: the first sync uploads pending changes and pulls what the previous version skipped', async version => {
     await install(version)
     const server = createFakeServer()
     const other = createDevice(`${NAME}-otro`, server)
@@ -169,7 +169,7 @@ describe('actualización a la versión 12', () => {
     }
   })
 
-  test('una app anterior abierta mientras sube la versión sigue leyendo y escribiendo', async () => {
+  test('an older app open while the version goes up keeps reading and writing', async () => {
     const old = new Dexie(NAME)
     old.version(1).stores(V1)
     for (const [index, stores] of [V2, V3, V4, V5, V6].entries()) old.version(index + 2).stores(stores)
@@ -185,7 +185,7 @@ describe('actualización a la versión 12', () => {
     db.close()
   })
 
-  test('desde la 10: conserva lo que había y suma las carreras', async () => {
+  test('from 10: keeps what there was and adds runs', async () => {
     await installTen()
     const db = new GymDb(NAME)
     await db.open()
@@ -200,7 +200,7 @@ describe('actualización a la versión 12', () => {
     }
   })
 
-  test('desde la 11: suma los análisis sin tocar lo que había', async () => {
+  test('from 11: adds lab reports without touching what there was', async () => {
     const old = await installTen()
     old.version(11).stores({ runs: 'id, day' })
     await old.open()
@@ -219,7 +219,7 @@ describe('actualización a la versión 12', () => {
     }
   })
 
-  test('una página vieja que quedó abierta sigue leyendo y escribiendo con la base ya en 12', async () => {
+  test('an old page left open keeps reading and writing with the database already at 12', async () => {
     const old = await installTen()
     await old.open()
     const db = new GymDb(NAME)
@@ -236,7 +236,7 @@ describe('actualización a la versión 12', () => {
     }
   })
 
-  test('una base nueva nace completa y sin nada anotado', async () => {
+  test('a new database starts complete and with nothing recorded', async () => {
     const db = new GymDb(NAME)
     await db.open()
     try {
@@ -251,8 +251,8 @@ describe('actualización a la versión 12', () => {
   })
 })
 
-describe('la app publicada, que declara hasta la versión 5, sobre una base ya en la 8', () => {
-  test('abre, lee y escribe sin tocar lo nuevo', async () => {
+describe('the deployed app, which declares up to version 5, on a database already at 8', () => {
+  test('opens, reads and writes without touching what is new', async () => {
     const upgraded = new GymDb(NAME)
     await upgraded.open()
     const water = { id: 'w1', ...stamp, day: '2026-10-01', ml: 250 }

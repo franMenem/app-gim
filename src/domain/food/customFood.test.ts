@@ -10,40 +10,40 @@ const errorOf = (over: Partial<CustomDraft>) => {
 }
 const KJ = 'Es más que el aceite puro. Fijate de copiar las kcal y no los kJ.'
 
-describe('alimento propio', () => {
-  it('cada 100 g se calcula al usarlo, sin redondear', () => {
+describe('custom food', () => {
+  it('the per 100 g values are computed on use, without rounding', () => {
     expect(per100(custom())).toEqual({ kcal: 440 })
     expect(per100(custom({ portionGrams: 40 }))).toEqual({ kcal: 330 })
     expect(per100(custom({ kcal: 100, portionGrams: 30, protein: 10 }))).toEqual({ kcal: 100 * 100 / 30, protein: 10 * 100 / 30 })
     expect(per100(custom({ basis: 'hundred', portionGrams: 40 }))).toEqual({ kcal: 132 })
   })
 
-  it('con basis desconocido o porción faltante no se puede usar', () => {
+  it('with an unknown basis or a missing portion it cannot be used', () => {
     expect(per100(custom({ basis: 'cup' as CustomFood['basis'] }))).toBeUndefined()
     expect(per100(custom({ portionGrams: undefined }))).toBeUndefined()
     expect(per100(custom({ basis: 'hundred', portionGrams: undefined }))).toBeDefined()
   })
 
-  it('guarda lo que dice la etiqueta, tal como se escribió', () => {
+  it('saves what the label says, as typed', () => {
     expect(validateCustomFood(draft({ name: '  Barrita ', protein: '7,5' }))).toEqual({ ok: true,
       food: { name: 'Barrita', basis: 'portion', kcal: 132, protein: 7.5, portionGrams: 30, measure: 'g' } })
     expect(validateCustomFood(draft({ basis: 'hundred', portion: '', kcal: '0', measure: 'ml' }))).toStrictEqual({ ok: true,
       food: { name: 'Barrita', basis: 'hundred', kcal: 0, measure: 'ml' } })
   })
 
-  it('al editar se ve lo mismo', () => {
+  it('editing shows the same values', () => {
     expect(customDraft(custom({ kcal: 1.125, protein: 0.5, portionGrams: 1500 }))).toEqual({
       name: 'Barrita', basis: 'portion', portion: '1.500', kcal: '1,125', protein: '0,5', measure: 'g' })
     expect(customDraft(custom({ basis: 'hundred', portionGrams: undefined }))).toMatchObject({ portion: '', protein: '' })
   })
 
-  it('nombre obligatorio, hasta 80 caracteres', () => {
+  it('name is required, up to 80 characters', () => {
     expect(errorOf({ name: '  ' })).toEqual(['name', 'Escribí un nombre.'])
     expect(errorOf({ name: 'a'.repeat(80) })).toBeUndefined()
     expect(errorOf({ name: 'a'.repeat(81) })).toEqual(['name', 'El nombre puede tener hasta 80 caracteres.'])
   })
 
-  it('porción obligatoria por porción, opcional cada 100, de más de 0 a 2.000', () => {
+  it('portion size is required per portion, optional per 100, more than 0 and up to 2,000', () => {
     const bad = ['portion', 'La porción tiene que ser mayor que 0 y de hasta 2.000.']
     expect(errorOf({ portion: '' })).toEqual(['portion', 'Escribí el tamaño de la porción.'])
     expect(errorOf({ portion: '0' })).toEqual(bad)
@@ -53,7 +53,7 @@ describe('alimento propio', () => {
     expect(errorOf({ basis: 'hundred', portion: 'x' })).toEqual(bad)
   })
 
-  it('calorías obligatorias y hasta 902 cada 100', () => {
+  it('calories are required, up to 902 per 100', () => {
     expect(errorOf({ kcal: '' })).toEqual(['kcal', 'Escribí las calorías.'])
     expect(errorOf({ kcal: 'x' })).toEqual(['kcal', 'Escribí un número.'])
     expect(errorOf({ basis: 'hundred', kcal: '902' })).toBeUndefined()
@@ -63,7 +63,7 @@ describe('alimento propio', () => {
     expect(errorOf({ portion: '200', kcal: '1.500' })).toBeUndefined() // 750 per 100
   })
 
-  it('proteínas opcionales y hasta 100 cada 100', () => {
+  it('protein is optional, up to 100 per 100', () => {
     const over = ['protein', 'No puede haber más de 100 g de proteína cada 100 g.']
     expect(errorOf({ basis: 'hundred', protein: '100' })).toBeUndefined()
     expect(errorOf({ basis: 'hundred', protein: '100,1' })).toEqual(over)

@@ -34,7 +34,7 @@ def boss(client, make_account):
     return enter(client, make_account("duena", owner=True))
 
 
-def test_un_analisis_va_y_vuelve_en_camel_case_y_sin_null(boss):
+def test_lab_report_round_trips_in_camel_case_without_null(boss):
     changes = [put("labReports", full_report()), put("labReports", lab_report("lab2", source="ia")),
                put("labReports", lab_report("lab3", source="pdf"))]
     assert sync(boss, 0, changes)["rejected"] == []
@@ -45,13 +45,13 @@ def test_un_analisis_va_y_vuelve_en_camel_case_y_sin_null(boss):
     assert found == {change["row"]["id"]: change["row"] for change in changes}
 
 
-def test_editar_reemplaza_la_fila_entera(boss, pg):
+def test_editing_replaces_the_whole_row(boss, pg):
     sync(boss, 0, [put("labReports", full_report())])
     sync(boss, 0, [put("labReports", lab_report(updated=stamp(1)))])
     assert fetch(pg, "select lab, note, jsonb_array_length(results) from lab_reports") == [(None, None, 1)]
 
 
-def test_al_borrar_no_queda_ningun_valor_en_la_base_y_un_alta_mas_nueva_lo_recupera(boss, pg):
+def test_deleting_leaves_no_value_in_the_database_and_a_newer_put_restores_it(boss, pg):
     sync(boss, 0, [put("labReports", full_report())])
     sync(boss, 0, [delete("labReports", "lab1", stamp(2))])
     query = "select day, lab, note, source, results, deleted_at is not null from lab_reports"
@@ -65,7 +65,7 @@ def test_al_borrar_no_queda_ningun_valor_en_la_base_y_un_alta_mas_nueva_lo_recup
     assert everything(boss)["labReports", "lab1"]["lab"] == "Laboratorio Ficticio"
 
 
-def test_los_topes_entran_justos(boss):
+def test_values_exactly_at_the_limits_are_accepted(boss):
     result = lab_result(
         name="n" * 120, valueText="v" * 60, unit="u" * 30, refText="r" * 300, labMark="m" * 80, labAlert=False,
     )
@@ -107,13 +107,13 @@ def _without(row: dict, key: str) -> dict:
         ({"results": [lab_result(note="a\x00")]}, "results"),
     ],
 )
-def test_un_analisis_mal_formado_se_rechaza_sin_frenar_lo_demas(boss, fields, field):
+def test_malformed_lab_report_is_rejected_without_blocking_the_rest(boss, fields, field):
     body = sync(boss, 0, [put("labReports", lab_report(**fields)), put("runs", run())])
     assert body["rejected"] == [{"table": "labReports", "id": "lab1", "reason": f"campo inválido: {field}"}]
     assert [change["table"] for change in body["changes"]] == ["runs"]
 
 
-def test_una_cuenta_que_no_es_la_duenia_no_guarda_analisis_y_lo_demas_sigue(api, pg):
+def test_non_owner_account_cannot_save_lab_reports_and_the_rest_goes_through(api, pg):
     changes = [put("labReports", full_report()), put("runs", run()), delete("labReports", "lab9", stamp(1))]
     body = sync(api, 0, changes)
     reason = "solo la cuenta dueña"
@@ -132,7 +132,7 @@ def _break_table(url: str, table: str) -> None:
         conn.execute(f"alter table {table} add constraint siempre_falla check (false) not valid")
 
 
-def test_si_falla_el_guardado_solo_se_registran_el_tipo_y_el_codigo(boss, pg, caplog, capsys):
+def test_if_saving_fails_only_the_type_and_code_are_logged(boss, pg, caplog, capsys):
     _break_table(pg, "lab_reports")
     caplog.set_level(logging.DEBUG)
     # the test client re-raises what would reach the platform logs
@@ -147,7 +147,7 @@ def test_si_falla_el_guardado_solo_se_registran_el_tipo_y_el_codigo(boss, pg, ca
     assert fetch(pg, "select count(*) from runs") == [(0,)]  # the whole request is rolled back
 
 
-def test_un_error_que_no_es_de_la_base_tampoco_repite_los_valores(boss, caplog, monkeypatch):
+def test_non_database_error_does_not_echo_the_values_either(boss, caplog, monkeypatch):
     from server.sync import service
 
     def explode(state, incoming):
@@ -160,7 +160,7 @@ def test_un_error_que_no_es_de_la_base_tampoco_repite_los_valores(boss, caplog, 
     assert not [secret for secret in SECRETS if secret in caplog.text]
 
 
-def test_sin_analisis_en_el_pedido_un_error_se_sigue_lanzando_como_antes(boss, pg):
+def test_without_lab_reports_in_the_request_an_error_is_still_raised_as_before(boss, pg):
     _break_table(pg, "runs")
     with pytest.raises(psycopg.errors.CheckViolation):
         post(boss, changes=[put("runs", run())])

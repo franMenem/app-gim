@@ -38,19 +38,19 @@ const data = (raw: string) => ({ json: () => JSON.parse(raw) })
 const message = (navigate: string) =>
   JSON.stringify({ web_push: 8030, notification: { title: 'Creatina 5 g', body: 'Tocá para marcarlo.', navigate } })
 
-test('solo escucha push y notificationclick: el cartel de actualizar queda igual', () => {
+test('listens only to push and notificationclick: the update banner stays the same', () => {
   expect(Object.keys(handlers).sort()).toEqual(['notificationclick', 'push'])
 })
 
-describe('al llegar', () => {
-  test('muestra lo que trae el mensaje', async () => {
+describe('on arrival', () => {
+  test('shows what the message carries', async () => {
     await emit('push', { data: data(message(`${ORIGIN}/avisos?aviso=a1&dia=2026-12-28`)) })
     expect(show).toHaveBeenCalledWith('Creatina 5 g', expect.objectContaining({
       body: 'Tocá para marcarlo.', data: { url: `${ORIGIN}/avisos?aviso=a1&dia=2026-12-28` },
     }))
   })
 
-  test('la hora del aviso viaja en la dirección', async () => {
+  test('the reminder time travels in the address', async () => {
     const url = `${ORIGIN}/avisos?aviso=a1&dia=2026-12-28&hora=21:00`
     await emit('push', { data: data(message(url)) })
     expect(show.mock.calls[0][1].data.url).toBe(url)
@@ -59,7 +59,7 @@ describe('al llegar', () => {
   test.each([
     ['roto', data('{no')], ['vacío', null], ['sin notificación', data('{}')], ['nulo', data('null')],
     ['con tipos raros', data('{"notification":{"title":7,"navigate":{}}}')],
-  ])('con el mensaje %s igual muestra una', async (_name, payload) => {
+  ])('with the message %s it still shows one notification', async (_name, payload) => {
     await emit('push', { data: payload })
     expect(show).toHaveBeenCalledTimes(1)
     expect(show.mock.calls[0][0]).toBe('Gimnasio')
@@ -67,17 +67,17 @@ describe('al llegar', () => {
   })
 
   test.each(['https://otro.example/avisos', 'javascript:alert(1)', '//otro.example/x'])(
-    'una dirección de otro origen (%s) no se guarda', async url => {
+    'an address from another origin (%s) is not stored', async url => {
       await emit('push', { data: data(message(url)) })
       expect(show.mock.calls[0][1].data.url).toBe(`${ORIGIN}/avisos`)
     })
 })
 
-describe('al tocarla', () => {
+describe('on tap', () => {
   const click = (url: unknown) => ({ notification: { close: vi.fn(), data: { url } } })
   const client = () => ({ focus: vi.fn(async () => undefined), postMessage: vi.fn() })
 
-  test('con la app abierta la enfoca y le manda a dónde ir, sin recargar', async () => {
+  test('with the app open it focuses it and tells it where to go, without reloading', async () => {
     windows = [client()]
     const event = click(`${ORIGIN}/avisos?aviso=a1`)
     await emit('notificationclick', event)
@@ -87,25 +87,25 @@ describe('al tocarla', () => {
     expect(openWindow).not.toHaveBeenCalled()
   })
 
-  test('si no se puede enfocar, igual le avisa', async () => {
+  test('if it cannot be focused, it still messages it', async () => {
     windows = [client()]
     windows[0].focus.mockRejectedValue(new Error('no'))
     await emit('notificationclick', click(`${ORIGIN}/avisos`))
     expect(windows[0].postMessage).toHaveBeenCalled()
   })
 
-  test('sin ventana abre la dirección', async () => {
+  test('without a window it opens the address', async () => {
     await emit('notificationclick', click(`${ORIGIN}/avisos?aviso=a1`))
     expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/avisos?aviso=a1`)
   })
 
-  test.each(['https://otro.example/x', undefined])('con %s abre Avisos de este origen', async url => {
+  test.each(['https://otro.example/x', undefined])('with %s it opens Reminders on this origin', async url => {
     await emit('notificationclick', click(url))
     expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/avisos`)
   })
 })
 
-test('la configuración sigue en prompt y suma el archivo al service worker', () => {
+test('the config stays on prompt and adds the file to the service worker', () => {
   expect(viteConfig).toMatch(/registerType: 'prompt'/)
   expect(viteConfig).toMatch(/importScripts: \['avisos-sw\.js'\]/)
 })

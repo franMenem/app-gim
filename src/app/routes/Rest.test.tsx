@@ -68,8 +68,8 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'vibrate')
 })
 
-describe('cuenta regresiva', () => {
-  test('muestra 1:47 si faltan 107 s y llega a 0 sin desfasarse tras avanzar el reloj', async () => {
+describe('countdown', () => {
+  test('shows 1:47 if 107 s are left and reaches 0 without drifting after the clock moves forward', async () => {
     await startRest(107, 180)
     useClock()
     renderRest()
@@ -90,7 +90,7 @@ describe('cuenta regresiva', () => {
     expect(vibrate).toHaveBeenCalledWith([200, 100, 200])
   })
 
-  test('al volver a abrir la app con restEndAt guardado muestra el tiempo que queda', async () => {
+  test('on reopening the app with a saved restEndAt it shows the time left', async () => {
     useClock()
     await startRest(107, 180)
     await advance(30_000) // the app was closed for half a minute
@@ -99,7 +99,7 @@ describe('cuenta regresiva', () => {
     expect(screen.getByText('de 3:00')).toBeInTheDocument()
   })
 
-  test('si el descanso ya había terminado hace rato al abrir la pantalla, vuelve al día sin vibrar', async () => {
+  test('if the rest had ended a while ago when the screen opens, it goes back to the day without vibrating', async () => {
     useClock()
     await startRest(10)
     await advance(60_000)
@@ -109,7 +109,7 @@ describe('cuenta regresiva', () => {
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
   })
 
-  test('si el descanso vencido se lee antes que la sesión, la espera y vuelve al día', async () => {
+  test('if the expired rest is read before the session, it waits for it and goes back to the day', async () => {
     const getOpen = repos.sessions.getOpen.bind(repos.sessions)
     let release = () => {}
     const gate = new Promise<void>((resolve) => { release = resolve })
@@ -134,7 +134,7 @@ describe('cuenta regresiva', () => {
     }
   })
 
-  test('si el descanso ya había terminado y no hay sesión abierta, borra el descanso y va a Inicio', async () => {
+  test('if the rest had already ended and there is no open session, deletes the rest and goes to "Inicio"', async () => {
     await repos.sessions.finish(session.id, {})
     await startRest(-60)
     const { currentPath } = renderRest()
@@ -143,7 +143,7 @@ describe('cuenta regresiva', () => {
     await waitFor(async () => expect(await repos.meta.get('restEndAt')).toBeUndefined())
   })
 
-  test('sin sesión abierta, un descanso vencido va directo a Inicio aunque se haya llegado desde el día', async () => {
+  test('without an open session, an expired rest goes straight to "Inicio" even if reached from the day', async () => {
     await repos.sessions.finish(session.id, {})
     await startRest(-60)
     const dayMounts = vi.fn()
@@ -159,7 +159,7 @@ describe('cuenta regresiva', () => {
     expect(dayMounts).toHaveBeenCalledTimes(1)
   })
 
-  test('+15 s y −15 s mueven el fin y lo guardan; −15 s no baja de 0', async () => {
+  test('+15 s and −15 s move the end and save it; −15 s does not go below 0', async () => {
     useClock()
     await startRest(107, 180)
     const { user } = renderRest()
@@ -180,7 +180,7 @@ describe('cuenta regresiva', () => {
     expect(screen.getByText('¡A la serie!')).toBeInTheDocument()
   })
 
-  test('si se suman más segundos que el total, "de" muestra el total nuevo', async () => {
+  test('if more seconds are added than the total, "de" shows the new total', async () => {
     useClock()
     await startRest(170, 180)
     const { user } = renderRest()
@@ -192,8 +192,8 @@ describe('cuenta regresiva', () => {
   })
 })
 
-describe('salir del descanso', () => {
-  test('al terminar vuelve al día a los 2 s y borra restEndAt y restFor', async () => {
+describe('leaving the rest', () => {
+  test('on finishing it goes back to the day after 2 s and deletes restEndAt and restFor', async () => {
     useClock()
     await startRest(3, 3)
     const { currentPath } = renderRest()
@@ -211,7 +211,7 @@ describe('salir del descanso', () => {
     expect(await repos.meta.get('restFor')).toBeUndefined()
   })
 
-  test('Saltar borra restEndAt y restFor y vuelve al día', async () => {
+  test('"Saltar" deletes restEndAt and restFor and goes back to the day', async () => {
     await startRest(100, 180)
     const { user, currentPath } = renderRest()
     await user.click(await screen.findByRole('button', { name: 'Saltar' }))
@@ -222,7 +222,7 @@ describe('salir del descanso', () => {
     expect(vibrate).not.toHaveBeenCalled()
   })
 
-  test('el botón de cerrar también borra el descanso y vuelve al día', async () => {
+  test('the close button also deletes the rest and goes back to the day', async () => {
     await startRest(100, 180)
     const { user, currentPath } = renderRest()
     await user.click(await screen.findByRole('button', { name: 'Volver al día' }))
@@ -232,20 +232,20 @@ describe('salir del descanso', () => {
     expect(await repos.meta.get('restFor')).toBeUndefined()
   })
 
-  test('sin restEndAt redirige al día', async () => {
+  test('without restEndAt it redirects to the day', async () => {
     const { currentPath } = renderRest()
     expect(await screen.findByText('Pantalla del día')).toBeInTheDocument()
     expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
   })
 
-  test('sin restEndAt y sin sesión abierta redirige al inicio', async () => {
+  test('without restEndAt and without an open session it redirects to home', async () => {
     await repos.sessions.finish(session.id, {})
     const { currentPath } = renderRest()
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
     expect(currentPath()).toBe('/')
   })
 
-  test('mientras carga no redirige ni muestra el descanso', async () => {
+  test('while loading it neither redirects nor shows the rest', async () => {
     await startRest(100, 180)
     renderRest()
     expect(screen.getByText('Cargando…')).toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('salir del descanso', () => {
     await screen.findByRole('button', { name: 'Saltar' })
   })
 
-  test('si se llegó desde el día, Saltar vuelve a esa misma entrada del historial', async () => {
+  test('if reached from the day, "Saltar" goes back to that same history entry', async () => {
     await startRest(100, 180)
     const { user, currentPath } = renderScreen(`/dia/${tree.days[0].id}`, {
       '/dia/:dayId': <Link to="/descanso">Ir al descanso</Link>,
@@ -266,8 +266,8 @@ describe('salir del descanso', () => {
   })
 })
 
-describe('contexto y lo que sigue', () => {
-  test('en un par muestra la vuelta completa y lo que sigue con la precarga del historial', async () => {
+describe('context and what comes next', () => {
+  test('in a pair it shows the completed round and what comes next with the prefill from history', async () => {
     const earlier: Session = { ...session, id: crypto.randomUUID(), startedAt: '2026-10-06T10:00:00.000Z', finishedAt: '2026-10-06T11:00:00.000Z', overrides: { swaps: {}, joins: [] } }
     await db.sessions.add(earlier)
     await repos.sessions.logSet({ sessionId: earlier.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 3, weightKg: 72.5, reps: 5, doneAt: '2026-10-06T10:30:00.000Z' })
@@ -284,7 +284,7 @@ describe('contexto y lo que sigue', () => {
     expect(await within(next).findByText('Excéntrico 3 seg.')).toBeInTheDocument()
   })
 
-  test('lo que sigue saltea la vez tildada sin valores y anuncia los kilos de la anterior', async () => {
+  test('what comes next skips the time ticked without values and announces the kilos from the one before', async () => {
     for (const [doneAt, values] of [['2026-09-29T10:00:00.000Z', { weightKg: 72.5, reps: 5 }], ['2026-10-06T10:00:00.000Z', {}]] as const) {
       const earlier: Session = { ...session, id: crypto.randomUUID(), startedAt: doneAt, finishedAt: doneAt, overrides: { swaps: {}, joins: [] } }
       await db.sessions.add(earlier)
@@ -298,7 +298,7 @@ describe('contexto y lo que sigue', () => {
     expect(await within(next).findByText('72,5 kg × 5')).toBeInTheDocument()
   })
 
-  test('en la mitad de una vuelta no dice que está completa y lo que sigue es el otro ejercicio', async () => {
+  test('halfway through a round it does not say it is complete, and next is the other exercise', async () => {
     await logSet(squat, 1)
     await startRest(20, 20)
     renderRest()
@@ -309,7 +309,7 @@ describe('contexto y lo que sigue', () => {
     expect(await within(next).findByText('× 3')).toBeInTheDocument() // reps from "reps" without history, without weight
   })
 
-  test('un ejercicio suelto dice qué serie hizo, y un ejercicio con tiempo muestra segundos', async () => {
+  test('a standalone exercise says which set was done, and a timed exercise shows seconds', async () => {
     for (const n of [1, 2, 3, 4]) { await logSet(squat, n); await logSet(jump, n) }
     await logSet(press, 1, { weightKg: 40, reps: 8 })
     await startRest(90, 90)
@@ -321,7 +321,7 @@ describe('contexto y lo que sigue', () => {
     expect(await within(next).findByText('× 8')).toBeInTheDocument()
   })
 
-  test('muestra el nombre de la alternativa cuando el ejercicio fue cambiado', async () => {
+  test('shows the alternative name when the exercise was swapped', async () => {
     await repos.sessions.setOverrides(session.id, swap(session.overrides, plank.id, 'Plancha lateral'))
     for (const n of [1, 2, 3, 4]) { await logSet(squat, n); await logSet(jump, n) }
     for (const n of [1, 2, 3]) await logSet(press, n)
@@ -335,7 +335,7 @@ describe('contexto y lo que sigue', () => {
     expect(await within(next).findByText('30 s')).toBeInTheDocument()
   })
 
-  test('si no hay precarga (repeticiones sin número y sin historial) no muestra ningún valor', async () => {
+  test('if there is no prefill (reps without a number and no history) it shows no value', async () => {
     await repos.routines.updateItem({ ...plank, reps: 'al fallo' })
     for (const n of [1, 2, 3, 4]) { await logSet(squat, n); await logSet(jump, n) }
     for (const n of [1, 2, 3]) await logSet(press, n)
@@ -348,7 +348,7 @@ describe('contexto y lo que sigue', () => {
     expect(next.textContent).toBe('Lo que siguePlancha · serie 1')
   })
 
-  test('si ya no queda nada por hacer lo dice', async () => {
+  test('if there is nothing left to do it says so', async () => {
     for (const n of [1, 2, 3, 4]) { await logSet(squat, n); await logSet(jump, n) }
     for (const n of [1, 2, 3]) await logSet(press, n)
     for (const n of [1, 2]) await logSet(plank, n)
@@ -358,8 +358,8 @@ describe('contexto y lo que sigue', () => {
   })
 })
 
-describe('con otra rutina activa', () => {
-  test('el descanso muestra el día y lo que sigue de la rutina de la sesión', async () => {
+describe('with another routine active', () => {
+  test("the rest shows the day and what comes next from the session's routine", async () => {
     await repos.routines.importDraft(draft(), 'Otra rutina') // remains active
     await logSet(squat, 1)
     await startRest(20)
@@ -369,7 +369,7 @@ describe('con otra rutina activa', () => {
   })
 })
 
-describe('carga por porcentaje del RM', () => {
+describe('load as a percentage of the 1RM', () => {
   /** The last time, 60 kg × 8 was done. */
   async function lastTime() {
     const earlier: Session = { ...session, id: crypto.randomUUID(), startedAt: '2026-10-06T10:00:00.000Z', finishedAt: '2026-10-06T11:00:00.000Z', overrides: { swaps: {}, joins: [] } }
@@ -377,7 +377,7 @@ describe('carga por porcentaje del RM', () => {
     await repos.sessions.logSet({ sessionId: earlier.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 60, reps: 8, doneAt: '2026-10-06T10:30:00.000Z' })
   }
 
-  test.each([['75%', '75 kg × 5'], ['75 kg', '60 kg × 8']])('con carga "%s", "Lo que sigue" dice %s', async (targetLoad, shown) => {
+  test.each([['75%', '75 kg × 5'], ['75 kg', '60 kg × 8']])('with load "%s", "Lo que sigue" says %s', async (targetLoad, shown) => {
     await db.routineItems.update(squat.id, { targetLoad })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
     await lastTime()
@@ -387,7 +387,7 @@ describe('carga por porcentaje del RM', () => {
     expect(await within(next).findByText(shown)).toBeInTheDocument()
   })
 
-  test('con un porcentaje por serie, "Lo que sigue" muestra el peso de esa serie', async () => {
+  test('with a percentage per set, "Lo que sigue" shows the weight of that set', async () => {
     await db.routineItems.update(squat.id, { targetLoad: '70/75/80%' })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
     // the pair alternates: after round 1 comes set 2 of the squat
@@ -399,7 +399,7 @@ describe('carga por porcentaje del RM', () => {
     expect(await within(next).findByText('45 kg × 5')).toBeInTheDocument()
   })
 
-  test('"Lo que sigue" muestra los kilos calculados y los recalcula si cambia el RM', async () => {
+  test('"Lo que sigue" shows the calculated kilos and recalculates them if the 1RM changes', async () => {
     await db.routineItems.update(squat.id, { targetLoad: '75%' })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
     await startRest(60)

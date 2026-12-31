@@ -24,8 +24,8 @@ const BAR: CustomFoodData = { name: 'Barrita', basis: 'portion', kcal: 132, prot
 const add = (day: string, data: EntryData = RICE) => food.addEntry({ ...data, day, meal: 'lunch' })
 const notes = async () => (await db.outbox.toArray()).map(o => [o.key, o.op, o.updatedAt]).sort()
 
-describe('anotaciones', () => {
-  test('addEntry guarda la copia con id y fechas, y la anota para subir', async () => {
+describe('entries', () => {
+  test('addEntry saves the copy with id and dates, and records it for upload', async () => {
     freezeAt('2026-12-28T15:00:00.000Z')
     const saved = await add('2026-12-28')
     expect(saved).toEqual({
@@ -36,11 +36,11 @@ describe('anotaciones', () => {
     expect(await notes()).toEqual([[`foodEntries:${saved.id}`, 'put', saved.updatedAt]])
   })
 
-  test('entry de algo que no está es undefined', async () => {
+  test('entry of something that is not there is undefined', async () => {
     expect(await food.entry('no-existe')).toBeUndefined()
   })
 
-  test('entriesForDay y entriesBetween leen por día, con los dos extremos incluidos', async () => {
+  test('entriesForDay and entriesBetween read by day, with both ends included', async () => {
     for (const day of ['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28']) await add(day)
     const days = async (rows: Promise<Array<{ day: string }>>) => (await rows).map(r => r.day).sort()
     expect(await days(food.entriesForDay('2026-12-26'))).toEqual(['2026-12-26'])
@@ -48,14 +48,14 @@ describe('anotaciones', () => {
     expect(await food.entriesForDay('2026-12-01')).toEqual([])
   })
 
-  test('recentEntries trae los últimos 90 días contando hoy', async () => {
+  test('recentEntries returns the last 90 days counting today', async () => {
     await add('2026-09-29') // the 91st day back
     await add('2026-09-30') // the 90th day
     await add('2026-12-28')
     expect((await food.recentEntries('2026-12-28')).map(e => e.day).sort()).toEqual(['2026-09-30', '2026-12-28'])
   })
 
-  test('hasEntries dice si hay algo anotado', async () => {
+  test('hasEntries says whether something is logged', async () => {
     expect(await food.hasEntries()).toBe(false)
     const saved = await add('2026-12-28')
     expect(await food.hasEntries()).toBe(true)
@@ -63,7 +63,7 @@ describe('anotaciones', () => {
     expect(await food.hasEntries()).toBe(false)
   })
 
-  test('updateEntry conserva id, día, comida y createdAt, y quita los opcionales que ya no van', async () => {
+  test('updateEntry keeps id, day, meal and createdAt, and removes the optional fields that no longer apply', async () => {
     freezeAt('2026-12-28T15:00:00.000Z')
     const saved = await add('2026-12-26', { ...EGGS, proteinPer100: 12 })
     freezeAt('2026-12-28T16:00:00.000Z')
@@ -80,13 +80,13 @@ describe('anotaciones', () => {
     expect(await notes()).toEqual([[`foodEntries:${saved.id}`, 'put', '2026-12-28T16:00:00.000Z']])
   })
 
-  test('updateEntry de algo que ya no está falla y no anota nada', async () => {
+  test('updateEntry of something that is no longer there fails and records nothing', async () => {
     await expect(food.updateEntry('no-existe', RICE)).rejects.toThrow('La anotación no existe')
     expect(await db.foodEntries.count()).toBe(0)
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('removeEntry borra y anota el borrado; lo que no está no se anota', async () => {
+  test('removeEntry deletes and records the deletion; what is not there is not recorded', async () => {
     const saved = await add('2026-12-28')
     await food.removeEntry(saved.id)
     expect(await db.foodEntries.count()).toBe(0)
@@ -97,7 +97,7 @@ describe('anotaciones', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('si no se puede anotar para subir, tampoco queda guardado', async () => {
+  test('if it cannot be recorded for upload, it is not saved either', async () => {
     const fail = () => { throw new Error('sin lugar') }
     db.outbox.hook('creating', fail)
     try {
@@ -109,8 +109,8 @@ describe('anotaciones', () => {
   })
 })
 
-describe('alimentos propios', () => {
-  test('saveCustomFood sin id crea; con id reemplaza conservando createdAt', async () => {
+describe('custom foods', () => {
+  test('saveCustomFood without id creates; with id replaces keeping createdAt', async () => {
     freezeAt('2026-12-28T15:00:00.000Z')
     const saved = await food.saveCustomFood(BAR)
     expect(saved).toEqual({ ...BAR, id: saved.id, createdAt: '2026-12-28T15:00:00.000Z', updatedAt: '2026-12-28T15:00:00.000Z' })
@@ -125,13 +125,13 @@ describe('alimentos propios', () => {
     expect(await notes()).toEqual([[`customFoods:${saved.id}`, 'put', changed.updatedAt]])
   })
 
-  test('saveCustomFood de uno que ya no está falla: no lo revive', async () => {
+  test('saveCustomFood of one that is no longer there fails: it does not revive it', async () => {
     await expect(food.saveCustomFood(BAR, 'borrado')).rejects.toThrow('El alimento no existe')
     expect(await db.customFoods.count()).toBe(0)
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('removeCustomFood borra y anota; lo anotado con ese alimento queda igual', async () => {
+  test('removeCustomFood deletes and records; what was logged with that food stays as it is', async () => {
     const saved = await food.saveCustomFood(BAR)
     const entry = await add('2026-12-28', { ...RICE, foodId: saved.id, name: saved.name })
     await db.outbox.clear()
@@ -145,10 +145,10 @@ describe('alimentos propios', () => {
   })
 })
 
-describe('por código de barras', () => {
+describe('by barcode', () => {
   const ID = 'ean:96385074'
 
-  test('entriesOf trae las de cualquier fecha y solo esos ids', async () => {
+  test('entriesOf returns those of any date and only those ids', async () => {
     const off = { ...RICE, foodId: 'off:96385074' }
     await add('2025-01-01', off)
     await add('2026-12-28', off)
@@ -157,7 +157,7 @@ describe('por código de barras', () => {
     expect(await food.entriesOf([])).toEqual([])
   })
 
-  test('saveFoodForCode crea el alimento del código, lo anota para subir, y la segunda vez lo reemplaza', async () => {
+  test("saveFoodForCode creates the code's food, records it for upload, and the second time replaces it", async () => {
     freezeAt('2026-12-28T15:00:00.000Z')
     const saved = await food.saveFoodForCode(BAR, '96385074')
     expect(saved).toEqual({ ...BAR, id: ID, createdAt: '2026-12-28T15:00:00.000Z', updatedAt: '2026-12-28T15:00:00.000Z' })
@@ -172,7 +172,7 @@ describe('por código de barras', () => {
     expect(await notes()).toEqual([[`customFoods:${ID}`, 'put', changed.updatedAt]])
   })
 
-  test('después de borrarlo, saveFoodForCode lo vuelve a crear', async () => {
+  test('after deleting it, saveFoodForCode creates it again', async () => {
     await food.saveFoodForCode(BAR, '96385074')
     await food.removeCustomFood(ID)
     const again = await food.saveFoodForCode(BAR, '96385074')
@@ -180,7 +180,7 @@ describe('por código de barras', () => {
     expect(await notes()).toEqual([[`customFoods:${ID}`, 'put', again.updatedAt]])
   })
 
-  test('si no se puede anotar para subir, saveFoodForCode tampoco guarda', async () => {
+  test('if it cannot be recorded for upload, saveFoodForCode does not save either', async () => {
     const fail = () => { throw new Error('sin lugar') }
     db.outbox.hook('creating', fail)
     try {
@@ -192,8 +192,8 @@ describe('por código de barras', () => {
   })
 })
 
-describe('objetivos', () => {
-  test('setGoal usa el día como id y el mismo día se pisa conservando createdAt', async () => {
+describe('goals', () => {
+  test('setGoal uses the day as id and the same day is overwritten keeping createdAt', async () => {
     freezeAt('2026-12-28T15:00:00.000Z')
     await food.setGoal('2026-12-28', 2200)
     expect(await food.goals()).toStrictEqual([{
@@ -207,7 +207,7 @@ describe('objetivos', () => {
     expect(await notes()).toEqual([['calorieGoals:2026-12-28', 'put', '2026-12-28T16:00:00.000Z']])
   })
 
-  test('cada día tiene el suyo', async () => {
+  test('each day has its own', async () => {
     await food.setGoal('2026-12-27', 2000)
     await food.setGoal('2026-12-28', 2200)
     expect((await food.goals()).map(g => g.kcal).sort()).toEqual([2000, 2200])

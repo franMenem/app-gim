@@ -48,8 +48,8 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'visibilityState')
 })
 
-describe('qué muestra', () => {
-  test('apagado de entrada, cargando si acá estaban prendidos, y prendido al comprobarlo', async () => {
+describe('what it shows', () => {
+  test('off at first, loading if they were on here, and on once checked', async () => {
     expect(status(phoneOf())).toBe('off')
     const phone = await turnedOn()
     expect(status(phone)).toBe('loading')
@@ -57,7 +57,7 @@ describe('qué muestra', () => {
     expect(status(phone)).toBe('on')
   })
 
-  test('en Safari de iPhone sin instalar pide instalar y no toca nada', async () => {
+  test('in iPhone Safari without installing, it asks to install and touches nothing', async () => {
     Object.assign(navigator, { standalone: false })
     const phone = phoneOf()
     await phone.loadKey()
@@ -66,12 +66,12 @@ describe('qué muestra', () => {
     expect(push.requestPermission).not.toHaveBeenCalled()
   })
 
-  test('un navegador sin notificaciones no puede', () => {
+  test('a browser without notifications cannot', () => {
     Reflect.deleteProperty(globalThis, 'PushManager')
     expect(status(phoneOf())).toBe('unsupported')
   })
 
-  test('con el permiso denegado está bloqueado, y también si se lo niega al prender', async () => {
+  test('with permission denied it is blocked, also if denied when turning on', async () => {
     push.state.answer = 'denied'
     const phone = phoneOf()
     await phone.loadKey()
@@ -81,7 +81,7 @@ describe('qué muestra', () => {
     expect(status(phoneOf())).toBe('blocked')
   })
 
-  test('si cierra la pregunta del permiso queda apagado y sin error', async () => {
+  test('if the permission prompt is closed it stays off and without error', async () => {
     push.state.answer = 'default'
     const phone = phoneOf()
     await phone.loadKey()
@@ -90,14 +90,14 @@ describe('qué muestra', () => {
     expect(phone.getState().error).toBeUndefined()
   })
 
-  test('sin la clave en el servidor no está disponible', async () => {
+  test('without the key on the server it is unavailable', async () => {
     api.publicKey.mockImplementation(fail('reminders_off'))
     const phone = phoneOf()
     await phone.loadKey()
     expect(phone.getState()).toMatchObject({ status: 'unavailable', hasKey: false })
   })
 
-  test('avisa a quien mira cuando cambia, y el estado es el mismo objeto si no cambió', async () => {
+  test('notifies subscribers when it changes, and the state is the same object if it did not change', async () => {
     const phone = phoneOf()
     const listener = vi.fn()
     stops.push(phone.subscribe(listener))
@@ -110,7 +110,7 @@ describe('qué muestra', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
-  test('sin cuenta no hace nada', async () => {
+  test('as a guest it does nothing', async () => {
     const phone = createPhoneReminders({ api })
     await phone.loadKey()
     await phone.enable()
@@ -121,7 +121,7 @@ describe('qué muestra', () => {
     expect(push.requestPermission).not.toHaveBeenCalled()
   })
 
-  test('el cierre del cartel de Hoy se recuerda hasta salir de la cuenta', async () => {
+  test('closing the Today banner is remembered until signing out', async () => {
     phoneOf().hideNotice()
     expect(phoneOf().getState().noticeHidden).toBe(true)
     await phoneOf().disable()
@@ -131,8 +131,8 @@ describe('qué muestra', () => {
   })
 })
 
-describe('prender', () => {
-  test('el permiso se pide en el mismo toque, antes de cualquier espera', async () => {
+describe('turning on', () => {
+  test('permission is requested in the same tap, before any wait', async () => {
     const phone = phoneOf()
     await phone.loadKey()
     const done = phone.enable()
@@ -147,7 +147,7 @@ describe('prender', () => {
     expect(push.manager.subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }))
   })
 
-  test('sin la clave por falta de señal: "sin señal" y no se pide el permiso; con señal, el toque siguiente anda', async () => {
+  test('without the key for lack of signal: "offline" and permission is not requested; with signal, the next tap works', async () => {
     api.publicKey.mockImplementationOnce(fail('offline')).mockImplementationOnce(fail('offline'))
     const phone = phoneOf()
     await phone.loadKey()
@@ -162,7 +162,7 @@ describe('prender', () => {
   })
 
   test.each([['offline', 'offline'], ['bad_origin', 'failed'], ['server_error', 'failed']])(
-    'si el servidor no lo registra (%s) se deshace la suscripción y queda apagado', async (code, error) => {
+    'if the server does not register it (%s), the subscription is undone and it stays off', async (code, error) => {
       api.register.mockImplementation(fail(code))
       const phone = phoneOf()
       await phone.loadKey()
@@ -172,7 +172,7 @@ describe('prender', () => {
       expect(status(phoneOf())).toBe('off')
     })
 
-  test('con el acceso vencido no prende y lo dice', async () => {
+  test('with expired access it does not turn on and says so', async () => {
     api.register.mockImplementation(fail('no_access'))
     const phone = phoneOf()
     await phone.loadKey()
@@ -182,7 +182,7 @@ describe('prender', () => {
     expect(onNoAccess).toHaveBeenCalled()
   })
 
-  test('una suscripción que el servidor da por vencida se cambia por otra', async () => {
+  test('a subscription the server considers expired is swapped for another', async () => {
     push.subscribed()
     api.register.mockImplementationOnce(fail('subscription_gone'))
     const phone = phoneOf()
@@ -194,7 +194,7 @@ describe('prender', () => {
     ])
   })
 
-  test('una suscripción con otra clave se cambia', async () => {
+  test('a subscription with a different key is swapped', async () => {
     const old = push.subscribed(OTHER_KEY)
     const phone = phoneOf()
     await phone.loadKey()
@@ -203,14 +203,14 @@ describe('prender', () => {
     expect(push.state.subscription).not.toBe(old)
   })
 
-  test('otra cuenta en el mismo teléfono empieza apagada', async () => {
+  test('another account on the same phone starts off', async () => {
     await turnedOn()
     expect(status(phoneOf('beto'))).toBe('off')
     await phoneOf('beto').check()
     expect(api.register).not.toHaveBeenCalled()
   })
 
-  test('con localStorage roto no se rompe nada', async () => {
+  test('with a broken localStorage nothing breaks', async () => {
     for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
       vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new Error('lleno') })
     }
@@ -225,8 +225,8 @@ describe('prender', () => {
   })
 })
 
-describe('mantenerlo vivo', () => {
-  test('con suscripción y permiso la manda como mucho una vez por hora', async () => {
+describe('keeping it alive', () => {
+  test('with a subscription and permission it sends it at most once an hour', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const phone = await turnedOn()
     await phone.check()
@@ -241,7 +241,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(1)
   })
 
-  test('con el reloj atrasado no se queda esperando', async () => {
+  test('with the clock behind it does not stay waiting', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const phone = await turnedOn()
     vi.setSystemTime(Date.now() - HOUR)
@@ -249,7 +249,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(1)
   })
 
-  test('cambiar la suscripción anula el tope', async () => {
+  test('changing the subscription voids the limit', async () => {
     const phone = await turnedOn()
     push.state.subscription = null
     push.subscribed()
@@ -257,7 +257,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(1)
   })
 
-  test('cambiar de zona anula el tope hasta que un envío salga bien', async () => {
+  test('changing time zone voids the limit until a send succeeds', async () => {
     const phone = await turnedOn()
     const resolved = Intl.DateTimeFormat().resolvedOptions()
     const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
@@ -272,7 +272,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(2)
   })
 
-  test('poner de nuevo la contraseña anula el tope y manda, también con uno en camino', async () => {
+  test('entering the password again voids the limit and sends, even with one in flight', async () => {
     const phone = await turnedOn()
     await phone.check()
     phone.accessRenewed()
@@ -289,7 +289,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(3)
   })
 
-  test('dos corridas a la vez son una', async () => {
+  test('two runs at once are one', async () => {
     const phone = await turnedOn()
     push.state.subscription = null
     await Promise.all([phone.check(), phone.check()])
@@ -297,7 +297,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(1)
   })
 
-  test.each([['sin suscripción', undefined], ['con otra clave', OTHER_KEY]])('%s se suscribe de nuevo', async (_n, key) => {
+  test.each([['sin suscripción', undefined], ['con otra clave', OTHER_KEY]])('%s subscribes again', async (_n, key) => {
     const phone = await turnedOn()
     push.state.subscription = null
     if (key) push.subscribed(key)
@@ -308,7 +308,7 @@ describe('mantenerlo vivo', () => {
     expect(push.requestPermission).not.toHaveBeenCalled()
   })
 
-  test('si iOS no deja sin un toque, dejó de recibir; con el botón vuelve', async () => {
+  test('if iOS does not allow it without a tap, it stopped receiving; with the button it comes back', async () => {
     const phone = await turnedOn()
     push.state.subscription = null
     push.state.gesture = false
@@ -319,7 +319,7 @@ describe('mantenerlo vivo', () => {
     expect(status(phone)).toBe('on')
   })
 
-  test.each(['denied', 'default'] as const)('sin permiso (%s) no manda nada', async permission => {
+  test.each(['denied', 'default'] as const)('without permission (%s) it sends nothing', async permission => {
     const phone = await turnedOn()
     push.state.permission = permission
     await phone.check()
@@ -328,7 +328,7 @@ describe('mantenerlo vivo', () => {
     expect(push.manager.subscribe).not.toHaveBeenCalled()
   })
 
-  test('el servidor la da por vencida: se cambia por otra y se manda', async () => {
+  test('the server considers it expired: it is swapped for another and sent', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const phone = await turnedOn()
     const old = push.state.subscription!
@@ -340,7 +340,7 @@ describe('mantenerlo vivo', () => {
     expect(status(phone)).toBe('on')
   })
 
-  test('vencida y sin poder suscribirse de nuevo: dejó de recibir', async () => {
+  test('expired and unable to subscribe again: it stopped receiving', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const phone = await turnedOn()
     vi.setSystemTime(Date.now() + HOUR)
@@ -351,7 +351,7 @@ describe('mantenerlo vivo', () => {
     expect(push.state.subscription).toBeNull()
   })
 
-  test('acceso vencido: se dice, se recuerda sin señal y se va al volver a poner la contraseña', async () => {
+  test('expired access: it says so, is remembered offline and goes away once the password is entered again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const phone = await turnedOn()
     vi.setSystemTime(Date.now() + HOUR)
@@ -372,7 +372,7 @@ describe('mantenerlo vivo', () => {
     expect(status(reopened)).toBe('on')
   })
 
-  test('el acceso vencido se nota también al pedir la clave', async () => {
+  test('expired access is also noticed when requesting the key', async () => {
     const phone = await turnedOn()
     api.publicKey.mockImplementation(fail('no_access'))
     await phone.check()
@@ -380,7 +380,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).not.toHaveBeenCalled()
   })
 
-  test('sin señal sigue prendido y sin error', async () => {
+  test('offline it stays on and without error', async () => {
     const phone = await turnedOn()
     api.publicKey.mockImplementation(fail('offline'))
     await phone.check()
@@ -388,7 +388,7 @@ describe('mantenerlo vivo', () => {
     expect(phone.getState().error).toBeUndefined()
   })
 
-  test('corre al abrir la app y al volver a verla', async () => {
+  test('runs when the app is opened and when it is viewed again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const phone = await turnedOn()
     vi.setSystemTime(Date.now() + HOUR)
@@ -406,7 +406,7 @@ describe('mantenerlo vivo', () => {
     expect(api.register).toHaveBeenCalledTimes(2)
   })
 
-  test('apagar en medio de una corrida la deja apagada', async () => {
+  test('turning off in the middle of a run leaves it off', async () => {
     const phone = await turnedOn()
     let finish = () => {}
     api.register.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
@@ -420,8 +420,8 @@ describe('mantenerlo vivo', () => {
   })
 })
 
-describe('la sincronización dio 401', () => {
-  test('lo comprueba ya, sin esperar la hora, y queda vencido', async () => {
+describe('sync returned 401', () => {
+  test('checks right away, without waiting the hour, and it ends up expired', async () => {
     const phone = await turnedOn()
     await phone.check()
     expect(api.register).not.toHaveBeenCalled()
@@ -434,7 +434,7 @@ describe('la sincronización dio 401', () => {
     expect(api.register).not.toHaveBeenCalled()
   })
 
-  test('si mientras tanto se puso la contraseña, sigue prendido', async () => {
+  test('if the password was entered in the meantime, it stays on', async () => {
     const phone = await turnedOn()
     await phone.check()
     await phone.accessDenied()
@@ -442,7 +442,7 @@ describe('la sincronización dio 401', () => {
     expect(status(phone)).toBe('on')
   })
 
-  test('apagados acá no hace nada', async () => {
+  test('turned off here, it does nothing', async () => {
     const phone = phoneOf()
     await phone.accessDenied()
     expect(api.publicKey).not.toHaveBeenCalled()
@@ -450,7 +450,7 @@ describe('la sincronización dio 401', () => {
   })
 })
 
-test('sabe si acá estaban prendidos, también con el permiso denegado', async () => {
+test('knows whether they were on here, also with permission denied', async () => {
   expect(phoneOf().getState().wasOn).toBe(false)
   const phone = await turnedOn()
   push.state.permission = 'denied'
@@ -460,8 +460,8 @@ test('sabe si acá estaban prendidos, también con el permiso denegado', async (
   expect(phone.getState()).toMatchObject({ status: 'blocked', wasOn: false })
 })
 
-describe('apagar y salir', () => {
-  test('apagar da de baja en el teléfono y en el servidor', async () => {
+describe('turning off and signing out', () => {
+  test('turning off unregisters on the phone and on the server', async () => {
     const phone = await turnedOn()
     const sub = push.state.subscription!
     await phone.disable()
@@ -471,7 +471,7 @@ describe('apagar y salir', () => {
     expect(status(phoneOf())).toBe('off')
   })
 
-  test('prender antes de que termine de apagarse deja una suscripción nueva, registrada y sin dar de baja', async () => {
+  test('turning on before it finishes turning off leaves a new subscription, registered and not unregistered', async () => {
     const phone = await turnedOn()
     await phone.loadKey()
     const old = push.state.subscription!
@@ -498,7 +498,7 @@ describe('apagar y salir', () => {
     expect(api.forget).not.toHaveBeenCalledWith(current.endpoint)
   })
 
-  test('sin señal queda apagado igual', async () => {
+  test('offline it ends up off all the same', async () => {
     api.forget.mockImplementation(fail('offline'))
     const phone = await turnedOn()
     await phone.disable()
@@ -507,7 +507,7 @@ describe('apagar y salir', () => {
   })
 
   test.each([['sin señal', fail('offline')], ['con el servidor colgado', never]])(
-    'salir %s apaga, borra el marcador y no traba', async (_n, forget) => {
+    'signing out %s turns off, deletes the marker and does not hang', async (_n, forget) => {
       api.forget.mockImplementation(forget)
       const phone = await turnedOn()
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -520,7 +520,7 @@ describe('apagar y salir', () => {
       expect(push.state.subscription).toBeNull()
     })
 
-  test('salir tampoco se traba si el service worker nunca está listo', async () => {
+  test('signing out does not hang either if the service worker is never ready', async () => {
     const phone = await turnedOn()
     Object.assign(navigator.serviceWorker, { ready: never() })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -531,28 +531,28 @@ describe('apagar y salir', () => {
   })
 })
 
-describe('el aviso de prueba', () => {
+describe('the test notification', () => {
   async function on() {
     const phone = await turnedOn()
     await phone.check()
     return phone
   }
 
-  test('se manda a este teléfono', async () => {
+  test('is sent to this phone', async () => {
     const phone = await on()
     expect(await phone.sendTest()).toBe(true)
     expect(api.test).toHaveBeenCalledWith(push.state.subscription!.endpoint)
   })
 
   test.each([['too_many', 'wait'], ['offline', 'offline'], ['push_failed', 'failed'], ['server_error', 'failed']])(
-    'un %s se muestra como %s', async (code, error) => {
+    'a %s is shown as %s', async (code, error) => {
       const phone = await on()
       api.test.mockImplementation(fail(code))
       expect(await phone.sendTest()).toBe(false)
       expect(phone.getState()).toMatchObject({ status: 'on', error, busy: false })
     })
 
-  test('si dejó de recibir se suscribe de nuevo, y si iOS no deja lo dice', async () => {
+  test('if it stopped receiving it subscribes again, and if iOS does not allow it, it says so', async () => {
     const phone = await on()
     api.test.mockImplementation(fail('subscription_gone'))
     expect(await phone.sendTest()).toBe(false)
@@ -564,7 +564,7 @@ describe('el aviso de prueba', () => {
     expect(status(phone)).toBe('stopped')
   })
 
-  test('si el servidor no lo tiene, lo registra de nuevo', async () => {
+  test('if the server does not have it, it registers it again', async () => {
     const phone = await on()
     api.test.mockImplementation(fail('not_found'))
     expect(await phone.sendTest()).toBe(false)

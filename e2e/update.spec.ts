@@ -51,7 +51,7 @@ const banner = (page: Page) => page.getByText('Hay una versión nueva', { exact:
 const waiting = (page: Page) =>
   page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting))
 
-test('al volver a la app aparece el cartel; al tocarlo se recarga actualizada y con la cuenta abierta', async ({ browser }) => {
+test('on coming back to the app the banner appears; tapping it reloads updated and still signed in', async ({ browser }) => {
   const page = await inside(browser)
   await page.goto('/')
   await expect(page.getByText('Te toca')).toBeVisible()
@@ -76,7 +76,7 @@ test('al volver a la app aparece el cartel; al tocarlo se recarga actualizada y 
   await expect(page.getByText('ana', { exact: true })).toBeVisible()
 })
 
-test('con un entrenamiento abierto no aparece; al terminarlo, sí', async ({ browser }) => {
+test('with a workout open it does not appear; on finishing it, it does', async ({ browser }) => {
   const page = await inside(browser)
   await startDay(page, 'lunes')
   await tickNext(page) // with no sets there is nothing to finish

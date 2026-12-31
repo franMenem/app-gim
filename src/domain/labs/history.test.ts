@@ -8,8 +8,8 @@ const report = (day: string, results: LabResult[], lab?: string): LabReport =>
   ({ id: day, day, ...(lab ? { lab } : {}), source: 'manual', results, createdAt: day, updatedAt: day })
 const ofFirst = (current: LabReport, ...others: LabReport[]) => measurements([...others, current], current.results[0])
 
-describe('las mediciones de un resultado', () => {
-  test('todas, de la más vieja a la más nueva, con sus equivalentes y sin otras muestras', () => {
+describe('the measurements of a result', () => {
+  test('all of them, from oldest to newest, with their equivalents and without other samples', () => {
     const current = report('2026-08-20', [row('Glucosa', '100', { unit: 'mg/dL' })])
     const found = ofFirst(
       current,
@@ -25,7 +25,7 @@ describe('las mediciones de un resultado', () => {
     expect(found[2].converted).toMatchObject({ unit: 'mg/dL', decimals: 0 })
   })
 
-  test('sin punto: signo, texto, otra unidad no convertible y sin unidad', () => {
+  test('no point: a sign, text, another unit that does not convert, and no unit', () => {
     const current = report('2026-12-14', [row('Ferritina', '22', { unit: 'ng/mL' })])
     const found = ofFirst(
       current,
@@ -38,7 +38,7 @@ describe('las mediciones de un resultado', () => {
     expect(found.every((m) => !m.repeated)).toBe(true)
   })
 
-  test('repetido en un análisis: el de la misma unidad; si no hay uno solo, ninguno', () => {
+  test('repeated in a report: the one with the same unit; if there is not exactly one, none', () => {
     const current = report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' }), row('Glucosa', '5,6', { unit: 'mmol/L' })])
     expect(ofFirst(current).map((m) => !!m.point)).toEqual([true, false])
     const twice = report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' }), row('Glucemia', '110', { unit: 'mg/dL' })])

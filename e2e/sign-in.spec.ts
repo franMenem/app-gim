@@ -48,7 +48,7 @@ async function seedOpenSession(page: Page): Promise<void> {
   await expect(signInButton(page)).toBeDisabled()
 }
 
-test('sin cuenta, cualquier ruta muestra Entrar; entrar lleva a Hoy y salir vuelve a Entrar', async ({ browser }) => {
+test('as a guest, any route shows the sign-in screen; signing in leads to Today and signing out goes back to sign-in', async ({ browser }) => {
   const { page, origin } = await open(browser, 'iphone')
   for (const path of ['/', '/rutinas', '/rutinas/agregar', '/cuenta', '/rutina', '/dia/x', '/no-existe']) {
     await page.goto(path)
@@ -61,7 +61,7 @@ test('sin cuenta, cualquier ruta muestra Entrar; entrar lleva a Hoy y salir vuel
   await expect(page).toHaveURL(`${origin}/`)
 })
 
-test('ya adentro, abre en frío sin señal sin mostrar Entrar en ningún momento, y se entrena', async ({ browser }) => {
+test('once signed in, it cold-starts offline without ever showing the sign-in screen, and training works', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const context = iphone.page.context()
   // records whether the "Contraseña" field ever existed, even for an instant
@@ -104,7 +104,7 @@ test('ya adentro, abre en frío sin señal sin mostrar Entrar en ningún momento
   expect(await sawPassword(page)).toBe(false)
 })
 
-test('un entrenamiento sin cuenta abierto se termina, se entra y se suma', async ({ browser }) => {
+test('an open guest workout is finished, then sign in and it is merged', async ({ browser }) => {
   const { page } = await open(browser, 'iphone')
   await seedOpenSession(page)
 
@@ -124,7 +124,7 @@ test('un entrenamiento sin cuenta abierto se termina, se entra y se suma', async
   expect(await dump(page)).toEqual(before)
 })
 
-test('un entrenamiento sin cuenta abierto se descarta y no llega a la cuenta', async ({ browser }) => {
+test('an open guest workout is discarded and does not reach the account', async ({ browser }) => {
   const { page } = await open(browser, 'iphone')
   await seedOpenSession(page)
 
@@ -146,7 +146,7 @@ test('un entrenamiento sin cuenta abierto se descarta y no llega a la cuenta', a
   expect(await count(page, 'setLogs')).toBe(0)
 })
 
-test('sumar los datos y quedarse sin sincronizar: Hoy deja empezar, y al volver la señal sube todo', async ({ browser }) => {
+test('adding the data and being left unable to sync: Today lets you start, and once back online everything uploads', async ({ browser }) => {
   const slow = await slowSync(API_PORT)
   const iphone = await open(browser, 'iphone', slow.url)
   const page = iphone.page
@@ -174,7 +174,7 @@ test('sumar los datos y quedarse sin sincronizar: Hoy deja empezar, y al volver 
   expect(await dump(computer.page)).toEqual(mine)
 })
 
-test('cancelar la pregunta y entrar con otra cuenta sin sumar deja los datos sin cuenta', async ({ browser }) => {
+test('cancel the question and sign in with another account without adding leaves the data as guest data', async ({ browser }) => {
   const { page } = await open(browser, 'iphone')
   await seedGuest(page, () => importRoutine(page, ROUTINE_CSV))
   const before = await dump(page, GUEST)

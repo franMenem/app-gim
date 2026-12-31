@@ -83,7 +83,7 @@ def send(url, phone=None, **fields):
     return push.send(url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN, **values)
 
 
-def test_el_mensaje_es_declarativo_cifrado_y_firmado(vapid, apple):
+def test_the_message_is_declarative_encrypted_and_signed(vapid, apple):
     phone = Phone()
     before = time.time()
     result = send(apple.url, phone, reminder_id="un id/raro?&#ñ", ttl=5400)
@@ -113,7 +113,7 @@ def test_el_mensaje_es_declarativo_cifrado_y_firmado(vapid, apple):
     assert Vapid.verify(headers["authorization"])
 
 
-def test_el_aviso_de_prueba_abre_avisos(vapid, apple):
+def test_the_test_notification_opens_reminders(vapid, apple):
     phone = Phone()
     result = push.send_test(apple.url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN)
     assert result is push.Result.SENT
@@ -141,13 +141,13 @@ def test_el_aviso_de_prueba_abre_avisos(vapid, apple):
         (301, "REJECTED"), (302, "REJECTED"), (307, "REJECTED"), (308, "REJECTED"),
     ],
 )
-def test_lo_que_contesta_apple(vapid, apple, status, expected):
+def test_what_apple_answers(vapid, apple, status, expected):
     apple.answer = status
     assert send(apple.url) is push.Result[expected]
     assert [path for path, _, _ in apple.requests] == [SECRET_PATH]  # does not follow redirects
 
 
-def test_la_respuesta_que_no_llega_no_es_lo_mismo_que_no_conectar(vapid, apple, monkeypatch):
+def test_a_response_that_never_arrives_differs_from_failing_to_connect(vapid, apple, monkeypatch):
     monkeypatch.setattr(push, "TIMEOUT", 0.2)
     apple.answer = "silencio"
     assert send(apple.url) is push.Result.NO_RESPONSE
@@ -155,7 +155,7 @@ def test_la_respuesta_que_no_llega_no_es_lo_mismo_que_no_conectar(vapid, apple, 
     assert send(apple.url) is push.Result.NO_RESPONSE
 
 
-def test_si_no_se_pudo_conectar_se_reintenta(vapid, apple):
+def test_if_it_could_not_connect_it_is_retried(vapid, apple):
     with socket.socket() as closed:
         closed.bind(("127.0.0.1", 0))
         port = closed.getsockname()[1]
@@ -164,12 +164,12 @@ def test_si_no_se_pudo_conectar_se_reintenta(vapid, apple):
     assert send(apple.url.replace("http://", "https://")) is push.Result.RETRY
 
 
-def test_una_clave_de_telefono_rota_se_rechaza(vapid, apple):
+def test_broken_phone_key_is_rejected(vapid, apple):
     assert push.send(apple.url, "no-es-una-clave", "tampoco", ORIGIN, name="x", reminder_id="a", day="2026-12-21", time_of_day="09:00", ttl=1) is push.Result.REJECTED
     assert apple.requests == []
 
 
-def test_nunca_queda_escrita_la_direccion_ni_el_nombre(vapid, apple, caplog):
+def test_neither_the_address_nor_the_name_is_ever_logged(vapid, apple, caplog):
     caplog.set_level(logging.INFO)
     phone = Phone()
     for answer in [201, 400, 410, 500, "corta"]:
@@ -180,13 +180,13 @@ def test_nunca_queda_escrita_la_direccion_ni_el_nombre(vapid, apple, caplog):
         assert secret not in caplog.text
 
 
-def test_un_rechazo_queda_en_el_registro_con_su_codigo(vapid, apple, caplog):
+def test_rejection_is_logged_with_its_code(vapid, apple, caplog):
     apple.answer = 403
     send(apple.url)
     assert "403" in caplog.text
 
 
-def test_sin_clave_no_esta_prendido(env):
+def test_without_a_key_it_is_not_enabled(env):
     assert not push.enabled()
     env.setenv("VAPID_PRIVATE_KEY", "  ")
     assert not push.enabled()
@@ -199,7 +199,7 @@ def opened(apple, phone):
     return json.loads(http_ece.decrypt(body, private_key=phone.key, auth_secret=phone.auth, version="aes128gcm"))["notification"]
 
 
-def test_con_dosis_el_cuerpo_la_dice(vapid, apple):
+def test_with_a_dose_the_body_states_it(vapid, apple):
     phone = Phone()
     assert send(apple.url, phone, dose="5 g", time_of_day="21:00") is push.Result.SENT
     notification = opened(apple, phone)
@@ -216,7 +216,7 @@ def test_con_dosis_el_cuerpo_la_dice(vapid, apple):
         (0, True, "No queda nada, según la cuenta."),
     ],
 )
-def test_el_aviso_de_compra(vapid, apple, days, empty, body):
+def test_the_purchase_notification(vapid, apple, days, empty, body):
     phone = Phone()
     result = push.send_stock(
         apple.url, b64(public_bytes(phone.key)), b64(phone.auth), ORIGIN,
@@ -231,5 +231,5 @@ def test_el_aviso_de_compra(vapid, apple, days, empty, body):
     [(5.0, "g", "5 g"), (2.25, "ml", "2,25 ml"), (1.0, "comprimidos", "1 comprimido"), (2.0, "cápsulas", "2 cápsulas"),
      (1.0, "cápsulas", "1 cápsula"), (1500.0, "gotas", "1.500 gotas"), (0.5, "sobres", "0,5 sobres")],
 )
-def test_la_dosis_se_escribe_como_en_la_app(amount, unit, text):
+def test_the_dose_is_written_as_in_the_app(amount, unit, text):
     assert push.format_dose(amount, unit) == text

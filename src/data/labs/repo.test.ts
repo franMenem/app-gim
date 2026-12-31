@@ -25,8 +25,8 @@ async function snapshotWith(...reports: LabReport[]) {
 const snapshotIds = async () =>
   (JSON.parse((await db.snapshots.get('copia'))!.json).labReports as LabReport[] | undefined)?.map(r => r.id)
 
-describe('guardar y leer', () => {
-  test('guarda, anota para subir y lista por fecha de extracción, la más nueva primero', async () => {
+describe('save and read', () => {
+  test('saves, records for upload and lists by blood draw date, newest first', async () => {
     const old = await labs.save(labData({ day: '2026-06-02' }))
     const recent = await labs.save(labData({ day: '2026-12-20' }))
     const sameDayLater = await labs.save(labData({ day: '2026-06-02' }))
@@ -35,7 +35,7 @@ describe('guardar y leer', () => {
     expect(await notes()).toHaveLength(3)
   })
 
-  test('un campo opcional vacío se omite y solo se guarda lo que es del análisis', async () => {
+  test('an empty optional field is omitted and only what belongs to the lab report is saved', async () => {
     const saved = await labs.save(labData({
       lab: '  ', note: '',
       results: [{ id: 'r', name: ' Urea ', sample: 'sangre', valueText: ' 30 ', unit: '', refText: undefined, labMark: '', labAlert: true, extra: 1 } as never],
@@ -44,7 +44,7 @@ describe('guardar y leer', () => {
     expect(saved.results).toEqual([{ id: 'r', name: 'Urea', sample: 'sangre', valueText: '30' }])
   })
 
-  test('lo que suma un PDF queda en el borrador y no en el análisis', async () => {
+  test('what a PDF adds stays in the draft and not in the lab report', async () => {
     const row = {
       id: 'r', name: 'Urea', sample: 'sangre' as const, valueText: '30', study: 'PANEL', refFrom: 'Adultos',
       refOptions: [{ refText: '1 - 2' }], warnings: [{ kind: 'repeated' as const, of: 'alfa|sangre' }],
@@ -57,7 +57,7 @@ describe('guardar y leer', () => {
     expect(saved.results).toEqual([{ id: 'r', name: 'Urea', sample: 'sangre', valueText: '30' }])
   })
 
-  test('editar conserva la fecha de carga y avisa si se borró o si cambió desde que se empezó', async () => {
+  test('editing keeps the date it was added and reports if it was deleted or changed since editing began', async () => {
     const saved = await labs.save(labData())
     const edited = await labs.update(saved.id, labData({ lab: 'Ficticio' }), saved.updatedAt)
     expect(edited).toMatchObject({ id: saved.id, createdAt: saved.createdAt, lab: 'Ficticio' })
@@ -69,8 +69,8 @@ describe('guardar y leer', () => {
   })
 })
 
-describe('borrar', () => {
-  test('quita el análisis, su borrador y su lugar en las copias internas', async () => {
+describe('delete', () => {
+  test('removes the lab report, its draft and its place in the internal copies', async () => {
     const gone = await labs.save(labData())
     const kept = await labs.save(labData())
     await snapshotWith(gone, kept)
@@ -82,7 +82,7 @@ describe('borrar', () => {
     expect(await notes()).toContainEqual([`labReports:${gone.id}`, 'delete'])
   })
 
-  test('no toca el borrador de otro análisis, y una copia sin ninguno queda sin la tabla', async () => {
+  test("does not touch another lab report's draft, and a copy left without any has no table", async () => {
     const gone = await labs.save(labData())
     await snapshotWith(gone)
     await labs.saveDraft({ source: 'manual', results: [{ id: 'x', name: 'Urea' }] })
@@ -92,7 +92,7 @@ describe('borrar', () => {
     expect(await snapshotIds()).toBeUndefined()
   })
 
-  test('borrar todos sincroniza antes, alcanza lo que llegó y saca el borrador y las copias', async () => {
+  test('deleting all syncs first, covers what arrived and removes the draft and the copies', async () => {
     const mine = await labs.save(labData())
     await snapshotWith(mine, { ...mine, id: 'ya-no-esta' })
     await labs.saveDraft({ source: 'manual', results: [] })
@@ -108,7 +108,7 @@ describe('borrar', () => {
     expect((await notes()).sort()).toEqual([['labReports:del-otro-telefono', 'delete'], [`labReports:${mine.id}`, 'delete']].sort())
   })
 
-  test.each(['offline', 'no_access', 'server_error', 'update_required'] as const)('borrar todos con %s no borra nada', async outcome => {
+  test.each(['offline', 'no_access', 'server_error', 'update_required'] as const)('delete all with %s deletes nothing', async outcome => {
     await labs.save(labData())
     await labs.saveDraft({ source: 'manual', results: [] })
     const error = await labs.removeAll(async () => outcome).catch((e: unknown) => e)
@@ -120,8 +120,8 @@ describe('borrar', () => {
   })
 })
 
-describe('el borrador', () => {
-  test('hay uno solo, se lee como se guardó, no se sincroniza y se descarta', async () => {
+describe('the draft', () => {
+  test('there is only one, it is read as it was saved, is not synced and is discarded', async () => {
     await labs.saveDraft({ source: 'manual', day: '2026-12-20', results: [{ id: 'a' }] })
     await labs.saveDraft({ source: 'manual', results: [{ id: 'b', valueText: '1' }] })
     expect(await labs.draft()).toEqual({ report: 'new', draft: { source: 'manual', results: [{ id: 'b', valueText: '1' }] } })
@@ -130,7 +130,7 @@ describe('el borrador', () => {
     expect(await labs.draft()).toBeUndefined()
   })
 
-  test('el de una edición dice si el análisis sigue igual o cambió, y no se puede guardar de uno borrado', async () => {
+  test("an edit's draft says whether the lab report is still the same or changed, and cannot be saved for a deleted one", async () => {
     const saved = await labs.save(labData())
     const draft = { reportId: saved.id, baseUpdatedAt: saved.updatedAt, source: 'manual' as const, results: [] }
     await labs.saveDraft(draft)
@@ -144,7 +144,7 @@ describe('el borrador', () => {
     expect(await labs.draft()).toBeUndefined()
   })
 
-  test('guardar descarta el borrador de lo que se guardó, no el de otra cosa', async () => {
+  test('saving discards the draft of what was saved, not that of something else', async () => {
     const saved = await labs.save(labData())
     await labs.saveDraft({ reportId: saved.id, baseUpdatedAt: saved.updatedAt, source: 'manual', results: [] })
     await labs.save(labData())
@@ -157,7 +157,7 @@ describe('el borrador', () => {
   })
 })
 
-test('dice cuáles rechazó el servidor', async () => {
+test('says which ones the server rejected', async () => {
   const saved = await labs.save(labData())
   await labs.save(labData())
   expect(await labs.blockedIds()).toEqual([])

@@ -16,7 +16,7 @@ def everything(api):
     return {(c["table"], c["row"]["id"]): c["row"] for c in sync(api)["changes"] if c["op"] == "put"}
 
 
-def test_un_aviso_y_un_registro_van_y_vuelven_iguales(api):
+def test_reminder_and_log_round_trip_unchanged(api):
     changes = [
         put("reminders", reminder(name="x" * 80, timeOfDay="00:00", days=[7, 1], isActive=False)),
         put("reminders", reminder("a2", name="Ñandú", timeOfDay="23:59", days=[3])),
@@ -51,13 +51,13 @@ BAD_LOGS = [
     + [("reminders", without(reminder("mala"), f), f) for f in ["name", "timeOfDay", "days", "isActive"]]
     + [("reminderLogs", without(reminder_log("mala"), f), f) for f in ["reminderId", "name", "day", "takenAt"]],
 )
-def test_una_forma_invalida_se_rechaza_y_las_demas_del_lote_entran(api, table, row, field):
+def test_invalid_shape_is_rejected_and_the_rest_of_the_batch_goes_in(api, table, row, field):
     body = sync(api, [put("reminders", reminder()), put(table, row), put("reminderLogs", reminder_log())])
     assert body["rejected"] == [{"table": table, "id": "mala", "reason": f"campo inválido: {field}"}]
     assert sorted(everything(api)) == [("reminderLogs", "a1:2026-12-21"), ("reminders", "a1")]
 
 
-def test_marcar_dos_veces_el_mismo_dia_deja_un_solo_registro(api, pg):
+def test_ticking_the_same_day_twice_leaves_a_single_log(api, pg):
     sync(api, [put("reminderLogs", reminder_log(updated=stamp(1), takenAt=stamp(1)))])
     later = reminder_log(updated=stamp(2), takenAt=stamp(2))
     sync(api, [put("reminderLogs", later)])
@@ -66,13 +66,13 @@ def test_marcar_dos_veces_el_mismo_dia_deja_un_solo_registro(api, pg):
     assert everything(api) == {("reminderLogs", "a1:2026-12-21"): later}
 
 
-def test_borrar_un_aviso_no_borra_lo_tomado(api):
+def test_deleting_a_reminder_does_not_delete_the_taken_log(api):
     sync(api, [put("reminders", reminder()), put("reminderLogs", reminder_log())])
     sync(api, [delete("reminders", "a1", stamp(1))])
     assert everything(api) == {("reminderLogs", "a1:2026-12-21"): reminder_log()}
 
 
-def test_una_cuenta_no_ve_los_avisos_de_otra(api, api_for):
+def test_an_account_does_not_see_anothers_reminders(api, api_for):
     sync(api, [put("reminders", reminder()), put("reminderLogs", reminder_log())])
     beto = api_for("beto")
     assert sync(beto)["changes"] == []
@@ -80,7 +80,7 @@ def test_una_cuenta_no_ve_los_avisos_de_otra(api, api_for):
     assert len(everything(api)) == 2
 
 
-def test_el_plan_los_movimientos_y_los_campos_nuevos_de_la_toma_van_y_vuelven_iguales(api):
+def test_plan_stock_events_and_new_dose_fields_round_trip_unchanged(api):
     untracked = {k: v for k, v in reminder_plan("a2", mainSlot="k", moreTimes=[]).items() if k not in ("unit", "dose", "warnDays")}
     changes = [
         put("reminderPlans", reminder_plan(dose=0.25)),
@@ -93,7 +93,7 @@ def test_el_plan_los_movimientos_y_los_campos_nuevos_de_la_toma_van_y_vuelven_ig
     assert sync(api)["changes"] == changes
 
 
-def test_un_plan_y_un_movimiento_se_borran(api):
+def test_plan_and_stock_event_are_deleted(api):
     sync(api, [put("reminderPlans", reminder_plan()), put("stockEvents", stock_event())])
     gone = [delete("reminderPlans", "a1", stamp(1)), delete("stockEvents", "a1:e1", stamp(1))]
     assert sync(api, gone)["rejected"] == []

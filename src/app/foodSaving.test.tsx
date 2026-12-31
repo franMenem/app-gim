@@ -85,7 +85,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('atrás enseguida de Anotar: termina en el día sin comerse lo que había abajo', async () => {
+test('back right after "Anotar": ends on the day without eating up what was underneath', async () => {
   const user = open('/rutina')
   await user.click(screen.getByRole('link', { name: 'Comida' }))
   await toAmount(user)
@@ -98,7 +98,7 @@ test('atrás enseguida de Anotar: termina en el día sin comerse lo que había a
   await back('/rutina')
 })
 
-test('con el día como primera entrada no queda nada pendiente', async () => {
+test('with the day as the first history entry nothing is left pending', async () => {
   const user = open('/comida')
   await toAmount(user)
   const release = hold('addEntry')
@@ -114,7 +114,7 @@ test('con el día como primera entrada no queda nada pendiente', async () => {
   expect(path()).toMatch(/^\/comida\/anotado\//)
 })
 
-test('si ya volvió al día, no se navega', async () => {
+test('if you are already back on the day, it does not navigate', async () => {
   const user = open('/comida')
   await user.click(screen.getByRole('button', { name: 'Día anterior' }))
   await toAmount(user)
@@ -126,7 +126,7 @@ test('si ya volvió al día, no se navega', async () => {
   expect(path()).toBe('/comida')
 })
 
-test('si ya salió de Comida, se queda donde está; y si falla después, no pasa nada', async () => {
+test('if you already left Food, it stays where it is; and if it fails afterwards, nothing happens', async () => {
   const user = open('/rutina')
   await user.click(screen.getByRole('link', { name: 'Comida' }))
   await toAmount(user)
@@ -148,7 +148,7 @@ test('si ya salió de Comida, se queda donde está; y si falla después, no pasa
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('nunca retrocede más entradas de las que hay: reemplaza', async () => {
+test('never goes back more history entries than there are: it replaces', async () => {
   open('/comida/cantidad?dia=2026-03-10&comida=cena&alimento=banana', { usr: { pasos: 2 }, key: 'x', idx: 0 })
   await amount()
   tap('Anotar')
@@ -158,7 +158,7 @@ test('nunca retrocede más entradas de las que hay: reemplaza', async () => {
 test.each([
   ['updateEntry', ['Guardar']],
   ['removeEntry', ['Borrar', 'Tocá otra vez para borrar']],
-] as const)('atrás enseguida al %s lo anotado: queda en el día y lo de abajo sigue ahí', async (method, buttons) => {
+] as const)('back right after %s on a logged entry: it stays on the day and what was underneath is still there', async (method, buttons) => {
   await bread()
   const user = open('/rutina')
   await user.click(screen.getByRole('link', { name: 'Comida' }))
@@ -175,7 +175,7 @@ test.each([
 
 const turroncito = () => repos.food.saveCustomFood({ name: 'Turroncito', basis: 'hundred', kcal: 100, measure: 'g' })
 
-test('atrás mientras se guarda un alimento nuevo: queda en la búsqueda', async () => {
+test('back while a new food is being saved: it stays on the search', async () => {
   const user = open('/comida')
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
   await user.click(await link('No está: cargarlo desde la etiqueta'))
@@ -193,7 +193,7 @@ test('atrás mientras se guarda un alimento nuevo: queda en la búsqueda', async
 test.each([
   ['saveCustomFood', ['Guardar']],
   ['removeCustomFood', ['Borrar', 'Tocá otra vez para borrar']],
-] as const)('atrás enseguida al %s uno que se edita: no se navega de más', async (method, buttons) => {
+] as const)('back right after %s on one being edited: no extra navigation', async (method, buttons) => {
   const food = await turroncito()
   const user = open('/comida')
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))

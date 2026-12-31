@@ -55,8 +55,8 @@ async function rename(device: Device, id: string, to: string): Promise<void> {
 const names = async (device: Device) => exerciseNames(await device.aliases.list())
 const reps = async (device: Device, name: string) => (await createHistoryRepo(device.db).logsForExercise(name)).map((l) => l.reps)
 
-describe('dos dispositivos', () => {
-  test('lo anotado sin señal con el nombre viejo aparece bajo el nuevo', async () => {
+describe('two devices', () => {
+  test('what was logged offline under the old name shows up under the new one', async () => {
     const { tree, session } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Sentadilla')
@@ -68,7 +68,7 @@ describe('dos dispositivos', () => {
     expect(await reps(computer, 'Sentadilla')).toEqual([7])
   })
 
-  test.each(['las series', 'la equivalencia'])('da lo mismo si llegan primero %s', async (first) => {
+  test.each(['las series', 'la equivalencia'])('gives the same result whichever arrives first: %s', async (first) => {
     const { tree, session } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Sentadilla')
@@ -79,7 +79,7 @@ describe('dos dispositivos', () => {
     expect(await reps(computer, 'Sentadilla')).toEqual([7])
   })
 
-  test('con envíos de a uno, la equivalencia sube antes que los ejercicios', async () => {
+  test('sending one at a time, the alias uploads before the exercises', async () => {
     const { tree } = await both()
     await rename(iphone, tree.days[0].items[0].id, 'Sentadilla')
     const sent: string[] = []
@@ -93,7 +93,7 @@ describe('dos dispositivos', () => {
     expect(sent.indexOf('exerciseAliases')).toBeLessThan(sent.indexOf('routineItems'))
   })
 
-  test('uno vuelve al nombre anterior mientras el otro, sin señal, lo cambia por un tercero: la historia no se corta', async () => {
+  test('one goes back to the previous name while the other, offline, changes it to a third: the history is not broken', async () => {
     const { tree, session } = await both()
     const item = tree.days[0].items[0]
     later()
@@ -109,7 +109,7 @@ describe('dos dispositivos', () => {
     }
   })
 
-  test('X por Y contra X por Z: gana el cambio más nuevo', async () => {
+  test('X to Y versus X to Z: the newest change wins', async () => {
     const { tree } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Uno')
@@ -118,7 +118,7 @@ describe('dos dispositivos', () => {
     for (const device of [iphone, computer]) expect((await names(device)).show(item.name)).toBe('Dos')
   })
 
-  test('X por Y contra Y por X: el círculo se rompe igual en los dos y separar no los vuelve a unir', async () => {
+  test('X to Y versus Y to X: the loop is broken the same way on both and separating does not merge them again', async () => {
     const { tree } = await both()
     const [first, second] = tree.days[0].items
     await rename(iphone, first.id, second.name)
@@ -135,7 +135,7 @@ describe('dos dispositivos', () => {
     }
   })
 
-  test('separar en uno mientras el otro anota', async () => {
+  test('separating on one while the other logs', async () => {
     const { tree, session } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Sentadilla')
@@ -149,7 +149,7 @@ describe('dos dispositivos', () => {
     expect(await reps(iphone, item.name)).toEqual([])
   })
 
-  test('separar y volver a juntar revive la equivalencia borrada', async () => {
+  test('separating and merging again revives the deleted alias', async () => {
     const { tree } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Sentadilla')

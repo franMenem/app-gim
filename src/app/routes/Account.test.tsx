@@ -139,8 +139,8 @@ const VALID_CSV = [
 const csvFile = (text: string, name = 'rutina-noviembre.csv') => new File([text], name, { type: 'text/csv' })
 const jsonFile = (text: string, name = 'respaldo.json') => new File([text], name, { type: 'application/json' })
 
-describe('la pantalla', () => {
-  test('vuelve a Mis rutinas y muestra la inicial y el usuario', async () => {
+describe('the screen', () => {
+  test('goes back to "Mis rutinas" and shows the initial and the username', async () => {
     await signedIn()
     renderPanel(ana)
     expect(screen.getByRole('heading', { level: 1, name: 'Cuenta' })).toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('la pantalla', () => {
     expect(screen.getByText('ana')).toBeInTheDocument()
   })
 
-  test('"Cambiar contraseña" se despliega debajo de su fila y se cierra al tocarla de nuevo', async () => {
+  test('"Cambiar contraseña" expands under its row and closes on tapping it again', async () => {
     await signedIn()
     const { user } = renderPanel(ana)
     const row = await screen.findByRole('button', { name: 'Cambiar contraseña' })
@@ -161,7 +161,7 @@ describe('la pantalla', () => {
     expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
   })
 
-  test('el doble montaje de StrictMode no cancela la pregunta de cuenta recreada', async () => {
+  test('the double mount of StrictMode does not cancel the re-created account question', async () => {
     await signedIn({ problem: 'no_access' })
     cloud.recreate(ana.id)
     await reenterWith(renderPanel(ana, { strict: true }))
@@ -170,7 +170,7 @@ describe('la pantalla', () => {
     expect(await questionOpen()).toBe(true)
   })
 
-  test('con un entrenamiento abierto hay un solo aviso, que describe a Salir y a Restaurar', async () => {
+  test('with a workout open there is a single notice, which describes "Salir" and "Restaurar"', async () => {
     await openSession()
     await signedIn()
     renderPanel(ana)
@@ -185,7 +185,7 @@ describe('la pantalla', () => {
     await backupButton()
   })
 
-  test('salir avisa que para volver hace falta señal', async () => {
+  test('signing out warns that coming back needs a connection', async () => {
     await signedIn()
     const { user } = renderPanel(ana)
     await user.click(await screen.findByRole('button', { name: 'Salir' }))
@@ -194,7 +194,7 @@ describe('la pantalla', () => {
     expect(within(group).queryByText(SUSPENDED)).not.toBeInTheDocument()
   })
 
-  test('con el acceso vencido avisa además que una cuenta suspendida no vuelve a entrar', async () => {
+  test('with access expired it also warns that a suspended account cannot sign back in', async () => {
     await signedIn({ problem: 'no_access' })
     const { user } = renderPanel(ana)
     await screen.findByText(EXPIRED)
@@ -203,7 +203,7 @@ describe('la pantalla', () => {
     expect(screen.getByText(SUSPENDED)).toBeInTheDocument()
   })
 
-  test('con el acceso vencido el respaldo sigue a la vista', async () => {
+  test('with access expired the backup is still in view', async () => {
     await signedIn({ problem: 'no_access' })
     renderPanel(ana)
     await screen.findByText(EXPIRED)
@@ -211,7 +211,7 @@ describe('la pantalla', () => {
     expect(screen.getByRole('button', { name: 'Restaurar respaldo' })).toBeEnabled()
   })
 
-  test('la pregunta de cuenta recreada va sin Cancelar y reemplaza las opciones y Salir', async () => {
+  test('the re-created account question has no "Cancelar" and replaces the options and "Salir"', async () => {
     await signedIn({ problem: 'no_access' })
     cloud.recreate(ana.id)
     await reenterWith(renderPanel(ana))
@@ -222,7 +222,7 @@ describe('la pantalla', () => {
     expect(screen.getByRole('button', { name: 'Hacer respaldo' })).toBeInTheDocument()
   })
 
-  test('irse de la pantalla con la pregunta de cuenta recreada la cancela', async () => {
+  test('leaving the screen with the re-created account question cancels it', async () => {
     await signedIn({ problem: 'no_access' })
     cloud.recreate(ana.id)
     const view = renderPanel(ana)
@@ -233,8 +233,8 @@ describe('la pantalla', () => {
   })
 })
 
-describe('adentro', () => {
-  test('adentro: usuario, estado de sincronización, Sincronizar ahora, Cambiar contraseña y Salir', async () => {
+describe('signed in', () => {
+  test('signed in: username, sync status, "Sincronizar ahora", "Cambiar contraseña" and "Salir"', async () => {
     await signedIn({ minutes: 5 })
     const { user } = renderPanel(ana)
     expect(await screen.findByText('Guardado')).toBeInTheDocument()
@@ -251,21 +251,21 @@ describe('adentro', () => {
     ['offline', 'Sin conexión. Se sube solo cuando vuelva.'],
     ['server_error', 'El servidor no respondió. Se reintenta solo.'],
     ['update_required', 'Hay una versión nueva de la app y hace falta para sincronizar. Tocá Actualizar en Hoy o en Mis rutinas. Si no aparece, cerrá la app y volvé a abrirla.'],
-  ])('el problema %s muestra su texto', async (problem, text) => {
+  ])('the %s problem shows its text', async (problem, text) => {
     await signedIn({ problem })
     renderPanel(ana)
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(screen.queryByText('Guardado')).not.toBeInTheDocument()
   })
 
-  test('abajo de todo dice qué versión tiene el teléfono', async () => {
+  test('at the very bottom it says which version the phone has', async () => {
     await signedIn()
     renderPanel(ana)
     const line = await screen.findByText(`Versión del ${formatDateTime(__APP_VERSION__)}`)
     expect(line.closest('main')!.lastElementChild).toBe(line)
   })
 
-  test('con pendientes y con cambios que no se pudieron subir', async () => {
+  test('with pending changes and with changes that could not be uploaded', async () => {
     await signedIn()
     await addPending(1)
     await addPending(2, 'campo inválido')
@@ -275,7 +275,7 @@ describe('adentro', () => {
     expect(screen.getByText('2 cambios no se pudieron subir. Hacé un respaldo y avisá.')).toBeInTheDocument()
   })
 
-  test('"Sincronizar ahora" vuelve a intentar lo que no se había podido subir', async () => {
+  test('"Sincronizar ahora" retries what could not be uploaded', async () => {
     await signedIn()
     await addPending(1, 'campo inválido')
     const { user } = renderPanel(ana)
@@ -283,7 +283,7 @@ describe('adentro', () => {
     await waitFor(async () => expect(await db.outbox.count()).toBe(0))
   })
 
-  test('mientras sincroniza lo dice y no deja pedir otra', async () => {
+  test('while syncing it says so and does not allow asking for another', async () => {
     await signedIn()
     let release!: () => void
     device.beforeServer = () => new Promise<void>(resolve => { release = resolve })
@@ -295,7 +295,7 @@ describe('adentro', () => {
     expect(await screen.findByRole('button', { name: 'Sincronizar ahora' })).toBeEnabled()
   })
 
-  test('salir con 3 cambios sin subir avisa "3 cambios sin subir" antes de confirmar', async () => {
+  test('signing out with 3 changes not uploaded warns "3 cambios sin subir" before confirming', async () => {
     await signedIn()
     await addPending(2)
     await addPending(1, 'campo inválido')
@@ -317,7 +317,7 @@ describe('adentro', () => {
     expect(screen.queryByLabelText('Usuario')).not.toBeInTheDocument()
   })
 
-  test('cambiar contraseña pide la actual y la nueva, y muestra el texto del servidor si no sirve', async () => {
+  test("changing the password asks for the current and the new one, and shows the server's text if it is not valid", async () => {
     await signedIn()
     const { user } = renderPanel(ana)
     await user.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
@@ -343,7 +343,7 @@ describe('adentro', () => {
     expect(cloud.account(ana.id).password).toBe('otra clave bien larga')
   })
 
-  test('"Sincronizar ahora" limpia el error que había quedado', async () => {
+  test('"Sincronizar ahora" clears the error that was left', async () => {
     await signedIn()
     const { user } = renderPanel(ana)
     await user.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
@@ -357,7 +357,7 @@ describe('adentro', () => {
     await settle()
   })
 
-  test('cancelar el cambio de contraseña no pide nada', async () => {
+  test('cancelling the password change requests nothing', async () => {
     await signedIn()
     const { user } = renderPanel(ana)
     await user.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
@@ -367,8 +367,8 @@ describe('adentro', () => {
   })
 })
 
-describe('acceso vencido', () => {
-  test('acceso vencido: usuario fijo; se puede salir', async () => {
+describe('expired access', () => {
+  test('expired access: fixed username; you can sign out', async () => {
     await signedIn({ problem: 'no_access' })
     await addPending(1)
     const { user } = renderPanel(ana)
@@ -388,7 +388,7 @@ describe('acceso vencido', () => {
     expect(activeAccount()).toBeUndefined()
   })
 
-  test('volver a poner la contraseña, también con sesión abierta: el estado se actualiza solo', async () => {
+  test('entering the password again, also with an open session: the status updates by itself', async () => {
     await openSession()
     await signedIn({ problem: 'no_access' })
     const view = renderPanel(ana)
@@ -399,7 +399,7 @@ describe('acceso vencido', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  test('una cuenta suspendida muestra lo que dice el servidor y borra la contraseña', async () => {
+  test('a suspended account shows what the server says and clears the password', async () => {
     await signedIn({ problem: 'no_access' })
     cloud.account(ana.id).disabled = true
     await reenterWith(renderPanel(ana))
@@ -407,7 +407,7 @@ describe('acceso vencido', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveValue('')
   })
 
-  test('cuenta recreada: pregunta y respeta el no', async () => {
+  test('re-created account: it asks and respects the no', async () => {
     await signedIn({ problem: 'no_access' })
     await guestData()
     cloud.recreate(ana.id)
@@ -425,7 +425,7 @@ describe('acceso vencido', () => {
     await released()
   })
 
-  test('cuenta recreada: con "Sí" entra a la nueva', async () => {
+  test('re-created account: with "Sí" it signs into the new one', async () => {
     await signedIn({ problem: 'no_access' })
     await guestData()
     const next = cloud.recreate(ana.id)
@@ -437,7 +437,7 @@ describe('acceso vencido', () => {
     expect(dbNameFor(activeAccount())).toContain(next.id)
   })
 
-  test('la pregunta de cuenta recreada sigue en pantalla aunque cambie el estado de sincronización', async () => {
+  test('the re-created account question stays on screen even if the sync status changes', async () => {
     await signedIn({ problem: 'no_access' })
     cloud.recreate(ana.id)
     await reenterWith(renderPanel(ana))
@@ -451,7 +451,7 @@ describe('acceso vencido', () => {
   })
 })
 
-test('ofrece "Bajar la copia de antes de sumar los datos" cuando hay una', async () => {
+test('offers "Bajar la copia de antes de sumar los datos" when there is one', async () => {
   share.mockResolvedValue('shared')
   await signedIn()
   const { user } = renderPanel(ana)
@@ -472,10 +472,10 @@ test('ofrece "Bajar la copia de antes de sumar los datos" cuando hay una', async
   expect(await file.text()).toBe('{"a":2}')
 })
 
-describe('respaldo', () => {
+describe('backup', () => {
   beforeEach(async () => { await signedIn() })
 
-  test('restaurar un archivo que no es respaldo muestra el mensaje y no cambia la lista de rutinas', async () => {
+  test('restoring a file that is not a backup shows the message and does not change the routine list', async () => {
     await seedRoutine()
     renderPanel(ana)
     const user = userEvent.setup({ applyAccept: false })
@@ -487,7 +487,7 @@ describe('respaldo', () => {
     expect((await repos.routines.list()).map(r => r.name)).toEqual(['Rutina 5 días'])
   })
 
-  test('un respaldo de una versión más nueva se rechaza con su mensaje y no toca los datos', async () => {
+  test('a backup from a newer version is rejected with its message and does not touch the data', async () => {
     await seedRoutine()
     const { user } = renderPanel(ana)
     await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify({ app: 'app-gimnasio', version: 2 })))
@@ -495,7 +495,7 @@ describe('respaldo', () => {
     expect(await repos.routines.list()).toHaveLength(1)
   })
 
-  test('un respaldo válido muestra los conteos y reemplaza todo recién al confirmar', async () => {
+  test('a valid backup shows the counts and replaces everything only on confirming', async () => {
     const { routine, tree } = await seedRoutine()
     const s = await repos.sessions.start(routine.id, tree.days[0].id)
     await repos.sessions.logSet({ sessionId: s.id, itemId: tree.days[0].items[0].id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 75, reps: 5, doneAt: new Date().toISOString() })
@@ -524,7 +524,7 @@ describe('respaldo', () => {
     expect(await screen.findByText('Último: hoy')).toBeInTheDocument()
   })
 
-  test('cuenta los RM que trae el respaldo', async () => {
+  test('counts the 1RMs the backup brings', async () => {
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
     const backupText = JSON.stringify(await exportBackup())
     const { user } = renderPanel(ana)
@@ -532,7 +532,7 @@ describe('respaldo', () => {
     expect(await screen.findByText('El respaldo tiene 0 rutinas, 0 sesiones, 0 series y 1 RM.')).toBeInTheDocument()
   })
 
-  test('un respaldo de antes de los RM avisa que los de este dispositivo se conservan', async () => {
+  test('a backup from before 1RMs warns that the ones on this device are kept', async () => {
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
     const { exerciseMaxes: _, ...old } = await exportBackup()
     const { user } = renderPanel(ana)
@@ -541,7 +541,7 @@ describe('respaldo', () => {
     expect(await screen.findByText('Este respaldo no trae RM: los de este dispositivo se conservan.')).toBeInTheDocument()
   })
 
-  test('si el respaldo trae avisos, dice que también se reemplazan', async () => {
+  test('if the backup brings reminders, it says they are replaced too', async () => {
     await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
     const backup = await exportBackup()
     const { user } = renderPanel(ana)
@@ -551,14 +551,14 @@ describe('respaldo', () => {
     )).toBeInTheDocument()
   })
 
-  test('un respaldo anterior a los avisos no los nombra: no los toca', async () => {
+  test('a backup older than reminders does not mention them: it does not touch them', async () => {
     const { reminders: _, reminderLogs: __, ...old } = await exportBackup()
     const { user } = renderPanel(ana)
     await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(old)))
     expect(await screen.findByText('Al restaurarlo se reemplazan los datos en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
   })
 
-  test('cancelar la restauración no cambia nada', async () => {
+  test('cancelling the restore changes nothing', async () => {
     await seedRoutine()
     const backupText = JSON.stringify(await exportBackup())
     await repos.routines.importDraft(sampleDraft(), 'Otra')
@@ -569,7 +569,7 @@ describe('respaldo', () => {
     expect(await repos.routines.list()).toHaveLength(2)
   })
 
-  test('Hacer respaldo comparte el JSON del día y recién ahí anota el último respaldo', async () => {
+  test('"Hacer respaldo" shares the day\'s JSON and only then records the last backup', async () => {
     await seedRoutine()
     share.mockResolvedValueOnce('cancelled').mockResolvedValueOnce('shared')
     const { user } = renderPanel(ana)
@@ -590,7 +590,7 @@ describe('respaldo', () => {
     expect(await repos.meta.get('lastBackupAt')).toBeDefined()
   })
 
-  test('mientras se arma el archivo la fila dice "Preparando…" y está deshabilitada', async () => {
+  test('while the file is being built the row says "Preparando…" and is disabled', async () => {
     await seedRoutine()
     renderPanel(ana)
     const button = screen.getByRole('button', { name: 'Hacer respaldo' })
@@ -599,7 +599,7 @@ describe('respaldo', () => {
     await waitFor(() => expect(button).toBeEnabled())
   })
 
-  test('el respaldo se comparte dentro del toque: share se llama sin esperar nada', async () => {
+  test('the backup is shared within the tap: share is called without waiting for anything', async () => {
     await seedRoutine()
     share.mockResolvedValue('shared')
     renderPanel(ana)
@@ -609,7 +609,7 @@ describe('respaldo', () => {
     await screen.findByText('Último: hoy')
   })
 
-  test('el archivo preparado se actualiza cuando cambian los datos', async () => {
+  test('the prepared file is updated when the data changes', async () => {
     await seedRoutine()
     share.mockResolvedValue('cancelled')
     renderPanel(ana)
@@ -623,7 +623,7 @@ describe('respaldo', () => {
     })
   })
 
-  test('si el respaldo solo se pudo descargar, lo dice y igual anota el respaldo', async () => {
+  test('if the backup could only be downloaded, it says so and still records the backup', async () => {
     await seedRoutine()
     share.mockResolvedValue('downloaded')
     const { user } = renderPanel(ana)
@@ -632,14 +632,14 @@ describe('respaldo', () => {
     expect(await repos.meta.get('lastBackupAt')).toBeDefined()
   })
 
-  test('si el último respaldo fue hace días lo dice', async () => {
+  test('if the last backup was days ago it says so', async () => {
     await repos.meta.set('lastBackupAt', new Date(Date.now() - 9 * 24 * 3600 * 1000).toISOString())
     renderPanel(ana)
     expect(await screen.findByText('Último: hace 9 días')).toBeInTheDocument()
   })
 })
 
-describe('restaurar con una cuenta', () => {
+describe('restoring with an account', () => {
   let server: FakeServer
   let api: FakeApi
 
@@ -663,7 +663,7 @@ describe('restaurar con una cuenta', () => {
   }
   const names = async () => (await repos.routines.list()).map(r => r.name)
 
-  test('restaurar con cuenta sincroniza antes y después, y avisa que cambia todos tus dispositivos', async () => {
+  test('restoring with an account syncs before and after, and warns that it changes all your devices', async () => {
     const { user, button } = await chooseBackup()
     // the current backup carries the reminders, even if empty: restoring it replaces them just the same
     expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos y lo tomado, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
@@ -679,7 +679,7 @@ describe('restaurar con una cuenta', () => {
     ['no_access', 'Poné tu contraseña para seguir sincronizando.'],
     ['update_required', 'Hay una versión nueva de la app y hace falta para sincronizar. Tocá Actualizar en Hoy o en Mis rutinas. Si no aparece, cerrá la app y volvé a abrirla.'],
     ['server_error', 'El servidor no respondió. No se cambió nada. Probá de nuevo.'],
-  ] as const)('restaurar con cuenta se bloquea si sincronizar da %s, con el texto de ese estado', async (kind, text) => {
+  ] as const)('restoring with an account is blocked if syncing gives %s, with the text for that status', async (kind, text) => {
     api.sync = async () => { throw new ApiError(kind) }
     const { user, button } = await chooseBackup()
     await user.click(button)
@@ -687,7 +687,7 @@ describe('restaurar con una cuenta', () => {
     expect(await names()).toEqual(['Rutina 5 días'])
   })
 
-  test('si esa sincronización trae una sesión abierta, la restauración se cancela con el aviso de siempre y no borra nada', async () => {
+  test('if that sync brings an open session, the restore is cancelled with the usual notice and deletes nothing', async () => {
     api.beforeServer = async () => {
       api.beforeServer = undefined
       const tree = (await repos.routines.getActiveTree())!
@@ -700,7 +700,7 @@ describe('restaurar con una cuenta', () => {
     expect(await db.sessions.count()).toBe(1)
   })
 
-  test('un fallo de sincronización no interrumpe el registro de una serie', async () => {
+  test('a sync failure does not interrupt logging a set', async () => {
     api.sync = async () => { throw new ApiError('server_error') }
     const tree = (await repos.routines.getActiveTree())!
     const session = await repos.sessions.start(tree.routine.id, tree.days[0].id)

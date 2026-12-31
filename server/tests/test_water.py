@@ -19,14 +19,14 @@ def by_key(changes):
 
 
 @pytest.mark.parametrize("changes", [MINIMAL, COMPLETE], ids=["sin opcionales", "con opcionales"])
-def test_ida_y_vuelta(api, changes):
+def test_round_trip(api, changes):
     assert sync(api, 0, changes)["rejected"] == []
     response = post(api)
     assert "null" not in response.text
     assert by_key(response.json()["changes"]) == by_key(changes)
 
 
-def test_un_objetivo_sin_ml_pisa_a_uno_con_ml_y_no_toca_los_tamanos(api):
+def test_goal_without_ml_overwrites_one_with_ml_and_leaves_the_sizes(api):
     iphone, computer = Device(api), Device(api)
     sizes = water_goal(SIZES, updated=stamp(1), glassMl=300.0, bottleMl=750.0)
     iphone.sync([put("waterGoals", water_goal(updated=stamp(1), ml=2000.0)), put("waterGoals", sizes)])
@@ -38,7 +38,7 @@ def test_un_objetivo_sin_ml_pisa_a_uno_con_ml_y_no_toca_los_tamanos(api):
     }
 
 
-def test_un_vaso_por_dispositivo_quedan_los_dos_y_borrar_saca_uno(api):
+def test_one_glass_per_device_keeps_both_and_deleting_removes_one(api):
     iphone, computer = Device(api), Device(api)
     iphone.sync([put("waterLogs", water_log("w1"))])
     computer.sync([put("waterLogs", water_log("w2"))])
@@ -50,7 +50,7 @@ def test_un_vaso_por_dispositivo_quedan_los_dos_y_borrar_saca_uno(api):
     assert set(iphone.rows) == set(everything(api)) == {("waterLogs", "w2")}
 
 
-def test_dos_cuentas_no_se_ven_el_agua(api, api_for):
+def test_two_accounts_do_not_see_each_others_water(api, api_for):
     other = api_for("beto")
     sync(api, 0, MINIMAL)
     assert sync(other)["changes"] == []
@@ -72,7 +72,7 @@ def without(row, field):
         ("waterGoals", without(water_goal() | {"id": "mala"}, "day"), "day"),
     ],
 )
-def test_una_fila_invalida_se_rechaza(api, table, row, field):
+def test_invalid_row_is_rejected(api, table, row, field):
     body = sync(api, 0, [put(table, row)])
     assert body["rejected"] == [{"table": table, "id": "mala", "reason": f"campo inválido: {field}"}]
     assert everything(api) == {}

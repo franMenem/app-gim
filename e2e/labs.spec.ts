@@ -58,7 +58,7 @@ const openList = async (page: Page) => {
 const name = (i: number) => `Analito ${String(i).padStart(2, '0')}`
 const glucose = (value: string) => ({ Nombre: 'Glucosa', Valor: value, Unidad: 'mg/dL', [REFERENCE]: '70 a 110' })
 
-test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin que quede nada', async ({ browser }, info) => {
+test('40 rows, close halfway, save offline, compare and delete with nothing left behind', async ({ browser }, info) => {
   const urlFile = info.outputPath('base.txt')
   api = await startApi(API_PORT, { URL_FILE: urlFile })
   const url = readFileSync(urlFile, 'utf8')
@@ -156,7 +156,7 @@ async function loadReport(page: Page, day: string, lab: string, results: Array<R
   await expect(page.getByRole('heading', { level: 1, name: `Análisis del ${day.split('-').reverse().join('/')}` })).toBeVisible()
 }
 
-test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se copian', async ({ browser }, info) => {
+test('two labs with different units are shown together, and the questions are copied', async ({ browser }, info) => {
   const urlFile = info.outputPath('base.txt')
   api = await startApi(API_PORT, { URL_FILE: urlFile })
   const url = readFileSync(urlFile, 'utf8')

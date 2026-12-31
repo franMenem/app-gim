@@ -12,7 +12,7 @@ def packages(text: str) -> set[str]:
     return {line for line in lines if line and not line.startswith("#")}
 
 
-def test_produccion_instala_las_versiones_probadas():
+def test_production_installs_the_tested_versions():
     locked = subprocess.run(EXPORT.split(), cwd=ROOT, capture_output=True, text=True)
     assert locked.returncode == 0, locked.stderr
     installed = packages((ROOT / "api/requirements.txt").read_text())

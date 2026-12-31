@@ -41,8 +41,8 @@ const past = (fields: object = {}) =>
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
 
-describe('desde Hoy', () => {
-  test('pide nombre y fecha de hoy, muestra el ritmo, guarda y vuelve', async () => {
+describe('from Today', () => {
+  test("asks for a name and today's date, shows the pace, saves and goes back", async () => {
     const { user, currentPath } = render()
     await ready()
     expect(screen.getByRole('heading', { name: 'Anotar carrera' })).toBeInTheDocument()
@@ -62,7 +62,7 @@ describe('desde Hoy', () => {
     })
   })
 
-  test('un doble toque en Guardar anota una sola', async () => {
+  test('a double tap on "Guardar" logs only one', async () => {
     const { currentPath } = render()
     await ready()
     fireEvent.change(field('Nombre'), { target: { value: 'Rodaje' } })
@@ -73,7 +73,7 @@ describe('desde Hoy', () => {
     expect(await stored()).toHaveLength(1)
   })
 
-  test('cada texto de error, y no guarda nada', async () => {
+  test('each error text, and it saves nothing', async () => {
     const { user } = render()
     await ready()
     await user.click(save())
@@ -113,7 +113,7 @@ describe('desde Hoy', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('la coma y los dos puntos en el tiempo no se borran: dan error', async () => {
+  test('commas and colons in the time are not stripped: they give an error', async () => {
     const { user } = render()
     await ready()
     await user.type(field('Nombre'), 'Rodaje')
@@ -129,7 +129,7 @@ describe('desde Hoy', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('los atajos van del nombre usado hace menos al de hace más', async () => {
+  test('the shortcuts go from the most recently used name to the least recently used', async () => {
     await past({ name: 'Ronda lunar', day: '2026-12-01' })
     await past({ name: 'Cuestas', day: '2026-12-10' })
     await past({ name: 'Rodaje', day: '2026-12-05' })
@@ -140,7 +140,7 @@ describe('desde Hoy', () => {
     expect(chips.map((c) => c.textContent)).toEqual(['Ronda lunar', 'Cuestas', 'Rodaje'])
   })
 
-  test('si falla al guardar lo dice y se puede reintentar', async () => {
+  test('if saving fails it says so and it can be retried', async () => {
     const real = repos.runs.save
     const spy = vi.spyOn(repos.runs, 'save').mockRejectedValueOnce(new Error('sin lugar'))
     const { user, currentPath } = render()
@@ -154,7 +154,7 @@ describe('desde Hoy', () => {
     await waitFor(() => expect(currentPath()).toBe('/'))
   })
 
-  test('los nombres usados son atajos y traen el tipo, la cantidad y la pausa, con "La vez pasada"', async () => {
+  test('used names are shortcuts and bring the type, the count and the rest, with "La vez pasada"', async () => {
     await past()
     const { user } = render()
     await ready()
@@ -167,7 +167,7 @@ describe('desde Hoy', () => {
     expect(screen.getByText(`La vez pasada (${formatShortDate(parseDay('2026-12-22'))}): 6 × 400 m · 10:30 · 4:23 /km`)).toBeInTheDocument()
   })
 
-  test('la precarga se aplica al salir del nombre y no pisa lo tocado', async () => {
+  test('the prefill applies on leaving the name and does not overwrite what was touched', async () => {
     await past()
     const { user } = render()
     await ready()
@@ -186,7 +186,7 @@ describe('desde Hoy', () => {
     expect(field('Distancia (km)')).toHaveValue('2')
   })
 
-  test('el tope de 100 pasadas', async () => {
+  test('the limit of 100 intervals', async () => {
     await past({ intervals: Array.from({ length: 100 }, () => ({ distanceMeters: 100 })) })
     const { user } = render()
     await ready()
@@ -198,7 +198,7 @@ describe('desde Hoy', () => {
     expect(button('+ Agregar pasada')).toBeEnabled()
   })
 
-  test('una por una copia lo escrito arriba, oculta el resumen y la lista manda', async () => {
+  test('one by one copies what was typed above, hides the summary and the list rules', async () => {
     const { user, currentPath } = render()
     await ready()
     await user.type(field('Nombre'), 'Series')
@@ -229,7 +229,7 @@ describe('desde Hoy', () => {
     })
   })
 
-  test('?de=dia sin sesión se comporta como desde Hoy', async () => {
+  test('?de=dia without a session behaves like from Today', async () => {
     render('/correr/nueva?de=dia')
     await ready()
     expect(screen.queryByLabelText('¿Qué ejercicio era?')).not.toBeInTheDocument()
@@ -237,10 +237,10 @@ describe('desde Hoy', () => {
   })
 })
 
-describe('desde un día', () => {
+describe('from a day', () => {
   const path = '/correr/nueva?de=dia'
 
-  test('sin fecha; preselecciona el único con carreras, dice cuántas series marca, guarda hoy y las tilda', async () => {
+  test('no date; preselects the only one with runs, says how many sets it marks, saves today and ticks them', async () => {
     await startDay()
     await past()
     const { user, currentPath } = render(path)
@@ -258,7 +258,7 @@ describe('desde un día', () => {
     expect(await db.setLogs.count()).toBe(8)
   })
 
-  test('sin candidato hay que elegir; una serie, todas hechas y Ninguno', async () => {
+  test('without a candidate you have to choose; one set, all done and "Ninguno"', async () => {
     await startDay([item('Vuelta larga', 1, '20 min'), item('Remo', 2)])
     await repos.sessions.logSet({ sessionId: session.id, itemId: tree.days[0].items[1].id, exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     await repos.sessions.logSet({ sessionId: session.id, itemId: tree.days[0].items[1].id, exerciseName: 'Remo', setNumber: 2, reps: 5, doneAt: new Date().toISOString() })
@@ -282,7 +282,7 @@ describe('desde un día', () => {
     expect(await db.setLogs.count()).toBe(2)
   })
 
-  test('dos opciones con el mismo nombre se distinguen por el bloque', async () => {
+  test('two options with the same name are told apart by the block', async () => {
     await startDay([item('Ronda lunar', 1, '10 min', 'Entrada en calor'), item('Ronda lunar', 3)])
     await past()
     render(path)
@@ -292,7 +292,7 @@ describe('desde un día', () => {
     expect(select().value).toBe('')
   })
 
-  test('un nombre largo se acorta en el selector, se muestra entero abajo y se guarda entero', async () => {
+  test('a long name is shortened in the selector, shown in full below and saved in full', async () => {
     const name = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
     await startDay([item(name, 8), item('Remo')])
     const { user, currentPath } = render(path)
@@ -305,7 +305,7 @@ describe('desde un día', () => {
     expect((await stored())[0]).toMatchObject({ name })
   })
 
-  test('si la sesión desaparece no se pierde lo escrito y se guarda con el nombre efectivo, sin tildar', async () => {
+  test('if the session disappears what was typed is not lost and it is saved under the effective name, without ticking', async () => {
     await startDay()
     await repos.sessions.setOverrides(session.id, swap({ swaps: {}, joins: [] }, tree.days[0].items[1].id, 'Cuesta'))
     const { user, currentPath } = render(path)
@@ -321,7 +321,7 @@ describe('desde un día', () => {
     expect(await db.setLogs.count()).toBe(0)
   })
 
-  test('si el elegido se borra de la rutina, queda "Ninguno" con el campo Nombre y lo escrito', async () => {
+  test('if the chosen one is deleted from the routine, it stays on "Ninguno" with the "Nombre" field and what was typed', async () => {
     await startDay()
     const { user, currentPath } = render(path)
     await ready()
@@ -339,7 +339,7 @@ describe('desde un día', () => {
     expect((await stored())[0]).toMatchObject({ name: 'Rodaje', distanceMeters: 2000, notes: 'suave' })
   })
 
-  test('con el nombre cambiado preselecciona, precarga y muestra la vez pasada', async () => {
+  test('with the name changed it preselects, prefills and shows last time', async () => {
     await startDay()
     await past({ name: 'Ronda vieja' })
     const at = '2026-12-23T00:00:00.000Z'
@@ -352,8 +352,8 @@ describe('desde un día', () => {
   })
 })
 
-describe('editar', () => {
-  test('abre con lo guardado, completo, sin precarga ni "La vez pasada", y guarda el cambio', async () => {
+describe('editing', () => {
+  test('opens with what was saved, complete, without prefill or "La vez pasada", and saves the change', async () => {
     await past({ day: '2026-12-25' })
     const run = await repos.runs.save({ day: '2026-12-20', name: 'Ronda lunar', distanceMeters: 5250, durationSeconds: 1880 })
     const { user, currentPath } = render(`/correr/${run.id}`)
@@ -377,7 +377,7 @@ describe('editar', () => {
     expect(await repos.runs.get(run.id)).toMatchObject({ day: '2026-12-21', distanceMeters: 5250 })
   })
 
-  test('pasadas iguales abren en el resumen; distintas, en la lista', async () => {
+  test('equal intervals open in the summary; different ones, in the list', async () => {
     const same = await past()
     const view = render(`/correr/${same.id}`)
     await ready()
@@ -391,7 +391,7 @@ describe('editar', () => {
     expect(screen.queryByLabelText('Cada una (m)')).not.toBeInTheDocument()
   })
 
-  test('una con la lista de pasadas vacía se abre y se puede arreglar', async () => {
+  test('one with an empty interval list opens and can be fixed', async () => {
     const run = await past({ intervals: [] })
     const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
@@ -403,7 +403,7 @@ describe('editar', () => {
     expect(saved).not.toHaveProperty('intervals')
   })
 
-  test('el nombre cambiado se muestra actual y, sin tocarlo, se conserva el guardado', async () => {
+  test('the changed name is shown as the current one and, if untouched, the saved one is kept', async () => {
     const run = await past({ name: 'Ronda vieja' })
     const at = '2026-12-23T00:00:00.000Z'
     await db.exerciseAliases.put({ id: 'ronda vieja', fromName: 'Ronda vieja', toName: 'Ronda lunar', renamedAt: at, createdAt: at, updatedAt: at })
@@ -415,7 +415,7 @@ describe('editar', () => {
     expect((await repos.runs.get(run.id))!.name).toBe('Ronda vieja')
   })
 
-  test('borrar pide confirmación', async () => {
+  test('deleting asks to confirm', async () => {
     const run = await past()
     const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
@@ -430,7 +430,7 @@ describe('editar', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('borrada por la sincronización mientras se edita: vuelve a Carrera y no la revive', async () => {
+  test('deleted by sync while being edited: goes back to Run and does not revive it', async () => {
     const run = await past()
     const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
@@ -441,7 +441,7 @@ describe('editar', () => {
     expect(await db.runs.count()).toBe(0)
   })
 
-  test('una que no existe va a Carrera', async () => {
+  test('one that does not exist goes to Run', async () => {
     const { currentPath } = render('/correr/no-existe')
     await waitFor(() => expect(currentPath()).toBe('/correr'))
   })

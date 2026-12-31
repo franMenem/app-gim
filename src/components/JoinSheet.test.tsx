@@ -17,7 +17,7 @@ describe('JoinSheet', () => {
     { item: make('c', 'Press banca con barra'), blockedReason: 'Ya está en el par B' },
   ]
 
-  test('muestra los que se pueden juntar y, deshabilitados y con su motivo, los que no', () => {
+  test('shows the ones that can be joined and, disabled with their reason, the ones that cannot', () => {
     render(<JoinSheet baseName="Flexiones con déficit" candidates={candidates} nameOf={(i) => i.name} onJoin={vi.fn()} onClose={vi.fn()} />)
     const dialog = screen.getByRole('dialog', { name: 'Juntar con otro ejercicio' })
     expect(within(dialog).getByRole('heading', { name: 'Juntar Flexiones con déficit con…' })).toBeInTheDocument()
@@ -27,7 +27,7 @@ describe('JoinSheet', () => {
     expect(within(dialog).queryByRole('button', { name: /Press banca/ })).not.toBeInTheDocument()
   })
 
-  test('el botón principal cuenta los ejercicios y está apagado mientras no se elige ninguno', async () => {
+  test('the main button counts the exercises and is disabled while none is chosen', async () => {
     const onJoin = vi.fn()
     const user = userEvent.setup()
     render(<JoinSheet baseName="Flexiones" candidates={candidates} nameOf={(i) => i.name} onJoin={onJoin} onClose={vi.fn()} />)
@@ -39,7 +39,7 @@ describe('JoinSheet', () => {
     expect(onJoin).toHaveBeenCalledWith(['a'])
   })
 
-  test('se pueden juntar varios y destildar uno', async () => {
+  test('several can be joined and one unchecked', async () => {
     const onJoin = vi.fn()
     const user = userEvent.setup()
     render(<JoinSheet baseName="Flexiones" candidates={candidates} nameOf={(i) => i.name} onJoin={onJoin} onClose={vi.fn()} />)
@@ -49,13 +49,13 @@ describe('JoinSheet', () => {
     expect(onJoin).toHaveBeenCalledWith(['a', 'b'])
   })
 
-  test('sin candidatos lo dice', () => {
+  test('without candidates it says so', () => {
     render(<JoinSheet baseName="Flexiones" candidates={[]} nameOf={(i) => i.name} onJoin={vi.fn()} onClose={vi.fn()} />)
     expect(screen.getByText('No hay otros ejercicios de hoy para juntar.')).toBeInTheDocument()
   })
 })
 
-describe('juntar desde el día', () => {
+describe('joining from the day', () => {
   const draft = (): RoutineDraft => ({
     days: [{
       name: 'Lunes', title: 'Gym A',
@@ -90,7 +90,7 @@ describe('juntar desde el día', () => {
     await logAll(jump)
   })
 
-  test('un ejercicio con series hechas no se puede juntar y lo dice', async () => {
+  test('an exercise with sets done cannot be joined and it says so', async () => {
     await repos.sessions.logSet({ sessionId: session.id, itemId: plank.id, exerciseName: 'Plancha', setNumber: 1, durationSeconds: 30, doneAt: new Date().toISOString() })
     const { user } = renderDay()
     await user.click(within(await card('Press Militar')).getByRole('button', { name: 'Juntar con otro ejercicio' }))
@@ -102,7 +102,7 @@ describe('juntar desde el día', () => {
     expect(within(dialog).getByText('Back Squat').closest('[aria-disabled="true"]')).toHaveTextContent('Ya está en el par A')
   })
 
-  test('juntar dos ejercicios los alterna serie a serie y Separar los devuelve a su lugar', async () => {
+  test('joining two exercises alternates them set by set, and "Separar" returns them to their place', async () => {
     const { user } = renderDay()
     await user.click(within(await card('Press Militar')).getByRole('button', { name: 'Juntar con otro ejercicio' }))
     const dialog = await screen.findByRole('dialog')
@@ -125,7 +125,7 @@ describe('juntar desde el día', () => {
     expect(screen.getByRole('button', { name: /Remo/ })).toHaveTextContent('2 × 10')
   })
 
-  test('juntar tres ejercicios arma un solo grupo y Separar lo deshace entero', async () => {
+  test('joining three exercises makes a single group and "Separar" undoes it entirely', async () => {
     const { user } = renderDay()
     await user.click(within(await card('Press Militar')).getByRole('button', { name: 'Juntar con otro ejercicio' }))
     const dialog = await screen.findByRole('dialog')

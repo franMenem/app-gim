@@ -14,11 +14,11 @@ function log(itemId: string, setNumber = 1): SetLog {
   }
 }
 
-test('emptyOverrides está vacío', () => {
+test('emptyOverrides is empty', () => {
   expect(emptyOverrides).toEqual({ swaps: {}, joins: [] })
 })
 
-test('swap cambia el nombre efectivo y unswap lo restaura', () => {
+test('swap changes the effective name and unswap restores it', () => {
   const press = item('p1', { name: 'Press banca' })
   const changed = swap(emptyOverrides, 'p1', 'Press con mancuernas')
   expect(effectiveName(press, emptyOverrides)).toBe('Press banca')
@@ -29,7 +29,7 @@ test('swap cambia el nombre efectivo y unswap lo restaura', () => {
   expect(restored).toEqual({ swaps: {}, joins: [] })
 })
 
-test('swap y unswap no mutan el original y swap pisa un cambio anterior', () => {
+test('swap and unswap do not mutate the original and swap overwrites a previous change', () => {
   const base: SessionOverrides = { swaps: { a: 'X' }, joins: [['b', 'c']] }
   const copy = JSON.parse(JSON.stringify(base))
   const two = swap(swap(base, 'a', 'Y'), 'd', 'Z')
@@ -39,7 +39,7 @@ test('swap y unswap no mutan el original y swap pisa un cambio anterior', () => 
   expect(base).toEqual(copy)
 })
 
-test('joinCandidates excluye el propio y da el motivo de los que no se pueden juntar', () => {
+test('joinCandidates excludes the exercise itself and gives the reason for those that cannot be joined', () => {
   const base = item('base', { position: 1 })
   const a2 = item('a2', { position: 2, groupKey: 'A' })           // pair A from the file, the other member
   const b1 = item('b1', { position: 3, groupKey: 'B' })
@@ -60,14 +60,14 @@ test('joinCandidates excluye el propio y da el motivo de los que no se pueden ju
   })
 })
 
-test('un groupKey que aparece en una sola fila no cuenta como par del archivo', () => {
+test('a groupKey that appears in only one row does not count as a pair from the file', () => {
   const base = item('base')
   const solo = item('solo', { position: 2, groupKey: 'Q' })
   const [c] = joinCandidates(base, [base, solo], emptyOverrides, [])
   expect(c.blockedReason).toBeUndefined()
 })
 
-test('el grupo del archivo tiene prioridad sobre "ya empezaste"', () => {
+test('the group from the file takes priority over "ya empezaste"', () => {
   const base = item('base')
   const a1 = item('a1', { position: 2, groupKey: 'A' })
   const a2 = item('a2', { position: 3, groupKey: 'A' })
@@ -75,14 +75,14 @@ test('el grupo del archivo tiene prioridad sobre "ya empezaste"', () => {
   expect(result.map((c) => c.blockedReason)).toEqual(['Ya está en el par A', 'Ya está en el par A'])
 })
 
-test('join exige al menos 2 ejercicios', () => {
+test('join requires at least 2 exercises', () => {
   expect(join(emptyOverrides, ['a'])).toEqual(emptyOverrides)
   expect(join(emptyOverrides, [])).toEqual(emptyOverrides)
   expect(join(emptyOverrides, ['a', 'a'])).toEqual(emptyOverrides)
   expect(join(emptyOverrides, ['a', 'b'])).toEqual({ swaps: {}, joins: [['a', 'b']] })
 })
 
-test('join conserva swaps y agrega el grupo; si un ejercicio ya estaba en un grupo, los fusiona', () => {
+test('join keeps swaps and adds the group; if an exercise was already in a group, it merges them', () => {
   const o: SessionOverrides = { swaps: { a: 'Alt' }, joins: [['a', 'b']] }
   expect(join(o, ['c', 'd']).joins).toEqual([['a', 'b'], ['c', 'd']])
   const fusion = join(o, ['b', 'c'])
@@ -91,18 +91,18 @@ test('join conserva swaps y agrega el grupo; si un ejercicio ya estaba en un gru
   expect(o.joins).toEqual([['a', 'b']])   // does not mutate
 })
 
-test('separate saca un ejercicio y deja el grupo si quedan 2 o más', () => {
+test('separate takes an exercise out and keeps the group if 2 or more remain', () => {
   const o: SessionOverrides = { swaps: {}, joins: [['a', 'b', 'c']] }
   expect(separate(o, 'b').joins).toEqual([['a', 'c']])
 })
 
-test('separate disuelve el grupo entero si queda uno solo', () => {
+test('separate dissolves the whole group if only one remains', () => {
   const o: SessionOverrides = { swaps: { z: 'Alt' }, joins: [['a', 'b'], ['c', 'd']] }
   expect(separate(o, 'a')).toEqual({ swaps: { z: 'Alt' }, joins: [['c', 'd']] })
   expect(separate(o, 'a').joins.flat()).not.toContain('b')
 })
 
-test('separate de un ejercicio que no está en ningún grupo no cambia nada', () => {
+test('separate on an exercise that is in no group changes nothing', () => {
   const o: SessionOverrides = { swaps: {}, joins: [['a', 'b']] }
   expect(separate(o, 'q')).toEqual(o)
 })

@@ -24,7 +24,7 @@ const renderProgress = () => renderScreen('/progreso', { '/progreso': <Progress 
 
 beforeEach(resetDb)
 
-describe('con rutina en uso', () => {
+describe('with a routine in use', () => {
   beforeEach(async () => {
     await seedRoutine()
     await logSet('Back Squat', 'a', 30, 70)
@@ -34,7 +34,7 @@ describe('con rutina en uso', () => {
     await repos.maxes.add({ exerciseName: 'Press Banca', weightKg: 61.5, source: 'manual' })
   })
 
-  test('agrupa, muestra la última vez, el cambio y el RM, y cada fila es un enlace al ejercicio', async () => {
+  test('groups, shows the last time, the change and the 1RM, and each row is a link to the exercise', async () => {
     renderProgress()
     const routine = within(await screen.findByRole('region', { name: 'En tu rutina' }))
     const [squat, bench] = routine.getAllByRole('link')
@@ -50,7 +50,7 @@ describe('con rutina en uso', () => {
     expect(others.getByText(`−5 kg desde el ${formatDayMonth(ago(30))}`)).toHaveClass('text-muted')
   })
 
-  test('lo que no tiene pesos queda plegado y también lleva al ejercicio', async () => {
+  test('what has no weights stays collapsed and also leads to the exercise', async () => {
     const { user } = renderProgress()
     const toggle = await screen.findByRole('button', { name: 'Sin pesos todavía · 3 ejercicios' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -60,7 +60,7 @@ describe('con rutina en uso', () => {
     expect(screen.getByRole('link', { name: /Box Jump/ })).toHaveAttribute('href', '/historial/box%20jump')
   })
 
-  test('volver desde un ejercicio regresa a Progreso', async () => {
+  test('going back from an exercise returns to Progress', async () => {
     const { user, currentPath } = renderProgress()
     await user.click(await screen.findByRole('link', { name: /Back Squat/ }))
     expect(await screen.findByRole('heading', { name: 'Back Squat', level: 1 })).toBeInTheDocument()
@@ -69,7 +69,7 @@ describe('con rutina en uso', () => {
   })
 })
 
-test('sin rutina en uso hay un solo grupo, sin plegado, y dice cuando no cambió', async () => {
+test('without a routine in use there is a single group, not collapsed, and it says when it did not change', async () => {
   await logSet('Curl', 'a', 30, 12)
   await logSet('Curl', 'b', 1, 12)
   renderProgress()
@@ -79,7 +79,7 @@ test('sin rutina en uso hay un solo grupo, sin plegado, y dice cuando no cambió
   expect(screen.queryByRole('button', { name: /Sin pesos todavía/ })).not.toBeInTheDocument()
 })
 
-test('"Cargar RM" solo en los ejercicios que llevan peso; un RM cargado se ve siempre', async () => {
+test('"Cargar RM" only on exercises that take weight; a 1RM already entered always shows', async () => {
   const row = (name: string, reps: string, targetLoad?: string) => ({ block: 'B', name, sets: 3, reps, alternatives: [], ...(targetLoad ? { targetLoad } : {}) })
   await repos.routines.importDraft({ days: [{ name: 'Lunes', items: [
     row('Bici', '5 min', 'Suave'), row('Sentadilla', '5', '75%'), row('Militar', '5', '40 kg'), row('Plancha', '30 seg'),
@@ -93,13 +93,13 @@ test('"Cargar RM" solo en los ejercicios que llevan peso; un RM cargado se ve si
   expect(screen.getByRole('link', { name: /Plancha/ })).toHaveTextContent('RM 10 kg')
 })
 
-test('sin nada anotado lo explica, después de cargar', async () => {
+test('with nothing logged it explains it, after loading', async () => {
   renderProgress()
   expect(screen.getByText('Cargando…')).toBeInTheDocument()
   expect(await screen.findByText('Cuando anotes pesos en tus series, acá vas a ver cómo progresa cada ejercicio.')).toBeInTheDocument()
 })
 
-describe('carreras y series sin valores', () => {
+describe('runs and sets without values', () => {
   async function done(exerciseName: string, sessionId: string, values: object = {}) {
     const doneAt = ago(1)
     await db.setLogs.add({
@@ -108,7 +108,7 @@ describe('carreras y series sin valores', () => {
     })
   }
 
-  test('sin carreras no hay tarjeta', async () => {
+  test('without runs there is no card', async () => {
     renderProgress()
     await screen.findByText(/Cuando anotes pesos/)
     expect(screen.queryByRole('link', { name: /Carrera/ })).not.toBeInTheDocument()
@@ -117,13 +117,13 @@ describe('carreras y series sin valores', () => {
   test.each([
     [{ distanceMeters: 7400 }, 'Carrera · 7,4 km esta semana'],
     [{ durationSeconds: 600 }, 'Carrera · 1 salida esta semana'],
-  ])('con carreras, la tarjeta lleva a Carrera: %o', async (values, text) => {
+  ])('with runs, the card leads to Run: %o', async (values, text) => {
     await repos.runs.save({ day: localDay(new Date()), name: 'Rodaje', ...values })
     renderProgress()
     expect(await screen.findByRole('link', { name: text })).toHaveAttribute('href', '/correr')
   })
 
-  test('en el historial, con solo algunas series con valor, las otras van con "–"', async () => {
+  test('in the history, with only some sets having a value, the others show "–"', async () => {
     await done('Ronda lunar', 'a')
     await done('Ronda lunar', 'a', { id: 'segunda', setNumber: 2, reps: 4 })
     await repos.maxes.add({ exerciseName: 'Ronda lunar', weightKg: 1, source: 'manual' })
@@ -132,7 +132,7 @@ describe('carreras y series sin valores', () => {
     expect(await screen.findByRole('list', { name: 'Sesiones' })).toHaveTextContent(/– 4$/)
   })
 
-  test('un ejercicio con series sin valores dice "Hecho" en el historial, aunque otro de la sesión sí tenga', async () => {
+  test('an exercise with sets without values says "Hecho" in the history, even if another in the session does have them', async () => {
     await done('Ronda lunar', 'a')
     await done('Remo', 'a', { weightKg: 30, reps: 5 })
     await repos.maxes.add({ exerciseName: 'Ronda lunar', weightKg: 1, source: 'manual' })

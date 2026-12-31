@@ -68,7 +68,7 @@ async function fits(page: Page, where: string) {
   expect(await smallButtons(page), where).toEqual([])
 }
 
-test('desde elegir el PDF hasta guardarlo y verlo', async ({ browser }, info) => {
+test('from picking the PDF to saving it and viewing it', async ({ browser }, info) => {
   const iphone = await atList(browser)
   const { page } = iphone
   await pick(page, pdfFrom(inventedReport(102)))
@@ -130,7 +130,7 @@ test('desde elegir el PDF hasta guardarlo y verlo', async ({ browser }, info) =>
   expect(await rows(iphone.page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
 })
 
-test('un PDF con otro formato no carga nada', async ({ browser }) => {
+test('a PDF with another format loads nothing', async ({ browser }) => {
   const { page } = await atList(browser)
   await pick(page, pdfFrom([[{ str: 'Un documento cualquiera', x: 40, y: 100, size: 10, width: 120 }]]))
   await expect(page.getByRole('alert')).toHaveText(
@@ -142,7 +142,7 @@ test('un PDF con otro formato no carga nada', async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'Agregar resultado' })).toBeVisible()
 })
 
-test('si no se baja el lector, al volver la señal se puede reintentar', async ({ browser }) => {
+test('if the reader is not downloaded, it can be retried once back online', async ({ browser }) => {
   const iphone = await atList(browser)
   const { page } = iphone
   const pdf = pdfFrom(inventedReport(14))
@@ -166,7 +166,7 @@ test('si no se baja el lector, al volver la señal se puede reintentar', async (
   await expect(page.getByText(/^Leí 14 resultados/)).toBeVisible()
 })
 
-test('con una versión nueva publicada, pide actualizar y después lee', async ({ browser }) => {
+test('with a new version deployed, it asks to update and then reads', async ({ browser }) => {
   site = await mkdtemp(join(tmpdir(), 'app-gimnasio-pdf-'))
   await cp(resolve('dist'), site, { recursive: true })
   const iphone = await atList(browser, site)

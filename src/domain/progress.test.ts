@@ -36,7 +36,7 @@ const maxes = (...rows: Array<[string, number, string?]>) => new Map(rows.map(([
 
 const names = (rows: Array<{ name: string }>) => rows.map((r) => r.name)
 
-test('en la rutina: con peso, RM o porcentaje, en su orden y sin repetir; el resto queda sin pesos', () => {
+test('in the routine: with weight, 1RM or percentage, in its order and without repeats; the rest are left without weights', () => {
   const groups = progressGroups(
     tree(
       [{ name: 'Banca' }, { name: 'Sentadilla', targetLoad: '75%' }, { name: 'Plancha' }],
@@ -54,7 +54,7 @@ test('en la rutina: con peso, RM o porcentaje, en su orden y sin repetir; el res
   expect(groups.withoutWeights[2].last?.date).toBe(ago(1))
 })
 
-test('otros que hiciste: con peso o RM y fuera de la rutina, del más reciente al más viejo', () => {
+test('others you did: with weight or 1RM and outside the routine, from most recent to oldest', () => {
   const groups = progressGroups(
     tree([{ name: 'Banca' }]),
     [
@@ -68,14 +68,14 @@ test('otros que hiciste: con peso o RM y fuera de la rutina, del más reciente a
   expect(names(groups.others)).toEqual(['Curl', 'Peso muerto', 'Hip thrust'])
 })
 
-test('sin rutina en uso va todo a un solo grupo y no hay plegado', () => {
+test('with no routine in use everything goes into a single group and nothing is folded', () => {
   const groups = progressGroups(null, [log('Curl', 's', ago(3), { weightKg: 12, reps: 10 })], maxes(), now)
   expect(names(groups.others)).toEqual(['Curl'])
   expect(groups.inRoutine).toEqual([])
   expect(groups.withoutWeights).toEqual([])
 })
 
-test('el cambio compara con la sesión de hace un mes', () => {
+test('the change compares with the session from a month ago', () => {
   const change = (before: number | undefined, after: number | undefined) => progressGroups(
     null,
     [
@@ -93,7 +93,7 @@ test('el cambio compara con la sesión de hace un mes', () => {
   expect(change(55, undefined)).toBeUndefined()
 })
 
-test('sin una sesión anterior distinta de la última no hay cambio', () => {
+test('without an earlier session other than the last one there is no change', () => {
   const only = progressGroups(null, [log('Banca', 'a', ago(30), { weightKg: 50, reps: 5 })], maxes(), now)
   expect(only.others[0].change).toBeUndefined()
   const recent = progressGroups(null, [
@@ -102,7 +102,7 @@ test('sin una sesión anterior distinta de la última no hay cambio', () => {
   expect(recent.others[0].change).toBeUndefined()
 })
 
-test('con miles de series responde enseguida', () => {
+test('answers right away with thousands of sets', () => {
   const logs = Array.from({ length: 20_000 }, (_, i) => log(`Ejercicio ${i % 50}`, `s${Math.floor(i / 100)}`, ago(200, i), { weightKg: 40, reps: 5 }))
   const started = performance.now()
   expect(progressGroups(null, logs, maxes(), now).others).toHaveLength(50)
@@ -124,11 +124,11 @@ test.each<[string, Parameters<typeof offersMax>[0], boolean]>([
   ['series con peso', { logs: [log('Remo', 's', ago(1), { weightKg: 30 })] }, true],
   ['RM ya cargado', { hasMax: true }, true],
   ['marcado con peso corporal', { marked: true }, true],
-])('ofrece RM: %s', (_, evidence, expected) => {
+])('offers 1RM: %s', (_, evidence, expected) => {
   expect(offersMax(evidence)).toBe(expected)
 })
 
-test('cada fila dice si el ejercicio lleva RM, juntando sus apariciones en la rutina', () => {
+test('each row says whether the exercise takes a 1RM, combining its appearances in the routine', () => {
   const groups = progressGroups(
     tree(
       [{ name: 'Bici' }, { name: 'Sentadilla', targetLoad: '75%' }, { name: 'Militar' }],

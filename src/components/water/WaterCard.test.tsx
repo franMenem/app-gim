@@ -30,8 +30,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('sumar y deshacer', () => {
-  test('sin nada: "0 ml", sin deshacer y con los dos caminos', async () => {
+describe('adding and undoing', () => {
+  test('with nothing: "0 ml", no undo and with both paths', async () => {
     const { user, currentPath } = show()
     expect(await card()).toHaveTextContent(NOTHING)
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
@@ -41,7 +41,7 @@ describe('sumar y deshacer', () => {
     expect(currentPath()).toBe('/agua/ajustes')
   })
 
-  test('un vaso y una botella se suman al día de hoy', async () => {
+  test('a glass and a bottle are added to today', async () => {
     await repos.water.saveSettings(TODAY, { goal: 2000 })
     const { user } = show()
     await card()
@@ -54,7 +54,7 @@ describe('sumar y deshacer', () => {
     expect(screen.queryByRole('link', { name: 'Poner un objetivo' })).not.toBeInTheDocument()
   })
 
-  test('los botones usan los tamaños guardados', async () => {
+  test('the buttons use the saved sizes', async () => {
     await repos.water.saveSettings(TODAY, { sizes: { glassMl: 300, bottleMl: 750 } })
     const { user } = show()
     await user.click(await screen.findByRole('button', { name: 'Sumar una botella, 750 ml' }))
@@ -62,7 +62,7 @@ describe('sumar y deshacer', () => {
     expect(screen.getByRole('button', { name: 'Sumar un vaso, 300 ml' })).toBeInTheDocument()
   })
 
-  test('pasado el objetivo la barra queda llena', async () => {
+  test('past the goal the bar stays full', async () => {
     await repos.water.saveSettings(TODAY, { goal: 500 })
     await repos.water.add(TODAY, 750)
     show()
@@ -70,7 +70,7 @@ describe('sumar y deshacer', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
   })
 
-  test('un toque doble en el mismo botón suma una sola vez', async () => {
+  test('a double tap on the same button adds only once', async () => {
     show()
     await card()
     fireEvent.click(glass())
@@ -79,7 +79,7 @@ describe('sumar y deshacer', () => {
     expect(await logs()).toHaveLength(1)
   })
 
-  test('deshacer borra lo último, que es lo que dice, y un toque doble no borra dos', async () => {
+  test('undo deletes the last one, which is what it says, and a double tap does not delete two', async () => {
     await repos.water.add(TODAY, 250)
     vi.setSystemTime(Date.now() + 1000)
     await repos.water.add(TODAY, 500)
@@ -92,7 +92,7 @@ describe('sumar y deshacer', () => {
     expect((await logs()).map((l) => l.ml)).toEqual([250])
   })
 
-  test('si no se puede guardar, lo dice', async () => {
+  test('if it cannot be saved, it says so', async () => {
     vi.spyOn(repos.water, 'add').mockRejectedValueOnce(new Error('disco lleno'))
     const { user } = show()
     await card()
@@ -105,8 +105,8 @@ describe('sumar y deshacer', () => {
   })
 })
 
-describe('la medianoche', () => {
-  test('con la pantalla abierta vuelve a cero', async () => {
+describe('midnight', () => {
+  test('with the screen open it goes back to zero', async () => {
     vi.setSystemTime(new Date(2026, 2, 10, 23, 59, 59, 700))
     await repos.water.add(TODAY, 250)
     show()
@@ -115,7 +115,7 @@ describe('la medianoche', () => {
     await waitFor(async () => expect(await card()).toHaveTextContent(NOTHING), { timeout: 2000 })
   })
 
-  test('un toque pasada la medianoche anota en el día nuevo', async () => {
+  test('a tap past midnight logs to the new day', async () => {
     vi.setSystemTime(new Date(2026, 2, 10, 23, 59))
     show()
     await card()
@@ -125,8 +125,8 @@ describe('la medianoche', () => {
   })
 })
 
-describe('sin haber traído la cuenta', () => {
-  test('esperando y sin nada anotado: "Trayendo tus datos…", y se puede sumar', async () => {
+describe('without having fetched the account', () => {
+  test('waiting and with nothing logged: "Trayendo tus datos…", and you can add', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     showConnected()
     expect(await screen.findByText('Trayendo tus datos…')).toHaveAttribute('aria-busy', 'true')
@@ -137,14 +137,14 @@ describe('sin haber traído la cuenta', () => {
     expect(screen.queryByText('Trayendo tus datos…')).not.toBeInTheDocument()
   })
 
-  test('si falló se muestra lo que hay acá', async () => {
+  test('if it failed, what is here is shown', async () => {
     await db.meta.put({ key: 'syncProblem', value: 'offline' })
     showConnected()
     await waitFor(async () => expect(await card()).toHaveTextContent(NOTHING))
   })
 })
 
-test('el lugar de "Deshacer" está reservado aunque no haya nada: un segundo toque no cae en lo de abajo', async () => {
+test('the place for "Deshacer" is reserved even if there is nothing: a second tap does not land on what is below', async () => {
   show()
   const slot = (await card()).querySelector('[data-undo]')
   expect(slot).toHaveClass('min-h-11')
@@ -153,7 +153,7 @@ test('el lugar de "Deshacer" está reservado aunque no haya nada: un segundo toq
   expect(slot).toContainElement(undo)
 })
 
-test('sin saber todavía cómo va la primera sincronización, no muestra nada', async () => {
+test('without knowing yet how the first sync is going, it shows nothing', async () => {
   const status = vi.spyOn(db.meta, 'bulkGet').mockReturnValue(new Promise(() => {}) as never)
   const goals = vi.spyOn(repos.water, 'goals')
   show()

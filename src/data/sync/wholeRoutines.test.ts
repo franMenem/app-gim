@@ -69,7 +69,7 @@ async function deleteVersusEdit() {
   return { routine, full }
 }
 
-test('borrar contra editar: el servidor queda entero en el mismo pedido y los dos igual', async () => {
+test('delete versus edit: the server is left whole in the same request and both the same', async () => {
   const { full } = await deleteVersusEdit()
   expect(counts()).toBe(full)
   await settle()
@@ -77,7 +77,7 @@ test('borrar contra editar: el servidor queda entero en el mismo pedido y los do
   await noEmptyRoutine()
 })
 
-test('borrar una rutina que nadie editó la sigue borrando', async () => {
+test('deleting a routine nobody edited still deletes it', async () => {
   const { routine } = await shared()
   later()
   await b.routines.remove(routine.id)
@@ -85,7 +85,7 @@ test('borrar una rutina que nadie editó la sigue borrando', async () => {
   expect(counts()).toBe('0r/0d/0e')
 })
 
-test('restaurar sin conectar un respaldo anterior no la deja sin días', async () => {
+test('restoring an earlier backup without connecting does not leave it without days', async () => {
   later()
   const empty = await exportBackup(a.db) // from before having the routine
   expect(validateBackup(JSON.parse(JSON.stringify(empty))).ok).toBe(true)
@@ -99,7 +99,7 @@ test('restaurar sin conectar un respaldo anterior no la deja sin días', async (
   await noEmptyRoutine()
 })
 
-test('restaurar un respaldo sacado mientras la rutina estaba borrándose no la deja sin días', async () => {
+test('restoring a backup taken while the routine was being deleted does not leave it without days', async () => {
   const { full } = await deleteVersusEdit()
   await sync(b)
   later()
@@ -114,7 +114,7 @@ test('restaurar un respaldo sacado mientras la rutina estaba borrándose no la d
   await noEmptyRoutine()
 })
 
-test('la base vuelve a un punto posterior al borrado contra edición y no quedan rutinas sin días', async () => {
+test('the database goes back to a point after the delete versus edit and no routines are left without days', async () => {
   const { routine, full } = await deleteVersusEdit()
   const point = server.checkpoint()
   await settle()
@@ -127,7 +127,7 @@ test('la base vuelve a un punto posterior al borrado contra edición y no quedan
   await noEmptyRoutine()
 })
 
-test.each([1, 2, 3, 4, 5, 7])('el borrado llega partido de a %i, con la edición ya subida: vuelve todo', async size => {
+test.each([1, 2, 3, 4, 5, 7])('the deletion arrives split in batches of %i, with the edit already uploaded: everything comes back', async size => {
   const { routine, full } = await shared()
   later()
   await b.routines.remove(routine.id)
@@ -141,7 +141,7 @@ test.each([1, 2, 3, 4, 5, 7])('el borrado llega partido de a %i, con la edición
   expect(counts()).toBe(full)
 })
 
-test.each([1, 2, 3, 5])('envío partido de a %i que se corta tras el primer lote: queda entera', async size => {
+test.each([1, 2, 3, 5])('a send split in batches of %i that is cut after the first batch: it stays whole', async size => {
   const { routine, full } = await shared()
   later()
   await b.routines.remove(routine.id)
@@ -154,7 +154,7 @@ test.each([1, 2, 3, 5])('envío partido de a %i que se corta tras el primer lote
   expect(counts()).toBe(full)
 })
 
-test('un ejercicio que se había borrado suelto antes sigue borrado', async () => {
+test('an exercise that had been deleted on its own earlier stays deleted', async () => {
   const { routine } = await shared()
   const [item] = await a.db.routineItems.toArray()
   later()
@@ -173,7 +173,7 @@ test('un ejercicio que se había borrado suelto antes sigue borrado', async () =
   expect(server.live('routineItems').map(i => i.id)).not.toContain(item.id)
 })
 
-test('después de recuperada se puede volver a borrar', async () => {
+test('once recovered it can be deleted again', async () => {
   const { routine } = await deleteVersusEdit()
   await settle()
   later()
@@ -182,7 +182,7 @@ test('después de recuperada se puede volver a borrar', async () => {
   expect(counts()).toBe('0r/0d/0e')
 })
 
-test.each([1, 2, 4])('una rutina nueva subida de a %i con cortes: nunca hay días a medias que arreglar', async size => {
+test.each([1, 2, 4])('a new routine uploaded in batches of %i with cuts: there are never half days to fix', async size => {
   await connect(a)
   later()
   await a.routines.importDraft(sampleDraft(), 'Nueva', 6)
@@ -198,7 +198,7 @@ test.each([1, 2, 4])('una rutina nueva subida de a %i con cortes: nunca hay día
   expect(counts()).toBe('1r/2d/5e')
 })
 
-test('borrar la rutina activa e importar otra en el otro: la borrada vuelve inactiva y entera', async () => {
+test('deleting the active routine and importing another on the other: the deleted one comes back inactive and whole', async () => {
   const { routine } = await shared()
   later()
   await b.routines.remove(routine.id)
@@ -215,7 +215,7 @@ test.each([
   ['cambia la semana', (id: string) => b.routines.setWeek(id, 2)],
   ['cambia la duración', (id: string) => b.routines.setDuration(id, 8)],
   ['importa otra rutina', () => b.routines.importDraft(sampleDraft(), 'Otra', 4)],
-])('restaurar conectado un respaldo sin la rutina mientras el otro %s: no queda sin días', async (_label, edit) => {
+])('restoring while connected a backup without the routine while the other one %s: it is not left without days', async (_label, edit) => {
   await connect(a)
   await connect(b)
   later()
@@ -245,7 +245,7 @@ test.each([
 })
 
 /** The step the README asks for on restoring the database: change `server_identity.id` before they sign in again. */
-test('base restaurada con otro identificador: sincroniza primero el atrasado, después el que estaba al día, y no falta nada', async () => {
+test('database restored with another identifier: the one behind syncs first, then the one that was up to date, and nothing is missing', async () => {
   const { routine } = await shared()
   later()
   await b.routines.remove(routine.id)
@@ -303,7 +303,7 @@ async function savedAndTrained() {
 const inUse = async (d: Device) => (await d.db.routines.toArray()).filter(r => r.isActive).map(r => r.name)
 const trained = async (d: Device) => [await d.db.sessions.count(), await d.db.setLogs.count()]
 
-test('borrar una guardada en un dispositivo la saca del otro, sin perder entrenamientos', async () => {
+test('deleting a saved one on one device removes it from the other, without losing workouts', async () => {
   const routine = await savedAndTrained()
   later()
   expect(await b.routines.removeSaved(routine.id)).toBe('removed')
@@ -314,7 +314,7 @@ test('borrar una guardada en un dispositivo la saca del otro, sin perder entrena
   expect(await trained(b)).toEqual([1, 1])
 })
 
-test('si el otro la puso en uso después del borrado, sin enterarse, vuelve entera y en uso en los dos', async () => {
+test('if the other one put it in use after the deletion, unaware, it comes back whole and in use on both', async () => {
   const routine = await savedAndTrained()
   later()
   await b.routines.removeSaved(routine.id)
@@ -328,7 +328,7 @@ test('si el otro la puso en uso después del borrado, sin enterarse, vuelve ente
   await noEmptyRoutine()
 })
 
-test('si el otro la puso en uso antes del borrado, sin señal, desaparece en los dos y quedan los entrenamientos', async () => {
+test('if the other one put it in use before the deletion, offline, it disappears on both and the workouts remain', async () => {
   const routine = await savedAndTrained()
   later()
   await a.routines.activate(routine.id)

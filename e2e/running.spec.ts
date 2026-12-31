@@ -48,7 +48,7 @@ async function sixIntervals(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: 'Pausa (seg)' }).fill('90')
 }
 
-test('pasadas desde un día tildan el ejercicio; una suelta sin señal se ve en el otro dispositivo', async ({ browser }) => {
+test('intervals from a day tick the exercise; a standalone one logged offline shows up on the other device', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const page = iphone.page
   await importRoutine(page, ROUTINE)
@@ -84,7 +84,7 @@ test('pasadas desde un día tildan el ejercicio; una suelta sin señal se ve en 
 })
 
 for (const width of [390, 320]) {
-  test(`con un ejercicio de nombre largo nada se desborda, a ${width} px`, async ({ browser }) => {
+  test(`with a long-named exercise nothing overflows, at ${width} px`, async ({ browser }) => {
     const iphone = await connected(browser, 'iphone', sized(width, 640))
     const page = iphone.page
     await importRoutine(page, routine(LONG_NAME))

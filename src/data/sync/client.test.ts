@@ -14,7 +14,7 @@ function fake(status: number, body: string | null = null) {
 }
 
 describe('createSyncApi', () => {
-  test('manda el pedido como JSON, con la cookie del mismo origen', async () => {
+  test('sends the request as JSON, with the same-origin cookie', async () => {
     const { calls, api } = fake(200, '{"serverId":"s","cursor":0,"changes":[],"hasMore":false,"rejected":[]}')
     await api.sync({ schema: 1, cursor: 0, changes: [] })
     expect(calls[0].url).toBe('/api/sync')
@@ -22,7 +22,7 @@ describe('createSyncApi', () => {
     expect(JSON.parse(calls[0].init.body as string)).toEqual({ schema: 1, cursor: 0, changes: [] })
   })
 
-  test('con cuenta, el pedido dice para cuál es', async () => {
+  test('with an account, the request says which one it is for', async () => {
     const calls: RequestInit[] = []
     const fetchFn = (async (_url: string, init: RequestInit) => {
       calls.push(init)

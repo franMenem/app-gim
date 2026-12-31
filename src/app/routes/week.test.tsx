@@ -74,7 +74,7 @@ async function answer(name: string) {
   view.unmount()
 }
 
-test('una rutina de meses que recién suma cargas por semana: pregunta, partiendo de la 1', async () => {
+test('a months-old routine that has just added loads by week: it asks, starting from 1', async () => {
   await setup()
   await db.routines.update(tree.routine.id, { activatedAt: new Date(Date.now() - 90 * DAY_MS).toISOString() })
   await train(0)
@@ -86,7 +86,7 @@ test('una rutina de meses que recién suma cargas por semana: pregunta, partiend
   expect(screen.getByRole('button', { name: 'Empezar martes' })).toBeInTheDocument()
 })
 
-test('actualizar a mitad de semana: lo de antes no cuenta, sigue la regla de siempre y después la semana', async () => {
+test('updating mid-week: what came before does not count, the usual rule applies and then the week', async () => {
   await setup(4)
   for (const day of [0, 1]) await train(day)
   // how the data is left after updating: with no week anywhere
@@ -103,7 +103,7 @@ test('actualizar a mitad de semana: lo de antes no cuenta, sigue la regla de sie
   expect(await suggested()).toBe('lunes')
 })
 
-test('saltear un día, pasar de semana y arrancar por ese día', async () => {
+test('skipping a day, moving to the next week and starting with that day', async () => {
   await setup(4)
   for (const day of [0, 1, 3]) await train(day)
   expect(await suggested()).toBe('miércoles')
@@ -115,7 +115,7 @@ test('saltear un día, pasar de semana y arrancar por ese día', async () => {
   expect(done).toEqual([tree.days[2].id])
 })
 
-test('+ y − equivocados, seguidos y con un entrenamiento en el medio, no pierden días', async () => {
+test('mistaken + and −, in a row and with a workout in between, lose no days', async () => {
   await setup(4)
   await train(0)
   await tapWeek(1, 1, -1, -1)
@@ -130,7 +130,7 @@ test('+ y − equivocados, seguidos y con un entrenamiento en el medio, no pierd
   expect('weekCutAt' in (await stored())).toBe(false)
 })
 
-test('contestar tarde, con sesiones en el medio: seguir las cuenta y pasar no', async () => {
+test('answering late, with sessions in between: staying counts them and moving on does not', async () => {
   await setup(4)
   for (const day of [0, 1, 2, 3]) await train(day)
   await train(0) // still on week 1
@@ -143,8 +143,8 @@ test('contestar tarde, con sesiones en el medio: seguir las cuenta y pasar no', 
   expect(await suggested()).toBe('lunes')
 })
 
-describe('repetir', () => {
-  test('la semana: los días vuelven a faltar', async () => {
+describe('repeating', () => {
+  test('the week: the days are missing again', async () => {
     await setup(2)
     for (const day of [0, 1, 2, 3]) await train(day)
     await answer('Seguir en la 1')
@@ -154,7 +154,7 @@ describe('repetir', () => {
     expect(await complete(1)).toBeDefined()
   })
 
-  test.each([['completa', [0, 1, 2, 3]], ['incompleta', [0, 1]]])('el ciclo, con la última %s: nada de este cuenta en el siguiente', async (_name, last) => {
+  test.each([['completa', [0, 1, 2, 3]], ['incompleta', [0, 1]]])('the cycle, with the last one %s: nothing from this one counts in the next', async (_name, last) => {
     await setup(2)
     for (const day of [0, 1, 2, 3]) await train(day)
     await answer('Pasar a la semana 2')
@@ -178,7 +178,7 @@ describe('repetir', () => {
   })
 })
 
-test('cambiar de rutina y volver: los días hechos siguen', async () => {
+test('switching routines and back: the done days remain', async () => {
   await setup(4)
   await tapWeek(1)
   await train(0)
@@ -191,7 +191,7 @@ test('cambiar de rutina y volver: los días hechos siguen', async () => {
   expect(await suggested()).toBe('martes')
 })
 
-test('vaciar un día: deja de pedirse para completar la semana', async () => {
+test('emptying a day: it is no longer required to complete the week', async () => {
   await setup(4)
   for (const day of [0, 1, 2]) await train(day)
   await repos.routines.removeItem(tree.days[3].items[0].id)

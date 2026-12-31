@@ -21,14 +21,14 @@ const codeOf = (run: Promise<unknown>) => run.then(() => 'ok', error => (error a
 
 const subscription = { endpoint: 'https://web.push.apple.com/x', p256dh: 'p', auth: 'a', timezone: 'America/Montevideo' }
 
-describe('pedidos de avisos', () => {
-  test('la clave pública', async () => {
+describe('reminder requests', () => {
+  test('the public key', async () => {
     const { calls, api } = fake(200, { publicKey: 'BClave' })
     expect(await api.publicKey()).toBe('BClave')
     expect(sentTo(calls[0])).toEqual({ url: '/api/avisos/clave', method: 'GET', account: 'yo', body: undefined })
   })
 
-  test('registrar, dar de baja y probar', async () => {
+  test('register, unregister and test', async () => {
     const { calls, api } = fake(204)
     await api.register(subscription)
     await api.forget(subscription.endpoint)
@@ -43,12 +43,12 @@ describe('pedidos de avisos', () => {
   test.each([
     [503, 'reminders_off'], [410, 'subscription_gone'], [403, 'bad_origin'], [401, 'no_access'],
     [429, 'too_many'], [502, 'push_failed'],
-  ])('un %i con el código %s llega con ese código', async (status, code) => {
+  ])('a %i with code %s arrives with that code', async (status, code) => {
     const { api } = fake(status, { code, message: 'algo' })
     expect(await codeOf(api.test('https://x'))).toBe(code)
   })
 
-  test('sin señal, y lo que no se entiende', async () => {
+  test('offline, and what cannot be understood', async () => {
     const offline = createRemindersApi(createPost('yo', (() => Promise.reject(new TypeError())) as typeof fetch))
     expect(await codeOf(offline.publicKey())).toBe('offline')
     expect(await codeOf(fake(200, '<html>wifi</html>').api.publicKey())).toBe('server_error')

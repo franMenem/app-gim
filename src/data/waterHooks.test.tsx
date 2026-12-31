@@ -28,8 +28,8 @@ function watch<T>(useHook: (key: string) => T, initial: string) {
   return { ...view, seen }
 }
 
-describe('hooks del agua', () => {
-  test('useWaterDay: undefined mientras lee, se actualiza solo y nunca muestra lo de otro día', async () => {
+describe('water hooks', () => {
+  test("useWaterDay: undefined while reading, updates on its own and never shows another day's", async () => {
     await repos.water.add('2026-12-27', 500)
     const { result, rerender, seen } = watch(useWaterDay, '2026-12-28')
     expect(result.current).toBeUndefined()
@@ -41,7 +41,7 @@ describe('hooks del agua', () => {
     for (const { asked, got } of seen) for (const log of got ?? []) expect(log.day).toBe(asked)
   })
 
-  test('useWaterBetween: nunca devuelve lo de otro rango', async () => {
+  test('useWaterBetween: never returns that of another range', async () => {
     await repos.water.add('2026-12-20', 250)
     await repos.water.add('2026-12-28', 250)
     const { result, rerender, seen } = watch((from: string) => useWaterBetween(from, '2026-12-28'), '2026-12-22')
@@ -51,7 +51,7 @@ describe('hooks del agua', () => {
     for (const { asked, got } of seen) if (got) expect(got).toHaveLength(asked === '2026-12-22' ? 1 : 2)
   })
 
-  test('useWaterGoals: se actualiza solo', async () => {
+  test('useWaterGoals: updates on its own', async () => {
     const { result } = renderHook(() => useWaterGoals(), { wrapper })
     await waitFor(() => expect(result.current).toEqual([]))
     await act(async () => { await repos.water.saveSettings('2026-12-28', { goal: 2000 }) })

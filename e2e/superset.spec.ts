@@ -44,7 +44,7 @@ async function edit(page: Page, name: string): Promise<void> {
 }
 
 for (const width of [390, 320]) {
-  test(`superserie con grupos de nombres largos, nada se desborda, a ${width} px`, async ({ browser }, info) => {
+  test(`superset with long-named groups, nothing overflows, at ${width} px`, async ({ browser }, info) => {
     const { page } = await Device.open(browser, 'iphone', 4390, `http://127.0.0.1:${API_PORT}`, undefined, sized(width, 640))
     await enterAs(page, 'duenia')
     await importRoutine(page, ROUTINE)

@@ -54,7 +54,7 @@ const pause = (page: Page) => page.waitForTimeout(800)
 const card = (page: Page) => page.getByRole('region', { name: 'Rutina en uso' }).getByRole('heading', { level: 2 })
 const saved = (page: Page) => page.getByRole('region', { name: 'Guardadas' }).getByRole('listitem')
 
-test('usar desde abajo de la lista, borrar una guardada y ningún toque doble toca otra cosa', async ({ browser }) => {
+test('use from the bottom of the list, delete a saved one and no double tap touches anything else', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', PORT, `http://127.0.0.1:${API_PORT}`)
   await enterAs(page, 'ana')
   for (let i = 1; i <= 9; i++) await importRoutine(page, routine(`Inventada ${i}`))

@@ -41,7 +41,7 @@ def accepted(table: str, row: dict) -> bool:
 
 
 @pytest.mark.parametrize(("kind", "table", "field"), CASES)
-def test_cada_campo_acepta_lo_mismo_que_el_respaldo(kind, table, field):
+def test_each_field_accepts_the_same_as_the_backup(kind, table, field):
     for value in SHARED[kind]["validos"]:
         assert accepted(table, ROWS[table]() | {field: value}), value
     for value in SHARED[kind]["invalidos"]:
@@ -49,11 +49,11 @@ def test_cada_campo_acepta_lo_mismo_que_el_respaldo(kind, table, field):
 
 
 @pytest.mark.parametrize("extra", [{"slot": "b"}, {"time": "21:00"}, {"slot": "b", "time": "9:00"}, {"slot": 1, "time": "21:00"}, None, "21:00"])
-def test_cada_hora_extra_lleva_su_identificador_y_una_hora_valida(extra):
+def test_each_extra_time_has_its_id_and_a_valid_time(extra):
     assert not accepted("reminderPlans", reminder_plan(moreTimes=[extra]))
 
 
-def test_el_servidor_acepta_todas_las_filas_de_un_respaldo_de_la_rama_main():
+def test_the_server_accepts_every_row_of_a_backup_from_the_main_branch():
     backup = json.loads((FIXTURES / "main-backup.json").read_text(encoding="utf-8"))
     # the file is not regenerated: it brings the tables that existed then
     brought = [table for table in TABLES if table in backup]

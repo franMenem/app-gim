@@ -50,7 +50,7 @@ async function setGoal(page: Page, ml: string): Promise<void> {
   await expect(card(page)).toContainText(`de ${Number(ml).toLocaleString('es-AR', { useGrouping: 'always' })}`)
 }
 
-test('objetivo, sumar, deshacer y borrar, y lo mismo en el otro dispositivo', async ({ browser }) => {
+test('goal, add, undo and delete, and the same on the other device', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   await setGoal(iphone.page, '2000')
 
@@ -76,7 +76,7 @@ test('objetivo, sumar, deshacer y borrar, y lo mismo en el otro dispositivo', as
   await expect(card(computer.page)).toContainText(NOTHING)
 })
 
-test('un vaso en cada dispositivo sin señal: al volver quedan los dos y el total es el mismo', async ({ browser }) => {
+test('a glass on each device offline: back online both remain and the total is the same', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
   const computer = await connected(browser, 'computer')
   await iphone.page.goto('/cuenta')
@@ -101,7 +101,7 @@ test('un vaso en cada dispositivo sin señal: al volver quedan los dos y el tota
   expect((await dump(iphone.page)).waterLogs).toEqual((await dump(computer.page)).waterLogs)
 })
 
-test('capturas a 390 y 320 px con avisos, cartel de compra y agua, sin barra horizontal', async ({ browser }, info) => {
+test('screenshots at 390 and 320 px with reminders, buy notice and water, no horizontal scrollbar', async ({ browser }, info) => {
   const iphone = await connected(browser, 'iphone')
   const { page } = iphone
   await setGoal(page, '2000')

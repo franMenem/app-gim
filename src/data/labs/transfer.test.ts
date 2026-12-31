@@ -24,8 +24,8 @@ async function move(source: GymDb, target: GymDb, isOwner?: boolean) {
   await finishTransfer(target, 'ana', open)
 }
 
-describe('el traspaso al entrar', () => {
-  test('a la cuenta dueña pasan, se cuentan en la pregunta y no quedan en las copias del origen', async () => {
+describe('transfer on sign-in', () => {
+  test("they move to the owner account, are counted in the question and do not stay in the source's copies", async () => {
     const [source, target] = [open(), open()]
     const saved = await createLabRepo(source).save(labData())
     await source.snapshots.put({ id: 'vieja', createdAt: saved.createdAt, json: JSON.stringify({ labReports: [saved] }) })
@@ -38,7 +38,7 @@ describe('el traspaso al entrar', () => {
     expect((JSON.parse(copy.json) as BackupV1).labReports).toEqual([saved])
   })
 
-  test('sin análisis, la copia interna no los menciona: restaurarla no borra los de ahora', async () => {
+  test('without lab reports, the internal copy does not mention them: restoring it does not delete the current ones', async () => {
     const [source, target] = [open(), open()]
     await createLabRepo(source).save(labData())
     await move(source, target) // non-owner account: nothing travels
@@ -49,7 +49,7 @@ describe('el traspaso al entrar', () => {
     expect(Object.keys(JSON.parse(copy.json))).not.toContain('labReports')
   })
 
-  test('a una que no es la dueña no se llevan, no se copian y no se borran del origen', async () => {
+  test('to one that is not the owner they are not taken, not copied and not deleted from the source', async () => {
     const [source, target] = [open(), open()]
     const saved = await createLabRepo(source).save(labData())
     expect((await offerFor(source, 'ana')).free).toBeNull()

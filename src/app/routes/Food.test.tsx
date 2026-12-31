@@ -31,12 +31,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('el objetivo (tabla de 5.2)', () => {
+describe('the goal', () => {
   test.each([
     ['por debajo', 1171, '1.029 kcal te faltan', 'Comiste 1.171 de 2.200', '53'],
     ['igual', 2200, '0 kcal te faltan', 'Comiste 2.200 de 2.200', '100'],
     ['por encima', 2320, '120 kcal sobre tu objetivo', 'Comiste 2.320 de 2.200', '100'],
-  ])('hoy con objetivo, %s', async (_, kcal, headline, detail, filled) => {
+  ])('today with a goal, %s', async (_, kcal, headline, detail, filled) => {
     await repos.food.setGoal(TODAY, 2200)
     await add({ kcal })
     show()
@@ -47,7 +47,7 @@ describe('el objetivo (tabla de 5.2)', () => {
     expect(found).toHaveAttribute('href', '/comida/objetivo')
   })
 
-  test('hoy sin objetivo: sin barra, y ofrece poner uno', async () => {
+  test('today without a goal: no bar, and offers to set one', async () => {
     await add({ kcal: 1171 })
     show()
     const found = await card()
@@ -57,14 +57,14 @@ describe('el objetivo (tabla de 5.2)', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
-  test('puesto sin objetivo dice solo "Poner un objetivo"', async () => {
+  test('set to no goal it says only "Poner un objetivo"', async () => {
     await repos.food.setGoal(TODAY)
     show()
     expect(await card()).toHaveTextContent('Poner un objetivo')
     expect(screen.queryByText('Todavía sin objetivo')).not.toBeInTheDocument()
   })
 
-  test('otro día con objetivo', async () => {
+  test('another day with a goal', async () => {
     await repos.food.setGoal(YESTERDAY, 2200)
     await add({ day: YESTERDAY, kcal: 1950 })
     show(`/comida?dia=${YESTERDAY}`)
@@ -74,7 +74,7 @@ describe('el objetivo (tabla de 5.2)', () => {
     expect(within(found).getByRole('progressbar')).toBeInTheDocument()
   })
 
-  test('otro día sin objetivo: solo el total', async () => {
+  test('another day without a goal: only the total', async () => {
     await add({ day: YESTERDAY, kcal: 1950 })
     show(`/comida?dia=${YESTERDAY}`)
     const found = await card()
@@ -82,7 +82,7 @@ describe('el objetivo (tabla de 5.2)', () => {
     expect(screen.getByText('Ver tu objetivo')).toHaveClass('sr-only')
   })
 
-  test.each([[undefined], [2200]])('otro día sin anotaciones (objetivo %s): "No anotaste nada", sin barra', async (goal) => {
+  test.each([[undefined], [2200]])('another day with nothing logged (goal %s): "No anotaste nada", no bar', async (goal) => {
     if (goal) await repos.food.setGoal(YESTERDAY, goal)
     show(`/comida?dia=${YESTERDAY}`)
     expect(await screen.findByRole('link', { name: /No anotaste nada/ })).toHaveTextContent(/^No anotaste nadaVer tu objetivo$/)
@@ -90,8 +90,8 @@ describe('el objetivo (tabla de 5.2)', () => {
   })
 })
 
-describe('las comidas', () => {
-  test('las cuatro, en orden, con total, renglones que abren lo anotado y "+"', async () => {
+describe('the meals', () => {
+  test('all four, in order, with total, lines that open what was logged and "+"', async () => {
     const bread = await add({ meal: 'breakfast', name: 'Pan francés', grams: 60, kcalPer100: 300 })
     await add({ meal: 'breakfast', name: 'Tomate', grams: 100, kcalPer100: 18, units: 1, unitName: 'unidad/unidades' })
     await add({ meal: 'dinner', name: 'Leche', grams: 200, kcalPer100: 60, measure: 'ml' })
@@ -113,7 +113,7 @@ describe('las comidas', () => {
     expect(screen.queryByText(/Tocá el \+/)).not.toBeInTheDocument()
   })
 
-  test('una comida que la app no conoce va en "Otras", al final, sin "+" y contada en el total', async () => {
+  test('a meal the app does not know goes under "Otras", at the end, without "+" and counted in the total', async () => {
     await add({ kcal: 100 })
     await add({ meal: 'brunch' as FoodEntry['meal'], name: 'Tostado', kcal: 250 })
     show()
@@ -127,27 +127,27 @@ describe('las comidas', () => {
   test.each([
     [[10, 10], 'Proteínas: 20 g'],
     [[10, undefined], 'Proteínas: al menos 10 g'],
-  ])('proteínas %j', async (proteins, text) => {
+  ])('proteins %j', async (proteins, text) => {
     for (const proteinPer100 of proteins) await add({ proteinPer100 })
     show()
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
-  test('sin ningún dato de proteínas no hay línea', async () => {
+  test('without any protein data there is no line', async () => {
     await add()
     show()
     await screen.findByRole('link', { name: /Guiso/ })
     expect(screen.queryByText(/Proteínas/)).not.toBeInTheDocument()
   })
 
-  test('un día vacío explica cómo anotar', async () => {
+  test('an empty day explains how to log', async () => {
     show()
     expect(await screen.findByText('Tocá el + de una comida para anotar lo que comiste.')).toBeInTheDocument()
   })
 })
 
-describe('el día de la dirección', () => {
-  test('las flechas cambian de día; la de avanzar se apaga en hoy y hoy va sin dia', async () => {
+describe('the day in the URL', () => {
+  test('the arrows change the day; the forward one is disabled on today and today goes without dia', async () => {
     const { user } = show()
     const next = () => screen.getByRole('button', { name: 'Día siguiente' })
     const previous = () => screen.getByRole('button', { name: 'Día anterior' })
@@ -165,19 +165,19 @@ describe('el día de la dirección', () => {
     expect(next()).toBeDisabled()
   })
 
-  test.each(['cualquiera', '2026-02-30', '2026-03-11', TODAY])('dia=%s es hoy', async (day) => {
+  test.each(['cualquiera', '2026-02-30', '2026-03-11', TODAY])('dia=%s is today', async (day) => {
     show(`/comida?dia=${day}`)
     expect(screen.getByText('Hoy')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Día siguiente' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Agregar a cena' })).toHaveAttribute('href', `/comida/agregar?dia=${TODAY}&comida=cena`)
   })
 
-  test('el enlace a Tus calorías', () => {
+  test('the link to "Tus calorías"', () => {
     show()
     expect(screen.getByRole('link', { name: 'Ver tus calorías por día' })).toHaveAttribute('href', '/comida/calorias')
   })
 
-  test('a la medianoche pasa al día nuevo sin tocar nada', async () => {
+  test('at midnight it moves to the new day without touching anything', async () => {
     vi.setSystemTime(new Date(2026, 2, 10, 23, 59, 59, 700))
     await add({ name: 'Guiso' })
     show()
@@ -188,20 +188,20 @@ describe('el día de la dirección', () => {
   })
 })
 
-describe('mientras no se sabe', () => {
+describe('while it is unknown', () => {
   const account = { id: 'a1', username: 'ana', isOwner: false }
   const showConnected = () =>
     renderScreen('/comida', { '/comida': <CloudProvider db={db} account={account}><Food /></CloudProvider> })
   const FAILED = 'Todavía no pudimos traer los datos de tu cuenta.'
   const CLAIMS = /Todavía sin objetivo|No anotaste nada|Tocá el \+/
 
-  test('leyendo no afirma nada', () => {
+  test('while reading it claims nothing', () => {
     showConnected()
     expect(screen.getByText('Cargando…')).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByText(CLAIMS)).not.toBeInTheDocument()
   })
 
-  test('esperando la primera sincronización: "Trayendo tus datos…", y se puede anotar', async () => {
+  test('waiting for the first sync: "Trayendo tus datos…", and you can log', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     showConnected()
     expect(await screen.findByText('Trayendo tus datos…')).toHaveAttribute('aria-busy', 'true')
@@ -209,7 +209,7 @@ describe('mientras no se sabe', () => {
     expect(screen.getByRole('link', { name: 'Agregar a cena' })).toBeInTheDocument()
   })
 
-  test('esperando, no tapa un objetivo ya guardado acá', async () => {
+  test('while waiting, it does not hide a goal already saved here', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     await repos.food.setGoal(TODAY, 2200)
     showConnected()
@@ -218,7 +218,7 @@ describe('mientras no se sabe', () => {
     expect(screen.queryByText(CLAIMS)).not.toBeInTheDocument()
   })
 
-  test('si falló, va el aviso con el camino a Cuenta, y se puede anotar', async () => {
+  test('if it failed, the notice shows with the way to Account, and you can log', async () => {
     await db.meta.put({ key: 'syncProblem', value: 'offline' })
     showConnected()
     expect(await screen.findByText(FAILED)).toBeInTheDocument()
@@ -226,7 +226,7 @@ describe('mientras no se sabe', () => {
     expect(screen.getByRole('link', { name: 'Agregar a cena' })).toBeInTheDocument()
   })
 
-  test('con algo anotado no se espera ni se avisa', async () => {
+  test('with something logged there is no waiting and no notice', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     await add({ day: YESTERDAY })
     await db.meta.put({ key: 'syncProblem', value: 'offline' })

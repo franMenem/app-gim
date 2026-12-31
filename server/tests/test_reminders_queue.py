@@ -19,7 +19,7 @@ def sent(broker):
     return headers, body
 
 
-def test_publica_con_la_demora_redondeada_para_arriba_y_guarda_hasta_3_horas_despues(broker):
+def test_publishes_with_the_delay_rounded_up_and_retains_until_3_hours_later(broker):
     queue.publish("cuenta", NOW + timedelta(minutes=1), NOW + timedelta(milliseconds=100), timeout=3)
     headers, body = sent(broker)
     assert body == {"owner": "cuenta", "at": "2026-12-21T11:01:00.000Z"}
@@ -28,7 +28,7 @@ def test_publica_con_la_demora_redondeada_para_arriba_y_guarda_hasta_3_horas_des
     assert headers["vqs-idempotency-key"] == "cuenta:2026-12-21T11:01:00.000Z"
 
 
-def test_una_hora_ya_pasada_va_sin_demora_y_no_se_descarta_por_repetida(broker):
+def test_past_time_goes_without_delay_and_is_not_dropped_as_a_duplicate(broker):
     queue.publish("cuenta", NOW - timedelta(hours=1), NOW, timeout=3)
     headers, _ = sent(broker)
     assert headers.get("vqs-delay-seconds", "0") == "0"
@@ -37,12 +37,12 @@ def test_una_hora_ya_pasada_va_sin_demora_y_no_se_descarta_por_repetida(broker):
     assert headers["vqs-idempotency-key"] != "cuenta:2026-12-21T10:00:00.000Z"
 
 
-def test_un_mensaje_repetido_cuenta_como_publicado(broker):
+def test_repeated_message_counts_as_published(broker):
     broker.status = 409
     queue.publish("cuenta", NOW + timedelta(minutes=1), NOW, timeout=3)
 
 
-def test_una_falla_de_la_cola_se_avisa_a_quien_llama(broker):
+def test_queue_failure_is_reported_to_the_caller(broker):
     broker.status = 500
     with pytest.raises(Exception):
         queue.publish("cuenta", NOW + timedelta(minutes=1), NOW, timeout=3)
@@ -54,7 +54,7 @@ def oidc_token(label: str) -> str:
     return ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).decode().rstrip("=") for p in parts) + ".x"
 
 
-def test_el_token_del_pedido_llega_a_la_cola_y_no_queda_para_el_siguiente(broker, env):
+def test_the_request_token_reaches_the_queue_and_is_not_kept_for_the_next_one(broker, env):
     env.delenv("VERCEL_QUEUE_TOKEN")
     token = oidc_token("pedido")
     with queue.request_headers({"x-vercel-oidc-token": token}):

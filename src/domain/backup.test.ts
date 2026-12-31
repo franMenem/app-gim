@@ -82,18 +82,18 @@ const NEWER = 'Este respaldo es de una versión más nueva de la app. Actualizal
 const DAMAGED = 'El respaldo está incompleto o dañado. No se cambió nada.'
 
 describe('validateBackup', () => {
-  test('acepta un respaldo válido (también después de pasar por JSON) y cuenta rutinas, sesiones y series', () => {
+  test('accepts a valid backup (also after a JSON round trip) and counts routines, sessions and sets', () => {
     const result = validateBackup(JSON.parse(JSON.stringify(validBackup())))
     expect(result).toEqual({ ok: true, backup: validBackup(), counts: { routines: 1, sessions: 2, sets: 2 } })
   })
 
-  test('una sesión terminada puede apuntar a una rutina que ya no existe (se conservan al borrar rutinas)', () => {
+  test('a finished session can point to a routine that no longer exists (they are kept when routines are deleted)', () => {
     const backup = validBackup()
     backup.sessions[0] = { ...backup.sessions[0], routineId: 'borrada', dayId: 'borrado' }
     expect(validateBackup(JSON.parse(JSON.stringify(backup))).ok).toBe(true)
   })
 
-  test('acepta un respaldo vacío', () => {
+  test('accepts an empty backup', () => {
     const empty: BackupV1 = {
       ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
       foodEntries: [], customFoods: [], calorieGoals: [], waterLogs: [], waterGoals: [],
@@ -101,7 +101,7 @@ describe('validateBackup', () => {
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
   })
 
-  test('acepta un respaldo sin las listas de avisos (anterior a ellos)', () => {
+  test('accepts a backup without the reminder lists (made before reminders existed)', () => {
     const { reminders: _r, reminderLogs: _l, ...old } = validBackup()
     expect(validateBackup(old).ok).toBe(true)
   })
@@ -180,28 +180,28 @@ describe('validateBackup', () => {
     ['aviso sin isActive', mutate(b => { delete b.reminders[0].isActive }), DAMAGED],
     ['lo tomado sin aviso', mutate(b => { delete b.reminderLogs[0].reminderId }), DAMAGED],
     ['avisos con el id repetido', mutate(b => { b.reminders.push(b.reminders[0]) }), DAMAGED],
-  ])('rechaza %s', (_label, input, message) => {
+  ])('rejects %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })
 })
 
-test('un respaldo sin la tabla de RM vale: es de antes de que existieran', () => {
+test('a backup without the 1RM table is valid: it predates that table', () => {
   expect(validateBackup(mutate(b => { delete b.exerciseMaxes })).ok).toBe(true)
 })
 
-test('un respaldo sin la tabla de nombres anteriores vale: es de antes de que existiera', () => {
+test('a backup without the previous names table is valid: it predates that table', () => {
   expect(validateBackup(mutate(b => { delete b.exerciseAliases })).ok).toBe(true)
 })
 
-test.each(['id', 'fromName', 'toName', 'renamedAt'])('rechaza un nombre anterior sin %s', field => {
+test.each(['id', 'fromName', 'toName', 'renamedAt'])('rejects a previous name without %s', field => {
   expect(validateBackup(mutate(b => { delete b.exerciseAliases[0][field] })).ok).toBe(false)
 })
 
-test.each(['reminderPlans', 'stockEvents'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+test.each(['reminderPlans', 'stockEvents'])('a backup without the %s table is valid: it predates that table', table => {
   expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
 })
 
-test('un aviso con horas extra puede no llevar la cuenta, y una toma vieja no tiene dosis', () => {
+test('a reminder with extra times may leave out the stock tracking, and an old dose has no amount', () => {
   expect(validateBackup(mutate(b => {
     delete b.reminderPlans[0].unit
     delete b.reminderPlans[0].dose
@@ -211,27 +211,27 @@ test('un aviso con horas extra puede no llevar la cuenta, y una toma vieja no ti
   })).ok).toBe(true)
 })
 
-test.each([{ slot: 'b' }, { time: '21:00' }, { slot: 'b', time: '9:00' }, { slot: 1, time: '21:00' }, null, '21:00'])('rechaza una hora extra mal formada: %j', extra => {
+test.each([{ slot: 'b' }, { time: '21:00' }, { slot: 'b', time: '9:00' }, { slot: 1, time: '21:00' }, null, '21:00'])('rejects a malformed extra time: %j', extra => {
   expect(validateBackup(mutate(b => { b.reminderPlans[0].moreTimes = [extra] })).ok).toBe(false)
 })
 
-test.each(['manual', 'ia', 'pdf'])('un análisis con origen %s vale', source => {
+test.each(['manual', 'ia', 'pdf'])('a lab report with source %s is valid', source => {
   expect(validateBackup(mutate(b => { b.labReports[0].source = source })).ok).toBe(true)
 })
 
-test('un análisis con un origen desconocido no vale', () => {
+test('a lab report with an unknown source is not valid', () => {
   expect(validateBackup(mutate(b => { b.labReports[0].source = 'foto' })).ok).toBe(false)
 })
 
-test('el origen de un RM es texto, para poder sumar valores', () => {
+test('the source of a 1RM is free text, so that new values can be added', () => {
   expect(validateBackup(mutate(b => { b.exerciseMaxes[0].source = 'medido' })).ok).toBe(true)
 })
 
-test.each(['foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+test.each(['foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals'])('a backup without the %s table is valid: it predates that table', table => {
   expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
 })
 
-test('la comida, la medida y la base son texto, para poder sumar valores', () => {
+test('the meal, the measure and the basis are free text, so that new values can be added', () => {
   expect(validateBackup(mutate(b => {
     b.foodEntries[0].meal = 'brunch'
     b.foodEntries[0].measure = 'oz'
@@ -241,7 +241,7 @@ test('la comida, la medida y la base son texto, para poder sumar valores', () =>
 })
 
 // `server/tests/test_validation.py` goes through the same list: the backup and the server accept the same things.
-describe.each(Object.entries(shared))('lo mismo que el servidor: %s', (_kind, { campos: fieldNames, validos: valid, invalidos: invalid }) => {
+describe.each(Object.entries(shared))('same as the server: %s', (_kind, { campos: fieldNames, validos: valid, invalidos: invalid }) => {
   const fields = Object.entries(fieldNames).flatMap(([table, names]) => (names as string[]).map(field => [table, field]))
   test.each(fields)('%s.%s', (table, field) => {
     const withValue = (value: unknown) => mutate(b => {
@@ -254,13 +254,13 @@ describe.each(Object.entries(shared))('lo mismo que el servidor: %s', (_kind, { 
   })
 })
 
-test('un respaldo hecho con la versión publicada de la app (rama main) sigue entrando', () => {
+test('a backup made with the released version of the app (main branch) still imports', () => {
   const result = validateBackupText(JSON.stringify(mainBackup))
   expect(result.ok && result.counts).toEqual({ routines: 1, sessions: 2, sets: 2 })
 })
 
 describe('validateBackupText', () => {
-  test('lee el texto del archivo y valida; si no es JSON dice que no es un respaldo', () => {
+  test('reads the file text and validates it; if it is not JSON, says it is not a backup', () => {
     expect(validateBackupText('texto que no es JSON')).toEqual({ ok: false, message: NOT_BACKUP })
     expect(validateBackupText('')).toEqual({ ok: false, message: NOT_BACKUP })
     expect(validateBackupText('nombre,ejercicio\r\nLunes,Squat')).toEqual({ ok: false, message: NOT_BACKUP })
@@ -268,28 +268,28 @@ describe('validateBackupText', () => {
     expect(ok.ok && ok.counts).toEqual({ routines: 1, sessions: 2, sets: 2 })
   })
 
-  test('tolera un BOM al inicio', () => {
+  test('tolerates a BOM at the start', () => {
     expect(validateBackupText('﻿' + JSON.stringify(validBackup())).ok).toBe(true)
   })
 })
 
 describe('backupFileName', () => {
-  test('respaldo-gimnasio-AAAA-MM-DD.json con la fecha local', () => {
+  test('respaldo-gimnasio-YYYY-MM-DD.json with the local date', () => {
     expect(backupFileName(new Date(2026, 9, 21, 8, 30))).toBe('respaldo-gimnasio-2026-10-21.json')
     expect(backupFileName(new Date(2026, 0, 5, 23, 59))).toBe('respaldo-gimnasio-2026-01-05.json')
   })
 })
 
-describe('la dieta en el respaldo', () => {
+describe('the diet in the backup', () => {
   const withDay = (change: (day: Record<string, any>) => void) => mutate((b) => change(b.dietDays[0]))
   const ok = (json: unknown) => validateBackup(json).ok
   const items = (day: Record<string, any>) => day.meals.breakfast[0].items
 
-  test('un respaldo anterior no trae ninguna de las tres tablas', () => {
+  test('an earlier backup has none of the three tables', () => {
     expect(ok(mutate((b) => { delete b.dietDays; delete b.dietNotes; delete b.foodMarks }))).toBe(true)
   })
 
-  test('acepta textos y cantidades por encima de los topes de pantalla, y una lista de días vacía o completa', () => {
+  test('accepts texts and amounts above the screen limits, and an empty or full list of weekdays', () => {
     expect(ok(withDay((d) => {
       d.name = 'x'.repeat(200)
       d.weekdays = [1, 2, 3, 4, 5, 6, 7]
@@ -309,20 +309,20 @@ describe('la dieta en el respaldo', () => {
     ['un día de semana 8', (d) => { d.weekdays = [8] }],
     ['un día repetido', (d) => { d.weekdays = [2, 2] }],
     ['sin comidas', (d) => { delete d.meals }],
-  ])('rechaza %s', (_name, change) => {
+  ])('rejects %s', (_name, change) => {
     expect(ok(withDay(change))).toBe(false)
   })
 })
 
-describe('las carreras en el respaldo', () => {
+describe('runs in the backup', () => {
   const ok = (json: unknown) => validateBackup(json).ok
   const withRun = (change: (run: Record<string, any>) => void) => mutate((b) => change(b.runs[1]))
 
-  test('un respaldo anterior no las trae', () => {
+  test('an earlier backup does not include them', () => {
     expect(ok(mutate((b) => { delete b.runs }))).toBe(true)
   })
 
-  test('acepta más de cien pasadas: los topes de pantalla no van acá', () => {
+  test('accepts more than a hundred intervals: the screen limits do not apply here', () => {
     expect(ok(withRun((r) => { r.intervals = Array.from({ length: 101 }, () => ({ distanceMeters: 100 })) }))).toBe(true)
   })
 
@@ -335,7 +335,7 @@ describe('las carreras en el respaldo', () => {
     ['un null adentro', (r) => { r.intervals[0].distanceMeters = null }],
     ['un día que no existe', (r) => { r.day = '2026-02-30' }],
     ['sin nombre', (r) => { delete r.name }],
-  ])('rechaza %s', (_name, change) => {
+  ])('rejects %s', (_name, change) => {
     expect(ok(withRun(change))).toBe(false)
   })
 })

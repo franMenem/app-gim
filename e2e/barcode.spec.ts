@@ -60,7 +60,7 @@ async function searchNumber(page: Page, code: string): Promise<void> {
   await expect(page.getByRole('heading', { name: NAME })).toBeVisible()
 }
 
-test('número a mano a 320 px', async ({ browser }) => {
+test('number typed by hand at 320 px', async ({ browser }) => {
   const { page } = await connected(browser, sized(320, 568))
   await openScan(page)
   await noSideScroll(page, 'escanear')
@@ -105,7 +105,7 @@ async function barcodePng(page: Page, code: string): Promise<Buffer> {
   return Buffer.from(url.split(',')[1], 'base64')
 }
 
-test('foto sin servidor, con el lector real', async ({ browser }) => {
+test('photo with no server, with the real reader', async ({ browser }) => {
   const device = await connected(browser)
   const { page } = device
   const png = await barcodePng(page, '7790000000027')

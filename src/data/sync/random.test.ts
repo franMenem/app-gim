@@ -833,7 +833,7 @@ async function run(seed: number): Promise<void> {
   }
 }
 
-test(`${RUNS} corridas al azar terminan con los dos dispositivos iguales`, async () => {
+test(`${RUNS} random runs end with both devices the same`, async () => {
   ties = 0
   Object.assign(maxCases, { removed: 0, oldBackups: 0 })
   Object.assign(weekCases, { chosen: 0, cuts: 0, finished: 0, closedBySync: 0 })
