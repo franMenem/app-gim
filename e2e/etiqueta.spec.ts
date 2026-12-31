@@ -10,8 +10,8 @@ import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startAp
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
-const API_PORT = 8420
-const APP_PORT = 4420
+const API_PORT = 8440
+const APP_PORT = 4440
 const USER = 'duenia'
 const NAME = 'Galletitas de ejemplo'
 const DONE = 'Leído de la foto. Comparalo con el paquete antes de guardar.'
