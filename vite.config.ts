@@ -12,7 +12,7 @@ export default defineConfig({
   // Locally, /api goes to the Python server (`npm run api`). `vite preview` inherits this proxy.
   server: {
     proxy: { '/api': API_TARGET },
-    watch: { ignored: ['**/.venv/**', '**/__pycache__/**', '**/.pytest_cache/**', '**/.local-cloud/**'] },
+    watch: { ignored: ['**/.venv/**', '**/__pycache__/**', '**/.pytest_cache/**', '**/.nube-local/**', '**/.local-cloud/**'] },
   },
   plugins: [
     react(),
