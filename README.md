@@ -98,8 +98,6 @@ Hace falta una cuenta para usar la app: sin entrar solo se ve la pantalla **Entr
 - **Salir no borra la copia del dispositivo.** La app no la muestra sin la contraseña, pero alguien con conocimientos y el teléfono desbloqueado podría leerla.
 - No hay recuperación por mail: si te olvidás la contraseña, le pedís un link a quien te invitó.
 
-El detalle está en [el diseño de las cuentas](docs/superpowers/specs/2026-12-28-cuentas-design.md).
-
 ## Correrla en local
 
 Hace falta Node (probada con Node 24).

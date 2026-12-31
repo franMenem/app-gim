@@ -1,5 +1,5 @@
 # El bloqueo de `main` exige estos trabajos por su nombre: App, Servidor y Navegador. Si se renombra uno, hay que
-# cambiar también el ruleset. Diseño: docs/superpowers/specs/2026-12-28-ci-design.md
+# cambiar también el ruleset.
 name: Pruebas
 
 on:
