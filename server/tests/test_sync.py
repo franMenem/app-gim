@@ -680,3 +680,136 @@ def test_con_la_misma_fecha_el_alta_le_gana_al_borrado(api, delete_first):
     for change in changes if delete_first else reversed(changes):
         sync(api, 0, [change])
     assert everything(api)["setLogs", "l1"]["reps"] == 9
+
+
+# --- una rutina viva nunca queda sin sus días (FUN-34) ---------------------------------------------------------------
+
+PARTS = {"d1": ["i1", "i2"], "d2": ["i3", "i4"]}
+
+
+def upload_routine():
+    return [
+        *[put("routineItems", routine_item(i, dayId=d)) for d, items in PARTS.items() for i in items],
+        *[put("routineDays", routine_day(d)) for d in PARTS],
+        put("routines", routine()),
+    ]
+
+
+def remove_routine(at, items=("i1", "i2", "i3", "i4")):
+    return [
+        delete("routines", "r1", at),
+        *[delete("routineDays", d, at) for d in PARTS],
+        *[delete("routineItems", i, at) for i in items],
+    ]
+
+
+def edit_routine(at):
+    return [put("routines", routine(updated=at, currentWeek=2))]
+
+
+def alive(api):
+    return sorted(id for table, id in everything(api) if table in ("routines", "routineDays", "routineItems"))
+
+
+WHOLE = ["d1", "d2", "i1", "i2", "i3", "i4", "r1"]
+
+
+def test_borrar_una_rutina_que_nadie_edito_la_sigue_borrando(api):
+    sync(api, 0, upload_routine())
+    sync(api, 0, remove_routine(stamp(10)))
+    assert alive(api) == []
+
+
+def test_editar_la_rutina_despues_del_borrado_recupera_sus_dias_y_ejercicios(api):
+    sync(api, 0, upload_routine())
+    cursor = sync(api, 0, remove_routine(stamp(10)))["cursor"]
+    body = sync(api, cursor, edit_routine(stamp(20)))
+    # con la fecha del borrado + 1 ms, y en la misma respuesta
+    assert sorted((c["op"], c["row"]["id"], c["row"]["updatedAt"]) for c in body["changes"] if c["table"] != "routines") == [
+        ("put", id, stamp(10, 1)) for id in ("d1", "d2", "i1", "i2", "i3", "i4")
+    ]
+    assert alive(api) == WHOLE
+
+
+def test_el_borrado_que_llega_despues_de_la_edicion_no_la_deja_sin_dias(api):
+    sync(api, 0, upload_routine())
+    sync(api, 0, edit_routine(stamp(20)))
+    sync(api, 0, remove_routine(stamp(10)))
+    assert alive(api) == WHOLE
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        (
+            remove_routine(stamp(10), items=("i1",)),
+            [delete("routineItems", i, stamp(10)) for i in ("i2", "i3", "i4")],
+        ),
+        (
+            [delete("routines", "r1", stamp(10)), delete("routineDays", "d1", stamp(10))],
+            [delete("routineDays", "d2", stamp(10)), *[delete("routineItems", i, stamp(10)) for i in ("i1", "i2", "i3", "i4")]],
+        ),
+    ],
+    ids=["dias-y-un-ejercicio", "entre-los-dias"],
+)
+def test_un_borrado_partido_en_dos_pedidos_recupera_todo(api, first, second):
+    sync(api, 0, upload_routine())
+    sync(api, 0, edit_routine(stamp(20)))
+    sync(api, 0, first)
+    sync(api, 0, second)
+    assert alive(api) == WHOLE
+
+
+def test_un_ejercicio_quitado_antes_sigue_borrado(api):
+    sync(api, 0, upload_routine())
+    sync(api, 0, [delete("routineItems", "i2", stamp(5))])
+    sync(api, 0, remove_routine(stamp(10), items=("i1", "i3", "i4")))
+    sync(api, 0, edit_routine(stamp(20)))
+    assert alive(api) == [id for id in WHOLE if id != "i2"]
+
+
+def test_despues_de_recuperada_se_puede_volver_a_borrar(api):
+    sync(api, 0, upload_routine())
+    sync(api, 0, remove_routine(stamp(10)))
+    sync(api, 0, edit_routine(stamp(20)))
+    sync(api, 0, remove_routine(stamp(30)))
+    sync(api, 0, [put("routineDays", routine_day("d1", updated=stamp(25)))])  # un envío viejo no lo revive
+    assert alive(api) == []
+
+
+def break_routine(pg, owner_id):
+    """Como la dejaba el servidor anterior: la rutina viva y sus días y ejercicios borrados."""
+    with psycopg.connect(pg) as conn:
+        conn.execute(
+            "update routines set deleted_at = null, updated_at = %s, rev = nextval('sync_rev') where owner_id = %s",
+            [stamp(20), owner_id],
+        )
+
+
+def test_una_rutina_ya_rota_se_repara_en_un_pedido_sin_cambios(api, pg):
+    sync(api, 0, upload_routine())
+    cursor = sync(api, 0, remove_routine(stamp(10)))["cursor"]
+    break_routine(pg, api.account.id)
+    body = sync(api, cursor)
+    assert sorted(c["row"]["id"] for c in body["changes"]) == WHOLE
+    assert alive(api) == WHOLE
+
+
+def test_recuperar_no_toca_las_rutinas_de_otra_cuenta(service, make_account, pg):
+    ana, beto = make_account("ana").id, make_account("beto").id
+    for owner in (ana, beto):
+        service(owner, changes=upload_routine())
+        service(owner, changes=remove_routine(stamp(10)))
+    break_routine(pg, ana)
+
+    # los mismos ids, rota en una cuenta y bien borrada en la otra
+    before = table_state(pg)
+    assert [c for c in service(beto)["changes"] if c["op"] == "put"] == []
+    assert table_state(pg) == before
+
+    break_routine(pg, beto)
+    before = table_state(pg)
+    service(ana)
+    after = table_state(pg)
+    for table, rows in before.items():
+        assert [r for r in after[table] if r[0] == beto] == [r for r in rows if r[0] == beto], table

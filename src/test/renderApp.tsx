@@ -20,7 +20,7 @@ export function renderApp(path: NonNullable<MemoryRouterProps['initialEntries']>
   const view = render(
     <CloudProvider account={account} {...cloud}>
       <ReposProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter useTransitions={false} initialEntries={[path]}>
           <App />
           <Probe />
         </MemoryRouter>

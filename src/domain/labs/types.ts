@@ -1,5 +1,5 @@
 export type LabSample = 'sangre' | 'orina' | 'otra'
-export type LabSource = 'manual' | 'ia'
+export type LabSource = 'manual' | 'ia' | 'pdf'
 
 export interface LabResult {
   id: string

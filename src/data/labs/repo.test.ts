@@ -44,6 +44,19 @@ describe('guardar y leer', () => {
     expect(saved.results).toEqual([{ id: 'r', name: 'Urea', sample: 'sangre', valueText: '30' }])
   })
 
+  test('lo que suma un PDF queda en el borrador y no en el análisis', async () => {
+    const row = {
+      id: 'r', name: 'Urea', sample: 'sangre' as const, valueText: '30', study: 'PANEL', refFrom: 'Adultos',
+      refOptions: [{ refText: '1 - 2' }], warnings: [{ kind: 'repeated' as const, of: 'alfa|sangre' }],
+    }
+    const draft = { source: 'pdf' as const, day: '2026-12-20', results: [row], sex: 'hombres' as const, pdf: { read: 1, loaded: 1, merged: [] } }
+    await labs.saveDraft(draft)
+    expect((await labs.draft())!.draft).toEqual(draft)
+    const saved = await labs.save(draft)
+    expect(Object.keys(saved).sort()).toEqual(['createdAt', 'day', 'id', 'results', 'source', 'updatedAt'])
+    expect(saved.results).toEqual([{ id: 'r', name: 'Urea', sample: 'sangre', valueText: '30' }])
+  })
+
   test('editar conserva la fecha de carga y avisa si se borró o si cambió desde que se empezó', async () => {
     const saved = await labs.save(labData())
     const edited = await labs.update(saved.id, labData({ lab: 'Ficticio' }), saved.updatedAt)

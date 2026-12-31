@@ -215,6 +215,14 @@ test.each([{ slot: 'b' }, { time: '21:00' }, { slot: 'b', time: '9:00' }, { slot
   expect(validateBackup(mutate(b => { b.reminderPlans[0].moreTimes = [extra] })).ok).toBe(false)
 })
 
+test.each(['manual', 'ia', 'pdf'])('un análisis con origen %s vale', source => {
+  expect(validateBackup(mutate(b => { b.labReports[0].source = source })).ok).toBe(true)
+})
+
+test('un análisis con un origen desconocido no vale', () => {
+  expect(validateBackup(mutate(b => { b.labReports[0].source = 'foto' })).ok).toBe(false)
+})
+
 test('el origen de un RM es texto, para poder sumar valores', () => {
   expect(validateBackup(mutate(b => { b.exerciseMaxes[0].source = 'medido' })).ok).toBe(true)
 })

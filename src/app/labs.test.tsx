@@ -111,7 +111,7 @@ describe('la lista', () => {
   test('empezar otra carga con una pendiente pide elegir primero', async () => {
     await repos.labs.saveDraft({ source: 'manual', results: [{ id: 'r', name: 'Urea' }] })
     const app = open('/analisis')
-    await app.user.click(await findButton('Cargar un análisis'))
+    await app.user.click(await findButton('Cargar a mano'))
     expect(await screen.findByText('Tenés una carga sin terminar')).toBeInTheDocument()
     expect(screen.queryByLabelText('Laboratorio')).not.toBeInTheDocument()
     await app.user.click(button('Seguir'))

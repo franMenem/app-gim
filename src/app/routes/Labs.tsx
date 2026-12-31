@@ -4,10 +4,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { box, warnBox } from '../../components/accountStyles'
 import { DraftCard } from '../../components/labs/DraftCard'
 import { draftPath } from '../../components/labs/draft'
+import { setPicked, usePdfPicker } from '../../components/labs/pdfPicker'
 import { PRIVACY, REJECTED } from '../../components/labs/texts'
 import { ListCard } from '../../components/ListCard'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { cancelButton, primaryButton, Sheet } from '../../components/Sheet'
+import { cancelButton, primaryButton, secondButton, Sheet } from '../../components/Sheet'
 import { useAccount } from '../../data/CloudProvider'
 import { useBlockedLabReports, useCloudStatus, useLabDraft, useLabReports } from '../../data/hooks'
 import { LabRemoveAllError } from '../../data/labs/errors'
@@ -25,6 +26,11 @@ export function Labs() {
   const pending = useLabDraft()
   const rejected = useBlockedLabReports()
   const draft = pending && pending.report !== 'gone' ? pending.draft : undefined
+  const openPdf = () => navigate('/analisis/pdf', { state: { fromList: true } })
+  const picker = usePdfPicker((file) => {
+    setPicked(file)
+    openPdf()
+  })
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-5 px-5 pb-10 pt-6">
@@ -39,9 +45,12 @@ export function Labs() {
               {reports.map((report) => <Row key={report.id} report={report} rejected={!!rejected?.has(report.id)} />)}
             </ListCard>
           )}
-          <button type="button" onClick={() => navigate('/analisis/nuevo', { state: { fresh: !!draft } })} className={primaryButton}>
-            Cargar un análisis
-          </button>
+          <div className="flex flex-col gap-2">
+            {/* con una carga sin terminar primero se elige qué hacer con ella, y recién ahí el archivo */}
+            <button type="button" onClick={draft ? openPdf : picker.open} className={primaryButton}>Cargar desde un PDF</button>
+            <button type="button" onClick={() => navigate('/analisis/nuevo', { state: { fresh: !!draft } })} className={secondButton}>Cargar a mano</button>
+            {picker.input}
+          </div>
           <div className={`flex flex-col gap-2 ${reports.length > 0 ? 'mt-auto pt-6' : ''}`}>
             {reports.length > 0 && <RemoveAll count={reports.length} hasDraft={!!draft} />}
             <p className="m-0 text-sm text-muted">{PRIVACY}</p>

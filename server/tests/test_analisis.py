@@ -35,7 +35,8 @@ def boss(client, make_account):
 
 
 def test_un_analisis_va_y_vuelve_en_camel_case_y_sin_null(boss):
-    changes = [put("labReports", full_report()), put("labReports", lab_report("lab2", source="ia"))]
+    changes = [put("labReports", full_report()), put("labReports", lab_report("lab2", source="ia")),
+               put("labReports", lab_report("lab3", source="pdf"))]
     assert sync(boss, 0, changes)["rejected"] == []
     response = post(boss)
     assert "null" not in response.text

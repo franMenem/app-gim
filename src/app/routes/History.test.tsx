@@ -24,7 +24,7 @@ function renderHistory(key: string, state?: unknown) {
   const user = userEvent.setup()
   const view = render(
     <ReposProvider repos={repos}>
-      <MemoryRouter initialEntries={[{ pathname: `/historial/${encodeURIComponent(key)}`, state }]}>
+      <MemoryRouter useTransitions={false} initialEntries={[{ pathname: `/historial/${encodeURIComponent(key)}`, state }]}>
         <Routes>
           <Route path="/historial/:exerciseKey" element={<History />} />
           <Route path="*" element={<div>Otra pantalla</div>} />

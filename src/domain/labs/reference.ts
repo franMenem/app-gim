@@ -28,9 +28,9 @@ const HIGH: Side = { side: 'max', inclusive: true }
 /** Gramática cerrada, sobre el texto con cada número (y su unidad) cambiado por "#". */
 const FORMS: [string, Side[]][] = [
   ['(?:de )?# a #|# ?- ?#', [LOW, HIGH]],
-  ['hasta #|≤ ?#', [HIGH]],
+  ['(?:hasta|menor o igual a) #|≤ ?#', [HIGH]],
   ['(?:menor (?:de|a|que)|inferior a) #|< ?#', [{ side: 'max', inclusive: false }]],
-  ['desde #|≥ ?#', [LOW]],
+  ['(?:desde|mayor o igual a) #|≥ ?#', [LOW]],
   ['(?:mayor (?:de|a|que)|superior a) #|> ?#', [{ side: 'min', inclusive: false }]],
 ]
 const PREFIX = '(?:(?:vn|vr|ref)(?:\\.? ?: ?|\\. ?| ))?'

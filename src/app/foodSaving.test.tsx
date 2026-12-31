@@ -23,7 +23,7 @@ function open(at: string, state: unknown = null) {
   render(
     <CloudProvider account={account}>
       <ReposProvider repos={repos}>
-        <BrowserRouter>
+        <BrowserRouter useTransitions={false}>
           <App />
         </BrowserRouter>
       </ReposProvider>

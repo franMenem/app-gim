@@ -32,6 +32,7 @@ import { FoodNoted } from './routes/FoodNoted'
 import { History } from './routes/History'
 import { LabDetail } from './routes/LabDetail'
 import { LabEdit } from './routes/LabEdit'
+import { LabPdf } from './routes/LabPdf'
 import { LabHistory } from './routes/LabHistory'
 import { LabQuestions } from './routes/LabQuestions'
 import { Labs } from './routes/Labs'
@@ -176,6 +177,7 @@ export function App() {
           <Route path="/perfil" element={<Profile />} />
           <Route path="/cuenta/link" element={<AccountLink />} />
           <Route path="/analisis" element={<OwnerOnly><Labs /></OwnerOnly>} />
+          <Route path="/analisis/pdf" element={<OwnerOnly><LabPdf /></OwnerOnly>} />
           <Route path="/analisis/nuevo" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
           <Route path="/analisis/:id/editar" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
           <Route path="/analisis/:id" element={<OwnerOnly><LabDetail /></OwnerOnly>} />

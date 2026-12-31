@@ -52,7 +52,7 @@ function open(token: string, { account, strict = false }: { account?: Account; s
   const page = (
     <CloudProvider db={db} api={api} accounts={accounts} account={account} reload={() => {}}>
       <ReposProvider repos={createRepos()}>
-        <MemoryRouter initialEntries={['/cuenta/link']}>
+        <MemoryRouter useTransitions={false} initialEntries={['/cuenta/link']}>
           <AccountLink />
           <Location />
         </MemoryRouter>
@@ -75,7 +75,7 @@ async function create(user: ReturnType<typeof open>['user'], username = 'beto', 
 test('la ruta /cuenta/link abre la página del link', async () => {
   render(
     <ReposProvider repos={createRepos()}>
-      <MemoryRouter initialEntries={['/cuenta/link']}>
+      <MemoryRouter useTransitions={false} initialEntries={['/cuenta/link']}>
         <App />
       </MemoryRouter>
     </ReposProvider>,

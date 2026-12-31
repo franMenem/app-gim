@@ -51,7 +51,8 @@ keepRetryingLogout(accounts)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ReposProvider repos={repos}>
-      <BrowserRouter>
+      {/* Sin `startTransition`, que la versión 7 usa por defecto: cada navegación se pinta enseguida. */}
+      <BrowserRouter useTransitions={false}>
         <App />
       </BrowserRouter>
     </ReposProvider>

@@ -10,7 +10,7 @@ import { shareOrDownload } from '../lib/share'
 /** Nombre de archivo seguro: sin los caracteres que iOS y los otros sistemas no admiten. */
 const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'rutina'
 
-export function RoutineCard({ tree }: { tree: RoutineTree }) {
+export function RoutineCard({ tree, only }: { tree: RoutineTree; only: boolean }) {
   const { routines } = useRepos()
   const { routine, days } = tree
   const items = days.reduce((sum, d) => sum + d.items.length, 0)
@@ -83,6 +83,7 @@ export function RoutineCard({ tree }: { tree: RoutineTree }) {
           </button>
           {status && <p role="status" className="m-0 break-words text-sm text-muted">{status}</p>}
           <p className="m-0 text-sm text-muted">Importada el {formatShortDate(routine.createdAt)}</p>
+          <p className="m-0 text-sm text-muted">Para borrarla, primero {only ? 'agregá otra' : 'usá otra rutina'}.</p>
         </div>
       )}
     </section>

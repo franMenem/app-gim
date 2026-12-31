@@ -30,7 +30,7 @@ function open(path: string, below: string[] = [], state?: unknown) {
   const view = render(
     <CloudProvider account={account}>
       <ReposProvider>
-        <MemoryRouter initialEntries={[...below, { ...parsePath(path), state }]} initialIndex={below.length}>
+        <MemoryRouter useTransitions={false} initialEntries={[...below, { ...parsePath(path), state }]} initialIndex={below.length}>
           <App />
           <Probe />
         </MemoryRouter>

@@ -21,7 +21,7 @@ const app = () =>
   render(
     <CloudProvider account={ana} phone={phone}>
       <ReposProvider>
-        <MemoryRouter initialEntries={['/rutinas']}>
+        <MemoryRouter useTransitions={false} initialEntries={['/rutinas']}>
           <App />
           <Where />
         </MemoryRouter>

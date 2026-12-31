@@ -15,7 +15,7 @@ afterEach(() => vi.restoreAllMocks())
 const show = () =>
   render(
     <CloudProvider db={db} account={{ id: 'a1', username: 'ana', isOwner: false }}>
-      <MemoryRouter><NoRoutine top={<p>Arriba</p>} /></MemoryRouter>
+      <MemoryRouter useTransitions={false}><NoRoutine top={<p>Arriba</p>} /></MemoryRouter>
     </CloudProvider>,
   )
 const HEADING = 'Todavía no tenés una rutina'

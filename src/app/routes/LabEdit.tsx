@@ -3,6 +3,8 @@ import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from '
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { box, outline, primary, warnBox } from '../../components/accountStyles'
 import { DraftCard } from '../../components/labs/DraftCard'
+import { PdfCard } from '../../components/labs/PdfCard'
+import { byStudy, needsLook, removeRow } from '../../components/labs/pdfRows'
 import { asResult, draftFrom, draftHasContent, draftPath, rowHasContent } from '../../components/labs/draft'
 import { ResultSheet } from '../../components/labs/ResultSheet'
 import { GONE, ISSUE_TEXT, sampleLabel } from '../../components/labs/texts'
@@ -111,14 +113,15 @@ function Stored({ id, initial }: { id?: string; initial?: LabDraft }) {
 const Row = memo(function Row({ row, onOpen }: { row: LabDraftRow; onOpen(id: string): void }) {
   // sin esto, un "6.500" por aclarar se lee igual que un 6500
   const unclear = !!row.valueText?.trim() && !!rowAmbiguity(asResult(row))
-  const detail = [sampleLabel(row.sample ?? 'sangre'), ...(row.refText ? [`Ref. ${row.refText}`] : [])].join(' · ')
+  const detail = [sampleLabel(row.sample ?? 'sangre'), ...(row.refText ? [`Ref. ${row.refText}`] : []), ...(row.refFrom ? [row.refFrom] : [])].join(' · ')
   return (
     <li>
-      <button type="button" onClick={() => onOpen(row.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left">
+      <button type="button" data-row={row.id} onClick={() => onOpen(row.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left">
         <span className="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
           <span className="font-semibold">{row.name || 'Sin nombre'}</span>
           <span className="text-sm text-muted">{detail}</span>
           {unclear && <span className="text-sm font-semibold text-power">Falta aclarar el número</span>}
+          {needsLook(row) && <span className="text-sm font-semibold text-power">Para mirar</span>}
         </span>
         <span className={`max-w-[45%] text-right [overflow-wrap:anywhere] ${row.valueText ? 'font-semibold' : 'text-sm text-muted'}`}>
           {row.valueText ? [shownValue(row.valueText), row.unit].filter(Boolean).join(' ') : 'Sin valor'}
@@ -216,7 +219,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
   }
   const dropRow = (rowId: string) => {
     if (latest.current.results.some((r) => r.id === rowId)) {
-      change({ ...latest.current, results: latest.current.results.filter((r) => r.id !== rowId) })
+      change({ ...latest.current, results: removeRow(latest.current.results, rowId) })
     }
   }
   /** Deshace solo lo hecho en la hoja; lo que haya llegado de otro teléfono mientras tanto queda. */
@@ -293,7 +296,8 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
   const full = form.results.length >= LAB_LIMITS.results
 
   // de dónde se copiaron, o el que se ofrece
-  const offer = id ? undefined : form.copiedFrom
+  // con lo leído de un PDF, copiar renglones los dejaría vacíos o repetidos
+  const offer = id || form.pdf ? undefined : form.copiedFrom
     ? reports.find((r) => r.id === form.copiedFrom!.id)
     : reportsToCopyFrom(reports, form.lab)[0]
   const sameLab = !!offer && textKey(offer.lab) === textKey(form.lab)
@@ -329,6 +333,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
 
   return (
     <Screen id={id} fromDetail={fromDetail}>
+      {form.pdf && <PdfCard count={form.pdf.loaded} merged={form.pdf.merged} results={form.results} onOpen={open} />}
       <label className={field}>
         Fecha de extracción
         <input type="date" value={form.day ?? ''} max={today} onChange={(e) => change({ ...form, day: e.target.value || undefined })} className={`${inputClass} h-14`} />
@@ -353,9 +358,18 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
       {notice && <p ref={noticeBox} role="alert" className={warnBox}>{notice}</p>}
 
       <section aria-label="Resultados cargados" className="flex flex-col gap-2">
-        <h2 className={sectionTitle}>Resultados cargados</h2>
-        {form.results.length > 0 && (
-          <ListCard>{form.results.map((row) => <Row key={row.id} row={row} onOpen={open} />)}</ListCard>
+        {form.pdf ? byStudy(form.results).map(([study, rows]) => (
+          <div key={study} className="flex flex-col gap-2 pb-2">
+            <h2 className={`${sectionTitle} [overflow-wrap:anywhere]`}>{study || 'Agregados a mano'}</h2>
+            <ListCard>{rows.map((row) => <Row key={row.id} row={row} onOpen={open} />)}</ListCard>
+          </div>
+        )) : (
+          <>
+            <h2 className={sectionTitle}>Resultados cargados</h2>
+            {form.results.length > 0 && (
+              <ListCard>{form.results.map((row) => <Row key={row.id} row={row} onOpen={open} />)}</ListCard>
+            )}
+          </>
         )}
         <button type="button" disabled={full} onClick={() => open(newId())} className={outline}>Agregar resultado</button>
         {full && <p role="status" className="m-0 text-sm font-semibold text-soft">{`Llegaste al tope de ${LAB_LIMITS.results} resultados por análisis.`}</p>}
