@@ -145,7 +145,7 @@ describe('agregar rutina', () => {
   })
 
   test('se pueden guardar dos rutinas seguidas sin salir de la pantalla', async () => {
-    const { user, ubicacion } = renderAdd()
+    const { user, currentPath } = renderAdd()
     await choose(user, 'Archivo CSV de la rutina', csvFile(VALID_CSV, 'primera.csv'))
     await user.click(await screen.findByRole('button', { name: 'Guardar rutina' }))
     await screen.findByText('Rutina guardada. Ya está en uso.')
@@ -157,7 +157,7 @@ describe('agregar rutina', () => {
 
     expect((await repos.routines.list()).map((r) => r.name).sort()).toEqual(['Primera', 'Segunda'])
     expect((await repos.routines.getActiveTree())?.routine.name).toBe('Segunda')
-    expect(ubicacion()).toBe('/rutinas/agregar')
+    expect(currentPath()).toBe('/rutinas/agregar')
   })
 
   test('con una sesión abierta no deja elegir ni guardar', async () => {

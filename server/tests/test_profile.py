@@ -17,7 +17,7 @@ def fetch(url: str, query: str):
 
 
 def test_el_perfil_va_y_vuelve(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     changes = [
         put("injuries", injury()),
         put("bodyWeights", body_weight()),
@@ -26,10 +26,10 @@ def test_el_perfil_va_y_vuelve(api):
         put("sessions", session(pains={"x1": 4, "x2": 0})),
     ]
     iphone.sync(changes)
-    compu.sync()
-    assert compu.rows == everything(api) == iphone.rows
-    assert compu.rows[("sessions", "s1")]["pains"] == {"x1": 4, "x2": 0}
-    assert compu.rows[("exerciseMaxes", "m1")]["countsBody"] is True
+    computer.sync()
+    assert computer.rows == everything(api) == iphone.rows
+    assert computer.rows[("sessions", "s1")]["pains"] == {"x1": 4, "x2": 0}
+    assert computer.rows[("exerciseMaxes", "m1")]["countsBody"] is True
 
 
 def test_una_lesion_con_nombre_largo_o_repetido_no_se_rechaza(api):

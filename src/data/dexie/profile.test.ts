@@ -54,11 +54,11 @@ describe('lesiones', () => {
     expect(await repos.profile.addInjury('talon')).toBe('taken')
     expect(await repos.profile.addInjury('x'.repeat(41))).toBe('invalid')
     await repos.profile.addInjury('Codo')
-    const codo = await idOf('Codo')
-    expect(await repos.profile.renameInjury(codo, 'TALÓN')).toBe('taken')
-    await repos.profile.setInjuryActive(codo, false)
+    const elbow = await idOf('Codo')
+    expect(await repos.profile.renameInjury(elbow, 'TALÓN')).toBe('taken')
+    await repos.profile.setInjuryActive(elbow, false)
     expect(await repos.profile.addInjury('codo')).toBe('saved')
-    expect(await repos.profile.setInjuryActive(codo, true)).toBe('taken')
+    expect(await repos.profile.setInjuryActive(elbow, true)).toBe('taken')
   })
 
   test('borrar con sus respuestas quita la columna o la clave de todas las sesiones y las anota', async () => {

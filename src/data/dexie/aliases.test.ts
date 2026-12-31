@@ -166,8 +166,8 @@ describe('con equivalencias', () => {
   })
 
   test('actualizar un ejercicio que quedó con el nombre viejo tampoco pregunta', async () => {
-    const jueves = await find('Jueves', 0)
-    await routines.updateItem({ ...jueves, name: 'Sentadila' })
+    const thursday = await find('Jueves', 0)
+    await routines.updateItem({ ...thursday, name: 'Sentadila' })
     expect((await rename('Jueves', 0, 'Sentadilla')).status).toBe('saved')
     expect((await find('Jueves', 0)).name).toBe('Sentadilla')
     expect(await table()).toEqual(['sentadila>Sentadilla'])
@@ -182,8 +182,8 @@ describe('con equivalencias', () => {
   })
 
   test('corregir acentos de un nombre anterior toca solo donde figura, sin cambiar equivalencias', async () => {
-    const jueves = await find('Jueves', 0)
-    await routines.updateItem({ ...jueves, name: 'Sentadila' })
+    const thursday = await find('Jueves', 0)
+    await routines.updateItem({ ...thursday, name: 'Sentadila' })
     const before = await aliases.list()
     expect((await rename('Jueves', 0, 'Sentadíla')).status).toBe('saved')
     expect((await find('Jueves', 0)).name).toBe('Sentadíla')
@@ -211,8 +211,8 @@ describe('con equivalencias', () => {
   })
 
   test('"Sí" desde un ejercicio que quedó con el nombre viejo mueve todo el grupo', async () => {
-    const jueves = await find('Jueves', 0)
-    await routines.updateItem({ ...jueves, name: 'Sentadila' })
+    const thursday = await find('Jueves', 0)
+    await routines.updateItem({ ...thursday, name: 'Sentadila' })
     await rename('Jueves', 0, 'Hack', 'same')
     for (const [day, position] of [['Jueves', 0], ['Lunes', 0], ['Viernes', 0]] as const) {
       expect((await find(day, position)).name).toBe('Hack')

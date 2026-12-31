@@ -95,7 +95,7 @@ function Actions({ day }: { day: Day }) {
   const { state } = useLocation()
   const { failure, run } = useDietAction()
   const once = useOnce()
-  const pasos = stepsBack(state)
+  const steps = stepsBack(state)
   return (
     <>
       <button
@@ -103,7 +103,7 @@ function Actions({ day }: { day: Day }) {
         onClick={() => once(() => run(async () => {
           const id = await diet.create(day.id)
           // reemplaza: "atrás" sigue yendo a la lista
-          navigate(dietDayPath(id), { replace: true, state: { pasos } })
+          navigate(dietDayPath(id), { replace: true, state: { pasos: steps } })
         }))}
         className={`${dietButton} flex-none`}
       >
@@ -114,7 +114,7 @@ function Actions({ day }: { day: Day }) {
         confirm="Tocá otra vez para borrar"
         onConfirm={() => void run(async () => {
           await diet.remove(day.id)
-          if (pasos > 0) navigate(-1)
+          if (steps > 0) navigate(-1)
           else navigate(DIET_PATH, { replace: true })
         })}
       />

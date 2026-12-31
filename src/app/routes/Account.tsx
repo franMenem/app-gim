@@ -18,7 +18,7 @@ import { useCloudStatus, useLabReports, useOpenSession, type CloudStatus } from 
 import { formatDay } from '../../domain/labs/format'
 import { formatDateTime, plural } from '../../lib/format'
 
-const NOTE_ID = 'cuenta-sesion-abierta'
+const NOTE_ID = 'account-open-session'
 
 export function Account() {
   const actions = useAccountActions()
@@ -211,8 +211,8 @@ function LeaveBox({ pending, expired, actions: { cloud, doing, run }, onClose }:
       : `Hay ${plural(pending, 'cambio', 'cambios')} sin subir. ${pending === 1 ? 'Queda en este teléfono y se sube' : 'Quedan en este teléfono y se suben'} cuando vuelvas a entrar.`
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="cuenta-salir" className={box}>
-      <p id="cuenta-salir" className="m-0 text-sm font-semibold">{text}</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="account-sign-out" className={box}>
+      <p id="account-sign-out" className="m-0 text-sm font-semibold">{text}</p>
       <p className="m-0 text-sm text-soft">Para volver a usar la app vas a tener que entrar, y para eso hace falta señal.</p>
       {expired && (
         <>

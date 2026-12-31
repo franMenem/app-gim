@@ -52,9 +52,9 @@ export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingSho
   const add = (button: string, ml: number) => tap(button, () => repo.add(localDay(new Date()), ml))
 
   return (
-    <section aria-labelledby="agua-titulo" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4">
+    <section aria-labelledby="water-title" className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="agua-titulo" className={sectionTitle}>Agua</h2>
+        <h2 id="water-title" className={sectionTitle}>Agua</h2>
         {more && (
           <Link to={WATER_PATH} state={nextStep(null)} className="-my-2.5 flex min-h-11 items-center text-sm font-semibold text-accent">
             Ver más
@@ -78,15 +78,15 @@ export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingSho
         </Link>
       )}
       <div className="flex gap-2">
-        <AddButton name="Vaso" label="un vaso" ml={glassMl} onClick={() => void add('vaso', glassMl)} />
-        <AddButton name="Botella" label="una botella" ml={bottleMl} onClick={() => void add('botella', bottleMl)} />
+        <AddButton name="Vaso" label="un vaso" ml={glassMl} onClick={() => void add('glass', glassMl)} />
+        <AddButton name="Botella" label="una botella" ml={bottleMl} onClick={() => void add('bottle', bottleMl)} />
       </div>
       {/* el lugar queda aunque no haya qué deshacer: si no, lo de abajo se corre y un segundo toque cae en otra cosa */}
-      <div data-deshacer className="-mb-2 flex min-h-11 flex-col">
+      <div data-undo className="-mb-2 flex min-h-11 flex-col">
         {last && (
           <button
             type="button"
-            onClick={() => void tap('deshacer', () => repo.remove(last.id))}
+            onClick={() => void tap('undo', () => repo.remove(last.id))}
             className="flex min-h-11 items-center justify-center text-sm font-semibold text-soft"
           >
             Deshacer último: {formatInt(last.ml)} ml

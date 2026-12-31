@@ -145,8 +145,8 @@ describe('cierre', () => {
     await log()
     await repos.profile.addInjury('Hombro')
     await repos.profile.addInjury('Codo')
-    const codo = (await repos.profile.injuries()).find((i) => i.name === 'Codo')!
-    await repos.profile.setInjuryActive(codo.id, false)
+    const elbow = (await repos.profile.injuries()).find((i) => i.name === 'Codo')!
+    await repos.profile.setInjuryActive(elbow.id, false)
     await db.injuries.add({ id: 'knee', name: 'Rodilla', isActive: true, createdAt: session.createdAt, updatedAt: session.createdAt })
     const { user } = open()
     await user.click(await screen.findByRole('button', { name: 'Subir dolor de hombro' }))
@@ -468,7 +468,7 @@ describe('pantalla del ejercicio y progreso', () => {
     expect(await screen.findByText('Lastre por sesión')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'RM estimado' }))
     expect(screen.getByText('Con tu peso de hoy (80 kg).')).toBeInTheDocument()
-    expect(screen.queryByTestId('linea-referencia')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('reference-line')).not.toBeInTheDocument()
     expect(screen.getByRole('img').getAttribute('aria-label')).toContain('25 kg')
   })
 

@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page, type Request } from '@playwright
 import type { ChildProcess } from 'node:child_process'
 import {
   activeDb, allSaved, closeDevices, confirmLeave, count, Device, dump, enterAs, entered, finishSession, GUEST,
-  importRoutine, kill, leave, NO_ROUTINES, PASSWORD, ROUTINE_CSV, rows, rutinaB, sections, seedGuest, signedOut, signIn,
+  importRoutine, kill, leave, NO_ROUTINES, PASSWORD, ROUTINE_CSV, rows, routineB, sections, seedGuest, signedOut, signIn,
   slowSync, startApi, startDay, TABLES, tickNext, uploaded, type Dump,
 } from './support'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
@@ -19,7 +19,7 @@ const API = `http://127.0.0.1:${API_PORT}`
 
 let api: ChildProcess | undefined
 
-const open = (browser: Browser, kind: 'iphone' | 'compu', target = API) =>
+const open = (browser: Browser, kind: 'iphone' | 'computer', target = API) =>
   Device.open(browser, kind, kind === 'iphone' ? 4183 : 4184, target)
 
 test.beforeEach(async () => {
@@ -86,13 +86,13 @@ async function shownLink(page: Page, title: string): Promise<string> {
 }
 
 test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro navegador', async ({ browser }) => {
-  const compu = await open(browser, 'compu')
-  await enterAs(compu.page, 'duenia')
-  await compu.page.getByRole('button', { name: 'Personas' }).click()
-  await compu.page.getByRole('button', { name: 'Link de contraseña para ana' }).click()
-  const resetPath = await shownLink(compu.page, 'Link de contraseña para ana')
-  await compu.page.getByRole('button', { name: 'Invitar a alguien' }).click()
-  const invitePath = await shownLink(compu.page, 'Invitación')
+  const computer = await open(browser, 'computer')
+  await enterAs(computer.page, 'duenia')
+  await computer.page.getByRole('button', { name: 'Personas' }).click()
+  await computer.page.getByRole('button', { name: 'Link de contraseña para ana' }).click()
+  const resetPath = await shownLink(computer.page, 'Link de contraseña para ana')
+  await computer.page.getByRole('button', { name: 'Invitar a alguien' }).click()
+  const invitePath = await shownLink(computer.page, 'Invitación')
 
   // la persona invitada ya venía usando la app sin cuenta
   const iphone = await open(browser, 'iphone')
@@ -116,11 +116,11 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
   await page.goto(resetPath)
   await expect(page.getByRole('heading', { name: 'Elegí una contraseña nueva' })).toBeVisible()
   await expect(page).toHaveURL(`${iphone.origin}/cuenta/link`)
-  await page.evaluate(() => Object.assign(window, { misma: true }))
+  await page.evaluate(() => Object.assign(window, { samePage: true }))
   await page.goto(invitePath)
   await expect(page.getByRole('heading', { name: 'Creá tu cuenta' })).toBeVisible()
   await expect(page).toHaveURL(`${iphone.origin}/cuenta/link`)
-  expect(await page.evaluate(() => 'misma' in window)).toBe(true)
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(true)
 
   await page.getByLabel('Usuario').fill('carla')
   await page.getByLabel('Contraseña').fill(PASSWORD)
@@ -144,9 +144,9 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
   expect(await dump(page)).toEqual(before)
   expect(await dump(page, GUEST)).toEqual(EMPTY)
 
-  await leave(compu.page)
-  await enterAs(compu.page, 'carla')
-  expect(await dump(compu.page)).toEqual(before)
+  await leave(computer.page)
+  await enterAs(computer.page, 'carla')
+  expect(await dump(computer.page)).toEqual(before)
 })
 
 test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin señal y con cambios sin subir', async ({ browser }) => {
@@ -183,7 +183,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   await enterAs(page, 'beto') // entra sin preguntas: en el espacio sin cuenta no hay nada
   await page.goto('/rutinas')
   await expect(page.getByText(NO_ROUTINES)).toBeVisible()
-  await importRoutine(page, rutinaB)
+  await importRoutine(page, routineB)
   await uploaded(page)
   expect(await routineNames(page)).toEqual(['Rutina b'])
   expect(await count(page, 'sessions')).toBe(0)
@@ -202,12 +202,12 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   expect(await dump(page, GUEST)).toEqual(EMPTY)
 
   // y en el servidor quedó cada cosa en su cuenta
-  const compu = await open(browser, 'compu')
-  await enterAs(compu.page, 'ana')
-  expect(await dump(compu.page)).toEqual(ofAna)
-  await leave(compu.page)
-  await enterAs(compu.page, 'beto')
-  expect(await dump(compu.page)).toEqual(ofBeto)
+  const computer = await open(browser, 'computer')
+  await enterAs(computer.page, 'ana')
+  expect(await dump(computer.page)).toEqual(ofAna)
+  await leave(computer.page)
+  await enterAs(computer.page, 'beto')
+  expect(await dump(computer.page)).toEqual(ofBeto)
 })
 
 test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarlas', async ({ browser }) => {
@@ -261,7 +261,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
       }),
     GUEST,
   )
-  await seedGuest(page, () => importRoutine(page, rutinaB)) // empieza recargando: `localStorage` vuelve a andar
+  await seedGuest(page, () => importRoutine(page, routineB)) // empieza recargando: `localStorage` vuelve a andar
   await signIn(page, 'beto')
   await expect(page.getByText('En este teléfono hay 1 rutina sin cuenta.')).toBeVisible()
   const guest = await dump(page, GUEST)
@@ -351,17 +351,17 @@ test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser
 test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenando y vuelve a entrar sin perder nada', async ({ browser }) => {
   const NEXT = 'otra-clave-de-prueba'
   const iphone = await open(browser, 'iphone')
-  const compu = await open(browser, 'compu')
+  const computer = await open(browser, 'computer')
   await enterAs(iphone.page, 'ana')
   await importRoutine(iphone.page, ROUTINE_CSV)
   await uploaded(iphone.page)
-  await enterAs(compu.page, 'ana')
+  await enterAs(computer.page, 'ana')
 
-  await compu.page.getByRole('button', { name: 'Cambiar contraseña' }).click()
-  await compu.page.getByLabel('Contraseña actual').fill(PASSWORD)
-  await compu.page.getByLabel('Contraseña nueva').fill(NEXT)
-  await compu.page.getByRole('button', { name: 'Guardar contraseña' }).click()
-  await expect(compu.page.getByText('Listo: cambiaste la contraseña.')).toBeVisible()
+  await computer.page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  await computer.page.getByLabel('Contraseña actual').fill(PASSWORD)
+  await computer.page.getByLabel('Contraseña nueva').fill(NEXT)
+  await computer.page.getByRole('button', { name: 'Guardar contraseña' }).click()
+  await expect(computer.page.getByText('Listo: cambiaste la contraseña.')).toBeVisible()
 
   const page = iphone.page
   const expired = page.getByText('Poné tu contraseña para seguir sincronizando.')
@@ -386,9 +386,9 @@ test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenan
   await expect(expired).toBeHidden()
   await allSaved(page)
 
-  await compu.page.reload() // el que la cambió sigue adentro: le llega el entrenamiento
-  await expect.poll(() => count(compu.page, 'setLogs'), { timeout: 20_000 }).toBe(2)
-  const synced = await dump(compu.page)
+  await computer.page.reload() // el que la cambió sigue adentro: le llega el entrenamiento
+  await expect.poll(() => count(computer.page, 'setLogs'), { timeout: 20_000 }).toBe(2)
+  const synced = await dump(computer.page)
   expect(synced).toEqual(await dump(page))
   expect(synced.sessions).toHaveLength(1)
 })

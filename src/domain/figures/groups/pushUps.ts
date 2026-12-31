@@ -81,7 +81,7 @@ export function explosive(name: string, knees: boolean, cues: string[], toeY = 1
   }
 }
 
-export const FLEXIONES: BodyFigure[] = [
+export const PUSH_UPS: BodyFigure[] = [
   explosive('Flexiones explosivas', false, [
     'Las manos despegan del piso en cada repetición.',
     'Cuerpo en una línea, sin hundir la cadera.',

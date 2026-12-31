@@ -91,7 +91,7 @@ describe('resumen', () => {
 describe('cerrar la sesión', () => {
   test('guardar y terminar cierra la sesión con talón 3 y rodilla 1', async () => {
     await logAll(squat)
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
     await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
     await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
@@ -100,7 +100,7 @@ describe('cerrar la sesión', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
 
     await screen.findByText('Inicio')
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
     const saved = (await db.sessions.get(session.id))!
     expect(saved.finishedAt).toBeDefined()
     expect(saved).toMatchObject({ heelPain: 3, kneePain: 1, notes: 'Costó la última serie' })
@@ -177,9 +177,9 @@ describe('cerrar la sesión', () => {
   })
 
   test('el botón de volver lleva al día', async () => {
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('link', { name: 'Volver al día' }))
-    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
     expect(await repos.sessions.getOpen()).toBeDefined()
   })
 })
@@ -237,9 +237,9 @@ describe('sesión sin ninguna serie', () => {
   })
 
   test('Descartar sesión la borra y vuelve al inicio', async () => {
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await repos.sessions.getOpen()).toBeUndefined()
     expect(await db.sessions.count()).toBe(0)
   })
@@ -265,11 +265,11 @@ describe('con otra rutina activa', () => {
   test('resume y guarda la sesión con los ejercicios de su propia rutina', async () => {
     await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
     await logAll(squat)
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Resumen de la sesión' })).getByText('1/3')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await db.sessions.get(session.id))?.finishedAt).toBeDefined()
   })
 })
@@ -361,18 +361,18 @@ describe('propuesta de RM', () => {
   })
 
   test('se puede terminar sin responder', async () => {
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     await card('Back Squat')
     await user.click(screen.getByRole('button', { name: 'Terminar sin responder' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await stored()).toHaveLength(1)
   })
 
   test('si los RM no se pueden leer, no propone nada y el cierre anda igual', async () => {
     const list = vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('falla'))
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Guardar y terminar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(screen.queryByText('¿Actualizás tu RM?')).not.toBeInTheDocument()
     list.mockRestore()
   })

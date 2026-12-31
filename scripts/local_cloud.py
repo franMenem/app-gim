@@ -105,10 +105,10 @@ def start_postgres(data: Path, sockets: str) -> str:
         return f"postgresql://postgres@/{name}?host={sockets}"
 
     with psycopg.connect(url("postgres"), autocommit=True) as conn:
-        if not conn.execute("select 1 from pg_database where datname = 'nube'").fetchone():
-            conn.execute("create database nube")
-    migrate(url("nube"))
-    return url("nube")
+        if not conn.execute("select 1 from pg_database where datname = 'cloud'").fetchone():
+            conn.execute("create database cloud")
+    migrate(url("cloud"))
+    return url("cloud")
 
 
 def how_to_enter(url: str) -> str:
@@ -187,7 +187,7 @@ def run(lan: bool) -> None:
         if built.returncode != 0:
             raise Problem(f"La app no compiló:\n{built.stdout}{built.stderr}")
 
-        sockets = tempfile.mkdtemp(prefix="gymnube-", dir="/tmp")  # corta: la ruta de un socket tiene un máximo
+        sockets = tempfile.mkdtemp(prefix="gymcloud-", dir="/tmp")  # corta: la ruta de un socket tiene un máximo
         data = FOLDER / "pg"
         children: list[subprocess.Popen] = []
         try:

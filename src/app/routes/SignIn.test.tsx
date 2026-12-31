@@ -78,7 +78,7 @@ function renderSignIn({ strict = false } = {}) {
 }
 
 function Location() {
-  return <div data-testid="ubicacion">{useLocation().pathname}</div>
+  return <div data-testid="location">{useLocation().pathname}</div>
 }
 
 /** La app entera abierta en `path`. */
@@ -134,7 +134,7 @@ async function enterAs(view: View, password = PASSWORD, username = 'ana') {
 const paths = () => device.requests.map(r => r.path)
 const released = () => waitFor(async () => expect(await questionOpen()).toBe(false))
 const question = () => screen.findByRole('group', { name: /¿Son tuyas\?/ })
-const entrar = () => screen.getByRole('button', { name: 'Entrar' })
+const signIn = () => screen.getByRole('button', { name: 'Entrar' })
 
 describe('la puerta', () => {
   test.each(['/', '/rutinas', '/rutinas/agregar', '/cuenta', '/dia/x', '/no-existe'])(
@@ -144,7 +144,7 @@ describe('la puerta', () => {
       expect(screen.getByRole('heading', { name: 'Gimnasio', level: 1 })).toBeInTheDocument()
       expect(screen.getByLabelText('Contraseña')).toBeInTheDocument()
       expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
-      await waitFor(() => expect(screen.getByTestId('ubicacion').textContent).toBe('/'))
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
     },
   )
 
@@ -190,7 +190,7 @@ describe('la puerta', () => {
     expect(await screen.findByRole('heading', { name: 'Mía' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Empezar lunes' }))
-    await waitFor(() => expect(screen.getByTestId('ubicacion').textContent).toMatch(/^\/dia\//))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/dia\//))
   })
 })
 
@@ -207,7 +207,7 @@ describe('el formulario', () => {
     expect(password).toHaveAttribute('type', 'password')
     expect(password).toHaveAttribute('name', 'password')
     expect(password).toHaveAttribute('autocomplete', 'current-password')
-    expect(entrar()).toBeDisabled()
+    expect(signIn()).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
     expect(screen.queryByText('Pedile un link a quien te invitó.')).not.toBeInTheDocument()
     await view.user.click(screen.getByRole('button', { name: '¿Olvidaste la contraseña?' }))
@@ -232,7 +232,7 @@ describe('el formulario', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveValue('')
     expect(screen.getByLabelText('Usuario')).toHaveValue('ana')
     await view.user.type(screen.getByLabelText('Contraseña'), PASSWORD)
-    await view.user.click(entrar())
+    await view.user.click(signIn())
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(screen.getByLabelText('Contraseña')).toHaveValue('')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -247,7 +247,7 @@ describe('el formulario', () => {
   test('dos toques seguidos en Entrar hacen un solo pedido', async () => {
     const view = renderSignIn()
     await fillLogin(view)
-    const form = entrar().closest('form')!
+    const form = signIn().closest('form')!
     act(() => {
       fireEvent.submit(form)
       fireEvent.submit(form)
@@ -279,7 +279,7 @@ describe('un entrenamiento sin cuenta abierto', () => {
   async function canEnter(view: View) {
     await waitFor(() => expect(screen.queryByText(LEFT_OPEN)).not.toBeInTheDocument())
     await fillLogin(view)
-    expect(entrar()).toBeEnabled()
+    expect(signIn()).toBeEnabled()
     expect(await rest()).toEqual([undefined, undefined])
   }
 
@@ -289,8 +289,8 @@ describe('un entrenamiento sin cuenta abierto', () => {
     expect(await screen.findByText(OPEN)).toBeInTheDocument()
     await fillLogin(view)
     expect(screen.getByLabelText('Contraseña')).toHaveValue(PASSWORD)
-    expect(entrar()).toBeDisabled()
-    expect(entrar()).toHaveAccessibleDescription(/antes de entrar/)
+    expect(signIn()).toBeDisabled()
+    expect(signIn()).toHaveAccessibleDescription(/antes de entrar/)
   })
 
   /** Pasa el rato en el que un segundo toque no cuenta. */

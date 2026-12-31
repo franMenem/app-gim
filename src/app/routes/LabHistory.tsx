@@ -24,11 +24,11 @@ function labsNote(list: Measurement[]): string | null {
 
 export function LabHistory() {
   useFromTop()
-  const { id, resultado } = useParams()
+  const { id, resultId } = useParams()
   const fromDetail = !!(useLocation().state as { fromDetail?: boolean } | null)?.fromDetail
   const report = useLabReport(id)
   const reports = useLabReports()
-  const target = report?.results.find((r) => r.id === resultado)
+  const target = report?.results.find((r) => r.id === resultId)
   const list = report && target && reports ? measurements(reports, target) : undefined
   const back = report === null ? '/analisis' : `/analisis/${id}`
 

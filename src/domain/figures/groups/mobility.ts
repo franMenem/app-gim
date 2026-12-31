@@ -1,7 +1,7 @@
 /* Tanda 4: movilidad, liberación y respiración. */
 import type { BodyFigure, Figure, Gear, Phase, Pose, Pt, Shape, SketchFigure } from '../types'
 import { anchoredBand, feet, legThrough, lower, reps, variant } from './common'
-import { arrow, FROM_ABOVE, PRIMEROS_PLANOS, ring, stroke, under, type Roller } from './closeUp'
+import { arrow, FROM_ABOVE, CLOSE_UPS, ring, stroke, under, type Roller } from './closeUp'
 import { side, SIDE_STAND } from './knee'
 
 const line = (...points: Pt[]): Gear => ({ kind: 'path', points, width: 3 })
@@ -653,12 +653,12 @@ const sideRotation: BodyFigure = {
   cues: ['Codo doblado a 90° y pegado al costado.', 'Solo gira el antebrazo.', 'Mancuerna liviana y sin dolor.'],
 }
 
-export const MOVILIDAD: Figure[] = [
+export const MOBILITY: Figure[] = [
   ...topViews, sideRotation,
   quadAndAnkle, sideAndAlphabet, standingFlexor, quadCars, hydrants, benchSplit, strapHamstring,
   ...releases,
   hipCars('CARs de cadera y tobillo', true, ['Rango máximo y controlado, sin mover la pelvis.', 'Sumá un círculo de tobillo.', 'Agarrate de la pared.']),
   hipCars('CARs de cadera', false, ['Rango máximo y controlado, sin mover la pelvis.', 'Agarrate de la pared.']),
   shoulderCars, dorsiflexion, bandDorsiflexion, ...breaths, couch, lowLunge, halfSplit, chest,
-  cossack, columnCossack, ...PRIMEROS_PLANOS,
+  cossack, columnCossack, ...CLOSE_UPS,
 ]

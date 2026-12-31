@@ -275,17 +275,17 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
 
       <div className="flex flex-1 flex-col gap-4 p-4 pb-8">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ed-nombre" className={labelClass}>Nombre</label>
+          <label htmlFor="ed-name" className={labelClass}>Nombre</label>
           <input
-            id="ed-nombre"
+            id="ed-name"
             value={name}
             placeholder={isNew ? 'Nombre del ejercicio' : undefined}
             onChange={(e) => { setName(e.target.value); clearError('name') }}
             aria-invalid={errors.name !== undefined}
-            aria-describedby={errors.name ? 'ed-nombre-error' : undefined}
+            aria-describedby={errors.name ? 'ed-name-error' : undefined}
             className={inputClass}
           />
-          {errors.name && <p id="ed-nombre-error" className={errorClass}>{errors.name}</p>}
+          {errors.name && <p id="ed-name-error" className={errorClass}>{errors.name}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -332,41 +332,41 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor="ed-grupo" className={labelClass}>Superserie</label>
+          <label htmlFor="ed-group" className={labelClass}>Superserie</label>
           <div className="relative">
             {/* en WebKit un texto largo se sale del selector y ensancha la página; recortarse a sí mismo no toca el anillo de foco */}
             <select
-              id="ed-grupo"
+              id="ed-group"
               value={group}
               onChange={(e) => setGroup(e.target.value)}
-              aria-describedby={showsFull ? 'ed-grupo-entero' : undefined}
+              aria-describedby={showsFull ? 'ed-group-full' : undefined}
               className={`${inputClass} appearance-none overflow-hidden pr-11`}
             >
               {options.map((o) => <option key={o.value} value={o.value}>{o.short}</option>)}
             </select>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg>
           </div>
-          {showsFull && <p id="ed-grupo-entero" className="m-0 text-sm [overflow-wrap:anywhere]">{chosen.label}</p>}
+          {showsFull && <p id="ed-group-full" className="m-0 text-sm [overflow-wrap:anywhere]">{chosen.label}</p>}
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ed-carga" className={labelClass}>Carga objetivo</label>
+          <label htmlFor="ed-load" className={labelClass}>Carga objetivo</label>
           <input
-            id="ed-carga"
+            id="ed-load"
             value={targetLoad}
             onChange={(e) => setTargetLoad(e.target.value)}
-            aria-describedby={loadNotices.length ? 'ed-carga-ayuda ed-carga-avisos' : 'ed-carga-ayuda'}
+            aria-describedby={loadNotices.length ? 'ed-load-help ed-load-warnings' : 'ed-load-help'}
             className={inputClass}
           />
-          <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
+          <span id="ed-load-help" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
           {/* siempre montado para que se anuncien los avisos; vacío, el margen le saca su lugar */}
-          <div id="ed-carga-avisos" aria-live="polite" className="flex flex-col gap-1 empty:-mt-1.5">
+          <div id="ed-load-warnings" aria-live="polite" className="flex flex-col gap-1 empty:-mt-1.5">
             {loadNotices.map((notice) => <p key={notice} className="m-0 text-[13px] font-semibold text-warn">{notice}</p>)}
           </div>
         </div>
 
-        <div role="group" aria-labelledby="ed-descanso" className="flex flex-col gap-2">
-          <span id="ed-descanso" className={labelClass}>Descanso después de este ejercicio</span>
+        <div role="group" aria-labelledby="ed-rest" className="flex flex-col gap-2">
+          <span id="ed-rest" className={labelClass}>Descanso después de este ejercicio</span>
           <div className="flex flex-wrap gap-2">
             {[...REST_PRESETS, 'other' as const].map((mode) => {
               const pressed = rest.mode === mode
@@ -399,9 +399,9 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ed-nota" className={labelClass}>Nota técnica</label>
+          <label htmlFor="ed-note" className={labelClass}>Nota técnica</label>
           <textarea
-            id="ed-nota"
+            id="ed-note"
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -409,8 +409,8 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
           />
         </div>
 
-        <section aria-labelledby="ed-alternativas" className="flex flex-col gap-2">
-          <h2 id="ed-alternativas" className={`m-0 ${labelClass}`}>Alternativas</h2>
+        <section aria-labelledby="ed-alternatives" className="flex flex-col gap-2">
+          <h2 id="ed-alternatives" className={`m-0 ${labelClass}`}>Alternativas</h2>
           <ul className="m-0 flex list-none flex-col rounded-xl border border-line bg-surface p-0">
             {alternatives.map((alt, index) => (
               <li key={`${alt.name}-${index}`} className="flex min-h-[52px] items-center gap-2 border-b border-line py-1.5 pl-3.5 pr-1">

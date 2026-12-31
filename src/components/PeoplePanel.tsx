@@ -139,7 +139,7 @@ function PersonRow({ person, busy, onReset, onAccess }: {
       </p>
       {confirming ? (
         <Confirm
-          id={`suspender-${id}`}
+          id={`suspend-${id}`}
           text={`¿Suspender a ${username}? No va a poder sincronizar. No se borra nada.`}
           busy={busy}
           onCancel={closeConfirm}
@@ -210,8 +210,8 @@ function LinkBox({ shown: { title, lasts, url } }: { shown: Shown }) {
   }
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="personas-link" className={box}>
-      <p id="personas-link" className="m-0 text-sm font-semibold">{title}</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="people-link" className={box}>
+      <p id="people-link" className="m-0 text-sm font-semibold">{title}</p>
       <p className="m-0 text-sm text-soft">Sirve una sola vez y dura {lasts}.</p>
       <input aria-label="Link" readOnly value={url} onFocus={(e) => e.target.select()} className={inputClass} />
       <div className={canShare ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>

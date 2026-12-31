@@ -78,7 +78,7 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   const estimate = typedKg !== undefined && (offered || !current) ? proposalFor(bodyweight!.logs, undefined, now, body) : offered
   // contra qué se compara: con "Revisar", lo que se ve hoy, que es solo el lastre
   const shown = review ? rmOf(current, undefined) : rmOf(current, body)
-  const beforeKg = bodyweight ? (review ? current.weightKg : (shown.lastreKg ?? currentKg)) : currentKg
+  const beforeKg = bodyweight ? (review ? current.weightKg : (shown.addedKg ?? currentKg)) : currentKg
   /** "Revisar" de un RM estimado: el mismo cálculo con las series de los últimos 90 días, contando el cuerpo. */
   const again = review && current.source === 'estimated' && body ? proposalFor(bodyweight!.logs, undefined, now, body) : undefined
   const [usedAgain, setUsedAgain] = useState(false)
@@ -196,9 +196,9 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
             <div className="flex flex-col gap-1.5">
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-muted">
                 Tu peso (kg)
-                <input value={weightText} onChange={(e) => { setWeightText(e.target.value); setAsked(false) }} inputMode="decimal" aria-describedby="ayuda-peso" className="h-14 rounded-xl border border-line bg-ground px-3 text-xl font-semibold text-fg" />
+                <input value={weightText} onChange={(e) => { setWeightText(e.target.value); setAsked(false) }} inputMode="decimal" aria-describedby="weight-help" className="h-14 rounded-xl border border-line bg-ground px-3 text-xl font-semibold text-fg" />
               </label>
-              <span id="ayuda-peso" className="text-sm text-muted">Opcional. Se guarda también en tu perfil.</span>
+              <span id="weight-help" className="text-sm text-muted">Opcional. Se guarda también en tu perfil.</span>
             </div>
           )}
           {again && (

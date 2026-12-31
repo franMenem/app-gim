@@ -146,7 +146,7 @@ describe('lista', () => {
     const magnesio = await create('Magnesio', '22:00', [1, 3, 5])
     const paused = await create('Vitamina D', '10:00', [7])
     await repos.reminders.setActive(paused.id, false)
-    const { user, ubicacion } = renderReminders()
+    const { user, currentPath } = renderReminders()
     expect(await screen.findByText('9:00 · todos los días')).toBeInTheDocument()
     expect(screen.getByText('22:00 · lun, mié y vie')).toBeInTheDocument()
     expect(screen.getByText('10:00 · dom · en pausa')).toBeInTheDocument()
@@ -158,7 +158,7 @@ describe('lista', () => {
     expect((await repos.reminders.get(magnesio.id))!.isActive).toBe(false)
 
     await user.click(screen.getByRole('link', { name: /Magnesio/ }))
-    expect(ubicacion()).toBe(`/avisos/${magnesio.id}`)
+    expect(currentPath()).toBe(`/avisos/${magnesio.id}`)
   })
 
   test('los que están en pausa van al final', async () => {
@@ -176,9 +176,9 @@ describe('lista', () => {
     [/Historial/, '/avisos/historial'],
     ['Volver a Hoy', '/'],
   ] as const)('%s lleva a %s', async (name, path) => {
-    const { user, ubicacion } = renderReminders()
+    const { user, currentPath } = renderReminders()
     await user.click(await screen.findByRole('link', { name }))
-    expect(ubicacion()).toBe(path)
+    expect(currentPath()).toBe(path)
   })
 
   test('sin avisos lo dice', async () => {

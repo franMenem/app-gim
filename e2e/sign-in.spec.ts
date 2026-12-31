@@ -18,7 +18,7 @@ const API = `http://127.0.0.1:${API_PORT}`
 
 let api: ChildProcess | undefined
 
-const open = (browser: Browser, kind: 'iphone' | 'compu', target = API) =>
+const open = (browser: Browser, kind: 'iphone' | 'computer', target = API) =>
   Device.open(browser, kind, kind === 'iphone' ? 4186 : 4187, target)
 
 test.beforeEach(async () => {
@@ -169,9 +169,9 @@ test('sumar los datos y quedarse sin sincronizar: Hoy deja empezar, y al volver 
   const mine = await dump(page)
   expect(mine.setLogs).toHaveLength(1)
 
-  const compu = await open(browser, 'compu')
-  await enterAs(compu.page, 'ana')
-  expect(await dump(compu.page)).toEqual(mine)
+  const computer = await open(browser, 'computer')
+  await enterAs(computer.page, 'ana')
+  expect(await dump(computer.page)).toEqual(mine)
 })
 
 test('cancelar la pregunta y entrar con otra cuenta sin sumar deja los datos sin cuenta', async ({ browser }) => {

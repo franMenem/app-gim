@@ -669,7 +669,7 @@ const variants: BodyFigure[] = [
   }),
 ]
 
-export const RODILLA: BodyFigure[] = [
+export const KNEE: BodyFigure[] = [
   clamshell, bridge, bandBridge, oneLegBridge, towelCurl, brakeDrop, stepRaise, frontStep, ...balances, ...passing, yBalance, ...yVariants, ...hinges,
   legExtension, bandExtension, legPress, tke, cableTke, ...monsters, stepDown, wallStepDown, peterson,
   sideLunge, shortLunge, sumoSquat, sled, treadmill, copenhagen, kneeCopenhagen, ...variants,

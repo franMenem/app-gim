@@ -18,12 +18,12 @@ export async function resetDb(): Promise<void> {
 
 function LocationProbe() {
   const { pathname } = useLocation()
-  return <div data-testid="ubicacion">{pathname}</div>
+  return <div data-testid="location">{pathname}</div>
 }
 
 /**
  * Monta pantallas con rutas reales sobre una MemoryRouter. `routes` mapea ruta → elemento; las rutas que
- * no se pasan quedan con un marcador vacío para poder comprobar a dónde se navegó con `ubicacion()`.
+ * no se pasan quedan con un marcador vacío para poder comprobar a dónde se navegó con `currentPath()`.
  */
 export function renderScreen(initialPath: string, routes: Record<string, ReactElement>) {
   const user = userEvent.setup()
@@ -38,8 +38,8 @@ export function renderScreen(initialPath: string, routes: Record<string, ReactEl
       </MemoryRouter>
     </ReposProvider>,
   )
-  const ubicacion = () => view.getByTestId('ubicacion').textContent
-  return { user, ubicacion, ...view }
+  const currentPath = () => view.getByTestId('location').textContent
+  return { user, currentPath, ...view }
 }
 
 /** Importa la rutina de ejemplo (queda activa) y devuelve su árbol. */

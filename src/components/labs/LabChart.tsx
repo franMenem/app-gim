@@ -142,10 +142,10 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
           )
         })}
         {points.slice(1).map((p, i) => joined(points[i].m, p.m) && (
-          <line key={i} data-testid="union" x1={points[i].x} y1={points[i].y} x2={p.x} y2={p.y} strokeWidth="2" className="stroke-muted" />
+          <line key={i} data-testid="link" x1={points[i].x} y1={points[i].y} x2={p.x} y2={p.y} strokeWidth="2" className="stroke-muted" />
         ))}
         {points.map((p, i) => (
-          <g key={i} data-testid="punto" className={p.outside ? 'text-power' : 'text-fg'}>
+          <g key={i} data-testid="point" className={p.outside ? 'text-power' : 'text-fg'}>
             <Shape kind={labs.get(labKey(p.m))!.shape} x={p.x} y={p.y} />
             {values.has(p) && <text {...values.get(p)} textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">{p.label}</text>}
             {dates.has(p) && <text x={p.x} y="190" textAnchor="middle" fontSize="12" className="fill-muted">{shortDay(p.m.report.day)}</text>}

@@ -167,8 +167,8 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const countedMaxes = restoredMaxes !== undefined && (restoredMaxes > 0 || hasMaxes) ? restoredMaxes : undefined
 
   return (
-    <section aria-labelledby="respaldo-titulo" className="flex flex-col gap-2.5">
-      <h2 id="respaldo-titulo" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Respaldo</h2>
+    <section aria-labelledby="backup-title" className="flex flex-col gap-2.5">
+      <h2 id="backup-title" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Respaldo</h2>
       <ListCard>
         <ListRow label="Hacer respaldo" detail={detail} chevron disabled={busy || !backupFile} onClick={doBackup} />
         <ListRow

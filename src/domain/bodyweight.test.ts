@@ -66,23 +66,23 @@ describe('qué ejercicios cuentan el cuerpo', () => {
 describe('el RM', () => {
   test('con peso corporal, el total es el del día del RM y el lastre de hoy usa el peso actual', () => {
     const body = bodyOf(weight('2026-11-01', 80), weight('2026-12-15', 90))
-    expect(rmOf(max(30), body)).toMatchObject({ totalKg: 110, lastreKg: 20, base: { totalKg: 110, bodyKg: 90 } })
-    expect(rmOf(max(30), bodyOf(weight('2026-11-01', 80), weight('2026-12-15', 75)))).toMatchObject({ lastreKg: 35 })
+    expect(rmOf(max(30), body)).toMatchObject({ totalKg: 110, addedKg: 20, base: { totalKg: 110, bodyKg: 90 } })
+    expect(rmOf(max(30), bodyOf(weight('2026-11-01', 80), weight('2026-12-15', 75)))).toMatchObject({ addedKg: 35 })
   })
 
   test('si el total no llega al peso actual, dice cuánta ayuda falta', () => {
     const body = bodyOf(weight('2026-11-01', 80), weight('2026-12-15', 90))
-    expect(rmOf(max(0), body)).toMatchObject({ lastreKg: 0, missingKg: 10, totalKg: 80 })
+    expect(rmOf(max(0), body)).toMatchObject({ addedKg: 0, missingKg: 10, totalKg: 80 })
   })
 
   test('un RM viejo (sin marca) se sigue leyendo como lastre', () => {
-    expect(rmOf(max(30, { countsBody: undefined }), at80)).toMatchObject({ old: true, lastreKg: 30, base: 30 })
+    expect(rmOf(max(30, { countsBody: undefined }), at80)).toMatchObject({ old: true, addedKg: 30, base: 30 })
   })
 
   test('sin contar el cuerpo, un RM de 0 es como no tener', () => {
     expect(rmOf(max(0), undefined).max).toBeUndefined()
     expect(rmOf(max(0, { countsBody: undefined }), at80).max).toBeUndefined()
-    expect(rmOf(max(30), undefined)).toMatchObject({ lastreKg: 30, base: 30, old: false })
+    expect(rmOf(max(30), undefined)).toMatchObject({ addedKg: 30, base: 30, old: false })
   })
 
   test('la línea del total', () => {
@@ -162,7 +162,7 @@ describe('estimar y proponer con peso corporal', () => {
     const body = bodyOf(weight('2026-11-01', 80), weight('2026-12-15', 90))
     const current = max(30)
     const proposal = proposalFor([set(20, 5)], current, NOW, body)!
-    expect([rmOf(current, body).lastreKg, proposal.kg]).toEqual([20, 38])
+    expect([rmOf(current, body).addedKg, proposal.kg]).toEqual([20, 38])
   })
 
   test('no propone si el total no sube, si da negativo, si el número es el mismo o con un RM viejo', () => {
@@ -212,7 +212,7 @@ describe('de qué día es el peso', () => {
 test('sin poder leer el perfil, un RM que cuenta el cuerpo no se sabe y uno de lastre se lee igual', () => {
   expect(rmOf(max(30), 'unknown')).toEqual({ max: max(30), old: false, unknown: true, base: 'unknown' })
   const plain = { ...max(30), countsBody: undefined }
-  expect(rmOf(plain, 'unknown')).toMatchObject({ lastreKg: 30, base: 30 })
+  expect(rmOf(plain, 'unknown')).toMatchObject({ addedKg: 30, base: 30 })
 })
 
 describe('un porcentaje distinto en cada serie, con peso corporal', () => {

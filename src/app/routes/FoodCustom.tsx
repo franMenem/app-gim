@@ -96,11 +96,11 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
 
   async function save(data: CustomFoodData) {
     const { id } = await (code === undefined ? repo.saveCustomFood(data, food?.id) : repo.saveFoodForCode(data, code))
-    const pasos = stepsBack(state)
+    const steps = stepsBack(state)
     // en los dos casos "atrás" no vuelve al formulario
-    return food && pasos > 0
+    return food && steps > 0
       ? () => navigate(-1)
-      : () => navigate(targetAmountPath(target, id), { replace: true, state: { pasos } })
+      : () => navigate(targetAmountPath(target, id), { replace: true, state: { pasos: steps } })
   }
 
   async function remove(id: string) {
@@ -135,8 +135,8 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
         options={[['g', 'Sólido (g)'], ['ml', 'Líquido (ml)']]}
         onChange={(measure) => change({ measure })}
       />
-      <div role="group" aria-labelledby="etiqueta-dice" className="flex flex-col gap-1.5">
-        <span id="etiqueta-dice" className="text-sm font-semibold text-soft">La etiqueta dice los valores</span>
+      <div role="group" aria-labelledby="label-states" className="flex flex-col gap-1.5">
+        <span id="label-states" className="text-sm font-semibold text-soft">La etiqueta dice los valores</span>
         <Segmented
           value={draft.basis}
           options={[['hundred', `Cada 100 ${draft.measure}`], ['portion', 'Por porción']]}
@@ -168,7 +168,7 @@ type TextFieldProps = {
 
 function TextField({ label, name, value, onChange, error, unit, hint, decimal }: TextFieldProps) {
   const id = useId()
-  const hintId = `${id}-ayuda`
+  const hintId = `${id}-hint`
   const errorId = `${id}-error`
   return (
     <div className="flex flex-col gap-1.5">

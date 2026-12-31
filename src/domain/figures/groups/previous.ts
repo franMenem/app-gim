@@ -2,12 +2,12 @@
 import type { BodyFigure } from '../types'
 import { BASE } from './base'
 import { CORE } from './core'
-import { CORRER } from './running'
-import { FUERZA } from './strength'
-import { MOVILIDAD } from './mobility'
-import { RODILLA } from './knee'
+import { RUNNING } from './running'
+import { STRENGTH } from './strength'
+import { MOBILITY } from './mobility'
+import { KNEE } from './knee'
 
-const all = [...BASE, ...FUERZA, ...RODILLA, ...CORE, ...MOVILIDAD, ...CORRER]
+const all = [...BASE, ...STRENGTH, ...KNEE, ...CORE, ...MOBILITY, ...RUNNING]
 
 /** Una figura de cuerpo entero por su nombre exacto. */
 export function previous(name: string): BodyFigure {

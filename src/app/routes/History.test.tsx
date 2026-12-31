@@ -17,7 +17,7 @@ const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
 
 function Probe() {
   const { pathname, state } = useLocation()
-  return <div data-testid="ubicacion">{pathname}|{JSON.stringify(state)}</div>
+  return <div data-testid="location">{pathname}|{JSON.stringify(state)}</div>
 }
 
 function renderHistory(key: string, state?: unknown) {
@@ -33,7 +33,7 @@ function renderHistory(key: string, state?: unknown) {
       </MemoryRouter>
     </ReposProvider>,
   )
-  return { user, ubicacion: () => view.getByTestId('ubicacion').textContent, ...view }
+  return { user, currentPath: () => view.getByTestId('location').textContent, ...view }
 }
 
 let counter = 0
@@ -106,10 +106,10 @@ describe('con historial', () => {
     expect(chart.querySelector('polyline')).toHaveAttribute('stroke-width', '2')
     expect(chart.querySelectorAll('circle')).toHaveLength(5)
     expect(screen.queryByText(/leyenda/i)).not.toBeInTheDocument()
-    expect(chart.querySelectorAll('text.etiqueta-ultimo')).toHaveLength(1)
-    expect(chart.querySelector('text.etiqueta-ultimo')).toHaveTextContent('72,5 kg')
-    expect(screen.getAllByTestId('marca-y')).toHaveLength(4)
-    const ticks = screen.getAllByTestId('marca-y').map((t) => Number((t.textContent ?? '').replace(',', '.')))
+    expect(chart.querySelectorAll('text.last-value-label')).toHaveLength(1)
+    expect(chart.querySelector('text.last-value-label')).toHaveTextContent('72,5 kg')
+    expect(screen.getAllByTestId('y-tick')).toHaveLength(4)
+    const ticks = screen.getAllByTestId('y-tick').map((t) => Number((t.textContent ?? '').replace(',', '.')))
     expect(ticks[0]).toBeLessThanOrEqual(70)
     expect(ticks[3]).toBeGreaterThanOrEqual(72.5)
   })
@@ -117,7 +117,7 @@ describe('con historial', () => {
   test('tocar un punto muestra su fecha y valor, y tocar otro o afuera lo cambia o lo oculta', async () => {
     const { user } = renderHistory('back squat')
     await screen.findByRole('img', { name: /Peso de trabajo/ })
-    const targets = screen.getAllByTestId('punto-tactil')
+    const targets = screen.getAllByTestId('touch-point')
     expect(targets).toHaveLength(5)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
@@ -135,7 +135,7 @@ describe('con historial', () => {
 
     await user.click(targets[4])
     expect(screen.getByRole('tooltip')).toHaveTextContent('72,5 kg')
-    await user.click(screen.getByTestId('fondo-grafico'))
+    await user.click(screen.getByTestId('chart-background'))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
@@ -143,7 +143,7 @@ describe('con historial', () => {
     for (let i = 0; i < 9; i++) await addSession('Back Squat', `extra${i}`, 50 + i * 7, [[60 + i, 5]])
     renderHistory('back squat')
     await screen.findByRole('img', { name: /Peso de trabajo/ })
-    const targets = screen.getAllByTestId('punto-tactil')
+    const targets = screen.getAllByTestId('touch-point')
     expect(targets).toHaveLength(12) // las últimas 12 sesiones
     for (const target of targets) expect(Number(target.getAttribute('width'))).toBeGreaterThanOrEqual(44)
     // las áreas no se pisan entre sí
@@ -194,7 +194,7 @@ describe('otras unidades y casos', () => {
     renderHistory('dominadas')
     const chart = await screen.findByRole('img', { name: /Repeticiones por sesión/ })
     expect(chart.getAttribute('aria-label')).toContain('8 reps')
-    expect(chart.querySelector('text.etiqueta-ultimo')).toHaveTextContent('8 reps')
+    expect(chart.querySelector('text.last-value-label')).toHaveTextContent('8 reps')
     const list = screen.getByRole('list', { name: 'Sesiones' })
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('8 7')
   })
@@ -217,9 +217,9 @@ describe('otras unidades y casos', () => {
 
   test('el botón de volver regresa a la pantalla anterior', async () => {
     await addSession('Remo', 'r1', 4, [[50, 8]])
-    const { user, ubicacion } = renderHistory('remo')
+    const { user, currentPath } = renderHistory('remo')
     await user.click(await screen.findByRole('button', { name: 'Volver' }))
-    expect(ubicacion()).toBe('/|null')
+    expect(currentPath()).toBe('/|null')
   })
 })
 
@@ -240,10 +240,10 @@ describe('en su lugar', () => {
     await repos.sessions.finish(session.id, {})
     await addSession('Back Squat', 's1', 7, [[72, 5]])
 
-    const { user, ubicacion } = renderHistory('back squat')
+    const { user, currentPath } = renderHistory('back squat')
     const button = await screen.findByRole('button', { name: /En su lugar hiciste Prensa a una pierna 1 vez/ })
     await user.click(button)
-    await waitFor(() => expect(ubicacion()).toBe(`/historial/prensa%20a%20una%20pierna|${JSON.stringify({ name: 'Prensa a una pierna' })}`))
+    await waitFor(() => expect(currentPath()).toBe(`/historial/prensa%20a%20una%20pierna|${JSON.stringify({ name: 'Prensa a una pierna' })}`))
   })
 
   test('al pasar a otro ejercicio no se ven los datos del anterior mientras carga', async () => {
@@ -322,43 +322,43 @@ describe('tarjeta "Tu RM"', () => {
 
   test('sin RM lo dice, propone el estimado y deja cargarlo', async () => {
     const { user } = renderHistory('press banca')
-    const tarjeta = within(await maxCard())
-    expect(tarjeta.getByText('Todavía no cargaste tu RM')).toBeInTheDocument()
-    expect(tarjeta.getByText(`Con tu serie de 55 kg × 5 del ${formatShortDate(ago(3))}, tu RM sería de 64 kg.`)).toBeInTheDocument()
+    const card = within(await maxCard())
+    expect(card.getByText('Todavía no cargaste tu RM')).toBeInTheDocument()
+    expect(card.getByText(`Con tu serie de 55 kg × 5 del ${formatShortDate(ago(3))}, tu RM sería de 64 kg.`)).toBeInTheDocument()
 
-    await user.click(tarjeta.getByRole('button', { name: 'Cargar RM' }))
-    const hoja = within(screen.getByRole('dialog', { name: 'Tu RM de Press banca' }))
-    expect(hoja.getByLabelText('RM (kg)')).toHaveValue('64')
-    await user.click(hoja.getByRole('button', { name: 'Cancelar' }))
+    await user.click(card.getByRole('button', { name: 'Cargar RM' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Tu RM de Press banca' }))
+    expect(sheet.getByLabelText('RM (kg)')).toHaveValue('64')
+    await user.click(sheet.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('con RM muestra los kilos, desde cuándo y cómo se cargó; "Cambiar" trae el vigente sin estimado', async () => {
     await addMax('Press banca', 70, 10, 'estimated')
     const { user } = renderHistory('press banca')
-    const tarjeta = within(await maxCard())
-    expect(tarjeta.getByText('70 kg')).toBeInTheDocument()
-    expect(tarjeta.getByText(`Desde el ${formatDayMonth(ago(10))} · estimado`)).toBeInTheDocument()
-    expect(tarjeta.queryByText(/Con tu serie/)).not.toBeInTheDocument()
+    const card = within(await maxCard())
+    expect(card.getByText('70 kg')).toBeInTheDocument()
+    expect(card.getByText(`Desde el ${formatDayMonth(ago(10))} · estimado`)).toBeInTheDocument()
+    expect(card.queryByText(/Con tu serie/)).not.toBeInTheDocument()
 
-    await user.click(tarjeta.getByRole('button', { name: 'Cambiar' }))
-    const hoja = within(screen.getByRole('dialog'))
-    expect(hoja.getByLabelText('RM (kg)')).toHaveValue('70')
-    expect(hoja.queryByText(/Estimado con/)).not.toBeInTheDocument()
+    await user.click(card.getByRole('button', { name: 'Cambiar' }))
+    const sheet = within(screen.getByRole('dialog'))
+    expect(sheet.getByLabelText('RM (kg)')).toHaveValue('70')
+    expect(sheet.queryByText(/Estimado con/)).not.toBeInTheDocument()
   })
 
   test('"Usar N kg" guarda el estimado y la tarjeta se actualiza', async () => {
     await addMax('Press banca', 61, 10)
     const { user } = renderHistory('press banca')
-    const tarjeta = within(await maxCard())
-    expect(tarjeta.getByText(`Desde el ${formatDayMonth(ago(10))} · a mano`)).toBeInTheDocument()
-    await user.click(tarjeta.getByRole('button', { name: 'Usar 64 kg' }))
+    const card = within(await maxCard())
+    expect(card.getByText(`Desde el ${formatDayMonth(ago(10))} · a mano`)).toBeInTheDocument()
+    await user.click(card.getByRole('button', { name: 'Usar 64 kg' }))
     // recién abierta la hoja ignora "Guardar RM"
     await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar RM' }))
-    expect(await tarjeta.findByText(/· estimado/)).toBeInTheDocument()
-    expect(tarjeta.getByText('64 kg')).toBeInTheDocument()
-    expect(tarjeta.queryByRole('button', { name: /Usar/ })).not.toBeInTheDocument()
+    expect(await card.findByText(/· estimado/)).toBeInTheDocument()
+    expect(card.getByText('64 kg')).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: /Usar/ })).not.toBeInTheDocument()
     expect((await repos.maxes.forExercise('press banca'))[0]).toMatchObject({ exerciseName: 'Press banca', weightKg: 64, source: 'estimated' })
   })
 
@@ -440,20 +440,20 @@ describe('gráfico de RM estimado', () => {
   test('arranca en Peso y al pasar a RM muestra la estimación, la línea del RM y la nota', async () => {
     await addMax('Press banca', 61, 10)
     const { user } = renderHistory('press banca')
-    const peso = await screen.findByRole('button', { name: 'Peso' })
+    const weight = await screen.findByRole('button', { name: 'Peso' })
     const rm = screen.getByRole('button', { name: 'RM estimado' })
-    expect(peso).toHaveAttribute('aria-pressed', 'true')
+    expect(weight).toHaveAttribute('aria-pressed', 'true')
     expect(rm).toHaveAttribute('aria-pressed', 'false')
-    expect(peso).toHaveClass('h-11')
+    expect(weight).toHaveClass('h-11')
     expect(rm).toHaveClass('h-11')
-    expect(screen.queryByTestId('linea-referencia')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('reference-line')).not.toBeInTheDocument()
 
     await user.click(rm)
     expect(rm).toHaveAttribute('aria-pressed', 'true')
     const chart = screen.getByRole('img', { name: /RM estimado por sesión/ })
     expect(chart.getAttribute('aria-label')).toContain('64 kg')
     expect(chart.getAttribute('aria-label')).toMatch(/Tu RM: 61 kg$/)
-    expect(screen.getByTestId('linea-referencia')).toHaveAttribute('stroke-dasharray')
+    expect(screen.getByTestId('reference-line')).toHaveAttribute('stroke-dasharray')
     expect(screen.getByText('Tu RM 61')).toBeInTheDocument()
     expect(screen.getByText('Si en la serie te sobraban repeticiones, tu RM real es más alto.')).toBeInTheDocument()
     expect(screen.queryByText(ROUGH)).not.toBeInTheDocument()
@@ -462,25 +462,25 @@ describe('gráfico de RM estimado', () => {
   test('sin RM no hay línea de referencia', async () => {
     const { user } = renderHistory('press banca')
     await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
-    expect(screen.queryByTestId('linea-referencia')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('reference-line')).not.toBeInTheDocument()
   })
 
   test('el eje incluye la referencia y la etiqueta del último punto no queda cortada', async () => {
     await addMax('Press banca', 90, 1)
     const { user } = renderHistory('press banca')
     await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
-    const ticks = screen.getAllByTestId('marca-y').map((t) => Number((t.textContent ?? '').replace(',', '.')))
+    const ticks = screen.getAllByTestId('y-tick').map((t) => Number((t.textContent ?? '').replace(',', '.')))
     expect(ticks[3]).toBeGreaterThanOrEqual(90)
     const chart = screen.getByRole('img', { name: /RM estimado/ })
     // la altura de la letra entra por encima de la base
-    expect(Number(chart.querySelector('text.etiqueta-ultimo')!.getAttribute('y'))).toBeGreaterThanOrEqual(11)
+    expect(Number(chart.querySelector('text.last-value-label')!.getAttribute('y'))).toBeGreaterThanOrEqual(11)
   })
 
   test('si la referencia queda a la altura del último punto, su etiqueta baja', async () => {
     await addMax('Press banca', 64, 1)
     const { user } = renderHistory('press banca')
     await user.click(await screen.findByRole('button', { name: 'RM estimado' }))
-    const line = Number(screen.getByTestId('linea-referencia').getAttribute('y1'))
+    const line = Number(screen.getByTestId('reference-line').getAttribute('y1'))
     expect(Number(screen.getByText('Tu RM 64').getAttribute('y'))).toBeGreaterThan(line)
   })
 

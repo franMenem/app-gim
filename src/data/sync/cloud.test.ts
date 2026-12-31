@@ -83,7 +83,7 @@ describe('lo que el servidor rechazó se reintenta cuando puede haberse arreglad
       await retryAfterUpdate(iphone.db, 'version-2')
       await syncNow(iphone.db, iphone.api)
     }],
-  ])('%s', async (_cuando, action) => {
+  ])('%s', async (_when, action) => {
     await action()
     expect(server.live('routines')).toHaveLength(1)
     expect(await iphone.db.outbox.count()).toBe(0)

@@ -31,7 +31,7 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-async function connected(browser: Browser, kind: 'iphone' | 'compu', options?: BrowserContextOptions): Promise<Device> {
+async function connected(browser: Browser, kind: 'iphone' | 'computer', options?: BrowserContextOptions): Promise<Device> {
   const port = kind === 'iphone' ? 4370 : 4371
   const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, options)
   await enterAs(device.page, USER)
@@ -77,10 +77,10 @@ test('pasadas desde un día tildan el ejercicio; una suelta sin señal se ve en 
   await page.goto('/cuenta')
   await allSaved(page)
 
-  const compu = await connected(browser, 'compu')
-  await compu.page.goto('/correr')
-  await expect(compu.page.getByText('6 × 400 m · 10:30 · 4:23 /km')).toBeVisible()
-  await expect(compu.page.getByText('5 km · 31:20 · 6:16 /km')).toBeVisible()
+  const computer = await connected(browser, 'computer')
+  await computer.page.goto('/correr')
+  await expect(computer.page.getByText('6 × 400 m · 10:30 · 4:23 /km')).toBeVisible()
+  await expect(computer.page.getByText('5 km · 31:20 · 6:16 /km')).toBeVisible()
 })
 
 for (const width of [390, 320]) {

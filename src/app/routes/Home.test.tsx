@@ -89,7 +89,7 @@ describe('sesión abierta sin su día', () => {
 describe('Inicio', () => {
   test('sugiere el día siguiente al último terminado y Empezar abre la sesión de ese día', async () => {
     await finishedSession(routine, tree.days[0].id, 2)
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     expect(await screen.findByText('Te toca')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Martes' })).toBeInTheDocument()
@@ -101,7 +101,7 @@ describe('Inicio', () => {
     await screen.findByText('Pantalla del día')
     const open = await repos.sessions.getOpen()
     expect(open?.dayId).toBe(tree.days[1].id)
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
   })
 
   test('sin sesiones sugiere el primer día y no muestra "el último fue"', async () => {
@@ -130,13 +130,13 @@ describe('Inicio', () => {
   })
 
   test('la lista de días muestra la fecha de la última vez, "Sugerido" y "Sin hacer"', async () => {
-    const lunes = await finishedSession(routine, tree.days[0].id, 3)
+    const monday = await finishedSession(routine, tree.days[0].id, 3)
     renderHome()
     const list = await screen.findByRole('list', { name: 'Días de la rutina' })
     const rows = within(list).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(within(rows[0]).getByText('Lun')).toBeInTheDocument()
-    expect(within(rows[0]).getByText(formatShortDate(lunes.finishedAt))).toBeInTheDocument()
+    expect(within(rows[0]).getByText(formatShortDate(monday.finishedAt))).toBeInTheDocument()
     expect(within(rows[1]).getByText('Mar')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sugerido')).toBeInTheDocument()
   })
@@ -150,24 +150,24 @@ describe('Inicio', () => {
   })
 
   test('elegir otro día de la lista abre la sesión de ese día', async () => {
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
     const list = await screen.findByRole('list', { name: 'Días de la rutina' })
     await user.click(within(list).getByRole('button', { name: /Mar/ }))
     await screen.findByText('Pantalla del día')
     expect((await repos.sessions.getOpen())?.dayId).toBe(tree.days[1].id)
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
   })
 
   test('con sesión abierta muestra Seguir y no crea otra', async () => {
     const open = await repos.sessions.start(routine.id, tree.days[1].id)
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     expect(await screen.findByText('Sesión en curso')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Empezar/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Seguir martes' }))
 
     await screen.findByText('Pantalla del día')
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
     expect(await db.sessions.count()).toBe(1)
     expect((await repos.sessions.getOpen())?.id).toBe(open.id)
   })
@@ -183,11 +183,11 @@ describe('Inicio', () => {
 
   test('sin rutina activa invita a agregar una', async () => {
     await resetDb()
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
     expect(await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Agregar una rutina' }))
     expect(await screen.findByText('Pantalla de agregar')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/rutinas/agregar')
+    expect(currentPath()).toBe('/rutinas/agregar')
   })
 
   test('mientras carga no parpadea el mensaje de "sin rutina"', async () => {
@@ -211,9 +211,9 @@ describe('Inicio', () => {
   })
 
   test('el botón de la cabecera lleva a Mis rutinas', async () => {
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
     await user.click(await screen.findByRole('link', { name: 'Cambiar de rutina' }))
-    expect(ubicacion()).toBe('/rutinas')
+    expect(currentPath()).toBe('/rutinas')
   })
 })
 
@@ -557,7 +557,7 @@ describe('sesión en curso de una rutina que no es la activa', () => {
 
   test('Inicio ofrece "Seguir <día>" con el nombre del día de la sesión, aunque su rutina no sea la activa', async () => {
     await openSessionThenActivateOther()
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     expect(await screen.findByRole('heading', { name: 'Rutina nueva', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('Sesión en curso')).toBeInTheDocument()
@@ -567,7 +567,7 @@ describe('sesión en curso de una rutina que no es la activa', () => {
     expect(within(screen.getByRole('list', { name: 'Días de la rutina' })).getByRole('button', { name: /Vie/ })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Seguir martes' }))
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
   })
 
   test('sin ninguna rutina activa también ofrece seguir', async () => {

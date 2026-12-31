@@ -104,7 +104,7 @@ export function roundLoad(kg: number): number {
 }
 
 /** El lastre de un porcentaje del total: lo que pasa del cuerpo; bajo 0, la ayuda que haría falta. */
-function lastreFor({ totalKg, bodyKg }: BodyBase, percent: number): number {
+function addedWeightFor({ totalKg, bodyKg }: BodyBase, percent: number): number {
   const rest = Math.round(((totalKg * percent) / 100 - bodyKg) * 1e6) / 1e6
   return rest < 0 ? -roundLoad(-rest) : roundLoad(rest)
 }
@@ -123,7 +123,7 @@ export function plannedLoad(targetLoad: string | undefined, week: number | undef
   if (base === undefined) return { state: 'noMax', percent, weekly }
   if (base === 'unknown') return { state: 'unknown', percent, weekly }
   const body = typeof base === 'object' ? base : undefined
-  const kgFor = (p: number) => (typeof base === 'object' ? lastreFor(base, p) : roundLoad((base * p) / 100))
+  const kgFor = (p: number) => (typeof base === 'object' ? addedWeightFor(base, p) : roundLoad((base * p) / 100))
   const maxKg = typeof base === 'object' ? base.totalKg : base
   const ready: PlannedLoad = { state: 'ready', percent, weekly, maxKg, ...(body ? { body } : {}), lowKg: kgFor(percent.low) }
   if (percent.steps) return { ...ready, stepsKg: percent.steps.map(kgFor) }
@@ -159,17 +159,17 @@ function joinSteps(stepsKg: number[], separator: string): string {
 }
 
 // solo con peso corporal una carga queda en 0 o menos
-const NO_LASTRE = 'Sin lastre'
+const NO_ADDED_WEIGHT = 'Sin lastre'
 /** Una lista con alguna serie sin lastre: la unidad va en cada número, para que "sin lastre" no quede con "kg". */
 const mixedSteps = (stepsKg: number[], separator: string) =>
-  stepsKg.map((kg) => (kg <= 0 ? NO_LASTRE.toLowerCase() : `${formatWeight(kg)} kg`)).join(separator)
+  stepsKg.map((kg) => (kg <= 0 ? NO_ADDED_WEIGHT.toLowerCase() : `${formatWeight(kg)} kg`)).join(separator)
 
 export function formatPlannedKg({ lowKg, highKg, stepsKg }: PlannedKg): string {
   if (stepsKg) {
-    if (stepsKg.every((kg) => kg <= 0)) return NO_LASTRE
+    if (stepsKg.every((kg) => kg <= 0)) return NO_ADDED_WEIGHT
     return stepsKg.some((kg) => kg <= 0) ? mixedSteps(stepsKg, ' · ') : `${joinSteps(stepsKg, ' · ')} kg`
   }
-  if (lowKg <= 0) return highKg === undefined || highKg <= 0 ? NO_LASTRE : `${NO_LASTRE} a ${formatWeight(highKg)} kg`
+  if (lowKg <= 0) return highKg === undefined || highKg <= 0 ? NO_ADDED_WEIGHT : `${NO_ADDED_WEIGHT} a ${formatWeight(highKg)} kg`
   const range = highKg === undefined || highKg === lowKg ? formatWeight(lowKg) : `${formatWeight(lowKg)} a ${formatWeight(highKg)}`
   return `${range} kg`
 }
@@ -191,13 +191,13 @@ export function stepsNotice(targetLoad: string | undefined, sets: number): strin
   // se lee del texto y no del porcentaje ya leído, que junta los valores iguales: "5/5%" también tiene que avisar
   const source = targetLoad!.trim()
   const headers = weekHeaders(source)
-  const tramos = headers.length
+  const segments = headers.length
     ? headers.map((header, i) => {
         const [, from, to = from] = header
         return { prefix: `Sem ${from === to ? from : `${from}-${to}`}: `, steps: stepValues(segmentBody(source, headers, i)) }
       })
     : [{ prefix: '', steps: stepValues(source) }]
-  const lists = tramos.flatMap(({ prefix, steps }) => (steps ? [{ prefix, steps }] : []))
+  const lists = segments.flatMap(({ prefix, steps }) => (steps ? [{ prefix, steps }] : []))
 
   const notices: string[] = []
   // con todos iguales, que no coincidan las cantidades no cambia nada

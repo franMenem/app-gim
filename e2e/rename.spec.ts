@@ -16,7 +16,7 @@ test.describe.configure({ mode: 'default' })
 const API_PORT = 8340
 const API = `http://127.0.0.1:${API_PORT}`
 
-const rutina = {
+const routineFile = {
   name: 'nombres.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from(
@@ -74,7 +74,7 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
   test(`corregir un nombre conserva historial, RM y kilos en los dos dispositivos, y se puede separar, a ${width} px`, async ({ browser }, info) => {
     const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(width, height))
     await enterAs(page, 'ana')
-    await importRoutine(page, rutina)
+    await importRoutine(page, routineFile)
     await startDay(page, 'lunes')
     await page.getByRole('article', { name: 'Sentadila' }).getByRole('button', { name: 'Cargar RM' }).click()
     const max = page.getByRole('dialog', { name: 'Tu RM de Sentadila' })
@@ -101,22 +101,22 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
     await page.goto('/cuenta')
     await allSaved(page)
     await uploaded(page)
-    const compu = await Device.open(browser, 'compu', 4341, API)
-    await enterAs(compu.page, 'ana')
-    expect((await dump(compu.page)).exerciseAliases).toEqual((await dump(page)).exerciseAliases)
-    await compu.page.goto('/progreso')
-    await compu.page.getByRole('link', { name: /Sentadilla/ }).click()
-    await expect(compu.page.getByText('Historial · 1 sesión')).toBeVisible()
+    const computer = await Device.open(browser, 'computer', 4341, API)
+    await enterAs(computer.page, 'ana')
+    expect((await dump(computer.page)).exerciseAliases).toEqual((await dump(page)).exerciseAliases)
+    await computer.page.goto('/progreso')
+    await computer.page.getByRole('link', { name: /Sentadilla/ }).click()
+    await expect(computer.page.getByText('Historial · 1 sesión')).toBeVisible()
 
-    const former = compu.page.getByRole('region', { name: 'Nombres anteriores' })
+    const former = computer.page.getByRole('region', { name: 'Nombres anteriores' })
     await former.getByRole('button', { name: 'Separar Sentadila' }).click()
-    await compu.page.setViewportSize({ width: 320, height: 568 })
-    await fits(compu.page, former)
-    await compu.page.screenshot({ path: info.outputPath('separar-320.png'), fullPage: true })
+    await computer.page.setViewportSize({ width: 320, height: 568 })
+    await fits(computer.page, former)
+    await computer.page.screenshot({ path: info.outputPath('separar-320.png'), fullPage: true })
     await former.getByRole('button', { name: 'Separar', exact: true }).click()
     await expect(former).toHaveCount(0)
-    await expect(compu.page.getByText('Historial · 0 sesiones')).toBeVisible()
-    await uploaded(compu.page)
+    await expect(computer.page.getByText('Historial · 0 sesiones')).toBeVisible()
+    await uploaded(computer.page)
 
     await page.goto('/cuenta')
     await allSaved(page)
@@ -127,7 +127,7 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
 test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser }, info) => {
   const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
   await enterAs(page, 'ana')
-  await importRoutine(page, rutina)
+  await importRoutine(page, routineFile)
   await startDay(page, 'lunes')
   await tickNext(page)
   await finishSession(page)
@@ -143,7 +143,7 @@ test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se pue
   const long = 'Sentadillabulgaraconmancuernasydeficitenescalon'
   const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
   await enterAs(page, 'ana')
-  await importRoutine(page, rutina)
+  await importRoutine(page, routineFile)
   await startDay(page, 'lunes')
   await tickNext(page)
   await finishSession(page)

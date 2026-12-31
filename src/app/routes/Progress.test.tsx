@@ -61,11 +61,11 @@ describe('con rutina en uso', () => {
   })
 
   test('volver desde un ejercicio regresa a Progreso', async () => {
-    const { user, ubicacion } = renderProgress()
+    const { user, currentPath } = renderProgress()
     await user.click(await screen.findByRole('link', { name: /Back Squat/ }))
     expect(await screen.findByRole('heading', { name: 'Back Squat', level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Volver' }))
-    expect(ubicacion()).toBe('/progreso')
+    expect(currentPath()).toBe('/progreso')
   })
 })
 

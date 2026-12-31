@@ -95,8 +95,8 @@ function Account({ view: { reminder, times, plan, stock }, unit }: { view: Remin
       {failed && <p role="alert" className={errorText}>{SAVE_FAILED}</p>}
 
       {events && events.length > 0 && (
-        <section aria-labelledby="movimientos" className="flex flex-col gap-2">
-          <h2 id="movimientos" className={sectionTitle}>Movimientos</h2>
+        <section aria-labelledby="movements" className="flex flex-col gap-2">
+          <h2 id="movements" className={sectionTitle}>Movimientos</h2>
           <ListCard>
             {events.map(event => (
               <li key={event.id} className={row}>
@@ -197,12 +197,12 @@ function AmountSheet({ label, question, empty, note, unit, start, onSave, onClos
       onClose={onClose}
       footer={(
         <>
-          <button type="submit" form="cantidad" className={primaryButton}>Guardar</button>
+          <button type="submit" form="stock-amount" className={primaryButton}>Guardar</button>
           <button type="button" onClick={onClose} className={cancelButton}>Cancelar</button>
         </>
       )}
     >
-      <form id="cantidad" onSubmit={save} className="flex flex-col gap-2 p-1">
+      <form id="stock-amount" onSubmit={save} className="flex flex-col gap-2 p-1">
         <div className="flex flex-col gap-1.5 text-sm font-semibold text-soft">
           <label htmlFor={inputId}>{question}</label>
           <span className="flex items-center gap-2">

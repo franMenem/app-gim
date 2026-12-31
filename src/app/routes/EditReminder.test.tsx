@@ -14,7 +14,7 @@ beforeEach(resetDb)
 
 describe('aviso nuevo', () => {
   test('arranca con todos los días y sin nombre; los ejemplos lo completan; guarda y vuelve', async () => {
-    const { user, ubicacion } = render()
+    const { user, currentPath } = render()
     expect(screen.getByRole('heading', { name: 'Nuevo aviso' })).toBeInTheDocument()
     for (const label of ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']) {
       expect(day(label)).toHaveAttribute('aria-pressed', 'true')
@@ -27,7 +27,7 @@ describe('aviso nuevo', () => {
     fireEvent.change(screen.getByLabelText('A qué hora'), { target: { value: '13:30' } })
     await user.click(day('domingo'))
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect(await db.reminders.toArray()).toMatchObject([{ name: 'Omega 3', timeOfDay: '13:30', days: [1, 2, 3, 4, 5, 6], isActive: true }])
   })
 
@@ -56,11 +56,11 @@ describe('aviso nuevo', () => {
 
   test('con 50 activos explica el tope', async () => {
     for (let i = 0; i < 50; i++) await repos.reminders.create({ name: `Aviso ${i}`, timeOfDay: '09:00', days: [1] })
-    const { user, ubicacion } = render()
+    const { user, currentPath } = render()
     await user.type(name(), 'Uno más')
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya tenés 50 avisos activos. Pausá o borrá alguno.')
-    expect(ubicacion()).toBe('/avisos/nuevo')
+    expect(currentPath()).toBe('/avisos/nuevo')
   }, 15_000)
 })
 
@@ -70,21 +70,21 @@ describe('cambiar un aviso', () => {
   test('arranca con lo que tiene y guardar lo cambia sin reactivarlo', async () => {
     const reminder = await create()
     await repos.reminders.setActive(reminder.id, false)
-    const { user, ubicacion } = render(`/avisos/${reminder.id}`)
+    const { user, currentPath } = render(`/avisos/${reminder.id}`)
     expect(await screen.findByDisplayValue('Magnesio')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Cambiar aviso' })).toBeInTheDocument()
     expect(screen.getByLabelText('A qué hora')).toHaveValue('22:00')
     expect(day('martes')).toHaveAttribute('aria-pressed', 'false')
     await user.click(day('martes'))
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect(await db.reminders.get(reminder.id)).toMatchObject({ days: [1, 2, 3, 5], isActive: false })
   })
 
   test('Borrar pide confirmación, aclara que lo tomado queda, y borra', async () => {
     const reminder = await create()
     await repos.reminders.markTaken(reminder.id, '2026-12-28')
-    const { user, ubicacion } = render(`/avisos/${reminder.id}`)
+    const { user, currentPath } = render(`/avisos/${reminder.id}`)
     await user.click(await screen.findByRole('button', { name: 'Borrar aviso' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Borrar aviso' }))
     expect(dialog.getByText(/Lo que ya marcaste como tomado queda en el historial/)).toBeInTheDocument()
@@ -93,13 +93,13 @@ describe('cambiar un aviso', () => {
 
     await user.click(screen.getByRole('button', { name: 'Borrar aviso' }))
     await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect(await db.reminders.count()).toBe(0)
     expect(await db.reminderLogs.count()).toBe(1)
   })
 
   test('un aviso que no existe vuelve a Avisos', async () => {
-    const { ubicacion } = render('/avisos/no-existe')
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    const { currentPath } = render('/avisos/no-existe')
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
   })
 })

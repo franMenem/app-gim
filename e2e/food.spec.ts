@@ -36,7 +36,7 @@ test.afterEach(async () => {
 })
 
 /** Un dispositivo ya adentro de la cuenta, mirando Comida. */
-async function connected(browser: Browser, kind: 'iphone' | 'compu', viewport?: ViewportSize): Promise<Device> {
+async function connected(browser: Browser, kind: 'iphone' | 'computer', viewport?: ViewportSize): Promise<Device> {
   const port = kind === 'iphone' ? 4330 : 4331
   const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, { timezoneId, ...(viewport && { viewport }) })
   await enterAs(device.page, USER)
@@ -171,7 +171,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { 
 
 test('lo anotado sin señal sigue al recargar y, cuando vuelve, se ve en la compu', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
-  const compu = await connected(browser, 'compu')
+  const computer = await connected(browser, 'computer')
   await note(iphone.page, 'Desayuno', 'Banana')
   await uploaded(iphone.page)
 
@@ -181,27 +181,27 @@ test('lo anotado sin señal sigue al recargar y, cuando vuelve, se ve en la comp
   await expect(meal(iphone.page, 'Desayuno')).toContainText('Banana')
   await expect(meal(iphone.page, 'Cena')).toContainText('Huevo duro')
   expect(await count(iphone.page, 'outbox')).toBe(1)
-  await reloadAndSync(compu.page)
-  expect(await names(compu.page)).toEqual(['Banana'])
+  await reloadAndSync(computer.page)
+  expect(await names(computer.page)).toEqual(['Banana'])
 
   await iphone.online()
   await reloadAndSync(iphone.page)
-  await reloadAndSync(compu.page)
-  await expect(meal(compu.page, 'Cena')).toContainText('Huevo duro')
-  const synced = await dump(compu.page)
+  await reloadAndSync(computer.page)
+  await expect(meal(computer.page, 'Cena')).toContainText('Huevo duro')
+  const synced = await dump(computer.page)
   expect(synced).toEqual(await dump(iphone.page))
   expect(synced.foodEntries).toHaveLength(2)
 })
 
 test('lo borrado en uno desaparece en el otro y, del objetivo cambiado en los dos, queda el más nuevo', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
-  const compu = await connected(browser, 'compu')
+  const computer = await connected(browser, 'computer')
   await note(iphone.page, 'Desayuno', 'Banana')
   await note(iphone.page, 'Almuerzo', 'Huevo duro')
   await uploaded(iphone.page)
-  await reloadAndSync(compu.page)
-  await removeEntry(compu.page, 'Banana')
-  await uploaded(compu.page)
+  await reloadAndSync(computer.page)
+  await removeEntry(computer.page, 'Banana')
+  await uploaded(computer.page)
   await reloadAndSync(iphone.page)
   await expect(meal(iphone.page, 'Almuerzo')).toContainText('Huevo duro')
   await expect(iphone.page.getByRole('link', { name: /^Banana/ })).toHaveCount(0)
@@ -210,14 +210,14 @@ test('lo borrado en uno desaparece en el otro y, del objetivo cambiado en los do
   // el del iPhone es anterior pero sube después: igual gana el de la compu
   await iphone.offline()
   await setGoal(iphone.page, '2.000')
-  await setGoal(compu.page, '2.500')
-  await uploaded(compu.page)
+  await setGoal(computer.page, '2.500')
+  await uploaded(computer.page)
   await iphone.online()
   await reloadAndSync(iphone.page)
-  await reloadAndSync(compu.page)
+  await reloadAndSync(computer.page)
 
-  for (const { page } of [iphone, compu]) await expect(card(page)).toContainText('de 2.500')
-  const synced = await dump(compu.page)
+  for (const { page } of [iphone, computer]) await expect(card(page)).toContainText('de 2.500')
+  const synced = await dump(computer.page)
   expect(synced).toEqual(await dump(iphone.page))
   expect(synced.calorieGoals).toEqual([expect.objectContaining({ kcal: 2500 })])
 })
@@ -268,7 +268,7 @@ test('con "atrás" del navegador no se vuelve a la búsqueda ni se anota dos vec
 
 test('el respaldo trae la comida a los dos, y uno de antes de Comida la deja como está', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
-  const compu = await connected(browser, 'compu')
+  const computer = await connected(browser, 'computer')
   await setGoal(iphone.page, '2.200')
   await note(iphone.page, 'Desayuno', 'Banana')
   await note(iphone.page, 'Almuerzo', 'Huevo duro')
@@ -282,8 +282,8 @@ test('el respaldo trae la comida a los dos, y uno de antes de Comida la deja com
   await iphone.page.goto('/comida')
   await removeEntry(iphone.page, 'Banana')
   await uploaded(iphone.page)
-  await reloadAndSync(compu.page)
-  expect(await names(compu.page)).toEqual(['Huevo duro'])
+  await reloadAndSync(computer.page)
+  expect(await names(computer.page)).toEqual(['Huevo duro'])
 
   const restore = async (buffer: Buffer) => {
     await iphone.page.goto('/cuenta')
@@ -294,15 +294,15 @@ test('el respaldo trae la comida a los dos, y uno de antes de Comida la deja com
     await expect(iphone.page.getByText('Listo: se restauraron tus datos.')).toBeVisible()
     await iphone.page.goto('/cuenta')
     await allSaved(iphone.page)
-    await reloadAndSync(compu.page)
+    await reloadAndSync(computer.page)
   }
 
   await restore(backup)
   await press(iphone.page, 'Reemplazar todos mis datos')
   await restored()
   expect(await names(iphone.page)).toEqual(['Banana', 'Huevo duro'])
-  await expect(meal(compu.page, 'Desayuno')).toContainText('Banana')
-  expect(await dump(compu.page)).toEqual(await dump(iphone.page))
+  await expect(meal(computer.page, 'Desayuno')).toContainText('Banana')
+  expect(await dump(computer.page)).toEqual(await dump(iphone.page))
 
   // un respaldo de antes de Comida: las mismas claves que hoy, sin las tres de la comida
   const { foodEntries, customFoods, calorieGoals, ...old } = JSON.parse(backup.toString('utf8')) as Dump
@@ -317,5 +317,5 @@ test('el respaldo trae la comida a los dos, y uno de antes de Comida la deja com
   await press(iphone.page, 'Reemplazar los demás datos')
   await restored()
   expect(await dump(iphone.page)).toEqual(before)
-  expect(await dump(compu.page)).toEqual(before)
+  expect(await dump(computer.page)).toEqual(before)
 })

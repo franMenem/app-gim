@@ -520,7 +520,7 @@ const powerWalk = cycle(
   uphill({ ...briskWalk, land: 31, off: -35, swingArm: 52, torso: 10 }, 2), 0.72, 'Muy rápido, sin trotar', TREADMILL,
 )
 
-export const CORRER: Figure[] = [
+export const RUNNING: Figure[] = [
   climbing, powerWalk, highKnees,
   easyJog, jogWalk, stroll, brisk, treadmillSprint, hillSprint, accelerations, wallMarch,
   rhythmChanges, flatAccelerations, flatSprint, shortSprints, fifteens, openCut,

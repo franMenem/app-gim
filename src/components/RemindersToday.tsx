@@ -29,9 +29,9 @@ export function RemindersToday() {
   }
 
   return (
-    <section aria-labelledby="avisos-de-hoy" className="flex flex-col gap-2">
+    <section aria-labelledby="todays-reminders" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="avisos-de-hoy" className={sectionTitle}>Avisos de hoy</h2>
+        <h2 id="todays-reminders" className={sectionTitle}>Avisos de hoy</h2>
         <Link to="/avisos" className="-my-3 flex h-11 items-center text-sm font-semibold text-accent">Ver todos</Link>
       </div>
       {items && (items.length > 0

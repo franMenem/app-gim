@@ -55,7 +55,7 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
   const result = asResult(row)
   const ambiguity = rowAmbiguity(result)
   const reading = ambiguity ? `Primero decinos qué número es ${ambiguity.token}.` : describeReference(row.refText, row.unit)
-  const warnings = issues.filter((found) => found.code !== 'numero-ambiguo' && found.code !== 'falta-alerta' && found.code !== 'sin-nombre')
+  const warnings = issues.filter((found) => found.code !== 'ambiguous-number' && found.code !== 'missing-alert' && found.code !== 'missing-name')
   const marked = !!row.labMark?.trim()
 
   const text = (label: string, key: 'name' | 'valueText' | 'unit' | 'refText' | 'labMark', max: number, extra: object = {}) => (
@@ -158,7 +158,7 @@ function Ranges({ row, onChoose }: { row: LabDraftRow; onChoose(choice: number):
   )
 }
 
-function Question({ ambiguity, onChoose }: { ambiguity: RowAmbiguity; onChoose(which: 'mayor' | 'menor'): void }) {
+function Question({ ambiguity, onChoose }: { ambiguity: RowAmbiguity; onChoose(which: 'larger' | 'smaller'): void }) {
   const title = `¿Qué número es ${ambiguity.token}?`
   return (
     <div role="group" aria-label={title} className={`${amber} flex-none`}>

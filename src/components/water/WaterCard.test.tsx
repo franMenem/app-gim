@@ -32,13 +32,13 @@ afterEach(() => {
 
 describe('sumar y deshacer', () => {
   test('sin nada: "0 ml", sin deshacer y con los dos caminos', async () => {
-    const { user, ubicacion } = show()
+    const { user, currentPath } = show()
     expect(await card()).toHaveTextContent(NOTHING)
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Deshacer/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver más' })).toHaveAttribute('href', '/agua')
     await user.click(screen.getByRole('link', { name: 'Poner un objetivo' }))
-    expect(ubicacion()).toBe('/agua/ajustes')
+    expect(currentPath()).toBe('/agua/ajustes')
   })
 
   test('un vaso y una botella se suman al día de hoy', async () => {
@@ -146,7 +146,7 @@ describe('sin haber traído la cuenta', () => {
 
 test('el lugar de "Deshacer" está reservado aunque no haya nada: un segundo toque no cae en lo de abajo', async () => {
   show()
-  const slot = (await card()).querySelector('[data-deshacer]')
+  const slot = (await card()).querySelector('[data-undo]')
   expect(slot).toHaveClass('min-h-11')
   fireEvent.click(glass())
   const undo = await screen.findByRole('button', { name: /Deshacer/ })

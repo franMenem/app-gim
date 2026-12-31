@@ -31,7 +31,7 @@ export type Rm = {
   /** Contando el cuerpo, un RM sin marca: se lee como antes, solo lastre. */
   old: boolean
   /** Los kilos que se muestran como RM de hoy: el lastre. */
-  lastreKg?: number
+  addedKg?: number
   totalKg?: number
   /** Cuánta ayuda faltaría si el total no llega al peso actual. */
   missingKg?: number
@@ -102,13 +102,13 @@ export function rmOf(max: ExerciseMax | undefined, state: BodyState | undefined)
     const missingKg = halfKg(body.nowKg - totalKg)
     return {
       max, old: false, totalKg,
-      lastreKg: Math.max(0, halfKg(totalKg - body.nowKg)),
+      addedKg: Math.max(0, halfKg(totalKg - body.nowKg)),
       ...(missingKg > 0 ? { missingKg } : {}),
       base: { totalKg, bodyKg: body.nowKg, ...(body.since ? { since: body.since } : {}) },
     }
   }
   if (!max || !(max.weightKg > 0)) return { old: false }
-  return { max, old: body !== undefined, lastreKg: max.weightKg, base: max.weightKg }
+  return { max, old: body !== undefined, addedKg: max.weightKg, base: max.weightKg }
 }
 
 /** "85% de tu RM: 110 kg en total. Hoy pesás 80 kg."; sin porcentaje, "RM: 110 kg en total. …". */

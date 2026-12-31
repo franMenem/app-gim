@@ -91,7 +91,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
         <svg width={AXIS_WIDTH} height={HEIGHT} viewBox={`0 0 ${AXIS_WIDTH} ${HEIGHT}`} aria-hidden="true" className="flex-none">
           <g fontFamily="Barlow, sans-serif" fontSize="12" className="fill-muted">
             {ticks.map((t) => (
-              <text key={t} data-testid="marca-y" x="0" y={yOf(t) + 4}>{unit === 'pace' ? formatClock(Math.round(t)) : formatWeight(t)}</text>
+              <text key={t} data-testid="y-tick" x="0" y={yOf(t) + 4}>{unit === 'pace' ? formatClock(Math.round(t)) : formatWeight(t)}</text>
             ))}
           </g>
         </svg>
@@ -106,12 +106,12 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
           )}
           <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
             <svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={label} className="block">
-              <rect data-testid="fondo-grafico" x="0" y="0" width={width} height={HEIGHT} fill="transparent" onClick={() => setSelection(null)} />
+              <rect data-testid="chart-background" x="0" y="0" width={width} height={HEIGHT} fill="transparent" onClick={() => setSelection(null)} />
               <g stroke="#243140" strokeWidth="1">
                 {ticks.map((t) => <line key={t} x1="0" y1={yOf(t)} x2={width} y2={yOf(t)} />)}
               </g>
               {reference && (
-                <line data-testid="linea-referencia" x1="0" y1={referenceY} x2={width} y2={referenceY} strokeWidth="2" strokeDasharray="6 5" className="stroke-muted" />
+                <line data-testid="reference-line" x1="0" y1={referenceY} x2={width} y2={referenceY} strokeWidth="2" strokeDasharray="6 5" className="stroke-muted" />
               )}
               {points.length > 1 && (
                 <polyline
@@ -126,7 +126,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
               </g>
               {selected !== lastIndex && (
                 <text
-                  className="etiqueta-ultimo fill-fg" x={Math.min(xOf(lastIndex), width - 24)} y={lastY - 14}
+                  className="last-value-label fill-fg" x={Math.min(xOf(lastIndex), width - 24)} y={lastY - 14}
                   textAnchor="middle" fontFamily="Barlow, sans-serif" fontSize="13" fontWeight="700"
                 >
                   {formatValue(points[lastIndex].value, unit)}
@@ -138,7 +138,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
               {points.map((p, i) => (
                 <rect
                   key={`${p.date}#${i}`}
-                  data-testid="punto-tactil"
+                  data-testid="touch-point"
                   x={xOf(i) - TOUCH / 2}
                   y="0"
                   width={TOUCH}

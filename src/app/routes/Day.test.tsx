@@ -380,12 +380,12 @@ describe('descanso', () => {
     await finish(mobility)
     await finish(squat)
     await finish(jump)
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     const before = Date.now()
     await user.click(await within(await card('Press Militar')).findByRole('button', { name: /Serie 1, la que sigue/ }))
 
     expect(await screen.findByText('Pantalla de descanso')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/descanso')
+    expect(currentPath()).toBe('/descanso')
     const end = Date.parse((await repos.meta.get('restEndAt'))!)
     expect(end).toBeGreaterThanOrEqual(before + 90_000)
     expect(end).toBeLessThan(Date.now() + 91_000)
@@ -394,10 +394,10 @@ describe('descanso', () => {
 
   test('sin descanso (vacío o 0) se queda en el día', async () => {
     await finish(mobility)
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ })) // restSeconds 0
     await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ })
-    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
     expect(screen.queryByText('Pantalla de descanso')).not.toBeInTheDocument()
   })
@@ -406,11 +406,11 @@ describe('descanso', () => {
     await finish(mobility)
     await finish(press)
     await log(squat, 1, { reps: 5, doneAt: '2026-10-20T10:00:00.000Z' })
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1 hecha/ }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
   })
 })
 
@@ -433,35 +433,35 @@ describe('navegación', () => {
   test('Historial lleva al historial del ejercicio con el nombre que se está haciendo', async () => {
     await finish(mobility)
     await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Sentadilla frontal'))
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     await user.click(within(await card('Sentadilla frontal')).getByRole('button', { name: 'Historial' }))
-    expect(ubicacion()).toBe('/historial/sentadilla%20frontal')
+    expect(currentPath()).toBe('/historial/sentadilla%20frontal')
   })
 
   test('Terminar sesión lleva al cierre', async () => {
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     await user.click(await screen.findByRole('link', { name: 'Terminar sesión' }))
-    expect(ubicacion()).toBe('/cierre')
+    expect(currentPath()).toBe('/cierre')
   })
 
   test('el botón de volver lleva al inicio sin cerrar la sesión', async () => {
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     await user.click(await screen.findByRole('link', { name: 'Volver al inicio' }))
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
     expect(await repos.sessions.getOpen()).toBeDefined()
   })
 
   test('sin sesión abierta vuelve al inicio', async () => {
     await repos.sessions.finish(session.id, {})
-    const { ubicacion } = renderDay()
+    const { currentPath } = renderDay()
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
   })
 
   test('si la sesión abierta es de otro día, abre ese día', async () => {
-    const { ubicacion } = renderDay(tree.days[1].id)
+    const { currentPath } = renderDay(tree.days[1].id)
     await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
-    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
   })
 
   test('mientras carga no muestra el inicio ni un mensaje de vacío', async () => {
@@ -566,9 +566,9 @@ describe('cuando algo falla', () => {
 
 describe('descartar la sesión', () => {
   test('mientras no hay ninguna serie ofrece Descartar sesión y al tocarlo borra la sesión y vuelve al inicio', async () => {
-    const { user, ubicacion } = renderDay()
+    const { user, currentPath } = renderDay()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await repos.sessions.getOpen()).toBeUndefined()
     expect(await db.sessions.count()).toBe(0)
   })
@@ -594,7 +594,7 @@ describe('con otra rutina activa', () => {
     await repos.routines.updateItem({ ...squat, groupKey: undefined, restSeconds: 90 })
     await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
     await finish(mobility)
-    const { user, ubicacion } = renderScreen(`/dia/${tree.days[0].id}`, {
+    const { user, currentPath } = renderScreen(`/dia/${tree.days[0].id}`, {
       '/': <div>Inicio</div>,
       '/dia/:dayId': <Day />,
       '/descanso': <Rest />,
@@ -610,7 +610,7 @@ describe('con otra rutina activa', () => {
     await user.click(await screen.findByRole('link', { name: 'Terminar sesión' }))
     expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
 
     expect(await repos.sessions.getOpen()).toBeUndefined()
     expect((await db.sessions.get(session.id))?.finishedAt).toBeDefined()
@@ -633,7 +633,7 @@ describe('la sincronización cambia la sesión abierta con la pantalla a la vist
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     await switchSession()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(view.ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(view.currentPath()).toBe(`/dia/${tree.days[0].id}`)
     expect(await db.setLogs.count()).toBe(0)
   })
 
@@ -656,7 +656,7 @@ describe('Close con la sesión cambiada', () => {
       await db.sessions.update(session.id, { finishedAt: new Date().toISOString() })
       await db.sessions.add({ ...session, id: 'otra', startedAt: new Date().toISOString() })
     })
-    await waitFor(() => expect(view.ubicacion()).toBe('/'))
+    await waitFor(() => expect(view.currentPath()).toBe('/'))
     expect((await db.sessions.get('otra'))?.finishedAt).toBeUndefined()
     expect((await db.sessions.get('otra'))?.notes).toBeUndefined()
   })

@@ -197,11 +197,11 @@ def run_migrate(url):
     )
 
 
-def run_borrar(url):
+def run_delete(url):
     return run(url, "delete", "ana", "--yes")
 
 
-@pytest.mark.parametrize("command", [run_borrar, run_migrate])
+@pytest.mark.parametrize("command", [run_delete, run_migrate])
 @pytest.mark.parametrize(
     "url",
     [
@@ -223,7 +223,7 @@ def assert_one_line_failure(result, message):
     assert SECRET not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("command", [run_borrar, run_migrate])
+@pytest.mark.parametrize("command", [run_delete, run_migrate])
 def test_si_la_base_no_responde_el_mensaje_es_de_una_linea(command):
     result = command(f"postgresql://nadie:{SECRET}@127.0.0.1:1/ninguna")
     assert_one_line_failure(result, "No se pudo usar la base")

@@ -52,11 +52,11 @@ def test_los_topes_de_pantalla_no_se_validan(api):
 
 
 def test_un_borrado_llega_al_otro(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync(CHANGES)
-    compu.sync()
+    computer.sync()
     gone = [delete(change["table"], change["row"]["id"], stamp(10)) for change in CHANGES]
-    compu.sync(gone)
+    computer.sync(gone)
     assert iphone.sync()["changes"] == gone
     assert iphone.rows == everything(api) == {}
 

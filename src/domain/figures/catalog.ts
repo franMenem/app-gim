@@ -7,19 +7,19 @@ import { MACHINES } from './groups/machines'
 import { FREE_WEIGHTS } from './groups/freeWeights'
 import { JUMPS } from './groups/jumps'
 import { CORE } from './groups/core'
-import { CORRER } from './groups/running'
-import { FUERZA } from './groups/strength'
-import { MOVILIDAD } from './groups/mobility'
-import { RODILLA } from './groups/knee'
+import { RUNNING } from './groups/running'
+import { STRENGTH } from './groups/strength'
+import { MOBILITY } from './groups/mobility'
+import { KNEE } from './groups/knee'
 import type { Figure } from './types'
 
 export const FIGURES: Figure[] = [
   ...BASE,
-  ...FUERZA,
-  ...RODILLA,
+  ...STRENGTH,
+  ...KNEE,
   ...CORE,
-  ...MOVILIDAD,
-  ...CORRER,
+  ...MOBILITY,
+  ...RUNNING,
   ...ABS,
   ...ANCHORED_BAR,
   ...BODYWEIGHT,

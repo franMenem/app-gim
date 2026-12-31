@@ -92,13 +92,13 @@ export function MaxProposals({ items, logs, week }: { items: RoutineItem[]; logs
   })
 
   return (
-    <section aria-labelledby="cierre-rm" className="flex flex-col gap-2">
-      <h2 id="cierre-rm" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿Actualizás tu RM?</h2>
+    <section aria-labelledby="closing-rm" className="flex flex-col gap-2">
+      <h2 id="closing-rm" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿Actualizás tu RM?</h2>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {cards.map(({ proposal, savedId, gone }) => {
           const { key, name, estimate } = proposal
           // el lastre de hoy y, contando el cuerpo, sobre qué se van a calcular los porcentajes
-          const before = proposal.rm ? proposal.rm.lastreKg : proposal.current?.weightKg
+          const before = proposal.rm ? proposal.rm.addedKg : proposal.current?.weightKg
           const base = proposal.rm ? proposal.rm.base : proposal.current?.weightKg
           const after = proposal.body
             ? { totalKg: cleanKg(estimate.kg + proposal.body.nowKg), bodyKg: proposal.body.nowKg }

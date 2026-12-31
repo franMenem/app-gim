@@ -66,7 +66,7 @@ function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
           {current ? (
             <>
               <span className="font-display text-[40px] font-bold leading-[1.1] tabular-nums">
-                {`${formatWeight(rm.lastreKg!)} kg${info.marked ? ' de lastre' : ''}`}
+                {`${formatWeight(rm.addedKg!)} kg${info.marked ? ' de lastre' : ''}`}
               </span>
               {line && <span className="text-sm text-soft">{line}</span>}
               {rm.missingKg !== undefined && <span className="text-sm font-semibold text-warn">{`Te faltarían ${formatWeight(rm.missingKg)} kg de ayuda.`}</span>}
@@ -236,7 +236,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
                 points={showEstimates ? estimates : summary.points}
                 title={showEstimates ? 'RM estimado por sesión' : info.marked && summary.points[0].unit === 'kg' ? 'Lastre por sesión' : undefined}
                 // con un RM solo de lastre los puntos cuentan el cuerpo y la línea no: no se comparan
-                reference={showEstimates && rm.max && !rm.old ? { value: rm.lastreKg!, label: `Tu RM ${formatWeight(rm.lastreKg!)}` } : undefined}
+                reference={showEstimates && rm.max && !rm.old ? { value: rm.addedKg!, label: `Tu RM ${formatWeight(rm.addedKg!)}` } : undefined}
                 header={estimates.length > 0 ? <div className="grid grid-cols-2 gap-2">{tab('weight', 'Peso')}{tab('max', 'RM estimado')}</div> : undefined}
               >
                 {showEstimates && (
@@ -295,7 +295,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
       {sheet && (
         <MaxSheet
           exerciseName={name}
-          currentKg={rm.lastreKg}
+          currentKg={rm.addedKg}
           bodyweight={info.marked ? { weights: bodyData.weights, current, review: sheet.review, logs } : undefined}
           estimate={sheet.estimate}
           targetLoads={targetLoads}

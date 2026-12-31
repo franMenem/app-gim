@@ -60,13 +60,13 @@ test('al volver a la app aparece el cartel; al tocarlo se recarga actualizada y 
   await publishAndComeBack(page)
   await expect(banner(page)).toBeVisible({ timeout: 30_000 })
   // no se recargó sola
-  await page.evaluate(() => Object.assign(window, { sinRecargar: true }))
+  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   await page.waitForTimeout(1_000)
-  expect(await page.evaluate(() => 'sinRecargar' in window)).toBe(true)
+  expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
   expect(await waiting(page)).toBe(true)
 
   await page.getByRole('button', { name: 'Actualizar' }).click()
-  await page.waitForFunction(() => !('sinRecargar' in window), undefined, { timeout: 30_000 })
+  await page.waitForFunction(() => !('notReloaded' in window), undefined, { timeout: 30_000 })
 
   await expect(page.getByText('Te toca')).toBeVisible()
   await expect(banner(page)).toHaveCount(0)

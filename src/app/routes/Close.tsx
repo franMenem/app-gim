@@ -139,9 +139,9 @@ export function Close() {
             </>
           )}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="nota-sesion" className="text-[15px] font-semibold">Nota de la sesión</label>
+            <label htmlFor="session-note" className="text-[15px] font-semibold">Nota de la sesión</label>
             <textarea
-              id="nota-sesion"
+              id="session-note"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

@@ -260,7 +260,7 @@ function transitions(name: string, handsBack: boolean, cues: string[], aliases: 
   }
 }
 
-export const PRIMEROS_PLANOS: SketchFigure[] = [
+export const CLOSE_UPS: SketchFigure[] = [
   shortFoot('Short Foot (pie corto), sentado → de pie', [], ['Short Foot', 'Short foot solo sentado']),
   shortFoot('Doming del pie con los dedos apoyados sobre una toalla', [towelUnderToes]),
   toeYoga,

@@ -192,7 +192,7 @@ describe('Tus calorías', () => {
     await repos.food.addNoted([{ day: '2026-03-09', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
     renderApp('/comida/calorias')
     expect(await screen.findByRole('button', { name: /anotado, sin total de calorías/ })).toBeInTheDocument()
-    expect(screen.getByTestId('punto')).toBeInTheDocument()
+    expect(screen.getByTestId('point')).toBeInTheDocument()
     expect(screen.getByText('0 de 7 días con total')).toBeInTheDocument()
   })
 })

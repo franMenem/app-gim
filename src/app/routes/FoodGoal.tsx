@@ -74,7 +74,7 @@ function GoalForm({ current }: { current?: number }) {
               onChange={(e) => change(e.target.value)}
               onFocus={(e) => e.target.select()}
               aria-invalid={invalid}
-              aria-describedby={invalid ? 'objetivo-error' : undefined}
+              aria-describedby={invalid ? 'goal-error' : undefined}
               // la línea dice dónde escribir cuando está vacío
               className="w-full min-w-0 border-b-2 border-line2 bg-transparent text-center font-display text-[56px] font-bold leading-none text-fg aria-[invalid=true]:border-warn"
             />
@@ -82,7 +82,7 @@ function GoalForm({ current }: { current?: number }) {
           </div>
           <StepButton label="50 más" more disabled={more === undefined} onClick={() => change(more!)} />
         </div>
-        {invalid && <p id="objetivo-error" role="alert" className="m-0 text-center text-sm text-warn">{GOAL_ERROR}</p>}
+        {invalid && <p id="goal-error" role="alert" className="m-0 text-center text-sm text-warn">{GOAL_ERROR}</p>}
       </div>
       <p className="m-0 text-[15px] text-soft">Poné el número que te dio tu nutricionista o el que ya venís usando. La app no lo calcula ni lo recomienda.</p>
       <p className="m-0 text-[15px] text-muted">Vale desde hoy. Los días anteriores quedan con el objetivo que tenían.</p>

@@ -108,7 +108,7 @@ async function fakePush(page: Page): Promise<void> {
           toJSON: () => ({ endpoint, keys: { p256dh: 'p256dh-de-prueba', auth: 'auth-de-prueba' } }),
           unsubscribe: async () => {
             subscription = null
-            Object.assign(window, { dadaDeBaja: true })
+            Object.assign(window, { unsubscribed: true })
             return true
           },
         }
@@ -138,7 +138,7 @@ async function fakeRoutes(page: Page): Promise<() => Promise<Sent[]>> {
   await page.addInitScript((publicKey) => {
     const real = window.fetch.bind(window)
     const sent: Sent[] = []
-    Object.assign(window, { pedidosDeAvisos: sent })
+    Object.assign(window, { reminderRequests: sent })
     window.fetch = async (input, init) => {
       const path = String(input)
       if (!path.startsWith('/api/avisos/')) return real(input, init)
@@ -148,7 +148,7 @@ async function fakeRoutes(page: Page): Promise<() => Promise<Sent[]>> {
     }
   }, randomBytes(65).toString('base64url'))
   /** Lo que llegó desde la última vez que se miró. */
-  return () => page.evaluate(() => (window as unknown as { pedidosDeAvisos: Sent[] }).pedidosDeAvisos.splice(0))
+  return () => page.evaluate(() => (window as unknown as { reminderRequests: Sent[] }).reminderRequests.splice(0))
 }
 
 test('desde Hoy: agregar un aviso, marcarlo tomado, deshacer, volver a marcar y verlo en el historial', async ({ browser }) => {
@@ -347,33 +347,33 @@ test('la app armada: el service worker suma avisos-sw.js, navega al recibir el m
       const response = await fetch(url)
       return { status: response.status, body: await response.text() }
     }
-    return { state: registration.active?.state, sw: await text('/sw.js'), avisos: await text('/avisos-sw.js') }
+    return { state: registration.active?.state, sw: await text('/sw.js'), remindersSw: await text('/avisos-sw.js') }
   })
   // si `importScripts` no hubiera podido cargar el archivo, no se habría instalado
   expect(worker.state).toBe('activated')
   expect(worker.sw.body).toMatch(/importScripts\(["']avisos-sw\.js["']\)/)
   // sin esto, el botón de actualizar la app no haría nada
   expect(worker.sw.body).toContain('SKIP_WAITING')
-  expect(worker.avisos.status).toBe(200)
-  expect(worker.avisos.body).toContain('AVISOS_NAVEGAR')
+  expect(worker.remindersSw.status).toBe(200)
+  expect(worker.remindersSw.body).toContain('AVISOS_NAVEGAR')
 
   // el mensaje lo arma acá la prueba: el `notificationclick` de verdad no se puede disparar en este navegador
   const send = (url: string) => page.evaluate((target) => {
     navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'AVISOS_NAVEGAR', url: target } }))
   }, url)
-  await page.evaluate(() => Object.assign(window, { misma: true }))
+  await page.evaluate(() => Object.assign(window, { samePage: true }))
   await send(`https://otro.example/avisos?aviso=${id}&dia=${TODAY}`)
   await expect(page).toHaveURL(`${device.origin}/`)
   await send(`${device.origin}/avisos?aviso=${id}&dia=${TODAY}`)
   await expect(page).toHaveURL(`${device.origin}/avisos?aviso=${id}&dia=${TODAY}`)
   await expect(page.getByRole('heading', { name: 'Creatina', level: 2 })).toBeVisible()
-  expect(await page.evaluate(() => 'misma' in window)).toBe(true)
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(true)
 
   await device.offline()
   await page.goto('/avisos')
   await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
   await expect(row(page, 'Creatina')).toBeVisible()
-  expect(await page.evaluate(() => 'misma' in window)).toBe(false) // cargó de nuevo, del service worker
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(false) // cargó de nuevo, del service worker
 })
 
 test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browser }) => {
@@ -408,7 +408,7 @@ test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browse
   const later: Sent[] = []
   await expect.poll(async () => (later.push(...await sent()), later))
     .toEqual([{ method: 'DELETE', path: '/api/avisos/dispositivo', body: { endpoint } }])
-  expect(await page.evaluate(() => 'dadaDeBaja' in window)).toBe(true)
+  expect(await page.evaluate(() => 'unsubscribed' in window)).toBe(true)
 })
 
 test('sin la clave en el servidor, la pantalla dice que todavía no están disponibles', async ({ browser }) => {

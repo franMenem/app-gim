@@ -154,10 +154,10 @@ function Form({ view }: { view?: ReminderView }) {
 
         <div className={label}>
           <div className="flex items-center justify-between">
-            <span id="que-dias">Qué días</span>
+            <span id="which-days">Qué días</span>
             <button type="button" onClick={() => setDays(WEEK)} className="-my-3 h-11 text-sm font-semibold text-accent">Todos los días</button>
           </div>
-          <div role="group" aria-labelledby="que-dias" className="grid grid-cols-7 gap-1.5">
+          <div role="group" aria-labelledby="which-days" className="grid grid-cols-7 gap-1.5">
             {DAYS.map((dayName, i) => {
               const on = days.includes(i + 1)
               return (

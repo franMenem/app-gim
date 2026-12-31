@@ -81,9 +81,9 @@ export function Food() {
 
       {chooser ? (
         <div className="flex flex-wrap items-center gap-x-2 text-sm">
-          <label htmlFor="tu-dieta" className="font-semibold text-soft">Tu dieta:</label>
+          <label htmlFor="your-diet" className="font-semibold text-soft">Tu dieta:</label>
           <select
-            id="tu-dieta"
+            id="your-diet"
             value={guide.choice === 'none' ? 'none' : guide.dietDay?.id ?? ''}
             onChange={(e) => guide.choose(e.target.value)}
             className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-2 text-[17px] text-fg"

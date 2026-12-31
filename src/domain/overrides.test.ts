@@ -20,23 +20,23 @@ test('emptyOverrides está vacío', () => {
 
 test('swap cambia el nombre efectivo y unswap lo restaura', () => {
   const press = item('p1', { name: 'Press banca' })
-  const cambiado = swap(emptyOverrides, 'p1', 'Press con mancuernas')
+  const changed = swap(emptyOverrides, 'p1', 'Press con mancuernas')
   expect(effectiveName(press, emptyOverrides)).toBe('Press banca')
-  expect(effectiveName(press, cambiado)).toBe('Press con mancuernas')
-  expect(cambiado.swaps).toEqual({ p1: 'Press con mancuernas' })
-  const restaurado = unswap(cambiado, 'p1')
-  expect(effectiveName(press, restaurado)).toBe('Press banca')
-  expect(restaurado).toEqual({ swaps: {}, joins: [] })
+  expect(effectiveName(press, changed)).toBe('Press con mancuernas')
+  expect(changed.swaps).toEqual({ p1: 'Press con mancuernas' })
+  const restored = unswap(changed, 'p1')
+  expect(effectiveName(press, restored)).toBe('Press banca')
+  expect(restored).toEqual({ swaps: {}, joins: [] })
 })
 
 test('swap y unswap no mutan el original y swap pisa un cambio anterior', () => {
   const base: SessionOverrides = { swaps: { a: 'X' }, joins: [['b', 'c']] }
-  const copia = JSON.parse(JSON.stringify(base))
-  const dos = swap(swap(base, 'a', 'Y'), 'd', 'Z')
-  expect(dos.swaps).toEqual({ a: 'Y', d: 'Z' })
-  expect(dos.joins).toEqual([['b', 'c']])
+  const copy = JSON.parse(JSON.stringify(base))
+  const two = swap(swap(base, 'a', 'Y'), 'd', 'Z')
+  expect(two.swaps).toEqual({ a: 'Y', d: 'Z' })
+  expect(two.joins).toEqual([['b', 'c']])
   unswap(base, 'a')
-  expect(base).toEqual(copia)
+  expect(base).toEqual(copy)
 })
 
 test('joinCandidates excluye el propio y da el motivo de los que no se pueden juntar', () => {

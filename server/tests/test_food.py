@@ -32,10 +32,10 @@ def test_ida_y_vuelta_de_las_tres_tablas(api, changes):
 
 
 def test_un_objetivo_sin_kcal_pisa_a_uno_con_kcal(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("calorieGoals", calorie_goal(updated=stamp(1), kcal=2200.0))])
-    compu.sync()
-    compu.sync([put("calorieGoals", calorie_goal(updated=stamp(2)))])
+    computer.sync()
+    computer.sync([put("calorieGoals", calorie_goal(updated=stamp(2)))])
     iphone.sync()
     assert iphone.rows == everything(api) == {("calorieGoals", "2026-12-21"): calorie_goal(updated=stamp(2))}
 
@@ -44,20 +44,20 @@ def test_un_objetivo_sin_kcal_pisa_a_uno_con_kcal(api):
 def test_el_objetivo_del_mismo_dia_en_dos_dispositivos_deja_el_mas_nuevo(api, newest_first):
     old = put("calorieGoals", calorie_goal(updated=stamp(1), kcal=1800.0))
     new = put("calorieGoals", calorie_goal(updated=stamp(2), kcal=2400.0))
-    iphone, compu = Device(api), Device(api)
-    for device, change in [(iphone, new), (compu, old)] if newest_first else [(compu, old), (iphone, new)]:
+    iphone, computer = Device(api), Device(api)
+    for device, change in [(iphone, new), (computer, old)] if newest_first else [(computer, old), (iphone, new)]:
         device.sync([change])
     iphone.sync()
-    compu.sync()
-    assert iphone.rows == compu.rows == everything(api) == {("calorieGoals", "2026-12-21"): new["row"]}
+    computer.sync()
+    assert iphone.rows == computer.rows == everything(api) == {("calorieGoals", "2026-12-21"): new["row"]}
 
 
 def test_un_borrado_de_cada_tabla_llega_al_otro(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync(COMPLETE)
-    compu.sync()
+    computer.sync()
     gone = [delete(change["table"], change["row"]["id"], stamp(10)) for change in COMPLETE]
-    compu.sync(gone)
+    computer.sync(gone)
     assert iphone.sync()["changes"] == gone
     assert iphone.rows == everything(api) == {}
 

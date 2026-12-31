@@ -41,10 +41,10 @@ def test_una_carrera_mal_formada_se_rechaza(api, row, field):
 
 
 def test_un_borrado_llega_al_otro(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("runs", run())])
-    compu.sync()
+    computer.sync()
     gone = [delete("runs", "c1", stamp(10))]
-    compu.sync(gone)
+    computer.sync(gone)
     assert iphone.sync()["changes"] == gone
     assert iphone.rows == everything(api) == {}

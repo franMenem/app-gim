@@ -4,15 +4,15 @@ import { isDose, stockOf, type StockPlan } from './stock'
 import type { ReminderLog, StockEvent } from './types'
 
 describe('lo que queda (los mismos casos que el servidor)', () => {
-  test.each(cases)('$nombre', ({ plan, horas, movimientos, tomas, queda }) => {
-    const stock = stockOf(plan as StockPlan, horas, movimientos as unknown as StockEvent[], tomas as unknown as ReminderLog[])
-    expect(stock ?? null).toEqual(queda)
+  test.each(cases)('$nombre', ({ plan, horas: hours, movimientos: movements, tomas: doses, queda: remaining }) => {
+    const stock = stockOf(plan as StockPlan, hours, movements as unknown as StockEvent[], doses as unknown as ReminderLog[])
+    expect(stock ?? null).toEqual(remaining)
   })
 
   test('el orden en que llegan las filas no cambia nada', () => {
-    for (const { plan, horas, movimientos, tomas, queda } of cases) {
+    for (const { plan, horas: hours, movimientos: movements, tomas: doses, queda: remaining } of cases) {
       const reversed = <T,>(rows: unknown[]) => [...rows].reverse() as T[]
-      expect(stockOf(plan as StockPlan, horas, reversed<StockEvent>(movimientos), reversed<ReminderLog>(tomas)) ?? null).toEqual(queda)
+      expect(stockOf(plan as StockPlan, hours, reversed<StockEvent>(movements), reversed<ReminderLog>(doses)) ?? null).toEqual(remaining)
     }
   })
 })

@@ -16,7 +16,7 @@ import type { Routine, Session } from '../../domain/types'
 import { formatShortDate, plural } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
 
-const BLOCKED_NOTE_ID = 'bloqueo-sesion'
+const BLOCKED_NOTE_ID = 'session-block'
 
 /** Lo último que pasó, debajo del título. De a uno. */
 type Message = { used: Routine } | { removed: string } | { error: string }
@@ -142,8 +142,8 @@ export function Routines() {
       {active && <RoutineCard key={active.routine.id} tree={active} only={list.length === 1} />}
 
       {saved.length > 0 && (
-        <section aria-labelledby="guardadas-titulo" className="flex flex-col gap-1">
-          <h2 id="guardadas-titulo" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Guardadas</h2>
+        <section aria-labelledby="saved-title" className="flex flex-col gap-1">
+          <h2 id="saved-title" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Guardadas</h2>
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
             {saved.map((routine) => (
               <SavedRow
@@ -167,7 +167,7 @@ export function Routines() {
 
       {asking && <DeleteSheet routine={asking} onCancel={() => cancel(asking)} onConfirm={() => remove(asking)} />}
       {/* el segundo toque de un toque doble caería en lo que quedó debajo del dedo: otra rutina o el menú */}
-      {shieldedAt > 0 && <div aria-hidden="true" data-testid="sin-toques" className="fixed inset-0 z-40" />}
+      {shieldedAt > 0 && <div aria-hidden="true" data-testid="touch-shield" className="fixed inset-0 z-40" />}
     </main>
   )
 }

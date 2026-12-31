@@ -22,7 +22,7 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-async function connected(browser: Browser, kind: 'iphone' | 'compu', viewport?: ViewportSize): Promise<Device> {
+async function connected(browser: Browser, kind: 'iphone' | 'computer', viewport?: ViewportSize): Promise<Device> {
   const port = kind === 'iphone' ? 4360 : 4361
   const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, viewport && { viewport })
   await enterAs(device.page, USER)
@@ -66,11 +66,11 @@ test('escribir una dieta con dos opciones y pautas, anotar una, sin señal, y ve
   await page.goto('/cuenta')
   await allSaved(page)
 
-  const compu = await connected(browser, 'compu')
-  await expect(compu.page.getByText('2 anotados sin calorías')).toBeVisible()
-  await expect(breakfast(compu.page).getByRole('button', { name: 'De tu dieta' })).toHaveAttribute('aria-expanded', 'false')
-  await compu.page.getByRole('link', { name: /Pautas de tu dieta/ }).click()
-  await expect(compu.page.getByText('Cada tanto: gaseosa.')).toBeVisible()
+  const computer = await connected(browser, 'computer')
+  await expect(computer.page.getByText('2 anotados sin calorías')).toBeVisible()
+  await expect(breakfast(computer.page).getByRole('button', { name: 'De tu dieta' })).toHaveAttribute('aria-expanded', 'false')
+  await computer.page.getByRole('link', { name: /Pautas de tu dieta/ }).click()
+  await expect(computer.page.getByText('Cada tanto: gaseosa.')).toBeVisible()
 })
 
 test('anotar desde la guía no corre el botón, ni con la tarjeta que se achica ni en un día anterior vacío', async ({ browser }) => {

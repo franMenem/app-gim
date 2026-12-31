@@ -128,8 +128,8 @@ function Month({ month, today, logs, days, onMove }: {
         </p>
       </section>
       {last.length > 0 && (
-        <section aria-labelledby="ultimos" className="flex flex-col gap-2">
-          <h2 id="ultimos" className={sectionTitle}>Últimos</h2>
+        <section aria-labelledby="latest" className="flex flex-col gap-2">
+          <h2 id="latest" className={sectionTitle}>Últimos</h2>
           <ListCard>
             {last.map(log => (
               <li key={log.id} className={row}>

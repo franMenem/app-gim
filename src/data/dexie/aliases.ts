@@ -61,7 +61,7 @@ async function statsOf(db: GymDb, keys: string[]): Promise<NameStats> {
   const rm = rmOf(max, marked ? bodyFrom(await db.bodyWeights.toArray(), new Date()) : undefined)
   return {
     sessions: new Set(logs.map((l) => l.sessionId)).size,
-    ...(rm.lastreKg !== undefined ? { maxKg: rm.lastreKg } : {}),
+    ...(rm.addedKg !== undefined ? { maxKg: rm.addedKg } : {}),
     ...(rm.totalKg !== undefined ? { totalKg: rm.totalKg } : {}),
   }
 }

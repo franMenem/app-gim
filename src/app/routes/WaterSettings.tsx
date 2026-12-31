@@ -34,7 +34,7 @@ export function WaterSettings() {
   )
 }
 
-type Field = 'objetivo' | 'vaso' | 'botella'
+type Field = 'goal' | 'glass' | 'bottle'
 
 function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
   const repo = useRepos().water
@@ -47,9 +47,9 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
   // sin tocar, cada campo muestra lo vigente; lo que llegue de otro lado no pisa lo escrito
   const [typed, setTyped] = useState<Partial<Record<Field, string>>>({})
   const [invalid, setInvalid] = useState<Field>()
-  const goalText = typed.objetivo ?? (goal === undefined ? '' : formatInt(goal))
-  const glassText = typed.vaso ?? String(sizes.glassMl)
-  const bottleText = typed.botella ?? String(sizes.bottleMl)
+  const goalText = typed.goal ?? (goal === undefined ? '' : formatInt(goal))
+  const glassText = typed.glass ?? String(sizes.glassMl)
+  const bottleText = typed.bottle ?? String(sizes.bottleMl)
   const [less, more] = [stepWaterGoal(goalText, -1), stepWaterGoal(goalText, 1)]
 
   const change = (field: Field, text: string) => {
@@ -71,9 +71,9 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
   /** Lo que haya que guardar de los tamaños; si uno no vale, lo marca y devuelve `undefined`. */
   function readSizes(form: HTMLFormElement): Pick<WaterSettingsChange, 'sizes'> | undefined {
     const glassMl = parseSize(glassText)
-    if (glassMl === undefined) return void fail(form, 'vaso')
+    if (glassMl === undefined) return void fail(form, 'glass')
     const bottleMl = parseSize(bottleText)
-    if (bottleMl === undefined) return void fail(form, 'botella')
+    if (bottleMl === undefined) return void fail(form, 'bottle')
     return glassMl !== sizes.glassMl || bottleMl !== sizes.bottleMl ? { sizes: { glassMl, bottleMl } } : {}
   }
 
@@ -91,18 +91,18 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
     const form = event.currentTarget
     // sin objetivo vigente, vacío es "sigue sin objetivo"; con uno, para quitarlo está el otro botón
     const nextGoal = goal === undefined && goalText.trim() === '' ? undefined : parseWaterGoal(goalText)
-    if (nextGoal === undefined && !(goal === undefined && goalText.trim() === '')) return fail(form, 'objetivo')
+    if (nextGoal === undefined && !(goal === undefined && goalText.trim() === '')) return fail(form, 'goal')
     const changed = readSizes(form)
     if (!changed) return
 
     // solo lo que se cambió: guardar el vaso no tiene que reescribir el objetivo
     void store({
-      ...(typed.objetivo !== undefined && nextGoal !== undefined && nextGoal !== goal && { goal: nextGoal }),
+      ...(typed.goal !== undefined && nextGoal !== undefined && nextGoal !== goal && { goal: nextGoal }),
       ...changed,
     })
   }
 
-  const sizeField = (name: 'vaso' | 'botella', label: string, text: string) => (
+  const sizeField = (name: 'glass' | 'bottle', label: string, text: string) => (
     <div className="flex flex-col gap-1">
       <label className="flex items-center justify-between gap-3">
         <span className="font-semibold">{label}</span>
@@ -125,28 +125,28 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
       <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-4 py-5">
         <div className="flex items-center gap-2">
-          <StepButton label="250 menos" disabled={less === undefined} onClick={() => change('objetivo', less!)} />
+          <StepButton label="250 menos" disabled={less === undefined} onClick={() => change('goal', less!)} />
           <div className="flex min-w-0 flex-1 flex-col items-center">
             <input
-              name="objetivo"
+              name="goal"
               aria-label="Objetivo por día (ml)"
               inputMode="numeric"
               autoComplete="off"
               value={goalText}
-              onChange={(e) => change('objetivo', e.target.value)}
+              onChange={(e) => change('goal', e.target.value)}
               onFocus={(e) => e.target.select()}
-              aria-invalid={invalid === 'objetivo'}
+              aria-invalid={invalid === 'goal'}
               className="w-full min-w-0 border-b-2 border-line2 bg-transparent text-center font-display text-[56px] font-bold leading-none text-fg aria-[invalid=true]:border-warn"
             />
             <span aria-hidden="true" className="text-muted">ml por día</span>
           </div>
-          <StepButton label="250 más" more disabled={more === undefined} onClick={() => change('objetivo', more!)} />
+          <StepButton label="250 más" more disabled={more === undefined} onClick={() => change('goal', more!)} />
         </div>
-        {invalid === 'objetivo' && <p role="alert" className="m-0 text-center text-sm text-warn">{GOAL_ERROR}</p>}
+        {invalid === 'goal' && <p role="alert" className="m-0 text-center text-sm text-warn">{GOAL_ERROR}</p>}
       </div>
       <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-        {sizeField('vaso', 'Vaso (ml)', glassText)}
-        {sizeField('botella', 'Botella (ml)', bottleText)}
+        {sizeField('glass', 'Vaso (ml)', glassText)}
+        {sizeField('bottle', 'Botella (ml)', bottleText)}
       </div>
       <p className="m-0 text-[15px] text-soft">Poné el objetivo que te hayan indicado o el que quieras seguir. La app no lo calcula ni lo recomienda.</p>
       <p className="m-0 text-[15px] text-muted">Vale desde hoy. Los días anteriores quedan como estaban.</p>

@@ -181,7 +181,7 @@ export function App() {
           <Route path="/analisis/nuevo" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
           <Route path="/analisis/:id/editar" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
           <Route path="/analisis/:id" element={<OwnerOnly><LabDetail /></OwnerOnly>} />
-          <Route path="/analisis/:id/evolucion/:resultado" element={<OwnerOnly><LabHistory /></OwnerOnly>} />
+          <Route path="/analisis/:id/evolucion/:resultId" element={<OwnerOnly><LabHistory /></OwnerOnly>} />
           <Route path="/analisis/:id/consulta" element={<OwnerOnly><LabQuestions /></OwnerOnly>} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>

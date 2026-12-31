@@ -80,13 +80,13 @@ FULL = [
 
 
 def test_dos_dispositivos_terminan_iguales(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync(FULL[:3])
-    compu.sync([put("sessions", session("s2", finishedAt=stamp(1)))])
+    computer.sync([put("sessions", session("s2", finishedAt=stamp(1)))])
     iphone.sync(FULL[3:])
-    compu.sync()
+    computer.sync()
     iphone.sync()
-    assert iphone.rows == compu.rows
+    assert iphone.rows == computer.rows
     assert len(iphone.rows) == 7
     for change in FULL:
         assert iphone.rows[change["table"], change["row"]["id"]] == change["row"]
@@ -105,10 +105,10 @@ def test_reenviar_el_mismo_pedido_no_cambia_filas_ni_rev(api, pg):
 
 
 def test_gana_el_mas_nuevo_y_el_viejo_recibe_la_version_del_servidor(api, pg):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("routines", routine(name="original", updated=stamp(1)))])
-    compu.sync()
-    compu.sync([put("routines", routine(name="compu", updated=stamp(10)))])
+    computer.sync()
+    computer.sync([put("routines", routine(name="compu", updated=stamp(10)))])
     iphone.sync()
     # el cursor del iPhone ya pasó el rev de esa fila
     cursor = iphone.cursor
@@ -142,10 +142,10 @@ def test_las_fechas_se_comparan_como_fechas_y_no_como_texto(api):
 
 
 def test_un_borrado_llega_al_otro_y_un_put_mas_viejo_no_lo_revive(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("routines", routine(updated=stamp(1)))])
-    compu.sync()
-    compu.sync([delete("routines", "r1", stamp(10))])
+    computer.sync()
+    computer.sync([delete("routines", "r1", stamp(10))])
     body = iphone.sync()
     assert body["changes"] == [delete("routines", "r1", stamp(10))]
     assert iphone.rows == {}
@@ -163,12 +163,12 @@ def test_un_borrado_mas_viejo_no_borra_y_vuelve_la_version_del_servidor(api):
 
 
 def test_un_put_mas_nuevo_revive_un_borrado(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("routines", routine(updated=stamp(1))), delete("routines", "r1", stamp(2))])
-    compu.sync()
+    computer.sync()
     iphone.sync([put("routines", routine(name="de vuelta", updated=stamp(3)))])
-    compu.sync()
-    assert compu.rows == {("routines", "r1"): routine(name="de vuelta", updated=stamp(3))}
+    computer.sync()
+    assert computer.rows == {("routines", "r1"): routine(name="de vuelta", updated=stamp(3))}
 
 
 def test_un_borrado_mas_nuevo_sobre_uno_borrado_toma_otro_rev(api):
@@ -483,28 +483,28 @@ def test_un_owner_no_ve_datos_de_otro(service, make_account):
 
 
 def test_un_rm_borrado_llega_al_otro_y_vuelve_a_valer_el_anterior(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     first = exercise_max("m1", stamp(1), setAt=stamp(1))
     second = exercise_max("m2", stamp(2), setAt=stamp(2), weightKg=64.0)
     iphone.sync([put("exerciseMaxes", first), put("exerciseMaxes", second)])
-    compu.sync()
-    compu.sync([delete("exerciseMaxes", "m2", stamp(10))])
+    computer.sync()
+    computer.sync([delete("exerciseMaxes", "m2", stamp(10))])
     body = iphone.sync()
     assert body["changes"] == [delete("exerciseMaxes", "m2", stamp(10))]
     assert iphone.rows == everything(api) == {("exerciseMaxes", "m1"): first}
 
 
 def test_un_nombre_anterior_va_y_vuelve_se_borra_y_revive(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     first = exercise_alias(updated=stamp(1), renamedAt=stamp(1))
     iphone.sync([put("exerciseAliases", first)])
-    assert compu.sync()["changes"] == [put("exerciseAliases", first)]
-    compu.sync([delete("exerciseAliases", "sentadila", stamp(2))])
+    assert computer.sync()["changes"] == [put("exerciseAliases", first)]
+    computer.sync([delete("exerciseAliases", "sentadila", stamp(2))])
     assert iphone.sync()["changes"] == [delete("exerciseAliases", "sentadila", stamp(2))]
     again = exercise_alias(updated=stamp(3), renamedAt=stamp(3), toName="Sentadilla trasera")
     iphone.sync([put("exerciseAliases", again)])
-    compu.sync()
-    assert compu.rows == everything(api) == {("exerciseAliases", "sentadila"): again}
+    computer.sync()
+    assert computer.rows == everything(api) == {("exerciseAliases", "sentadila"): again}
 
 
 def test_dos_cuentas_no_se_ven_los_nombres_anteriores(api, api_for):

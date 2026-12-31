@@ -11,7 +11,7 @@ import { formatDayMonth, formatShortDate, plural } from '../../lib/format'
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 const listClass = 'm-0 flex list-none flex-col divide-y divide-line rounded-2xl border border-line bg-surface p-0'
 const EMPTY = 'Cuando anotes pesos en tus series, acá vas a ver cómo progresa cada ejercicio.'
-const HIDDEN_ID = 'sin-pesos'
+const HIDDEN_ID = 'no-weights'
 
 function changeText({ diffKg, since }: NonNullable<ProgressRow['change']>): string {
   const date = formatDayMonth(since)
@@ -102,8 +102,8 @@ export function Progress() {
         ) : (
           <>
             {empty && <p className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">{EMPTY}</p>}
-            <Group id="progreso-rutina" title="En tu rutina" rows={groups.inRoutine} unread={unread} />
-            <Group id="progreso-otros" title={tree ? 'Otros que hiciste' : 'Tus ejercicios'} rows={groups.others} unread={unread} />
+            <Group id="progress-routine" title="En tu rutina" rows={groups.inRoutine} unread={unread} />
+            <Group id="progress-others" title={tree ? 'Otros que hiciste' : 'Tus ejercicios'} rows={groups.others} unread={unread} />
           </>
         )}
 

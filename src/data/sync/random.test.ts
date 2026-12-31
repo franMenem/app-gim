@@ -90,7 +90,7 @@ function sameValue(table: string, written: Record<string, unknown>, found: Recor
 }
 
 const iphoneDb = 'azar-iphone'
-const compuDb = 'azar-compu'
+const computerDb = 'azar-compu'
 let devices: [Device, Device]
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
@@ -157,10 +157,10 @@ async function run(seed: number): Promise<void> {
     for (const s of server.live('setLogs') as unknown as SetLog[]) if (server.rows.get(`sessions:${s.sessionId}`)?.deleted) orphaned.add(s.id)
     return response
   }
-  devices = [createDevice(iphoneDb, server), createDevice(compuDb, server)]
+  devices = [createDevice(iphoneDb, server), createDevice(computerDb, server)]
   for (const device of devices) await clearDevice(device)
   const [a, b] = devices
-  const name = (d: Device) => (d === a ? 'iphone' : 'compu')
+  const name = (d: Device) => (d === a ? 'iphone' : 'computer')
   const batchSize = chance(0.5) ? 3 + int(10) : 200
 
   let real = Date.parse('2026-12-26T12:00:00.000Z')

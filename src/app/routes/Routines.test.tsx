@@ -309,7 +309,7 @@ describe('días y guardadas', () => {
 
 /** Pasa el tiempo en que un segundo toque todavía es el mismo gesto. */
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, DOUBLE_TAP_MS + 20)))
-const shield = () => screen.queryByTestId('sin-toques')
+const shield = () => screen.queryByTestId('touch-shield')
 const sheet = () => screen.queryByRole('dialog')
 const title = () => screen.getByRole('heading', { level: 1, name: 'Mis rutinas' })
 const names = async () => (await repos.routines.list()).map((r) => r.name).sort()

@@ -170,6 +170,6 @@ describe('conectado a la comparación', () => {
       row('Urea', '30', 'mg/dL'),
     ])
     const codes = checkReport(draft, { today: '2026-12-30', reports: [previous], compare: labCompare }).map((i) => i.code)
-    expect(codes).toEqual(['cambio-grande', 'falta-unidad', 'renglon-repetido'])
+    expect(codes).toEqual(['big-change', 'missing-unit', 'duplicate-row'])
   })
 })

@@ -55,12 +55,12 @@ export function CaloriesChart({ bars, range, labelledBy }: { bars: TrendBar[]; r
                 <span className="flex h-44 w-full items-end justify-center">
                   {bar.noTotal ? (
                     // hueco: se anotó, pero no hay total; la rayita es "sin anotar"
-                    <span data-testid="punto" className="mb-1 h-2.5 w-2.5 rounded-full border-2 border-accent" />
+                    <span data-testid="point" className="mb-1 h-2.5 w-2.5 rounded-full border-2 border-accent" />
                   ) : bar.kcal === undefined ? (
                     <span className="h-[3px] w-[70%] max-w-[14px] bg-line2" />
                   ) : (
                     <span
-                      data-testid="barra"
+                      data-testid="bar"
                       className={`w-[70%] max-w-[14px] rounded-t ${bar.isToday ? 'bg-accent/50' : 'bg-accent'}`}
                       // con un mínimo: un día muy bajo al lado de uno muy alto se sigue viendo
                       style={{ height: `${(bar.kcal / max) * 100}%`, minHeight: 4 }}

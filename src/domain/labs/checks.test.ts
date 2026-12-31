@@ -21,7 +21,7 @@ test.each([
   ['0', '70 a 110', true], ['>2000', 'hasta 200', true], ['<1', '70 a 110', true], ['<2000', 'hasta 200', false],
   ['>1', '70 a 110', false], ['100', '0 a 5', true], ['0', '0 a 5', false], ['50', 'Negativo', false],
 ])('valor %s con %s lejos del rango: %s', (value, refText, warns) => {
-  expect(codes(res('1', value, { refText })).includes('valor-lejos-del-rango')).toBe(warns)
+  expect(codes(res('1', value, { refText })).includes('far-from-range')).toBe(warns)
 })
 
 test.each([
@@ -29,7 +29,7 @@ test.each([
   ['1,1', '0,11', true], ['0', '100', false], ['100', '0', false],
 ])('%s contra el anterior %s: %s', (value, before, warns) => {
   const found = codes(res('1', value, { refText: undefined }), [previous(res('p', before))])
-  expect(found.includes('cambio-grande')).toBe(warns)
+  expect(found.includes('big-change')).toBe(warns)
 })
 
 test('el cambio grande exige la misma unidad', () => {
@@ -37,7 +37,7 @@ test('el cambio grande exige la misma unidad', () => {
 })
 
 test('falta la unidad que tenía el anterior', () => {
-  expect(codes(res('1', '90', { unit: undefined }), [previous(res('p', '95'))])).toContain('falta-unidad')
+  expect(codes(res('1', '90', { unit: undefined }), [previous(res('p', '95'))])).toContain('missing-unit')
   expect(codes(res('1', '90', { unit: undefined }), [previous(res('p', '95', { unit: undefined }))])).toEqual([])
   expect(codes(res('1', '90', { unit: undefined }))).toEqual([])
 })
@@ -45,26 +45,26 @@ test('falta la unidad que tenía el anterior', () => {
 test.each([
   ['90', '70 a 110', true], ['90', undefined, true], ['150', '70 a 110', false], ['90', 'Hombres 70 a 110', false],
 ])('marca del laboratorio con %s y %j: %s', (value, refText, warns) => {
-  expect(codes(res('1', value, { refText, labMark: 'H', labAlert: false })).includes('marca-revisar')).toBe(warns)
+  expect(codes(res('1', value, { refText, labMark: 'H', labAlert: false })).includes('review-lab-mark')).toBe(warns)
 })
 
 test('marca sobre un valor que coincide con la referencia también avisa', () => {
-  expect(codes(res('1', 'Negativo', { refText: 'negativo', labMark: '*', labAlert: false }))).toContain('marca-revisar')
+  expect(codes(res('1', 'Negativo', { refText: 'negativo', labMark: '*', labAlert: false }))).toContain('review-lab-mark')
 })
 
 test('renglones repetidos: mismo nombre, muestra y unidad', () => {
   const issues = check([res('1', '90'), res('2', '91', { name: ' GLUCOSA', unit: 'mg/dl' })])
-  expect(issues).toEqual([{ code: 'renglon-repetido', level: 'warn', rowId: '2' }])
+  expect(issues).toEqual([{ code: 'duplicate-row', level: 'warn', rowId: '2' }])
   expect(check([res('1', '90'), res('2', '91', { sample: 'orina' })])).toEqual([])
   expect(check([res('1', '90'), res('2', '5', { unit: 'mmol/L', refText: undefined })])).toEqual([])
 })
 
 test.each([
-  ['numero-ambiguo', res('1', '6.500', { refText: undefined })],
-  ['numero-ambiguo', res('1', '90', { refText: 'hasta 1.000' })],
-  ['falta-alerta', res('1', '150', { labMark: 'H' })],
-  ['limites-invertidos', res('1', '90', { refText: '110 a 70' })],
-  ['sin-nombre', res('1', '90', { name: '  ' })],
+  ['ambiguous-number', res('1', '6.500', { refText: undefined })],
+  ['ambiguous-number', res('1', '90', { refText: 'hasta 1.000' })],
+  ['missing-alert', res('1', '150', { labMark: 'H' })],
+  ['inverted-limits', res('1', '90', { refText: '110 a 70' })],
+  ['missing-name', res('1', '90', { name: '  ' })],
 ])('bloquea %s', (code, row) => {
   const issues = check([row])
   expect(issues).toContainEqual({ code, level: 'block', rowId: '1' })
@@ -76,8 +76,8 @@ test('un renglón sin valor no se controla', () => {
 })
 
 test('fecha futura o sin fecha bloquea, sin renglón; hoy no', () => {
-  expect(check([], [], '2026-12-31')).toEqual([{ code: 'fecha-futura', level: 'block' }])
-  expect(check([], [], '')).toEqual([{ code: 'falta-fecha', level: 'block' }])
+  expect(check([], [], '2026-12-31')).toEqual([{ code: 'future-date', level: 'block' }])
+  expect(check([], [], '')).toEqual([{ code: 'missing-date', level: 'block' }])
   expect(check([], [], '2026-12-30')).toEqual([])
 })
 

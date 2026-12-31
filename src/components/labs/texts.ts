@@ -16,15 +16,15 @@ export const displayName = ({ name, sample }: { name: string; sample: LabSample 
   sample === 'sangre' ? name : `${name} (${sample})`
 
 export const ISSUE_TEXT: Record<CheckCode, string> = {
-  'valor-lejos-del-rango': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el límite de la referencia.',
-  'cambio-grande': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el anterior.',
-  'falta-unidad': 'Falta la unidad, y en el análisis anterior la tenía.',
-  'marca-revisar': 'El laboratorio marcó este valor. ¿Están bien copiados el valor y la referencia?',
-  'renglon-repetido': 'Hay dos renglones con el mismo nombre, muestra y unidad.',
-  'numero-ambiguo': 'Decinos qué número es el que tiene punto.',
-  'falta-alerta': 'Decinos si la marca es un aviso de alerta.',
-  'limites-invertidos': 'En la referencia, el primer número es mayor que el segundo.',
-  'sin-nombre': 'Hay un resultado con valor y sin nombre.',
-  'fecha-futura': 'La fecha de extracción no puede ser futura.',
-  'falta-fecha': 'Poné la fecha de extracción.',
+  'far-from-range': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el límite de la referencia.',
+  'big-change': '¿Está bien copiado? Es al menos 10 veces mayor o menor que el anterior.',
+  'missing-unit': 'Falta la unidad, y en el análisis anterior la tenía.',
+  'review-lab-mark': 'El laboratorio marcó este valor. ¿Están bien copiados el valor y la referencia?',
+  'duplicate-row': 'Hay dos renglones con el mismo nombre, muestra y unidad.',
+  'ambiguous-number': 'Decinos qué número es el que tiene punto.',
+  'missing-alert': 'Decinos si la marca es un aviso de alerta.',
+  'inverted-limits': 'En la referencia, el primer número es mayor que el segundo.',
+  'missing-name': 'Hay un resultado con valor y sin nombre.',
+  'future-date': 'La fecha de extracción no puede ser futura.',
+  'missing-date': 'Poné la fecha de extracción.',
 }

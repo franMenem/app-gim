@@ -25,14 +25,14 @@ def protected_routes(env):
     from server.app import app
     from server.auth import require_account, require_owner
 
-    if not any(getattr(route, "path", "") == "/api/protegida" for route in app.routes):
+    if not any(getattr(route, "path", "") == "/api/protected" for route in app.routes):
 
-        @app.get("/api/protegida")
-        def protegida(account=Depends(require_account)):
+        @app.get("/api/protected")
+        def protected(account=Depends(require_account)):
             return {"id": account.id}
 
         @app.get("/api/solo-duena")
-        def solo_duena(account=Depends(require_owner)):
+        def owner_route(account=Depends(require_owner)):
             return {"id": account.id}
 
 
@@ -55,7 +55,7 @@ def signed(monkeypatch, value, secret=COOKIE_SECRET, age=3600):
 
 def get(client, cookie, account_id):
     client.cookies.clear()
-    return client.get("/api/protegida", headers={"cookie": f"gym={cookie}", "X-Account": account_id})
+    return client.get("/api/protected", headers={"cookie": f"gym={cookie}", "X-Account": account_id})
 
 
 def run_sql(url, query, params=()):
@@ -100,7 +100,7 @@ def test_entrar_devuelve_la_cuenta_y_deja_la_cookie(client, env, ana):
 
 def test_con_COOKIE_SECURE_0_la_cookie_sirve_en_http_local(client, ana):
     assert "secure" not in login(client).headers["set-cookie"].lower()
-    assert client.get("/api/protegida", headers={"X-Account": ana.id}).json() == {"id": ana.id}
+    assert client.get("/api/protected", headers={"X-Account": ana.id}).json() == {"id": ana.id}
 
 
 @pytest.mark.parametrize("typed", ["Ana", " ana ", "ANA"])
@@ -164,10 +164,10 @@ def test_pedido_de_login_mal_formado_422_sin_repetir_lo_recibido(client, ana):
 
 
 def test_sin_cookie_o_sin_X_Account_401(client, ana):
-    assert_no_access(client.get("/api/protegida"))
-    assert_no_access(client.get("/api/protegida", headers={"X-Account": ana.id}))
+    assert_no_access(client.get("/api/protected"))
+    assert_no_access(client.get("/api/protected", headers={"X-Account": ana.id}))
     login(client)
-    assert_no_access(client.get("/api/protegida"))
+    assert_no_access(client.get("/api/protected"))
     assert_no_access(client.post("/api/logout"))
 
 
@@ -180,7 +180,7 @@ def test_X_Account_de_otra_cuenta_401_sin_tocar_la_cookie_ni_los_datos(api, make
         assert_no_access(api.post("/api/sync", json=body, headers=headers))
         assert_no_access(api.post("/api/logout", headers=headers))
     assert everything(pg) == before
-    assert api.get("/api/protegida").status_code == 200  # la sesión sigue como estaba
+    assert api.get("/api/protected").status_code == 200  # la sesión sigue como estaba
 
 
 @pytest.mark.parametrize("path", ["/api/sync", "/api/logout"])
@@ -226,9 +226,9 @@ def test_un_sync_que_esperaba_mientras_se_cerraba_la_sesion_no_escribe_ni_repone
     ],
 )
 def test_session_version_vieja_cuenta_suspendida_o_borrada_401(api, pg, change):
-    assert api.get("/api/protegida").status_code == 200
+    assert api.get("/api/protected").status_code == 200
     run_sql(pg, change)
-    assert_no_access(api.get("/api/protegida"))
+    assert_no_access(api.get("/api/protected"))
 
 
 def test_cookie_alterada_o_firmada_con_otra_clave_401(client, env, ana):
@@ -248,7 +248,7 @@ def test_sync_renueva_la_cookie_y_las_demas_rutas_privadas_no(api, env):
     stale = signed(env, f"{api.account.id}:1")
     api.cookies.clear()
     headers = {"cookie": f"gym={stale}"}
-    assert "set-cookie" not in api.get("/api/protegida", headers=headers).headers
+    assert "set-cookie" not in api.get("/api/protected", headers=headers).headers
     response = api.post("/api/sync", json={"schema": 1, "cursor": 0, "changes": []}, headers=headers)
     assert response.status_code == 200, response.text
     cookie = response.headers["set-cookie"]
@@ -262,7 +262,7 @@ def test_logout_borra_la_cookie(api):
     cookies = response.headers.get_list("set-cookie")
     assert len(cookies) == 1
     assert "Max-Age=0" in cookies[0] and "Path=/api" in cookies[0]
-    assert api.get("/api/protegida").status_code == 401
+    assert api.get("/api/protected").status_code == 401
 
 
 def test_solo_la_duena_pasa_require_owner(api, api_for, pg):

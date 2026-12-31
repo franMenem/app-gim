@@ -128,17 +128,17 @@ describe('/agua', () => {
   })
 
   test('va a los ajustes y la flecha vuelve a Hoy', async () => {
-    const { user, ubicacion } = show('/')
+    const { user, currentPath } = show('/')
     // sin rutina, la pantalla se arma de nuevo al saber que no hay nada que traer
     await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })
     await user.click(await screen.findByRole('link', { name: 'Ver más' }))
-    expect(ubicacion()).toBe('/agua')
+    expect(currentPath()).toBe('/agua')
     await user.click(await screen.findByRole('link', { name: 'Ajustes de agua' }))
-    expect(ubicacion()).toBe('/agua/ajustes')
+    expect(currentPath()).toBe('/agua/ajustes')
     await user.click(screen.getByRole('link', { name: 'Volver' }))
-    expect(ubicacion()).toBe('/agua')
+    expect(currentPath()).toBe('/agua')
     await user.click(screen.getByRole('link', { name: 'Volver a Hoy' }))
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
   })
 })
 
@@ -161,11 +161,11 @@ describe('/agua/ajustes', () => {
   })
 
   test('guarda el objetivo desde hoy y vuelve', async () => {
-    const { user, ubicacion } = await open()
+    const { user, currentPath } = await open()
     await user.type(field('Objetivo por día (ml)'), '2000')
     await user.click(screen.getByRole('button', { name: '250 más' }))
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/agua'))
+    await waitFor(() => expect(currentPath()).toBe('/agua'))
     expect(await goals()).toEqual([{ id: TODAY, day: TODAY, ml: 2250 }])
   })
 
@@ -182,11 +182,11 @@ describe('/agua/ajustes', () => {
   })
 
   test('sin objetivo se puede guardar solo el tamaño', async () => {
-    const { user, ubicacion } = await open()
+    const { user, currentPath } = await open()
     await user.clear(field('Botella (ml)'))
     await user.type(field('Botella (ml)'), '750')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/agua'))
+    await waitFor(() => expect(currentPath()).toBe('/agua'))
     expect(await goals()).toEqual([{ id: SIZES_ID, day: SIZES_ID, glassMl: 250, bottleMl: 750 }])
   })
 
@@ -215,9 +215,9 @@ describe('/agua/ajustes', () => {
 
   test('"Usar sin objetivo" deja los tamaños como estaban', async () => {
     await repos.water.saveSettings('2026-03-01', { goal: 2000, sizes: { glassMl: 300, bottleMl: 750 } })
-    const { user, ubicacion } = await open()
+    const { user, currentPath } = await open()
     await user.click(screen.getByRole('button', { name: 'Usar sin objetivo' }))
-    await waitFor(() => expect(ubicacion()).toBe('/agua'))
+    await waitFor(() => expect(currentPath()).toBe('/agua'))
     expect(await goals()).toContainEqual({ id: TODAY, day: TODAY })
     expect(await db.waterGoals.get(SIZES_ID)).toMatchObject({ glassMl: 300, bottleMl: 750 })
   })
@@ -233,24 +233,24 @@ describe('/agua/ajustes', () => {
 
   test('"Usar sin objetivo" guarda también los tamaños cambiados', async () => {
     await repos.water.saveSettings('2026-03-01', { goal: 2000 })
-    const { user, ubicacion } = await open()
+    const { user, currentPath } = await open()
     await user.clear(field('Vaso (ml)'))
     await user.type(field('Vaso (ml)'), '300')
     await user.click(screen.getByRole('button', { name: 'Usar sin objetivo' }))
-    await waitFor(() => expect(ubicacion()).toBe('/agua'))
+    await waitFor(() => expect(currentPath()).toBe('/agua'))
     expect(await goals()).toContainEqual({ id: TODAY, day: TODAY })
     expect(await db.waterGoals.get(SIZES_ID)).toMatchObject({ glassMl: 300, bottleMl: 500 })
   })
 
   test.each(['Vaso (ml)', 'Botella (ml)'])('"Usar sin objetivo" con %s inválido lo dice y no sale', async (name) => {
     await repos.water.saveSettings('2026-03-01', { goal: 2000 })
-    const { user, ubicacion } = await open()
+    const { user, currentPath } = await open()
     await user.clear(field(name))
     await user.type(field(name), '10')
     await user.click(screen.getByRole('button', { name: 'Usar sin objetivo' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Escribí un número entre 50 y 2.000.')
     expect(field(name)).toHaveFocus()
-    expect(ubicacion()).toBe('/agua/ajustes')
+    expect(currentPath()).toBe('/agua/ajustes')
     expect(await db.waterGoals.count()).toBe(1)
   })
 

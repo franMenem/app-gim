@@ -1,7 +1,7 @@
 export type Sign = '<' | '>' | '≤' | '≥'
 
 /** La lectura de magnitud mayor ("6.500" como 6500) o menor (como 6,5). */
-export type AmbiguityChoice = 'mayor' | 'menor'
+export type AmbiguityChoice = 'larger' | 'smaller'
 
 export interface Reading {
   choice: AmbiguityChoice
@@ -11,8 +11,8 @@ export interface Reading {
   text: string
 }
 
-/** 'punto': "6.500". 'coma-punto': "1,234.5". */
-export type AmbiguityForm = 'punto' | 'coma-punto'
+/** 'dot': "6.500". 'comma-dot': "1,234.5". */
+export type AmbiguityForm = 'dot' | 'comma-dot'
 
 export interface AmbiguousNumber {
   kind: 'ambiguous'
@@ -48,7 +48,7 @@ const read = (sign: string, whole: string, fraction: string) => {
 function ambiguous(form: AmbiguityForm, a: ReturnType<typeof read>, b: ReturnType<typeof read>): ParsedNumber {
   if (a.value === b.value) return { kind: 'number', value: b.value, decimals: b.decimals }
   const [big, small] = Math.abs(a.value) > Math.abs(b.value) ? [a, b] : [b, a]
-  return { kind: 'ambiguous', form, readings: [{ choice: 'mayor', ...big }, { choice: 'menor', ...small }] }
+  return { kind: 'ambiguous', form, readings: [{ choice: 'larger', ...big }, { choice: 'smaller', ...small }] }
 }
 
 /** Un número solo, sin signo de comparación. `null` si no es un número. */
@@ -70,7 +70,7 @@ export function parseNumber(token: string): ParsedNumber | null {
     const [whole, fraction] = body.split('.')
     // Un separador de miles no sigue a un 0 solo ni a más de tres cifras.
     if (fraction.length !== 3 || whole === '0' || whole.length > 3) return number(whole, fraction)
-    return ambiguous('punto', read(sign, whole + fraction, ''), read(sign, whole, fraction))
+    return ambiguous('dot', read(sign, whole + fraction, ''), read(sign, whole, fraction))
   }
   if (/^\d{1,3}(\.\d{3}){2,}$/.test(body) || /^\d{1,3}(\.\d{3})+,\d+$/.test(body)) {
     const [whole, fraction] = body.split(',')
@@ -79,7 +79,7 @@ export function parseNumber(token: string): ParsedNumber | null {
   const mixed = /^(\d{1,3}),(\d{3})\.(\d+)$/.exec(body)
   if (mixed) {
     const [, first, middle, last] = mixed
-    return ambiguous('coma-punto', read(sign, first + middle, last), read(sign, first, middle + last))
+    return ambiguous('comma-dot', read(sign, first + middle, last), read(sign, first, middle + last))
   }
   return null
 }

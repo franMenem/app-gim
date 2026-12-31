@@ -29,12 +29,12 @@ async function connected(browser: Browser, options?: BrowserContextOptions): Pro
   const device = await Device.open(browser, 'iphone', APP_PORT, `http://127.0.0.1:${API_PORT}`, undefined, options)
   await device.page.context().addInitScript(() => {
     const real = window.fetch.bind(window)
-    const counted = window as unknown as { consultas: number }
-    counted.consultas = 0
+    const counted = window as unknown as { lookups: number }
+    counted.lookups = 0
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input)
       if (!url.includes('openfoodfacts.org')) return real(input, init)
-      counted.consultas++
+      counted.lookups++
       return Promise.resolve(new Response(JSON.stringify({ product: {
         product_name_es: 'Galletitas de ejemplo', brands: 'Marca', serving_quantity: 30,
         nutriments: { 'energy-kcal_100g': 450, proteins_100g: 7 },
@@ -46,7 +46,7 @@ async function connected(browser: Browser, options?: BrowserContextOptions): Pro
   return device
 }
 
-const asked = (page: Page) => page.evaluate(() => (window as unknown as { consultas: number }).consultas)
+const asked = (page: Page) => page.evaluate(() => (window as unknown as { lookups: number }).lookups)
 
 async function openScan(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Agregar a cena' }).click()

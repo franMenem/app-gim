@@ -47,9 +47,9 @@ describe('rutina completa', () => {
     expect(within(tuesday).getByText('3 × 30 seg')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'MAR' }))
-    expect(scrolled).toEqual([`dia-${tree.days[1].id}`])
+    expect(scrolled).toEqual([`day-${tree.days[1].id}`])
     await user.click(screen.getByRole('button', { name: 'LUN' }))
-    expect(scrolled).toEqual([`dia-${tree.days[1].id}`, `dia-${tree.days[0].id}`])
+    expect(scrolled).toEqual([`day-${tree.days[1].id}`, `day-${tree.days[0].id}`])
     expect(screen.getByRole('button', { name: 'LUN' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: 'MAR' })).not.toHaveAttribute('aria-current')
   })
@@ -140,11 +140,11 @@ describe('modo edición', () => {
   })
 
   test('"Agregar ejercicio" abre el editor en modo nuevo del día y no guarda nada todavía', async () => {
-    const { user, ubicacion } = renderRoutine()
+    const { user, currentPath } = renderRoutine()
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
 
-    await waitFor(() => expect(ubicacion()).toBe('/editar/nuevo'))
+    await waitFor(() => expect(currentPath()).toBe('/editar/nuevo'))
     const items = (await repos.routines.getTree(tree.routine.id))!.days.map((d) => d.items.map((i) => i.name))
     expect(items).toEqual([['Back Squat', 'Box Jump', 'Press Militar'], ['Press Banca', 'Plancha']])
   })

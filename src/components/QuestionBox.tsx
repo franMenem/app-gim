@@ -31,8 +31,8 @@ export function QuestionBox({ question, actions: { cloud, doing, run }, onCancel
   const answer = (join: boolean) => void run('answer', () => cloud.answer(question.account, join))
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="cuenta-pregunta" className={box}>
-      <div id="cuenta-pregunta" className="flex flex-col gap-1 text-sm font-semibold">
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="account-question" className={box}>
+      <div id="account-question" className="flex flex-col gap-1 text-sm font-semibold">
         {question.kind === 'ask' ? (
           <>
             <p className="m-0">{countsText(question.counts)}</p>

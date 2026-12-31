@@ -58,7 +58,7 @@ export function progressGroups(
     const { last, monthAgo } = summarizeHistory(byKey.get(key) ?? [], now)
     // el lastre de hoy
     const info = bodyOf?.(name)
-    const maxKg = rmOf(maxes.get(key), info?.body).lastreKg
+    const maxKg = rmOf(maxes.get(key), info?.body).addedKg
     const comparable = last && monthAgo && monthAgo.sessionId !== last.sessionId
       && last.topWeightKg !== undefined && monthAgo.topWeightKg !== undefined
     return {

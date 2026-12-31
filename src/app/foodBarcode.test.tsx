@@ -17,7 +17,7 @@ const scanner = vi.hoisted(() => ({
 vi.mock('../components/food/Scanner', () => ({
   Scanner: (props: typeof scanner) => {
     useEffect(() => { Object.assign(scanner, props) })
-    return <div data-testid="camara" />
+    return <div data-testid="camera" />
   },
 }))
 vi.mock('../lib/barcodeReader', () => ({ loadReader: vi.fn(), readCode: vi.fn() }))
@@ -71,7 +71,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const camera = () => screen.queryByTestId('camara')
+const camera = () => screen.queryByTestId('camera')
 const numberBox = () => screen.getByRole('textbox', { name: 'O escribí el número' })
 const button = (name: string) => screen.getByRole('button', { name })
 const link = (name: string | RegExp) => screen.getByRole('link', { name })
@@ -88,7 +88,7 @@ async function openScan() {
   await app.go('/comida')
   await app.user.click(await screen.findByRole('link', { name: 'Agregar a cena' }))
   await app.user.click(await screen.findByRole('link', { name: 'Escanear código de barras' }))
-  await screen.findByTestId('camara')
+  await screen.findByTestId('camera')
   return app
 }
 async function search(app: Awaited<ReturnType<typeof openScan>>, code = CODE) {
@@ -276,7 +276,7 @@ describe('estados', () => {
     expect(camera()).not.toBeInTheDocument()
 
     await app.user.click(button('Escanear de nuevo'))
-    expect(await screen.findByTestId('camara')).toBeInTheDocument()
+    expect(await screen.findByTestId('camera')).toBeInTheDocument()
     expect(loadReader).toHaveBeenCalledTimes(2)
     expect(button('Sacar una foto')).toBeEnabled()
   })
@@ -429,7 +429,7 @@ describe('cargarlo desde la etiqueta', () => {
 
     asked.mockClear()
     await app.user.click(link('Escanear código de barras'))
-    await screen.findByTestId('camara')
+    await screen.findByTestId('camera')
     await search(app)
     await amountBox()
     expect(app.location()).toBe(AMOUNT(`ean:${CODE}`))

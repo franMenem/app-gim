@@ -37,13 +37,13 @@ def first_account(conn: psycopg.Connection, args: argparse.Namespace) -> None:
 
 
 def recover(conn: psycopg.Connection, args: argparse.Namespace) -> None:
-    account = _user(conn, args.usuario)
+    account = _user(conn, args.username)
     confirm(f"¿Crear un link de contraseña para {account.username}?", args.yes)
     _print_link(conn, args.app, "reset", account.id)
 
 
 def remove(conn: psycopg.Connection, args: argparse.Namespace) -> None:
-    account = _user(conn, args.usuario)
+    account = _user(conn, args.username)
     print(f"Usuario: {account.username}", flush=True)
     if not args.yes:
         print("Se borran la cuenta y todos sus datos del servidor, sin vuelta atrás.")
@@ -65,7 +65,7 @@ def main(args: list[str]) -> None:
         command = commands.add_parser(name, help=help_text)
         command.set_defaults(run=run)
         if takes_user:
-            command.add_argument("usuario")
+            command.add_argument("username", metavar="usuario")
         if takes_app:
             command.add_argument("--app", required=True, help="la dirección de la app, para armar el link")
         command.add_argument("--yes", action="store_true", help="no preguntar")

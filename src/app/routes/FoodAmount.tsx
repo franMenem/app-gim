@@ -49,9 +49,9 @@ export function FoodAmount() {
   const listed = options?.find((o) => o.id === id)
   // un alimento de la dieta que ya no existe se usa con la copia del renglón
   const consulted = (state as Carried | null)?.producto
-  const producto = consulted?.option.id === id ? consulted : undefined
+  const product = consulted?.option.id === id ? consulted : undefined
   const fromItem = item?.foodId === id ? itemOption(item) : undefined
-  const option = listed ?? fromItem ?? producto?.option ?? (eaten && offEntryOption(eaten))
+  const option = listed ?? fromItem ?? product?.option ?? (eaten && offEntryOption(eaten))
   const header = (title: string) => (
     <ScreenHeader
       title={title}
@@ -84,7 +84,7 @@ export function FoodAmount() {
   const note = originNote(option.origin, option.measure)
   // lo escrito queda en la entrada del historial mientras se edita el alimento
   const kept = (state as { cantidad?: Amount } | null)?.cantidad
-  const keep = (cantidad: Amount) => navigate(pathname + search, { replace: true, state: { pasos: stepsBack(state), cantidad } })
+  const keep = (amount: Amount) => navigate(pathname + search, { replace: true, state: { pasos: stepsBack(state), cantidad: amount } })
 
   return (
     <FoodPage>
@@ -111,7 +111,7 @@ export function FoodAmount() {
             {note && <p className="m-0 text-sm text-muted">{note}</p>}
             {code !== undefined && (
               <OffSource code={code} per100={{ kcal: option.kcal, measure: option.measure }}
-                doubtful={!fromItem && producto?.doubtful}>
+                doubtful={!fromItem && product?.doubtful}>
                 {target.kind === 'entry' && !fromPlan && (
                   <Link
                     to={customFoodPath(target.day, target.meal)}

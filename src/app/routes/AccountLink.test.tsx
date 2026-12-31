@@ -42,7 +42,7 @@ const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 
 const paths = () => device.requests.map(r => r.path)
 
 function Location() {
-  return <div data-testid="ubicacion">{useLocation().pathname}</div>
+  return <div data-testid="location">{useLocation().pathname}</div>
 }
 
 /** La app abierta en el link: la dirección real tiene el token después del `#`. */
@@ -185,35 +185,35 @@ test('sin cuenta, "Entrar acá" lleva a Entrar', async () => {
   const { user } = open(cloud.link('invite'))
   await create(user)
   await user.click(await screen.findByRole('link', { name: 'Entrar acá' }))
-  expect(screen.getByTestId('ubicacion').textContent).toBe('/')
+  expect(screen.getByTestId('location').textContent).toBe('/')
 })
 
 describe('sin cuenta, siempre hay un enlace a Entrar', () => {
-  const entrar = () => screen.getByRole('link', { name: 'Entrar' })
+  const signIn = () => screen.getByRole('link', { name: 'Entrar' })
 
   test('mientras comprueba el link, con el formulario y si ya no sirve', async () => {
     let release!: () => void
     device.beforeServer = () => new Promise<void>(resolve => { release = resolve })
     open(cloud.link('invite'))
     expect(await screen.findByText('Comprobando el link…')).toBeInTheDocument()
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
     await waitFor(() => expect(release).toBeDefined())
     release()
     await screen.findByRole('button', { name: 'Crear cuenta' })
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
     cleanup()
 
     device.beforeServer = undefined
     open('no-existe')
     await screen.findByText(GONE)
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
   })
 
   test('si no se pudo comprobar', async () => {
     device.online = false
     open(cloud.link('invite'))
     await screen.findByRole('button', { name: 'Reintentar' })
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
   })
 
   test('con una cuenta activa no: está la barra', async () => {

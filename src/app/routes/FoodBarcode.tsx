@@ -110,7 +110,7 @@ export default function FoodBarcode() {
   const read = readDayMeal(params, today)
   if (!read) return <Navigate to="/comida" replace />
   const { day, meal } = read
-  const pasos = stepsBack(state)
+  const steps = stepsBack(state)
 
   async function search(input: string, signal: AbortSignal) {
     const barcode = readBarcode(input)
@@ -129,7 +129,7 @@ export default function FoodBarcode() {
       case 'own':
       case 'eaten':
       case 'found': {
-        const carried: Carried = { pasos,
+        const carried: Carried = { pasos: steps,
           ...(result.kind === 'found' && { producto: { option: result.option, doubtful: result.doubtful } }) }
         return navigate(amountPath(day, meal, result.foodId), { replace: true, state: carried })
       }
@@ -191,7 +191,7 @@ export default function FoodBarcode() {
 
   return (
     <FoodPage>
-      <ScreenHeader title="Escanear" back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={pasos > 0} />
+      <ScreenHeader title="Escanear" back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={steps > 0} />
 
       {cameraOn && (
         <>
@@ -212,7 +212,7 @@ export default function FoodBarcode() {
         {/* está siempre: un lector anuncia lo que aparece adentro, no el elemento nuevo */}
         <p role="status" className="m-0 break-words text-center font-semibold empty:sr-only">{shown}</p>
         {label && (
-          <Link to={customFoodPath(day, meal)} replace state={{ pasos, ...label } satisfies FromCode} className={primaryButton}>
+          <Link to={customFoodPath(day, meal)} replace state={{ pasos: steps, ...label } satisfies FromCode} className={primaryButton}>
             Cargarlo desde la etiqueta
           </Link>
         )}
@@ -229,10 +229,10 @@ export default function FoodBarcode() {
       <input ref={photo} type="file" accept="image/*" capture="environment" onChange={readPhoto} className="hidden" />
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-1.5">
-        <label htmlFor="codigo" className="text-sm font-semibold text-soft">O escribí el número</label>
+        <label htmlFor="barcode-number" className="text-sm font-semibold text-soft">O escribí el número</label>
         <div className="flex gap-2">
           <input
-            id="codigo"
+            id="barcode-number"
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="search"

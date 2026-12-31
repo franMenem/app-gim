@@ -119,8 +119,8 @@ function Focus({ id, day, time, children }: { id: string; day: string; time: str
         )}
       </section>
       {!waiting && rest.length > 0 && (
-        <section aria-labelledby="lo-demas" className="flex flex-col gap-2">
-          <h2 id="lo-demas" className={sectionTitle}>Lo demás {relative ? `de ${relative}` : `del ${date}`}</h2>
+        <section aria-labelledby="other-reminders" className="flex flex-col gap-2">
+          <h2 id="other-reminders" className={sectionTitle}>Lo demás {relative ? `de ${relative}` : `del ${date}`}</h2>
           <DayReminderList items={rest} day={day} unsynced={unsynced} />
         </section>
       )}
@@ -199,8 +199,8 @@ function ReminderList({ reminders, unsynced }: { reminders: ReminderView[]; unsy
   }
 
   return (
-    <section aria-labelledby="mis-avisos" className="flex flex-col gap-2">
-      <h2 id="mis-avisos" className={sectionTitle}>Mis avisos</h2>
+    <section aria-labelledby="my-reminders" className="flex flex-col gap-2">
+      <h2 id="my-reminders" className={sectionTitle}>Mis avisos</h2>
       {reminders.length === 0 ? (
         <p className="m-0 text-sm text-muted">Todavía no creaste ninguno.</p>
       ) : (

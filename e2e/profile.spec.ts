@@ -17,7 +17,7 @@ const INJURY = 'Muñecaizquierdaconnombrelarguisimoyxxxxx'
 const API = `http://127.0.0.1:${API_PORT}`
 const EXERCISE = 'Fondosenparalelasconlastreypausaextralarguisima'
 
-const rutina = {
+const routineFile = {
   name: 'dominadas.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from(`dia,bloque,ejercicio,series,reps,carga\nLunes,Fuerza,Dominadas,3,5,85%\nLunes,Fuerza,${EXERCISE},3,8,70%\n`),
@@ -53,7 +53,7 @@ for (const width of [390, 320]) {
   test(`lesión, peso, ejercicio marcado y RM revisado, iguales en el segundo dispositivo, a ${width} px`, async ({ browser }) => {
     const { page } = await Device.open(browser, 'iphone', 4380, API, undefined, sized(width, 664))
     await enterAs(page, 'ana')
-    await importRoutine(page, rutina)
+    await importRoutine(page, routineFile)
 
     // un RM cargado antes de marcar el ejercicio queda como solo de lastre
     await startDay(page, 'lunes')
@@ -109,11 +109,11 @@ for (const width of [390, 320]) {
     await allSaved(page)
     await uploaded(page)
 
-    const compu = await Device.open(browser, 'compu', 4381, API)
-    await enterAs(compu.page, 'ana')
-    expect(await dump(compu.page)).toEqual(await dump(page))
-    await compu.page.goto('/historial/dominadas')
-    await expect(compu.page.getByText('30 kg de lastre')).toBeVisible()
-    await expect(compu.page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+    const computer = await Device.open(browser, 'computer', 4381, API)
+    await enterAs(computer.page, 'ana')
+    expect(await dump(computer.page)).toEqual(await dump(page))
+    await computer.page.goto('/historial/dominadas')
+    await expect(computer.page.getByText('30 kg de lastre')).toBeVisible()
+    await expect(computer.page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
   })
 }

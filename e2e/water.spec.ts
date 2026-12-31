@@ -7,7 +7,7 @@ test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
 const API_PORT = 8350
-const APP_PORTS = { iphone: 4350, compu: 4351 } as const
+const APP_PORTS = { iphone: 4350, computer: 4351 } as const
 const USER = 'duenia'
 
 let api: ChildProcess | undefined
@@ -72,33 +72,33 @@ test('objetivo, sumar, deshacer y borrar, y lo mismo en el otro dispositivo', as
   await expect.poll(() => count(iphone.page, 'waterLogs')).toBe(0)
   await uploaded(iphone.page)
 
-  const compu = await connected(browser, 'compu')
-  await expect(card(compu.page)).toContainText(NOTHING)
+  const computer = await connected(browser, 'computer')
+  await expect(card(computer.page)).toContainText(NOTHING)
 })
 
 test('un vaso en cada dispositivo sin señal: al volver quedan los dos y el total es el mismo', async ({ browser }) => {
   const iphone = await connected(browser, 'iphone')
-  const compu = await connected(browser, 'compu')
+  const computer = await connected(browser, 'computer')
   await iphone.page.goto('/cuenta')
   await allSaved(iphone.page)
   await iphone.page.goto('/')
   await iphone.offline()
-  await compu.offline()
+  await computer.offline()
 
   await glass(iphone.page).click()
-  await bottle(compu.page).click()
+  await bottle(computer.page).click()
   await expect(card(iphone.page)).toContainText('250 ml hoy')
-  await expect(card(compu.page)).toContainText('500 ml hoy')
+  await expect(card(computer.page)).toContainText('500 ml hoy')
 
   await iphone.online()
-  await compu.online()
+  await computer.online()
   await uploaded(iphone.page)
-  await uploaded(compu.page)
+  await uploaded(computer.page)
   await iphone.page.reload()
 
   await expect(card(iphone.page)).toContainText('750 ml hoy')
-  await expect(card(compu.page)).toContainText('750 ml hoy')
-  expect((await dump(iphone.page)).waterLogs).toEqual((await dump(compu.page)).waterLogs)
+  await expect(card(computer.page)).toContainText('750 ml hoy')
+  expect((await dump(iphone.page)).waterLogs).toEqual((await dump(computer.page)).waterLogs)
 })
 
 test('capturas a 390 y 320 px con avisos, cartel de compra y agua, sin barra horizontal', async ({ browser }, info) => {

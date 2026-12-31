@@ -56,13 +56,13 @@ describe('Carrera', () => {
     await save('2026-03-08', 'Rodaje', 5000, 1700)
     await save('2026-03-09', 'Cuestas', 2000, 900)
     const { user } = render()
-    const cuestas = await screen.findByRole('button', { name: 'Cuestas' })
-    expect(cuestas).toHaveAttribute('aria-pressed', 'true')
+    const hills = await screen.findByRole('button', { name: 'Cuestas' })
+    expect(hills).toHaveAttribute('aria-pressed', 'true')
     expect(chart()).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Rodaje' }))
     expect(screen.getByText('Ritmo por salida (más abajo es más rápido)')).toBeInTheDocument()
     expect(chart()).toHaveAccessibleName('Ritmo por salida (más abajo es más rápido): 1 mar 5:50, 8 mar 5:40')
-    for (const mark of screen.getAllByTestId('marca-y')) expect(mark.textContent).toMatch(/^\d+:\d\d$/)
+    for (const mark of screen.getAllByTestId('y-tick')) expect(mark.textContent).toMatch(/^\d+:\d\d$/)
   })
 
   test('el nombre viejo y el nuevo de un ejercicio renombrado van juntos', async () => {

@@ -84,7 +84,7 @@ export function proposalFor(sets: SetLog[], current: ExerciseMax | undefined, no
   if (!best) return undefined
   if (body) {
     if (best.kg < 0) return undefined
-    return !rm.max || (best.totalKg! > rm.totalKg! && best.kg > rm.lastreKg!) ? best : undefined
+    return !rm.max || (best.totalKg! > rm.totalKg! && best.kg > rm.addedKg!) ? best : undefined
   }
   return !rm.max || best.kg > rm.max.weightKg ? best : undefined
 }

@@ -49,8 +49,8 @@ test('hace un mes: la sesión más cercana a 30 días atrás', () => {
     log('d60', 1, ago(60), { weightKg: 70, reps: 5 }),
   ]
   expect(summarizeHistory(logs, now).monthAgo?.sessionId).toBe('d28')
-  const mas = [...logs, log('d31', 1, ago(31), { weightKg: 78, reps: 5 })]
-  expect(summarizeHistory(mas, now).monthAgo?.sessionId).toBe('d31')
+  const more = [...logs, log('d31', 1, ago(31), { weightKg: 78, reps: 5 })]
+  expect(summarizeHistory(more, now).monthAgo?.sessionId).toBe('d31')
 })
 
 test('hace un mes: ninguna si no hay sesiones con al menos 15 días', () => {

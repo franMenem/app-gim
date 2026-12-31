@@ -3,13 +3,13 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ListCard, ListRow } from './ListCard'
 
-const inCard = (row: React.ReactElement) => render(<><p id="aviso">Hay un entrenamiento abierto.</p><ListCard>{row}</ListCard></>)
+const inCard = (row: React.ReactElement) => render(<><p id="notice">Hay un entrenamiento abierto.</p><ListCard>{row}</ListCard></>)
 
 describe('ListRow', () => {
   test('se llama como su etiqueta; el detalle y describedBy la describen', async () => {
     const onClick = vi.fn()
     const user = userEvent.setup()
-    inCard(<ListRow label="Hacer respaldo" detail="Último: hoy" describedBy="aviso" onClick={onClick} />)
+    inCard(<ListRow label="Hacer respaldo" detail="Último: hoy" describedBy="notice" onClick={onClick} />)
     const button = screen.getByRole('button', { name: 'Hacer respaldo' })
     expect(button).toHaveAccessibleDescription('Último: hoy Hay un entrenamiento abierto.')
     expect(button).not.toHaveAttribute('aria-expanded')

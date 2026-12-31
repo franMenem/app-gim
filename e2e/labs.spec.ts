@@ -141,9 +141,9 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   expect(await rows(iphone.page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
 
   // en otro dispositivo el borrado llega sin valores
-  const compu = await Device.open(browser, 'compu', 4411, API)
-  await enterAs(compu.page, 'duenia')
-  expect((await rows(compu.page, 'labReports')).map((r) => r.day)).toEqual(['2026-06-02'])
+  const computer = await Device.open(browser, 'computer', 4411, API)
+  await enterAs(computer.page, 'duenia')
+  expect((await rows(computer.page, 'labReports')).map((r) => r.day)).toEqual(['2026-06-02'])
 })
 
 /** Un análisis entero cargado a mano, desde Cuenta. */
@@ -175,8 +175,8 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
 
   await iphone.page.getByRole('link', { name: /Vitamina D/ }).click()
   await expect(iphone.page.getByRole('img', { name: /20\/08\/2026: 28, Laboratorio Ejemplo Sur.*14\/12\/2026: 25, Laboratorio Ejemplo Norte/ })).toBeVisible()
-  await expect(iphone.page.getByTestId('punto')).toHaveCount(2)
-  await expect(iphone.page.getByTestId('union')).toHaveCount(0)
+  await expect(iphone.page.getByTestId('point')).toHaveCount(2)
+  await expect(iphone.page.getByTestId('link')).toHaveCount(0)
   await expect(iphone.page.getByText('Son laboratorios distintos: pueden medir distinto.')).toBeVisible()
   await expect(iphone.page.getByText('Ref. 75 a 250')).toBeVisible()
   await noSideScroll(iphone.page, 'evolución')
@@ -230,7 +230,7 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   await loadReport(iphone.page, '2026-03-02', LAB, [platelets('250000')])
   await loadReport(iphone.page, '2026-12-20', LAB, [platelets('1250000')])
   await iphone.page.getByRole('link', { name: /Plaquetas/ }).click()
-  await expect(iphone.page.getByTestId('punto')).toHaveCount(2)
+  await expect(iphone.page.getByTestId('point')).toHaveCount(2)
   expect(await outsideChart(iphone.page)).toEqual([])
 })
 

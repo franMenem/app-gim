@@ -471,8 +471,8 @@ describe('evolución', () => {
     expect(await chart()).toHaveAccessibleName(
       'Gráfico de 25-OH vitamina D en ng/mL. 10/11/2025: 33, Ejemplo Norte. 20/08/2026: 28, Ejemplo Sur, por debajo del rango. 14/12/2026: 25, Ejemplo Norte, por debajo del rango.',
     )
-    expect(screen.getAllByTestId('punto')).toHaveLength(3)
-    expect(screen.queryByTestId('union')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('point')).toHaveLength(3)
+    expect(screen.queryByTestId('link')).not.toBeInTheDocument()
     expect(screen.getByText('Son laboratorios distintos: pueden medir distinto. Por eso no se muestra la diferencia.')).toBeInTheDocument()
     const [newest, middle] = measurementItems()
     expect(newest).toHaveTextContent('14/12/2026')
@@ -492,8 +492,8 @@ describe('evolución', () => {
     const report = await saveOne([vitamin('35')])
     open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
     await chart()
-    expect(screen.getAllByTestId('punto')).toHaveLength(2)
-    expect(screen.getAllByTestId('union')).toHaveLength(1)
+    expect(screen.getAllByTestId('point')).toHaveLength(2)
+    expect(screen.getAllByTestId('link')).toHaveLength(1)
     expect(measurementItems()).toHaveLength(4)
     expect(screen.queryByText(/pueden medir distinto/i)).not.toBeInTheDocument()
   })
@@ -502,7 +502,7 @@ describe('evolución', () => {
     const report = await saveOne([vitamin('25')], { lab: undefined })
     open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
     expect(await chart()).toHaveAccessibleName(/Sin laboratorio/)
-    expect(screen.getAllByTestId('punto')).toHaveLength(1)
+    expect(screen.getAllByTestId('point')).toHaveLength(1)
     expect(document.body.innerHTML).not.toContain('NaN')
   })
 

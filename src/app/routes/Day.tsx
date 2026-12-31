@@ -466,7 +466,7 @@ export function Day() {
       {sheet?.kind === 'max' && sheetItem && sameExercise(nameOf(sheetItem), sheet.name) && (
         <MaxSheet
           exerciseName={sheet.name}
-          currentKg={rmFor(sheetItem).lastreKg}
+          currentKg={rmFor(sheetItem).addedKg}
           bodyweight={bodyData.of(sheet.name).marked ? { weights: bodyData.weights, current: maxOf(sheetItem), review: sheet.review, logs: sheet.logs } : undefined}
           estimate={sheet.estimate}
           targetLoads={items.filter((i) => sameExercise(nameOf(i), sheet.name)).map((i) => i.targetLoad)}

@@ -18,7 +18,7 @@ const items = async () => within(await list()).getAllByRole('button').map((b) =>
 const bar = (name: RegExp) => screen.getByRole('button', { name })
 // hay otro `status` en la app (el del cartel de actualizar)
 const detail = () => within(screen.getByRole('main')).getByRole('status')
-const heights = () => screen.getAllByTestId('barra').map((b) => b.style.height)
+const heights = () => screen.getAllByTestId('bar').map((b) => b.style.height)
 
 beforeEach(async () => {
   await resetDb()
@@ -226,8 +226,8 @@ describe('con anotaciones sin calorías', () => {
     await written('2026-03-09')
     const { user } = renderApp('/comida/calorias')
     await list()
-    expect(screen.getAllByTestId('punto')).toHaveLength(1)
-    expect(screen.queryByTestId('barra')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('point')).toHaveLength(1)
+    expect(screen.queryByTestId('bar')).not.toBeInTheDocument()
     expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
     await user.click(bar(/^lun 9 mar/))
     expect(detail()).toHaveTextContent('lun 9 mar: anotado, sin total de calorías')

@@ -90,8 +90,8 @@ function ConfirmDiscard({ text, busy, onCancel, onConfirm }: {
   }
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="descartar-sin-cuenta" className={box}>
-      <p id="descartar-sin-cuenta" className="m-0 text-sm font-semibold">{text}</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="discard-guest" className={box}>
+      <p id="discard-guest" className="m-0 text-sm font-semibold">{text}</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={busy} onClick={onCancel} className={outline}>Cancelar</button>
         <button type="button" disabled={busy} onClick={confirm} className={primary}>Sí, descartarlo</button>

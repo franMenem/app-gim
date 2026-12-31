@@ -35,7 +35,7 @@ describe('la lista de lesiones', () => {
 
   test('la fila manda sobre la virtual y una respuesta sin lesión no aparece', () => {
     const rows = [injury('heel', 'Tobillo', false)]
-    expect(injuryList(rows, [session({ heelPain: 3, pains: { nadie: 2 } })])).toEqual(rows)
+    expect(injuryList(rows, [session({ heelPain: 3, pains: { nobody: 2 } })])).toEqual(rows)
   })
 
   test('el nombre no se repite entre las activas, sin mayúsculas ni tildes', () => {

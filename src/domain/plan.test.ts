@@ -55,8 +55,8 @@ test('un sessionGroup ocupa el lugar del primero de sus ejercicios y los saca de
 
 test('dentro de un grupo alterna serie a serie', () => {
   const items = [item('a1', 1, { sets: 2, groupKey: 'A' }), item('a2', 2, { sets: 2, groupKey: 'A' })]
-  const [parA] = buildUnits(items, none)
-  expect(unitSetOrder(parA, byIdMap(items))).toEqual([
+  const [pairA] = buildUnits(items, none)
+  expect(unitSetOrder(pairA, byIdMap(items))).toEqual([
     { itemId: 'a1', setNumber: 1 }, { itemId: 'a2', setNumber: 1 },
     { itemId: 'a1', setNumber: 2 }, { itemId: 'a2', setNumber: 2 },
   ])
@@ -64,8 +64,8 @@ test('dentro de un grupo alterna serie a serie', () => {
 
 test('con distinta cantidad de series, cuando uno termina siguen las del otro', () => {
   const items = [item('a1', 1, { sets: 3, groupKey: 'A' }), item('a2', 2, { sets: 2, groupKey: 'A' })]
-  const [parA] = buildUnits(items, none)
-  expect(unitSetOrder(parA, byIdMap(items))).toEqual([
+  const [pairA] = buildUnits(items, none)
+  expect(unitSetOrder(pairA, byIdMap(items))).toEqual([
     { itemId: 'a1', setNumber: 1 }, { itemId: 'a2', setNumber: 1 },
     { itemId: 'a1', setNumber: 2 }, { itemId: 'a2', setNumber: 2 },
     { itemId: 'a1', setNumber: 3 },
@@ -101,28 +101,28 @@ test('restAfter en single y fileGroup usa restSeconds del ejercicio hecho', () =
     item('a1', 1, { groupKey: 'A', restSeconds: 20 }), item('a2', 2, { groupKey: 'A', restSeconds: 180 }),
     item('s', 3, { restSeconds: 120 }), item('n', 4),
   ]
-  const [parA, single, sinDescanso] = buildUnits(items, none)
+  const [pairA, single, noRest] = buildUnits(items, none)
   const byId = byIdMap(items)
-  expect(restAfter({ itemId: 'a1', setNumber: 1 }, parA, byId)).toBe(20)
-  expect(restAfter({ itemId: 'a2', setNumber: 1 }, parA, byId)).toBe(180)
+  expect(restAfter({ itemId: 'a1', setNumber: 1 }, pairA, byId)).toBe(20)
+  expect(restAfter({ itemId: 'a2', setNumber: 1 }, pairA, byId)).toBe(180)
   expect(restAfter({ itemId: 's', setNumber: 2 }, single, byId)).toBe(120)
-  expect(restAfter({ itemId: 'n', setNumber: 1 }, sinDescanso, byId)).toBeUndefined()
+  expect(restAfter({ itemId: 'n', setNumber: 1 }, noRest, byId)).toBeUndefined()
 })
 
 test('restAfter en sessionGroup: sin descanso entre ejercicios y el mayor descanso al cerrar la vuelta', () => {
   const items = [item('x', 1, { restSeconds: 90 }), item('y', 2, { restSeconds: 60 })]
-  const [juntados] = buildUnits(items, { swaps: {}, joins: [['x', 'y']] })
+  const [joined] = buildUnits(items, { swaps: {}, joins: [['x', 'y']] })
   const byId = byIdMap(items)
-  expect(juntados.kind).toBe('sessionGroup')
-  expect(restAfter({ itemId: 'x', setNumber: 1 }, juntados, byId)).toBeUndefined()   // x: 90 s, y: 60 s
-  expect(restAfter({ itemId: 'y', setNumber: 1 }, juntados, byId)).toBe(90)
+  expect(joined.kind).toBe('sessionGroup')
+  expect(restAfter({ itemId: 'x', setNumber: 1 }, joined, byId)).toBeUndefined()   // x: 90 s, y: 60 s
+  expect(restAfter({ itemId: 'y', setNumber: 1 }, joined, byId)).toBe(90)
 })
 
 test('restAfter en sessionGroup: el cierre de la vuelta es el último ejercicio que aún tiene esa serie', () => {
   // x: 3 series (90 s), y: 2 series (60 s). La vuelta 3 solo tiene a x: x la cierra.
   const items = [item('x', 1, { sets: 3, restSeconds: 90 }), item('y', 2, { sets: 2, restSeconds: 60 })]
-  const [juntados] = buildUnits(items, { swaps: {}, joins: [['x', 'y']] })
+  const [joined] = buildUnits(items, { swaps: {}, joins: [['x', 'y']] })
   const byId = byIdMap(items)
-  expect(restAfter({ itemId: 'x', setNumber: 3 }, juntados, byId)).toBe(90)
-  expect(restAfter({ itemId: 'x', setNumber: 2 }, juntados, byId)).toBeUndefined()
+  expect(restAfter({ itemId: 'x', setNumber: 3 }, joined, byId)).toBe(90)
+  expect(restAfter({ itemId: 'x', setNumber: 2 }, joined, byId)).toBeUndefined()
 })

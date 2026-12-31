@@ -15,20 +15,20 @@ test('día sugerido: sin sesiones, el primero de la rutina', () => {
 })
 
 test('día sugerido: el siguiente al último terminado, volviendo al primero después del último', () => {
-  const lunes = session('s1', 'lun', '2026-10-06T10:00:00.000Z')
-  const martes = session('s2', 'mar', '2026-10-07T10:00:00.000Z')
-  const miercoles = session('s3', 'mie', '2026-10-08T10:00:00.000Z')
-  expect(suggestedDayId(days, [lunes])).toBe('mar')
-  expect(suggestedDayId(days, [lunes, martes])).toBe('mie')
-  expect(suggestedDayId(days, [lunes, martes, miercoles])).toBe('lun')
+  const monday = session('s1', 'lun', '2026-10-06T10:00:00.000Z')
+  const tuesday = session('s2', 'mar', '2026-10-07T10:00:00.000Z')
+  const wednesday = session('s3', 'mie', '2026-10-08T10:00:00.000Z')
+  expect(suggestedDayId(days, [monday])).toBe('mar')
+  expect(suggestedDayId(days, [monday, tuesday])).toBe('mie')
+  expect(suggestedDayId(days, [monday, tuesday, wednesday])).toBe('lun')
 })
 
 test('día sugerido: cuenta el último por fecha, no por el orden del arreglo, y no mira sesiones abiertas ni de otra rutina', () => {
-  const viejo = session('s1', 'mie', '2026-10-01T10:00:00.000Z')
-  const nuevo = session('s2', 'lun', '2026-10-08T10:00:00.000Z')
-  const abierta = session('s3', 'mar')
-  const otraRutina = session('s4', 'otro-dia', '2026-10-20T10:00:00.000Z')
-  expect(suggestedDayId(days, [nuevo, viejo, abierta, otraRutina])).toBe('mar')
+  const older = session('s1', 'mie', '2026-10-01T10:00:00.000Z')
+  const newer = session('s2', 'lun', '2026-10-08T10:00:00.000Z')
+  const openOne = session('s3', 'mar')
+  const otherRoutine = session('s4', 'otro-dia', '2026-10-20T10:00:00.000Z')
+  expect(suggestedDayId(days, [newer, older, openOne, otherRoutine])).toBe('mar')
 })
 
 test('lastDoneByDay: dayId → la fecha de fin más reciente', () => {
@@ -105,27 +105,27 @@ const two = [[undefined], [undefined]]
 const at = (day: number, hour = 10) => `2026-10-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00.000Z`
 
 test('weekCompletedAt: todos los días con ejercicios hechos con esa semana; devuelve el final de la que la completó', () => {
-  const lunes = done('s1', 'd1', 2, at(11))
-  const martes = done('s2', 'd2', 2, at(12))
-  const otraVez = done('s3', 'd1', 2, at(14))
-  expect(weekCompletedAt(tree({}, two), [otraVez, martes, lunes], 2)).toBe(at(12))
-  expect(weekCompletedAt(tree({}, two), [lunes], 2)).toBeUndefined()
+  const monday = done('s1', 'd1', 2, at(11))
+  const tuesday = done('s2', 'd2', 2, at(12))
+  const again = done('s3', 'd1', 2, at(14))
+  expect(weekCompletedAt(tree({}, two), [again, tuesday, monday], 2)).toBe(at(12))
+  expect(weekCompletedAt(tree({}, two), [monday], 2)).toBeUndefined()
   expect(weekCompletedAt(tree({}, two), [], 2)).toBeUndefined()
   // un día sin ejercicios no se pide
-  expect(weekCompletedAt(tree({}, [[undefined], []]), [lunes], 2)).toBe(at(11))
+  expect(weekCompletedAt(tree({}, [[undefined], []]), [monday], 2)).toBe(at(11))
 })
 
 test('weekCompletedAt: no cuentan las de otra semana, sin semana, abiertas, de otra rutina ni las de antes del corte', () => {
-  const lunes = done('s1', 'd1', 2, at(11))
-  for (const martes of [
+  const monday = done('s1', 'd1', 2, at(11))
+  for (const tuesday of [
     done('s2', 'd2', 1, at(12)), done('s2', 'd2', undefined, at(12)), done('s2', 'd2', 2), done('s2', 'd2', 2, at(12), 'r2'),
-  ]) expect(weekCompletedAt(tree({}, two), [lunes, martes], 2)).toBeUndefined()
+  ]) expect(weekCompletedAt(tree({}, two), [monday, tuesday], 2)).toBeUndefined()
 
-  const martes = done('s2', 'd2', 2, at(12))
-  expect(weekCompletedAt(tree({ weekCutAt: at(11) }, two), [lunes, martes], 2)).toBeUndefined()
-  expect(weekCompletedAt(tree({ weekCutAt: at(10) }, two), [lunes, martes], 2)).toBe(at(12))
+  const tuesday = done('s2', 'd2', 2, at(12))
+  expect(weekCompletedAt(tree({ weekCutAt: at(11) }, two), [monday, tuesday], 2)).toBeUndefined()
+  expect(weekCompletedAt(tree({ weekCutAt: at(10) }, two), [monday, tuesday], 2)).toBe(at(12))
   // el corte y el final se comparan como fechas, no como texto
-  expect(weekCompletedAt(tree({ weekCutAt: '2026-10-11T08:00:00-03:00' }, two), [lunes, martes], 2)).toBeUndefined()
+  expect(weekCompletedAt(tree({ weekCutAt: '2026-10-11T08:00:00-03:00' }, two), [monday, tuesday], 2)).toBeUndefined()
 })
 
 test('weekCompletedAt: sin días con ejercicios no hay semana completa', () => {

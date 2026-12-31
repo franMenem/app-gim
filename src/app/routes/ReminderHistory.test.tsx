@@ -32,7 +32,7 @@ test('por nombre, en orden de hora, con el mes actual, los días tomados y los �
   await taken(creatina.id, '2026-12-26', 9, 3)
   await taken(creatina.id, '2026-12-02')
   await taken(omega.id, '2026-12-05')
-  const { user, ubicacion } = render()
+  const { user, currentPath } = render()
 
   await month('Diciembre')
   expect(await screen.findByText('Tomado 4 días en diciembre')).toBeInTheDocument()
@@ -50,7 +50,7 @@ test('por nombre, en orden de hora, con el mes actual, los días tomados y los �
   expect(screen.getByText('Tomado 1 día en diciembre')).toBeInTheDocument()
 
   await user.click(screen.getByRole('link', { name: 'Volver a Avisos' }))
-  expect(ubicacion()).toBe('/avisos')
+  expect(currentPath()).toBe('/avisos')
 })
 
 test('el calendario empieza en lunes', async () => {

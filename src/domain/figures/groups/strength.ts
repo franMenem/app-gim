@@ -2,7 +2,7 @@
 import type { BodyFigure, Gear, Phase, Pose } from '../types'
 import { BASE } from './base'
 import { barPath, anchoredBand, feet, front, hands, lower, pulley, reps, standing, upright, variant } from './common'
-import { FLEXIONES } from './pushUps'
+import { PUSH_UPS } from './pushUps'
 
 const base = (name: string) => BASE.find((f) => f.name.startsWith(name))!
 
@@ -774,10 +774,10 @@ const inclineCurl: BodyFigure = {
   cues: ['Espalda y cabeza apoyadas en el banco.', 'Codos quietos, apuntando al piso.', 'Sin impulso.'],
 }
 
-export const FUERZA: BodyFigure[] = [
+export const STRENGTH: BodyFigure[] = [
   slam, landmine, rotationalThrow, oneArmRow, lateralRaise, facePull, pullApart, externalRotation, chinUp, ringCurl,
   hammer, supinating, barCurl, pulldown, seatedJump, inclineBarbell, stepUp, bike, seatedCalf,
-  ...FLEXIONES, ...variants,
+  ...PUSH_UPS, ...variants,
   elliptical,
   variant(elliptical, { name: 'Elíptica, 25 min', phases: gliding(0.2, '25 minutos, parejo'), cues: elliptical.cues }),
   variant(bike, {

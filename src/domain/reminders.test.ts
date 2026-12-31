@@ -82,8 +82,8 @@ test('resumen del mes: por nombre, los días tomados, cuántas veces y el total 
 })
 
 describe('las horas de un aviso (los mismos casos que el servidor)', () => {
-  test.each(hours)('$nombre', ({ aviso, plan, horas }) => {
-    expect(reminderTimes(aviso, plan as ReminderPlan | null ?? undefined)).toEqual(horas)
+  test.each(hours)('$nombre', ({ aviso: reminderInput, plan, horas: times }) => {
+    expect(reminderTimes(reminderInput, plan as ReminderPlan | null ?? undefined)).toEqual(times)
   })
 
   test('el id de lo tomado lleva la hora solo si no es la de siempre', () => {

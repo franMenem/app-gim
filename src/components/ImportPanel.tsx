@@ -71,12 +71,12 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const parsedWeeks = parseWeeks(weeksText)
 
   return (
-    <section className="flex flex-col gap-2.5" aria-labelledby="importar-titulo">
+    <section className="flex flex-col gap-2.5" aria-labelledby="import-title">
       <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 pb-6 pt-9 text-center">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none stroke-accent">
           <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
         </svg>
-        <h2 id="importar-titulo" className="m-0 mt-1 text-[19px] font-bold">Elegí el archivo de tu rutina</h2>
+        <h2 id="import-title" className="m-0 mt-1 text-[19px] font-bold">Elegí el archivo de tu rutina</h2>
         <p className="m-0 text-[15px] text-muted">Es un .csv con una fila por ejercicio. Antes de guardarla te muestro cómo queda.</p>
         <button
           type="button"

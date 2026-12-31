@@ -29,17 +29,17 @@ ENV = {
 # `scrypt` al costo real tarda unos 0,2 s, casi cada prueba con cuenta lo calcula dos veces (crearla y entrar) y era
 # el 40 % de la suite. Acá se abarata; el costo de producción se prueba en `test_passwords.py`, marcado `scrypt_real`.
 # Los comandos que las pruebas lanzan en otro proceso usan el real.
-LOG_N_DE_PRUEBA = 4
+TEST_LOG_N = 4
 
 
 @pytest.fixture(autouse=True)
-def scrypt_barato(request, monkeypatch):
+def cheap_scrypt(request, monkeypatch):
     if request.node.get_closest_marker("scrypt_real"):
         return
     from server import passwords
 
-    cheap = passwords.NOBODY.replace(f"${passwords.LOG_N}$", f"${LOG_N_DE_PRUEBA}$", 1)
-    monkeypatch.setattr(passwords, "LOG_N", LOG_N_DE_PRUEBA)
+    cheap = passwords.NOBODY.replace(f"${passwords.LOG_N}$", f"${TEST_LOG_N}$", 1)
+    monkeypatch.setattr(passwords, "LOG_N", TEST_LOG_N)
     monkeypatch.setattr(passwords, "NOBODY", cheap)  # entrar con un usuario que no existe cuesta lo mismo
 
 

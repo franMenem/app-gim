@@ -79,16 +79,16 @@ describe('Mis avisos', () => {
       ...base, name: 'Magnesio', times: [{ time: '09:00' }, { time: '15:00' }, { time: '21:00' }],
       stock: { unit: 'comprimidos', dose: 1, warnDays: 3, count: 60 },
     })
-    const { user, ubicacion } = render('/avisos')
+    const { user, currentPath } = render('/avisos')
     expect(await screen.findByText('9:00, 15:00 y 21:00 · todos los días')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Quedan 60 comprimidos · 20 días' }))
-    expect(ubicacion()).toMatch(/\/stock$/)
+    expect(currentPath()).toMatch(/\/stock$/)
   })
 })
 
 describe('agregar y cambiar', () => {
   test('tres horas y la cuenta', async () => {
-    const { user, ubicacion } = render('/avisos/nuevo')
+    const { user, currentPath } = render('/avisos/nuevo')
     await user.type(screen.getByLabelText('Qué te recuerdo'), 'Magnesio')
     await user.click(screen.getByRole('button', { name: '+ Agregar otra hora' }))
     await user.click(screen.getByRole('button', { name: '+ Agregar otra hora' }))
@@ -98,7 +98,7 @@ describe('agregar y cambiar', () => {
     await user.type(screen.getByLabelText('Cuánto tengo ahora'), '60')
     expect(screen.getByText('Si ya tomaste la de hoy, marcala antes.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     const [view] = await repos.reminders.views()
     expect(view.times).toHaveLength(3)
     expect(view.plan).toMatchObject({ unit: 'comprimidos', dose: 1, warnDays: 3 })
@@ -126,7 +126,7 @@ describe('agregar y cambiar', () => {
       ...base, times: [{ time: '09:00' }, { time: '21:00' }], stock: { unit: 'g', dose: 5, warnDays: 3, count: 30 },
     })
     const before = (await repos.reminders.view(id))!.times
-    const { user, ubicacion } = render(`/avisos/${id}`)
+    const { user, currentPath } = render(`/avisos/${id}`)
     expect(await screen.findByLabelText('Hora 2')).toHaveValue('21:00')
     expect(screen.queryByLabelText('Cuánto tengo ahora')).not.toBeInTheDocument()
     await user.clear(screen.getByLabelText('Hora 2'))
@@ -135,7 +135,7 @@ describe('agregar y cambiar', () => {
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Quitar la hora 1' }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect((await repos.reminders.view(id))!.times).toEqual([{ slot: before[1].slot, time: '09:00' }])
     expect(await db.stockEvents.count()).toBe(1)
   })
@@ -197,11 +197,11 @@ describe('la cuenta', () => {
     const held = new Promise<void>(resolve => { release = resolve })
     api.beforeServer = () => held
     if (!works) api.faults = ['before']
-    const { ubicacion } = render(`/avisos/${id}/stock`, api)
+    const { currentPath } = render(`/avisos/${id}/stock`, api)
     expect(await screen.findByText('actualizando…')).toBeInTheDocument()
     release()
     if (works) expect(await screen.findByText('40 g')).toBeInTheDocument()
-    else await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    else await waitFor(() => expect(currentPath()).toBe('/avisos'))
   })
 })
 

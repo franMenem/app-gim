@@ -39,8 +39,8 @@ export function FoodAdd() {
   const [openedOn] = useState(today)
   const entries = useRecentEntries(openedOn)
   // los escaneados solo se ofrecen al anotar: en la dieta no
-  const anotando = !pathname.startsWith(`${DIET_PATH}/`)
-  const offIds = anotando ? [...new Set(entries?.map((e) => e.foodId).filter((id) => offCode(id) !== undefined))].sort() : []
+  const isLogging = !pathname.startsWith(`${DIET_PATH}/`)
+  const offIds = isLogging ? [...new Set(entries?.map((e) => e.foodId).filter((id) => offCode(id) !== undefined))].sort() : []
   const eaten = useEntriesOf(offIds)
   const options = useMemo(
     () => customs && eaten && [...foodOptions(FOODS, customs), ...offOptions(eaten, customs)], [customs, eaten])

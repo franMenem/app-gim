@@ -17,7 +17,7 @@ import { formatDose, plural, splitDayTitle } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 const EMPTY_OVERRIDES = { swaps: {}, joins: [] }
-const BLOCKED_NOTE_ID = 'bloqueo-sesion'
+const BLOCKED_NOTE_ID = 'session-block'
 
 /** Etiqueta dentro del par o superserie del archivo ("A1", "A2") y si es la transferencia (el segundo). */
 function groupLabels(items: RoutineItem[]): Map<string, { label: string; transfer: boolean }> {
@@ -103,7 +103,7 @@ export function Routine() {
 
   function goToDay(day: RoutineDay) {
     setSelectedDayId(day.id)
-    document.getElementById(`dia-${day.id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    document.getElementById(`day-${day.id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
   /** Una operación por vez y siempre sobre lo último guardado, así dos toques seguidos no pisan el orden. */
@@ -206,7 +206,7 @@ export function Routine() {
           const labels = groupLabels(day.items)
           const heading = head ? `${day.name} · ${head}` : day.name
           return (
-            <section key={day.id} id={`dia-${day.id}`} aria-label={heading} className={`flex flex-col gap-3.5 ${week ? 'scroll-mt-56' : 'scroll-mt-40'}`}>
+            <section key={day.id} id={`day-${day.id}`} aria-label={heading} className={`flex flex-col gap-3.5 ${week ? 'scroll-mt-56' : 'scroll-mt-40'}`}>
               <div className="flex flex-col gap-0.5">
                 <h2 className="m-0 font-display text-[26px] font-bold leading-[1.1]">{heading}</h2>
                 {rest && <span className="text-sm text-muted">{rest}</span>}
@@ -286,8 +286,8 @@ function ConfirmRestart({ onCancel, onConfirm }: { onCancel(): void; onConfirm()
   }
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="volver-a-la-1" className={box}>
-      <p id="volver-a-la-1" className="m-0 text-sm font-semibold">Los días hechos dejan de contar.</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="back-to-week-1" className={box}>
+      <p id="back-to-week-1" className="m-0 text-sm font-semibold">Los días hechos dejan de contar.</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancel} className={outline}>Cancelar</button>
         <button type="button" onClick={confirm} className={primary}>Sí, volver a la 1</button>

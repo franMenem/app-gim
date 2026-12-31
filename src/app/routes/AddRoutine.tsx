@@ -8,7 +8,7 @@ import { CSV_COLUMNS } from '../../domain/csv/columns'
 import { shareOrDownload } from '../../lib/share'
 import exampleCsv from '../../assets/example-routine.csv?raw'
 
-const BLOCKED_NOTE_ID = 'bloqueo-sesion'
+const BLOCKED_NOTE_ID = 'session-block'
 
 export function AddRoutine() {
   const open = useOpenSession()
@@ -41,8 +41,8 @@ function FormatHelp() {
   }
 
   return (
-    <section aria-labelledby="formato-titulo" className="flex flex-col gap-2.5">
-      <h2 id="formato-titulo" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿No tenés el archivo?</h2>
+    <section aria-labelledby="format-title" className="flex flex-col gap-2.5">
+      <h2 id="format-title" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿No tenés el archivo?</h2>
       <ListCard>
         <ListRow label="Bajar un ejemplo" detail="Lo abrís, lo cambiás y lo subís" chevron onClick={downloadExample}>
           {exampleStatus && <p role="status" className="m-0 text-sm text-muted">{exampleStatus}</p>}

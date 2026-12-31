@@ -43,7 +43,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('desde Hoy', () => {
   test('pide nombre y fecha de hoy, muestra el ritmo, guarda y vuelve', async () => {
-    const { user, ubicacion } = render()
+    const { user, currentPath } = render()
     await ready()
     expect(screen.getByRole('heading', { name: 'Anotar carrera' })).toBeInTheDocument()
     expect(screen.queryByLabelText('¿Qué ejercicio era?')).not.toBeInTheDocument()
@@ -55,7 +55,7 @@ describe('desde Hoy', () => {
     expect(screen.getByText('Ritmo: 6:16 /km')).toBeInTheDocument()
     await user.type(field('Nota (opcional)'), 'suave')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     const [run] = await stored()
     expect(run).toEqual({
       id: run.id, createdAt: run.createdAt, updatedAt: run.updatedAt, day: today(), name: 'Rodaje', distanceMeters: 5000, durationSeconds: 1880, notes: 'suave',
@@ -63,13 +63,13 @@ describe('desde Hoy', () => {
   })
 
   test('un doble toque en Guardar anota una sola', async () => {
-    const { ubicacion } = render()
+    const { currentPath } = render()
     await ready()
     fireEvent.change(field('Nombre'), { target: { value: 'Rodaje' } })
     fireEvent.change(field('Distancia (km)'), { target: { value: '5' } })
     fireEvent.click(save())
     fireEvent.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await stored()).toHaveLength(1)
   })
 
@@ -143,7 +143,7 @@ describe('desde Hoy', () => {
   test('si falla al guardar lo dice y se puede reintentar', async () => {
     const real = repos.runs.save
     const spy = vi.spyOn(repos.runs, 'save').mockRejectedValueOnce(new Error('sin lugar'))
-    const { user, ubicacion } = render()
+    const { user, currentPath } = render()
     await ready()
     await user.type(field('Nombre'), 'Rodaje')
     await user.type(field('Distancia (km)'), '5')
@@ -151,7 +151,7 @@ describe('desde Hoy', () => {
     await alerted('No se pudo guardar la carrera. Probá de nuevo.')
     spy.mockImplementation(real)
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
   })
 
   test('los nombres usados son atajos y traen el tipo, la cantidad y la pausa, con "La vez pasada"', async () => {
@@ -199,7 +199,7 @@ describe('desde Hoy', () => {
   })
 
   test('una por una copia lo escrito arriba, oculta el resumen y la lista manda', async () => {
-    const { user, ubicacion } = render()
+    const { user, currentPath } = render()
     await ready()
     await user.type(field('Nombre'), 'Series')
     await user.click(button('Pasadas'))
@@ -223,7 +223,7 @@ describe('desde Hoy', () => {
     const added = within(screen.getByRole('group', { name: 'Pasada 3' }))
     await user.type(added.getByLabelText('Metros'), '200')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await stored())[0]).toMatchObject({
       intervals: [{ distanceMeters: 400, durationSeconds: 105 }, { distanceMeters: 400, durationSeconds: 103 }, { distanceMeters: 200 }], restSeconds: 90,
     })
@@ -243,7 +243,7 @@ describe('desde un día', () => {
   test('sin fecha; preselecciona el único con carreras, dice cuántas series marca, guarda hoy y las tilda', async () => {
     await startDay()
     await past()
-    const { user, ubicacion } = render(path)
+    const { user, currentPath } = render(path)
     await ready()
     expect(screen.queryByLabelText('Fecha')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('desde un día', () => {
     expect(field('Pausa (seg)')).toHaveValue('90')
     await user.type(field('Cada una (m)'), '400')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await stored())[0]).toMatchObject({ day: today(), name: 'Ronda lunar' })
     expect(await db.setLogs.count()).toBe(8)
   })
@@ -262,7 +262,7 @@ describe('desde un día', () => {
     await startDay([item('Vuelta larga', 1, '20 min'), item('Remo', 2)])
     await repos.sessions.logSet({ sessionId: session.id, itemId: tree.days[0].items[1].id, exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     await repos.sessions.logSet({ sessionId: session.id, itemId: tree.days[0].items[1].id, exerciseName: 'Remo', setNumber: 2, reps: 5, doneAt: new Date().toISOString() })
-    const { user, ubicacion } = render(path)
+    const { user, currentPath } = render(path)
     await ready()
     await user.click(save())
     await alerted('Elegí el ejercicio.')
@@ -277,7 +277,7 @@ describe('desde un día', () => {
     await user.type(field('Nombre'), 'Rodaje')
     await user.type(field('Distancia (km)'), '3')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await stored())[0]).toMatchObject({ name: 'Rodaje', distanceMeters: 3000 })
     expect(await db.setLogs.count()).toBe(2)
   })
@@ -295,20 +295,20 @@ describe('desde un día', () => {
   test('un nombre largo se acorta en el selector, se muestra entero abajo y se guarda entero', async () => {
     const name = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
     await startDay([item(name, 8), item('Remo')])
-    const { user, ubicacion } = render(path)
+    const { user, currentPath } = render(path)
     await ready()
     await user.selectOptions(select(), 'Ronda lunar con…el barrio norte')
     expect(screen.getByText(name)).toBeInTheDocument()
     await user.type(field('Distancia (km)'), '2')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await stored())[0]).toMatchObject({ name })
   })
 
   test('si la sesión desaparece no se pierde lo escrito y se guarda con el nombre efectivo, sin tildar', async () => {
     await startDay()
     await repos.sessions.setOverrides(session.id, swap({ swaps: {}, joins: [] }, tree.days[0].items[1].id, 'Cuesta'))
-    const { user, ubicacion } = render(path)
+    const { user, currentPath } = render(path)
     await ready()
     await user.selectOptions(select(), 'Cuesta')
     await user.type(field('Distancia (km)'), '2')
@@ -316,14 +316,14 @@ describe('desde un día', () => {
     await waitFor(() => expect(screen.queryByText(/Se van a marcar/)).not.toBeInTheDocument())
     expect(field('Distancia (km)')).toHaveValue('2')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await stored())[0]).toMatchObject({ name: 'Cuesta', distanceMeters: 2000 })
     expect(await db.setLogs.count()).toBe(0)
   })
 
   test('si el elegido se borra de la rutina, queda "Ninguno" con el campo Nombre y lo escrito', async () => {
     await startDay()
-    const { user, ubicacion } = render(path)
+    const { user, currentPath } = render(path)
     await ready()
     await user.selectOptions(select(), 'Remo')
     await user.type(field('Distancia (km)'), '2')
@@ -335,7 +335,7 @@ describe('desde un día', () => {
     expect(field('Nota (opcional)')).toHaveValue('suave')
     await user.type(field('Nombre'), 'Rodaje')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await stored())[0]).toMatchObject({ name: 'Rodaje', distanceMeters: 2000, notes: 'suave' })
   })
 
@@ -356,7 +356,7 @@ describe('editar', () => {
   test('abre con lo guardado, completo, sin precarga ni "La vez pasada", y guarda el cambio', async () => {
     await past({ day: '2026-12-25' })
     const run = await repos.runs.save({ day: '2026-12-20', name: 'Ronda lunar', distanceMeters: 5250, durationSeconds: 1880 })
-    const { user, ubicacion } = render(`/correr/${run.id}`)
+    const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
     expect(screen.getByRole('heading', { name: 'Editar carrera' })).toBeInTheDocument()
     expect(field('Fecha')).toHaveValue('2026-12-20')
@@ -373,7 +373,7 @@ describe('editar', () => {
     await alerted('La fecha no puede ser futura.')
     fireEvent.change(field('Fecha'), { target: { value: '2026-12-21' } })
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await repos.runs.get(run.id)).toMatchObject({ day: '2026-12-21', distanceMeters: 5250 })
   })
 
@@ -393,11 +393,11 @@ describe('editar', () => {
 
   test('una con la lista de pasadas vacía se abre y se puede arreglar', async () => {
     const run = await past({ intervals: [] })
-    const { user, ubicacion } = render(`/correr/${run.id}`)
+    const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
     await user.type(field('Distancia (km)'), '3')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     const saved = (await repos.runs.get(run.id))!
     expect(saved.distanceMeters).toBe(3000)
     expect(saved).not.toHaveProperty('intervals')
@@ -407,17 +407,17 @@ describe('editar', () => {
     const run = await past({ name: 'Ronda vieja' })
     const at = '2026-12-23T00:00:00.000Z'
     await db.exerciseAliases.put({ id: 'ronda vieja', fromName: 'Ronda vieja', toName: 'Ronda lunar', renamedAt: at, createdAt: at, updatedAt: at })
-    const { user, ubicacion } = render(`/correr/${run.id}`)
+    const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
     expect(field('Nombre')).toHaveValue('Ronda lunar')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await repos.runs.get(run.id))!.name).toBe('Ronda vieja')
   })
 
   test('borrar pide confirmación', async () => {
     const run = await past()
-    const { user, ubicacion } = render(`/correr/${run.id}`)
+    const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
     await user.click(button('Borrar'))
     const dialog = within(screen.getByRole('dialog', { name: 'Borrar carrera' }))
@@ -426,23 +426,23 @@ describe('editar', () => {
     expect(await stored()).toHaveLength(1)
     await user.click(button('Borrar'))
     await user.click(button('Sí, borrar'))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await stored()).toEqual([])
   })
 
   test('borrada por la sincronización mientras se edita: vuelve a Carrera y no la revive', async () => {
     const run = await past()
-    const { user, ubicacion } = render(`/correr/${run.id}`)
+    const { user, currentPath } = render(`/correr/${run.id}`)
     await ready()
     await act(() => applyRemote(db, [{ table: 'runs', op: 'delete', id: run.id, updatedAt: '2999-01-01T00:00:00.000Z' }], 1))
     expect(field('Nombre')).toHaveValue('Ronda lunar')
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/correr'))
+    await waitFor(() => expect(currentPath()).toBe('/correr'))
     expect(await db.runs.count()).toBe(0)
   })
 
   test('una que no existe va a Carrera', async () => {
-    const { ubicacion } = render('/correr/no-existe')
-    await waitFor(() => expect(ubicacion()).toBe('/correr'))
+    const { currentPath } = render('/correr/no-existe')
+    await waitFor(() => expect(currentPath()).toBe('/correr'))
   })
 })

@@ -9,7 +9,7 @@ import { clearDevice, connect, createDevice, snapshot, startWorkout, tick, type 
 
 let server: FakeServer
 let iphone: Device
-let compu: Device
+let computer: Device
 let now = Date.parse('2026-12-26T12:00:00.000Z')
 const later = (ms = 60_000) => vi.setSystemTime(new Date((now += ms)))
 
@@ -18,9 +18,9 @@ beforeEach(async () => {
   later()
   server = createFakeServer()
   iphone = createDevice('nombres-iphone', server)
-  compu = createDevice('nombres-compu', server)
+  computer = createDevice('nombres-compu', server)
   await clearDevice(iphone)
-  await clearDevice(compu)
+  await clearDevice(computer)
 })
 afterEach(() => vi.useRealTimers())
 
@@ -29,16 +29,16 @@ const sync = async (device: Device, batchSize?: number) => {
   expect(await syncNow(device.db, device.api, batchSize === undefined ? {} : { batchSize })).toBe('ok')
 }
 const settle = async () => {
-  for (const device of [iphone, compu, iphone, compu]) await sync(device)
-  expect(await snapshot(compu)).toEqual(await snapshot(iphone))
+  for (const device of [iphone, computer, iphone, computer]) await sync(device)
+  expect(await snapshot(computer)).toEqual(await snapshot(iphone))
 }
 
 /** Los dos conectados con la misma rutina y una sesión abierta. */
 async function both() {
   const workout = await startWorkout(iphone)
   await connect(iphone)
-  await connect(compu)
-  await sync(compu)
+  await connect(computer)
+  await sync(computer)
   return workout
 }
 
@@ -62,10 +62,10 @@ describe('dos dispositivos', () => {
     await rename(iphone, item.id, 'Sentadilla')
     await sync(iphone)
     later()
-    await tick(compu, session.id, item.id, 1, { exerciseName: item.name, reps: 7 })
+    await tick(computer, session.id, item.id, 1, { exerciseName: item.name, reps: 7 })
     await settle()
     expect(await reps(iphone, 'Sentadilla')).toEqual([7])
-    expect(await reps(compu, 'Sentadilla')).toEqual([7])
+    expect(await reps(computer, 'Sentadilla')).toEqual([7])
   })
 
   test.each(['las series', 'la equivalencia'])('da lo mismo si llegan primero %s', async (first) => {
@@ -73,10 +73,10 @@ describe('dos dispositivos', () => {
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Sentadilla')
     later()
-    await tick(compu, session.id, item.id, 1, { exerciseName: item.name, reps: 7 })
-    for (const device of first === 'las series' ? [compu, iphone] : [iphone, compu]) await sync(device)
+    await tick(computer, session.id, item.id, 1, { exerciseName: item.name, reps: 7 })
+    for (const device of first === 'las series' ? [computer, iphone] : [iphone, computer]) await sync(device)
     await settle()
-    expect(await reps(compu, 'Sentadilla')).toEqual([7])
+    expect(await reps(computer, 'Sentadilla')).toEqual([7])
   })
 
   test('con envíos de a uno, la equivalencia sube antes que los ejercicios', async () => {
@@ -101,9 +101,9 @@ describe('dos dispositivos', () => {
     await rename(iphone, item.id, 'Sentadilla')
     await settle()
     await rename(iphone, item.id, item.name)
-    await rename(compu, item.id, 'Hack')
+    await rename(computer, item.id, 'Hack')
     await settle()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       expect((await names(device)).show(item.name)).toBe('Hack')
       expect(await reps(device, 'Hack')).toEqual([7])
     }
@@ -113,23 +113,23 @@ describe('dos dispositivos', () => {
     const { tree } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Uno')
-    await rename(compu, item.id, 'Dos')
+    await rename(computer, item.id, 'Dos')
     await settle()
-    for (const device of [iphone, compu]) expect((await names(device)).show(item.name)).toBe('Dos')
+    for (const device of [iphone, computer]) expect((await names(device)).show(item.name)).toBe('Dos')
   })
 
   test('X por Y contra Y por X: el círculo se rompe igual en los dos y separar no los vuelve a unir', async () => {
     const { tree } = await both()
     const [first, second] = tree.days[0].items
     await rename(iphone, first.id, second.name)
-    await rename(compu, second.id, first.name)
+    await rename(computer, second.id, first.name)
     await settle()
-    expect((await names(iphone)).show(second.name)).toBe((await names(compu)).show(second.name))
+    expect((await names(iphone)).show(second.name)).toBe((await names(computer)).show(second.name))
     const [former] = (await names(iphone)).formerNames(first.name)
     later()
     await iphone.aliases.separate(former.id)
     await settle()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       const found = await names(device)
       expect(found.keyOf(first.name)).not.toBe(found.keyOf(second.name))
     }
@@ -143,7 +143,7 @@ describe('dos dispositivos', () => {
     later()
     await iphone.aliases.separate((await names(iphone)).formerNames('Sentadilla')[0].id)
     later()
-    await tick(compu, session.id, item.id, 1, { exerciseName: 'Sentadilla', reps: 7 })
+    await tick(computer, session.id, item.id, 1, { exerciseName: 'Sentadilla', reps: 7 })
     await settle()
     expect(await reps(iphone, 'Sentadilla')).toEqual([7])
     expect(await reps(iphone, item.name)).toEqual([])
@@ -159,8 +159,8 @@ describe('dos dispositivos', () => {
     await settle()
     later()
     // el ejercicio vuelve a su nombre solo en él (ya no son el mismo) y se renombra otra vez
-    await compu.routines.updateItem({ ...(await compu.db.routineItems.get(item.id))!, name: item.name })
-    await rename(compu, item.id, 'Sentadilla')
+    await computer.routines.updateItem({ ...(await computer.db.routineItems.get(item.id))!, name: item.name })
+    await rename(computer, item.id, 'Sentadilla')
     await settle()
     expect((await names(iphone)).show(item.name)).toBe('Sentadilla')
   })

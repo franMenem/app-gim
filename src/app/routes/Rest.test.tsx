@@ -117,11 +117,11 @@ describe('cuenta regresiva', () => {
     const readMeta = vi.spyOn(repos.meta, 'get')
     try {
       await startRest(-60)
-      const { ubicacion } = renderRest()
+      const { currentPath } = renderRest()
       await waitFor(() => expect(readMeta).toHaveBeenCalledWith('restEndAt'))
       await act(() => Promise.all(readMeta.mock.results.map((r) => r.value)))
       await act(() => new Promise((resolve) => setTimeout(resolve, 600))) // más de dos ticks, ya con el fin leído
-      expect(ubicacion()).toBe('/descanso')
+      expect(currentPath()).toBe('/descanso')
       expect(await repos.meta.get('restEndAt')).toBeDefined()
 
       release()
@@ -137,9 +137,9 @@ describe('cuenta regresiva', () => {
   test('si el descanso ya había terminado y no hay sesión abierta, borra el descanso y va a Inicio', async () => {
     await repos.sessions.finish(session.id, {})
     await startRest(-60)
-    const { ubicacion } = renderRest()
+    const { currentPath } = renderRest()
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
     await waitFor(async () => expect(await repos.meta.get('restEndAt')).toBeUndefined())
   })
 
@@ -196,27 +196,27 @@ describe('salir del descanso', () => {
   test('al terminar vuelve al día a los 2 s y borra restEndAt y restFor', async () => {
     useClock()
     await startRest(3, 3)
-    const { ubicacion } = renderRest()
+    const { currentPath } = renderRest()
     await screen.findByText('0:03')
 
     await advance(3_000)
     expect(screen.getByText('¡A la serie!')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/descanso')
+    expect(currentPath()).toBe('/descanso')
     await advance(1_500)
-    expect(ubicacion()).toBe('/descanso')
+    expect(currentPath()).toBe('/descanso')
     await advance(600)
 
-    await waitFor(() => expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`))
+    await waitFor(() => expect(currentPath()).toBe(`/dia/${tree.days[0].id}`))
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
     expect(await repos.meta.get('restFor')).toBeUndefined()
   })
 
   test('Saltar borra restEndAt y restFor y vuelve al día', async () => {
     await startRest(100, 180)
-    const { user, ubicacion } = renderRest()
+    const { user, currentPath } = renderRest()
     await user.click(await screen.findByRole('button', { name: 'Saltar' }))
 
-    await waitFor(() => expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`))
+    await waitFor(() => expect(currentPath()).toBe(`/dia/${tree.days[0].id}`))
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
     expect(await repos.meta.get('restFor')).toBeUndefined()
     expect(vibrate).not.toHaveBeenCalled()
@@ -224,25 +224,25 @@ describe('salir del descanso', () => {
 
   test('el botón de cerrar también borra el descanso y vuelve al día', async () => {
     await startRest(100, 180)
-    const { user, ubicacion } = renderRest()
+    const { user, currentPath } = renderRest()
     await user.click(await screen.findByRole('button', { name: 'Volver al día' }))
 
-    await waitFor(() => expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`))
+    await waitFor(() => expect(currentPath()).toBe(`/dia/${tree.days[0].id}`))
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
     expect(await repos.meta.get('restFor')).toBeUndefined()
   })
 
   test('sin restEndAt redirige al día', async () => {
-    const { ubicacion } = renderRest()
+    const { currentPath } = renderRest()
     expect(await screen.findByText('Pantalla del día')).toBeInTheDocument()
-    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
   })
 
   test('sin restEndAt y sin sesión abierta redirige al inicio', async () => {
     await repos.sessions.finish(session.id, {})
-    const { ubicacion } = renderRest()
+    const { currentPath } = renderRest()
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
   })
 
   test('mientras carga no redirige ni muestra el descanso', async () => {
@@ -255,13 +255,13 @@ describe('salir del descanso', () => {
 
   test('si se llegó desde el día, Saltar vuelve a esa misma entrada del historial', async () => {
     await startRest(100, 180)
-    const { user, ubicacion } = renderScreen(`/dia/${tree.days[0].id}`, {
+    const { user, currentPath } = renderScreen(`/dia/${tree.days[0].id}`, {
       '/dia/:dayId': <Link to="/descanso">Ir al descanso</Link>,
       '/descanso': <Rest />,
     })
     await user.click(await screen.findByRole('link', { name: 'Ir al descanso' }))
     await user.click(await screen.findByRole('button', { name: 'Saltar' }))
-    await waitFor(() => expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`))
+    await waitFor(() => expect(currentPath()).toBe(`/dia/${tree.days[0].id}`))
     expect(await screen.findByRole('link', { name: 'Ir al descanso' })).toBeInTheDocument()
   })
 })

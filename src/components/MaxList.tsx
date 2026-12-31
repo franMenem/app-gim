@@ -42,8 +42,8 @@ export function MaxList({ maxes, marked, body }: { maxes: ExerciseMax[]; marked?
           <li key={max.id} className={`flex min-h-14 items-center gap-2 py-1.5 pl-3.5 pr-1.5 ${i > 0 ? 'border-t border-line' : ''}`}>
             {asking === max.id ? (
               <>
-                <span id={`borrar-rm-${max.id}`} className="flex-1 font-semibold">¿Borrar este RM?</span>
-                <button type="button" autoFocus aria-describedby={`borrar-rm-${max.id}`} onClick={() => void remove(max.id)} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold text-warn">Borrar</button>
+                <span id={`delete-rm-${max.id}`} className="flex-1 font-semibold">¿Borrar este RM?</span>
+                <button type="button" autoFocus aria-describedby={`delete-rm-${max.id}`} onClick={() => void remove(max.id)} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold text-warn">Borrar</button>
                 <button type="button" onClick={() => { returnTo.current = max.id; setAsking(undefined) }} className="h-11 rounded-[10px] border border-line px-3 text-sm font-semibold">Cancelar</button>
               </>
             ) : (

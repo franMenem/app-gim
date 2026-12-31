@@ -12,7 +12,7 @@ import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../../data/backupActions'
 import { useBackupFile, useGuestSpace } from '../../data/hooks'
 import { usePendingUpdate } from '../../data/usePendingUpdate'
 
-const SESSION_ID = 'entrar-sesion-abierta'
+const SESSION_ID = 'sign-in-open-session'
 
 export function SignIn() {
   const actions = useAccountActions()

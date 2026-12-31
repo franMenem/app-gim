@@ -39,7 +39,7 @@ function pending({ valueText, refText, unit }: AmbiguousRow) {
 export function resolveAmbiguity<T extends AmbiguousRow>(row: T, choice: AmbiguityChoice): T {
   const { value, limits, form } = pending(row)
   if (!form) return row
-  const index = choice === 'mayor' ? 0 : 1
+  const index = choice === 'larger' ? 0 : 1
   const resolved = { ...row }
   if (value.kind === 'ambiguous' && value.form === form) resolved.valueText = value.readings[index].text
   // De atrás para adelante, para que las posiciones anteriores sigan valiendo.
@@ -65,7 +65,7 @@ export function rowAmbiguity(row: AmbiguousRow): RowAmbiguity | null {
     token,
     both: inValue && limit !== undefined,
     values: readings.map((reading) => reading.value),
-    options: (['mayor', 'menor'] as const).map((choice) => {
+    options: (['larger', 'smaller'] as const).map((choice) => {
       const { valueText, refText } = resolveAmbiguity(row, choice)
       return { choice, valueText, ...(refText === undefined ? {} : { refText }) }
     }),

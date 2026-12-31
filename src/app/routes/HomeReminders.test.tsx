@@ -34,7 +34,7 @@ describe('Avisos de hoy', () => {
     await create('Omega 3', '13:30')
     await create('Creatina')
     await create('De los martes', '08:00', [2])
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     const list = within(await section())
     const rows = await list.findAllByRole('listitem')
@@ -42,7 +42,7 @@ describe('Avisos de hoy', () => {
     const featured = screen.getByRole('heading', { name: 'Lunes' })
     expect(featured.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(list.getByRole('link', { name: 'Ver todos' }))
-    expect(ubicacion()).toBe('/avisos')
+    expect(currentPath()).toBe('/avisos')
   })
 
   test('Tomado muestra la hora y tocarlo lo deshace', async () => {
@@ -85,10 +85,10 @@ describe('Avisos de hoy', () => {
   })
 
   test('sin ningún aviso creado hay una sola fila que lleva a Avisos', async () => {
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
     await user.click(await screen.findByRole('link', { name: 'Avisos y suplementos' }))
     expect(screen.queryByText('Avisos de hoy')).not.toBeInTheDocument()
-    expect(ubicacion()).toBe('/avisos')
+    expect(currentPath()).toBe('/avisos')
   })
 
   test('con avisos pero ninguno hoy lo dice y queda Ver todos', async () => {

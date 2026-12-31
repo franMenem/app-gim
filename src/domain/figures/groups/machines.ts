@@ -3,7 +3,7 @@ import type { Figure } from '../types'
 import type { BodyFigure, Gear, Phase, Pose, Pt, Shape, SketchFigure } from '../types'
 import { barCurl, lateralRaise, move } from './builders'
 import { feet, front, legThrough, lower, pulley, reps, standing, variant } from './common'
-import { FUERZA } from './strength'
+import { STRENGTH } from './strength'
 import { previous } from './previous'
 import { FROM_ABOVE, ring, stroke } from './closeUp'
 
@@ -44,9 +44,9 @@ const abductors = hipMachine('Abductores en máquina', 13, 38, false, ['Abrí la
 const adductors = hipMachine('Aductores en máquina', 38, 13, true, ['Cerrá las piernas', 'Apretá', 'Abrí controlando'],
   ['Espalda apoyada en el respaldo.', 'Abrí solo hasta donde no tire demasiado.', 'Sin golpes: controlá la vuelta.'])
 
-const fuerza = (name: string) => FUERZA.find((f) => f.name === name) as BodyFigure
+const strength = (name: string) => STRENGTH.find((f) => f.name === name) as BodyFigure
 
-const bike = fuerza('Sprints en bici Assault / spinning')
+const bike = strength('Sprints en bici Assault / spinning')
 
 /** `turns` vueltas de pedal, cada una de cuatro posiciones. */
 const pedalling = (turns: number, seconds: number, text: string): Phase[] =>

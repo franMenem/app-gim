@@ -27,11 +27,11 @@ def test_ida_y_vuelta(api, changes):
 
 
 def test_un_objetivo_sin_ml_pisa_a_uno_con_ml_y_no_toca_los_tamanos(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     sizes = water_goal(SIZES, updated=stamp(1), glassMl=300.0, bottleMl=750.0)
     iphone.sync([put("waterGoals", water_goal(updated=stamp(1), ml=2000.0)), put("waterGoals", sizes)])
-    compu.sync()
-    compu.sync([put("waterGoals", water_goal(updated=stamp(2)))])
+    computer.sync()
+    computer.sync([put("waterGoals", water_goal(updated=stamp(2)))])
     iphone.sync()
     assert iphone.rows == everything(api) == {
         ("waterGoals", "2026-12-21"): water_goal(updated=stamp(2)), ("waterGoals", SIZES): sizes,
@@ -39,13 +39,13 @@ def test_un_objetivo_sin_ml_pisa_a_uno_con_ml_y_no_toca_los_tamanos(api):
 
 
 def test_un_vaso_por_dispositivo_quedan_los_dos_y_borrar_saca_uno(api):
-    iphone, compu = Device(api), Device(api)
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("waterLogs", water_log("w1"))])
-    compu.sync([put("waterLogs", water_log("w2"))])
+    computer.sync([put("waterLogs", water_log("w2"))])
     iphone.sync()
-    compu.sync()
-    assert set(iphone.rows) == set(compu.rows) == {("waterLogs", "w1"), ("waterLogs", "w2")}
-    compu.sync([delete("waterLogs", "w1", stamp(10))])
+    computer.sync()
+    assert set(iphone.rows) == set(computer.rows) == {("waterLogs", "w1"), ("waterLogs", "w2")}
+    computer.sync([delete("waterLogs", "w1", stamp(10))])
     iphone.sync()
     assert set(iphone.rows) == set(everything(api)) == {("waterLogs", "w2")}
 

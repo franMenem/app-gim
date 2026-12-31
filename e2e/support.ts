@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net'
 import { resolve } from 'node:path'
 
 export const ROUTINE_CSV = resolve('data/rutina-demo.csv')
-export const rutinaB = {
+export const routineB = {
   name: 'rutina-b.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from('dia,bloque,ejercicio,series,reps\nViernes,Fuerza,Remo con mancuerna,3,10\n'),
@@ -127,7 +127,7 @@ export class Device {
 
   /** `api` es a dónde manda `/api` su `vite preview`; `outDir`, qué carpeta sirve en lugar de `dist`. */
   static async open(
-    browser: Browser, kind: 'iphone' | 'compu', port: number, api: string, outDir?: string, options?: BrowserContextOptions,
+    browser: Browser, kind: 'iphone' | 'computer', port: number, api: string, outDir?: string, options?: BrowserContextOptions,
   ): Promise<Device> {
     const device = new Device(port, api, outDir)
     devicesInUse.push(device)
