@@ -109,7 +109,7 @@ test.each([['PasswordException', 'password'], ['InvalidPDFException', 'invalid']
     const error = await readPdfText(file()).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(PdfTextError)
     expect((error as PdfTextError).code).toBe(expected)
-    expect((error as Error).message).not.toContain('detalle')
+    expect((error as Error).message).not.toContain('file detail')
     expect(task.destroy).toHaveBeenCalled()
     expect(workers[0].terminate).toHaveBeenCalled()
   })
