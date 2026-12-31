@@ -1,4 +1,4 @@
-"""La misma lista que recorre `src/domain/backup.test.ts`: el respaldo y el servidor aceptan lo mismo."""
+"""The same list that `src/domain/backup.test.ts` goes through: the backup and the server accept the same."""
 
 import json
 from pathlib import Path
@@ -55,7 +55,7 @@ def test_cada_hora_extra_lleva_su_identificador_y_una_hora_valida(extra):
 
 def test_el_servidor_acepta_todas_las_filas_de_un_respaldo_de_la_rama_main():
     backup = json.loads((FIXTURES / "main-backup.json").read_text(encoding="utf-8"))
-    # el archivo no se regenera: trae las tablas que había entonces
+    # the file is not regenerated: it brings the tables that existed then
     brought = [table for table in TABLES if table in backup]
     assert brought == ["routines", "routineDays", "routineItems", "sessions", "setLogs"]
     for table in brought:

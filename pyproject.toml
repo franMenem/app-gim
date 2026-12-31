@@ -18,10 +18,10 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["server/tests"]
 pythonpath = ["."]
-# Cuatro procesos, cada uno con su Postgres temporal: es lo que tiene la máquina de GitHub y en la Mac deja lugar.
-# Para depurar o correr una sola prueba: `-n0`.
+# Four processes, each with its own temporary Postgres: that is what the GitHub machine has, and on the Mac
+# it leaves headroom. To debug or run a single test: `-n0`.
 addopts = "-n 4"
-markers = ["scrypt_real: calcula `scrypt` con el costo de producción"]
+markers = ["scrypt_real: computes `scrypt` at the production cost"]
 
 [dependency-groups]
 dev = [

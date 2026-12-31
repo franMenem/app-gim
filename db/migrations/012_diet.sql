@@ -1,4 +1,4 @@
--- La dieta (un tipo de día por fila), sus pautas y lo anotado sin cantidad.
+-- The diet (one day type per row), its guidelines and what is logged without an amount.
 
 create table diet_days (
   owner_id text not null,

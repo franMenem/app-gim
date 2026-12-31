@@ -1,7 +1,8 @@
-"""Cruza `data/foods.csv` con USDA FoodData Central y escribe la tabla de la app y la lista para revisar.
+"""Matches `data/foods.csv` against USDA FoodData Central and writes the app's table and the list to review.
 
-Uso: `python3 -I scripts/build_foods.py <zip de SR Legacy> <zip de FNDDS>`. Solo biblioteca estándar. Los ZIP no van al
-repo: se leen sin extraer y se comprueba su SHA-256. Si hay algún error se listan todos y no se escribe nada.
+Usage: `python3 -I scripts/build_foods.py <SR Legacy zip> <FNDDS zip>`. Standard library only. The ZIPs do not go in the
+repo: they are read without extracting and their SHA-256 is checked. If there is any error, all of them are listed and
+nothing is written.
 """
 
 import csv
@@ -17,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# SR Legacy (abril 2018, CSV) y FNDDS (octubre 2024, JSON).
+# SR Legacy (April 2018, CSV) and FNDDS (October 2024, JSON).
 SHAS = (
     "b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0",
     "dfb06ae7ddc397ccd570b91c14b75438ab2ba39f64f22d321f61d4a52a77f3eb",
@@ -26,7 +27,7 @@ SHAS = (
 COLUMNS = ("id", "nombre", "sinonimos", "origen", "fuente", "unidad", "gramos_unidad", "medida", "nota")
 ORIGINS = {"directo": "direct", "parecido": "similar", "receta": "recipe"}
 
-# Energía en kcal, proteína, carbohidratos y grasa: `nutrient_id` en SR Legacy, `number` en FNDDS.
+# Energy in kcal, protein, carbohydrate and fat: `nutrient_id` in SR Legacy, `number` in FNDDS.
 NUTRIENTS = ("energía", "proteína", "carbohidratos", "grasa")
 SR_IDS = ("1008", "1003", "1005", "1004")
 FNDDS_NUMBERS = ("208", "203", "205", "204")
@@ -42,7 +43,7 @@ def _member(archive: zipfile.ZipFile, name: str) -> io.TextIOWrapper:
 
 
 def _read_usda(sr_zip: Path, fndds_zip: Path) -> dict[str, tuple[str, dict[str, float]]]:
-    """FDC ID -> (descripción, nutrientes que trae, cada 100 g)."""
+    """FDC ID -> (description, the nutrients it has, per 100 g)."""
     foods = {}
     with zipfile.ZipFile(sr_zip) as archive:
         with _member(archive, "food.csv") as file:
@@ -67,12 +68,12 @@ def _read_usda(sr_zip: Path, fndds_zip: Path) -> dict[str, tuple[str, dict[str, 
 
 
 def _fold(text: str) -> str:
-    """Sin tildes ni mayúsculas, para comparar y ordenar nombres."""
+    """Without accents or capitals, to compare and sort names."""
     return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
 def _ingredients(row: dict, errors: list[str]) -> tuple[list[tuple[str, float]], float] | None:
-    """Los (FDC ID, gramos) de la fila y el peso final. Un alimento solo es 100 g de sí mismo."""
+    """The row's (FDC ID, grams) pairs and the final weight. A single food is 100 g of itself."""
     source = row["fuente"]
     if row["origen"] != "receta":
         if re.fullmatch(r"\d+", source):
@@ -95,7 +96,7 @@ def _ingredients(row: dict, errors: list[str]) -> tuple[list[tuple[str, float]],
 
 
 def _values(parts, total: float, usda: dict, errors: list[str]) -> list[float] | None:
-    """Los cuatro nutrientes cada 100 g."""
+    """The four nutrients per 100 g."""
     complete = True
     for fdc_id, _ in parts:
         if fdc_id not in usda:
@@ -126,12 +127,12 @@ def _unit(row: dict, errors: list[str]) -> dict:
 
 
 def _round(value: float, decimals: int = 0) -> float:
-    """El medio sube, como en la app (`round` de Python lo manda al par)."""
+    """A half rounds up, as in the app (Python's `round` sends it to the even number)."""
     return math.floor(value * 10**decimals + 0.5) / 10**decimals
 
 
 def _food(row: dict, usda: dict, errors: list[str]) -> tuple[dict, str] | None:
-    """El alimento del JSON y de dónde salió, o `None` si la fila tiene algo mal (queda en `errors`)."""
+    """The JSON food and where it came from, or `None` if something is wrong in the row (it goes into `errors`)."""
     if not re.fullmatch(r"[a-z0-9-]+", row["id"]):
         errors.append(f"id mal formado: «{row['id']}» (minúsculas sin tilde, números y guiones)")
     if not row["nombre"]:
@@ -200,7 +201,7 @@ def _review(rows: list[tuple[dict, str, str]]) -> str:
 
 
 def build(source: Path, sr_zip: Path, fndds_zip: Path, out: Path, review: Path, shas=SHAS) -> list[str]:
-    """Escribe `out` y `review` si no hubo ningún error. Devuelve los errores."""
+    """Writes `out` and `review` if there were no errors. Returns the errors."""
     errors = [
         f"{path.name}: el SHA-256 no es el esperado"
         for path, sha in zip((sr_zip, fndds_zip), shas)
@@ -236,7 +237,7 @@ def build(source: Path, sr_zip: Path, fndds_zip: Path, out: Path, review: Path, 
         return errors
 
     foods = sorted((food for food, _, _ in rows), key=lambda f: f["id"])
-    # Un alimento por línea, para que el diff se lea.
+    # One food per line, so the diff is readable.
     body = ",\n".join(json.dumps(f, ensure_ascii=False, separators=(",", ":")) for f in foods)
     out.write_bytes(f"[\n{body}\n]\n".encode())
     review.write_bytes(_review(rows).encode())

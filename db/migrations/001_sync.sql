@@ -1,7 +1,7 @@
--- Las mismas cinco tablas del dispositivo, más dueño, número de cambio y marca de borrado.
--- Sin claves foráneas: los registros pueden llegar en cualquier orden y las series sobreviven a su rutina.
+-- The same five tables as on the device, plus owner, change number and tombstone.
+-- No foreign keys: records can arrive in any order and sets outlive their routine.
 
--- Un solo contador para todas: cada dispositivo pide lo que cambió desde el último que vio.
+-- A single counter for all of them: each device asks for what changed since the last one it saw.
 create sequence sync_rev;
 
 create table routines (

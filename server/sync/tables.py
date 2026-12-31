@@ -1,4 +1,4 @@
-"""Nombre en el cable ↔ tabla y columnas. Los nombres que van a una consulta salen siempre de acá."""
+"""Wire name ↔ table and columns. The names that go into a query always come from here."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -13,18 +13,18 @@ class Table:
     wire_name: str
     sql_name: str
     model: type[models.Row]
-    # el contenido con datos de salud que se vacía al borrar la fila, que en la base queda marcada
+    # health-data content, emptied when the row is deleted (the row stays in the database, marked as deleted)
     emptied_on_delete: dict[str, Any] = field(default_factory=dict)
-    # solo la acepta la cuenta dueña
+    # only accepted from the owner account
     owner_only: bool = False
 
     @property
     def columns(self) -> tuple[str, ...]:
-        """Las propias de la fila; `owner_id`, `rev` y `deleted_at` son del servidor."""
+        """The row's own columns; `owner_id`, `rev` and `deleted_at` belong to the server."""
         return tuple(self.model.model_fields)
 
     def to_wire(self, record: dict) -> dict:
-        """De una fila de la base (como `to_jsonb`) a la forma del cable, sin los campos vacíos."""
+        """From a database row (as `to_jsonb`) to the wire form, without the empty fields."""
         row = {}
         for column in self.columns:
             value = record.get(column)

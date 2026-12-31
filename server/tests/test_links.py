@@ -1,4 +1,4 @@
-"""Links de un solo uso: cuenta dueña, invitaciones y contraseña nueva. Y el cambio de contraseña desde la app."""
+"""Single-use links: owner account, invites and new password. And the password change from the app."""
 
 import hashlib
 import threading
@@ -16,7 +16,7 @@ GONE = {"code": "link_gone", "message": "Este link ya no sirve. Pedí uno nuevo.
 
 @pytest.fixture
 def db(env, pg):
-    """Una conexión a la base de la prueba, que también es la del servidor."""
+    """A connection to the test database, which is also the server's one."""
     from server.db import connect
 
     env.setenv("DATABASE_URL", pg)
@@ -98,7 +98,7 @@ def test_invitacion_crea_la_cuenta_una_sola_vez_y_no_inicia_sesion(client, link,
 def test_dos_usos_a_la_vez_del_mismo_link_crean_una_sola_cuenta(client, link, db, monkeypatch):
     from server import passwords
 
-    # los dos ya comprobaron que el link sirve antes de que ninguno lo gaste
+    # both have already checked that the link works before either spends it
     original, barrier = passwords.hash_password, threading.Barrier(2, timeout=10)
 
     def hash_together(password):
@@ -162,7 +162,7 @@ def test_la_base_no_guarda_el_token(db, link):
     (row,) = db.execute("select * from account_links").fetchall()
     assert token not in str(row)
     assert row[0] == hashlib.sha256(token.encode()).hexdigest()
-    assert len(token) >= 43  # 32 bytes al azar
+    assert len(token) >= 43  # 32 random bytes
 
 
 def test_reset_cambia_la_clave_cierra_todas_las_sesiones_y_borra_los_fallos(api, link, db):
@@ -193,7 +193,7 @@ def test_un_reset_nuevo_anula_el_anterior(client, link, make_account):
     first, of_beto = link("reset", ana.id), link("reset", beto.id)
     second = link("reset", ana.id)
     assert_gone(use(client, first, None, NEW))
-    assert check(client, of_beto).status_code == 200  # el de otra cuenta sigue
+    assert check(client, of_beto).status_code == 200  # the other account's link stays
     assert use(client, second, None, NEW).status_code == 204
 
 
@@ -268,7 +268,7 @@ def test_cambiar_clave_con_la_actual_mal_cuenta_para_el_limite(api):
         assert "set-cookie" not in response.headers
     blocked = change(api)
     assert (blocked.status_code, blocked.json()["code"]) == (429, "too_many")
-    assert login(api).status_code == 429  # es el mismo límite que el del ingreso
+    assert login(api).status_code == 429  # it is the same limit as the sign-in one
 
 
 def test_un_cambio_de_clave_que_esperaba_con_la_sesion_ya_cerrada_no_cambia_nada(api, db, pg):
@@ -285,7 +285,7 @@ def test_un_cambio_de_clave_que_esperaba_con_la_sesion_ya_cerrada_no_cambia_nada
 
 
 def test_un_reset_espera_el_candado_y_anula_el_que_aparecio_mientras(db, make_account, pg):
-    """Dos pedidos a la vez no dejan dos links vivos."""
+    """Two requests at once do not leave two live links."""
     from server.accounts import links
 
     ana = make_account()

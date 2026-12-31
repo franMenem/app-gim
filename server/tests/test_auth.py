@@ -16,12 +16,12 @@ from .conftest import COOKIE_SECRET, ENV, PASSWORD, forbid_database, while_queue
 from .rows import put, routine
 
 ROOT = Path(__file__).resolve().parents[2]
-MAX_AGE = 34_560_000  # 400 días
+MAX_AGE = 34_560_000  # 400 days
 
 
 @pytest.fixture(autouse=True)
 def protected_routes(env):
-    """Rutas que solo existen en las pruebas, para mirar `require_account` y `require_owner`."""
+    """Routes that only exist in the tests, to exercise `require_account` and `require_owner`."""
     from server.app import app
     from server.auth import require_account, require_owner
 
@@ -46,7 +46,7 @@ def login(client, username="ana", password=PASSWORD):
 
 
 def signed(monkeypatch, value, secret=COOKIE_SECRET, age=3600):
-    """Una cookie firmada hace `age` segundos."""
+    """A cookie signed `age` seconds ago."""
     then = int(time.time()) - age
     with monkeypatch.context() as patch:
         patch.setattr(TimestampSigner, "get_timestamp", lambda self: then)
@@ -180,7 +180,7 @@ def test_X_Account_de_otra_cuenta_401_sin_tocar_la_cookie_ni_los_datos(api, make
         assert_no_access(api.post("/api/sync", json=body, headers=headers))
         assert_no_access(api.post("/api/logout", headers=headers))
     assert everything(pg) == before
-    assert api.get("/api/protected").status_code == 200  # la sesión sigue como estaba
+    assert api.get("/api/protected").status_code == 200  # the session stays as it was
 
 
 @pytest.mark.parametrize("path", ["/api/sync", "/api/logout"])
@@ -234,7 +234,7 @@ def test_session_version_vieja_cuenta_suspendida_o_borrada_401(api, pg, change):
 def test_cookie_alterada_o_firmada_con_otra_clave_401(client, env, ana):
     login(client)
     good = client.cookies["gym"]
-    # un carácter del medio de la firma: en el último, algunos cambios dan los mismos bytes
+    # a character in the middle of the signature: changing the last one can give the same bytes
     altered = good[:-10] + ("a" if good[-10] != "a" else "b") + good[-9:]
     for bad in [altered, ana.id, "otro" + good[4:], signed(env, f"{ana.id}:1", "otra-clave"), signed(env, ana.id)]:
         assert_no_access(get(client, bad, ana.id))
@@ -322,7 +322,7 @@ def test_sin_APP_ACCESS_CODE_ni_ANTHROPIC_API_KEY_arranca_igual():
     assert result.returncode == 0, result.stderr
 
 
-# En producción (cookie Secure) una clave corta se puede adivinar.
+# In production (Secure cookie) a short key can be guessed.
 PRODUCTION = {**{k: v for k, v in ENV.items() if k != "COOKIE_SECURE"}, "COOKIE_SECRET": "x" * 32}
 
 
@@ -347,8 +347,8 @@ def test_en_local_con_COOKIE_SECURE_0_se_acepta_corta():
     "change, version, current",
     [
         (None, 1, True),
-        (None, "1", True),  # como viene en la cookie
-        (None, None, True),  # sin sesión no hay versión que comparar
+        (None, "1", True),  # as it comes in the cookie
+        (None, None, True),  # without a session there is no version to compare
         (None, 2, False),
         (None, "", False),
         ("update accounts set disabled_at = now()", None, False),
@@ -385,7 +385,7 @@ def test_current_account_dice_si_la_sesion_sigue_vigente(ana, pg, change, versio
     ],
 )
 def test_un_texto_enorme_se_rechaza_sin_mirarlo_ni_repetirlo(client, ana, monkeypatch, path, body):
-    """Normalizar un millón de caracteres tarda más de un segundo: el largo se mira antes."""
+    """Normalizing a million characters takes more than a second: the length is checked first."""
     assert login(client).status_code == 200
     monkeypatch.setattr(passwords, "_normalize", lambda _: pytest.fail("se normalizó"))
     response = client.post(path, json=body, headers={"X-Account": ana.id})

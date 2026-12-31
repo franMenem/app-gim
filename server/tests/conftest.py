@@ -1,4 +1,4 @@
-"""Fixtures compartidas. Las pruebas nunca usan secretos reales ni un Postgres del usuario."""
+"""Shared fixtures. The tests never use real secrets or a Postgres of the user's."""
 
 import contextlib
 import itertools
@@ -16,7 +16,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-# Valores de prueba: nada de esto sirve fuera de las pruebas.
+# Test values: none of this is of any use outside the tests.
 PASSWORD = "una clave de prueba"
 COOKIE_SECRET = "secreto-de-prueba-para-firmar"
 ENV = {
@@ -26,9 +26,9 @@ ENV = {
 }
 
 
-# `scrypt` al costo real tarda unos 0,2 s, casi cada prueba con cuenta lo calcula dos veces (crearla y entrar) y era
-# el 40 % de la suite. Acá se abarata; el costo de producción se prueba en `test_passwords.py`, marcado `scrypt_real`.
-# Los comandos que las pruebas lanzan en otro proceso usan el real.
+# `scrypt` at its real cost takes about 0.2 s, nearly every test with an account computes it twice (creating it and
+# signing in) and it was 40 % of the suite. Here it is made cheaper; the production cost is tested in
+# `test_passwords.py`, marked `scrypt_real`. The commands the tests launch in another process use the real one.
 TEST_LOG_N = 4
 
 
@@ -40,7 +40,7 @@ def cheap_scrypt(request, monkeypatch):
 
     cheap = passwords.NOBODY.replace(f"${passwords.LOG_N}$", f"${TEST_LOG_N}$", 1)
     monkeypatch.setattr(passwords, "LOG_N", TEST_LOG_N)
-    monkeypatch.setattr(passwords, "NOBODY", cheap)  # entrar con un usuario que no existe cuesta lo mismo
+    monkeypatch.setattr(passwords, "NOBODY", cheap)  # signing in with a username that does not exist costs the same
 
 
 @pytest.fixture
@@ -65,11 +65,11 @@ def client(env):
 
 @pytest.fixture
 def broker(env):
-    """Un servidor local que hace de Vercel Queues. Anota cada pedido: (ruta, encabezados, cuerpo, método)."""
+    """A local server acting as Vercel Queues. It records each request: (path, headers, body, method)."""
     from vercel.oidc.token import _clear_cached_oidc_token
 
     class Broker:
-        status = 201  # lo que contesta al publicar
+        status = 201  # what it answers on publish
         requests: list = []
 
         def calls(self, method: str) -> list:
@@ -101,14 +101,14 @@ def broker(env):
     env.setenv("VERCEL_DEPLOYMENT_ID", "dpl_prueba")
     env.delenv("VERCEL_OIDC_TOKEN", raising=False)
     env.delenv("VERCEL_OIDC_TOKEN_FILE", raising=False)
-    _clear_cached_oidc_token()  # la librería lo guarda para todo el proceso
+    _clear_cached_oidc_token()  # the library keeps it for the whole process
     yield state
     _clear_cached_oidc_token()
     server.shutdown()
     server.server_close()
 
 
-# --- Postgres temporal ---------------------------------------------------------------------------
+# --- temporary Postgres --------------------------------------------------------------------------
 
 HOMEBREW_PG = Path("/opt/homebrew/opt/postgresql@15/bin")
 
@@ -126,17 +126,18 @@ def _pg_tool(name: str) -> str:
 
 @contextlib.contextmanager
 def temporary_postgres():
-    """Un Postgres propio en una carpeta temporal, solo por socket. Entrega `dbname -> url`.
+    """A Postgres of its own in a temporary folder, socket only. Yields `dbname -> url`.
 
-    No toca ningún Postgres que ya esté corriendo. Se apaga y se borra al salir, también si algo falla.
+    It does not touch any Postgres that is already running. It is shut down and deleted on exit, even if something
+    fails.
     """
     initdb, pg_ctl = _pg_tool("initdb"), _pg_tool("pg_ctl")
     folder = Path(tempfile.mkdtemp(prefix="gympg-"))
-    if len(str(folder)) > 70:  # la ruta del socket tiene un máximo cercano a 100 caracteres
+    if len(str(folder)) > 70:  # the socket path has a maximum of about 100 characters
         folder.rmdir()
         folder = Path(tempfile.mkdtemp(prefix="gympg-", dir="/tmp"))
     data = folder / "data"
-    env = {**os.environ, "LC_ALL": "C"}  # sin esto Postgres no arranca en algunas Mac
+    env = {**os.environ, "LC_ALL": "C"}  # without this Postgres does not start on some Macs
 
     def run(*command: str):
         result = subprocess.run(command, env=env, capture_output=True, text=True)
@@ -159,7 +160,7 @@ def temporary_postgres():
 
 @pytest.fixture(scope="session")
 def postgres():
-    """El servidor de toda la corrida, con una base ya migrada que sirve de molde."""
+    """The server for the whole run, with an already migrated database that serves as a template."""
     from server.migrate import migrate
 
     with temporary_postgres() as url:
@@ -181,19 +182,19 @@ def _new_database(url, template: str) -> str:
 
 @pytest.fixture
 def pg(postgres) -> str:
-    """Dirección de una base nueva y migrada."""
+    """Address of a new, migrated database."""
     return _new_database(postgres, "molde")
 
 
 @pytest.fixture
 def empty_pg(postgres) -> str:
-    """Dirección de una base nueva y vacía."""
+    """Address of a new, empty database."""
     return _new_database(postgres, "template0")
 
 
 @pytest.fixture
 def make_account(env, pg):
-    """Crea una cuenta en la base de la prueba, que pasa a ser la del servidor."""
+    """Creates an account in the test database, which becomes the server's one."""
     from server.accounts import store
     from server.db import connect
 
@@ -207,7 +208,7 @@ def make_account(env, pg):
 
 
 def enter(test_client, account, password: str = PASSWORD):
-    """Entra y deja el cliente mandando `X-Account` siempre."""
+    """Signs in and leaves the client always sending `X-Account`."""
     response = test_client.post("/api/login", json={"username": account.username, "password": password})
     assert response.status_code == 200, response.text
     test_client.headers["X-Account"] = account.id
@@ -216,7 +217,7 @@ def enter(test_client, account, password: str = PASSWORD):
 
 
 def forbid_database(monkeypatch) -> list:
-    """Desde acá, abrir la base falla y queda anotado."""
+    """From here on, opening the database fails and is recorded."""
     from server import db
 
     opened = []
@@ -230,12 +231,12 @@ def forbid_database(monkeypatch) -> list:
 
 
 def while_queued(url: str, owner_id: str, call, meanwhile=None):
-    """Retiene el candado del dueño, lanza `call` en otro hilo y, con `call` ya esperándolo, corre `meanwhile`.
+    """Holds the owner's lock, launches `call` in a thread and, with `call` already waiting for it, runs `meanwhile`.
 
-    Devuelve lo que devuelva `call` una vez soltado el candado.
+    Returns what `call` returns once the lock is released.
     """
     with ThreadPoolExecutor(1) as pool:
-        with psycopg.connect(url) as conn:  # al salir confirma y suelta el candado
+        with psycopg.connect(url) as conn:  # on exit it commits and releases the lock
             conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [owner_id])
             future = pool.submit(call)
             queued = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
@@ -251,13 +252,13 @@ def while_queued(url: str, owner_id: str, call, meanwhile=None):
 
 @pytest.fixture
 def api(client, make_account):
-    """El cliente HTTP ya adentro de una cuenta, contra una base nueva."""
+    """The HTTP client already signed in to an account, against a new database."""
     return enter(client, make_account())
 
 
 @pytest.fixture
 def api_for(client, make_account):
-    """Otro cliente, con sus propias cookies, adentro de una cuenta nueva."""
+    """Another client, with its own cookies, signed in to a new account."""
     from fastapi.testclient import TestClient
 
     from server.app import app
@@ -275,7 +276,7 @@ def api_for(client, make_account):
 
 @pytest.fixture
 def service(pg):
-    """`service.sync` con una conexión por llamada, para elegir el dueño."""
+    """`service.sync` with one connection per call, to choose the owner."""
     from server.db import connect
     from server.sync.service import sync
 

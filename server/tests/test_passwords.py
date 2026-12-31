@@ -5,7 +5,7 @@ import pytest
 
 from server.passwords import NOBODY, hash_password, password_problem, username_key, username_problem, verify_password
 
-# acá `scrypt` va con el costo de producción; en el resto de las pruebas se abarata (`conftest.py`)
+# here `scrypt` runs at production cost; in the rest of the tests it is made cheaper (`conftest.py`)
 pytestmark = pytest.mark.scrypt_real
 
 
@@ -38,7 +38,7 @@ def test_la_huella_guarda_los_parametros_y_una_sal_propia():
     assert first != second
     name, log_n, r, p, salt, digest = first.split("$")
     assert (name, log_n, r, p) == ("scrypt", "15", "8", "3")
-    # y la de un usuario que no existe cuesta lo mismo
+    # and the one for a username that does not exist costs the same
     assert NOBODY.split("$")[:4] == [name, log_n, r, p]
     assert len(base64.b64decode(salt)) == 16 and base64.b64decode(digest)
     assert verify_password("una clave de prueba", first)

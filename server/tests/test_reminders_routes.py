@@ -1,4 +1,4 @@
-"""Las rutas de avisos, contra Postgres. La cola y el envío a Apple se reemplazan."""
+"""The reminder routes, against Postgres. The queue and the send to Apple are replaced."""
 
 import base64
 import json
@@ -17,7 +17,7 @@ from .conftest import PASSWORD, enter, forbid_database
 from .test_reminders_queue import oidc_token
 from .test_reminders_service import World, at
 
-ORIGIN = "https://testserver"  # el sitio al que llegan los pedidos de `TestClient`
+ORIGIN = "https://testserver"  # the site `TestClient`'s requests arrive at
 ENDPOINT = "https://web.push.apple.com/QGk2secreto"
 DEVICE = "/api/avisos/dispositivo"
 TEST = "/api/avisos/prueba"
@@ -88,7 +88,7 @@ def failure(response, status, code):
     assert response.json()["message"]
 
 
-# --- acceso --------------------------------------------------------------------------------------
+# --- access --------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -100,7 +100,7 @@ def test_sin_sesion_no_se_abre_la_base(client, env, method, path):
     assert opened == []
 
 
-# --- la clave ------------------------------------------------------------------------------------
+# --- the key -------------------------------------------------------------------------------------
 
 
 def test_la_clave_publica_sale_de_la_privada(api, key):
@@ -131,7 +131,7 @@ def test_una_clave_mal_formada_queda_en_el_registro_sin_su_valor(world, api, env
     assert devices(world) == []
 
 
-# --- registrar -----------------------------------------------------------------------------------
+# --- register ------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -235,7 +235,7 @@ def test_registrar_guarda_el_dispositivo_planea_y_encola(world, api, gates):
     assert devices(world, "owner_id, p256dh, auth, timezone, origin, session_version, seen_at, gone_at") == [
         (world.owner, P256DH, AUTH, "Europe/Madrid", ORIGIN, 1, at("08:00"), None)
     ]
-    madrid = at("09:00")  # las 13:00 de Madrid
+    madrid = at("09:00")  # 13:00 in Madrid
     assert [(r[1], r[2], r[4]) for r in world.rows()] == [("13:00", madrid, True)]
     assert gates.published == [(world.owner, madrid)]
 
@@ -303,7 +303,7 @@ def test_al_registrar_el_11_se_borra_el_que_hace_mas_que_no_se_ve(world, api, ma
     world.device("ajeno", owner=other.id)
     world.run("update push_devices set seen_at = '2000-01-01'")
     seed(world, 9)
-    register(api)  # el décimo: entra sin sacar a nadie
+    register(api)  # the tenth: it gets in without pushing anyone out
     assert len(devices(world)) == 11
     register(api, endpoint=ENDPOINT + "-once")
     assert [e for (e,) in devices(world)] == [
@@ -312,7 +312,7 @@ def test_al_registrar_el_11_se_borra_el_que_hace_mas_que_no_se_ve(world, api, ma
 
 
 def test_el_recien_registrado_no_se_borra_aunque_parezca_el_mas_viejo(world, api):
-    seed(world, 10, seen=at("12:00"))  # un reloj adelantado
+    seed(world, 10, seen=at("12:00"))  # a clock running ahead
     register(api)
     assert [e for (e,) in devices(world)] == [*[f"viejo{n:02d}" for n in range(1, 10)], ENDPOINT]
 
@@ -344,7 +344,7 @@ def test_sincronizar_pasa_a_la_cola_el_token_del_pedido(api, env, key, broker, p
     assert headers["authorization"] == f"Bearer {token}"
 
 
-# --- borrar --------------------------------------------------------------------------------------
+# --- delete --------------------------------------------------------------------------------------
 
 
 def test_borrar_saca_solo_el_propio(world, api, api_for):
@@ -354,7 +354,7 @@ def test_borrar_saca_solo_el_propio(world, api, api_for):
     assert devices(world) == [(ENDPOINT,)]
     assert forget(api).status_code == 204
     assert devices(world) == []
-    assert forget(api).status_code == 204  # ya no está
+    assert forget(api).status_code == 204  # already gone
 
 
 def test_la_direccion_va_en_el_cuerpo(world, api):
@@ -369,7 +369,7 @@ def test_una_direccion_que_no_puede_ser_no_rompe(world, api, path, method):
         failure(api.request(method, path, json={"endpoint": endpoint}), 422, "invalid_request")
 
 
-# --- probar --------------------------------------------------------------------------------------
+# --- test send -----------------------------------------------------------------------------------
 
 
 def probe(client, endpoint=ENDPOINT):
@@ -432,7 +432,7 @@ def test_si_la_suscripcion_ya_no_existe_se_da_de_baja(world, api, gates):
     assert devices(world, "gone_at") == [(at("08:00"),)]
     assert set(world.states().values()) == {"skipped"}
     failure(probe(api), 410, "subscription_gone")
-    assert len(gates.tests) == 1  # a uno dado de baja no se le escribe más
+    assert len(gates.tests) == 1  # a deactivated one is not written to again
 
 
 def test_sin_clave_no_se_prueba(world, api, env, gates):

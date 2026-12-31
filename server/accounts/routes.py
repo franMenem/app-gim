@@ -1,4 +1,4 @@
-"""Entrar y salir, los links, la contraseña y lo que hace la cuenta dueña."""
+"""Sign in and sign out, the links, the password and what the owner account does."""
 
 from datetime import datetime
 from typing import Annotated
@@ -16,12 +16,12 @@ from server.errors import ApiError
 from server.sync.models import format_stamp
 
 router = APIRouter()
-# En el decorador se resuelve antes que todo: quien no es la dueña no llega a la ruta.
+# In the decorator it is resolved before anything else: whoever is not the owner never reaches the route.
 OWNER_ONLY = [Depends(auth.require_owner)]
 
-# Topes muy por encima de lo válido: un texto enorme se rechaza antes de normalizarlo o guardar nada.
+# Caps far above what is valid: a huge text is rejected before normalizing it or storing anything.
 def _up_to(limit: int) -> AfterValidator:
-    # a mano y no con `Field(max_length=...)`, que además rechaza un sustituto suelto y ese tiene que dar 401
+    # by hand and not with `Field(max_length=...)`, which also rejects a lone surrogate, and that one has to give 401
     def check(text: str) -> str:
         if len(text) > limit:
             raise PydanticCustomError("string_too_long", "texto demasiado largo")
@@ -30,8 +30,8 @@ def _up_to(limit: int) -> AfterValidator:
     return AfterValidator(check)
 
 
-ShortText = Annotated[str, _up_to(200)]  # usuario (30) y token de un link (43)
-PasswordText = Annotated[str, _up_to(1024)]  # la contraseña admite 128 ya normalizada
+ShortText = Annotated[str, _up_to(200)]  # username (30) and a link's token (43)
+PasswordText = Annotated[str, _up_to(1024)]  # the password allows 128 once normalized
 
 
 class LoginRequest(BaseModel):
@@ -43,7 +43,7 @@ class LoginRequest(BaseModel):
 def login(body: LoginRequest, request: Request, response: Response, conn: psycopg.Connection = Depends(request_db)):
     attempt = limits.begin_attempt(conn, body.username, limits.client_ip(request))
     account = store.by_username(conn, body.username)
-    # fuera de toda transacción: `scrypt` tarda, y se calcula también para un usuario que no existe
+    # outside any transaction: `scrypt` is slow, and it is also computed for a username that does not exist
     if not passwords.verify_password(body.password, account.password_hash if account else None):
         raise ApiError(401, "bad_credentials", "Usuario o contraseña incorrectos.")
     limits.attempt_ok(conn, attempt, body.username)
@@ -89,7 +89,7 @@ def check_link(body: LinkRequest, conn: psycopg.Connection = Depends(request_db)
 
 @router.post("/api/links/use", status_code=204)
 def use_link(body: UseLinkRequest, conn: psycopg.Connection = Depends(request_db)):
-    links.use_link(conn, body.token, body.username, body.password)  # sin cookie: después hay que entrar
+    links.use_link(conn, body.token, body.username, body.password)  # no cookie: signing in comes afterwards
     return Response(status_code=204)
 
 
@@ -110,9 +110,9 @@ def change_password(
     hashed = passwords.hash_password(body.next)
     with conn.transaction():
         store.lock(conn, account.id)
-        # mientras se esperaba el candado otro pedido pudo cerrar esta sesión
+        # while waiting for the lock another request may have closed this session
         auth.current_account(conn, account.id, account.session_version)
-        links.cancel_resets(conn, account.id)  # quien tenga uno ya no puede pisar la contraseña nueva
+        links.cancel_resets(conn, account.id)  # whoever holds one can no longer overwrite the new password
         changed = store.set_password_hash(conn, account.id, hashed)
     response = Response(status_code=204)
     auth.set_session_cookie(response, changed)
@@ -149,7 +149,8 @@ def cancel_invites(conn: psycopg.Connection = Depends(request_db)):
 @router.post("/api/people/{account_id}/reset", dependencies=OWNER_ONLY)
 def reset(account_id: str, conn: psycopg.Connection = Depends(request_db)):
     account = store.existing(conn, account_id)
-    if account.is_owner:  # con su sesión abierta, cualquiera le cambiaría la contraseña sin saber la actual
+    # otherwise anyone with the owner's session open could change the password without knowing the current one
+    if account.is_owner:
         raise ApiError(422, "is_owner", "La contraseña de la cuenta dueña se recupera con el comando `reset-link`.")
     return _new_link(links.create_link(conn, "reset", account.id))
 

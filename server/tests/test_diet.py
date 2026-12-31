@@ -1,4 +1,4 @@
-"""La dieta, las pautas y lo anotado sin cantidad: van y vuelven como las demás tablas."""
+"""The diet, the guidelines and what is logged without an amount: they round-trip like the other tables."""
 
 import pytest
 

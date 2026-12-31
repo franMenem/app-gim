@@ -1,6 +1,6 @@
-"""Análisis de laboratorio: solo la cuenta dueña, se vacían al borrar y sus valores no llegan a los registros.
+"""Lab reports: owner account only, emptied on deletion, and their values never reach the logs.
 
-Todos los datos son inventados.
+All data is made up.
 """
 
 import logging
@@ -127,7 +127,7 @@ def test_una_cuenta_que_no_es_la_duenia_no_guarda_analisis_y_lo_demas_sigue(api,
 
 
 def _break_table(url: str, table: str) -> None:
-    """Toda alta falla en la base, con el "Failing row contains (...)" que trae la fila entera."""
+    """Every insert fails in the database, with the "Failing row contains (...)" which includes the whole row."""
     with psycopg.connect(url) as conn:
         conn.execute(f"alter table {table} add constraint siempre_falla check (false) not valid")
 
@@ -135,7 +135,7 @@ def _break_table(url: str, table: str) -> None:
 def test_si_falla_el_guardado_solo_se_registran_el_tipo_y_el_codigo(boss, pg, caplog, capsys):
     _break_table(pg, "lab_reports")
     caplog.set_level(logging.DEBUG)
-    # el cliente de pruebas vuelve a lanzar lo que llegaría a los registros de la plataforma
+    # the test client re-raises what would reach the platform logs
     response = post(boss, changes=[put("runs", run()), put("labReports", full_report())])
     assert (response.status_code, response.json()) == (
         500, {"code": "server_error", "message": "Algo falló en el servidor. Probá de nuevo."})
@@ -144,7 +144,7 @@ def test_si_falla_el_guardado_solo_se_registran_el_tipo_y_el_codigo(boss, pg, ca
     assert "CheckViolation" in logged and "23514" in logged
     assert not [secret for secret in SECRETS if secret in logged]
     assert not [record for record in caplog.records if record.exc_info]
-    assert fetch(pg, "select count(*) from runs") == [(0,)]  # el pedido entero se deshace
+    assert fetch(pg, "select count(*) from runs") == [(0,)]  # the whole request is rolled back
 
 
 def test_un_error_que_no_es_de_la_base_tampoco_repite_los_valores(boss, caplog, monkeypatch):

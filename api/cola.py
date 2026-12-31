@@ -1,9 +1,9 @@
-"""Entrada de Vercel para la cola de avisos. La llama solo la cola: no puede haber otra ruta."""
+"""Vercel entry point for the reminder queue. Only the queue calls it: there can be no other route."""
 
 from fastapi import FastAPI, Request
 from vercel.queue import accept_and_handle
 
-from server.reminders import worker  # noqa: F401  (al importarlo queda anotado como quien atiende)
+from server.reminders import worker  # noqa: F401  (importing it registers it as the handler)
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 

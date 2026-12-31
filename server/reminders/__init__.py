@@ -1,1 +1,1 @@
-"""Avisos: cuándo cae cada uno, y cómo se manda al teléfono a su hora."""
+"""Reminders: when each one falls, and how it is sent to the phone at its time."""

@@ -2,8 +2,8 @@ import { defineConfig, minimal2023Preset } from '@vite-pwa/assets-generator/conf
 
 const background = '#0E141A'
 
-// Los íconos que no admiten transparencia (Apple y maskable) llevan el fondo de la app, no blanco.
-// El de Apple va sin margen: el dibujo ya trae el suyo y iOS solo redondea las puntas.
+// The icons that do not allow transparency (Apple and maskable) get the app's background, not white.
+// The Apple one has no padding: the drawing already has its own and iOS only rounds the corners.
 export default defineConfig({
   preset: {
     ...minimal2023Preset,

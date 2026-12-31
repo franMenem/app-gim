@@ -1,6 +1,6 @@
-"""Lo que no se puede hacer desde la app: `python -m server.accounts`.
+"""What cannot be done from the app: `python -m server.accounts`.
 
-En local: `uv run --env-file .env.local python -m server.accounts <comando>`.
+Locally: `uv run --env-file .env.local python -m server.accounts <command>`.
 """
 
 import argparse
@@ -72,12 +72,12 @@ def main(args: list[str]) -> None:
     options = parser.parse_args(args)
 
     url = database_url()
-    show_target(url)  # antes que todo: también con `--yes` tiene que verse a qué base se va
+    show_target(url)  # before anything else: even with `--yes` the target database has to be visible
     try:
         with connect(url) as conn:
-            conn.autocommit = True  # así cada `transaction()` confirma la suya
+            conn.autocommit = True  # so each `transaction()` commits its own
             options.run(conn, options)
-    except ApiError as error:  # la cuenta se borró mientras se esperaba la respuesta
+    except ApiError as error:  # the account was deleted while waiting for the answer
         sys.exit(error.message)
     except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
         sys.exit("La base no está migrada: corré `uv run --env-file .env.local python -m server.migrate`.")

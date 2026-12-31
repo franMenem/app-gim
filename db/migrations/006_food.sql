@@ -1,4 +1,4 @@
--- Comida: lo anotado, los alimentos propios y el objetivo de calorías. El `id` de un objetivo es su día.
+-- Food: the log, custom foods and the calorie goal. A goal's `id` is its day.
 
 create table food_entries (
   owner_id text not null,

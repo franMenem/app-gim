@@ -1,5 +1,5 @@
--- Agua: cada vaso o botella es una fila, y el objetivo desde un día es otra con el día como `id`. La fila
--- `0001-01-01` de `water_goals` lleva solo los tamaños. La 009 queda para los suplementos.
+-- Water: each glass or bottle is a row, and the goal from a given day is another, with the day as `id`. The
+-- `0001-01-01` row of `water_goals` holds only the sizes. 009 is left for supplements.
 
 create table water_logs (
   owner_id text not null,

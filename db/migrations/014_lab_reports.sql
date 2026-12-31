@@ -1,6 +1,6 @@
--- Los análisis de laboratorio: una fila por análisis, con sus resultados adentro. Solo la cuenta dueña.
--- Son datos de salud: al borrar una fila, el servidor vacía su contenido (ver `server/sync/tables.py`), y por eso esas
--- columnas admiten `null`.
+-- Lab reports: one row per report, with its results inside. Owner account only.
+-- This is health data: when a row is deleted, the server empties its content (see `server/sync/tables.py`), which is
+-- why those columns allow `null`.
 
 create table lab_reports (
   owner_id text not null,

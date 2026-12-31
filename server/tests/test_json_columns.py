@@ -1,4 +1,4 @@
-"""Toda columna JSON con objetos internos viaja en camelCase; las columnas, con su nombre de la base."""
+"""Every JSON column with inner objects travels in camelCase; the columns, under their database names."""
 
 from server.sync import models, service
 from server.sync.tables import Table

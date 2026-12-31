@@ -1,4 +1,4 @@
-"""Las cuentas en la base."""
+"""The accounts in the database."""
 
 import uuid
 from dataclasses import dataclass
@@ -23,12 +23,12 @@ class Account:
 
 
 def create(conn: psycopg.Connection, username: str, password: str, *, owner: bool = False) -> Account:
-    """Quien llama ya revisó el usuario y la contraseña (`username_problem` y `password_problem`)."""
+    """The caller has already checked the username and password (`username_problem` and `password_problem`)."""
     return insert(conn, username, passwords.hash_password(password), owner=owner)
 
 
 def insert(conn: psycopg.Connection, username: str, hashed: str, *, owner: bool = False) -> Account:
-    """Como `create`, con la huella ya calculada: `scrypt` tarda y así queda fuera de la transacción de quien llama."""
+    """Like `create`, with the hash already computed: `scrypt` is slow, so it stays out of the caller's transaction."""
     try:
         with conn.transaction():
             row = conn.execute(
@@ -44,7 +44,7 @@ def insert(conn: psycopg.Connection, username: str, hashed: str, *, owner: bool 
 
 
 def by_username(conn: psycopg.Connection, username: str) -> Account | None:
-    if passwords.username_problem(username):  # ni se consulta: puede traer un carácter nulo
+    if passwords.username_problem(username):  # not even queried: it may carry a null character
         return None
     query = f"select {COLUMNS} from accounts where username_key = %s"
     row = conn.execute(query, [passwords.username_key(username)]).fetchone()
@@ -52,7 +52,7 @@ def by_username(conn: psycopg.Connection, username: str) -> Account | None:
 
 
 def by_id(conn: psycopg.Connection, account_id: str) -> Account | None:
-    if "\x00" in account_id:  # ni se consulta: Postgres no lo acepta y el pedido daría 500
+    if "\x00" in account_id:  # not even queried: Postgres does not accept it and the request would give a 500
         return None
     row = conn.execute(f"select {COLUMNS} from accounts where id = %s", [account_id]).fetchone()
     return Account(*row) if row else None
@@ -66,23 +66,23 @@ def existing(conn: psycopg.Connection, account_id: str) -> Account:
 
 
 def all_accounts(conn: psycopg.Connection) -> list[Account]:
-    """La dueña primero y el resto por nombre."""
+    """The owner first and the rest by name."""
     rows = conn.execute(f"select {COLUMNS} from accounts order by is_owner desc, username_key")
     return [Account(*row) for row in rows]
 
 
 def lock(conn: psycopg.Connection, account_id: str) -> None:
-    """El candado de los datos de una cuenta, hasta que termine la transacción abierta.
+    """The lock on an account's data, until the open transaction ends.
 
-    Lo comparten la sincronización, el cambio de contraseña y el borrado.
+    Sync, password change and deletion share it.
     """
     conn.execute("select pg_advisory_xact_lock(hashtext(%s))", [account_id])
 
 
 def set_password_hash(conn: psycopg.Connection, account_id: str, hashed: str) -> Account:
-    """Cambia la contraseña y cierra todas las sesiones. Quien llama ya revisó la contraseña (`password_problem`)."""
+    """Changes the password and closes all sessions. The caller has checked the password (`password_problem`)."""
     with conn.transaction():
-        lock(conn, account_id)  # espera a la sincronización en curso, que si no repondría la cookie vieja
+        lock(conn, account_id)  # waits for the sync in progress, which would otherwise restore the old cookie
         row = conn.execute(
             "update accounts set password_hash = %s, session_version = session_version + 1 "
             f"where id = %s returning {COLUMNS}",
@@ -99,7 +99,7 @@ def set_access(conn: psycopg.Connection, account_id: str, enabled: bool) -> None
 
 
 def delete(conn: psycopg.Connection, account_id: str) -> None:
-    """La cuenta y todos sus datos del servidor, sin vuelta atrás. Sus links se van con ella."""
+    """The account and all its server data, with no way back. Its links go with it."""
     with conn.transaction():
         lock(conn, account_id)
         for table in TABLES.values():

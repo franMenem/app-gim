@@ -1,5 +1,5 @@
--- Renombrar un ejercicio: una equivalencia "este nombre es ahora este otro". El `id` es la clave del nombre viejo.
--- No se reescribe ninguna serie ni RM.
+-- Renaming an exercise: an alias "this name is now this other one". The `id` is the key of the old name.
+-- No set or 1RM is rewritten.
 
 create table exercise_aliases (
   owner_id text not null,

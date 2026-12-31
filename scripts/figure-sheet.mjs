@@ -1,9 +1,9 @@
 /*
- * Lámina para revisar a ojo los croquis: cada ejercicio en pose inicial, intermedia y final.
+ * Sheet to review the figures by eye: each exercise in its start, middle and end pose.
  *
- *   node scripts/figure-sheet.mjs salida.png [texto|texto para filtrar por nombre] [columnas]
+ *   node scripts/figure-sheet.mjs output.png [text|text to filter by name] [columns]
  *
- * Necesita Playwright (`@playwright/test` del proyecto). Se puede indicar otro navegador con CHROMIUM_PATH.
+ * Needs Playwright (the project's `@playwright/test`). Another browser can be set with CHROMIUM_PATH.
  */
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
@@ -28,7 +28,7 @@ const svg = (figure, frame) => {
   return `<svg width="260" height="200" style="background:#121A22" viewBox="${box.x} ${box.y} ${box.width} ${box.height}">${scene(figure, frame).map(draw).join('')}</svg>`
 }
 
-/** Inicio, mitad del primer tramo y la pose que se muestra quieta. */
+/** The start, the middle of the first segment and the pose shown still. */
 function cells(figure) {
   const first = figure.phases.find((p) => p.to !== 0 && p.seconds > 0)
   const before = figure.phases.slice(0, figure.phases.indexOf(first)).reduce((sum, p) => sum + p.seconds, 0)
@@ -36,7 +36,7 @@ function cells(figure) {
   return [stillFrame(figure, 0), middle, stillFrame(figure, figure.still)].map((frame) => svg(figure, frame))
 }
 
-// El filtro es parte del nombre; con varios, separados por `|`.
+// The filter is part of the name; several are separated by `|`.
 const wanted = filter.toLowerCase().split('|')
 const list = FIGURES.filter((f) => wanted.some((w) => f.name.toLowerCase().includes(w)))
 const html = `<body style="margin:0;padding:12px;background:#0E141A;color:#E9EEF3;font:600 18px sans-serif;width:max-content">

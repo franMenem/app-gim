@@ -1,4 +1,4 @@
--- Las carreras: seguidas o por pasadas.
+-- Runs: continuous or in intervals.
 
 create table runs (
   owner_id text not null,

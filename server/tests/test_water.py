@@ -1,4 +1,4 @@
-"""Las dos tablas del agua: van y vuelven como las demás."""
+"""The two water tables: they round-trip like the others."""
 
 import pytest
 

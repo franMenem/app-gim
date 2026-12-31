@@ -1,4 +1,4 @@
-"""Las tres tablas de Comida: van y vuelven como las de entrenamiento."""
+"""The three Food tables: they round-trip like the training ones."""
 
 import json
 
@@ -96,7 +96,7 @@ def test_una_fila_de_comida_invalida_se_rechaza_y_las_demas_entran(api, table, r
     assert list(everything(api)) == [("routines", "r1")]
 
 
-# JSON no los tiene, pero el lector de Python los acepta; el último es un entero que no entra en un decimal
+# JSON does not have them, but Python's reader accepts them; the last is an integer that does not fit in a float
 @pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity", "1e400", "1" + "0" * 400])
 def test_un_numero_que_no_es_finito_se_rechaza_sin_frenar_a_los_demas(api, number):
     changes = [put("foodEntries", food_entry("mala", grams="NUMERO")), put("routines", routine())]

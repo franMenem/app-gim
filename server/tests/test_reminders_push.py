@@ -1,4 +1,4 @@
-"""La puerta a Apple: se reemplaza solo la red, con un servidor local, y el mensaje se descifra."""
+"""The gateway to Apple: only the network is replaced, with a local server, and the message is decrypted."""
 
 import base64
 import json
@@ -49,7 +49,7 @@ def vapid(env):
 @pytest.fixture
 def apple():
     class Apple:
-        answer = 201  # un código, "silencio" o "corta"
+        answer = 201  # a code, "silencio" (no answer) or "corta" (cuts off)
         requests: list = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -144,14 +144,14 @@ def test_el_aviso_de_prueba_abre_avisos(vapid, apple):
 def test_lo_que_contesta_apple(vapid, apple, status, expected):
     apple.answer = status
     assert send(apple.url) is push.Result[expected]
-    assert [path for path, _, _ in apple.requests] == [SECRET_PATH]  # no sigue redirecciones
+    assert [path for path, _, _ in apple.requests] == [SECRET_PATH]  # does not follow redirects
 
 
 def test_la_respuesta_que_no_llega_no_es_lo_mismo_que_no_conectar(vapid, apple, monkeypatch):
     monkeypatch.setattr(push, "TIMEOUT", 0.2)
     apple.answer = "silencio"
     assert send(apple.url) is push.Result.NO_RESPONSE
-    apple.answer = "corta"  # requests lo llama ConnectionError, pero el pedido ya salió
+    apple.answer = "corta"  # requests calls it ConnectionError, but the request has already gone out
     assert send(apple.url) is push.Result.NO_RESPONSE
 
 
@@ -160,7 +160,7 @@ def test_si_no_se_pudo_conectar_se_reintenta(vapid, apple):
         closed.bind(("127.0.0.1", 0))
         port = closed.getsockname()[1]
     assert send(f"http://127.0.0.1:{port}{SECRET_PATH}") is push.Result.RETRY
-    # falla el saludo TLS: el pedido no llegó a salir
+    # the TLS handshake fails: the request never went out
     assert send(apple.url.replace("http://", "https://")) is push.Result.RETRY
 
 

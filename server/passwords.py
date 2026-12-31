@@ -1,4 +1,4 @@
-"""Usuarios y contraseñas: qué se acepta y cómo se guarda."""
+"""Usernames and passwords: what is accepted and how it is stored."""
 
 import base64
 import hashlib
@@ -10,9 +10,9 @@ from pathlib import Path
 
 USERNAME = re.compile(r"[A-Za-z0-9._-]{3,30}")
 MIN_LENGTH, MAX_LENGTH = 10, 128
-# `scrypt`: los parámetros viajan con cada huella, así se pueden subir después.
+# `scrypt`: the parameters travel with each hash, so they can be raised later.
 LOG_N, R, P = 15, 8, 3
-MAXMEM = 64 * 1024 * 1024  # el valor por defecto no alcanza
+MAXMEM = 64 * 1024 * 1024  # the default value is not enough
 COMMON = frozenset((Path(__file__).with_name("common_passwords.txt")).read_text(encoding="utf-8").splitlines())
 
 
@@ -21,14 +21,14 @@ def username_key(text: str) -> str:
 
 
 def username_problem(username: str) -> str | None:
-    # sobre lo escrito y no sobre la clave: `casefold` convierte algunas letras raras en letras comunes
+    # on what was typed and not on the key: `casefold` turns some unusual letters into common ones
     if not USERNAME.fullmatch(username.strip()):
         return "El usuario tiene que tener de 3 a 30 caracteres: letras sin acento, números, punto, guion o guion bajo."
     return None
 
 
 def _normalize(password: str) -> str:
-    """Así un acento escrito en el iPhone y en la Mac es el mismo."""
+    """So an accent typed on the iPhone and on the Mac is the same."""
     return unicodedata.normalize("NFKC", password)
 
 
@@ -46,7 +46,7 @@ def password_problem(password: str, username: str) -> str | None:
 
 
 def _scrypt(password: str, salt: bytes, log_n: int, r: int, p: int) -> bytes:
-    # surrogatepass: JSON deja mandar un sustituto suelto, que no tiene que romper el servidor
+    # surrogatepass: JSON allows sending a lone surrogate, which must not break the server
     data = password.encode("utf-8", "surrogatepass")
     return hashlib.scrypt(data, salt=salt, n=2**log_n, r=r, p=p, maxmem=MAXMEM, dklen=32)
 
@@ -61,13 +61,13 @@ def hash_password(password: str) -> str:
     return f"scrypt${LOG_N}${R}${P}${_b64(salt)}${_b64(digest)}"
 
 
-# Para que un usuario que no existe tarde lo mismo que una contraseña equivocada.
+# So that a username that does not exist takes as long as a wrong password.
 NOBODY = f"scrypt${LOG_N}${R}${P}${_b64(bytes(16))}${_b64(bytes(32))}"
 
 
 def verify_password(password: str, stored: str | None) -> bool:
     password = _normalize(password)
-    if len(password) > MAX_LENGTH:  # nadie puede tener una así: no vale la pena calcular
+    if len(password) > MAX_LENGTH:  # nobody can have a password this long: not worth computing
         return False
     _, log_n, r, p, salt, digest = (stored or NOBODY).split("$")
     computed = _scrypt(password, base64.b64decode(salt), int(log_n), int(r), int(p))

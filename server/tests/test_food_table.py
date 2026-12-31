@@ -1,4 +1,4 @@
-"""El script de la tabla de alimentos, con archivos de USDA chicos e inventados."""
+"""The food table script, with small made-up USDA files."""
 
 import csv
 import hashlib
@@ -15,7 +15,7 @@ from scripts.build_foods import build
 
 COLUMNS = ["id", "nombre", "sinonimos", "origen", "fuente", "unidad", "gramos_unidad", "medida", "nota"]
 
-# FDC ID: (descripción, kcal, proteína, carbohidratos, grasa). `None` es un nutriente que no está.
+# FDC ID: (description, kcal, protein, carbohydrate, fat). `None` is a nutrient that is not there.
 SR = {
     1: ("Bananas, raw", 89, 1.09, 22.84, 0.33),
     2: ("Fish | whiting", 116, 23.48, 0, 1.69),
@@ -40,7 +40,7 @@ def sr_zip(path: Path) -> Path:
     nutrient_writer.writerow(["id", "fdc_id", "nutrient_id", "amount"])
     for fdc_id, (description, *values) in SR.items():
         food_writer.writerow([fdc_id, description])
-        nutrient_writer.writerow([0, fdc_id, 1062, 9999])  # la energía en kJ no cuenta
+        nutrient_writer.writerow([0, fdc_id, 1062, 9999])  # energy in kJ does not count
         for nutrient_id, value in zip((1008, 1003, 1005, 1004), values):
             if value is not None:
                 nutrient_writer.writerow([0, fdc_id, nutrient_id, value])
@@ -78,7 +78,7 @@ def row(**changes) -> dict:
 
 @pytest.fixture
 def run(tmp_path):
-    """Corre el script sobre las filas dadas. Devuelve los errores y las dos salidas."""
+    """Runs the script on the given rows. Returns the errors and the two outputs."""
     archives = (sr_zip(tmp_path / "sr.zip"), fndds_zip(tmp_path / "fndds.zip"))
     real_shas = tuple(hashlib.sha256(a.read_bytes()).hexdigest() for a in archives)
 
@@ -108,7 +108,7 @@ def test_the_three_origins(run):
         "[",
         '{"id":"banana","name":"Banana","synonyms":["plátano","banano"],"origin":"direct",'
         '"unitName":"banana/bananas","unitGrams":118,"kcal":89,"protein":1.1,"measure":"g"},',
-        # (150 × 1 + 50 × 61) / 200 = 16; proteína (150 × 0,12 + 50 × 3,15) / 200 = 0,9
+        # (150 × 1 + 50 × 61) / 200 = 16; protein (150 × 0.12 + 50 × 3.15) / 200 = 0.9
         '{"id":"cafe-con-leche","name":"Café con leche","origin":"recipe","kcal":16,"protein":0.9,"measure":"ml"},',
         '{"id":"merluza","name":"Merluza, cocida","origin":"similar","kcal":116,"protein":23.5,"measure":"g"}',
         "]",
@@ -167,8 +167,8 @@ def test_each_reason_to_fail_writes_nothing(run, changes, message):
 
 def test_the_macro_check_needs_both_margins_and_can_be_skipped(run):
     errors, _, _ = run(
-        row(id="a", nombre="A", fuente="6"),  # 25 kcal de más, pero justo 25 %
-        row(id="b", nombre="B", fuente="7"),  # 200 % de más, pero solo 20 kcal
+        row(id="a", nombre="A", fuente="6"),  # 25 kcal over, but exactly 25 %
+        row(id="b", nombre="B", fuente="7"),  # 200 % over, but only 20 kcal
         row(id="c", nombre="C", fuente="5", nota="Alcohol. sin-control: el alcohol aporta calorías"),
     )
     assert errors == []
@@ -207,7 +207,7 @@ def test_another_file_is_rejected(run):
 
 
 def test_command_line_exits_with_an_error(tmp_path):
-    """Con los SHA reales, un archivo cualquiera no pasa y no se escribe nada."""
+    """With the real SHAs, an arbitrary file does not pass and nothing is written."""
     root = Path(__file__).resolve().parents[2]
     before = (root / "src/data/foods.json").read_bytes()
     archive = sr_zip(tmp_path / "sr.zip")

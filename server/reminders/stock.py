@@ -1,5 +1,5 @@
-"""Cuánto queda de un suplemento. Cálculo puro, el mismo que `src/domain/stock.ts`: los casos de
-`src/domain/fixtures/stock.json` valen para los dos."""
+"""How much of a supplement is left. Pure computation, the same as `src/domain/stock.ts`: the cases in
+`src/domain/fixtures/stock.json` apply to both."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -12,7 +12,7 @@ DEFAULT_WARN_DAYS = 3
 @dataclass(frozen=True)
 class Event:
     id: str
-    kind: str  # "count" o "add"
+    kind: str  # "count" or "add"
     amount: float
     unit: str
     day: str
@@ -30,21 +30,21 @@ class Taken:
 @dataclass(frozen=True)
 class Stock:
     remaining: float
-    days: int  # para cuántos días de toma alcanza
+    days: int  # how many days of doses it lasts
     low: bool
-    taken: bool  # hubo una toma restada después del último conteo o compra
-    container: str  # el movimiento que identifica el envase
+    taken: bool  # a dose was subtracted after the last count or purchase
+    container: str  # the movement that identifies the container
 
 
 def _cents(amount: float) -> int:
-    """En centésimas enteras, para que los decimales no acumulen error. `floor(x + .5)`, como `Math.round`."""
+    """In whole hundredths, so decimals do not accumulate error. `floor(x + .5)`, like `Math.round`."""
     return floor(amount * 100 + 0.5)
 
 
 def _container(events: list[Event], unit: str, threshold: int) -> str:
-    """El envase actual, entre los movimientos ya ordenados; hay al menos un conteo en `unit`."""
+    """The current container, among the already sorted movements; there is at least one count in `unit`."""
     counts = [(index, event) for index, event in enumerate(events) if event.kind == "count"]
-    # la racha: los conteos en la unidad actual sin uno en otra en el medio; antes de ella está el corte
+    # the streak: the counts in the current unit with no count in another unit in between; the cut comes before it
     last = max(i for i, (_, event) in enumerate(counts) if event.unit == unit)
     first = last
     while first > 0 and counts[first - 1][1].unit == unit:
@@ -64,7 +64,7 @@ def stock_of(
     events: Iterable[Event],
     logs: Iterable[Taken],
 ) -> Stock | None:
-    """Sin cuenta, o sin ningún conteo en su unidad, no hay respuesta."""
+    """Without tracking set up, or without any count in its unit, there is no answer."""
     if unit is None or dose is None:
         return None
     warn_days = DEFAULT_WARN_DAYS if warn_days is None else warn_days

@@ -52,7 +52,7 @@ def test_una_base_que_ya_tiene_hasta_la_005_suma_comida_y_conserva_lo_suyo(empty
 
     def rows():
         with psycopg.connect(empty_pg) as conn:
-            # sin los vacíos: una migración posterior puede sumar columnas, que entran sin valor
+            # without empty values: a later migration may add columns, which come in with no value
             return {table: conn.execute(f"select jsonb_strip_nulls(to_jsonb(t)) from {table} t").fetchall() for table in tables}
 
     saved = rows()
@@ -80,7 +80,7 @@ def test_una_base_que_ya_tiene_hasta_la_007_suma_los_nombres_anteriores(empty_pg
 
 def test_con_la_tabla_en_uso_la_migracion_corta_sola_y_se_puede_repetir(empty_pg, monkeypatch, tmp_path):
     (tmp_path / "001_base.sql").write_text("create table en_uso (id int)", encoding="utf-8")
-    # la primera sentencia entra y la segunda queda esperando: no puede quedar ni una ni la otra
+    # the first statement goes through and the second is left waiting: neither one may remain
     (tmp_path / "002_cambio.sql").write_text("create table nueva (id int); alter table en_uso add column x int", encoding="utf-8")
     monkeypatch.setattr("server.migrate.MIGRATIONS", tmp_path)
     monkeypatch.setenv("DATABASE_URL_UNPOOLED", empty_pg)
@@ -90,8 +90,8 @@ def test_con_la_tabla_en_uso_la_migracion_corta_sola_y_se_puede_repetir(empty_pg
         conn.execute("insert into schema_migrations (name) values ('001_base.sql')")
 
     with psycopg.connect(empty_pg) as app:
-        app.execute("select * from en_uso")  # la transacción queda abierta, como un pedido en curso
-        # si no cortara sola se quedaría esperando: así la prueba falla en vez de colgarse
+        app.execute("select * from en_uso")  # the transaction stays open, like a request in progress
+        # if it did not give up by itself it would keep waiting: this way the test fails instead of hanging
         release = threading.Timer(15, app.rollback)
         release.start()
         try:
@@ -122,7 +122,7 @@ def test_las_columnas_coinciden_con_los_modelos(pg):
 
 def test_no_hay_claves_foraneas_y_estan_los_indices(pg):
     with psycopg.connect(pg) as conn:
-        # las de cuentas sí las tienen; las de entrenamiento no
+        # the account ones do have them; the training ones do not
         query = "select count(*) from pg_constraint where contype = 'f' and conrelid::regclass::text = any(%s)"
         assert conn.execute(query, [[table.sql_name for table in TABLES.values()]]).fetchone() == (0,)
         indexes = " ".join(d for (d,) in conn.execute("select indexdef from pg_indexes where schemaname = 'public'"))
@@ -210,7 +210,7 @@ def test_el_comando_sin_direccion_avisa():
 
 
 def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_datos(empty_pg):
-    """La carpeta de `npm run local-cloud` puede venir de antes."""
+    """The `npm run local-cloud` folder may come from before."""
     first = ROOT / "db" / "migrations" / MIGRATIONS[0]
     with psycopg.connect(empty_pg, autocommit=True) as conn:
         conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
@@ -227,7 +227,7 @@ def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_
 
 
 def test_la_semana_de_la_rutina_se_suma_sobre_las_rutinas_que_ya_estaban(empty_pg):
-    """La 007 va después de publicadas las seis primeras, con rutinas guardadas."""
+    """007 is applied after the first six are already deployed, with routines saved."""
     with psycopg.connect(empty_pg, autocommit=True) as conn:
         conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
         for name in MIGRATIONS:
@@ -283,7 +283,7 @@ def test_de_la_008_a_la_013_entran_en_orden_sobre_una_base_con_datos(empty_pg, m
             "insert into reminder_logs (owner_id, id, reminder_id, name, day, taken_at, created_at, updated_at, rev) "
             f"values ('o', 'a1:2026-12-21', 'a1', 'Creatina', '2026-12-21', now(), {stamps}, 2)"
         )
-        # una sesión viva y una borrada, las dos con puntajes; y un RM
+        # a live session and a deleted one, both with scores; and a 1RM
         for id_, deleted, rev in (("s1", "null", 3), ("s2", "now()", 4)):
             conn.execute(
                 "insert into sessions (owner_id, id, routine_id, day_id, started_at, heel_pain, knee_pain, overrides, created_at, updated_at, rev, deleted_at) "

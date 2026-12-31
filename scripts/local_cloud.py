@@ -1,9 +1,9 @@
-"""La nube en esta máquina, para probarla a mano: `npm run local-cloud` (con `-- --lan`, también desde la red local).
+"""The cloud on this machine, to try it by hand: `npm run local-cloud` (with `-- --lan`, also from the local network).
 
-Compila la app, levanta un Postgres propio con los datos en `.local-cloud/`, migra, levanta la API y sirve la app en
-el puerto 4300. Es otra dirección que la de desarrollo (`localhost:5173`): para el navegador es otro sitio, así que
-los datos de ahí no se tocan. No lee `.env.local` ni usa ningún Postgres que ya esté corriendo (el suyo atiende solo
-por un socket en una carpeta propia, sin puerto). Ctrl+C apaga todo.
+Builds the app, starts its own Postgres with the data in `.local-cloud/`, migrates, starts the API and serves the app on
+port 4300. It is a different address from the development one (`localhost:5173`): for the browser it is another site, so
+the data there is not touched. It does not read `.env.local` nor use any Postgres that is already running (its own
+listens only on a socket in its own folder, with no port). Ctrl+C shuts everything down.
 """
 
 import fcntl
@@ -31,14 +31,14 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / ".local-cloud"
 APP_PORT = 4300
 API_PORT = 8300
-ACCOUNTS = {"duenia": True, "ana": False}  # de prueba: solo abren los datos de `.local-cloud/`
-PG_ENV = {**os.environ, "LC_ALL": "C"}  # sin esto Postgres no arranca en algunas Mac
+ACCOUNTS = {"duenia": True, "ana": False}  # for testing: they only open the data in `.local-cloud/`
+PG_ENV = {**os.environ, "LC_ALL": "C"}  # without this Postgres does not start on some Macs
 
 stop = threading.Event()
 
 
 class Problem(Exception):
-    """Algo que impide arrancar y se explica en una línea."""
+    """Something that prevents startup and is explained in one line."""
 
 
 def check_port(port: int) -> None:
@@ -54,7 +54,7 @@ def check_port(port: int) -> None:
 
 
 def lan_address() -> str:
-    """La dirección de esta máquina en la red local (la del Wi-Fi, si se puede saber)."""
+    """This machine's address on the local network (the Wi-Fi one, if it can be told)."""
     for interface in ("en0", "en1"):
         try:
             found = subprocess.run(["ipconfig", "getifaddr", interface], capture_output=True, text=True)
@@ -64,14 +64,14 @@ def lan_address() -> str:
             return found.stdout.strip()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         try:
-            probe.connect(("192.0.2.1", 9))  # no manda nada: solo elige por qué interfaz saldría
+            probe.connect(("192.0.2.1", 9))  # sends nothing: it only picks which interface it would go out through
         except OSError:
             raise Problem("No encuentro la red local. Conectate al Wi-Fi o corré sin `--lan`.") from None
         return probe.getsockname()[0]
 
 
 def cookie_secret() -> str:
-    """Se guarda, así no hay que volver a poner la contraseña cada vez que se arranca."""
+    """It is saved, so the password does not have to be entered again on every start."""
     path = FOLDER / "cookie-secret"
     if not path.exists():
         path.touch(mode=0o600)
@@ -80,20 +80,20 @@ def cookie_secret() -> str:
 
 
 def pg(tool: str, *args: str) -> subprocess.CompletedProcess:
-    # en su propio grupo: un segundo Ctrl+C no corta el apagado
+    # in its own group: a second Ctrl+C does not cut off the shutdown
     return subprocess.run(
         [_pg_tool(tool), *args], env=PG_ENV, capture_output=True, text=True, start_new_session=True
     )
 
 
 def start_postgres(data: Path, sockets: str) -> str:
-    """Arranca el Postgres de `.local-cloud/` y devuelve la dirección de su base, ya migrada."""
+    """Starts the Postgres in `.local-cloud/` and returns the address of its database, already migrated."""
     if not (data / "PG_VERSION").exists():
         done = pg("initdb", "-D", str(data), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C")
         if done.returncode != 0:
             raise Problem(f"No se pudo crear la base:\n{done.stderr}")
     if pg("pg_ctl", "-D", str(data), "status").returncode == 0:
-        # quedó andando de una vez que se cortó mal (con el candado tomado, no hay otra corrida usándolo)
+        # left running after a run that did not shut down cleanly (since we hold the lock, no other run is using it)
         pg("pg_ctl", "-D", str(data), "-m", "fast", "-w", "stop")
 
     log = FOLDER / "postgres.log"
@@ -112,7 +112,7 @@ def start_postgres(data: Path, sockets: str) -> str:
 
 
 def how_to_enter(url: str) -> str:
-    """Las cuentas que hay: la carpeta puede venir de antes, con otra dueña."""
+    """The accounts that exist: the folder may be left over from before, with another owner."""
     with connect(url) as conn:
         accounts = store.all_accounts(conn)
     test, others = [], []
@@ -126,7 +126,7 @@ def how_to_enter(url: str) -> str:
 
 
 def spawn(command: list[str], env: dict, **options) -> subprocess.Popen:
-    # en su propio grupo: el Ctrl+C llega solo acá y el apagado lo ordena este script
+    # in its own group: Ctrl+C arrives only here and this script orders the shutdown
     return subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True, **options)
 
 
@@ -142,9 +142,9 @@ def shut_down(child: subprocess.Popen) -> None:
 
 
 def wait_until_up(children: list[subprocess.Popen]) -> None:
-    """Hasta que la app responda y llegue a la API a través de su proxy."""
+    """Until the app answers and reaches the API through its proxy."""
     local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    # primero la API sola: preguntar por el proxy antes de que escuche llena la pantalla de errores
+    # first the API alone: asking through the proxy before it listens fills the screen with errors
     pending = [f"http://127.0.0.1:{API_PORT}/api/health", f"http://localhost:{APP_PORT}/api/health"]
     for _ in range(150):
         if stop.is_set():
@@ -187,7 +187,7 @@ def run(lan: bool) -> None:
         if built.returncode != 0:
             raise Problem(f"La app no compiló:\n{built.stdout}{built.stderr}")
 
-        sockets = tempfile.mkdtemp(prefix="gymcloud-", dir="/tmp")  # corta: la ruta de un socket tiene un máximo
+        sockets = tempfile.mkdtemp(prefix="gymcloud-", dir="/tmp")  # a short path: a socket path has a maximum length
         data = FOLDER / "pg"
         children: list[subprocess.Popen] = []
         try:
@@ -197,7 +197,7 @@ def run(lan: bool) -> None:
             env.update(
                 DATABASE_URL=database,
                 COOKIE_SECRET=cookie_secret(),
-                COOKIE_SECURE="0",  # es http: con cookies Secure, Safari no la guardaría
+                COOKIE_SECURE="0",  # this is http: with Secure cookies, Safari would not store it
             )
             uvicorn = [sys.executable, "-m", "uvicorn", "server.app:app", "--host", "127.0.0.1"]
             children.append(spawn([*uvicorn, "--port", str(API_PORT), "--log-level", "warning"], env))

@@ -1,9 +1,9 @@
-"""La API para los recorridos del navegador: `uv run python -m scripts.e2e_server`.
+"""The API for the browser e2e tests: `uv run python -m scripts.e2e_server`.
 
-Levanta un Postgres temporal (el mismo de las pruebas del servidor), lo migra, crea las cuentas de prueba y atiende en
-el puerto de `PORT` (8790 si falta). Nunca lee `.env.local`. Se apaga con SIGTERM, con Ctrl+C o al cerrarse su entrada
-estándar (así no queda colgado si muere quien lo lanzó), y al apagarse borra la base. Con `URL_FILE`, deja ahí la
-dirección de la base temporal, para que un recorrido pueda mirar qué quedó guardado.
+Starts a temporary Postgres (the same one the server tests use), migrates it, creates the test accounts and serves on
+the port in `PORT` (8790 if missing). It never reads `.env.local`. It shuts down on SIGTERM, on Ctrl+C or when its
+standard input closes (so it is not left hanging if whoever launched it dies), and deletes the database on shutdown.
+With `URL_FILE`, it writes the temporary database's address there, so an e2e test can check what was saved.
 """
 
 import os
@@ -21,14 +21,14 @@ from server.migrate import migrate
 from server.tests.conftest import temporary_postgres
 
 PORT = 8790
-PASSWORD = "prueba-local-1"  # de prueba: solo abre bases locales
-ACCOUNTS = {"duenia": True, "ana": False, "beto": False}  # usuario: si es la cuenta dueña
+PASSWORD = "prueba-local-1"  # for testing only: it only opens local databases
+ACCOUNTS = {"duenia": True, "ana": False, "beto": False}  # username: whether it is the owner account
 
 
 def create_accounts(url: str, accounts: dict[str, bool]) -> None:
-    """Crea las que falten. Si ya hay otra cuenta dueña, la de prueba no se crea.
+    """Creates the missing ones. If there is already another owner account, the test one is not created.
 
-    Su contraseña es pública: solo en una base local, a la que se llega por un socket.
+    Its password is public: only on a local database, reached through a socket.
     """
     target = conninfo_to_dict(url)
     host = target.get("host", "")
@@ -50,12 +50,12 @@ def main() -> None:
     def stop(*_):
         server.should_exit = True
 
-    # uvicorn repite la señal al terminar: con este manejador puesto, el apagado sigue y borra la base
+    # uvicorn repeats the signal when it finishes: with this handler set, shutdown goes on and deletes the database
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, stop)
 
     def watch_parent():
-        # directo sobre el descriptor: `sys.stdin` con un hilo leyendo hace fallar el cierre de Python
+        # straight on the descriptor: `sys.stdin` with a thread reading it makes Python's shutdown fail
         while os.read(0, 1024):
             pass
         stop()
@@ -72,7 +72,7 @@ def main() -> None:
         os.environ.update(
             DATABASE_URL=url("e2e"),
             COOKIE_SECRET="secreto-de-prueba-para-firmar",
-            COOKIE_SECURE="0",  # sin esto WebKit no guarda la cookie en http://localhost
+            COOKIE_SECURE="0",  # without this WebKit does not store the cookie on http://localhost
         )
         server.run()
 

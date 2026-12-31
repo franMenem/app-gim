@@ -1,4 +1,4 @@
-"""La puerta a la cola, contra un servidor local que hace de Vercel Queues."""
+"""The gateway to the queue, against a local server acting as Vercel Queues."""
 
 import base64
 import json
@@ -33,7 +33,7 @@ def test_una_hora_ya_pasada_va_sin_demora_y_no_se_descarta_por_repetida(broker):
     headers, _ = sent(broker)
     assert headers.get("vqs-delay-seconds", "0") == "0"
     assert headers["vqs-retention-seconds"] == str(2 * 3600)
-    # con la misma clave que el mensaje ya atendido de esa hora, la cola lo tiraría
+    # with the same key as the already handled message for that time, the queue would drop it
     assert headers["vqs-idempotency-key"] != "cuenta:2026-12-21T10:00:00.000Z"
 
 
@@ -49,7 +49,7 @@ def test_una_falla_de_la_cola_se_avisa_a_quien_llama(broker):
 
 
 def oidc_token(label: str) -> str:
-    """Un token con la forma de los de Vercel; no está firmado ni sirve afuera."""
+    """A token shaped like Vercel's; it is not signed and is of no use outside."""
     parts = [{"alg": "none"}, {"exp": int(time.time()) + 3600, "sub": label}]
     return ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).decode().rstrip("=") for p in parts) + ".x"
 

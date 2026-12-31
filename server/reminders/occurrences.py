@@ -1,4 +1,4 @@
-"""Cuándo cae cada aviso. Cálculo puro: la hora y el día son los del teléfono."""
+"""When each reminder falls. Pure computation: the time and day are the phone's."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -12,12 +12,12 @@ HORIZON = timedelta(hours=14)
 class Reminder:
     id: str
     time_of_day: str  # "HH:MM"
-    days: list[int]  # 1 es lunes y 7 es domingo
+    days: list[int]  # 1 is Monday and 7 is Sunday
 
 
 @dataclass(frozen=True)
 class Plan:
-    """La fila de `reminder_plans`, lo que hace falta para saber las horas."""
+    """The `reminder_plans` row, what is needed to know the times."""
 
     main_slot: str
     main_time: str
@@ -27,11 +27,11 @@ class Plan:
 
 
 def reminder_times(time_of_day: str, updated_at: datetime, plan: Plan | None) -> list[tuple[str, str]]:
-    """Las horas de un aviso como (identificador, hora), ordenadas. La misma regla que `reminderTimes` en la app.
+    """A reminder's times as (identifier, time), sorted. The same rule as `reminderTimes` in the app.
 
-    El aviso y su plan son dos filas y pueden llegar cruzadas: si la hora principal no coincide, vale la del plan
-    cuando la fila del aviso es más vieja o cuando la suya es la de una hora extra o la de una principal ya borrada; si
-    no, la del aviso, que es lo que escribe una app sin horas extra.
+    The reminder and its plan are two rows and can arrive out of step: if the main time does not match, the plan's time
+    wins when the reminder's row is older, or when the reminder's time is that of an extra time or of an already removed
+    main time; otherwise the reminder's time wins, which is what an app without extra times writes.
     """
     if plan is None:
         return [("", time_of_day)]
@@ -50,25 +50,25 @@ def reminder_times(time_of_day: str, updated_at: datetime, plan: Plan | None) ->
 @dataclass(frozen=True)
 class Occurrence:
     reminder_id: str
-    day: str  # "AAAA-MM-DD"
+    day: str  # "YYYY-MM-DD"
     time_of_day: str
     due_at: datetime
 
 
 def due_at(day: str, time_of_day: str, zone: str) -> datetime:
-    """El instante, en UTC, de un día y una hora del teléfono.
+    """The instant, in UTC, of a day and time on the phone.
 
-    Con el cambio de hora oficial, la que no existe se corre hacia adelante y de la repetida vale la primera: las dos
-    cosas son lo que hace `fold=0`.
+    With the daylight saving change, a time that does not exist shifts forward and, of a repeated one, the first
+    occurrence counts: both are what `fold=0` does.
     """
     local = datetime.combine(date.fromisoformat(day), time.fromisoformat(time_of_day), ZoneInfo(zone))
     return local.astimezone(UTC)
 
 
 def upcoming(reminders: Iterable[Reminder], zone: str, now: datetime) -> list[Occurrence]:
-    """Lo que cae después de `now` y hasta 14 horas más, en orden."""
+    """What falls due after `now` and up to 14 hours later, in order."""
     today = now.astimezone(ZoneInfo(zone)).date()
-    # con ayer, por una hora corrida por el cambio oficial; con mañana, porque el alcance cruza la medianoche
+    # yesterday too, for a time shifted by daylight saving; tomorrow too, because the window crosses midnight
     days = [today + timedelta(days=offset) for offset in (-1, 0, 1)]
     found = []
     for reminder in reminders:

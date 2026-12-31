@@ -1,4 +1,4 @@
-"""Lo que pide la app para que este teléfono reciba avisos."""
+"""What the app requests so that this phone receives reminders."""
 
 import base64
 import binascii
@@ -24,13 +24,13 @@ router = APIRouter()
 
 MAX_DEVICES = 10
 TEST_EVERY = timedelta(seconds=10)
-# El servidor le escribe a la dirección que manda el navegador: solo a los servicios de notificaciones conocidos.
+# The server writes to the address the browser sends: only to known notification services.
 PUSH_HOSTS = {"fcm.googleapis.com"}
 PUSH_DOMAINS = (".push.apple.com", ".push.services.mozilla.com", ".notify.windows.com")
 
 
 def _printable(text: str) -> str:
-    # ASCII sin espacios: `urlsplit` descarta tabulaciones y saltos, y Postgres no acepta el carácter nulo
+    # ASCII without spaces: `urlsplit` drops tabs and line breaks, and Postgres does not accept the null character
     if len(text) > 2048 or not re.fullmatch(r"[!-~]+", text):
         raise ValueError("no es una dirección")
     return text
@@ -76,7 +76,7 @@ def _known_service(endpoint: str) -> bool:
         host = urlsplit(endpoint).netloc.lower()
     except ValueError:
         return False
-    # sin usuario, puerto ni `\`: `urllib3`, que es quien manda, los lee distinto que `urlsplit`
+    # no user, port or `\`: `urllib3`, which does the sending, reads them differently from `urlsplit`
     if not re.fullmatch(r"[a-z0-9.-]+", host):
         return False
     return host in PUSH_HOSTS or host.endswith(PUSH_DOMAINS)
@@ -102,9 +102,9 @@ def _check(subscription: SubscriptionRequest) -> None:
 
 
 def _site(request: Request) -> str:
-    """El `origin` de la página, que tiene que ser el sitio al que llegó el pedido.
+    """The page's `origin`, which has to be the site the request reached.
 
-    En Vercel `Host` es el dominio al que entró el navegador, y con otro el pedido no llega a este proyecto.
+    On Vercel `Host` is the domain the browser went to, and with another one the request does not reach this project.
     """
     origin = request.headers.get("origin")
     if origin != f"https://{request.headers.get('host')}":
@@ -130,7 +130,7 @@ def register(
     now = service.utcnow()
     with conn.transaction():
         store.lock(conn, account.id)
-        # mientras se esperaba el candado otro pedido pudo cerrar esta sesión
+        # while waiting for the lock another request may have closed this session
         auth.current_account(conn, account.id, account.session_version)
         _save(conn, account, body, origin, now)
         service.plan_rows(conn, account.id, now)
@@ -156,7 +156,7 @@ def _save(
         ).fetchone()
         if gone_at is not None:
             raise _gone()
-        if owner_id != account.id:  # el teléfono cambió de cuenta: lo planeado era de la otra
+        if owner_id != account.id:  # the phone changed account: what was planned belonged to the other one
             conn.execute("delete from reminder_sends where device_id = %s", [device_id])
         conn.execute(
             "update push_devices set owner_id = %s, p256dh = %s, auth = %s, timezone = %s, origin = %s, "
@@ -172,7 +172,7 @@ def _save(
 
 @router.delete("/api/avisos/dispositivo", status_code=204)
 def forget(
-    body: EndpointRequest,  # en el cuerpo: la dirección de la suscripción no puede quedar en los registros
+    body: EndpointRequest,  # in the body: the subscription address must not end up in the logs
     account: Account = Depends(auth.require_account),
     conn: psycopg.Connection = Depends(request_db),
 ):
@@ -199,7 +199,7 @@ def probe(
     if gone_at is not None:
         raise _gone()
     now = service.utcnow()
-    # en una sola sentencia: de dos pedidos a la vez pasa uno
+    # in a single statement: of two requests at once, one gets through
     turn = conn.execute(
         "update push_devices set tested_at = %s where id = %s and (tested_at is null or tested_at <= %s) returning id",
         [now, device_id, now - TEST_EVERY],

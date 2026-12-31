@@ -27,7 +27,7 @@ def age(url, interval):
 def test_el_fallo_11_responde_429_y_uno_rechazado_no_alarga_la_espera(client, make_account, pg):
     make_account()
     assert [login(client).status_code for _ in range(10)] == [401] * 10
-    blocked = login(client, password=PASSWORD)  # ni con la buena
+    blocked = login(client, password=PASSWORD)  # not even with the right password
     assert (blocked.status_code, blocked.json()) == (429, TOO_MANY)
     assert login(client, "ANA ").status_code == 429
     assert attempts(pg) == 10
@@ -38,7 +38,7 @@ def test_el_fallo_11_responde_429_y_uno_rechazado_no_alarga_la_espera(client, ma
 def test_30_fallos_de_una_direccion_con_usuarios_distintos_429_y_otra_direccion_entra(client, make_account, env):
     env.setenv("VERCEL", "1")
     make_account()
-    # el primer valor lo escribe quien pide: solo cuenta el último
+    # the first value is written by the requester: only the last one counts
     codes = [login(client, f"nadie{n}", forwarded=f"10.0.0.{n}, 203.0.113.7").status_code for n in range(30)]
     assert codes == [401] * 30
     assert login(client, password=PASSWORD, forwarded="203.0.113.7").status_code == 429
@@ -54,7 +54,7 @@ def test_sin_VERCEL_el_encabezado_de_direccion_no_cuenta(client, make_account, p
 
 
 def at_once(pg, allowed, username):
-    """El doble de intentos que el máximo, todos a la vez: cada uno con su conexión."""
+    """Twice as many attempts as the maximum, all at once: each with its own connection."""
     from server.accounts.limits import begin_attempt
     from server.db import connect
     from server.errors import ApiError
@@ -95,7 +95,7 @@ def test_entrar_bien_borra_los_fallos_de_ese_usuario(client, make_account, pg):
         login(client)
     login(client, "beto")
     enter(client, ana)
-    assert attempts(pg) == 1  # queda el de beto
+    assert attempts(pg) == 1  # beto's attempt remains
     assert [login(client).status_code for _ in range(10)] == [401] * 10
 
 

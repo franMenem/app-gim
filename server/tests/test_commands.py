@@ -1,4 +1,4 @@
-"""Los comandos de cuentas (`python -m server.accounts`) y las cuentas de los scripts de prueba."""
+"""The account commands (`python -m server.accounts`) and the test scripts' accounts."""
 
 import os
 import re
@@ -80,7 +80,7 @@ def test_recuperar_imprime_un_link_para_elegir_otra_clave(client, pg, make_accou
 
 
 def test_recuperar_anda_tambien_para_la_cuenta_duenia(client, pg, make_account):
-    """Desde la app no se puede pedir: es la única forma."""
+    """It cannot be requested from the app: this is the only way."""
     make_account("duena", owner=True)
     result = run(pg, "reset-link", "duena", "--app", APP, "--yes")
     assert use(client, token_of(result), password="otra clave bien larga").status_code == 204
@@ -150,9 +150,9 @@ def test_ningun_comando_muestra_la_clave_de_la_base(pg, make_account):
         run(url, "reset-link", "ana", "--app", APP, "--yes"),
         run(url, "delete", "ana", stdin="no\n"),
         run(url, "delete", "ana", "--yes"),
-        run(url, "reset-link", "ana", "--app", APP, "--yes"),  # ya no existe
-        run(url.replace(dbname(pg), "no_existe"), "delete", "ana", "--yes"),  # no conecta
-        run(f"{url}&esto_no_vale=1", "delete", "ana", "--yes"),  # mal escrita
+        run(url, "reset-link", "ana", "--app", APP, "--yes"),  # it no longer exists
+        run(url.replace(dbname(pg), "no_existe"), "delete", "ana", "--yes"),  # does not connect
+        run(f"{url}&esto_no_vale=1", "delete", "ana", "--yes"),  # malformed
     ]
     assert [r.returncode == 0 for r in results] == [True, True, False, True, False, False, False]
     for result in results:
@@ -174,7 +174,7 @@ def test_las_cuentas_de_prueba_se_crean_una_sola_vez(client, env, pg):
 
 
 def test_con_otra_cuenta_duenia_las_de_prueba_no_fallan(pg, make_account):
-    """La carpeta de `npm run local-cloud` puede tener una dueña creada a mano."""
+    """The `npm run local-cloud` folder may have an owner created by hand."""
     from scripts.e2e_server import create_accounts
 
     make_account("otra", owner=True)
@@ -205,9 +205,9 @@ def run_delete(url):
 @pytest.mark.parametrize(
     "url",
     [
-        "postgresql://a:cl/ave@h.example/db",  # la base sería `ave@h.example/db`
-        "postgresql://a:cl@ave@h.example/db",  # el servidor sería `ave@h.example`
-        "postgresql://a:cl@ave/otra@h.example/db",  # el servidor sería `ave`, parte de la clave
+        "postgresql://a:cl/ave@h.example/db",  # the database would be `ave@h.example/db`
+        "postgresql://a:cl@ave@h.example/db",  # the host would be `ave@h.example`
+        "postgresql://a:cl@ave/otra@h.example/db",  # the host would be `ave`, part of the password
     ],
 )
 def test_una_clave_sin_codificar_no_se_muestra_ni_en_pedazos(command, url):
@@ -244,7 +244,7 @@ def test_con_una_base_sin_migrar_el_mensaje_es_de_una_linea(empty_pg, args):
     [
         f"postgresql://u:{SECRET}@db.example.com/gimnasio",
         f"postgresql://u:{SECRET}@localhost:5432/gimnasio",
-        f"postgresql://u:{SECRET}@/gimnasio",  # sin servidor: lo decidiría el entorno
+        f"postgresql://u:{SECRET}@/gimnasio",  # no host: the environment would decide it
         f"postgresql://u:{SECRET}@/gimnasio?host=/tmp/x&hostaddr=192.0.2.1",
         f"postgresql://u:{SECRET}@/gimnasio?host=/tmp/x,db.example.com",
     ],

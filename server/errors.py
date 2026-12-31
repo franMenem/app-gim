@@ -1,4 +1,4 @@
-"""Todos los errores de la API salen igual: `{"code": str, "message": str}`."""
+"""All API errors come out the same way: `{"code": str, "message": str}`."""
 
 
 class ApiError(Exception):

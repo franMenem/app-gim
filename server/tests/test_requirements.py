@@ -1,4 +1,4 @@
-"""Producción instala `api/requirements.txt`; las pruebas, `uv.lock`. Tienen que ser las mismas versiones."""
+"""Production installs `api/requirements.txt`; the tests, `uv.lock`. They have to be the same versions."""
 
 import subprocess
 from pathlib import Path

@@ -1,7 +1,8 @@
-"""Lo que no puede llegar a los registros.
+"""What must not reach the logs.
 
-Un error sin atrapar deja en los registros de la plataforma el detalle entero, y el de la base repite la fila que falló
-("Failing row contains (...)"). Si en el pedido viaja un análisis, se anotan solo el tipo y el código del error.
+An uncaught error leaves the whole detail in the platform logs, and a database error's detail repeats the row that
+failed ("Failing row contains (...)"). If a lab report travels in the request, only the error's type and code are
+logged.
 """
 
 import logging
@@ -20,7 +21,8 @@ def _carries_private(changes: list) -> bool:
 
 
 def run_quietly(changes: list, run: Callable[[], Any]) -> Any:
-    """Corre `run`; con datos privados en el pedido, lo que falle sale como el mismo 500 y sin nada del error."""
+    """Runs `run`; with private data in the request, any failure comes out as the same 500, with nothing of the error.
+    """
     if not _carries_private(changes):
         return run()
     try:
@@ -29,6 +31,6 @@ def run_quietly(changes: list, run: Callable[[], Any]) -> Any:
         raise
     except Exception as error:
         kind, code = type(error).__name__, getattr(error, "sqlstate", None)
-    # fuera del `except`: así la respuesta no arrastra el error original, con la fila adentro
+    # outside the `except`: that way the response does not drag along the original error, with the row inside
     log.error("No se pudo guardar un análisis: %s %s", kind, code or "-")
     raise ApiError(500, "server_error", "Algo falló en el servidor. Probá de nuevo.")

@@ -20,7 +20,7 @@ def sync(api, cursor=0, changes=()):
 
 
 class Device:
-    """Un cliente mínimo: guarda las filas que recibe y su cursor."""
+    """A minimal client: keeps the rows it receives and its cursor."""
 
     def __init__(self, api):
         self.api, self.cursor, self.rows = api, 0, {}
@@ -52,7 +52,7 @@ def everything(api):
 
 
 def table_state(url):
-    """Todas las filas con su rev, para comprobar que nada cambió."""
+    """All the rows with their rev, to check that nothing changed."""
     with psycopg.connect(url) as conn:
         return {
             table: conn.execute(f"select * from {table} order by owner_id, id").fetchall()
@@ -100,7 +100,7 @@ def test_reenviar_el_mismo_pedido_no_cambia_filas_ni_rev(api, pg):
     assert table_state(pg) == before
     assert again["cursor"] == first["cursor"]
     assert again["rejected"] == []
-    # el put de la serie quedó más viejo que su borrado: vuelve la versión del servidor, una sola vez
+    # the set's put is now older than its deletion: the server's version comes back, only once
     assert again["changes"] == [delete("setLogs", "l1", stamp(5))]
 
 
@@ -110,7 +110,7 @@ def test_gana_el_mas_nuevo_y_el_viejo_recibe_la_version_del_servidor(api, pg):
     computer.sync()
     computer.sync([put("routines", routine(name="compu", updated=stamp(10)))])
     iphone.sync()
-    # el cursor del iPhone ya pasó el rev de esa fila
+    # the iPhone's cursor is already past that row's rev
     cursor = iphone.cursor
     before = table_state(pg)
 
@@ -135,7 +135,7 @@ def test_con_la_misma_fecha_no_pasa_nada(api, pg):
 
 def test_las_fechas_se_comparan_como_fechas_y_no_como_texto(api):
     sync(api, 0, [put("routines", routine(name="vieja", updated="2026-12-21T10:00:00Z"))])
-    # como texto, "…00.001Z" es menor que "…00Z"
+    # as text, "…00.001Z" is less than "…00Z"
     sync(api, 0, [put("routines", routine(name="nueva", updated="2026-12-21T10:00:00.001Z"))])
     sync(api, 0, [put("routines", routine(name="otro huso", updated="2026-12-21T12:00:00.000+03:00"))])
     assert everything(api)["routines", "r1"]["name"] == "nueva"
@@ -259,7 +259,7 @@ def test_formato_de_los_rechazos(api, change, expected):
 
 
 def test_un_texto_que_no_se_puede_guardar_se_rechaza_sin_romper_la_respuesta(api):
-    # JSON permite un sustituto suelto; UTF-8 y Postgres no
+    # JSON allows a lone surrogate; UTF-8 and Postgres do not
     raw = (
         '{"schema":1,"cursor":0,"changes":[{"table":"routines","op":"delete","id":"a\\ud800","updatedAt":"' + T0 + '"},'
         '{"table":"sessions","op":"put","row":{"id":"s9","overrides":{"swaps":{"\\u0000":"x"},"joins":[]}}}]}'
@@ -433,7 +433,7 @@ def test_con_la_base_caida_500_sin_detalles(api, env):
 
 
 def test_un_pedido_espera_a_que_termine_el_anterior(api, pg):
-    """Con el candado del dueño tomado, otro pedido no puede anotar ni leer."""
+    """With the owner's lock held, another request can neither record nor read."""
     done = threading.Event()
     with psycopg.connect(pg) as holder:
         holder.execute("select pg_advisory_xact_lock(hashtext(%s))", [api.account.id])
@@ -446,7 +446,7 @@ def test_un_pedido_espera_a_que_termine_el_anterior(api, pg):
 
 
 def test_dos_pedidos_a_la_vez_no_dejan_huecos_en_el_cursor(api):
-    """Mientras dos dispositivos escriben, un tercero que solo lee termina con todo."""
+    """While two devices write, a third one that only reads ends up with everything."""
     errors = []
     reader = Device(api)
 
@@ -454,7 +454,7 @@ def test_dos_pedidos_a_la_vez_no_dejan_huecos_en_el_cursor(api):
         try:
             for batch in range(20):
                 sync(api, 0, [put("setLogs", set_log(f"{prefix}-{batch}-{n}")) for n in range(10)])
-        except Exception as error:  # que la falla del hilo llegue a la prueba
+        except Exception as error:  # so the thread's failure reaches the test
             errors.append(error)
 
     threads = [threading.Thread(target=write, args=(prefix,)) for prefix in ["a", "b"]]
@@ -476,7 +476,7 @@ def test_un_owner_no_ve_datos_de_otro(service, make_account):
     other = service(other_id)
     assert other["changes"] == [] and other["cursor"] == 0
 
-    # mismo id: son dos filas distintas, y lo de una no toca lo de la otra
+    # same id: they are two different rows, and what is done to one does not touch the other
     service(other_id, changes=[put("routines", routine(name="de otra", updated=stamp(1)))])
     service(other_id, changes=[delete("routines", "r1", stamp(9))])
     assert service(fran)["changes"] == [put("routines", routine(name="de Fran", updated=stamp(5)))]
@@ -541,7 +541,7 @@ def test_dos_cuentas_con_los_mismos_ids_no_se_ven_ni_se_pisan(api, api_for):
 
 
 def test_lo_sincronizado_esta_confirmado_antes_de_responder(api, pg, monkeypatch):
-    """La respuesta dice "guardado": no puede salir con la transacción todavía abierta."""
+    """The response says "saved": it cannot go out with the transaction still open."""
     from server import db
     from server.sync import service as sync_service
 
@@ -563,7 +563,7 @@ def test_lo_sincronizado_esta_confirmado_antes_de_responder(api, pg, monkeypatch
     response = post(api, 0, [put("routines", routine())])
     assert response.status_code == 200, response.text
     assert seen == [(1, False)]
-    assert len(opened) == 1  # una sola por pedido, compartida entre el control de acceso y la ruta
+    assert len(opened) == 1  # only one per request, shared between the access check and the route
 
 
 @pytest.mark.parametrize(
@@ -576,7 +576,7 @@ def test_sync_de_una_cuenta_borrada_mientras_esperaba_el_candado_401_y_no_escrib
         holder.execute("select pg_advisory_xact_lock(hashtext(%s))", [api.account.id])
         thread = threading.Thread(target=lambda: responses.append(post(api, 0, [put("routines", routine())])))
         thread.start()
-        # recién cuando está esperando el candado: ya pasó el control de acceso
+        # only once it is waiting for the lock: it has already passed the access check
         with psycopg.connect(pg, autocommit=True) as watcher:
             waiting = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
             for _ in range(500):
@@ -609,7 +609,7 @@ def test_la_respuesta_trae_el_identificador_del_servidor_y_no_cambia(api):
     assert known
     body = ask(api, 0, known, [put("routines", routine())])
     assert body["serverId"] == known and "reset" not in body
-    # con el cursor justo en el ultimo rev no hay reinicio
+    # with the cursor exactly at the last rev there is no reset
     again = ask(api, body["cursor"], known)
     assert again["serverId"] == known and "reset" not in again
 
@@ -623,13 +623,13 @@ def test_con_otro_identificador_pide_empezar_de_cero_sin_aplicar_nada(api, pg):
 
 
 def test_un_cursor_mayor_que_el_ultimo_rev_reinicia_y_cambia_el_identificador(api, pg):
-    """La base volvio a un punto anterior: los demas dispositivos tambien tienen que enterarse."""
+    """The database went back to an earlier point: the other devices have to find out too."""
     known = server_id(api)
     cursor = ask(api, 0, known, [put("routines", routine())])["cursor"]
     body = ask(api, cursor + 1000, known, [put("routines", routine("r2"))])
     assert body["reset"] is True and body["cursor"] == 0 and body["serverId"] != known
     assert len(table_state(pg)["routines"]) == 1
-    # otro dispositivo, con un cursor que no delata nada, se entera por el identificador
+    # another device, with a cursor that reveals nothing, finds out from the identifier
     assert ask(api, cursor, known)["reset"] is True
     assert "reset" not in ask(api, 0, body["serverId"])
 
@@ -643,7 +643,7 @@ def test_una_base_nueva_tiene_otro_identificador(pg, empty_pg, api, env):
 
     first = server_id(api)
     migrate(empty_pg)
-    with psycopg.connect(pg) as old, psycopg.connect(empty_pg) as new:  # la misma cuenta, en la base nueva
+    with psycopg.connect(pg) as old, psycopg.connect(empty_pg) as new:  # the same account, in the new database
         row = old.execute("select id, username, username_key, password_hash from accounts").fetchone()
         new.execute("insert into accounts (id, username, username_key, password_hash) values (%s, %s, %s, %s)", row)
     env.setenv("DATABASE_URL", empty_pg)
@@ -651,7 +651,7 @@ def test_una_base_nueva_tiene_otro_identificador(pg, empty_pg, api, env):
 
 
 def test_una_sesion_con_series_nunca_queda_borrada(api):
-    """El que la borra no habia visto las series: la sesion vuelve, con una fecha apenas posterior."""
+    """Whoever deletes it had not seen the sets: the session comes back, with a date just after."""
     cursor = sync(api, 0, [put("sessions", session(updated=stamp(1))), put("setLogs", set_log(updated=stamp(2)))])["cursor"]
     body = sync(api, cursor, [delete("sessions", "s1", stamp(10))])
     assert [(c["op"], c["row"]["updatedAt"]) for c in body["changes"]] == [("put", stamp(10, 1))]
@@ -674,7 +674,8 @@ def test_borrar_la_sesion_y_sus_series_en_cualquier_orden_del_mismo_pedido_no_la
 
 @pytest.mark.parametrize("delete_first", [True, False])
 def test_con_la_misma_fecha_el_alta_le_gana_al_borrado(api, delete_first):
-    """Destildar en un dispositivo y tildar en otro pueden caer en el mismo milisegundo: que sobre, no que falte."""
+    """Unticking on one device and ticking on another can fall on the same millisecond: better one too many than one
+    missing."""
     sync(api, 0, [put("setLogs", set_log(updated=stamp(1)))])
     changes = [delete("setLogs", "l1", stamp(5)), put("setLogs", set_log(updated=stamp(5), reps=9))]
     for change in changes if delete_first else reversed(changes):
@@ -682,7 +683,7 @@ def test_con_la_misma_fecha_el_alta_le_gana_al_borrado(api, delete_first):
     assert everything(api)["setLogs", "l1"]["reps"] == 9
 
 
-# --- una rutina viva nunca queda sin sus días (FUN-34) ---------------------------------------------------------------
+# --- a live routine is never left without its days -------------------------------------------------------------------
 
 PARTS = {"d1": ["i1", "i2"], "d2": ["i3", "i4"]}
 
@@ -724,7 +725,7 @@ def test_editar_la_rutina_despues_del_borrado_recupera_sus_dias_y_ejercicios(api
     sync(api, 0, upload_routine())
     cursor = sync(api, 0, remove_routine(stamp(10)))["cursor"]
     body = sync(api, cursor, edit_routine(stamp(20)))
-    # con la fecha del borrado + 1 ms, y en la misma respuesta
+    # with the deletion's date + 1 ms, and in the same response
     assert sorted((c["op"], c["row"]["id"], c["row"]["updatedAt"]) for c in body["changes"] if c["table"] != "routines") == [
         ("put", id, stamp(10, 1)) for id in ("d1", "d2", "i1", "i2", "i3", "i4")
     ]
@@ -773,12 +774,12 @@ def test_despues_de_recuperada_se_puede_volver_a_borrar(api):
     sync(api, 0, remove_routine(stamp(10)))
     sync(api, 0, edit_routine(stamp(20)))
     sync(api, 0, remove_routine(stamp(30)))
-    sync(api, 0, [put("routineDays", routine_day("d1", updated=stamp(25)))])  # un envío viejo no lo revive
+    sync(api, 0, [put("routineDays", routine_day("d1", updated=stamp(25)))])  # a stale send does not revive it
     assert alive(api) == []
 
 
 def break_routine(pg, owner_id):
-    """Como la dejaba el servidor anterior: la rutina viva y sus días y ejercicios borrados."""
+    """As the previous server left it: the routine live and its days and exercises deleted."""
     with psycopg.connect(pg) as conn:
         conn.execute(
             "update routines set deleted_at = null, updated_at = %s, rev = nextval('sync_rev') where owner_id = %s",
@@ -802,7 +803,7 @@ def test_recuperar_no_toca_las_rutinas_de_otra_cuenta(service, make_account, pg)
         service(owner, changes=remove_routine(stamp(10)))
     break_routine(pg, ana)
 
-    # los mismos ids, rota en una cuenta y bien borrada en la otra
+    # the same ids, broken in one account and properly deleted in the other
     before = table_state(pg)
     assert [c for c in service(beto)["changes"] if c["op"] == "put"] == []
     assert table_state(pg) == before

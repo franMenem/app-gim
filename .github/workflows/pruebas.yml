@@ -1,5 +1,5 @@
-# El bloqueo de `main` exige estos trabajos por su nombre: App, Servidor y Navegador. Si se renombra uno, hay que
-# cambiar también el ruleset.
+# The protection on `main` requires these jobs by name: App, Servidor and Navegador. If one is renamed, the ruleset
+# has to be changed too.
 name: Pruebas
 
 on:
@@ -26,7 +26,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      # En UTC no se ve el error de leer mal una fecha sola.
+      # In UTC the bug of misreading a date-only value does not show.
       - run: npm test
         env: { TZ: America/Argentina/Buenos_Aires }
 
@@ -39,7 +39,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: { version: 0.11.11, python-version: "3.14" }
-      - name: Postgres 18, el mismo de la base publicada
+      - name: Postgres 18, the same as the deployed database
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-18
@@ -49,7 +49,7 @@ jobs:
 
   navegador:
     name: Navegador
-    # Solo a mano, desde Actions. En un PR queda salteado, y GitHub cuenta un trabajo salteado como aprobado.
+    # Manual only, from Actions. On a PR it is skipped, and GitHub counts a skipped job as passed.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -60,23 +60,23 @@ jobs:
         with: { node-version: 24, cache: npm }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: { version: 0.11.11, python-version: "3.14" }
-      - name: Postgres que ya trae la máquina
+      - name: Postgres preinstalled on the runner
         run: |
           test -x /usr/lib/postgresql/16/bin/initdb
           echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - run: npm ci
       - run: uv sync --locked
-      - name: Versión de Playwright, para la clave de la caché
+      - name: Playwright version, for the cache key
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      # Guarda la descarga de WebKit. Los paquetes del sistema que pide no entran: `--with-deps` los instala igual.
+      # Caches the WebKit download. The system packages it needs are not included: `--with-deps` installs them anyway.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: webkit-ubuntu-24.04-playwright-${{ steps.playwright.outputs.version }}
       - run: npx playwright install --with-deps webkit
       - run: npm run build
-      # por defecto usaría la mitad de los 4 núcleos
+      # by default it would use half of the 4 cores
       - run: npm run e2e -- --forbid-only --retries=1 --trace=retain-on-failure --workers=3
         timeout-minutes: 15
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

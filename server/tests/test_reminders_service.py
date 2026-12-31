@@ -1,4 +1,4 @@
-"""Planear, encolar y mandar, contra Postgres. La cola y el envío a Apple se reemplazan."""
+"""Plan, queue and send, against Postgres. The queue and the send to Apple are replaced."""
 
 import logging
 import threading
@@ -22,19 +22,19 @@ EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
 
 
 def at(time_of_day: str, day: str = MONDAY) -> datetime:
-    """Una hora de Buenos Aires (UTC-3)."""
+    """A Buenos Aires time (UTC-3)."""
     return datetime.fromisoformat(f"{day}T{time_of_day}:00-03:00").astimezone(UTC)
 
 
 class Gates:
-    """La cola y Apple de mentira."""
+    """A fake queue and Apple."""
 
     def __init__(self):
-        self.published = []  # (cuenta, hora)
-        self.sent = []  # (endpoint, aviso, día, ttl)
-        self.details = []  # (hora, dosis) de cada uno
-        self.bought = []  # avisos de compra: (endpoint, aviso, nombre, días, vacío)
-        self.results = {}  # endpoint -> resultado
+        self.published = []  # (account, time)
+        self.sent = []  # (endpoint, reminder, day, ttl)
+        self.details = []  # (time, dose) of each one
+        self.bought = []  # stock notices: (endpoint, reminder, name, days, empty)
+        self.results = {}  # endpoint -> result
         self.queue_error = None
         self.queue_delay = 0.0
         self.timeouts = []
@@ -119,7 +119,7 @@ class World:
             service.enqueue(conn, self.owner, now, budget)
 
     def deliver(self, moment=at("09:00"), now=None, **options):
-        options.setdefault("clock", lambda: 0.0)  # el reloj quieto: así los límites son exactos
+        options.setdefault("clock", lambda: 0.0)  # the clock stands still: that way the limits are exact
         with connect(self.url) as conn:
             conn.autocommit = True
             return service.deliver(conn, self.owner, moment, now or moment, **options)
@@ -130,7 +130,7 @@ class World:
             service.run_all(conn, now)
 
     def states(self):
-        """(aviso, día, hora) -> estado, de todos los dispositivos."""
+        """(reminder, day, time) -> state, for all devices."""
         rows = self.run("select reminder_id, day, time_of_day, state from reminder_sends order by device_id")
         return {(r, d, t): state for r, d, t, state in rows}
 
@@ -148,7 +148,7 @@ def world(pg, make_account, gates):
 
 @pytest.fixture
 def ready(world):
-    """Un teléfono y un aviso a las 9, planeado a las 8."""
+    """A phone and a reminder at 9, planned at 8."""
     world.device()
     world.reminder()
     world.plan()
@@ -160,7 +160,7 @@ def one(world):
     return state
 
 
-# --- planear -------------------------------------------------------------------------------------
+# --- plan ----------------------------------------------------------------------------------------
 
 
 def test_planear_deja_un_renglon_por_aviso_dispositivo_y_dia_y_repetir_no_duplica(world):
@@ -179,7 +179,7 @@ def test_planear_deja_un_renglon_por_aviso_dispositivo_y_dia_y_repetir_no_duplic
 def test_solo_se_planean_horas_futuras(world):
     world.device()
     world.reminder(time_of_day="09:00")
-    world.plan(at("14:00"))  # creado a las 14 para las 9: hoy no suena
+    world.plan(at("14:00"))  # created at 14:00 for 9:00: it does not go off today
     assert world.rows() == []
 
 
@@ -236,7 +236,7 @@ def test_un_vencido_pendiente_se_deja_para_el_envio(ready):
 
 def test_cambiar_de_zona_corrige_la_hora_y_hay_que_volver_a_encolar(ready, gates):
     ready.enqueue()
-    ready.run("update push_devices set timezone = 'America/Bogota'")  # UTC-5: las 9 caen dos horas después
+    ready.run("update push_devices set timezone = 'America/Bogota'")  # UTC-5: 9:00 falls two hours later
     ready.plan()
     assert [(r[2], r[4]) for r in ready.rows()] == [(at("11:00"), False)]
     ready.enqueue()
@@ -245,7 +245,7 @@ def test_cambiar_de_zona_corrige_la_hora_y_hay_que_volver_a_encolar(ready, gates
 
 def test_si_por_la_zona_la_hora_quedo_atras_va_sin_demora(ready, gates):
     ready.enqueue()
-    ready.run("update push_devices set timezone = 'America/Noronha'")  # UTC-2: las 9 fueron a las 8 de acá
+    ready.run("update push_devices set timezone = 'America/Noronha'")  # UTC-2: 9:00 there was 8:00 here
     ready.plan(at("08:30"))
     assert [(r[2], r[3], r[4]) for r in ready.rows()] == [(at("08:00"), "pending", False)]
     ready.enqueue(at("08:30"))
@@ -260,7 +260,7 @@ def test_un_vencido_al_que_le_cambia_la_zona_tambien_se_corrige(ready):
     assert [(r[2], r[3]) for r in ready.rows()] == [(at("11:00"), "pending")]
 
 
-# --- encolar -------------------------------------------------------------------------------------
+# --- queue ---------------------------------------------------------------------------------------
 
 
 def test_un_mensaje_por_cada_hora_distinta(world, gates):
@@ -305,7 +305,7 @@ def test_una_cola_lenta_se_corta_al_pasar_el_tope_total(world, gates):
     assert 0 < gates.timeouts[1] < gates.timeouts[0] <= 0.3
 
 
-# --- mandar --------------------------------------------------------------------------------------
+# --- send ----------------------------------------------------------------------------------------
 
 
 def test_a_su_hora_se_manda_una_sola_vez(ready, gates):
@@ -339,7 +339,7 @@ def test_suena_en_los_dos_telefonos(ready, gates):
         lambda w: w.reminder(days=[2, 3]),
         lambda w: w.taken(),
         lambda w: w.run("update accounts set disabled_at = now()"),
-        lambda w: w.run("update accounts set session_version = 2"),  # la contraseña se cambió en otro aparato
+        lambda w: w.run("update accounts set session_version = 2"),  # the password was changed on another device
         lambda w: w.run("update push_devices set gone_at = now()"),
     ],
     ids=["pausado", "borrado", "sin fila", "otra hora", "otro día", "tomado", "suspendida", "sesión", "baja"],
@@ -396,7 +396,7 @@ def test_una_suscripcion_vencida_da_de_baja_el_dispositivo(world, gates):
     world.plan()
     gates.results["e1"] = push.Result.GONE
     assert world.deliver() is None
-    assert sorted(s[0] for s in gates.sent) == ["e1", "e2", "e2"]  # al vencido no se le insiste
+    assert sorted(s[0] for s in gates.sent) == ["e1", "e2", "e2"]  # the expired subscription is not retried
     assert world.run("select endpoint from push_devices where gone_at is not null") == [("e1",)]
     states = world.run(
         "select d.endpoint, s.reminder_id, s.state from reminder_sends s join push_devices d on d.id = s.device_id "
@@ -456,7 +456,7 @@ def test_si_el_servidor_se_cae_entre_tomar_y_mandar_se_retoma_a_los_5_minutos(re
         ready.deliver()
     assert one(ready) == "sending"
     gates.on_send, gates.sent = None, []
-    assert ready.deliver(now=at("09:05")) == 60  # todavía puede ser de una corrida viva
+    assert ready.deliver(now=at("09:05")) == 60  # it may still belong to a live run
     assert gates.sent == []
     assert ready.deliver(now=at("09:05") + timedelta(seconds=1)) is None
     assert len(gates.sent) == 1
@@ -472,7 +472,7 @@ def test_otro_envio_en_el_medio_no_manda_dos_veces(ready, gates):
 
     gates.on_send = meanwhile
     assert ready.deliver() is None
-    assert second == [60]  # lo ve tomado y vuelve a mirar en un minuto
+    assert second == [60]  # sees it claimed and looks again in a minute
     assert len(gates.sent) == 1
 
 
@@ -528,7 +528,7 @@ def test_toma_todas_las_tandas(world, gates):
     world.plan()
     gates.results["e1"] = push.Result.RETRY
     assert world.deliver() == 60
-    assert len(gates.sent) == 25  # cada uno una vez por corrida
+    assert len(gates.sent) == 25  # each one once per run
 
 
 def test_sin_clave_no_se_toca_nada(ready, gates, env):
@@ -544,7 +544,7 @@ def test_sin_clave_no_se_toca_nada(ready, gates, env):
     assert (gates.published, gates.sent) == ([], [])
 
 
-# --- cada 6 horas --------------------------------------------------------------------------------
+# --- every 6 hours -------------------------------------------------------------------------------
 
 
 def test_la_corrida_planea_encola_manda_lo_atrasado_y_limpia(world, gates, make_account):
@@ -553,7 +553,7 @@ def test_la_corrida_planea_encola_manda_lo_atrasado_y_limpia(world, gates, make_
     world.device("e-beto", owner=other.id)
     world.reminder("a1", "09:00")
     world.reminder("a2", "12:00", owner=other.id)
-    world.plan(at("08:00"))  # nunca se encoló: quedó atrasado
+    world.plan(at("08:00"))  # never queued: it is overdue
     world.device("viejo")
     world.device("reciente")
     world.run("update push_devices set gone_at = %s where endpoint = 'viejo'", [at("09:00") - timedelta(days=31)])
@@ -609,7 +609,7 @@ def test_en_la_corrida_el_tiempo_de_planear_se_descuenta_del_de_mandar(ready, ga
     monkeypatch.setattr(service.time, "monotonic", clock)
 
     def slow(*args, **options):
-        clock.seconds += service.CLAIM_FOR  # encolar se llevó todo el tiempo
+        clock.seconds += service.CLAIM_FOR  # queuing took all the time
 
     ready.reminder("a2", "12:00")
     monkeypatch.setattr(queue, "publish", slow)
@@ -626,7 +626,7 @@ def test_un_dispositivo_con_zona_rota_no_frena_a_los_demas(world, gates):
     assert [row[2] for row in world.rows()] == [at("09:00")]
 
 
-# --- el enganche en la sincronización -------------------------------------------------------------
+# --- the hook into sync --------------------------------------------------------------------------
 
 
 @pytest.fixture

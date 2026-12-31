@@ -1,4 +1,4 @@
-"""Lesiones, peso corporal y ejercicios con peso corporal. Todos los datos son inventados."""
+"""Injuries, bodyweight and bodyweight exercises. All data is made up."""
 
 from pathlib import Path
 

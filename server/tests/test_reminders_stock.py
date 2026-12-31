@@ -1,4 +1,4 @@
-"""Varias horas y el aviso de compra, contra Postgres. La cola y el envío a Apple se reemplazan."""
+"""Several times and the stock notice, against Postgres. The queue and the send to Apple are replaced."""
 
 import logging
 from datetime import timedelta
@@ -49,7 +49,7 @@ def notices(w):
 
 @pytest.fixture
 def low(world):
-    """Un teléfono y un aviso a las 9 con 20 g y dosis de 5: queda poco con la primera toma."""
+    """A phone and a reminder at 9 with 20 g and a dose of 5: little is left after the first dose."""
     world.device()
     world.reminder()
     plan_row(world)
@@ -63,7 +63,7 @@ def stock_deliver(w, moment=at("08:00"), now=None):
     return w.deliver(moment, now)
 
 
-# --- varias horas --------------------------------------------------------------------------------
+# --- several times -------------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -118,14 +118,14 @@ def test_una_principal_borrada_que_reescribe_un_aparato_atrasado_no_se_planea(wo
     world.reminder()
     plan_row(world, main_slot="b", main_time="09:30", unit=None)
     world.run("update reminder_plans set removed_times = %s", [Jsonb(["09:00"])])
-    world.run("update reminders set updated_at = now() + interval '1 minute'")  # pausado y activado sin ver el cambio
+    world.run("update reminders set updated_at = now() + interval '1 minute'")  # paused, reactivated: change unseen
     world.plan()
     assert [(r[1], r[3]) for r in world.rows()] == [("09:30", "pending")]
     world.deliver(at("09:30"))
     assert [detail[0] for detail in gates.details] == ["09:30"]
 
 
-# --- el aviso de compra --------------------------------------------------------------------------
+# --- the stock notice ----------------------------------------------------------------------------
 
 
 def test_queda_poco_con_una_toma_se_anota_y_se_manda_una_sola_vez(low, gates):
@@ -156,7 +156,7 @@ def test_con_microsegundos_el_mensaje_igual_entrega_su_renglon(world, gates):
     moment = at("08:00") + timedelta(microseconds=654321)
     world.plan(moment)
     world.enqueue(moment)
-    # la cola devuelve la hora como viaja en el mensaje, con menos decimales que la base
+    # the queue returns the time as it travels in the message, with fewer decimals than the database
     sent_at = [parse_stamp(format_stamp(published)) for _, published in gates.published if published < at("09:00")]
     assert len(sent_at) == 1
     assert world.deliver(sent_at[0]) is None
@@ -276,7 +276,7 @@ def test_si_el_plan_de_compra_falla_los_avisos_se_planean_igual(world, gates, mo
     assert "compra" in caplog.text and "Creatina" not in caplog.text
 
 
-# --- al sincronizar ------------------------------------------------------------------------------
+# --- on sync -------------------------------------------------------------------------------------
 
 
 def sync(api, *changes):

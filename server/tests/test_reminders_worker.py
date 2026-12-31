@@ -1,4 +1,4 @@
-"""`api/cola.py` como la llama Vercel: un pedido con los encabezados `ce-*`. La cola es un servidor local."""
+"""`api/cola.py` as Vercel calls it: a request with the `ce-*` headers. The queue is a local server."""
 
 import asyncio
 import json
@@ -55,7 +55,7 @@ def delays(broker) -> list:
 
 @pytest.fixture
 def seen(monkeypatch):
-    """Lo que llega a nuestro código, sin base."""
+    """What reaches our code, without a database."""
     calls = []
 
     class Fake:

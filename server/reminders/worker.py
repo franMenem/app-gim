@@ -1,4 +1,4 @@
-"""Lo que hace `api/cola.py` con cada mensaje de la cola. Nada de acá escribe en el registro lo que trae."""
+"""What `api/cola.py` does with each queue message. Nothing here writes its contents to the logs."""
 
 import logging
 from contextlib import contextmanager
@@ -11,9 +11,9 @@ from server.db import request_db
 from server.reminders import queue, service
 from server.sync.models import parse_stamp
 
-# El grupo que Vercel le pone a la función, por su ruta. Con otro, la librería rechaza todos los mensajes.
+# The group Vercel gives the function, by its path. With another one, the library rejects every message.
 CONSUMER_GROUP = sanitize_name("api/cola.py")
-MAX_DELAY = 3600  # lo más que admite la cola para volver a entregar
+MAX_DELAY = 3600  # the longest redelivery delay the queue allows
 AFTER_FAILURE = 60
 
 log = logging.getLogger(__name__)
@@ -22,18 +22,18 @@ log = logging.getLogger(__name__)
 @subscribe(topic=queue.TOPIC, consumer_group=CONSUMER_GROUP)
 async def handle(message: Any) -> None:
     try:
-        # en otro hilo: puede tardar 50 segundos, y el bucle tiene que seguir libre
+        # in another thread: it can take 50 seconds, and the loop has to stay free
         delay = await to_thread.run_sync(_process, message)
     except Exception as error:
         log.error("Falló un mensaje de la cola: %s", type(error).__name__)
-        raise RetryAfter(AFTER_FAILURE) from None  # sin esto espera a que venza la reserva
+        raise RetryAfter(AFTER_FAILURE) from None  # without this it waits for the lease to expire
     if delay is not None:
         raise RetryAfter(min(delay, MAX_DELAY))
 
 
 def _process(message: Any) -> int | None:
-    """`None` si el mensaje queda atendido, o en cuántos segundos hay que entregarlo de nuevo."""
-    if isinstance(message, dict) and "scheduleId" in message:  # la corrida de cada 6 horas
+    """`None` if the message is handled, or in how many seconds it has to be delivered again."""
+    if isinstance(message, dict) and "scheduleId" in message:  # the run every 6 hours
         with contextmanager(request_db)() as conn:
             service.run_all(conn, service.utcnow())
         return None

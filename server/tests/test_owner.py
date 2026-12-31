@@ -1,4 +1,4 @@
-"""Lo que solo puede hacer la cuenta dueña: ver personas, invitar, dar links de contraseña y suspender."""
+"""What only the owner account can do: see people, invite, give out password links and suspend."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -27,7 +27,7 @@ SYNCED = [
     "injuries", "body_weights", "bodyweight_exercises",
     "diet_days", "diet_notes", "food_marks",
     "runs",
-    "lab_reports",  # solo la guarda la cuenta dueña: no está en `ALL_ROWS`
+    "lab_reports",  # only the owner account stores it: it is not in `ALL_ROWS`
 ]
 ALL_ROWS = [
     put("routines", routine()),
@@ -141,7 +141,7 @@ def test_las_invitaciones_pendientes_se_cuentan_y_se_anulan(boss, make_account, 
     with psycopg.connect(pg, autocommit=True) as conn:
         one = "(select min(token_hash) from account_links)"
         conn.execute(f"update account_links set expires_at = now() where token_hash = {one}")
-    assert boss.get("/api/people").json()["pendingInvites"] == 2  # la vencida no cuenta
+    assert boss.get("/api/people").json()["pendingInvites"] == 2  # the expired one does not count
     reset = boss.post(f"/api/people/{make_account('beto').id}/reset").json()["token"]
     assert boss.post("/api/people/cancel-invites").status_code == 204
     assert boss.get("/api/people").json()["pendingInvites"] == 0
@@ -159,7 +159,7 @@ def test_el_link_de_contrasenia_es_de_esa_persona(boss, make_account):
 
 
 def test_la_duenia_no_se_pide_un_link_de_contrasenia(boss, pg):
-    """Con su sesión abierta, alguien cambiaría la contraseña sin saber la actual."""
+    """With the owner's session open, someone could change the password without knowing the current one."""
     before = snapshot(pg)
     response = boss.post(f"/api/people/{boss.account.id}/reset")
     assert (response.status_code, response.json()["code"]) == (422, "is_owner")
@@ -210,9 +210,9 @@ def test_borrar_quita_la_cuenta_y_sus_filas_y_no_las_de_otra(api, api_for, pg):
     from server.db import connect
 
     beto = api_for("beto")
-    for who in [api, beto]:  # los mismos identificadores de fila en las dos
+    for who in [api, beto]:  # the same row identifiers in both
         assert who.post("/api/sync", json={**SYNC, "changes": ALL_ROWS}).status_code == 200
-    with psycopg.connect(pg) as conn:  # ninguna de las dos es la dueña: los análisis se cargan directo
+    with psycopg.connect(pg) as conn:  # neither of the two is the owner: lab reports are inserted directly
         for who in [api, beto]:
             conn.execute(
                 "insert into lab_reports (owner_id, id, created_at, updated_at, rev) values (%s, 'lab1', now(), now(), 1)",

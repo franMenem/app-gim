@@ -1,8 +1,8 @@
-"""Planear los envíos de cada cuenta, encolar su hora y, cuando llega, mandar.
+"""Plan each account's sends, queue their time and, when it comes, send.
 
-`reminder_sends` tiene un renglón por aviso, dispositivo, día y hora; su clave es lo que impide repetir. El aviso de
-compra va aparte (`stock_notices`), por la misma cola. Todas las funciones
-esperan una conexión en `autocommit`: cada `transaction()` confirma al salir y nada queda trabado mientras se manda.
+`reminder_sends` has one row per reminder, device, day and time; its key is what prevents repeats. The stock notice
+goes separately (`stock_notices`), through the same queue. All the functions expect a connection in `autocommit`: each
+`transaction()` commits on exit and nothing stays locked while sending.
 """
 
 import logging
@@ -17,10 +17,10 @@ from server.accounts import store
 from server.reminders import occurrences, push, queue, stock_notices
 
 MAX_REMINDERS = 50
-REQUEST_BUDGET = 3.0  # segundos para todos los envíos a la cola de un pedido
-RUN_BUDGET = 15.0  # los de todas las cuentas juntas en la corrida de cada 6 horas
+REQUEST_BUDGET = 3.0  # seconds for all of one request's sends to the queue
+RUN_BUDGET = 15.0  # the same, for all accounts together in the run every 6 hours
 BATCH = 10
-CLAIM_FOR = 40.0  # pasado esto no se toma ni se manda más: la función vive 60
+CLAIM_FOR = 40.0  # past this nothing more is claimed or sent: the function lives 60 seconds
 STALE_CLAIM = timedelta(minutes=5)
 EXPIRES = timedelta(hours=2)
 KEEP_SENDS = timedelta(days=7)
@@ -35,13 +35,13 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-# --- planear -------------------------------------------------------------------------------------
+# --- plan ----------------------------------------------------------------------------------------
 
 
 def plan_rows(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
-    """Deja los pendientes de las próximas 14 horas iguales a lo calculado.
+    """Makes the pending rows for the next 14 hours match what was computed.
 
-    Va dentro de la transacción de quien llama, que ya tiene el candado de la cuenta.
+    Runs inside the caller's transaction, which already holds the account lock.
     """
     if not push.enabled():
         return
@@ -51,7 +51,7 @@ def plan_rows(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
     if not devices:
         return
     _plan_stock(conn, owner_id, now)
-    # un aviso con varias horas entra una vez por cada una
+    # a reminder with several times goes in once per time
     reminders = [
         occurrences.Reminder(reminder_id, time_of_day, days)
         for reminder_id, days, times in _active(conn, owner_id)
@@ -60,12 +60,12 @@ def plan_rows(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
     for device_id, zone in devices:
         try:
             _plan_device(conn, device_id, zone, reminders, now)
-        except (ValueError, KeyError):  # una zona que no existe
+        except (ValueError, KeyError):  # a timezone that does not exist
             log.warning("No se pudo planear el dispositivo %s: revisar su zona horaria", device_id)
 
 
 def _active(conn: psycopg.Connection, owner_id: str) -> list[tuple[str, list[int], list[tuple[str, str]]]]:
-    """Los avisos activos como (id, días, horas)."""
+    """The active reminders as (id, days, times)."""
     rows = conn.execute(
         "select r.id, r.days, r.time_of_day, r.updated_at, p.main_slot, p.main_time, p.more_times, p.updated_at, "
         "p.removed_times from reminders r left join reminder_plans p "
@@ -84,7 +84,7 @@ def _plan_of(columns: list) -> occurrences.Plan | None:
 
 
 def _plan_stock(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
-    """En su propio bloque: si falla, los avisos y la sincronización siguen."""
+    """In its own block: if it fails, reminders and sync carry on."""
     try:
         with conn.transaction():
             stock_notices.plan(conn, owner_id, now)
@@ -106,11 +106,11 @@ def _plan_device(
             continue
         if due is None:
             due = occurrences.due_at(day, time_of_day, zone)
-            if stored > now and due > now:  # futuro que ya no va
+            if stored > now and due > now:  # a future one that no longer applies
                 conn.execute(f"delete from reminder_sends where {SEND_KEY}", [device_id, *key])
                 continue
-            # lo vencido lo resuelve el envío
-        if due != stored:  # cambió la zona
+            # sending takes care of what is already due
+        if due != stored:  # the timezone changed
             conn.execute(
                 f"update reminder_sends set due_at = %s, queued_at = null where {SEND_KEY}", [due, device_id, *key]
             )
@@ -123,15 +123,15 @@ def _plan_device(
 
 
 def plan_after_sync(conn: psycopg.Connection, owner_id: str) -> None:
-    """El plan, en la transacción que guardó los avisos. Si falla, los avisos se guardan igual."""
+    """The plan, in the transaction that saved the reminders. If it fails, the reminders are saved anyway."""
     try:
-        with conn.transaction():  # deshace solo lo del plan
+        with conn.transaction():  # rolls back only the plan's part
             plan_rows(conn, owner_id, utcnow())
     except Exception as error:
         log.error("No se pudieron planear los avisos tras sincronizar: %s", type(error).__name__)
 
 
-# --- encolar -------------------------------------------------------------------------------------
+# --- queue ---------------------------------------------------------------------------------------
 
 
 def _unqueued(conn: psycopg.Connection, owner_id: str) -> list[datetime]:
@@ -146,9 +146,9 @@ def _unqueued(conn: psycopg.Connection, owner_id: str) -> list[datetime]:
 
 
 def enqueue(conn: psycopg.Connection, owner_id: str, now: datetime, budget: float | None = None) -> None:
-    """Un mensaje por cada hora con pendientes sin encolar. Fuera de la transacción del plan, y nunca lanza.
+    """One message for each time with unqueued pending rows. Outside the plan's transaction, and never raises.
 
-    Lo que quede sin encolar lo repone la próxima llamada.
+    Whatever is left unqueued is picked up by the next call.
     """
     if not push.enabled():
         return
@@ -175,7 +175,7 @@ def enqueue(conn: psycopg.Connection, owner_id: str, now: datetime, budget: floa
         log.error("Falló el envío a la cola: %s", type(error).__name__)
 
 
-# --- mandar --------------------------------------------------------------------------------------
+# --- send ----------------------------------------------------------------------------------------
 
 
 def deliver(
@@ -187,9 +187,9 @@ def deliver(
     clock: Callable[[], float] = time.monotonic,
     budget: float = CLAIM_FOR,
 ) -> int | None:
-    """Manda lo vencido de la cuenta, al llegar el mensaje de la hora `at`.
+    """Sends what is due for the account, when the message for time `at` arrives.
 
-    Devuelve `None` si el mensaje queda atendido, o en cuántos segundos hay que entregarlo de nuevo.
+    Returns `None` if the message is handled, or the number of seconds after which it has to be delivered again.
     """
     if not push.enabled():
         return None
@@ -201,7 +201,7 @@ def deliver(
     if start < at:
         return ceil((at - start).total_seconds())
 
-    # Se recorre en orden y cada renglón se mira una vez: lo que vuelve a pendiente espera a la próxima entrega.
+    # Rows are walked in order and each one is looked at once: what goes back to pending waits for the next delivery.
     after = ("-infinity", 0, "", "", "")
     while clock() - began < budget:
         claimed, after = _claim(conn, owner_id, current(), after)
@@ -210,8 +210,8 @@ def deliver(
         gone: set[int] = set()
         for send in claimed:
             if clock() - began >= budget:
-                _record(conn, send, "pending")  # sin mandar: queda para la próxima
-            elif send["device_id"] not in gone:  # los de un dispositivo dado de baja ya quedaron salteados
+                _record(conn, send, "pending")  # not sent: left for the next one
+            elif send["device_id"] not in gone:  # those of a deactivated device are already skipped
                 if _send(conn, send, current()) is push.Result.GONE:
                     gone.add(send["device_id"])
 
@@ -230,9 +230,9 @@ def deliver(
 
 
 def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple) -> tuple[list[dict], tuple | None]:
-    """La tanda que sigue: saltea lo que ya no vale y marca `sending` el resto, con la cuenta trabada.
+    """The next batch: skips what no longer applies and marks the rest `sending`, with the account locked.
 
-    Devuelve lo tomado y hasta dónde se miró, o `None` si no quedaba nada.
+    Returns what was claimed and how far it looked, or `None` if nothing was left.
     """
     with conn.transaction():
         store.lock(conn, owner_id)
@@ -264,9 +264,9 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
                 and not account.disabled
                 and row["session_version"] == account.session_version
                 and row["gone_at"] is None
-                and row["is_active"]  # sin aviso, viene vacío
+                and row["is_active"]  # empty when there is no reminder
                 and row["deleted_at"] is None
-                and pending  # la hora sigue entre las del aviso y no está marcada
+                and pending  # the time is still among the reminder's and is not marked as taken
                 and date.fromisoformat(row["day"]).isoweekday() in row["days"]
                 and now - row["due_at"] <= EXPIRES
             )
@@ -283,8 +283,8 @@ def _claim(conn: psycopg.Connection, owner_id: str, now: datetime, after: tuple)
 
 
 def _pending_slots(row: dict) -> list[str]:
-    """Los identificadores que todavía tienen esa hora y no se marcaron ese día."""
-    if row["current_time"] is None:  # el aviso ya no está
+    """The identifiers that still have that time and were not marked as taken that day."""
+    if row["current_time"] is None:  # the reminder is no longer there
         return []
     plan = None
     if row["main_slot"] is not None:
@@ -304,7 +304,7 @@ def _key(send: dict) -> tuple:
 
 
 def _record(conn: psycopg.Connection, send: dict, state: str) -> None:
-    # solo si sigue tomado por esta corrida
+    # only if it is still claimed by this run
     conn.execute(
         f"update reminder_sends set state = %s, claimed_at = %s where {SEND_KEY} "
         "and state = 'sending' and claimed_at = %s",
@@ -332,7 +332,7 @@ def _send(conn: psycopg.Connection, send: dict, now: datetime) -> push.Result | 
     match result:
         case push.Result.SENT:
             _record(conn, send, "sent")
-        case push.Result.NO_RESPONSE:  # lo más probable es que haya llegado; reintentar lo haría sonar de más
+        case push.Result.NO_RESPONSE:  # it most likely arrived; retrying would make it go off once too often
             log.warning("Sin respuesta al mandar al dispositivo %s: se da por mandado", send["device_id"])
             _record(conn, send, "sent")
         case push.Result.RETRY:
@@ -348,9 +348,9 @@ def _send(conn: psycopg.Connection, send: dict, now: datetime) -> push.Result | 
 
 
 def mark_gone(conn: psycopg.Connection, device_id: int, endpoint: str, now: datetime) -> bool:
-    """La suscripción ya no existe: el dispositivo queda dado de baja y sin nada por mandar."""
+    """The subscription no longer exists: the device is deactivated and left with nothing to send."""
     with conn.transaction():
-        # por dirección: si mientras tanto se registró una nueva, esa sigue viva
+        # matched by address too: if a new one was registered in the meantime, that one stays alive
         marked = conn.execute(
             "update push_devices set gone_at = %s where id = %s and endpoint = %s returning id",
             [now, device_id, endpoint],
@@ -363,7 +363,7 @@ def mark_gone(conn: psycopg.Connection, device_id: int, endpoint: str, now: date
     return marked is not None
 
 
-# --- el aviso de compra ----------------------------------------------------------------------------
+# --- the stock notice ------------------------------------------------------------------------------
 
 
 def _deliver_stock(
@@ -385,7 +385,7 @@ def _send_stock(conn: psycopg.Connection, owner_id: str, reminder_id: str, conta
     where = "owner_id = %s and reminder_id = %s and container = %s"
     with conn.transaction():
         store.lock(conn, owner_id)
-        # otra entrega pudo tomarlo mientras se esperaba el candado
+        # another delivery may have claimed it while waiting for the lock
         row = conn.execute(
             f"select due_at from stock_notices where {where} "
             "and (state = 'pending' or (state = 'sending' and claimed_at < %s))",
@@ -400,7 +400,7 @@ def _send_stock(conn: psycopg.Connection, owner_id: str, reminder_id: str, conta
         found = stock_notices.current(conn, owner_id, reminder_id)
         phones = stock_notices.devices(conn, owner_id)
         if not phones or not stock_notices.due(found) or found.stock.container != container:
-            # si vuelve a cumplirse se anota de nuevo
+            # if the condition holds again, it is recorded again
             conn.execute(f"delete from stock_notices where {where}", key)
             return
         conn.execute(f"update stock_notices set state = 'sending', claimed_at = %s where {where}", [now, *key])
@@ -434,18 +434,19 @@ def _send_stock(conn: psycopg.Connection, owner_id: str, reminder_id: str, conta
     )
 
 
-# --- cada 6 horas --------------------------------------------------------------------------------
+# --- every 6 hours -------------------------------------------------------------------------------
 
 
 def run_all(conn: psycopg.Connection, now: datetime) -> None:
-    """La red de seguridad: planea y encola todas las cuentas, manda lo atrasado y limpia."""
+    """The safety net: plans and queues all accounts, sends what is overdue and cleans up."""
     if not push.enabled():
         return
-    # desde el arranque: lo que tarde en planear y encolar se le descuenta a mandar, y todo entra en la función
+    # from the start: the time planning and queuing take is deducted from sending, so that it all fits within
+    # the function's time
     started = time.monotonic()
     queue_left = RUN_BUDGET
     owners = [owner for (owner,) in conn.execute("select distinct owner_id from push_devices order by 1")]
-    # primero queda todo planeado y encolado: mandar es lo que puede agotar el tiempo de la función
+    # first everything is planned and queued: sending is what can use up the function's time
     for owner_id in owners:
         try:
             with conn.transaction():

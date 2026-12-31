@@ -1,4 +1,4 @@
-"""Las carreras van y vuelven como las demás tablas, con las pasadas completas."""
+"""Runs round-trip like the other tables, with their intervals complete."""
 
 import pytest
 

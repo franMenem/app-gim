@@ -1,4 +1,4 @@
-"""La cuenta de lo que queda: los mismos casos que `src/domain/stock.test.ts`."""
+"""The calculation of what is left: the same cases as `src/domain/stock.test.ts`."""
 
 import json
 from datetime import datetime

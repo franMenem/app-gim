@@ -1,4 +1,4 @@
-"""Los avisos y lo tomado viajan por la misma sincronización que el resto."""
+"""Reminders and the taken log travel through the same sync as everything else."""
 
 import psycopg
 import pytest
@@ -76,7 +76,7 @@ def test_una_cuenta_no_ve_los_avisos_de_otra(api, api_for):
     sync(api, [put("reminders", reminder()), put("reminderLogs", reminder_log())])
     beto = api_for("beto")
     assert sync(beto)["changes"] == []
-    sync(beto, [delete("reminders", "a1", stamp(1))])  # el mismo id, en otra cuenta, no toca nada
+    sync(beto, [delete("reminders", "a1", stamp(1))])  # the same id, on another account, touches nothing
     assert len(everything(api)) == 2
 
 

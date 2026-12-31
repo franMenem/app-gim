@@ -1,5 +1,5 @@
--- Varias horas por aviso y la cuenta de los suplementos: dos tablas que se sincronizan y, solo del servidor, los avisos
--- de compra. Las columnas nuevas de `reminder_logs` quedan vacías en lo que marca una versión anterior.
+-- Several times per reminder and the supplement count: two tables that sync and, server-only, the stock notices.
+-- The new columns of `reminder_logs` stay empty in what an earlier version marks.
 
 create table reminder_plans (
   owner_id text not null,
@@ -39,7 +39,7 @@ create index stock_events_rev on stock_events (owner_id, rev);
 alter table reminder_logs add column amount double precision;
 alter table reminder_logs add column day_times integer;
 
--- La clave es lo que impide avisar dos veces por el mismo envase.
+-- The key is what prevents notifying twice for the same container.
 create table stock_notices (
   owner_id text not null references accounts (id) on delete cascade,
   reminder_id text not null,
