@@ -57,8 +57,8 @@ describe('on arrival', () => {
   })
 
   test.each([
-    ['roto', data('{no')], ['vacío', null], ['sin notificación', data('{}')], ['nulo', data('null')],
-    ['con tipos raros', data('{"notification":{"title":7,"navigate":{}}}')],
+    ['broken', data('{no')], ['empty', null], ['without a notification', data('{}')], ['null', data('null')],
+    ['with odd types', data('{"notification":{"title":7,"navigate":{}}}')],
   ])('with the message %s it still shows one notification', async (_name, payload) => {
     await emit('push', { data: payload })
     expect(show).toHaveBeenCalledTimes(1)

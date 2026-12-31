@@ -200,8 +200,8 @@ describe('before the report form opens', () => {
   })
 
   test.each([
-    ['del último cargado desde un PDF', 'pdf', 'Ejemplo Sur'],
-    ['vacío si ninguno fue desde un PDF', 'manual', ''],
+    ['from the last one loaded from a PDF', 'pdf', 'Ejemplo Sur'],
+    ['empty if none came from a PDF', 'manual', ''],
   ] as const)('the lab comes %s', async (_, source, expected) => {
     await saveOld('2019-01-01', 'Ejemplo Sur', source)
     await saveOld('2019-02-01', 'Ejemplo Norte', 'manual')

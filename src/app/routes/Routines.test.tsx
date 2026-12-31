@@ -90,7 +90,7 @@ describe('active and previous routines', () => {
   test('if a routine cannot be activated, it warns', async () => {
     await repos.routines.importDraft(sampleDraft(), 'Rutina vieja')
     await seedRoutine()
-    vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('failure'))
     const { user } = renderRoutines()
     await user.click(await screen.findByRole('button', { name: 'Usar Rutina vieja' }))
     expect(await screen.findByText('No se pudo activar la rutina')).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('active and previous routines', () => {
 
   test('if the duration cannot be saved, it warns', async () => {
     await seedRoutine()
-    vi.spyOn(repos.routines, 'setDuration').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.routines, 'setDuration').mockRejectedValue(new Error('failure'))
     const { user } = renderRoutines()
     await openOptions(user)
     await user.type(await screen.findByLabelText('Duración en semanas'), '8')
@@ -219,8 +219,8 @@ const rejected = () => {
 
 describe('account notice', () => {
   test.each([
-    ['el acceso venció', 'no_access', NO_ACCESS],
-    ['hay una versión nueva', 'update_required', NEW_VERSION],
+    ['access expired', 'no_access', NO_ACCESS],
+    ['there is a new version', 'update_required', NEW_VERSION],
   ])('if %s, it says so with a link to Account', async (_, value, text) => {
     await seedRoutine()
     await problem(value)
@@ -463,8 +463,8 @@ describe('deleting a saved one', () => {
   })
 
   test.each([
-    ['había otra', ['Vieja'], 'Para borrarla, primero usá otra rutina.'],
-    ['es la única', [], 'Para borrarla, primero agregá otra.'],
+    ['there was another one', ['Vieja'], 'Para borrarla, primero usá otra rutina.'],
+    ['it is the only one', [], 'Para borrarla, primero agregá otra.'],
   ])('the routine in use has no trash button and its panel says what to do if %s', async (_, saved, text) => {
     await seedSaved(...saved)
     const { user } = renderRoutines()
@@ -476,7 +476,7 @@ describe('deleting a saved one', () => {
 
   test('if the deletion cannot be saved, it closes, warns at the top and scrolls up', async () => {
     await seedSaved('Vieja')
-    vi.spyOn(repos.routines, 'removeSaved').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.routines, 'removeSaved').mockRejectedValue(new Error('failure'))
     const { user } = renderRoutines()
     await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Sí, borrar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar la rutina. Probá de nuevo.')
@@ -617,7 +617,7 @@ describe('after tapping "Usar"', () => {
 
   test('the activation error goes below the title, scrolls up and also blocks the second tap', async () => {
     await seedSaved('Vieja')
-    vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('failure'))
     const { user } = renderRoutines()
     await user.click(await screen.findByRole('button', { name: 'Usar Vieja' }))
     const alert = await screen.findByRole('alert')

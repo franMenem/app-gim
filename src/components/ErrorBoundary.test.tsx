@@ -5,7 +5,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ErrorBoundary, RouteErrorBoundary } from './ErrorBoundary'
 
 function Boom(): never {
-  throw new Error('se rompió')
+  throw new Error('it broke')
 }
 
 beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))

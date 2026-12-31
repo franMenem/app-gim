@@ -100,8 +100,8 @@ type Phone = {
 /** Before each write (a database or `localStorage`): here the app closes, or just that one fails. */
 function step(phone: Phone): void {
   if (!phone.dead && phone.crashIn !== undefined && --phone.crashIn === 0) phone.dead = true
-  if (phone.dead) throw new Error('la app se cerró')
-  if (phone.failIn !== undefined && --phone.failIn === 0) throw new Error('no se pudo escribir')
+  if (phone.dead) throw new Error('the app closed')
+  if (phone.failIn !== undefined && --phone.failIn === 0) throw new Error('could not write')
 }
 
 function createPhone(label: string): Phone {
@@ -253,7 +253,7 @@ async function run(seed: number, directed = false): Promise<void> {
 
   async function importRoutine(phone: Phone): Promise<void> {
     if ((await phone.page.db.routines.count()) >= 3) return
-    log(phone, `importa una rutina (${who(phone)})`)
+    log(phone, `imports a routine (${who(phone)})`)
     await write(phone, db => createRoutineRepo(db).importDraft(sampleDraft(), `${who(phone)}-${int(1000)}`))
   }
 
@@ -264,7 +264,7 @@ async function run(seed: number, directed = false): Promise<void> {
     const day = pick(tree.days)
     const item = day && pick(day.items)
     if (!day || !item || (await createSessionRepo(db).getOpen())) return
-    log(phone, `sesión completa (${who(phone)})`)
+    log(phone, `full session (${who(phone)})`)
     await write(phone, async () => {
       const sessions = createSessionRepo(db)
       const session = await sessions.start(tree.routine.id, day.id)
@@ -280,18 +280,18 @@ async function run(seed: number, directed = false): Promise<void> {
     const db = phone.page.db
     // a 1RM does not hang from anything nor is it offered on its own: it travels with the rest
     if (chance(0.3)) {
-      log(phone, `carga un RM (${who(phone)})`)
+      log(phone, `adds a 1RM (${who(phone)})`)
       return write(phone, () => createMaxRepo(db).add({ exerciseName: `${who(phone)} E${int(5)}`, weightKg: 20 + int(80), source: 'manual' }))
     }
     if (chance(0.5)) {
       const day = pick(await db.routineDays.toArray())
       if (!day) return
-      log(phone, `agrega un ejercicio al día ${day.id.slice(0, 4)}`)
+      log(phone, `adds an exercise to day ${day.id.slice(0, 4)}`)
       return write(phone, () => createRoutineRepo(db).addItem(day.id, { block: 'F', name: `${who(phone)} E${int(1000)}`, sets: 3, reps: '5', alternatives: [] }, int(4)))
     }
     const session = pick(await db.sessions.toArray())
     if (!session) return
-    log(phone, `agrega una serie a la sesión ${session.id.slice(0, 4)}`)
+    log(phone, `adds a set to session ${session.id.slice(0, 4)}`)
     await write(phone, () => createSessionRepo(db).logSet({
       sessionId: session.id, exerciseName: who(phone), setNumber: 1 + int(9), reps: 5, doneAt: new Date().toISOString(),
     }))
@@ -303,13 +303,13 @@ async function run(seed: number, directed = false): Promise<void> {
     const reminder = pick(await db.reminders.toArray())
     const day = pick(['2026-12-26', '2026-12-27'])!
     if (!reminder || ((await db.reminders.count()) < 3 && chance(0.3))) {
-      log(phone, `crea un aviso (${who(phone)})`)
+      log(phone, `creates a reminder (${who(phone)})`)
       await write(phone, () => repo.create({ name: `${who(phone)} A${int(1000)}`, timeOfDay: '09:00', days: [1] }))
     } else if (chance(0.3)) {
-      log(phone, `renombra el aviso ${reminder.id.slice(0, 4)}`)
+      log(phone, `renames reminder ${reminder.id.slice(0, 4)}`)
       await write(phone, () => repo.update(reminder.id, { name: `${who(phone)} A${int(1000)}`, timeOfDay: '10:00', days: [2] }))
     } else {
-      log(phone, `toma ${reminder.id.slice(0, 4)} el ${day}`)
+      log(phone, `takes ${reminder.id.slice(0, 4)} on ${day}`)
       // a taken log keeps the reminder's name: authorship belongs to whoever marks it
       await write(phone, () => repo.markTaken(reminder.id, day))
     }
@@ -319,12 +319,12 @@ async function run(seed: number, directed = false): Promise<void> {
     const db = phone.page.db
     const set = chance(0.5) ? pick(await db.setLogs.toArray()) : undefined
     if (set) {
-      log(phone, `edita la serie ${set.id.slice(0, 4)}#${set.setNumber}`)
+      log(phone, `edits set ${set.id.slice(0, 4)}#${set.setNumber}`)
       return write(phone, () => createSessionRepo(db).updateSet({ ...set, weightKg: 20 + int(80) }))
     }
     const item = pick(await db.routineItems.toArray())
     if (!item) return
-    log(phone, `renombra el ejercicio ${item.id.slice(0, 4)}`)
+    log(phone, `renames exercise ${item.id.slice(0, 4)}`)
     await write(phone, () => createRoutineRepo(db).updateItem({ ...item, name: `${who(phone)} E${int(1000)}` }))
   }
 
@@ -333,7 +333,7 @@ async function run(seed: number, directed = false): Promise<void> {
     const kind = int(6)
     const row = pick<Record<string, string>>(await db.table(['routines', 'routineItems', 'setLogs', 'exerciseMaxes', 'reminders', 'reminderLogs'][kind]).toArray())
     if (!row) return
-    log(phone, `borra ${['la rutina', 'el ejercicio', 'la serie', 'el RM', 'el aviso', 'lo tomado'][kind]} ${row.id.slice(0, 4)}`)
+    log(phone, `deletes ${['routine', 'exercise', 'set', '1RM', 'reminder', 'taken log'][kind]} ${row.id.slice(0, 4)}`)
     await write(phone, () =>
       kind === 0 ? createRoutineRepo(db).remove(row.id)
         : kind === 1 ? createRoutineRepo(db).removeItem(row.id)
@@ -360,7 +360,7 @@ async function run(seed: number, directed = false): Promise<void> {
     const entry = pick(await db.foodEntries.toArray())
     const own = pick(await db.customFoods.toArray())
     const kind = int(7)
-    log(phone, `comida ${kind} (${who(phone)})`)
+    log(phone, `food ${kind} (${who(phone)})`)
     await write(phone, async () => {
       if (kind <= 1) await food.addEntry({ ...data, day, meal: 'lunch' })
       else if (kind === 2 && entry) await food.updateEntry(entry.id, { ...data, name: entry.name })
@@ -390,7 +390,7 @@ async function run(seed: number, directed = false): Promise<void> {
     const logs = await db.waterLogs.toArray()
     const glass = logs.length ? logs[waterInt(logs.length)] : undefined
     const kind = waterInt(account?.username === 'ana' ? 5 : 4)
-    log(phone, `agua ${kind} (${who(phone)})`)
+    log(phone, `water ${kind} (${who(phone)})`)
     await write(phone, async () => {
       if (kind <= 1) await water.add(day, 250)
       else if (kind === 2 && glass) await water.remove(glass.id)
@@ -420,7 +420,7 @@ async function run(seed: number, directed = false): Promise<void> {
     const first = own && Object.values(own.meals).flatMap((options) => options ?? [])[0]?.items[0]
     const name = `${who(phone)} D${dietInt(1000)}`
     const kind = dietInt(7)
-    log(phone, `dieta ${kind} (${who(phone)})`)
+    log(phone, `diet ${kind} (${who(phone)})`)
     await write(phone, async () => {
       if (kind <= 1) await repo.addItems('new', 'lunch', 'new', [{ id: `${name}-r`, name }])
       else if (kind === 2) await (own && days.length < 3 ? repo.setName(own.id, name) : repo.create())
@@ -440,10 +440,10 @@ async function run(seed: number, directed = false): Promise<void> {
     phone.net.faults = faulty ? Array.from({ length: 3 }, () => (chance(0.2) ? (chance(0.5) ? 'before' as const : 'after' as const) : undefined)) : []
     const outcome = await syncNow(phone.page.db, phone.page.api)
     phone.net.faults = []
-    log(phone, `sincroniza → ${outcome}`)
+    log(phone, `syncs → ${outcome}`)
     // with cuts it can fail for lack of connection; being left without a session would mean that the one just opened
     // had been closed
-    expect(['ok', 'offline'], `sincronizar ${outcome}`).toContain(outcome)
+    expect(['ok', 'offline'], `sync ${outcome}`).toContain(outcome)
   }
 
   /** An account step: sometimes with the connection cut or closing the app in the middle. */
@@ -455,7 +455,7 @@ async function run(seed: number, directed = false): Promise<void> {
     const closed = phone.dead
     phone.crashIn = phone.failIn = undefined
     if (closed) seen.crashes++
-    log(phone, `${text} → ${JSON.stringify(result) ?? 'listo'}${closed ? ' (la app se cerró)' : ''}`)
+    log(phone, `${text} → ${JSON.stringify(result) ?? 'done'}${closed ? ' (the app closed)' : ''}`)
     return result
   }
 
@@ -467,7 +467,7 @@ async function run(seed: number, directed = false): Promise<void> {
   async function enterAs(phone: Phone, account: Account, faulty: boolean): Promise<void> {
     // with the other account's transfer half done: here it shows whether anything of theirs is offered or handed over
     const others = [...(await reservedIn(phone)).keys()].some(id => id !== account.id)
-    const result: Entered = await accountStep(phone, faulty, `entra ${account.username}`, () => enter(phone.page, account.username, PASSWORD))
+    const result: Entered = await accountStep(phone, faulty, `signs in ${account.username}`, () => enter(phone.page, account.username, PASSWORD))
     if (result.kind === 'ask' && !phone.dead) {
       seen.asks++
       phone.asked = result.account
@@ -491,7 +491,7 @@ async function run(seed: number, directed = false): Promise<void> {
     // "no" with one's own data changed while being asked: the case that could leave rows free for another person
     if (!join && phone.askedOwn !== '' && (await ownRows(phone, account)) !== phone.askedOwn) seen.changedOwn++
     const others = new Set([...(await reservedIn(phone))].filter(([id]) => id !== account.id).flatMap(([, keys]) => [...keys]))
-    const result = await accountStep(phone, faulty, `contesta ${join ? 'sí' : 'no'} a ${account.username}`, () => answer(phone.page, account, join))
+    const result = await accountStep(phone, faulty, `answers ${join ? 'yes' : 'no'} to ${account.username}`, () => answer(phone.page, account, join))
     if (join) {
       // what was handed over is what really moved: it was reserved for this account or is already in its database
       const mine = (await reservedIn(phone)).get(account.id) ?? new Set<string>()
@@ -508,7 +508,7 @@ async function run(seed: number, directed = false): Promise<void> {
   }
 
   async function leaveAccount(phone: Phone, faulty: boolean): Promise<void> {
-    await accountStep(phone, faulty, 'sale', () => leave(phone.page))
+    await accountStep(phone, faulty, 'signs out', () => leave(phone.page))
     await settle(phone)
   }
 
@@ -520,34 +520,34 @@ async function run(seed: number, directed = false): Promise<void> {
     const rows = <T>(table: SyncedTable) => free.filter(key => key.startsWith(`${table}:`)).map(key => guest.get(key) as unknown as T)
     const diet = dietWritten(rows<DietDay>('dietDays'), rows<DietNote>('dietNotes')) > 0
     const marks = count('foodMarks')
-    expect(counts, 'lo que cuenta la pregunta').toEqual({
+    expect(counts, 'what the question counts').toEqual({
       routines: count('routines'), sessions: count('sessions'), sets: count('setLogs'),
       ...(diet && { diet: true }), ...(marks > 0 && { marks }),
     })
     for (const account of accounts) {
       const held = new Set(cloud.server(account.id).rows.keys())
       for (const other of phones) for (const key of (await rowsOf(accountDb(other, account))).keys()) held.add(key)
-      expect(free.filter(key => held.has(key)), `la pregunta cuenta filas que ya están en ${account.username}`).toEqual([])
+      expect(free.filter(key => held.has(key)), `the question counts rows that are already in ${account.username}`).toEqual([])
     }
   }
 
   /** No place has another person's rows. */
   async function checkOwners(): Promise<void> {
     for (const account of accounts) {
-      const places: Array<[string, Rows]> = [['el servidor', new Map([...cloud.server(account.id).rows].map(([key, s]) => [key, s.row as Row]))]]
+      const places: Array<[string, Rows]> = [['the server', new Map([...cloud.server(account.id).rows].map(([key, s]) => [key, s.row as Row]))]]
       for (const phone of phones) places.push([phone.label, await rowsOf(accountDb(phone, account))])
       for (const [place, rows] of places) {
         const wrong = [...rows.keys()].filter(key =>
           authors.get(key) !== account.username && !(authors.get(key) === NOBODY && within(delivered.get(account.id)!, rows, key)))
-        expect(wrong.map(key => `${key} de ${authors.get(key)}`), `${place}, cuenta de ${account.username}`).toEqual([])
+        expect(wrong.map(key => `${key} by ${authors.get(key)}`), `${place}, account of ${account.username}`).toEqual([])
       }
     }
     for (const phone of phones) {
       const guest = [...(await rowsOf(guestOf(phone))).keys()]
-      expect(guest.filter(key => authors.get(key) !== NOBODY), `${phone.label}, sin cuenta`).toEqual([])
+      expect(guest.filter(key => authors.get(key) !== NOBODY), `${phone.label}, guest`).toEqual([])
       // inside an account its transfer is already finished, even if the app closed while activating it
       const active = phone.page.account
-      if (active) expect(await guestOf(phone).meta.get(`${TRANSFER_PREFIX}${active.id}`), `${phone.label}: sin terminar`).toBeUndefined()
+      if (active) expect(await guestOf(phone).meta.get(`${TRANSFER_PREFIX}${active.id}`), `${phone.label}: unfinished`).toBeUndefined()
     }
   }
 
@@ -562,10 +562,10 @@ async function run(seed: number, directed = false): Promise<void> {
       if (kind < 9) return reply(phone, true, true)
       if (kind < 14) return reply(phone, false, true)
       if (kind < 16) {
-        await accountStep(phone, false, 'se va sin contestar', () => cancelQuestion(phone.page))
+        await accountStep(phone, false, 'leaves without answering', () => cancelQuestion(phone.page))
         phone.asked = undefined
       } else if (kind < 17) {
-        log(phone, 'cierra la app')
+        log(phone, 'closes the app')
         await boot(phone)
       } else if (kind < 19) await importRoutine(phone)
       else if (kind < 20) await fullSession(phone)
@@ -585,7 +585,7 @@ async function run(seed: number, directed = false): Promise<void> {
       else await enterAs(phone, seed % 2 === 1 ? await nextToEnter(phone) : pick(accounts)!, true)
     } else if (kind < 20) await sync(phone, true)
     else {
-      log(phone, 'cierra la app')
+      log(phone, 'closes the app')
       phone.net.online = chance(0.7)
       await boot(phone)
       phone.net.online = true
@@ -607,7 +607,7 @@ async function run(seed: number, directed = false): Promise<void> {
     if (phone.page.account && phone.page.account.id !== account.id) await leaveAccount(phone, false)
     if (!phone.page.account) await enterAs(phone, account, false)
     if (phone.asked) await reply(phone, false, false)
-    expect(phone.page.account?.id, `entrar en ${account.username}`).toBe(account.id)
+    expect(phone.page.account?.id, `sign in to ${account.username}`).toBe(account.id)
   }
 
   /**
@@ -647,7 +647,7 @@ async function run(seed: number, directed = false): Promise<void> {
       phone.storage.clear()
       phone.net = cloud.device()
       phone.net.beforeServer = () => {
-        if (phone.dead) throw new Error('la app se cerró')
+        if (phone.dead) throw new Error('the app closed')
       }
       await boot(phone)
     }
@@ -663,7 +663,7 @@ async function run(seed: number, directed = false): Promise<void> {
       await checkOwners()
     }
 
-    trace.push('--- se calma ---')
+    trace.push('--- settling ---')
     for (const phone of phones) {
       use(phone)
       if (phone.asked) await reply(phone, false, false)
@@ -691,23 +691,23 @@ async function run(seed: number, directed = false): Promise<void> {
       for (const [key, row] of live) found(account.username, key, row)
       for (const phone of phones) {
         const inside = await rowsOf(accountDb(phone, account))
-        expect([...inside.keys()].filter(key => !live.has(key)), `${phone.label}: sin subir a ${account.username}`).toEqual([])
+        expect([...inside.keys()].filter(key => !live.has(key)), `${phone.label}: not uploaded to ${account.username}`).toEqual([])
       }
     }
     for (const phone of phones) {
-      expect(await guestOf(phone).meta.where('key').startsWith(TRANSFER_PREFIX).count(), 'reservas sin vaciar').toBe(0)
-      for (const [key, row] of await rowsOf(guestOf(phone))) found(`${phone.label} sin cuenta`, key, row)
+      expect(await guestOf(phone).meta.where('key').startsWith(TRANSFER_PREFIX).count(), 'reserves not emptied').toBe(0)
+      for (const [key, row] of await rowsOf(guestOf(phone))) found(`${phone.label} guest`, key, row)
     }
     const wrong: string[] = []
     for (const [key, last] of alive) {
       const where = places.get(key) ?? []
       const field = EDITED[key.split(':')[0] as SyncedTable]
-      if (where.length !== 1) wrong.push(`${key} de ${authors.get(key)} está en: ${where.map(w => w.place).join(', ') || 'ningún lado'}`)
+      if (where.length !== 1) wrong.push(`${key} by ${authors.get(key)} is in: ${where.map(w => w.place).join(', ') || 'nowhere'}`)
       else if (field && where[0].row[field] !== last.value) wrong.push(`${key} quedó ${String(where[0].row[field])} y lo último fue ${String(last.value)}`)
     }
-    expect(wrong.slice(0, 12), 'cada fila en un solo lugar y con su último cambio').toEqual([])
+    expect(wrong.slice(0, 12), 'each row in a single place and with its last change').toEqual([])
   } catch (error) {
-    throw new Error(`Semilla ${seed}\n${trace.join('\n')}\n\n${(error as Error).stack}`)
+    throw new Error(`Seed ${seed}\n${trace.join('\n')}\n\n${(error as Error).stack}`)
   }
 }
 
@@ -728,16 +728,16 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
     seen = { asks: 0, crashes: 0, delivered: 0, changedOwn: 0, others: 0, food: 0, water: 0, diet: 0 }
     for (const seed of random) await run(seed)
     for (const seed of directed) await run(seed, true)
-    expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(directed.length)
-    expect(seen.others, 'ingresos con el traspaso de otra cuenta a medias').toBeGreaterThanOrEqual(directed.length)
+    expect(seen.changedOwn, '"no" with own data changed during the question').toBeGreaterThanOrEqual(directed.length)
+    expect(seen.others, 'sign-ins with another account\'s transfer half done').toBeGreaterThanOrEqual(directed.length)
     // that the runs go through what matters
     if (RUNS >= 200) {
-      expect(seen.asks, 'preguntas').toBeGreaterThan(share(100))
-      expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(share(100))
-      expect(seen.delivered, 'filas entregadas').toBeGreaterThan(share(100))
-      expect(seen.food, 'cambios de comida').toBeGreaterThan(share(500))
-      expect(seen.water, 'cambios de agua').toBeGreaterThan(share(300))
-      expect(seen.diet, 'cambios de la dieta').toBeGreaterThan(share(500))
+      expect(seen.asks, 'questions').toBeGreaterThan(share(100))
+      expect(seen.crashes, 'closings in the middle of a step').toBeGreaterThan(share(100))
+      expect(seen.delivered, 'rows handed over').toBeGreaterThan(share(100))
+      expect(seen.food, 'food changes').toBeGreaterThan(share(500))
+      expect(seen.water, 'water changes').toBeGreaterThan(share(300))
+      expect(seen.diet, 'diet changes').toBeGreaterThan(share(500))
     }
   }, 600_000)
 }

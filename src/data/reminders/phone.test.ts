@@ -212,7 +212,7 @@ describe('turning on', () => {
 
   test('with a broken localStorage nothing breaks', async () => {
     for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
-      vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new Error('lleno') })
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new Error('full') })
     }
     const phone = phoneOf()
     await phone.loadKey()
@@ -297,7 +297,7 @@ describe('keeping it alive', () => {
     expect(api.register).toHaveBeenCalledTimes(1)
   })
 
-  test.each([['sin suscripción', undefined], ['con otra clave', OTHER_KEY]])('%s subscribes again', async (_n, key) => {
+  test.each([['without a subscription', undefined], ['with another key', OTHER_KEY]])('%s subscribes again', async (_n, key) => {
     const phone = await turnedOn()
     push.state.subscription = null
     if (key) push.subscribed(key)
@@ -506,7 +506,7 @@ describe('turning off and signing out', () => {
     expect(push.state.subscription).toBeNull()
   })
 
-  test.each([['sin señal', fail('offline')], ['con el servidor colgado', never]])(
+  test.each([['offline', fail('offline')], ['with the server hanging', never]])(
     'signing out %s turns off, deletes the marker and does not hang', async (_n, forget) => {
       api.forget.mockImplementation(forget)
       const phone = await turnedOn()

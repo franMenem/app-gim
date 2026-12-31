@@ -7,7 +7,7 @@ const read = (pages: PdfPage[]) => readPdfReport(pages, { today })
 
 function reading(pages: PdfPage[]): PdfReading {
   const result = read(pages)
-  if (!result.ok) throw new Error(`rechazado: ${result.reason}`)
+  if (!result.ok) throw new Error(`rejected: ${result.reason}`)
   return result.reading
 }
 const rows = (pages: PdfPage[]) => reading(pages).rows
@@ -89,14 +89,14 @@ describe('format', () => {
   })
 
   test.each([
-    ['un texto en ninguna columna', t.text('suelto', 100, 300)],
-    ['un texto entre los títulos de columna', t.text('suelto', 100, 203)],
-    ['un texto debajo del pie', t.text('suelto', 100, 835)],
-    ['un texto a la altura del pie', t.text('suelto', 250.7, 828.4)],
-    ['otro tamaño de letra', t.text('Grande', 28.3, 300, 12)],
-    ['un título de estudio fuera de su columna', t.text('OTRO', 100, 300, 9)],
-    ['una nota sin "Nota:"', t.text('seguimos', 32.6, 300)],
-    ['un subtítulo con resultado', t.name('- PARTE', 300)],
+    ['a text in no column', t.text('suelto', 100, 300)],
+    ['a text among the column headings', t.text('suelto', 100, 203)],
+    ['a text below the footer', t.text('suelto', 100, 835)],
+    ['a text level with the footer', t.text('suelto', 250.7, 828.4)],
+    ['another font size', t.text('Grande', 28.3, 300, 12)],
+    ['a study title outside its column', t.text('OTRO', 100, 300, 9)],
+    ['a note without "Nota:"', t.text('seguimos', 32.6, 300)],
+    ['a subtitle with a result', t.name('- PARTE', 300)],
   ])('rejects an extra item: %s', (_, item) => {
     const extra = item.str === '- PARTE' ? [item, t.value('1', 300)] : [item]
     expect(reason(withBody(...extra))).not.toBe('ok')
@@ -124,10 +124,10 @@ describe('format', () => {
   })
 
   test.each([
-    ['el nombre', t.row('n'.repeat(121), '1', 269)],
-    ['el valor', [t.name('Alfa', 269), t.text('v'.repeat(61), 250.7, 269, 8, 100), t.unit('g/L', 269)]],
-    ['la unidad', [t.name('Alfa', 269), t.value('1', 269), t.text('u'.repeat(31), 332.1, 269, 8, 20)]],
-    ['la referencia', t.row('Alfa', '1', 269, { ref: ['r'.repeat(150), 's'.repeat(150)] })],
+    ['the name', t.row('n'.repeat(121), '1', 269)],
+    ['the value', [t.name('Alfa', 269), t.text('v'.repeat(61), 250.7, 269, 8, 100), t.unit('g/L', 269)]],
+    ['the unit', [t.name('Alfa', 269), t.value('1', 269), t.text('u'.repeat(31), 332.1, 269, 8, 20)]],
+    ['the reference', t.row('Alfa', '1', 269, { ref: ['r'.repeat(150), 's'.repeat(150)] })],
   ])('%s over the app limit', (_, items) => {
     expect(reason(t.simple(items))).toBe('limit')
   })
@@ -154,11 +154,11 @@ describe('columns and rows', () => {
   })
 
   test.each([
-    ['un nombre sin resultado', [t.name('Beta', 300)]],
-    ['dos resultados', [t.value('3', 270)]],
-    ['dos nombres para un resultado', [t.name('Beta', 270.5)]],
-    ['dos unidades', [t.unit('g/L', 270)]],
-    ['una unidad sin renglón', [t.unit('g/L', 300)]],
+    ['a name without a result', [t.name('Beta', 300)]],
+    ['two results', [t.value('3', 270)]],
+    ['two names for one result', [t.name('Beta', 270.5)]],
+    ['two units', [t.unit('g/L', 270)]],
+    ['a unit without a line', [t.unit('g/L', 300)]],
   ])('%s is rejected', (_, items) => {
     expect(reason(withBody(...items))).toBe('row')
   })
@@ -175,8 +175,8 @@ describe('columns and rows', () => {
   })
 
   test.each([
-    ['la unidad', t.text('x 10^3/ul 3 - 8', 332.1, 300, 8, 70)],
-    ['el resultado', t.text('12 mg/dl 3 - 8', 250.7, 300, 8, 130)],
+    ['the unit', t.text('x 10^3/ul 3 - 8', 332.1, 300, 8, 70)],
+    ['the result', t.text('12 mg/dl 3 - 8', 250.7, 300, 8, 130)],
   ])('%s stuck to the reference is rejected', (_, glued) => {
     expect(reason(withBody(t.name('Beta', 300), ...(glued.x > 300 ? [t.value('1', 300)] : []), glued))).toBe('glued')
   })
@@ -230,11 +230,11 @@ describe('second line of the result', () => {
   })
 
   test.each([
-    ['con dígitos', [t.value('Fase 2', 282)]],
-    ['con unidad', [t.value('Matinal', 282), t.unit('%', 282)]],
-    ['a 16 puntos', [t.value('Matinal', 285)]],
-    ['dos veces', [t.value('Matinal', 278), t.value('Otra', 284)]],
-    ['después de un título', [t.study('OTRO', 276), t.value('Matinal', 282), ...t.row('Beta', '1', 300)]],
+    ['with digits', [t.value('Fase 2', 282)]],
+    ['with a unit', [t.value('Matinal', 282), t.unit('%', 282)]],
+    ['16 points away', [t.value('Matinal', 285)]],
+    ['twice', [t.value('Matinal', 278), t.value('Otra', 284)]],
+    ['after a title', [t.study('OTRO', 276), t.value('Matinal', 282), ...t.row('Beta', '1', 300)]],
   ])('%s is rejected', (_, items) => {
     expect(reason(withBody(...items))).toBe('row')
   })
@@ -388,9 +388,9 @@ describe('repeated results', () => {
   })
 
   test.each([
-    ['el valor', ['Proteínas totales', '2', 310, { unit: 'g/L', ref: '1 - 2' }]],
-    ['la unidad', ['Proteínas totales', '1', 310, { unit: 'gr/L', ref: '1 - 2' }]],
-    ['la referencia', ['Proteínas totales', '1', 310, { unit: 'g/L', ref: '2 - 9' }]],
+    ['the value', ['Proteínas totales', '2', 310, { unit: 'g/L', ref: '1 - 2' }]],
+    ['the unit', ['Proteínas totales', '1', 310, { unit: 'gr/L', ref: '1 - 2' }]],
+    ['the reference', ['Proteínas totales', '1', 310, { unit: 'g/L', ref: '2 - 9' }]],
   ] as [string, Parameters<typeof t.row>][])('if %s differs, the second carries the study and both are flagged for review', (_, second) => {
     const found = two(second)
     expect(found.merged).toEqual([])
@@ -404,7 +404,7 @@ describe('repeated results', () => {
     t.study('PANEL DOS', 290), ...t.row(label, second, 310),
   ]))
 
-  test.each([['iguales', '1', { same: true }], ['distintos', '2', {}]] as const)(
+  test.each([['equal', '1', { same: true }], ['different', '2', {}]] as const)(
     'a generic name in two studies, with data %s: not merged and both carry the study', (_, second, extra) => {
       const found = inTwo('Gama', '1', second)
       expect(found.merged).toEqual([])

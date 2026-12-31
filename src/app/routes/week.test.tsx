@@ -154,7 +154,7 @@ describe('repeating', () => {
     expect(await complete(1)).toBeDefined()
   })
 
-  test.each([['completa', [0, 1, 2, 3]], ['incompleta', [0, 1]]])('the cycle, with the last one %s: nothing from this one counts in the next', async (_name, last) => {
+  test.each([['complete', [0, 1, 2, 3]], ['incomplete', [0, 1]]])('the cycle, with the last one %s: nothing from this one counts in the next', async (_name, last) => {
     await setup(2)
     for (const day of [0, 1, 2, 3]) await train(day)
     await answer('Pasar a la semana 2')

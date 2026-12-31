@@ -63,7 +63,7 @@ const smallButtons = (page: Page) =>
 async function fits(page: Page, where: string) {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 664 })
-    await noSideScroll(page, `${where} a ${width}`)
+    await noSideScroll(page, `${where} at ${width}`)
   }
   expect(await smallButtons(page), where).toEqual([])
 }
@@ -74,7 +74,7 @@ test('from picking the PDF to saving it and viewing it', async ({ browser }, inf
   await pick(page, pdfFrom(inventedReport(102)))
 
   await expect(page.getByText('¿Con cuáles comparo?')).toBeVisible({ timeout: 40_000 })
-  await fits(page, 'sexo')
+  await fits(page, 'sex')
   await page.getByRole('button', { name: 'Hombres' }).click()
   await expect(page.getByText('Leí 102 resultados. Compará con el PDF antes de guardar.')).toBeFocused()
   const card = page.getByRole('group', { name: 'Lectura del PDF' })
@@ -85,19 +85,19 @@ test('from picking the PDF to saving it and viewing it', async ({ browser }, inf
   await expect(card.getByText('Junté 1 renglón repetido e idéntico: Hierro.')).toBeVisible()
   await expect(page.getByLabel('Fecha de extracción')).toHaveValue('2026-12-15')
   await expect(page.getByRole('button', { name: /GPT \(ALT\).*hasta 57 · Hombres/ })).toBeVisible()
-  await fits(page, 'carga')
+  await fits(page, 'upload')
 
   await card.getByRole('button', { name: /Triglicéridos/ }).click()
   await page.getByRole('group', { name: '¿Con qué rango comparo?' }).getByRole('button', { name: 'Matinal: Hasta 163' }).click()
   await expect(page.getByLabel(REFERENCE)).toHaveValue('Hasta 163')
-  await fits(page, 'hoja')
+  await fits(page, 'sheet')
   const began = Date.now()
   const typed = ' de ejemplo'
   await page.getByLabel('Nombre', { exact: true }).press('End')
   await page.getByLabel('Nombre', { exact: true }).pressSequentially(typed)
   const perKey = (Date.now() - began) / typed.length
-  info.annotations.push({ type: 'ms por tecla con 102 renglones', description: perKey.toFixed(0) })
-  console.log(`ms por tecla con 102 renglones: ${perKey.toFixed(0)}`)
+  info.annotations.push({ type: 'ms per keystroke with 102 lines', description: perKey.toFixed(0) })
+  console.log(`ms per keystroke with 102 lines: ${perKey.toFixed(0)}`)
   expect(perKey).toBeLessThan(150)
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await page.waitForTimeout(DOUBLE_TAP_MS)
@@ -136,7 +136,7 @@ test('a PDF with another format loads nothing', async ({ browser }) => {
   await expect(page.getByRole('alert')).toHaveText(
     'No reconozco este informe, así que no cargué nada. Podés cargarlo a mano.', { timeout: 40_000 })
   await expect(page.getByRole('alert')).toBeFocused()
-  await fits(page, 'no reconocido')
+  await fits(page, 'not recognized')
   expect(await rows(page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
   await page.getByRole('button', { name: 'Cargar a mano' }).click()
   await expect(page.getByRole('button', { name: 'Agregar resultado' })).toBeVisible()
@@ -149,7 +149,7 @@ test('if the reader is not downloaded, it can be retried once back online', asyn
   await iphone.offline()
   await pick(page, pdf)
   await expect(page.getByRole('alert')).toHaveText('No se pudo bajar el lector. Probá de nuevo.', { timeout: 40_000 })
-  await fits(page, 'sin lector')
+  await fits(page, 'no reader')
 
   await iphone.online()
   await pick(page, pdf, 'Elegir otro')
@@ -158,7 +158,7 @@ test('if the reader is not downloaded, it can be retried once back online', asyn
   await expect(question.or(reload)).toBeVisible({ timeout: 40_000 })
   // some browsers remember the failed download: there the way out is reloading
   if (await reload.isVisible()) {
-    console.log('el reintento necesitó recargar la app')
+    console.log('the retry needed to reload the app')
     await reload.click()
     await pick(page, pdf, 'Elegir el PDF')
   }
@@ -182,7 +182,7 @@ test('with a new version deployed, it asks to update and then reads', async ({ b
 
   await pick(page, pdfFrom(inventedReport(14)))
   await expect(page.getByRole('alert')).toHaveText('Hay una versión nueva. Actualizá la app para leer el PDF.', { timeout: 40_000 })
-  await fits(page, 'versión nueva')
+  await fits(page, 'new version')
   await cp(resolve('dist', 'assets'), join(site, 'assets'), { recursive: true })
   await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   await page.getByRole('button', { name: 'Actualizar' }).click()

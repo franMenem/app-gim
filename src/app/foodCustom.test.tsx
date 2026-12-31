@@ -207,7 +207,7 @@ describe('editing', () => {
   test.each([
     ['portion', 'Calorías por porción', '330'],
     ['hundred', 'Calorías cada 100 g', '132'],
-  ] as const)('fixing only the portion (%s): the numbers stay and 100 g is %s kcal', async (basis, kcalField, per100) => {
+  ] as const)('fixing only the portion (%s): the numbers stay, "%s" reads 132 and 100 g is %s kcal', async (basis, kcalField, per100) => {
     const food = await save({ basis, protein: 3 })
     const app = await openDay()
     const { user, location, back } = app
@@ -291,12 +291,12 @@ describe('editing', () => {
     const app = renderApp(EDIT(food.id))
     await screen.findByRole('textbox', { name: 'Nombre' })
     await replace(app, 'Nombre', 'Mía')
-    const put = vi.spyOn(db.customFoods, 'put').mockRejectedValue(new Error('sin lugar'))
+    const put = vi.spyOn(db.customFoods, 'put').mockRejectedValue(new Error('no space'))
     await app.user.click(button('Guardar'))
     expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
     expect(field('Nombre')).toHaveValue('Mía')
 
-    const del = vi.spyOn(db.table('customFoods'), 'delete').mockRejectedValue(new Error('sin lugar'))
+    const del = vi.spyOn(db.table('customFoods'), 'delete').mockRejectedValue(new Error('no space'))
     await app.user.click(button('Borrar'))
     await app.user.click(button('Tocá otra vez para borrar'))
     expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
@@ -313,7 +313,7 @@ describe('editing', () => {
     const food = await save()
     const app = renderApp(EDIT(food.id))
     await screen.findByRole('textbox', { name: 'Nombre' })
-    vi.spyOn(db.customFoods, 'put').mockRejectedValue(new Error('sin lugar'))
+    vi.spyOn(db.customFoods, 'put').mockRejectedValue(new Error('no space'))
     await app.user.click(button('Guardar'))
     expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
     await app.user.clear(field('Nombre'))
@@ -384,12 +384,12 @@ describe('deleting', () => {
 
 /* Where editing can have been reached from, according to how many entries are left underneath. */
 const ARRIVALS: Array<[string, (id: string) => Promise<ReturnType<typeof renderApp>>, string]> = [
-  ['día, búsqueda, cantidad (3 debajo)', async () => {
+  ['day, search, amount (3 underneath)', async () => {
     const app = await openDay()
     await toEdit(app, 'Turroncito')
     return app
   }, '/comida'],
-  ['búsqueda abierta a mano (2 debajo)', async () => {
+  ['search opened by hand (2 underneath)', async () => {
     const app = await openDay(ADD())
     await app.user.type(screen.getByRole('searchbox'), 'Turroncito')
     await app.user.click(await link(/Turroncito/))
@@ -397,13 +397,13 @@ const ARRIVALS: Array<[string, (id: string) => Promise<ReturnType<typeof renderA
     await screen.findByRole('textbox', { name: 'Nombre' })
     return app
   }, '/rutina'],
-  ['cantidad abierta a mano (1 debajo)', async (id) => {
+  ['amount opened by hand (1 underneath)', async (id) => {
     const app = await openDay(AMOUNT(id))
     await app.user.click(await link('Editar este alimento'))
     await screen.findByRole('textbox', { name: 'Nombre' })
     return app
   }, '/rutina'],
-  ['edición abierta a mano (ninguna)', async (id) => {
+  ['editing opened by hand (none)', async (id) => {
     const app = await openDay(EDIT(id))
     await screen.findByRole('textbox', { name: 'Nombre' })
     return app
@@ -424,11 +424,11 @@ async function noteFromSearch(app: ReturnType<typeof renderApp>) {
 
 describe.each(ARRIVALS)('leaving to the search: %s', (_name, arrive, below) => {
   const WAYS: Array<[string, (app: ReturnType<typeof renderApp>, id: string) => Promise<void>]> = [
-    ['borrando', async (app) => {
+    ['by deleting', async (app) => {
       await app.user.click(button('Borrar'))
       await app.user.click(button('Tocá otra vez para borrar'))
     }],
-    ['con "Buscar otro"', async (app, id) => {
+    ['with "Buscar otro"', async (app, id) => {
       // deleted elsewhere: on entering the edit screen again it is no longer there
       await repos.food.removeCustomFood(id)
       await app.back()

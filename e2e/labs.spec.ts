@@ -100,8 +100,8 @@ test('40 rows, close halfway, save offline, compare and delete with nothing left
   const began = Date.now()
   await iphone.page.getByLabel('Nombre', { exact: true }).pressSequentially(name(ROWS))
   const perKey = (Date.now() - began) / name(ROWS).length
-  info.annotations.push({ type: 'ms por tecla con 40 renglones', description: perKey.toFixed(0) })
-  console.log(`ms por tecla con 40 renglones: ${perKey.toFixed(0)}`)
+  info.annotations.push({ type: 'ms per keystroke with 40 lines', description: perKey.toFixed(0) })
+  console.log(`ms per keystroke with 40 lines: ${perKey.toFixed(0)}`)
   expect(perKey).toBeLessThan(150)
   await iphone.page.getByLabel('Valor', { exact: true }).fill('5')
   await iphone.page.getByRole('button', { name: 'Guardar', exact: true }).click()

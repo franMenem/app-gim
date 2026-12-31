@@ -201,7 +201,7 @@ def test_correcting_while_low_does_not_repeat_and_a_purchase_allows_another(low,
         lambda w: w.run("update push_devices set gone_at = now()"),
         lambda w: w.run("update push_devices set session_version = 0"),
     ],
-    ids=["desmarcada", "compra", "pausado", "borrado", "sin cuenta", "suspendida", "baja", "sesión vieja"],
+    ids=["unticked", "purchase", "paused", "deleted", "untracked", "suspended", "deactivated", "old session"],
 )
 def test_what_stops_applying_before_sending_is_deleted(low, gates, change):
     change(low)

@@ -118,8 +118,8 @@ def _pg_tool(name: str) -> str:
     found = str(homebrew) if homebrew.exists() else shutil.which(name)
     if not found:
         raise RuntimeError(
-            f"Las pruebas necesitan Postgres y no encuentro `{name}` en {HOMEBREW_PG} ni en el PATH. "
-            "Instalalo con `brew install postgresql@15`."
+            f"The tests need Postgres and `{name}` is neither in {HOMEBREW_PG} nor on the PATH. "
+            "Install it with `brew install postgresql@15`."
         )
     return found
 
@@ -144,7 +144,7 @@ def temporary_postgres():
         if result.returncode != 0:
             log = folder / "log"
             detail = log.read_text() if log.exists() else ""
-            raise RuntimeError(f"Falló {Path(command[0]).name}:\n{result.stdout}{result.stderr}{detail}")
+            raise RuntimeError(f"{Path(command[0]).name} failed:\n{result.stdout}{result.stderr}{detail}")
 
     try:
         run(initdb, "-D", str(data), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C", "--no-sync")
@@ -224,7 +224,7 @@ def forbid_database(monkeypatch) -> list:
 
     def refuse(*args):
         opened.append(args)
-        raise RuntimeError("se abrió la base")
+        raise RuntimeError("the database was opened")
 
     monkeypatch.setattr(db, "connect", refuse)
     return opened
@@ -242,8 +242,8 @@ def while_queued(url: str, owner_id: str, call, meanwhile=None):
             queued = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
             deadline = time.monotonic() + 10
             while conn.execute(queued).fetchone()[0] == 0:
-                assert not future.done(), f"no esperó el candado: {future.result()}"
-                assert time.monotonic() < deadline, "nunca llegó a pedir el candado"
+                assert not future.done(), f"did not wait for the lock: {future.result()}"
+                assert time.monotonic() < deadline, "never got to request the lock"
                 time.sleep(0.01)
             if meanwhile:
                 meanwhile(conn)

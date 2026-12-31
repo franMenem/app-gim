@@ -74,12 +74,12 @@ describe('what the server rejected is retried when it may have been fixed', () =
   })
 
   test.each([
-    ['al marcar la conexión (entrar)', async () => {
+    ['on marking the connection (sign in)', async () => {
       await markConnected(iphone.db)
       await syncNow(iphone.db, iphone.api)
     }],
-    ['al tocar "Sincronizar ahora"', () => retrySync(iphone.db, iphone.api)],
-    ['al arrancar una versión nueva de la app', async () => {
+    ['on tapping "Sincronizar ahora"', () => retrySync(iphone.db, iphone.api)],
+    ['on starting a new version of the app', async () => {
       await retryAfterUpdate(iphone.db, 'version-2')
       await syncNow(iphone.db, iphone.api)
     }],

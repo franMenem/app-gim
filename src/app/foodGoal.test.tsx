@@ -178,7 +178,7 @@ test.each([['Guardar'], ['Usar sin objetivo']])('if "%s" fails it says so, witho
   await repos.food.setGoal('2026-03-01', 2000)
   const app = await openGoal()
   await type(app, '2300')
-  const put = vi.spyOn(db.calorieGoals, 'put').mockRejectedValue(new Error('sin lugar'))
+  const put = vi.spyOn(db.calorieGoals, 'put').mockRejectedValue(new Error('no space'))
   await app.user.click(button(name))
   expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
   expect(await field()).toHaveValue('2300')
@@ -231,8 +231,8 @@ describe.each([['Guardar'], ['Usar sin objetivo']])('"%s", opened from yesterday
   }
 
   test.each([
-    ['40 minutos', new Date(2026, 2, 10, 12, 40), TODAY],
-    ['hasta el día siguiente', new Date(2026, 2, 11, 9, 0), '2026-03-11'],
+    ['40 minutes', new Date(2026, 2, 10, 12, 40), TODAY],
+    ['until the next day', new Date(2026, 2, 11, 9, 0), '2026-03-11'],
   ])('after %s hidden it goes to today, and logs there', async (_time, when, today) => {
     const app = await leave(when)
     expect(app.location()).toBe('/comida')

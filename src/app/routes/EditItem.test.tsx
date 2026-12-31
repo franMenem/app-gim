@@ -347,7 +347,7 @@ describe('open session and edge cases', () => {
   })
 
   test('if it cannot be saved it warns and does not navigate', async () => {
-    const failing = vi.spyOn(repos.routines, 'updateItem').mockRejectedValueOnce(new Error('disco lleno'))
+    const failing = vi.spyOn(repos.routines, 'updateItem').mockRejectedValueOnce(new Error('disk full'))
     const { user, currentPath } = renderEditor(press.id)
     await screen.findByLabelText('Nombre')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -423,7 +423,7 @@ describe('new exercise', () => {
   })
 
   test('if it cannot be saved it warns and adds nothing', async () => {
-    vi.spyOn(repos.routines, 'addItem').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.routines, 'addItem').mockRejectedValue(new Error('failure'))
     const { user, currentPath } = renderNew()
     await user.type(await screen.findByLabelText('Nombre'), 'Remo')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))

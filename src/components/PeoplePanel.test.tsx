@@ -100,12 +100,12 @@ test('starts closed and is requested on opening; it is not saved on the device',
   expect(JSON.stringify([{ ...localStorage }, await db.meta.toArray()])).not.toContain('beto')
 })
 
-test.each(['al abrirla', 'en una acción'])('if the server no longer recognizes it (%s), Account asks for the password', async when => {
-  const { user } = when === 'al abrirla' ? await renderAccount() : await openPeople()
+test.each(['on opening it', 'on an action'])('if the server no longer recognizes it (%s), Account asks for the password', async when => {
+  const { user } = when === 'on opening it' ? await renderAccount() : await openPeople()
   await screen.findByRole('button', { name: 'Personas' })
   await settle()
   device.cookie = undefined
-  await user.click(screen.getByRole('button', { name: when === 'al abrirla' ? 'Personas' : 'Invitar a alguien' }))
+  await user.click(screen.getByRole('button', { name: when === 'on opening it' ? 'Personas' : 'Invitar a alguien' }))
   expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument()
 })
 

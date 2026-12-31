@@ -110,7 +110,7 @@ describe('errors', () => {
 
   test.each([
     ['login', 200, '<html>', (api: ReturnType<typeof createAccountsApi>) => api.login('a', 'b')],
-    ['login sin id', 200, { account: { username: 'ana', isOwner: false } }, api => api.login('a', 'b')],
+    ['login without id', 200, { account: { username: 'ana', isOwner: false } }, api => api.login('a', 'b')],
     ['checkLink', 200, { kind: 'otro' }, api => api.checkLink('t')],
     ['people', 200, { people: [account], pendingInvites: 0 }, api => api.people()],
     ['invite', 200, { token: 't' }, api => api.invite()],

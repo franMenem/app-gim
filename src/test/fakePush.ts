@@ -37,7 +37,7 @@ export function fakePush({ permission = 'default' as NotificationPermission } = 
   const manager = {
     getSubscription: vi.fn(async () => state.subscription),
     subscribe: vi.fn(async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
-      if (!state.gesture) throw new DOMException('sin toque', 'NotAllowedError')
+      if (!state.gesture) throw new DOMException('no tap', 'NotAllowedError')
       const key = btoa(String.fromCharCode(...options.applicationServerKey))
       return (state.subscription ??= subscription(key))
     }),

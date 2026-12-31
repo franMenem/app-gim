@@ -127,7 +127,7 @@ describe('detecting a new version', () => {
   test('findUpdate with no new version or offline says no', async () => {
     const { registration } = start()
     expect(await findUpdate()).toBe(false)
-    registration.update.mockRejectedValue(new Error('sin señal'))
+    registration.update.mockRejectedValue(new Error('offline'))
     expect(await findUpdate()).toBe(false)
   })
 
@@ -214,7 +214,7 @@ describe('detecting a new version', () => {
 
   test('a failed check does not use up the limit, and goes unnoticed', async () => {
     const { registration, state } = start()
-    registration.update.mockRejectedValueOnce(new TypeError('sin señal'))
+    registration.update.mockRejectedValueOnce(new TypeError('offline'))
     await expect(checkForUpdate()).resolves.toBeUndefined()
     await checkForUpdate()
     expect(registration.update).toHaveBeenCalledTimes(2)
@@ -263,7 +263,7 @@ describe('detecting a new version', () => {
 
   test('if that request fails, the next check makes another', async () => {
     const { registration } = start()
-    registration.update.mockRejectedValueOnce(new TypeError('sin señal'))
+    registration.update.mockRejectedValueOnce(new TypeError('offline'))
     await Promise.all([checkForUpdate(), checkForUpdate()])
     expect(registration.update).toHaveBeenCalledTimes(1)
     await checkForUpdate()
@@ -286,7 +286,7 @@ describe('detecting a new version', () => {
     expect(renderHook(() => useUpdateState()).result.current).toBe('none')
   })
 
-  test('checks when the app becomes visible again and when back online, not when hidden', async () => {
+  test('checks when the app becomes visible again, not when hidden', async () => {
     const { registration } = start()
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     document.dispatchEvent(new Event('visibilitychange'))

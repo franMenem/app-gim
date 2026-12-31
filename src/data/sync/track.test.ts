@@ -411,8 +411,8 @@ describe('pending records', () => {
     const before = await photo()
     const stamp = await meta.get('lastStamp')
 
-    vi.spyOn(db.routineItems, 'bulkAdd').mockRejectedValueOnce(new Error('disco lleno'))
-    await expect(routines.importDraft(sampleDraft(), 'Otra')).rejects.toThrow('disco lleno')
+    vi.spyOn(db.routineItems, 'bulkAdd').mockRejectedValueOnce(new Error('disk full'))
+    await expect(routines.importDraft(sampleDraft(), 'Otra')).rejects.toThrow('disk full')
     expect(await db.outbox.count()).toBe(0)
     expect(await photo()).toEqual(before)
     expect(await meta.get('lastStamp')).toBe(stamp)
@@ -421,10 +421,10 @@ describe('pending records', () => {
   test('if recording fails, the data is not left either', async () => {
     const s = await open()
     await db.outbox.clear()
-    vi.spyOn(db.outbox, 'bulkPut').mockRejectedValue(new Error('disco lleno'))
+    vi.spyOn(db.outbox, 'bulkPut').mockRejectedValue(new Error('disk full'))
 
-    await expect(aSet(s.id)).rejects.toThrow('disco lleno')
-    await expect(sessions.setOverrides(s.id, { swaps: { x: 'y' }, joins: [] })).rejects.toThrow('disco lleno')
+    await expect(aSet(s.id)).rejects.toThrow('disk full')
+    await expect(sessions.setOverrides(s.id, { swaps: { x: 'y' }, joins: [] })).rejects.toThrow('disk full')
 
     expect(await db.setLogs.count()).toBe(0)
     expect((await sessions.getOpen())?.overrides).toEqual({ swaps: {}, joins: [] })
@@ -616,11 +616,11 @@ describe('upgrading an already installed database', () => {
     let calls = 0
     const real = crypto.randomUUID.bind(crypto)
     const spy = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
-      if (++calls === 4) throw new Error('falla en el upgrade')
+      if (++calls === 4) throw new Error('failure in the upgrade')
       return real()
     })
     const broken = new GymDb(NAME)
-    await expect(broken.open()).rejects.toThrow('falla en el upgrade')
+    await expect(broken.open()).rejects.toThrow('failure in the upgrade')
     broken.close()
     spy.mockRestore()
 

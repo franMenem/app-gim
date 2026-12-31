@@ -352,7 +352,7 @@ describe('week', () => {
   })
 
   test('if it cannot be saved, it warns', async () => {
-    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderRoutine()
     await user.click(await more())
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el cambio. Probá de nuevo.')

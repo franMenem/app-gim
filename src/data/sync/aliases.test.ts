@@ -68,13 +68,13 @@ describe('two devices', () => {
     expect(await reps(computer, 'Sentadilla')).toEqual([7])
   })
 
-  test.each(['las series', 'la equivalencia'])('gives the same result whichever arrives first: %s', async (first) => {
+  test.each(['the sets', 'the alias'])('gives the same result whichever arrives first: %s', async (first) => {
     const { tree, session } = await both()
     const item = tree.days[0].items[0]
     await rename(iphone, item.id, 'Sentadilla')
     later()
     await tick(computer, session.id, item.id, 1, { exerciseName: item.name, reps: 7 })
-    for (const device of first === 'las series' ? [computer, iphone] : [iphone, computer]) await sync(device)
+    for (const device of first === 'the sets' ? [computer, iphone] : [iphone, computer]) await sync(device)
     await settle()
     expect(await reps(computer, 'Sentadilla')).toEqual([7])
   })

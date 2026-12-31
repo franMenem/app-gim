@@ -455,7 +455,7 @@ async function measure(page: Page, screen: string, width: number): Promise<void>
           const { left, right } = el.getBoundingClientRect()
           return `${el.tagName}.${el.getAttribute('class')} ${Math.round(left)}-${Math.round(right)} (${el.scrollWidth}) ${el.textContent?.slice(0, 30)}`
         }),
-      view: `${window.innerWidth}x${window.innerHeight}, escala ${window.visualViewport?.scale}`,
+      view: `${window.innerWidth}x${window.innerHeight}, scale ${window.visualViewport?.scale}`,
       short: controls
         // links inside a sentence are text, not buttons
         .filter((el) => !(el.tagName === 'A' && el.parentElement?.tagName === 'P'))
@@ -463,11 +463,11 @@ async function measure(page: Page, screen: string, width: number): Promise<void>
         .filter((c) => c.height > 0 && c.height < 43.5),
     }
   }, width)
-  const where = `${screen} a ${width} px`
+  const where = `${screen} at ${width} px`
   expect.soft(found.inner, `${where}: ${found.view}`).toBe(width)
-  expect.soft(found.scroll, `${where}: desborde horizontal`).toBeLessThanOrEqual(width)
-  expect.soft(found.outside, `${where}: se sale de la pantalla`).toEqual([])
-  expect.soft(found.short, `${where}: menos de 44 px de alto`).toEqual([])
+  expect.soft(found.scroll, `${where}: horizontal overflow`).toBeLessThanOrEqual(width)
+  expect.soft(found.outside, `${where}: goes off screen`).toEqual([])
+  expect.soft(found.short, `${where}: less than 44 px tall`).toEqual([])
 }
 
 test('at 390 and 320 px, an 80-character name without spaces does not overflow and the buttons are 44 px', async ({ browser }) => {
@@ -494,7 +494,7 @@ test('at 390 and 320 px, an 80-character name without spaces does not overflow a
     })
     await takenButton(today(page)).click()
     await expect(undoButton(today(page))).toBeVisible()
-    await measure(page, 'Hoy, ya tomado', width)
+    await measure(page, 'Today, already taken', width)
 
     await visit('Avisos', '/avisos', async () => {
       await name()
@@ -502,18 +502,18 @@ test('at 390 and 320 px, an 80-character name without spaces does not overflow a
     })
     await onPhone.click()
     await expect(page.getByRole('button', { name: 'Mandar uno de prueba' })).toBeVisible()
-    await measure(page, 'Avisos prendidos', width)
+    await measure(page, 'Reminders turned on', width)
     await onPhone.click()
     await expect(onPhone).not.toBeChecked()
 
     await visit('El aviso de la notificación', `/avisos?aviso=${id}&dia=${TODAY}`, name)
     await visit('Nuevo aviso', '/avisos/nuevo', () => expect(page.getByLabel('Qué te recuerdo')).toBeVisible())
     await page.getByLabel('Qué te recuerdo').fill(NAME)
-    await measure(page, 'Nuevo aviso, escrito', width)
+    await measure(page, 'New reminder, filled in', width)
     await visit('Cambiar aviso', `/avisos/${id}`, () => expect(page.getByLabel('Qué te recuerdo')).toHaveValue(NAME))
     await page.getByRole('button', { name: 'Borrar aviso' }).click()
     await expect(page.getByRole('dialog', { name: 'Borrar aviso' })).toBeVisible()
-    await measure(page, 'Confirmar el borrado', width)
+    await measure(page, 'Confirm the deletion', width)
     await visit('Historial', '/avisos/historial', () => expect(page.getByText('Tomado 1 día en diciembre')).toBeVisible())
 
     await page.goto('/')
@@ -527,7 +527,7 @@ test('at 390 and 320 px, an 80-character name without spaces does not overflow a
     await resize(page, width)
     await page.goto('/')
     await expect(today(page)).toContainText(NAME)
-    await measure(page, 'Hoy con rutina', width)
+    await measure(page, 'Today with a routine', width)
   }
 })
 
@@ -561,7 +561,7 @@ for (const width of [390, 320]) {
     await addTracked(page, 'Creatina', '300')
     await expect(row(page, 'Creatina')).toContainText('9:00, 15:00 y 21:00 · todos los días')
     await expect(account(page, 'Creatina')).toContainText('Quedan 300 g · 20 días')
-    await shot(page, 'mis-avisos')
+    await shot(page, 'my-reminders')
 
     await toToday(page)
     const rowsToday = today(page).getByRole('listitem')
@@ -581,7 +581,7 @@ for (const width of [390, 320]) {
     await toList(page)
     await page.getByRole('link', { name: /^Historial/ }).click()
     await expect(page.getByRole('img', { name: '16: hoy, tomado 2 de 3' })).toHaveText('2/3')
-    await shot(page, 'historial')
+    await shot(page, 'history')
 
     await page.goto('/avisos')
     await account(page, 'Creatina').click()
@@ -589,10 +589,10 @@ for (const width of [390, 320]) {
     await page.getByLabel('¿Cuánto tenés ahora?').fill('45')
     await page.getByRole('button', { name: 'Guardar' }).click()
     await expect(page.getByText('Alcanza para 3 días de toma')).toBeVisible()
-    await shot(page, 'cuenta')
+    await shot(page, 'account')
     await page.goto('/')
     await expect(page.getByText('Te queda Creatina para 3 días. Comprá más.')).toBeVisible()
-    await shot(page, 'hoy')
+    await shot(page, 'today')
 
     await page.getByRole('link', { name: 'Ver la cuenta de Creatina' }).click()
     await page.getByRole('button', { name: 'Compré más' }).click()

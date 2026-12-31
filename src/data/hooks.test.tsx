@@ -213,7 +213,7 @@ describe('1RM', () => {
   })
 
   test('useCurrentMaxes: if they cannot be read it is left with an empty map and the screen carries on', async () => {
-    const broken = { ...repos, maxes: { ...repos.maxes, list: () => Promise.reject(new Error('base rota')) } }
+    const broken = { ...repos, maxes: { ...repos.maxes, list: () => Promise.reject(new Error('broken database')) } }
     const { result } = renderHook(() => useCurrentMaxes(), {
       wrapper: ({ children }) => <ReposProvider repos={broken}>{children}</ReposProvider>,
     })

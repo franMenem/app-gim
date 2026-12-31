@@ -336,16 +336,16 @@ describe('restoring a file from each era', () => {
   }
 
   test.each([
-    ['sin RM, avisos, comida, nombres anteriores, agua, dieta, carreras, perfil ni análisis', [...ADDED]],
-    ['sin avisos, comida, nombres anteriores, agua, dieta, carreras ni perfil', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
-    ['sin comida, nombres anteriores, agua, dieta, carreras ni perfil', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
-    ['sin nombres anteriores, agua, dieta, carreras ni perfil', ['exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
-    ['sin agua, dieta, carreras ni perfil', [...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
-    ['sin dieta, carreras ni perfil', [...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
-    ['sin carreras ni perfil', ['runs' as const, ...PROFILE, 'labReports' as const]],
-    ['sin perfil', [...PROFILE, 'labReports' as const]],
-    ['sin análisis', ['labReports' as const]],
-    ['con todo', []],
+    ['without 1RMs, reminders, food, previous names, water, diet, runs, profile or lab reports', [...ADDED]],
+    ['without reminders, food, previous names, water, diet, runs or profile', [...REMINDERS, ...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['without food, previous names, water, diet, runs or profile', [...FOOD, 'exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['without previous names, water, diet, runs or profile', ['exerciseAliases' as const, ...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['without water, diet, runs or profile', [...WATER, ...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['without diet, runs or profile', [...DIET, 'runs' as const, ...PROFILE, 'labReports' as const]],
+    ['without runs or profile', ['runs' as const, ...PROFILE, 'labReports' as const]],
+    ['without profile', [...PROFILE, 'labReports' as const]],
+    ['without lab reports', ['labReports' as const]],
+    ['with everything', []],
   ])('%s: what it brings is replaced and what it does not bring stays the same', async (_, missing: Array<(typeof ADDED)[number]>) => {
     await seed()
     await finishOpen()
@@ -406,8 +406,8 @@ describe('backup and 1RM', () => {
   })
 
   test.each([
-    ['con cuenta', true],
-    ['sin cuenta', false],
+    ['with an account', true],
+    ['as a guest', false],
   ])('a backup older than 1RMs, %s, touches neither their rows nor their pending records', async (_name, connected) => {
     if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await add(61)
@@ -479,8 +479,8 @@ describe('backup and food', () => {
   })
 
   test.each([
-    ['con cuenta', true],
-    ['sin cuenta', false],
+    ['with an account', true],
+    ['as a guest', false],
   ])('a backup without the keys, %s, touches neither the rows nor what is pending', async (_name, connected) => {
     if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await seedFood()
@@ -742,8 +742,8 @@ describe('backup and runs', () => {
 
 describe('backup reminder: the profile', () => {
   test.each([
-    ['una lesión', () => createRepos().profile.addInjury('Codo')],
-    ['un peso', () => createRepos().profile.setWeight('2026-10-20', 80)],
+    ['an injury', () => createRepos().profile.addInjury('Codo')],
+    ['a weight', () => createRepos().profile.setWeight('2026-10-20', 80)],
   ])('%s added after the last backup asks for it', async (_, add) => {
     freezeAt('2026-10-01T10:00:00.000Z')
     await markBackupDone(new Date())

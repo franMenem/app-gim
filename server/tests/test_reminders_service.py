@@ -207,7 +207,7 @@ def test_the_first_50_active_reminders_by_id_are_planned(world):
         lambda w: w.run("update reminders set deleted_at = now()"),
         lambda w: w.reminder(days=[2]),
     ],
-    ids=["pausado", "borrado", "otro día"],
+    ids=["paused", "deleted", "other day"],
 )
 def test_planning_removes_future_pending_ones_that_no_longer_apply(ready, change):
     change(ready)
@@ -282,7 +282,7 @@ def test_queue_that_is_down_stops_at_the_first_failure_and_does_not_raise(world,
     world.reminder("a1", "09:00")
     world.reminder("a2", "10:00")
     world.plan()
-    gates.queue_error = RuntimeError("sin cola")
+    gates.queue_error = RuntimeError("no queue")
     world.enqueue()
     assert len(gates.timeouts) == 1
     assert not any(row[4] for row in world.rows())
@@ -342,7 +342,7 @@ def test_rings_on_both_phones(ready, gates):
         lambda w: w.run("update accounts set session_version = 2"),  # the password was changed on another device
         lambda w: w.run("update push_devices set gone_at = now()"),
     ],
-    ids=["pausado", "borrado", "sin fila", "otra hora", "otro día", "tomado", "suspendida", "sesión", "baja"],
+    ids=["paused", "deleted", "no row", "other time", "other day", "taken", "suspended", "session", "deactivated"],
 )
 def test_what_no_longer_applies_is_skipped(ready, gates, change):
     change(ready)
@@ -580,14 +580,14 @@ def test_one_accounts_failure_does_not_stop_the_others(world, gates, make_accoun
 
     def fail_first(conn, owner_id, now):
         if owner_id == world.owner:
-            raise RuntimeError("esta cuenta falla")
+            raise RuntimeError("this account fails")
         original(conn, owner_id, now)
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(service, "plan_rows", fail_first)
         world.run_all(at("08:00"))
     assert gates.published == [(other.id, at("09:00"))]
-    assert "falla" in caplog.text or "RuntimeError" in caplog.text
+    assert "fails" in caplog.text or "RuntimeError" in caplog.text
 
 
 def test_the_queue_budget_in_the_run_is_shared_by_all_accounts(world, gates, make_account, monkeypatch):
@@ -653,11 +653,11 @@ def test_syncing_a_reminder_plans_and_queues_it(phone, gates):
 
 
 def test_non_reminder_changes_do_not_plan_but_still_queue_what_is_missing(phone, gates, monkeypatch):
-    gates.queue_error = RuntimeError("sin cola")
+    gates.queue_error = RuntimeError("no queue")
     assert phone.sync(put("reminders", reminder()))["rejected"] == []
     assert [r[4] for r in phone.rows()] == [False]
     gates.queue_error = None
-    monkeypatch.setattr(service, "plan_rows", lambda *_: pytest.fail("no había avisos en el lote"))
+    monkeypatch.setattr(service, "plan_rows", lambda *_: pytest.fail("there were no reminders in the batch"))
     phone.sync(put("routines", routine()))
     assert [r[4] for r in phone.rows()] == [True]
     assert len(gates.published) == 1
@@ -684,7 +684,7 @@ def test_if_planning_fails_the_sync_still_saves(phone, monkeypatch):
 
 def test_if_queuing_fails_because_of_the_database_the_sync_still_responds(phone, monkeypatch):
     def broken(*_):
-        raise psycopg.OperationalError("se cortó")
+        raise psycopg.OperationalError("connection dropped")
 
     monkeypatch.setattr(service, "_unqueued", broken)
     assert phone.sync(put("reminders", reminder()))["rejected"] == []

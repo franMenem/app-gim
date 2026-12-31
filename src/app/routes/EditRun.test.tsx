@@ -142,7 +142,7 @@ describe('from Today', () => {
 
   test('if saving fails it says so and it can be retried', async () => {
     const real = repos.runs.save
-    const spy = vi.spyOn(repos.runs, 'save').mockRejectedValueOnce(new Error('sin lugar'))
+    const spy = vi.spyOn(repos.runs, 'save').mockRejectedValueOnce(new Error('no space'))
     const { user, currentPath } = render()
     await ready()
     await user.type(field('Nombre'), 'Rodaje')

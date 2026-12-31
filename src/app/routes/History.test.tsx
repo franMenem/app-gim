@@ -509,7 +509,7 @@ describe('estimated 1RM chart', () => {
 describe('if the 1RMs cannot be read', () => {
   test('the history shows as usual, without the "Tu RM" card or the list', async () => {
     await addSession('Press banca', 'p1', 2, [[55, 5]])
-    vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('base rota'))
+    vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('broken database'))
     renderHistory('press banca')
     expect(await screen.findByRole('list', { name: 'Sesiones' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Tu RM' })).not.toBeInTheDocument()
@@ -562,7 +562,7 @@ describe('"Tus RM" list', () => {
   })
 
   test('if it cannot be deleted it warns and the row stays', async () => {
-    vi.spyOn(repos.maxes, 'remove').mockRejectedValue(new Error('base rota'))
+    vi.spyOn(repos.maxes, 'remove').mockRejectedValue(new Error('broken database'))
     const { user } = renderHistory('press banca')
     await maxCard()
     await user.click(within(rows()[0]).getByRole('button', { name: /Borrar RM de/ }))

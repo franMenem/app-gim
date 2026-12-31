@@ -63,10 +63,10 @@ async function searchNumber(page: Page, code: string): Promise<void> {
 test('number typed by hand at 320 px', async ({ browser }) => {
   const { page } = await connected(browser, sized(320, 568))
   await openScan(page)
-  await noSideScroll(page, 'escanear')
+  await noSideScroll(page, 'scan')
 
   await searchNumber(page, '7790000000010')
-  await noSideScroll(page, 'cantidad')
+  await noSideScroll(page, 'amount')
   await page.getByRole('button', { name: 'Anotar', exact: true }).click()
 
   const dinner = page.getByRole('region', { name: 'Cena' })

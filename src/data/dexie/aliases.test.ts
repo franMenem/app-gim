@@ -262,7 +262,7 @@ describe('with aliases', () => {
     const press = await find('Jueves', 1)
     const edit: ItemEdit = { name: { openedWith: press.name }, keepAlternatives: true }
     const asked = await routines.updateItem({ ...press, name: 'Sentadila' }, edit)
-    if (asked.status !== 'question') throw new Error('tenía que preguntar')
+    if (asked.status !== 'question') throw new Error('it should have asked')
     await rename('Lunes', 0, 'Hack', 'same')
     const before = await picture()
     const result = await routines.updateItem({ ...press, name: 'Sentadila' },
@@ -294,8 +294,8 @@ describe('with aliases', () => {
 })
 
 test.each([
-  ['de dos', ['Dos', 'Uno'], 'dos'],
-  ['de tres', ['Dos', 'Tres', 'Uno'], 'dos'],
+  ['of two', ['Dos', 'Uno'], 'dos'],
+  ['of three', ['Dos', 'Tres', 'Uno'], 'dos'],
 ])('with a cycle %s, separating does not join them again', async (_, chain, key) => {
   const full = ['Uno', ...chain]
   for (let i = 0; i + 1 < full.length; i++) {
@@ -363,7 +363,7 @@ describe('with the editor open', () => {
 
   test('if it fails halfway nothing is left written', async () => {
     const before = await picture()
-    vi.spyOn(db.exerciseAliases, 'put').mockRejectedValueOnce(new Error('sin lugar'))
+    vi.spyOn(db.exerciseAliases, 'put').mockRejectedValueOnce(new Error('no space'))
     await expect(rename('Lunes', 0, 'Sentadilla', 'same')).rejects.toThrow()
     expect(await picture()).toEqual(before)
     expect(await table()).toEqual([])
@@ -381,9 +381,9 @@ describe('renaming a bodyweight exercise', () => {
   })
 
   test.each([
-    ['uno marcado y el otro no', true, false, true],
-    ['los dos marcados', true, true, false],
-    ['ninguno', false, false, false],
+    ['one marked and the other not', true, false, true],
+    ['both marked', true, true, false],
+    ['neither', false, false, false],
   ])('when merging, %s: the question knows it', async (_, old, next, mixed) => {
     const { profile } = createRepos()
     await profile.setMarked('Sentadila', old)
@@ -395,13 +395,13 @@ describe('renaming a bodyweight exercise', () => {
     expect(result.question.mixedBody ?? false).toBe(mixed)
   })
 
-  test.each(['marcado antes de renombrar', 'marcado después'])('%s: on separating, both still count bodyweight', async (when) => {
+  test.each(['marked before renaming', 'marked afterwards'])('%s: on separating, both still count bodyweight', async (when) => {
     const { profile } = createRepos()
     await profile.setWeight('2026-01-01', 80)
     await addMax('Sentadila', 30)
-    if (when === 'marcado antes de renombrar') await profile.setMarked('Sentadila', true)
+    if (when === 'marked before renaming') await profile.setMarked('Sentadila', true)
     await rename('Lunes', 0, 'Sentadilla', 'same')
-    if (when === 'marcado después') await profile.setMarked('Sentadilla', true)
+    if (when === 'marked afterwards') await profile.setMarked('Sentadilla', true)
     await db.outbox.clear()
     await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
 

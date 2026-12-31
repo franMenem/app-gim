@@ -79,18 +79,18 @@ def test_database_already_up_to_007_adds_previous_names(empty_pg, monkeypatch, t
 
 
 def test_with_the_table_in_use_the_migration_gives_up_by_itself_and_can_be_rerun(empty_pg, monkeypatch, tmp_path):
-    (tmp_path / "001_base.sql").write_text("create table en_uso (id int)", encoding="utf-8")
+    (tmp_path / "001_base.sql").write_text("create table in_use (id int)", encoding="utf-8")
     # the first statement goes through and the second is left waiting: neither one may remain
-    (tmp_path / "002_cambio.sql").write_text("create table nueva (id int); alter table en_uso add column x int", encoding="utf-8")
+    (tmp_path / "002_change.sql").write_text("create table new_table (id int); alter table in_use add column x int", encoding="utf-8")
     monkeypatch.setattr("server.migrate.MIGRATIONS", tmp_path)
     monkeypatch.setenv("DATABASE_URL_UNPOOLED", empty_pg)
     with psycopg.connect(empty_pg, autocommit=True) as conn:
         conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")
-        conn.execute("create table en_uso (id int)")
+        conn.execute("create table in_use (id int)")
         conn.execute("insert into schema_migrations (name) values ('001_base.sql')")
 
     with psycopg.connect(empty_pg) as app:
-        app.execute("select * from en_uso")  # the transaction stays open, like a request in progress
+        app.execute("select * from in_use")  # the transaction stays open, like a request in progress
         # if it did not give up by itself it would keep waiting: this way the test fails instead of hanging
         release = threading.Timer(15, app.rollback)
         release.start()
@@ -107,8 +107,8 @@ def test_with_the_table_in_use_the_migration_gives_up_by_itself_and_can_be_rerun
     assert 4 < waited < 12
     assert [name for name, _ in applied(empty_pg)] == ["001_base.sql"]
     with psycopg.connect(empty_pg) as conn:
-        assert conn.execute("select to_regclass('nueva')").fetchone() == (None,)
-    assert migrate(empty_pg) == ["002_cambio.sql"]
+        assert conn.execute("select to_regclass('new_table')").fetchone() == (None,)
+    assert migrate(empty_pg) == ["002_change.sql"]
 
 
 def test_columns_match_the_models(pg):

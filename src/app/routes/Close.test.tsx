@@ -252,7 +252,7 @@ describe('session without any set', () => {
   })
 
   test('if it cannot be discarded, it warns and the session stays', async () => {
-    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('failure'))
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
     expect(await screen.findByText('No se pudo descartar la sesión. Probá de nuevo.')).toBeInTheDocument()
@@ -350,7 +350,7 @@ describe('1RM suggestion', () => {
   })
 
   test('if it cannot be saved it warns and lets you retry', async () => {
-    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('falla'))
+    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderClose()
     const squatCard = await card('Back Squat')
     await user.click(squatCard.getByRole('button', { name: 'Actualizar' }))
@@ -369,7 +369,7 @@ describe('1RM suggestion', () => {
   })
 
   test('if the 1RMs cannot be read, it suggests nothing and closing the workout still works', async () => {
-    const list = vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('falla'))
+    const list = vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('failure'))
     const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Guardar y terminar' }))
     await waitFor(() => expect(currentPath()).toBe('/'))

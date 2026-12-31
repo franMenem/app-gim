@@ -38,12 +38,12 @@ describe('Open Food Facts lookup', () => {
   test.each<[string, () => Promise<Response>]>([
     ['429', async () => reply('', 429)],
     ['503', async () => reply('', 503)],
-    ['404 con HTML', async () => reply('<html>', 404)],
-    ['fetch que rechaza', async () => { throw new TypeError('Failed to fetch') }],
-    ['200 con HTML', async () => reply('<html>')],
-    ['200 sin product', async () => reply({ status: 'success' })],
-    ['200 con null', async () => reply('null')],
-    ['500 con product', async () => reply(found(), 500)],
+    ['404 with HTML', async () => reply('<html>', 404)],
+    ['fetch that rejects', async () => { throw new TypeError('Failed to fetch') }],
+    ['200 with HTML', async () => reply('<html>')],
+    ['200 without product', async () => reply({ status: 'success' })],
+    ['200 with null', async () => reply('null')],
+    ['500 with product', async () => reply(found(), 500)],
   ])('%s: it is not responding', async (_, answer) => {
     fetchMock.mockImplementation(answer)
     expect(await fetchOffProduct(CODE)).toEqual({ kind: 'unavailable' })
@@ -57,7 +57,7 @@ describe('Open Food Facts lookup', () => {
 
   /** A request that never responds: only the signal cuts it off. */
   const hang = () => fetchMock.mockImplementation((_, init) => new Promise<Response>((_, reject) => {
-    init!.signal!.addEventListener('abort', () => reject(new DOMException('cortado', 'AbortError')))
+    init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
   }))
 
   test('waits up to 8 s', async () => {

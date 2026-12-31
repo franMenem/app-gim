@@ -7,7 +7,7 @@ const raw = (nutriments: Raw = {}, rest: Raw = {}) => ({ nutriments: { 'energy-k
 
 function ok(input: unknown): OffProduct {
   const parsed = parseOffProduct(CODE, input)
-  if (parsed.kind !== 'ok') throw new Error('sin calorías')
+  if (parsed.kind !== 'ok') throw new Error('no calories')
   return parsed.product
 }
 const energy = (nutriments: Raw) => parseOffProduct(CODE, { nutriments })
@@ -24,10 +24,10 @@ describe('calories', () => {
   })
 
   test.each<[string, Raw]>([
-    ['sin energía', {}],
-    ['vacía', { 'energy-kcal_100g': '' }],
-    ['negativa', { 'energy-kcal_100g': -1 }],
-    ['más que el aceite', { 'energy-kcal_100g': 902.1 }],
+    ['no energy', {}],
+    ['empty', { 'energy-kcal_100g': '' }],
+    ['negative', { 'energy-kcal_100g': -1 }],
+    ['more than oil', { 'energy-kcal_100g': 902.1 }],
   ])('%s is "sin calorías"', (_, nutriments) => expect(energy(nutriments).kind).toBe('noKcal'))
 
   test.each([902, 0])('%s is valid', (kcal) => expect(ok(raw({ 'energy-kcal_100g': kcal })).kcal).toBe(kcal))

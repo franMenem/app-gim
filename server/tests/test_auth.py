@@ -140,7 +140,7 @@ def test_lone_surrogate_in_the_password_does_not_break_the_server(client, ana):
 def test_password_over_128_characters_gets_401_without_computing_scrypt(client, ana, monkeypatch):
     from server import passwords
 
-    monkeypatch.setattr(passwords.hashlib, "scrypt", lambda *a, **k: pytest.fail("se calculó scrypt"))
+    monkeypatch.setattr(passwords.hashlib, "scrypt", lambda *a, **k: pytest.fail("scrypt was computed"))
     for username in ["ana", "nadie"]:
         response = login(client, username, "x" * 129)
         assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
@@ -387,7 +387,7 @@ def test_current_account_tells_whether_the_session_is_still_valid(ana, pg, chang
 def test_huge_text_is_rejected_without_inspecting_or_echoing_it(client, ana, monkeypatch, path, body):
     """Normalizing a million characters takes more than a second: the length is checked first."""
     assert login(client).status_code == 200
-    monkeypatch.setattr(passwords, "_normalize", lambda _: pytest.fail("se normalizó"))
+    monkeypatch.setattr(passwords, "_normalize", lambda _: pytest.fail("it was normalized"))
     response = client.post(path, json=body, headers={"X-Account": ana.id})
     assert response.status_code == 422
     assert response.json() == {"code": "invalid_request", "message": "Ese texto es demasiado largo."}

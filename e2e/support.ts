@@ -45,7 +45,7 @@ export async function kill(child: ChildProcess | undefined): Promise<void> {
 /** The API on `port`, with the test accounts and an empty database. */
 export async function startApi(port: number, env: Record<string, string> = {}): Promise<ChildProcess> {
   const health = `http://127.0.0.1:${port}/api/health`
-  expect(await isUp(health), `el puerto ${port} ya está ocupado`).toBe(false)
+  expect(await isUp(health), `port ${port} is already in use`).toBe(false)
   const api = spawn('uv', ['run', 'python', '-m', 'scripts.e2e_server'], {
     stdio: ['pipe', 'ignore', 'inherit'],
     env: { ...process.env, ...env, PORT: String(port) },

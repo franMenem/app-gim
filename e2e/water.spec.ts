@@ -131,12 +131,12 @@ test('screenshots at 390 and 320 px with reminders, buy notice and water, no hor
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         const nav = (await page.getByRole('navigation').boundingBox())!
         const box = (await buy.boundingBox())!
-        expect(box.y + box.height, `cartel de compra a ${width}`).toBeLessThanOrEqual(nav.y)
-        await page.screenshot({ path: info.outputPath(`hoy-abajo-${width}.png`) })
+        expect(box.y + box.height, `purchase notice at ${width}`).toBeLessThanOrEqual(nav.y)
+        await page.screenshot({ path: info.outputPath(`today-bottom-${width}.png`) })
         await page.evaluate(() => window.scrollTo(0, 0))
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} a ${width}`).toBeLessThanOrEqual(width)
-      await page.screenshot({ path: info.outputPath(`agua${path.replaceAll('/', '-')}-${width}.png`), fullPage: true })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}`).toBeLessThanOrEqual(width)
+      await page.screenshot({ path: info.outputPath(`water${path.replaceAll('/', '-')}-${width}.png`), fullPage: true })
     }
   }
 })

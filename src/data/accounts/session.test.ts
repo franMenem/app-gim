@@ -226,7 +226,7 @@ test('starting with an active account empties a transfer cut after activating', 
   const crash: Context = { ...c, openDb: name => {
     // the first two are the destination (copy and activate); the third, the source
     if (++calls <= 2) return open(name)
-    throw new Error('cerrada')
+    throw new Error('closed')
   } }
   await answer(crash, ana, true)
   closeApp()
@@ -244,7 +244,7 @@ test('a transfer to a recreated account, cut before copying, goes through whole 
   const next = cloud.recreate(ana.id)
   expect(await reenter(c, PASSWORD)).toEqual({ kind: 'recreated', account: next })
   // cut with the reserve made and nothing copied
-  const crash: Context = { ...c, openDb: () => { closeApp(); throw new Error('cerrada') } }
+  const crash: Context = { ...c, openDb: () => { closeApp(); throw new Error('closed') } }
   await answer(crash, next, true)
   expect(activeAccount()).toEqual(ana)
   c = page()
@@ -270,7 +270,7 @@ test('an interrupted transfer completes on signing in again, without asking, and
   // closes with everything copied and not activated
   const crash: Context = { ...c, storage: {
     getItem: (key: string) => localStorage.getItem(key),
-    setItem: () => { throw new Error('cerrada') },
+    setItem: () => { throw new Error('closed') },
   } as unknown as Storage }
   await answer(crash, ana, true)
   closeApp()
@@ -295,7 +295,7 @@ async function cutThenMore() {
   await enterAs('ana', c)
   const crash: Context = { ...c, storage: {
     getItem: (key: string) => localStorage.getItem(key),
-    setItem: () => { throw new Error('cerrada') },
+    setItem: () => { throw new Error('closed') },
   } as unknown as Storage }
   await answer(crash, ana, true)
   closeApp()
@@ -309,18 +309,18 @@ async function cutThenMore() {
 
 type Own = Awaited<ReturnType<typeof workout>>
 const CHANGES: Array<[string, (db: GymDb, own: Own) => Promise<unknown>]> = [
-  ['editar una serie', async (db, own) => {
+  ['editing a set', async (db, own) => {
     const [set] = await createSessionRepo(db).logsForSession(own.session.id)
     await createSessionRepo(db).updateSet({ ...set, weightKg: 77 })
   }],
-  ['agregar una serie a una sesión suya', (db, own) => createSessionRepo(db).logSet({
+  ['adding a set to one of their sessions', (db, own) => createSessionRepo(db).logSet({
     sessionId: own.session.id, exerciseName: 'Otro', setNumber: 1, reps: 3, doneAt: new Date().toISOString(),
   })],
-  ['tocar "Activar" en otra rutina', async (db, own) => {
+  ['tapping "Activar" on another routine', async (db, own) => {
     const other = (await createRoutineRepo(db).list()).find(r => r.id !== own.routine.id)!
     await createRoutineRepo(db).activate(other.id)
   }],
-  ['importar otra rutina', db => createRoutineRepo(db).importDraft(sampleDraft(), 'Nueva')],
+  ['importing another routine', db => createRoutineRepo(db).importDraft(sampleDraft(), 'Nueva')],
 ]
 
 /** The rows of Ana's routine and session, with what hangs from them. */
@@ -416,7 +416,7 @@ test('if copying fails nothing is activated, the reserve is rolled back and it c
   await enterAs('ana', c)
   const broken: Context = { ...c, openDb: name => {
     const db = open(name)
-    db.snapshots.add = () => { throw new Error('sin lugar') }
+    db.snapshots.add = () => { throw new Error('no space') }
     return db
   } }
   expect(await answer(broken, ana, true)).toEqual({ kind: 'failed', text: 'No se pudieron sumar tus datos. No se cambió nada.' })
@@ -596,8 +596,8 @@ test('a tab left on another account changes nothing: it reloads', async () => {
   expect(activeAccount()).toEqual(beto)
 })
 
-test.each(['con', 'sin'])('changing the password waits for the sync in progress (%s Web Locks)', async locks => {
-  if (locks === 'sin') uninstall()
+test.each(['with', 'without'])('changing the password waits for the sync in progress (%s Web Locks)', async locks => {
+  if (locks === 'without') uninstall()
   const c = await enteredAs('ana')
   let release!: () => void
   device.afterServer = path => (path === '/api/sync' ? new Promise<void>(resolve => { release = resolve }) : undefined)
@@ -745,7 +745,7 @@ test('signing out turns reminders off before switching accounts and reloading', 
 test('a failure in reminders does not prevent signing out, and if signing out is not possible they stay on', async () => {
   const c = await enteredAs('ana')
   await startSession(c.db)
-  const phone = phoneSpy(() => Promise.reject(new Error('roto')))
+  const phone = phoneSpy(() => Promise.reject(new Error('broken')))
   expect((await leave({ ...c, phone })).kind).toBe('failed')
   expect(phone.leave).not.toHaveBeenCalled()
   await c.db.sessions.clear()

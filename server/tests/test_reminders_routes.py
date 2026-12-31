@@ -281,7 +281,7 @@ def test_if_the_account_closes_sessions_midway_it_is_not_registered(world, api, 
 
 def test_if_planning_fails_nothing_is_left(world, api, env):
     def fail(*_):
-        raise RuntimeError("plan roto")
+        raise RuntimeError("broken plan")
 
     env.setattr(service, "plan_rows", fail)
     with pytest.raises(RuntimeError):

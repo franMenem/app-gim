@@ -8,7 +8,7 @@ afterEach(() => {
   uninstall = undefined
 })
 
-describe.each([['sin Web Locks', false], ['con Web Locks', true]])('%s', (_name, withLocks) => {
+describe.each([['without Web Locks', false], ['with Web Locks', true]])('%s', (_name, withLocks) => {
   const setUp = () => void (withLocks && (uninstall = installFakeLocks()))
 
   test('inTurn runs one at a time, in order, and a failure does not block the next one', async () => {
@@ -19,13 +19,13 @@ describe.each([['sin Web Locks', false], ['con Web Locks', true]])('%s', (_name,
       calls.push('entra')
       await new Promise<void>(resolve => { release = resolve })
       calls.push('termina')
-      throw new Error('falló')
+      throw new Error('failed')
     }, () => undefined)
     const second = inTurn(async () => void calls.push('sigue'), () => undefined)
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(calls).toEqual(['entra'])
     release()
-    await expect(first).rejects.toThrow('falló')
+    await expect(first).rejects.toThrow('failed')
     await second
     expect(calls).toEqual(['entra', 'termina', 'sigue'])
   })

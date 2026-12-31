@@ -59,7 +59,7 @@ beforeEach(async () => {
   answer.mockImplementation(async () => json({ product: product() }))
   fetchMock.mockImplementation(async (input: unknown) => {
     const url = String(input)
-    if (!url.includes('openfoodfacts')) throw new TypeError('sin red')
+    if (!url.includes('openfoodfacts')) throw new TypeError('no network')
     asked(url)
     return answer()
   })
@@ -200,19 +200,19 @@ describe('from a barcode to the amount', () => {
 
 describe('states', () => {
   test.each<[string, () => void, string, boolean]>([
-    ['código del comercio', () => {}, 'Es un código del comercio, no del producto.', false],
-    ['sin señal', () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false), 'Sin señal. Podés cargarlo desde la etiqueta.', true],
-    ['no está', () => answer.mockImplementation(async () => json({ result: { id: 'product_not_found' } }, 404)), MISSING, true],
-    ['sin calorías', () => answer.mockImplementation(async () => json({ product: product({ nutriments: {} }) })),
+    ['in-store code', () => {}, 'Es un código del comercio, no del producto.', false],
+    ['offline', () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false), 'Sin señal. Podés cargarlo desde la etiqueta.', true],
+    ['not found', () => answer.mockImplementation(async () => json({ result: { id: 'product_not_found' } }, 404)), MISSING, true],
+    ['no calories', () => answer.mockImplementation(async () => json({ product: product({ nutriments: {} }) })),
       `«${NAME}» está, pero sin calorías.`, true],
-    ['sin calorías ni nombre', () => answer.mockImplementation(async () => json({ product: { nutriments: {} } })),
+    ['no calories or name', () => answer.mockImplementation(async () => json({ product: { nutriments: {} } })),
       `«Producto ${CODE}» está, pero sin calorías.`, true],
-    ['caída', () => answer.mockImplementation(async () => json({}, 503)),
+    ['service down', () => answer.mockImplementation(async () => json({}, 503)),
       'Open Food Facts no está respondiendo. Esperá un minuto y probá de nuevo.', true],
   ])('%s', async (kind, prepare, text, withCode) => {
     prepare()
     const app = await openScan()
-    await search(app, kind === 'código del comercio' ? '2000000000015' : CODE)
+    await search(app, kind === 'in-store code' ? '2000000000015' : CODE)
     await waitFor(() => expect(status()).toContain(text))
     expect(camera()).not.toBeInTheDocument()
     const load = link('Cargarlo desde la etiqueta')
@@ -220,7 +220,7 @@ describe('states', () => {
     expect(load.compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(load).toHaveClass('bg-accent')
     expect(again).not.toHaveClass('bg-accent')
-    if (kind === 'código del comercio') expect(asked).not.toHaveBeenCalled()
+    if (kind === 'in-store code') expect(asked).not.toHaveBeenCalled()
 
     await app.user.click(load)
     expect(app.location()).toBe(`/comida/alimento?dia=${TODAY}&comida=cena`)
@@ -266,7 +266,7 @@ describe('states', () => {
   })
 
   test('if the reader fails to load only "Sacar una foto" is disabled, and "Escanear de nuevo" loads it again', async () => {
-    vi.mocked(loadReader).mockRejectedValueOnce(new Error('sin red'))
+    vi.mocked(loadReader).mockRejectedValueOnce(new Error('no network'))
     const app = renderApp(SCAN)
     expect(await screen.findByRole('button', { name: 'Escanear de nuevo' })).toBeInTheDocument()
     expect(status()).toContain(NO_READER)
@@ -313,8 +313,8 @@ describe('the photo', () => {
   })
 
   test.each<[string, () => void]>([
-    ['sin código', () => vi.mocked(readCode).mockResolvedValue(undefined)],
-    ['que no se puede leer', () => vi.mocked(readCode).mockRejectedValue(new Error('rota'))],
+    ['without a code', () => vi.mocked(readCode).mockResolvedValue(undefined)],
+    ['that cannot be read', () => vi.mocked(readCode).mockRejectedValue(new Error('broken'))],
   ])('photo %s', async (_, prepare) => {
     prepare()
     const app = await openScan()
@@ -335,7 +335,7 @@ describe('the photo', () => {
     const app = renderApp(SCAN)
     await app.user.click(await screen.findByRole('button', { name: 'Sacar una foto' }))
     await act(async () => void photo())
-    await act(async () => loading.reject(new Error('sin red')))
+    await act(async () => loading.reject(new Error('no network')))
     expect(status()).toContain(NO_READER)
     expect(status()).not.toContain(NO_CODE)
     expect(button('Escanear de nuevo')).toBeInTheDocument()

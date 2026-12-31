@@ -129,7 +129,7 @@ describe('1RM bottom sheet', () => {
   })
 
   test('if it cannot be saved it warns, does not close and lets you retry', async () => {
-    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('sin espacio'))
+    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('no space'))
     const { user, onClose } = setup({ estimate })
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el RM. Probá de nuevo.')

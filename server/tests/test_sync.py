@@ -372,7 +372,7 @@ def test_200_changes_go_in_with_few_queries(api, monkeypatch):
         return original(self, query, *args, **kwargs)
 
     monkeypatch.setattr(psycopg.Cursor, "execute", counting)
-    monkeypatch.setattr(psycopg.Cursor, "executemany", lambda *a, **k: pytest.fail("fila por fila"))
+    monkeypatch.setattr(psycopg.Cursor, "executemany", lambda *a, **k: pytest.fail("row by row"))
     changes = series(196) + FULL[:4]
     assert sync(api, 0, changes)["rejected"] == []
     assert len(statements) <= 15, len(statements)
@@ -584,7 +584,7 @@ def test_sync_of_account_deleted_or_disabled_while_awaiting_the_lock_gets_401_an
                     break
                 time.sleep(0.01)
             else:
-                pytest.fail("el pedido nunca llegó al candado")
+                pytest.fail("the request never reached the lock")
         holder.execute(change, [api.account.id])
         holder.commit()
     thread.join(5)
@@ -751,7 +751,7 @@ def test_deletion_arriving_after_the_edit_does_not_leave_it_without_days(api):
             [delete("routineDays", "d2", stamp(10)), *[delete("routineItems", i, stamp(10)) for i in ("i1", "i2", "i3", "i4")]],
         ),
     ],
-    ids=["dias-y-un-ejercicio", "entre-los-dias"],
+    ids=["days-and-one-exercise", "between-the-days"],
 )
 def test_deletion_split_across_two_requests_restores_everything(api, first, second):
     sync(api, 0, upload_routine())

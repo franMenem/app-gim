@@ -566,7 +566,7 @@ describe('a weight that is not from today', () => {
 })
 
 describe('if the profile cannot be read', () => {
-  const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
+  const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('cannot be read'))
   const UNREAD = 'No se pudo leer tu perfil: no puedo calcular los kilos.'
 
   test('the day does not prefill kilos for a 1RM that counts the body, and says so', async () => {
@@ -603,7 +603,7 @@ describe('if the profile cannot be read', () => {
 })
 
 describe('without being able to read the profile, entering a 1RM is not offered', () => {
-  const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
+  const fail = () => vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('cannot be read'))
   const UNREAD = 'No se pudo leer tu perfil: por ahora no se puede cargar tu RM.'
 
   test('on the day', async () => {
@@ -709,7 +709,7 @@ describe('a different percentage on each set, with bodyweight', () => {
       sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Dominadas', setNumber: 1, weightKg: 40, reps: 5,
       doneAt: new Date().toISOString(),
     })
-    vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('no se puede leer'))
+    vi.spyOn(repos.profile, 'marks').mockRejectedValue(new Error('cannot be read'))
     openDay()
     expect(await screen.findByText('No se pudo leer tu perfil: no puedo calcular los kilos.')).toBeInTheDocument()
     expect(set(2)).not.toHaveAccessibleName(/kg/)

@@ -260,7 +260,7 @@ describe('the form', () => {
   test('with a database that cannot be read, the form works and gives the error', async () => {
     // a closed database is no use for testing: `liveQuery` swallows that error
     const filter = vi.spyOn(db.sessions, 'filter').mockImplementation(() => {
-      throw new Error('ilegible')
+      throw new Error('unreadable')
     })
     const view = renderSignIn()
     await settle()
@@ -621,14 +621,14 @@ describe('the question', () => {
     await released()
   })
 
-  test.each(['sale bien', 'falla'])(
+  test.each(['succeeds', 'fails'])(
     '"Cancelar" returns right away; another account waits for the previous sign-out (%s) and takes no data',
     async outcome => {
       await guestData()
       const beto = cloud.add('beto', PASSWORD)
       let release!: () => void
       device.beforeServer = path => path === '/api/logout'
-        ? new Promise<void>((resolve, reject) => { release = outcome === 'falla' ? () => reject(new ApiError('offline')) : resolve })
+        ? new Promise<void>((resolve, reject) => { release = outcome === 'fails' ? () => reject(new ApiError('offline')) : resolve })
         : undefined
       const view = renderSignIn()
       await enterAs(view)
@@ -745,7 +745,7 @@ describe('the copy from before adding the data', () => {
   })
 
   test('without a copy, or if it cannot be read, it does not appear and the form carries on', async () => {
-    vi.spyOn(db.snapshots, 'toArray').mockRejectedValue(new Error('no se puede leer'))
+    vi.spyOn(db.snapshots, 'toArray').mockRejectedValue(new Error('cannot be read'))
     renderSignIn()
     await settle()
     expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()

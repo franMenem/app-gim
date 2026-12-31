@@ -739,7 +739,7 @@ describe('review fixes', () => {
     await waitFor(async () => expect(await repos.labs.draft()).toBeUndefined())
   })
 
-  test.each([['sin tocar nada', ''], ['después de escribir', '1']])('cancelling %s does not revert what arrived from another phone', async (_, typed) => {
+  test.each([['without touching anything', ''], ['after typing', '1']])('cancelling %s does not revert what arrived from another phone', async (_, typed) => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/editar`)
     await app.user.click(await findButton(/^Glucosa/))
@@ -787,9 +787,9 @@ describe('review fixes', () => {
   }
   const leaving = () => screen.findByRole('dialog', { name: 'Antes de salir' })
 
-  test.each(['el enlace de volver', 'el gesto de atrás'])('with the note in conflict, %s asks you to choose before leaving', async (how) => {
+  test.each(['the back link', 'the back gesture'])('with the note in conflict, %s asks you to choose before leaving', async (how) => {
     const { app, path, detail } = await conflict()
-    const leave = () => (how === 'el gesto de atrás' ? app.back() : app.user.click(screen.getByRole('link', { name: 'Volver al análisis' })))
+    const leave = () => (how === 'the back gesture' ? app.back() : app.user.click(screen.getByRole('link', { name: 'Volver al análisis' })))
     await leave()
     const sheet = await leaving()
     expect(app.location()).toBe(path)
@@ -828,7 +828,7 @@ describe('last pass of the review', () => {
     return { app, box }
   }
 
-  test.each([['vaciar el campo', undefined], ['volver al texto de antes', 'base']])('with the note in conflict, %s does not adopt the other one on its own', async (_, before) => {
+  test.each([['clearing the field', undefined], ['going back to the previous text', 'base']])('with the note in conflict, %s does not adopt the other one on its own', async (_, before) => {
     const { app, box } = await clash(before)
     await app.user.clear(await box())
     if (before) await app.user.type(await box(), before)
@@ -963,7 +963,7 @@ describe('copied ranges left after unchecking, and numbers to clarify', () => {
     await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
   })
 
-  test.each([['el valor', '6.500', ''], ['la referencia', '90', '4.000 a 10.000']])('the row says a number in %s still needs clarifying', async (_, value, ref) => {
+  test.each([['the value', '6.500', ''], ['the reference', '90', '4.000 a 10.000']])('the row says a number in %s still needs clarifying', async (_, value, ref) => {
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Agregar resultado'))
     await app.user.type(field('Nombre'), 'Recuento')

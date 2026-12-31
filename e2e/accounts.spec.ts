@@ -136,7 +136,7 @@ test('invite, create the account, sign in, merge what was already logged and see
   await expect(page.getByText('¿Son tuyas?')).toBeVisible()
   const before = await dump(page, GUEST)
   expect(before.setLogs).toHaveLength(2)
-  expect(syncs, 'sin cuenta no se sincroniza').toEqual([])
+  expect(syncs, 'a guest does not sync').toEqual([])
 
   await page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
   await entered(page, 'carla')
@@ -234,7 +234,7 @@ test('an interrupted transfer holds on to its rows: another account adds its own
   await page.evaluate(() => {
     const real = Storage.prototype.setItem
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === 'cuentaActiva') throw new DOMException('sin lugar', 'QuotaExceededError')
+      if (key === 'cuentaActiva') throw new DOMException('no space', 'QuotaExceededError')
       real.call(this, key, value)
     }
   })
@@ -277,7 +277,7 @@ test('an interrupted transfer holds on to its rows: another account adds its own
     // which ones are ana's comes from what there was before any transfer, not from what beto's did
     const anas = new Set(ofAna[table].map((r) => r.id))
     expect(anas.size, table).toBeGreaterThan(0)
-    expect(ofBeto[table].filter((r) => anas.has(r.id)), `${table}: beto se llevó filas de ana`).toEqual([])
+    expect(ofBeto[table].filter((r) => anas.has(r.id)), `${table}: beto took rows from ana`).toEqual([])
     expect(left[table].map((r) => r.id), table).toEqual(ofAna[table].map((r) => r.id))
     expect(left[table], table).toEqual(guest[table].filter((r) => anas.has(r.id)))
   }

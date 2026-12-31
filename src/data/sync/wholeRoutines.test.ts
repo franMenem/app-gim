@@ -37,7 +37,7 @@ const daysOf = (id: string) => server.live('routineDays').filter(d => (d as unkn
 async function noEmptyRoutine() {
   for (const d of [a, b]) {
     const days = await d.db.routineDays.toArray()
-    expect((await d.db.routines.toArray()).filter(r => !days.some(x => x.routineId === r.id)).map(r => r.name), 'rutinas sin días').toEqual([])
+    expect((await d.db.routines.toArray()).filter(r => !days.some(x => x.routineId === r.id)).map(r => r.name), 'routines without days').toEqual([])
   }
 }
 
@@ -212,9 +212,9 @@ test('deleting the active routine and importing another on the other: the delete
 
 /** Another way, without deleting the routine: `a` restores while connected, like `BackupPanel`, a backup without it. */
 test.each([
-  ['cambia la semana', (id: string) => b.routines.setWeek(id, 2)],
-  ['cambia la duración', (id: string) => b.routines.setDuration(id, 8)],
-  ['importa otra rutina', () => b.routines.importDraft(sampleDraft(), 'Otra', 4)],
+  ['changes the week', (id: string) => b.routines.setWeek(id, 2)],
+  ['changes the duration', (id: string) => b.routines.setDuration(id, 8)],
+  ['imports another routine', () => b.routines.importDraft(sampleDraft(), 'Otra', 4)],
 ])('restoring while connected a backup without the routine while the other one %s: it is not left without days', async (_label, edit) => {
   await connect(a)
   await connect(b)

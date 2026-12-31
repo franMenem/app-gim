@@ -117,10 +117,10 @@ def test_the_requested_delay_does_not_exceed_what_the_queue_allows(queue_client,
 
 
 def test_unexpected_failure_is_redelivered(queue_client, broker, seen, database, caplog):
-    seen.error = RuntimeError("detalle privado")
+    seen.error = RuntimeError("private detail")
     assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [60] and not acked(broker)
-    assert "RuntimeError" in caplog.text and "detalle privado" not in caplog.text
+    assert "RuntimeError" in caplog.text and "private detail" not in caplog.text
 
 
 def test_with_the_database_down_the_message_is_redelivered(queue_client, broker, caplog):

@@ -23,7 +23,7 @@ def by_key(changes):
     return {(change["table"], change["row"]["id"]): change["row"] for change in changes}
 
 
-@pytest.mark.parametrize("changes", [MINIMAL, COMPLETE], ids=["sin opcionales", "con opcionales"])
+@pytest.mark.parametrize("changes", [MINIMAL, COMPLETE], ids=["without optionals", "with optionals"])
 def test_round_trip_of_the_three_tables(api, changes):
     assert sync(api, 0, changes)["rejected"] == []
     response = post(api)

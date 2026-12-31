@@ -471,7 +471,7 @@ describe('navigation', () => {
     await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })
   })
 
-  test('"Cambiar" and "Juntar con otro ejercicio" are already there as buttons', async () => {
+  test('an exercise in a pair has the "Cambiar" button and no "Juntar con otro ejercicio" one', async () => {
     await finish(mobility)
     renderDay()
     expect(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
@@ -491,7 +491,7 @@ describe('when something fails', () => {
   afterEach(() => vi.restoreAllMocks())
 
   test('if prefilling from history fails, the day still opens and prefills from "reps"', async () => {
-    vi.spyOn(repos.history, 'lastValuedLogs').mockRejectedValue(new Error('sin historial'))
+    vi.spyOn(repos.history, 'lastValuedLogs').mockRejectedValue(new Error('no history'))
     await finish(mobility)
     renderDay()
     expect(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' })).toBeInTheDocument()
@@ -499,7 +499,7 @@ describe('when something fails', () => {
   })
 
   test('a swap that cannot be saved shows its own message', async () => {
-    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('failure'))
     await finish(mobility)
     const { user } = renderDay()
     await user.click(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' }))
@@ -510,7 +510,7 @@ describe('when something fails', () => {
   })
 
   test('a join that cannot be saved shows its own message', async () => {
-    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('failure'))
     await finish(mobility)
     await finish(squat)
     await finish(jump)
@@ -529,13 +529,13 @@ describe('when something fails', () => {
     await finish(jump)
     const { user } = renderDay()
     await screen.findByText('Superserie de hoy · solo esta sesión')
-    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('failure'))
     await user.click(screen.getByRole('button', { name: 'Separar' }))
     expect(await screen.findByText('No se pudo separar la superserie')).toBeInTheDocument()
   })
 
   test('the message is not cleared when another operation starts, only when that one succeeds', async () => {
-    const failing = vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('falla'))
+    const failing = vi.spyOn(repos.sessions, 'setOverrides').mockRejectedValue(new Error('failure'))
     await finish(mobility)
     const { user } = renderDay()
     await user.click(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' }))
@@ -557,7 +557,7 @@ describe('when something fails', () => {
 
   test('if a set cannot be saved, the message is still the one for the set', async () => {
     await finish(mobility)
-    vi.spyOn(repos.sessions, 'logSet').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'logSet').mockRejectedValue(new Error('failure'))
     const { user } = renderDay()
     await user.click(await within(await card('Back Squat')).findByRole('button', { name: /Serie 1, la que sigue/ }))
     expect(await screen.findByText('No se pudo guardar la serie. Probá de nuevo.')).toBeInTheDocument()
@@ -581,7 +581,7 @@ describe('discarding the session', () => {
   })
 
   test('if it cannot be discarded, it warns', async () => {
-    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('failure'))
     const { user } = renderDay()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
     expect(await screen.findByText('No se pudo descartar la sesión')).toBeInTheDocument()
@@ -778,7 +778,7 @@ describe('load as a percentage of the 1RM', () => {
       await addMax('Back Squat', 61)
       const earlier = await earlierSession()
       await log(squat, 1, { weightKg: 50, doneAt: '2026-10-06T10:00:00.000Z' }, earlier)
-      vi.spyOn(repos.maxes, method).mockRejectedValue(new Error('base rota'))
+      vi.spyOn(repos.maxes, method).mockRejectedValue(new Error('broken database'))
       const { user } = renderDay()
       const set = within(await card('Back Squat')).getByRole('button', { name: /Serie 1, la que sigue/ })
       const shown = Number(/(\d+) kg/.exec(set.getAttribute('aria-label')!)![1])
@@ -922,8 +922,8 @@ describe('load as a percentage of the 1RM', () => {
   })
 
   test('if the 1RMs cannot be read, the day still opens and prefills as usual', async () => {
-    vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('base rota'))
-    vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('base rota'))
+    vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('broken database'))
+    vi.spyOn(repos.maxes, 'forExercise').mockRejectedValue(new Error('broken database'))
     const { user } = renderDay()
     const squatCard = within(await card('Back Squat'))
     await user.click(squatCard.getByRole('button', { name: 'Serie 1, la que sigue: 5 repeticiones' }))

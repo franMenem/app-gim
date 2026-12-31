@@ -143,7 +143,7 @@ test('if you already left Food, it stays where it is; and if it fails afterwards
   const fail = hold('addEntry')
   tap('Anotar')
   await goTo('/rutina', () => window.history.go(-3))
-  await fail(new Error('sin lugar'))
+  await fail(new Error('no space'))
   expect(path()).toBe('/rutina')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

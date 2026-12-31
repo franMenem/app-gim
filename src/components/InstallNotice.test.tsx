@@ -45,8 +45,8 @@ describe('notice to add to the home screen', () => {
 
   test('if localStorage fails, the notice still shows and closes', async () => {
     nav.standalone = false
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
     const user = userEvent.setup()
     render(<InstallNotice>{TEXT}</InstallNotice>)
     expect(screen.getByText(TEXT)).toBeInTheDocument()

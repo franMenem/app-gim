@@ -70,7 +70,7 @@ for (const width of [390, 320]) {
       return clipped
     })).toEqual([])
     await select.scrollIntoViewIfNeeded()
-    await page.screenshot({ path: info.outputPath(`superserie-${width}.png`) })
+    await page.screenshot({ path: info.outputPath(`superset-${width}.png`) })
 
     await page.getByRole('button', { name: 'Guardar cambios' }).click()
     await expect(page).toHaveURL(/\/rutina$/)

@@ -93,7 +93,7 @@ describe('adding and undoing', () => {
   })
 
   test('if it cannot be saved, it says so', async () => {
-    vi.spyOn(repos.water, 'add').mockRejectedValueOnce(new Error('disco lleno'))
+    vi.spyOn(repos.water, 'add').mockRejectedValueOnce(new Error('disk full'))
     const { user } = show()
     await card()
     await user.click(glass())

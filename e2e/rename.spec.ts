@@ -88,7 +88,7 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
     await expect(sheet.getByText('Tiene 1 sesión y un RM de 80 kg.')).toBeVisible()
     await expect(sheet.getByText('Se cambia en 2 lugares: Lunes y Martes.')).toBeVisible()
     await fits(page, sheet)
-    await page.screenshot({ path: info.outputPath('hoja.png') })
+    await page.screenshot({ path: info.outputPath('sheet.png') })
     await answer(page, sheet, /Sí, solo cambia el nombre/)
 
     await expect(page.getByText('Con tu RM: 60 kg')).toBeVisible()
@@ -112,7 +112,7 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
     await former.getByRole('button', { name: 'Separar Sentadila' }).click()
     await computer.page.setViewportSize({ width: 320, height: 568 })
     await fits(computer.page, former)
-    await computer.page.screenshot({ path: info.outputPath('separar-320.png'), fullPage: true })
+    await computer.page.screenshot({ path: info.outputPath('separate-320.png'), fullPage: true })
     await former.getByRole('button', { name: 'Separar', exact: true }).click()
     await expect(former).toHaveCount(0)
     await expect(computer.page.getByText('Historial · 0 sesiones')).toBeVisible()
@@ -136,7 +136,7 @@ test('a name that already has history warns before merging', async ({ browser },
   const sheet = page.getByRole('dialog', { name: 'Ya tenés "Sentadila"' })
   await expect(sheet.getByText('"Press banca" no tiene nada anotado en este teléfono.')).toBeVisible()
   await fits(page, sheet)
-  await page.screenshot({ path: info.outputPath('juntar-320.png') })
+  await page.screenshot({ path: info.outputPath('join-320.png') })
 })
 
 test('with long names without spaces, nothing sticks out at 320 px and the warning can be seen whole', async ({ browser }, info) => {
@@ -164,7 +164,7 @@ test('with long names without spaces, nothing sticks out at 320 px and the warni
   await fits(page, join)
   const warning = join.getByText(/^Si los juntás/)
   await warning.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: info.outputPath('juntar-largo-320.png') })
+  await page.screenshot({ path: info.outputPath('join-long-320.png') })
   // the title scrolls with the rest: if it stayed fixed, on this screen there would be no room left to read
   // WebKit 27 clips the scrolling box at whole pixels and leaves fractions of a pixel outside: 0.99 of the warning's
   // height is less than the half pixel that the check below already allows

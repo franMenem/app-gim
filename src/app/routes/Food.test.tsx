@@ -33,9 +33,9 @@ afterEach(() => {
 
 describe('the goal', () => {
   test.each([
-    ['por debajo', 1171, '1.029 kcal te faltan', 'Comiste 1.171 de 2.200', '53'],
-    ['igual', 2200, '0 kcal te faltan', 'Comiste 2.200 de 2.200', '100'],
-    ['por encima', 2320, '120 kcal sobre tu objetivo', 'Comiste 2.320 de 2.200', '100'],
+    ['below', 1171, '1.029 kcal te faltan', 'Comiste 1.171 de 2.200', '53'],
+    ['equal', 2200, '0 kcal te faltan', 'Comiste 2.200 de 2.200', '100'],
+    ['above', 2320, '120 kcal sobre tu objetivo', 'Comiste 2.320 de 2.200', '100'],
   ])('today with a goal, %s', async (_, kcal, headline, detail, filled) => {
     await repos.food.setGoal(TODAY, 2200)
     await add({ kcal })

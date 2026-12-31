@@ -110,20 +110,20 @@ test('answers right away with thousands of sets', () => {
 })
 
 test.each<[string, Parameters<typeof offersMax>[0], boolean]>([
-  ['sin nada', {}, false],
-  ['bici: tiempo, con un texto de carga que no son kilos', { targetLoads: ['Suave'] }, false],
-  ['RPE, banda, peso corporal o "12RM"', { targetLoads: ['RPE 7', 'Banda media', 'Peso corporal → lastre', '12RM', undefined] }, false],
-  ['porcentaje', { targetLoads: ['75%'] }, true],
-  ['porcentaje por semana', { targetLoads: ['Sem 1-2: 70% · Sem 3-4: 75%'] }, true],
+  ['nothing', {}, false],
+  ['bike: time, with a load text that is not kilos', { targetLoads: ['Suave'] }, false],
+  ['RPE, band, bodyweight or "12RM"', { targetLoads: ['RPE 7', 'Banda media', 'Peso corporal → lastre', '12RM', undefined] }, false],
+  ['percentage', { targetLoads: ['75%'] }, true],
+  ['percentage per week', { targetLoads: ['Sem 1-2: 70% · Sem 3-4: 75%'] }, true],
   ['kilos', { targetLoads: ['40 kg'] }, true],
-  ['kilos en un rango pegado', { targetLoads: ['12-20kg'] }, true],
-  ['kilos por semana', { targetLoads: ['Sem 1-2: 50 kg · Sem 3-4: 55-60'] }, true],
-  ['kilos escritos enteros', { targetLoads: ['10 kilos c/mano'] }, true],
-  ['kilos en una sola de sus apariciones', { targetLoads: ['RPE 7', '5-7 kg'] }, true],
-  ['series sin peso', { logs: [log('Bici', 's', ago(1), { durationSeconds: 300 })] }, false],
-  ['series con peso', { logs: [log('Remo', 's', ago(1), { weightKg: 30 })] }, true],
-  ['RM ya cargado', { hasMax: true }, true],
-  ['marcado con peso corporal', { marked: true }, true],
+  ['kilos in a range with no spaces', { targetLoads: ['12-20kg'] }, true],
+  ['kilos per week', { targetLoads: ['Sem 1-2: 50 kg · Sem 3-4: 55-60'] }, true],
+  ['kilos spelled out', { targetLoads: ['10 kilos c/mano'] }, true],
+  ['kilos in only one of its appearances', { targetLoads: ['RPE 7', '5-7 kg'] }, true],
+  ['sets without weight', { logs: [log('Bici', 's', ago(1), { durationSeconds: 300 })] }, false],
+  ['sets with weight', { logs: [log('Remo', 's', ago(1), { weightKg: 30 })] }, true],
+  ['1RM already saved', { hasMax: true }, true],
+  ['marked as bodyweight', { marked: true }, true],
 ])('offers 1RM: %s', (_, evidence, expected) => {
   expect(offersMax(evidence)).toBe(expected)
 })

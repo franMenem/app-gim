@@ -252,7 +252,7 @@ def test_with_an_unmigrated_database_the_message_is_one_line(empty_pg, args):
 def test_test_accounts_are_only_created_in_a_local_database(monkeypatch, url):
     from scripts import e2e_server
 
-    monkeypatch.setattr(e2e_server, "connect", lambda *_: pytest.fail("abrió la base"))
+    monkeypatch.setattr(e2e_server, "connect", lambda *_: pytest.fail("opened the database"))
     with pytest.raises(ValueError) as failure:
         e2e_server.create_accounts(url, {"duenia": True})
     assert SECRET not in str(failure.value)

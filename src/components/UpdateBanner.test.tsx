@@ -140,7 +140,7 @@ describe('the new version banner', () => {
   test('with a broken database it draws nothing, not even an error message; on changing section it tries again', async () => {
     withNewVersion()
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = vi.spyOn(repos.sessions, 'getOpen').mockRejectedValue(new Error('rota'))
+    const broken = vi.spyOn(repos.sessions, 'getOpen').mockRejectedValue(new Error('broken'))
     const user = userEvent.setup()
     // only the banner: otherwise the section's screen also crashes and hides what the banner's does
     alone()

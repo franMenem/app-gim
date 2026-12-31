@@ -98,7 +98,7 @@ describe('entries', () => {
   })
 
   test('if it cannot be recorded for upload, it is not saved either', async () => {
-    const fail = () => { throw new Error('sin lugar') }
+    const fail = () => { throw new Error('no space') }
     db.outbox.hook('creating', fail)
     try {
       await expect(add('2026-12-28')).rejects.toThrow()
@@ -181,7 +181,7 @@ describe('by barcode', () => {
   })
 
   test('if it cannot be recorded for upload, saveFoodForCode does not save either', async () => {
-    const fail = () => { throw new Error('sin lugar') }
+    const fail = () => { throw new Error('no space') }
     db.outbox.hook('creating', fail)
     try {
       await expect(food.saveFoodForCode(BAR, '96385074')).rejects.toThrow()

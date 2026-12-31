@@ -145,7 +145,7 @@ describe('catalog', () => {
 
   test('the 20 exercises of the first batch, named as in the CSV, find their figure', () => {
     const parsed = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
-    if (!parsed.ok) throw new Error('El CSV de la rutina no se pudo leer')
+    if (!parsed.ok) throw new Error('The routine CSV could not be read')
     const inCsv = new Set(parsed.draft.days.flatMap((d) => d.items.map((i) => i.name)))
     for (const name of FIRST_BATCH) {
       expect(inCsv).toContain(name)
@@ -158,7 +158,7 @@ describe('catalog', () => {
     /** CSV name → why it has no drawing. */
     const EXCEPTIONS: Record<string, string> = {}
     const parsed = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
-    if (!parsed.ok) throw new Error('El CSV de la rutina no se pudo leer')
+    if (!parsed.ok) throw new Error('The routine CSV could not be read')
     const main = [...new Set(parsed.draft.days.flatMap((d) => d.items.map((i) => i.name)))]
     expect(main.length).toBeGreaterThan(90)
     expect(main.filter((name) => !findFigure(name))).toEqual(Object.keys(EXCEPTIONS))
@@ -341,7 +341,7 @@ describe('catalog', () => {
     expect(cut).toMatchObject({ view: 'sketch', viewLabel: 'Visto desde arriba' })
     if (cut.view !== 'sketch') return
     const route = cut.poses[0][0]
-    if (route.type !== 'line') throw new Error('Falta el recorrido')
+    if (route.type !== 'line') throw new Error('The path is missing')
     const [from, turn, to] = route.points
     const heading = (a: Pt, b: Pt) => (Math.atan2(b[0] - a[0], a[1] - b[1]) * 180) / Math.PI
     expect(heading(turn, to) - heading(from, turn)).toBeCloseTo(45, 4)
@@ -672,7 +672,7 @@ describe('catalog', () => {
 
   test('the fire hydrants are seen from behind, with the hip level and the knee opening out to the side', () => {
     const hydrants = findFigure('Círculos de rodilla en cuadrupedia (fire hydrants)')!
-    if (hydrants.view !== 'sketch') throw new Error('se esperaba un dibujo desde atrás')
+    if (hydrants.view !== 'sketch') throw new Error('expected a figure seen from behind')
     expect(hydrants.viewLabel).toBe('Visto desde atrás')
     const lines = hydrants.poses.map((pose) => pose.flatMap((s) => (s.type === 'line' && s.tone === 'body' ? [s.points] : [])))
     const pelvis = lines.map((pose) => pose.find((p) => p.length === 2 && p[0][1] === p[1][1])!)

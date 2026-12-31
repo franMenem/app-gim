@@ -73,7 +73,7 @@ test('the example file is valid', () => {
 
 test('the example file has a pair, standalone exercises and a timed one', () => {
   const parsed = parseRoutineCsv(readFileSync('src/assets/example-routine.csv', 'utf8'))
-  if (!parsed.ok) throw new Error('inválido')
+  if (!parsed.ok) throw new Error('invalid')
   const items = parsed.draft.days.flatMap((d) => d.items)
   expect(items.filter((i) => i.groupKey === 'A').map((i) => i.name)).toEqual(['Back Squat', 'Box Jump al cajón'])
   expect(items.filter((i) => !i.groupKey)).toHaveLength(3)

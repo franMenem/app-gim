@@ -180,7 +180,7 @@ describe('reading', () => {
   })
 
   test('if readCode fails, it keeps reading', async () => {
-    read.mockRejectedValueOnce(new Error('cuadro roto'))
+    read.mockRejectedValueOnce(new Error('broken frame'))
     readings('A', 'A')
     await open()
     await wait(600)

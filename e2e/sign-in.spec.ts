@@ -81,7 +81,7 @@ test('once signed in, it cold-starts offline without ever showing the sign-in sc
 
   await iphone.page.goto('/')
   await expect(signInButton(iphone.page)).toBeVisible()
-  expect(await sawPassword(iphone.page), 'la medida sirve: en Entrar se anota').toBe(true)
+  expect(await sawPassword(iphone.page), 'the probe works: it records on Entrar').toBe(true)
 
   await enterAs(iphone.page, 'ana')
   await importRoutine(iphone.page, ROUTINE_CSV)

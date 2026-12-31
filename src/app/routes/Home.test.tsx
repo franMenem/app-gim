@@ -78,7 +78,7 @@ describe('open session without its day', () => {
 
   test('if it cannot be closed, it warns', async () => {
     await openSessionWithDeletedDay()
-    vi.spyOn(repos.sessions, 'finish').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'finish').mockRejectedValue(new Error('failure'))
     const { user } = renderHome()
     await user.click(await screen.findByRole('button', { name: 'Cerrar esta sesión' }))
     expect(await screen.findByText('No se pudo cerrar la sesión. Probá de nuevo.')).toBeInTheDocument()
@@ -297,7 +297,7 @@ describe('which week you are on', () => {
   })
 
   test('if it cannot be saved, it warns and lets you answer again right away', async () => {
-    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderHome()
     await user.click(within(await card()).getByRole('button', { name: 'Listo' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
@@ -441,7 +441,7 @@ describe('completed week', () => {
 
   test('if it cannot be saved, it warns and lets you answer again', async () => {
     await finishWeek()
-    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderHome()
     await user.click(within(await card()).getByRole('button', { name: 'Pasar a la semana 2' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
@@ -663,8 +663,8 @@ describe('logging a run', () => {
   })
 
   test.each([
-    ['con su día a la vista', false, 'Sesión en curso'],
-    ['sin su día', true, 'La sesión abierta ya no tiene su día en la rutina'],
+    ['with its day in view', false, 'Sesión en curso'],
+    ['without its day', true, 'La sesión abierta ya no tiene su día en la rutina'],
   ])('also without an active routine and with an open session %s', async (_case, stranded, shown) => {
     const { routine, tree } = await seedRoutine()
     await repos.sessions.start(routine.id, tree.days[0].id)

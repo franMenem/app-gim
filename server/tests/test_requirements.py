@@ -17,5 +17,5 @@ def test_production_installs_the_tested_versions():
     assert locked.returncode == 0, locked.stderr
     installed = packages((ROOT / "api/requirements.txt").read_text())
     assert installed == packages(locked.stdout), (
-        f"api/requirements.txt no coincide con uv.lock. Se arregla con:\n{EXPORT} --output-file api/requirements.txt"
+        f"api/requirements.txt does not match uv.lock. Fix it with:\n{EXPORT} --output-file api/requirements.txt"
     )

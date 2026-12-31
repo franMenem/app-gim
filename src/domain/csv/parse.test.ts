@@ -19,13 +19,13 @@ function row(values: Partial<Record<string, string>>): string[] {
 
 function ok(text: string) {
   const result = parseRoutineCsv(text)
-  if (!result.ok) throw new Error('Se esperaba un archivo válido: ' + JSON.stringify(result.errors))
+  if (!result.ok) throw new Error('Expected a valid file: ' + JSON.stringify(result.errors))
   return result
 }
 
 function fail(text: string) {
   const result = parseRoutineCsv(text)
-  if (result.ok) throw new Error('Se esperaban errores')
+  if (result.ok) throw new Error('Expected errors')
   return result
 }
 
@@ -109,8 +109,8 @@ test.each([['\n'], ['\r\n']])('a %j line break inside a cell does not split the 
 })
 
 test.each([
-  ['en la última celda', 'Lunes,Fuerza,Remo,3,5,"sin cerrar\n'],
-  ['con filas después', 'Lunes,Fuerza,"Remo,3,5,\nLunes,Fuerza,Plancha,3,5,\n'],
+  ['in the last cell', 'Lunes,Fuerza,Remo,3,5,"sin cerrar\n'],
+  ['with rows after it', 'Lunes,Fuerza,"Remo,3,5,\nLunes,Fuerza,Plancha,3,5,\n'],
 ])('an unclosed quote %s rejects the file', (_, rows) => {
   expect(fail(`${SHORT_HEADER}\n${rows}`).errors).toEqual([{ message: 'El archivo tiene comillas sin cerrar.' }])
 })

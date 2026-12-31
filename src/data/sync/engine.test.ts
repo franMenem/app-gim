@@ -60,7 +60,7 @@ async function settle(): Promise<void> {
       return
     }
   }
-  throw new Error('no se estabiliza')
+  throw new Error('it does not stabilize')
 }
 
 async function expectSame(): Promise<void> {
@@ -1102,7 +1102,7 @@ describe('the turn between tabs', () => {
           granted = true
           run().then(resolve, reject)
         }
-        options.signal?.addEventListener('abort', () => !granted && reject(new DOMException('cortado', 'AbortError')))
+        options.signal?.addEventListener('abort', () => !granted && reject(new DOMException('aborted', 'AbortError')))
       })
     Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
     vi.useRealTimers() // there were already fake clocks for the date only: they have to be removed to change which ones they are
@@ -1143,7 +1143,7 @@ describe('the turn between tabs', () => {
 })
 
 describe('unticking on one and ticking on another with the same date: the add beats the deletion', () => {
-  test.each([['primero llega el borrado', true], ['primero llega el alta', false]])('%s', async (_order, deleteFirst) => {
+  test.each([['the deletion arrives first', true], ['the creation arrives first', false]])('%s', async (_order, deleteFirst) => {
     const { session, tree } = await startWorkout(iphone, 'Rutina')
     const item = tree.days[0].items[0].id
     const set = await tick(iphone, session.id, item, 1)
@@ -1291,9 +1291,9 @@ describe('the known server belongs to each version', () => {
     expect(await iphone.meta.get(SERVER_KEY)).toBe(server.id)
   }
 
-  test.each(['restaurada', 'vaciada'])('database %s and an old page syncs first: nothing is skipped or lost', async how => {
+  test.each(['restored', 'wiped'])('database %s and an old page syncs first: nothing is skipped or lost', async how => {
     const point = await beforeRestoring()
-    if (how === 'vaciada') server.wipe()
+    if (how === 'wiped') server.wipe()
     else server.rollback(point)
     later()
     await oldPageSyncs(iphone)
@@ -1394,23 +1394,23 @@ describe('adding a synced table later (keys with another suffix)', () => {
   }
 
   test.each([
-    ['vaciada', 'instalado después', false],
-    ['restaurada', 'instalado después', false],
-    ['vaciada', 'instalado antes', false],
-    ['restaurada', 'instalado antes', false],
-    ['vaciada', 'instalado después', true],
-    ['restaurada', 'instalado después', true],
+    ['wiped', 'installed after', false],
+    ['restored', 'installed after', false],
+    ['wiped', 'installed before', false],
+    ['restored', 'installed before', false],
+    ['wiped', 'installed after', true],
+    ['restored', 'installed after', true],
   ])('database %s, %s, previous tab first: %s', async (how, installed, previousTab) => {
     await startWorkout(iphone)
     await settle()
     // whoever comes from today's version also keeps the common mark, with the server of back then
-    if (installed === 'instalado antes') await iphone.meta.set('serverId', server.id)
+    if (installed === 'installed before') await iphone.meta.set('serverId', server.id)
     else await iphone.db.meta.delete('serverId')
     const point = server.checkpoint()
     later()
     await iphone.food.addEntry(rice)
     expect(await sync(iphone)).toBe('ok')
-    if (how === 'vaciada') server.wipe()
+    if (how === 'wiped') server.wipe()
     else server.rollback(point)
     later()
     if (previousTab) {
@@ -1475,7 +1475,7 @@ describe("without this version's server mark", () => {
     expect(await computer.db.exerciseMaxes.get(added.id)).toEqual(added)
   })
 
-  test.each(['sin ningún cursor', 'como al publicar'])('updating without a restore, %s: does not revive what was deleted, does not change data and afterwards downloads only what is new again', async how => {
+  test.each(['without any cursor', 'as at deploy time'])('updating without a restore, %s: does not revive what was deleted, does not change data and afterwards downloads only what is new again', async how => {
     const { tree, session } = await startWorkout(iphone)
     const gone = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     await settle()
@@ -1483,7 +1483,7 @@ describe("without this version's server mark", () => {
     await computer.sessions.removeSet(gone.id) // the iPhone has not found out yet
     expect(await sync(computer)).toBe('ok')
     const before = await snapshot(computer)
-    if (how === 'como al publicar') {
+    if (how === 'as at deploy time') {
       await iphone.meta.set('serverId', server.id)
       await iphone.db.meta.delete(SERVER_KEY)
     } else await forget(iphone)
@@ -1767,14 +1767,14 @@ describe('the supplement tables when the app is updated', () => {
   /** Those that a tab on version 6 does not know. */
   const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks', 'runs', 'injuries', 'bodyWeights', 'bodyweightExercises', 'labReports']
 
-  test.each(['restaurada', 'vaciada'])('database %s right at the update: the old data and that of the new tables arrive whole', async how => {
+  test.each(['restored', 'wiped'])('database %s right at the update: the old data and that of the new tables arrive whole', async how => {
     const { id } = await iphone.reminders.create(draft)
     await settle()
     const point = server.checkpoint()
     later()
     await iphone.reminders.markTaken(id, DAY)
     expect(await sync(iphone)).toBe('ok')
-    if (how === 'vaciada') server.wipe()
+    if (how === 'wiped') server.wipe()
     else server.rollback(point)
     // the computer advances the `rev` beyond the iPhone's cursor: it no longer gives it away
     for (let i = 0; i < 10; i++) {

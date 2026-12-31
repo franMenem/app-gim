@@ -101,9 +101,9 @@ describe('ticking the exercise', () => {
     expect((await sets()).map((s) => s.exerciseKey)).toEqual(['cuesta', 'cuesta', 'cuesta'])
   })
 
-  test.each(['terminada', 'borrada'])('with the session %s, saves the run and ticks nothing', async (how) => {
+  test.each(['finished', 'deleted'])('with the session %s, saves the run and ticks nothing', async (how) => {
     const { session, mark } = await start()
-    if (how === 'terminada') await sessions.finish(session.id, {})
+    if (how === 'finished') await sessions.finish(session.id, {})
     else await sessions.discard(session.id)
     await runs.save(DATA, mark)
     expect(await db.runs.count()).toBe(1)
@@ -112,8 +112,8 @@ describe('ticking the exercise', () => {
 
   test('all or nothing: if a set fails, not even the run remains', async () => {
     const { mark } = await start()
-    vi.spyOn(db.setLogs, 'put').mockImplementation(() => { throw new Error('sin lugar') })
-    await expect(runs.save(DATA, mark)).rejects.toThrow('sin lugar')
+    vi.spyOn(db.setLogs, 'put').mockImplementation(() => { throw new Error('no space') })
+    await expect(runs.save(DATA, mark)).rejects.toThrow('no space')
     expect(await db.runs.count()).toBe(0)
     expect(await queued()).toEqual([])
   })

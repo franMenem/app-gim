@@ -3,7 +3,7 @@ import { parseRoutineCsv } from './parse'
 
 function loadRoutine() {
   const r = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
-  if (!r.ok) throw new Error('La rutina de demostración no se importa: ' + JSON.stringify(r.errors))
+  if (!r.ok) throw new Error('The demo routine does not import: ' + JSON.stringify(r.errors))
   return r
 }
 

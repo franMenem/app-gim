@@ -224,7 +224,7 @@ describe('logging', () => {
   })
 
   test('if it cannot be saved it warns, keeps what was typed and lets you retry', async () => {
-    vi.spyOn(Object.getPrototypeOf(db.foodEntries), 'add').mockRejectedValueOnce(new Error('sin lugar'))
+    vi.spyOn(Object.getPrototypeOf(db.foodEntries), 'add').mockRejectedValueOnce(new Error('no space'))
     const { user, location } = renderApp(AMOUNT('banana'))
     const box = await amountBox()
     await user.clear(box)
@@ -444,8 +444,8 @@ describe('logged entries', () => {
     await bread()
     const { user } = await openEntry(/Pan francés/)
     const table = Object.getPrototypeOf(db.foodEntries)
-    vi.spyOn(table, 'put').mockRejectedValueOnce(new Error('sin lugar'))
-    vi.spyOn(table, 'delete').mockRejectedValueOnce(new Error('sin lugar'))
+    vi.spyOn(table, 'put').mockRejectedValueOnce(new Error('no space'))
+    vi.spyOn(table, 'delete').mockRejectedValueOnce(new Error('no space'))
     await user.click(button('Más'))
     await user.click(button('Guardar'))
     expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)

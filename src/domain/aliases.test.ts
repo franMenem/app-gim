@@ -36,8 +36,8 @@ describe('exerciseNames', () => {
   })
 
   test.each([
-    ['de dos', [alias('Uno', 'Dos', 1), alias('Dos', 'Uno', 2)], 'uno', ['Dos']],
-    ['de tres', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'uno', ['Tres', 'Dos']],
+    ['of two', [alias('Uno', 'Dos', 1), alias('Dos', 'Uno', 2)], 'uno', ['Dos']],
+    ['of three', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'uno', ['Tres', 'Dos']],
   ])('a cycle (%s) is broken the same way in any arrival order', (_, aliases, root, former) => {
     for (const order of orders(aliases)) {
       const names = exerciseNames(order)
@@ -71,9 +71,9 @@ describe('separationIds', () => {
   })
 
   test.each([
-    ['de dos', [alias('Uno', 'Dos', 1), alias('Dos', 'Uno', 2)], 'dos'],
-    ['de tres, el del medio', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'dos'],
-    ['de tres, el último', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'tres'],
+    ['of two', [alias('Uno', 'Dos', 1), alias('Dos', 'Uno', 2)], 'dos'],
+    ['of three, the middle one', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'dos'],
+    ['of three, the last one', [alias('Uno', 'Dos', 1), alias('Dos', 'Tres', 2), alias('Tres', 'Uno', 3)], 'tres'],
   ])('with a cycle (%s), the names are not left joined by the alias that was ignored', (_, aliases, key) => {
     const gone = separationIds(aliases, key)
     const names = exerciseNames(aliases.filter((a) => !gone.includes(a.id)))

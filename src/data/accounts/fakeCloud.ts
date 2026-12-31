@@ -45,7 +45,7 @@ export function createFakeCloud() {
 
   function get(id: string): FakeAccount {
     const found = byId.get(id)
-    if (!found) throw new Error(`no existe la cuenta ${id}`)
+    if (!found) throw new Error(`there is no account ${id}`)
     return found
   }
 

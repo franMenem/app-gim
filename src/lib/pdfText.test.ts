@@ -103,7 +103,7 @@ test('after a failed download it can be retried', async () => {
 
 test.each([['PasswordException', 'password'], ['InvalidPDFException', 'invalid'], ['UnknownErrorException', 'invalid']])(
   '%s is %s', async (errorName, expected) => {
-    const failed = Promise.reject(Object.assign(new Error('detalle del archivo'), { name: errorName }))
+    const failed = Promise.reject(Object.assign(new Error('file detail'), { name: errorName }))
     failed.catch(() => {})
     const task = document([], failed)
     const error = await readPdfText(file()).catch((e: unknown) => e)

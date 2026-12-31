@@ -80,7 +80,7 @@ describe('useWakeLock', () => {
   })
 
   test('if the browser rejects it, it does not throw and retries when it becomes visible again', async () => {
-    request.mockRejectedValueOnce(new DOMException('no permitido', 'NotAllowedError'))
+    request.mockRejectedValueOnce(new DOMException('not allowed', 'NotAllowedError'))
     const { unmount } = renderHook(() => useWakeLock(true))
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
     setVisibility('visible')

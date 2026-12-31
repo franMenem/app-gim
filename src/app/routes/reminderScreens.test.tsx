@@ -185,7 +185,7 @@ describe('the stock', () => {
     expect(await screen.findByRole('button', { name: 'Compré más' })).toBeInTheDocument()
   })
 
-  test.each([['llega', true], ['falla', false]])('without data it asks to sync before going back to Reminders (%s)', async (_name, works) => {
+  test.each([['arrives', true], ['fails', false]])('without data it asks to sync before going back to Reminders (%s)', async (_name, works) => {
     const other = createDevice('otro', server)
     await clearDevice(other)
     await connect(other)
@@ -246,7 +246,7 @@ describe('opening from the notification', () => {
     expect(screen.getByText('Hoy a las 22:00')).toBeInTheDocument()
   })
 
-  test.each([['sin señal', ['before'] as const], ['sigue sin existir', [] as const]])(
+  test.each([['offline', ['before'] as const], ['still does not exist', [] as const]])(
     '%s: the list of times, none large', async (_name, faults) => {
       const { id } = await threeTimes()
       await markConnected(db)

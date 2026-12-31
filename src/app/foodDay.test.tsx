@@ -160,8 +160,8 @@ test("reloading yesterday's /comida?dia= the next day goes to today", async () =
 const finishNoting = (day: string) => act(() => goToNotedDay(day))
 
 test.each([
-  ['sin haberse ocultado', false],
-  ['habiéndose ocultado antes de la medianoche', true],
+  ['never hidden', false],
+  ['hidden before midnight', true],
 ])('a dinner started before midnight and saved at 0:10 (%s) shows its day, and in the morning goes to today', async (_, hidden) => {
   vi.setSystemTime(at(10, 23, 50))
   const { user } = open('/comida')
@@ -199,8 +199,8 @@ test('going back to the day never overwrites another section', async () => {
 })
 
 test('if storage fails, the app keeps working', async () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = open('/comida')
   leave()
   comeBack(at(11, 9))
@@ -208,8 +208,8 @@ test('if storage fails, the app keeps working', async () => {
 })
 
 test('with storage failing, being left on yesterday and coming back 31 minutes later shows today', async () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = open('/comida')
   await previousDay(user)
   leave()

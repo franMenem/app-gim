@@ -19,7 +19,7 @@ const at = (path: string) =>
     </CloudProvider>,
   )
 
-test('the bottom navigation leads to each section', async () => {
+test('the bottom navigation leads to "Mis rutinas"', async () => {
   const user = userEvent.setup()
   at('/')
   await user.click(screen.getByRole('link', { name: 'Mis rutinas' }))

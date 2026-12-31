@@ -129,7 +129,7 @@ def test_non_owner_account_cannot_save_lab_reports_and_the_rest_goes_through(api
 def _break_table(url: str, table: str) -> None:
     """Every insert fails in the database, with the "Failing row contains (...)" which includes the whole row."""
     with psycopg.connect(url) as conn:
-        conn.execute(f"alter table {table} add constraint siempre_falla check (false) not valid")
+        conn.execute(f"alter table {table} add constraint always_fails check (false) not valid")
 
 
 def test_if_saving_fails_only_the_type_and_code_are_logged(boss, pg, caplog, capsys):

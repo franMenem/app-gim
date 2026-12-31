@@ -135,26 +135,26 @@ describe('startScheduler', () => {
     })
 
   test.each([
-    ['anotar una comida', async () => () => anEntry()],
-    ['cambiar lo anotado', async () => {
+    ['logging a food', async () => () => anEntry()],
+    ['changing an entry', async () => {
       const { id } = await anEntry()
       return () => food.updateEntry(id, { ...rice, grams: 200 })
     }],
-    ['borrar lo anotado', async () => {
+    ['deleting an entry', async () => {
       const { id } = await anEntry()
       return () => food.removeEntry(id)
     }],
-    ['guardar un alimento propio', async () => () => aFood()],
-    ['borrar un alimento propio', async () => {
+    ['saving a custom food', async () => () => aFood()],
+    ['deleting a custom food', async () => {
       const { id } = await aFood()
       return () => food.removeCustomFood(id)
     }],
-    ['poner un objetivo', async () => () => food.setGoal('2026-12-28', 2200)],
-    ['sumar un vaso de agua', async () => () => waterWrite('waterLogs', { day: '2026-12-28', ml: 250 })],
-    ['guardar el objetivo de agua', async () => () => waterWrite('waterGoals', { day: '2026-12-28', ml: 2000 })],
-    ['cargar una lesión', async () => () => profile.addInjury('Codo')],
-    ['cargar el peso', async () => () => profile.setWeight('2026-12-28', 80)],
-    ['marcar un ejercicio con peso corporal', async () => () => profile.setMarked('Dominadas', true)],
+    ['setting a goal', async () => () => food.setGoal('2026-12-28', 2200)],
+    ['adding a glass of water', async () => () => waterWrite('waterLogs', { day: '2026-12-28', ml: 250 })],
+    ['saving the water goal', async () => () => waterWrite('waterGoals', { day: '2026-12-28', ml: 2000 })],
+    ['adding an injury', async () => () => profile.addInjury('Codo')],
+    ['logging the weight', async () => () => profile.setWeight('2026-12-28', 80)],
+    ['marking a bodyweight exercise', async () => () => profile.setMarked('Dominadas', true)],
   ] as Array<[string, () => Promise<() => Promise<unknown>>]>)('%s syncs right away', async (_name, prepare) => {
     const change = await prepare()
     await start()
@@ -237,7 +237,7 @@ describe('startScheduler', () => {
   })
 
   test('if sync throws, it is treated as a server error', async () => {
-    sync.mockRejectedValueOnce(new Error('se rompió'))
+    sync.mockRejectedValueOnce(new Error('it broke'))
     await start()
     await advance(10_000)
     expect(sync).toHaveBeenCalledTimes(2)

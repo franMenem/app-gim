@@ -31,8 +31,8 @@ describe('barcode reader', () => {
   })
 
   test('if it fails, it purges, and the retry prepares again with the same overrides', async () => {
-    prepare.mockRejectedValueOnce(new Error('sin red'))
-    await expect(loadReader()).rejects.toThrow('sin red')
+    prepare.mockRejectedValueOnce(new Error('no network'))
+    await expect(loadReader()).rejects.toThrow('no network')
     expect(purgeZXingModule).toHaveBeenCalledTimes(1)
     await loadReader()
     expect(prepare).toHaveBeenCalledTimes(2)
@@ -41,8 +41,8 @@ describe('barcode reader', () => {
   })
 
   test('if it does not load, it does not try to read', async () => {
-    prepare.mockRejectedValueOnce(new Error('sin red'))
-    await expect(readCode(photo)).rejects.toThrow('sin red')
+    prepare.mockRejectedValueOnce(new Error('no network'))
+    await expect(readCode(photo)).rejects.toThrow('no network')
     expect(read).not.toHaveBeenCalled()
   })
 

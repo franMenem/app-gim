@@ -80,7 +80,7 @@ async function move(source: GymDb, target: GymDb, accountId = ANA, what: 'own' |
 /** Makes the last write of the copy fail. */
 function breakCopy(target: GymDb) {
   const fail = (_key: unknown, row: { key: string }) => {
-    if (row.key === 'transferFrom') throw new Error('sin lugar')
+    if (row.key === 'transferFrom') throw new Error('no space')
   }
   target.meta.hook('creating', fail)
   target.meta.hook('updating', (_changes, key, row: { key: string }) => fail(key, row))
@@ -292,19 +292,19 @@ describe('transfer', () => {
     expect(keysOf(await rowsOf(source))).toEqual(ofAna)
   })
 
-  test.each(['después de reservar', 'después de copiar', 'después de vaciar'])('cut %s and repeated: nothing is missing or duplicated', async cut => {
+  test.each(['after reserving', 'after copying', 'after emptying'])('cut %s and repeated: nothing is missing or duplicated', async cut => {
     let source = open()
     let target = open()
     await workout(source)
     const before = await rowsOf(source)
 
     await reserve(source, ANA, 'own+free')
-    if (cut !== 'después de reservar') await copyInto(source, target, ANA)
-    if (cut === 'después de vaciar') await finishTransfer(target, ANA, open)
+    if (cut !== 'after reserving') await copyInto(source, target, ANA)
+    if (cut === 'after emptying') await finishTransfer(target, ANA, open)
 
     source = reopen(source)
     target = reopen(target)
-    const done = cut === 'después de vaciar'
+    const done = cut === 'after emptying'
     expect(await offerFor(source, ANA)).toEqual({ reserved: !done, free: null })
     expect(await offerFor(source, BETO)).toEqual({ reserved: false, free: null })
     await move(source, target, ANA, 'own')
@@ -412,7 +412,7 @@ describe('transfer', () => {
     const previous = await reserve(source, ANA, 'own+free')
     expect(previous).toEqual(first)
     breakCopy(target)
-    await expect(copyInto(source, target, ANA)).rejects.toThrow('sin lugar')
+    await expect(copyInto(source, target, ANA)).rejects.toThrow('no space')
     await restoreReserve(source, ANA, previous)
 
     expect(await reserveOf(source, ANA)).toEqual(first)
@@ -460,7 +460,7 @@ describe('transfer', () => {
     await reserve(source, ANA, 'own+free')
     breakCopy(target)
 
-    await expect(copyInto(source, target, ANA)).rejects.toThrow('sin lugar')
+    await expect(copyInto(source, target, ANA)).rejects.toThrow('no space')
 
     expect({ rows: await rowsOf(target), outbox: await target.outbox.toArray(), meta: await target.meta.toArray() }).toEqual(before)
     expect(await target.snapshots.count()).toBe(0)
@@ -480,17 +480,17 @@ type Seeded = Awaited<ReturnType<typeof workout>>
 
 /** Things entered later on top of already reserved rows. Each one returns the new rows. */
 const HANGING: Array<[string, (db: GymDb, seeded: Seeded) => Promise<string[]>]> = [
-  ['un ejercicio en un día', async (_db, { routines, tree }) => {
+  ['an exercise in a day', async (_db, { routines, tree }) => {
     const item = await routines.addItem(tree.days[0].id, sampleDraft().days[1].items[0], 0)
     return [`routineItems:${item.id}`]
   }],
-  ['un día con sus ejercicios', async (db, { routines, tree }) => {
+  ['a day with its exercises', async (db, { routines, tree }) => {
     const day = { ...(await db.routineDays.get(tree.days[0].id))!, id: 'dia-nuevo', position: 2 }
     await db.routineDays.add(day)
     const item = await routines.addItem(day.id, sampleDraft().days[1].items[0], 0)
     return [`routineDays:${day.id}`, `routineItems:${item.id}`]
   }],
-  ['una serie en una sesión', async (_db, { sessions, session }) => {
+  ['a set in a session', async (_db, { sessions, session }) => {
     const log = await sessions.logSet({ sessionId: session.id, exerciseName: 'Remo', setNumber: 1, reps: 8, doneAt: new Date().toISOString() })
     return [`setLogs:${log.id}`]
   }],
@@ -623,9 +623,9 @@ describe('finishing on startup', () => {
 
 describe('conflicts in the destination', () => {
   test.each([
-    ['más nuevo le gana a la fila traspasada', '2030-01-01T00:00:00.000Z', false],
-    ['más viejo pierde', '2020-01-01T00:00:00.000Z', true],
-    ['de la misma fecha le gana', undefined, false],
+    ['a newer one beats the transferred row', '2030-01-01T00:00:00.000Z', false],
+    ['an older one loses', '2020-01-01T00:00:00.000Z', true],
+    ['one with the same date beats it', undefined, false],
   ])('a not yet uploaded deletion in the destination and %s', async (_case, deletedAt, written) => {
     const source = open()
     const target = open()
@@ -724,9 +724,9 @@ describe('a phone that only has diet data', () => {
   const ROW = { id: 'x', createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z' }
 
   test.each([
-    ['la dieta', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [], meals: { lunch: [{ id: 'o', items: [{ id: 'i', name: 'Fruta' }] }] } }, { diet: true }],
-    ['las pautas', 'dietNotes', { ...ROW, text: 'De base: verduras.' }, { diet: true }],
-    ['lo anotado sin cantidad', 'foodMarks', { ...ROW, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'i' }, { marks: 1 }],
+    ['the diet', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [], meals: { lunch: [{ id: 'o', items: [{ id: 'i', name: 'Fruta' }] }] } }, { diet: true }],
+    ['the guidelines', 'dietNotes', { ...ROW, text: 'De base: verduras.' }, { diet: true }],
+    ['the entries without a quantity', 'foodMarks', { ...ROW, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'i' }, { marks: 1 }],
   ] as const)('with only %s it offers to add it', async (_name, table, row, extra) => {
     const source = open()
     await source.table(table).add(row)
@@ -734,8 +734,8 @@ describe('a phone that only has diet data', () => {
   })
 
   test.each([
-    ['una dieta sin alimentos', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [1], meals: {} }],
-    ['unas pautas vacías', 'dietNotes', { ...ROW, text: '  \n' }],
+    ['a diet without foods', 'dietDays', { ...ROW, name: 'Mi dieta', position: 0, weekdays: [1], meals: {} }],
+    ['empty guidelines', 'dietNotes', { ...ROW, text: '  \n' }],
   ] as const)('with only %s there is nothing to offer', async (_name, table, row) => {
     const source = open()
     await source.table(table).add(row)
