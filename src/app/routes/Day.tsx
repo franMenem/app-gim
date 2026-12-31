@@ -293,7 +293,7 @@ export function Day() {
         power: unit.kind === 'fileGroup' && index === 1,
         sets,
         load: loadOf(item),
-        // without being able to read the profile it is unknown whether the 1RM would be of added weight or the total
+        // without a readable profile it is unknown whether the 1RM would be just the added weight or the total
         onLoadMax: bodyData.of(nameOf(item)).body === 'unknown' ? undefined : () => void openMaxSheet(item),
         bodyweight: bodyData.of(nameOf(item)).marked
           ? { needsWeight: bodyData.weights.length === 0, oldRm: rmFor(item).old, onReview: () => void openMaxSheet(item, true) }

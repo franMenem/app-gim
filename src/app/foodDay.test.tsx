@@ -207,7 +207,7 @@ test('if storage fails, the app keeps working', async () => {
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-test('with storage failing, being left on yesterday and coming back 31 minutes later shows today', async () => {
+test('with storage failing, having been left on yesterday and coming back 31 minutes later shows today', async () => {
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = open('/comida')

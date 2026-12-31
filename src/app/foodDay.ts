@@ -6,8 +6,8 @@ import { clearDietView } from './dietView'
 import { dayPath, stepsBack } from './foodPaths'
 
 /*
- * Which day "Comida" shows. Being left looking at another day must not make the next meal get logged there: if the
- * app was hidden for a long while, the next time `/comida` is shown it goes to today.
+ * Which day "Comida" shows. A screen left on another day must not make the next meal get logged there: if the app
+ * was hidden for a long while, the next time `/comida` is shown it goes to today.
  */
 const HIDDEN_AT = 'comidaOcultaDesde'
 const BACK_TO_TODAY = 'comidaVolverAHoy'
@@ -84,8 +84,7 @@ export function useWatchAway(): void {
 let here: Location
 const FOOD = /^\/comida(\/|$)/
 const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento|renglon|marca)(\/|$)/
-// what to replace the entry being arrived at with, while the history goes back; `noted`: it is the day of what was
-// logged
+// what to put in place of the history entry reached by going back; `noted`: its day is that of what was just logged
 let returning: { path: string; noted: boolean } | undefined
 
 /** At app level: tracks where the person is and, on reaching the first entry, replaces it with the logged day. */
@@ -99,8 +98,8 @@ export function useReturnToDay(): void {
   useEffect(() => {
     const target = returning
     returning = undefined
-    // it only applies to the arrival that asked for it: going back, to the first entry
-    // and not outside "Comida": if too much gets unwound, another section is not overwritten
+    // it only applies to the arrival that was asked for: going back, to the first entry,
+    // and not outside "Comida": if history is unwound too far, another section is not overwritten
     if (!target || type !== 'POP' || stepsBack(location.state) > 0 || !FOOD.test(location.pathname)) return
     noted = target.noted
     navigate(target.path, { replace: true })

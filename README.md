@@ -22,7 +22,7 @@ The screenshots use the demo routine and made-up data.
 
 ## What it does
 
-- Imports routines from CSV and reports errors row by row. It stores several, with one in use.
+- Imports routines from CSV and reports errors row by row. You can keep several, with one of them in use.
 - Suggests which day is next and shows which week of the routine you are on. You pick the week in **Rutina** (routine) and it does not advance on its own: each workout is recorded with the week that was showing, and when you have completed every day it asks whether to move on to the next week or stay on the same one.
 - Logs each set with last time's weight and reps already filled in.
 - Handles pairs and supersets, and lets you group exercises for one session only.
@@ -30,9 +30,9 @@ The screenshots use the demo routine and made-up data.
 - Has a rest timer and keeps the screen on during the session.
 - Shows an animated figure and safety cues for the exercises in its catalog.
 - When you close a session, it asks how each injury listed in your profile felt (optional) and lets you write a note.
-- **Perfil** (profile), inside **Cuenta** (account), holds your injuries and your body weight. For an exercise marked **Con peso corporal** (uses bodyweight), such as pull-ups or dips, percentages are calculated on your weight plus the added weight, and only the added weight to load is shown.
+- **Perfil** (profile), inside **Cuenta** (account), holds your injuries and your body weight. For an exercise marked **Con peso corporal** (uses bodyweight), such as pull-ups or dips, percentages are calculated on your body weight plus the added weight, and the app shows only the weight you need to add.
 - Shows the history of each exercise, with a chart.
-- Stores your 1RM for each exercise and suggests raising it. If the load is a percentage, it works out the kilos. **Progreso** (progress) shows the last time, how much changed and the 1RM.
+- Stores your 1RM for each exercise and suggests raising it. If the load is a percentage, it works out the kilos. **Progreso** (progress) shows, for each exercise, what you did last time, how much it changed and the 1RM.
 - In **Avisos** (reminders) you set up supplement reminders, with days and up to 6 times per reminder. They reach the phone with the app closed (on an iPhone, from iOS 16.4 and with the app installed), and what you take is kept in a history, which reads 2/3 if a dose was missed. If you turn on stock counting, with the dose and how much you have, it subtracts each dose, shows how many days are left and warns you when you are running low.
 - Logs **runs**, continuous or in intervals, with distance, time and pace. You enter them by hand: it does not use GPS or read data from a watch. Runs started from a day also mark that exercise's sets as done, and **Carrera** (running, reached from **Progreso**) shows the week's kilometers and how your pace is going.
 - In **Comida** (food) you log what you eat, see the day's calories and protein against a goal you set yourself, and see how you have been doing over 2 weeks or 3 months.
@@ -91,9 +91,9 @@ You need an account to use the app: signed out, all you see is the **Entrar** (s
 
 | Where | What |
 |---|---|
-| Server | The username, the password hash (`scrypt`, never the password), whether it is the owner account or suspended, and each account's data: routines, sessions, sets, 1RMs, runs, reminders and what was taken (with the times, doses and supplement purchases), and everything from **Comida** (logged entries, your own foods, calorie goals, the diet and its guidelines). Also the health data in the profile: injuries and how they felt, body weight and the exercises marked as using bodyweight. For the owner account, also its lab reports: date, lab, note and each result with its unit, reference range and the lab's flag. Photos and files are not stored, the server does not accept lab reports from other accounts, and deleting one empties its contents (its identifier and the upload and deletion dates remain). If a phone has reminders turned on, also its notification address and time zone |
-| Server, for a while | The hash of each single-use link, and failed sign-in attempts (username and a hash of the network address; anything older than a day is deleted) |
-| Device | The data of every account that has signed in there, plus whatever is left from when the app was used without an account. No password is stored. For lab reports, also an unfinished entry. In the backup you download they are not encrypted |
+| Server | The username, the password hash (`scrypt`, never the password), whether it is the owner account or suspended, and each account's data: routines, sessions, sets, 1RMs, runs, reminders and the log of what was taken (with the times, doses and supplement purchases), and everything from **Comida** (logged entries, your own foods, calorie goals, the diet and its guidelines). Also the health data in the profile: injuries and how they felt, body weight and the exercises marked as using bodyweight. For the owner account, also its lab reports: date, lab, note and each result with its unit, reference range and the lab's flag. Photos and files are not stored, the server does not accept lab reports from other accounts, and deleting one empties its contents (its identifier and the upload and deletion dates remain). If a phone has reminders turned on, also its notification address and time zone |
+| Server, temporarily | The hash of each single-use link, and failed sign-in attempts (username and a hash of the network address; anything older than a day is deleted) |
+| Device | The data of every account that has signed in there, plus whatever is left from when the app was used without an account. No password is stored. For lab reports, also an unfinished entry. Lab reports are not encrypted in the backup you download |
 
 - In the app, each account sees only its own data. The owner account sees usernames on screen, not workouts, reminders or food. But because it can generate a password link, it could use one to get into someone else's account. That person would find out, because their password would stop working.
 - Whoever administers the database can read everything in it, including workouts, reminders, what you eat, your injuries, your weight and the lab reports.
@@ -123,7 +123,7 @@ npx playwright install webkit     # once
 npm run build && npm run e2e      # full run in a headless browser
 ```
 
-To go faster while working:
+For faster runs while working:
 
 ```bash
 npm test -- src/data/sync         # only the files whose path matches
@@ -147,7 +147,7 @@ To run or debug a single server test, without splitting the work: `npm run test:
 
 ### On GitHub
 
-Each pull request against `main` runs only two job groups: **App** and **Server** (with Postgres 18, like the deployed database). `main` deploys itself to Vercel, so a ruleset lets nothing in unless the branch is up to date and three jobs pass: `App`, `Server` and `Browser` (a skipped `Browser` counts as passed). The browser tests do not run on pull requests. You start them by hand from Actions (**Pruebas** → **Run workflow**) or run them on your computer with `npm run e2e`. If a browser test fails, the `recorridos` folder of that run has the recording, which opens with `npx playwright show-trace`.
+Each pull request against `main` runs only two jobs: **App** and **Server** (with Postgres 18, like the deployed database). `main` is deployed to Vercel automatically, so a ruleset blocks any merge unless the branch is up to date and three jobs pass: `App`, `Server` and `Browser` (a skipped `Browser` counts as passed). The browser tests do not run on pull requests. You start them by hand from Actions (**Pruebas** → **Run workflow**) or run them on your computer with `npm run e2e`. If a browser test fails, the `recorridos` folder of that run has the recording, which opens with `npx playwright show-trace`.
 
 ```bash
 git fetch origin && git rebase origin/main    # bring the branch up to date
@@ -156,7 +156,7 @@ git push origin <tested commit>:main          # merge: deploys the app
 
 The GitHub buttons that create commits ("Merge", "Update branch") sign them with the account's email address. Before using them, turn on "Keep my email addresses private" under Settings → Emails.
 
-In an emergency, the block can be switched off under Settings → Rules → Rulesets by setting the ruleset to "Disabled". It has to be turned back on afterwards.
+In an emergency, the protection can be switched off under Settings → Rules → Rulesets by setting the ruleset to "Disabled". It has to be turned back on afterwards.
 
 If the server dependencies change, regenerate `api/requirements.txt`, which is what Vercel installs, with the command the test prints when it fails.
 
@@ -184,7 +184,7 @@ uv run --env-file .env.local python -m server.accounts reset-link <username> --a
 uv run --env-file .env.local python -m server.accounts delete <username>                  # deletes the account and its server data
 ```
 
-### If you have to touch the database
+### If you ever have to change the database by hand
 
 - **If you restore the database** (from a copy or an earlier point), you must change its identifier before opening it to devices again, from the Neon SQL editor: `update server_identity set id = gen_random_uuid()::text;`. That makes every phone upload its data again. The app cannot always detect the restore on its own, and if one phone syncs before the change, another may never upload what the database lost. Accounts created after the restore point are gone and have to be created again.
 - **If you rebuild it from scratch** (without the accounts), you have to create the accounts again and then, on each phone, sign in and answer yes to "Tu cuenta se creó de nuevo. ¿Sumarle lo que hay en este teléfono?" (your account was created again; add what is on this phone to it?).

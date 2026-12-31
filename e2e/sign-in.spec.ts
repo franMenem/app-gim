@@ -7,8 +7,8 @@ import {
 } from './support'
 
 /*
- * "Entrar", the app's door (the setup is in `support.ts`). They run serially because they share ports, their own so
- * they can run alongside the others; each one starts with an empty database.
+ * "Entrar", the app's front door (the setup is in `support.ts`). They run serially because they share ports, their own
+ * so they can run alongside the others; each one starts with an empty database.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)

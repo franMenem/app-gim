@@ -123,7 +123,7 @@ async function activate(c: Context, account: Account): Promise<Entered> {
   try {
     await markConnected(target)
     setActiveAccount(account, c.storage)
-    // already inside: if any of what follows fails, startup fixes it
+    // already signed in: if anything below fails, startup fixes it
     try {
       setPendingLogout(undefined, c.storage)
       await finishTransfer(target, account.id, openDb)
@@ -181,8 +181,8 @@ export function answer(c: Context, account: Account, join: boolean): Promise<Ent
     }
     // the question stays open: finish the session and then answer
     if (await hasOpenSession(c.db)) return stillAsking(OPEN_ENTER)
-    // even with "no" one's own transfer is finished: otherwise what changed during the question would be left free
-    // on emptying it
+    // even with "no", one's own transfer is finished: otherwise, on emptying the source, what changed while the
+    // question was open would be left unreserved
     const what = join ? 'own+free' : (await offerFor(c.db, account.id, account.isOwner)).reserved ? 'own' : undefined
     if (what) {
       try {

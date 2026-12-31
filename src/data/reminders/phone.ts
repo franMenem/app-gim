@@ -24,8 +24,8 @@ export type PhoneState = {
   /** The reminders-off notice was closed on "Hoy". */
   noticeHidden: boolean
   /**
-   * They were turned on here and not turned off, even if they no longer arrive: without this, being blocked is what
-   * was chosen.
+   * They were turned on here and not turned off, even if they no longer arrive. Without this, a blocked state means
+   * the person chose it.
    */
   wasOn: boolean
 }
