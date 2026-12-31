@@ -26,6 +26,8 @@ export interface RoutineRepo {
   /** Elige la semana. Con `cutAt`, además, las sesiones terminadas hasta ese momento dejan de contar. */
   setWeek(routineId: string, week: number, cutAt?: string): Promise<void>
   remove(routineId: string): Promise<void>
+  /** El borrado de Mis rutinas: con una sesión abierta lanza `OpenSessionError` y la que está en uso no se borra. */
+  removeSaved(routineId: string): Promise<'removed' | 'active'>
   getItem(itemId: string): Promise<RoutineItem | undefined>
   /**
    * Sin `edit` guarda la fila tal cual. Con `edit` respeta lo que no se tocó en el editor y, si cambió el nombre,

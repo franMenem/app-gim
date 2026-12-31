@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { History } from './History'
+import { Progress } from './Progress'
 import { Routines } from './Routines'
 import { repos, renderScreen, resetDb, seedRoutine } from '../../test/renderScreen'
 import { sampleDraft } from '../../data/testFixtures'
@@ -8,6 +10,8 @@ import { parseRoutineCsv } from '../../domain/csv/parse'
 import { db } from '../../data/db'
 import { CloudProvider } from '../../data/CloudProvider'
 import { shareOrDownload } from '../../lib/share'
+import { exerciseKey } from '../../domain/text'
+import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 vi.mock('../../lib/share', () => ({ shareOrDownload: vi.fn() }))
 const share = vi.mocked(shareOrDownload)
@@ -22,11 +26,18 @@ async function openOptions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'Más opciones' }))
 }
 
+const scroll = vi.fn()
 beforeEach(async () => {
   await resetDb()
   share.mockReset()
+  scroll.mockReset()
+  vi.stubGlobal('scrollTo', scroll) // jsdom no lo implementa
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('rutina activa y anteriores', () => {
   test('Exportar CSV comparte dentro del toque, sin esperar nada', async () => {
@@ -293,5 +304,331 @@ describe('días y guardadas', () => {
     renderRoutines()
     expect(await screen.findByText('1 día · Todavía sin usar')).toBeInTheDocument()
     expect(screen.getByText('3 días · Todavía sin usar')).toBeInTheDocument()
+  })
+})
+
+/** Pasa el tiempo en que un segundo toque todavía es el mismo gesto. */
+const settle = () => act(() => new Promise<void>((done) => setTimeout(done, DOUBLE_TAP_MS + 20)))
+const shield = () => screen.queryByTestId('sin-toques')
+const sheet = () => screen.queryByRole('dialog')
+const title = () => screen.getByRole('heading', { level: 1, name: 'Mis rutinas' })
+const names = async () => (await repos.routines.list()).map((r) => r.name).sort()
+
+/** Una guardada por nombre, en el orden en que se ven, y "Rutina 5 días" en uso. */
+async function seedSaved(...saved: string[]) {
+  for (const [i, name] of saved.entries()) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 20 - i)))
+    await repos.routines.importDraft(sampleDraft(), name)
+  }
+  vi.useRealTimers()
+  return seedRoutine()
+}
+
+/** La hoja abierta y ya atendiendo toques. */
+async function askDelete(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await screen.findAllByText(/\d días? · /)
+  await user.click(screen.getByRole('button', { name: `Borrar ${name}` }))
+  const dialog = screen.getByRole('dialog', { name: `¿Borrar "${name}"?` })
+  await settle()
+  return dialog
+}
+
+describe('borrar una guardada', () => {
+  test('pide confirmación y, al aceptar, la borra, lo anuncia y deja el foco en el título sin desplazar', async () => {
+    await seedSaved('Vieja', 'Otra')
+    const { user } = renderRoutines()
+    await screen.findAllByText('2 días · Todavía sin usar')
+    expect(screen.getByRole('button', { name: 'Borrar Vieja' })).toHaveAccessibleDescription('2 días · Todavía sin usar')
+
+    const dialog = await askDelete(user, 'Vieja')
+    expect(within(dialog).getByText('2 días · Todavía sin usar')).toBeInTheDocument()
+    expect(within(dialog).getByText('Se borran sus días y ejercicios, también en tus otros dispositivos.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Tus entrenamientos y el progreso de cada ejercicio quedan guardados. No se puede deshacer.')).toBeInTheDocument()
+    expect(await names()).toContain('Vieja')
+    const status = screen.getByRole('status')
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, borrar' }))
+
+    await waitFor(() => expect(sheet()).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar Vieja' })).not.toBeInTheDocument())
+    expect(await names()).toEqual(['Otra', 'Rutina 5 días'])
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent('Borraste Vieja')
+    expect(status).toHaveClass('sr-only')
+    expect(title()).toHaveFocus()
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('borrar la última guardada saca la sección', async () => {
+    await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Sí, borrar' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Guardadas' })).not.toBeInTheDocument())
+    expect(await names()).toEqual(['Rutina 5 días'])
+  })
+
+  test('cancelar no borra y devuelve el foco al tachito', async () => {
+    await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Cancelar' }))
+    expect(sheet()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Borrar Vieja' })).toHaveFocus()
+    expect(await names()).toContain('Vieja')
+  })
+
+  test('el segundo toque de un toque doble en el tachito no cierra la hoja ni borra', async () => {
+    await seedSaved('Vieja')
+    const remove = vi.spyOn(repos.routines, 'removeSaved')
+    const { user } = renderRoutines()
+    await user.click(await screen.findByRole('button', { name: 'Borrar Vieja' }))
+    const dialog = screen.getByRole('dialog')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await user.click(dialog.parentElement!)
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, borrar' }))
+
+    expect(sheet()).toBeInTheDocument()
+    expect(remove).not.toHaveBeenCalled()
+    await settle()
+    await user.click(dialog.parentElement!)
+    expect(sheet()).not.toBeInTheDocument()
+  })
+
+  test('mientras borra no acepta otro toque ni se puede cerrar', async () => {
+    await seedSaved('Vieja')
+    let release!: () => void
+    const remove = vi.spyOn(repos.routines, 'removeSaved')
+      .mockImplementation(() => new Promise((done) => { release = () => done('removed') }))
+    const { user } = renderRoutines()
+    const dialog = await askDelete(user, 'Vieja')
+    const yes = within(dialog).getByRole('button', { name: 'Sí, borrar' })
+
+    fireEvent.click(yes)
+    fireEvent.click(yes)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(dialog.parentElement!)
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(sheet()).toBeInTheDocument()
+    await act(async () => release())
+    expect(sheet()).not.toBeInTheDocument()
+  })
+
+  test.each(['Sí, borrar', 'Cancelar'])('después de "%s" una capa tapa toda la ventana por el toque doble', async (button) => {
+    await seedSaved('Vieja', 'Otra')
+    const { user } = renderRoutines()
+    const dialog = await askDelete(user, 'Vieja')
+    expect(shield()).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: button }))
+
+    await waitFor(() => expect(sheet()).not.toBeInTheDocument())
+    expect(shield()).toHaveClass('fixed', 'inset-0', 'z-40')
+    await settle()
+    expect(shield()).not.toBeInTheDocument()
+  })
+
+  test('con una sesión abierta el tachito está deshabilitado y lo explica', async () => {
+    const { routine, tree } = await seedSaved('Vieja')
+    await repos.sessions.start(routine.id, tree.days[0].id)
+    renderRoutines()
+    await screen.findByText('Terminá la sesión abierta para hacer esto')
+    await screen.findByText('2 días · Todavía sin usar')
+    const trash = screen.getByRole('button', { name: 'Borrar Vieja' })
+    expect(trash).toBeDisabled()
+    expect(trash).toHaveAccessibleDescription(/2 días · Todavía sin usar Terminá la sesión abierta/)
+  })
+
+  test('dos con el mismo nombre se distinguen por su línea, y se borra la elegida', async () => {
+    await seedSaved('Fuerza')
+    await repos.routines.importDraft({ days: [{ name: 'Viernes', items: [] }] }, 'Fuerza')
+    await repos.routines.activate((await repos.routines.list()).find((r) => r.name === 'Rutina 5 días')!.id)
+    const { user } = renderRoutines()
+    await screen.findByText('1 día · Todavía sin usar')
+    const one = screen.getAllByRole('button', { name: 'Borrar Fuerza' })
+      .find((b) => b.closest('li')!.textContent!.includes('1 día'))!
+
+    await user.click(one)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('1 día · Todavía sin usar')).toBeInTheDocument()
+    await settle()
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, borrar' }))
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Borrar Fuerza' })).toHaveLength(1))
+    expect(screen.getByText('2 días · Todavía sin usar')).toBeInTheDocument()
+  })
+
+  test.each([
+    ['había otra', ['Vieja'], 'Para borrarla, primero usá otra rutina.'],
+    ['es la única', [], 'Para borrarla, primero agregá otra.'],
+  ])('la rutina en uso no tiene tachito y su panel dice qué hacer si %s', async (_, saved, text) => {
+    await seedSaved(...saved)
+    const { user } = renderRoutines()
+    await openOptions(user)
+    const card = screen.getByRole('region', { name: 'Rutina en uso' })
+    expect(await within(card).findByText(text)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Borrar Rutina 5 días' })).not.toBeInTheDocument()
+  })
+
+  test('si no se puede guardar el borrado, cierra, lo avisa arriba y sube la pantalla', async () => {
+    await seedSaved('Vieja')
+    vi.spyOn(repos.routines, 'removeSaved').mockRejectedValue(new Error('falla'))
+    const { user } = renderRoutines()
+    await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Sí, borrar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo borrar la rutina. Probá de nuevo.')
+    expect(sheet()).not.toBeInTheDocument()
+    expect(title()).toHaveFocus()
+    expect(scroll).toHaveBeenCalledWith(0, 0)
+
+    // abrir la hoja de nuevo quita el mensaje anterior
+    await settle()
+    await user.click(screen.getByRole('button', { name: 'Borrar Vieja' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('si pasó a estar en uso mientras se confirmaba, no la borra y lo dice', async () => {
+    await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    const dialog = await askDelete(user, 'Vieja')
+    const old = (await repos.routines.list()).find((r) => r.name === 'Vieja')!
+    await act(() => repos.routines.activate(old.id))
+    // la hoja es de la pantalla: sigue aunque la fila se haya ido
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar Vieja' })).not.toBeInTheDocument())
+    expect(sheet()).toBeInTheDocument()
+    expect(within(dialog).getByText('2 días · Todavía sin usar')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, borrar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esa rutina ahora está en uso. Usá otra antes de borrarla.')
+    expect(sheet()).not.toBeInTheDocument()
+    expect(title()).toHaveFocus()
+    expect(await names()).toContain('Vieja')
+  })
+
+  test('si apareció una sesión abierta, no borra y solo queda el aviso de la sesión', async () => {
+    const { routine, tree } = await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    const dialog = await askDelete(user, 'Vieja')
+    await act(() => repos.sessions.start(routine.id, tree.days[0].id).then(() => undefined))
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, borrar' }))
+
+    await waitFor(() => expect(sheet()).not.toBeInTheDocument())
+    expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(title()).toHaveFocus()
+    expect(scroll).toHaveBeenCalledWith(0, 0)
+    expect(await names()).toContain('Vieja')
+  })
+
+  test('si ya la borró otro dispositivo, es como si se hubiera borrado acá', async () => {
+    await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    const dialog = await askDelete(user, 'Vieja')
+    const old = (await repos.routines.list()).find((r) => r.name === 'Vieja')!
+    await act(() => repos.routines.remove(old.id))
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, borrar' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Borraste Vieja'))
+    expect(sheet()).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(title()).toHaveFocus()
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('cancelar cuando la fila ya no está deja el foco en el título', async () => {
+    await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    const dialog = await askDelete(user, 'Vieja')
+    const old = (await repos.routines.list()).find((r) => r.name === 'Vieja')!
+    await act(() => repos.routines.remove(old.id))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar Vieja' })).not.toBeInTheDocument())
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(title()).toHaveFocus()
+  })
+
+  test('el historial y el progreso de un ejercicio hecho con esa rutina quedan igual', async () => {
+    await seedSaved()
+    const old = await repos.routines.importDraft(sampleDraft(), 'Vieja')
+    const tree = (await repos.routines.getTree(old.id))!
+    const session = await repos.sessions.start(old.id, tree.days[0].id)
+    await repos.sessions.logSet({
+      sessionId: session.id, itemId: tree.days[0].items[0].id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 75, reps: 5,
+      doneAt: new Date().toISOString(),
+    })
+    await repos.sessions.finish(session.id, {})
+    await repos.routines.activate((await repos.routines.list()).find((r) => r.name === 'Rutina 5 días')!.id)
+
+    const shown = async () => {
+      const read = async (path: string, routes: Record<string, JSX.Element>, ready: () => Promise<unknown>) => {
+        const view = renderScreen(path, routes)
+        await ready()
+        await act(() => new Promise<void>((done) => setTimeout(done, 100)))
+        const text = view.container.textContent
+        cleanup()
+        return text
+      }
+      return [
+        await read('/progreso', { '/progreso': <Progress /> }, () => screen.findByText(/75 kg ×/)),
+        await read(`/historial/${encodeURIComponent(exerciseKey('Back Squat'))}`, { '/historial/:exerciseKey': <History /> },
+          () => screen.findAllByText(/75 kg/)),
+      ]
+    }
+    const before = await shown()
+
+    const { user } = renderRoutines()
+    await user.click(within(await askDelete(user, 'Vieja')).getByRole('button', { name: 'Sí, borrar' }))
+    await waitFor(() => expect(sheet()).not.toBeInTheDocument())
+    cleanup()
+
+    expect(await shown()).toEqual(before)
+  })
+})
+
+describe('después de tocar Usar', () => {
+  test('sube al principio, avisa cuál quedó, deja el foco en el título y tapa el segundo toque', async () => {
+    await seedSaved('Vieja')
+    const { user } = renderRoutines()
+    const use = await screen.findByRole('button', { name: 'Usar Vieja' })
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+
+    await user.click(use)
+
+    await waitFor(() => expect(status).toHaveTextContent('Ahora usás Vieja.'))
+    expect(status).not.toHaveClass('sr-only')
+    expect(status).toHaveClass('text-done')
+    expect(scroll).toHaveBeenCalledWith(0, 0)
+    expect(title()).toHaveFocus()
+    expect(shield()).toHaveClass('fixed', 'inset-0', 'z-40')
+    await settle()
+    expect(shield()).not.toBeInTheDocument()
+
+    // el aviso se va si la activa cambia por otro lado
+    const other = (await repos.routines.list()).find((r) => r.name === 'Rutina 5 días')!
+    await act(() => repos.routines.activate(other.id))
+    await waitFor(() => expect(status).toBeEmptyDOMElement())
+  })
+
+  test('el error de activar va debajo del título, sube la pantalla y también tapa el segundo toque', async () => {
+    await seedSaved('Vieja')
+    vi.spyOn(repos.routines, 'activate').mockRejectedValue(new Error('falla'))
+    const { user } = renderRoutines()
+    await user.click(await screen.findByRole('button', { name: 'Usar Vieja' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudo activar la rutina')
+    expect(alert.compareDocumentPosition(screen.getByRole('region', { name: 'Rutina en uso' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(scroll).toHaveBeenCalledWith(0, 0)
+    expect(shield()).toBeInTheDocument()
+
+    // abrir la hoja quita el error
+    await settle()
+    await user.click(screen.getByRole('button', { name: 'Borrar Vieja' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
