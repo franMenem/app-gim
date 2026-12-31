@@ -45,7 +45,7 @@ async function fillRow(page: Page, fields: Record<string, string>): Promise<void
 }
 
 async function start(page: Page, day: string, lab = LAB): Promise<void> {
-  await page.getByRole('button', { name: 'Cargar un análisis' }).click()
+  await page.getByRole('button', { name: 'Cargar a mano' }).click()
   await page.getByLabel('Fecha de extracción').fill(day)
   await page.getByLabel('Laboratorio', { exact: true }).fill(lab)
 }

@@ -6,6 +6,7 @@ import type { Stock } from '../domain/stock'
 import type { NewNoted } from '../domain/food/diet'
 import type { InjuryEntry } from '../domain/pains'
 import type { CopiedRanges } from '../domain/labs/copy'
+import type { PdfDraftInfo, PdfRowExtras, SexChoice } from '../domain/labs/pdf'
 import type { LabReport, LabResult, LabSource } from '../domain/labs/types'
 import type { SyncOutcome } from './sync/protocol'
 import type {
@@ -245,8 +246,8 @@ export interface ProfileRepo {
 
 /** Lo que se guarda de un análisis. */
 export type LabData = Omit<LabReport, 'id' | 'createdAt' | 'updatedAt'>
-/** Un renglón a medio cargar. */
-export type LabDraftRow = Partial<LabResult> & { id: string }
+/** Un renglón a medio cargar. Lo que suma un PDF no viaja al guardar. */
+export type LabDraftRow = Partial<LabResult> & PdfRowExtras & { id: string }
 /** La carga sin terminar. Con `reportId` edita ese análisis, y `baseUpdatedAt` es su `updatedAt` al empezar. */
 export type LabDraft = {
   reportId?: string
@@ -262,6 +263,9 @@ export type LabDraft = {
   copied?: CopiedRanges
   /** El laboratorio con el que se copiaron. */
   copiedLab?: string
+  /** De una carga desde un PDF: el sexo elegido para las referencias y cuántos renglones se leyeron y juntaron. */
+  sex?: SexChoice
+  pdf?: PdfDraftInfo
 }
 /**
  * `report`: qué pasó con lo que edita. `new`: es un análisis nuevo; `same`: sigue igual; `changed`: cambió (quizás en

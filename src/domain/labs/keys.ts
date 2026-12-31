@@ -16,6 +16,7 @@ export function unitKey(unit: string | undefined): string {
     .replace(/(^|[^a-z])G(?=\/l(?![a-z]))/gi, (all, before: string) => (all.endsWith('G') ? `${before}giga:` : all))
     .replace(/(^|[^a-z])M(?=(?:u|ui|iu)(?![a-z]))/gi, (all, before: string) => (all.endsWith('M') ? `${before}mega:` : all))
     .toLowerCase()
+    .replace(/(^|[^a-z])gr(?![a-z])/g, '$1g') // "gr" es gramos; el giga ya quedó aparte en el primer paso
     .replace(/μ/g, 'µ') // mu griega y signo micro: la misma letra
     .replace(/iu/g, 'ui')
     .replace(/mm³/g, 'mm3')
