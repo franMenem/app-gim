@@ -1,4 +1,5 @@
-import type { GymDb } from '../db'
+import { findOpenSession, type GymDb } from '../db'
+import { OpenSessionError } from '../backupService'
 import { newId } from '../../lib/id'
 import type { RoutineRepo } from '../repositories'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
@@ -33,6 +34,22 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
 
   async function dayItems(dayId: string): Promise<RoutineItem[]> {
     return bySortedPosition(await db.routineItems.where('dayId').equals(dayId).toArray())
+  }
+
+  async function removeRoutine(routineId: string): Promise<void> {
+    await db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.outbox, db.meta], async () => {
+      const dayIds = (await db.routineDays.where('routineId').equals(routineId).primaryKeys()) as string[]
+      const itemIds = (await db.routineItems.where('dayId').anyOf(dayIds).primaryKeys()) as string[]
+      const routineIds = (await db.routines.get(routineId)) ? [routineId] : []
+      await db.routineItems.bulkDelete(itemIds)
+      await db.routineDays.bulkDelete(dayIds)
+      await db.routines.bulkDelete(routineIds)
+      const stamp = await nextStamp(db)
+      const deleted = (ids: string[]) => ids.map(id => ({ id, updatedAt: stamp }))
+      await trackDelete(db, 'routines', deleted(routineIds))
+      await trackDelete(db, 'routineDays', deleted(dayIds))
+      await trackDelete(db, 'routineItems', deleted(itemIds))
+    })
   }
 
   return {
@@ -115,19 +132,15 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
       })
     },
 
-    async remove(routineId) {
-      await db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.outbox, db.meta], async () => {
-        const dayIds = (await db.routineDays.where('routineId').equals(routineId).primaryKeys()) as string[]
-        const itemIds = (await db.routineItems.where('dayId').anyOf(dayIds).primaryKeys()) as string[]
-        const routineIds = (await db.routines.get(routineId)) ? [routineId] : []
-        await db.routineItems.bulkDelete(itemIds)
-        await db.routineDays.bulkDelete(dayIds)
-        await db.routines.bulkDelete(routineIds)
-        const stamp = await nextStamp(db)
-        const deleted = (ids: string[]) => ids.map(id => ({ id, updatedAt: stamp }))
-        await trackDelete(db, 'routines', deleted(routineIds))
-        await trackDelete(db, 'routineDays', deleted(dayIds))
-        await trackDelete(db, 'routineItems', deleted(itemIds))
+    remove: removeRoutine,
+
+    async removeSaved(routineId) {
+      // se comprueba adentro: una sincronización puede cambiar las cosas con la confirmación abierta
+      return db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.sessions, db.outbox, db.meta], async () => {
+        if (await findOpenSession(db)) throw new OpenSessionError()
+        if ((await db.routines.get(routineId))?.isActive) return 'active'
+        await removeRoutine(routineId)
+        return 'removed'
       })
     },
 

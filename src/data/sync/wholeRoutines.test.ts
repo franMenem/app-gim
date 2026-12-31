@@ -210,7 +210,7 @@ test('borrar la rutina activa e importar otra en el otro: la borrada vuelve inac
   await noEmptyRoutine()
 })
 
-/** La vía que existe sin botón de borrar: `a` restaura conectado, como `BackupPanel`, un respaldo sin la rutina. */
+/** Otra vía, sin borrar la rutina: `a` restaura conectado, como `BackupPanel`, un respaldo sin la rutina. */
 test.each([
   ['cambia la semana', (id: string) => b.routines.setWeek(id, 2)],
   ['cambia la duración', (id: string) => b.routines.setDuration(id, 8)],
@@ -280,4 +280,63 @@ test('base restaurada con otro identificador: sincroniza primero el atrasado, de
   expect(server.live('routines').map(r => (r as unknown as { name: string }).name).sort()).toEqual(['Del atrasado', 'Inventada', 'Otra del atrasado'])
   expect(counts()).toBe('3r/6d/15e')
   await noEmptyRoutine()
+})
+
+/** `b` borra desde Mis rutinas una guardada que los dos tienen, con un entrenamiento hecho. */
+async function savedAndTrained() {
+  await connect(a)
+  await connect(b)
+  later()
+  const routine = await a.routines.importDraft(sampleDraft(), 'Guardada', 6)
+  const tree = (await a.routines.getTree(routine.id))!
+  const session = await a.sessions.start(routine.id, tree.days[0].id)
+  await tick(a, session.id, tree.days[0].items[0].id, 1)
+  later()
+  await a.sessions.finish(session.id, {})
+  later()
+  await a.routines.importDraft(sampleDraft(), 'En uso', 6)
+  await sync(a)
+  await sync(b)
+  return routine
+}
+const inUse = async (d: Device) => (await d.db.routines.toArray()).filter(r => r.isActive).map(r => r.name)
+const trained = async (d: Device) => [await d.db.sessions.count(), await d.db.setLogs.count()]
+
+test('borrar una guardada en un dispositivo la saca del otro, sin perder entrenamientos', async () => {
+  const routine = await savedAndTrained()
+  later()
+  expect(await b.routines.removeSaved(routine.id)).toBe('removed')
+  await settle()
+  expect(await a.db.routines.get(routine.id)).toBeUndefined()
+  expect(counts()).toBe('1r/2d/5e')
+  expect(await trained(a)).toEqual([1, 1])
+  expect(await trained(b)).toEqual([1, 1])
+})
+
+test('si el otro la puso en uso después del borrado, sin enterarse, vuelve entera y en uso en los dos', async () => {
+  const routine = await savedAndTrained()
+  later()
+  await b.routines.removeSaved(routine.id)
+  await sync(b)
+  later()
+  await a.routines.activate(routine.id)
+  await settle()
+  for (const d of [a, b]) expect(await inUse(d)).toEqual(['Guardada'])
+  expect(daysOf(routine.id)).toBe(2)
+  expect(counts()).toBe('2r/4d/10e')
+  await noEmptyRoutine()
+})
+
+test('si el otro la puso en uso antes del borrado, sin señal, desaparece en los dos y quedan los entrenamientos', async () => {
+  const routine = await savedAndTrained()
+  later()
+  await a.routines.activate(routine.id)
+  later()
+  await b.routines.removeSaved(routine.id)
+  await settle()
+  for (const d of [a, b]) {
+    expect(await d.db.routines.get(routine.id)).toBeUndefined()
+    expect(await inUse(d)).toEqual(['En uso'])
+    expect(await trained(d)).toEqual([1, 1])
+  }
 })

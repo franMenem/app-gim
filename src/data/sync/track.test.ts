@@ -75,6 +75,13 @@ const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
   ],
   setWeek: [async () => () => routines.setWeek(routine.id, 2)],
   remove: [async () => () => routines.remove(routine.id), async () => () => routines.remove('no-existe')],
+  removeSaved: [
+    async () => {
+      await routines.importDraft(sampleDraft(), 'Otra') // la primera deja de estar en uso
+      return () => routines.removeSaved(routine.id)
+    },
+    async () => () => routines.removeSaved(routine.id), // la que está en uso: no cambia nada
+  ],
   countDays: [async () => () => routines.countDays()],
   getItem: [async () => () => routines.getItem(item().id)],
   updateItem: [async () => () => routines.updateItem({ ...item(), name: 'Sentadilla' })],
