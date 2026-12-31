@@ -4,12 +4,12 @@ import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
   activeDb, allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, sized, startApi,
   startDay, tickNext, uploaded,
-} from './apoyo'
+} from './support'
 
 /*
  * El RM de punta a punta: la rutina pide porcentajes, se carga el RM, se entrena más pesado, el cierre propone subirlo
  * y el segundo dispositivo de la cuenta muestra los mismos kilos. También la semana de la rutina, que mueve esos
- * porcentajes. Puertos propios (cómo se arma, en `apoyo.ts`).
+ * porcentajes. Puertos propios (cómo se arma, en `support.ts`).
  */
 test.setTimeout(120_000)
 // comparten los puertos: de a uno

@@ -9,7 +9,7 @@ import pytest
 
 from server.reminders.occurrences import Plan, Reminder, due_at, reminder_times, upcoming
 
-HOURS = json.loads((Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures" / "horas.json").read_text(encoding="utf-8"))
+HOURS = json.loads((Path(__file__).resolve().parents[2] / "src" / "domain" / "fixtures" / "hours.json").read_text(encoding="utf-8"))
 BA = "America/Argentina/Buenos_Aires"
 NY = "America/New_York"
 EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]

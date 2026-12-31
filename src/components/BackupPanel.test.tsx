@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { screen } from '@testing-library/react'
-import mainBackup from '../domain/fixtures/respaldo-main.json'
+import mainBackup from '../domain/fixtures/main-backup.json'
 import { exportBackup } from '../data/backupService'
 import { CloudProvider } from '../data/CloudProvider'
 import { db } from '../data/db'

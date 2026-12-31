@@ -4,7 +4,7 @@
  * pedido está en camino, se desconectan, restauran respaldos (conectados o no) y la base del servidor se vacía o
  * vuelve atrás. Al final tienen que quedar iguales y **con lo último que se escribió en cada fila**: que coincidan no
  * alcanza, porque dos dispositivos pueden coincidir en haber perdido algo. Si falla, imprime la semilla y la secuencia.
- * Para explorar: `AZAR_RUNS=5000 AZAR_SEED=1000 npx vitest run src/data/sync/random.test.ts`.
+ * Para explorar: `FUZZ_RUNS=5000 FUZZ_SEED=1000 npx vitest run src/data/sync/random.test.ts`.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { exportBackup, importBackup } from '../backupService'
@@ -18,8 +18,8 @@ import { CURSOR_KEY, SERVER_KEY, SYNCED_TABLES, type SyncedTable } from './track
 import { labData } from '../labs/testLabs'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
-const RUNS = Number(env.AZAR_RUNS ?? 200)
-const FIRST_SEED = Number(env.AZAR_SEED ?? 1)
+const RUNS = Number(env.FUZZ_RUNS ?? 200)
+const FIRST_SEED = Number(env.FUZZ_SEED ?? 1)
 const MIN = 60_000
 
 function mulberry32(seed: number) {

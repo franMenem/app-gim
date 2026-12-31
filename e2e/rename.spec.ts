@@ -1,0 +1,178 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { ChildProcess } from 'node:child_process'
+import { DOUBLE_TAP_MS } from '../src/lib/touch'
+import {
+  allSaved, closeDevices, Device, dump, enterAs, finishSession, importRoutine, kill, noSideScroll, sections, sized,
+  startApi, startDay, tickNext, uploaded,
+} from './support'
+
+/*
+ * Renombrar un ejercicio de punta a punta: se registra, se carga el RM, se corrige el nombre, el historial y los kilos
+ * siguen, el segundo dispositivo ve lo mismo y "Separar" lo deshace. Las hojas, a 390 y 320 px. Puertos propios.
+ */
+test.setTimeout(120_000)
+test.describe.configure({ mode: 'default' })
+
+const API_PORT = 8340
+const API = `http://127.0.0.1:${API_PORT}`
+
+const rutina = {
+  name: 'nombres.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    'dia,bloque,ejercicio,series,reps,carga\n' +
+    'Lunes,Fuerza,Sentadila,3,5,75%\n' +
+    'Martes,Fuerza,Sentadila,3,5,70%\n' +
+    'Martes,Fuerza,Press banca,3,5,60%\n',
+  ),
+}
+
+let api: ChildProcess | undefined
+
+test.beforeEach(async () => {
+  api = await startApi(API_PORT)
+})
+
+test.afterEach(async () => {
+  await closeDevices()
+  await kill(api)
+})
+
+async function fits(page: Page, box: Locator): Promise<void> {
+  await noSideScroll(page)
+  const cut = await box.evaluate((root) => {
+    const edge = root.getBoundingClientRect()
+    return [root, ...Array.from(root.querySelectorAll('*'))]
+      .filter((el) => {
+        const { left, right, width } = el.getBoundingClientRect()
+        if (width === 0) return false
+        // un texto que no parte no agranda su caja: se ve en que su contenido no entra
+        return left < edge.left - 0.5 || right > edge.right + 0.5 || (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+      })
+      .map((el) => `${el.tagName} ${el.textContent}`)
+  })
+  expect(cut).toEqual([])
+}
+
+/** Desde Rutina: abre el editor del primer ejercicio con ese nombre y guarda el nuevo. */
+async function rename(page: Page, from: string, to: string): Promise<void> {
+  await page.goto('/rutina')
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await page.getByRole('link', { name: `Editar ${from}` }).first().click()
+  await page.getByLabel('Nombre').fill(to)
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+}
+
+/** Recién abierta la hoja ignora la respuesta: sería el segundo toque de un toque doble. */
+async function answer(page: Page, sheet: Locator, name: RegExp | string): Promise<void> {
+  await page.waitForTimeout(DOUBLE_TAP_MS)
+  await sheet.getByRole('button', { name }).click()
+  await expect(sheet).toHaveCount(0)
+}
+
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  test(`corregir un nombre conserva historial, RM y kilos en los dos dispositivos, y se puede separar, a ${width} px`, async ({ browser }, info) => {
+    const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(width, height))
+    await enterAs(page, 'ana')
+    await importRoutine(page, rutina)
+    await startDay(page, 'lunes')
+    await page.getByRole('article', { name: 'Sentadila' }).getByRole('button', { name: 'Cargar RM' }).click()
+    const max = page.getByRole('dialog', { name: 'Tu RM de Sentadila' })
+    await max.getByLabel('RM (kg)').fill('80')
+    await answer(page, max, 'Guardar RM')
+    await tickNext(page)
+    await finishSession(page)
+
+    await rename(page, 'Sentadila', 'Sentadilla')
+    const sheet = page.getByRole('dialog', { name: 'Cambiaste el nombre' })
+    await expect(sheet.getByText('Tiene 1 sesión y un RM de 80 kg.')).toBeVisible()
+    await expect(sheet.getByText('Se cambia en 2 lugares: Lunes y Martes.')).toBeVisible()
+    await fits(page, sheet)
+    await page.screenshot({ path: info.outputPath('hoja.png') })
+    await answer(page, sheet, /Sí, solo cambia el nombre/)
+
+    await expect(page.getByText('Con tu RM: 60 kg')).toBeVisible()
+    await sections(page).getByRole('link', { name: 'Progreso' }).click()
+    const row = page.getByRole('link', { name: /Sentadilla/ })
+    await expect(row).toContainText('RM 80 kg')
+    await row.click()
+    await expect(page.getByText('Historial · 1 sesión')).toBeVisible()
+
+    await page.goto('/cuenta')
+    await allSaved(page)
+    await uploaded(page)
+    const compu = await Device.open(browser, 'compu', 4341, API)
+    await enterAs(compu.page, 'ana')
+    expect((await dump(compu.page)).exerciseAliases).toEqual((await dump(page)).exerciseAliases)
+    await compu.page.goto('/progreso')
+    await compu.page.getByRole('link', { name: /Sentadilla/ }).click()
+    await expect(compu.page.getByText('Historial · 1 sesión')).toBeVisible()
+
+    const former = compu.page.getByRole('region', { name: 'Nombres anteriores' })
+    await former.getByRole('button', { name: 'Separar Sentadila' }).click()
+    await compu.page.setViewportSize({ width: 320, height: 568 })
+    await fits(compu.page, former)
+    await compu.page.screenshot({ path: info.outputPath('separar-320.png'), fullPage: true })
+    await former.getByRole('button', { name: 'Separar', exact: true }).click()
+    await expect(former).toHaveCount(0)
+    await expect(compu.page.getByText('Historial · 0 sesiones')).toBeVisible()
+    await uploaded(compu.page)
+
+    await page.goto('/cuenta')
+    await allSaved(page)
+    await expect.poll(async () => (await dump(page)).exerciseAliases).toEqual([])
+  })
+}
+
+test('un nombre que ya tiene historial avisa antes de juntar', async ({ browser }, info) => {
+  const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
+  await enterAs(page, 'ana')
+  await importRoutine(page, rutina)
+  await startDay(page, 'lunes')
+  await tickNext(page)
+  await finishSession(page)
+
+  await rename(page, 'Press banca', 'Sentadila')
+  const sheet = page.getByRole('dialog', { name: 'Ya tenés "Sentadila"' })
+  await expect(sheet.getByText('"Press banca" no tiene nada anotado en este teléfono.')).toBeVisible()
+  await fits(page, sheet)
+  await page.screenshot({ path: info.outputPath('juntar-320.png') })
+})
+
+test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se puede ver entero', async ({ browser }, info) => {
+  const long = 'Sentadillabulgaraconmancuernasydeficitenescalon'
+  const { page } = await Device.open(browser, 'iphone', 4340, API, undefined, sized(320, 568))
+  await enterAs(page, 'ana')
+  await importRoutine(page, rutina)
+  await startDay(page, 'lunes')
+  await tickNext(page)
+  await finishSession(page)
+
+  await rename(page, 'Sentadila', long)
+  const sheet = page.getByRole('dialog', { name: 'Cambiaste el nombre' })
+  await fits(page, sheet)
+  await answer(page, sheet, /Sí, solo cambia el nombre/)
+  await page.goto('/progreso')
+  await page.getByRole('link', { name: new RegExp(long) }).click()
+  await page.getByRole('button', { name: 'Separar Sentadila' }).click()
+  const former = page.getByRole('region', { name: 'Nombres anteriores' })
+  await fits(page, former)
+
+  // el caso largo: juntar con un nombre que ya tiene historial
+  await rename(page, 'Press banca', long)
+  const join = page.getByRole('dialog', { name: `Ya tenés "${long}"` })
+  await fits(page, join)
+  const warning = join.getByText(/^Si los juntás/)
+  await warning.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('juntar-largo-320.png') })
+  // el título se desplaza con el resto: si quedara fijo, en esta pantalla no quedaría lugar para leer
+  // WebKit 27 recorta en píxeles enteros la caja que desliza y deja afuera fracciones de píxel: 0,99 de la altura
+  // del aviso es menos que el medio píxel que ya admite la comprobación de abajo
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  const shown = await warning.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const scroller = el.parentElement!.getBoundingClientRect()
+    return box.top >= scroller.top - 0.5 && box.bottom <= scroller.bottom + 0.5 && scroller.height >= 150
+  })
+  expect(shown).toBe(true)
+})

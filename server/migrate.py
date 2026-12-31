@@ -75,7 +75,7 @@ def ask(prompt: str) -> str:
 
 
 def confirm(question: str, yes: bool) -> None:
-    """Si no vino `--si`, pregunta. Sin un sí, corta acá."""
+    """Si no vino `--yes`, pregunta. Sin un sí, corta acá."""
     if not yes and ask(f"{question} [s/N] ").lower() not in ("s", "si", "sí"):
         sys.exit("No se cambió nada.")
 
@@ -87,7 +87,7 @@ def confirm_target(url: str, question: str, yes: bool) -> None:
 
 def main(args: list[str]) -> None:
     url = database_url()
-    confirm_target(url, "¿Aplicar las migraciones acá?", "--si" in args)
+    confirm_target(url, "¿Aplicar las migraciones acá?", "--yes" in args)
     try:
         applied = migrate(url)
     except psycopg.errors.LockNotAvailable:  # es un `OperationalError`: va antes

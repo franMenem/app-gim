@@ -32,5 +32,6 @@ playwright-report
 __pycache__
 .pytest_cache
 
-# La nube de prueba (npm run probar-nube)
+# La nube de prueba (npm run local-cloud)
 .nube-local
+.local-cloud

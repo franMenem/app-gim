@@ -31,21 +31,21 @@ def _print_link(conn: psycopg.Connection, app: str, kind: str, account_id: str |
 def first_account(conn: psycopg.Connection, args: argparse.Namespace) -> None:
     owner = next((account for account in store.all_accounts(conn) if account.is_owner), None)
     if owner:
-        sys.exit(f"Ya existe la cuenta dueña ({owner.username}). Para cambiar su contraseña usá `recuperar`.")
-    confirm("¿Crear acá el link de la cuenta dueña?", args.si)
+        sys.exit(f"Ya existe la cuenta dueña ({owner.username}). Para cambiar su contraseña usá `reset-link`.")
+    confirm("¿Crear acá el link de la cuenta dueña?", args.yes)
     _print_link(conn, args.app, "owner")
 
 
 def recover(conn: psycopg.Connection, args: argparse.Namespace) -> None:
     account = _user(conn, args.usuario)
-    confirm(f"¿Crear un link de contraseña para {account.username}?", args.si)
+    confirm(f"¿Crear un link de contraseña para {account.username}?", args.yes)
     _print_link(conn, args.app, "reset", account.id)
 
 
 def remove(conn: psycopg.Connection, args: argparse.Namespace) -> None:
     account = _user(conn, args.usuario)
     print(f"Usuario: {account.username}", flush=True)
-    if not args.si:
+    if not args.yes:
         print("Se borran la cuenta y todos sus datos del servidor, sin vuelta atrás.")
         typed = ask("Para confirmar, escribí el usuario: ")
         if passwords.username_key(typed) != passwords.username_key(account.username):
@@ -58,9 +58,9 @@ def main(args: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="python -m server.accounts", description="Comandos de cuentas.")
     commands = parser.add_subparsers(required=True, metavar="comando")
     for name, run, help_text, takes_user, takes_app in [
-        ("primera-cuenta", first_account, "link para crear la cuenta dueña", False, True),
-        ("recuperar", recover, "link para elegir una contraseña nueva", True, True),
-        ("borrar", remove, "borra una cuenta y todos sus datos del servidor", True, False),
+        ("first-account", first_account, "link para crear la cuenta dueña", False, True),
+        ("reset-link", recover, "link para elegir una contraseña nueva", True, True),
+        ("delete", remove, "borra una cuenta y todos sus datos del servidor", True, False),
     ]:
         command = commands.add_parser(name, help=help_text)
         command.set_defaults(run=run)
@@ -68,11 +68,11 @@ def main(args: list[str]) -> None:
             command.add_argument("usuario")
         if takes_app:
             command.add_argument("--app", required=True, help="la dirección de la app, para armar el link")
-        command.add_argument("--si", action="store_true", help="no preguntar")
+        command.add_argument("--yes", action="store_true", help="no preguntar")
     options = parser.parse_args(args)
 
     url = database_url()
-    show_target(url)  # antes que todo: también con `--si` tiene que verse a qué base se va
+    show_target(url)  # antes que todo: también con `--yes` tiene que verse a qué base se va
     try:
         with connect(url) as conn:
             conn.autocommit = True  # así cada `transaction()` confirma la suya

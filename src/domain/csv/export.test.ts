@@ -68,11 +68,11 @@ test('exporta los ejercicios por posición aunque vengan desordenados', () => {
 })
 
 test('el archivo de ejemplo es válido', () => {
-  expect(parseRoutineCsv(readFileSync('src/assets/ejemplo-rutina.csv', 'utf8')).ok).toBe(true)
+  expect(parseRoutineCsv(readFileSync('src/assets/example-routine.csv', 'utf8')).ok).toBe(true)
 })
 
 test('el archivo de ejemplo tiene un par, ejercicios sueltos y uno de tiempo', () => {
-  const parsed = parseRoutineCsv(readFileSync('src/assets/ejemplo-rutina.csv', 'utf8'))
+  const parsed = parseRoutineCsv(readFileSync('src/assets/example-routine.csv', 'utf8'))
   if (!parsed.ok) throw new Error('inválido')
   const items = parsed.draft.days.flatMap((d) => d.items)
   expect(items.filter((i) => i.groupKey === 'A').map((i) => i.name)).toEqual(['Back Squat', 'Box Jump al cajón'])

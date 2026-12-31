@@ -163,7 +163,7 @@ def test_la_duenia_no_se_pide_un_link_de_contrasenia(boss, pg):
     before = snapshot(pg)
     response = boss.post(f"/api/people/{boss.account.id}/reset")
     assert (response.status_code, response.json()["code"]) == (422, "is_owner")
-    assert "recuperar" in response.json()["message"]
+    assert "reset-link" in response.json()["message"]
     assert snapshot(pg) == before
 
 

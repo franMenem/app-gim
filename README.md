@@ -8,13 +8,13 @@ App web para seguir una rutina de gimnasio serie por serie: se carga desde un CS
 
 | Inicio | Día en curso | Descanso |
 |---|---|---|
-| <img src="docs/capturas/inicio.png" width="240" alt="Inicio con el día sugerido"> | <img src="docs/capturas/dia.png" width="240" alt="Sesión en curso con un par de ejercicios"> | <img src="docs/capturas/descanso.png" width="240" alt="Cronómetro de descanso"> |
+| <img src="docs/screenshots/home.png" width="240" alt="Inicio con el día sugerido"> | <img src="docs/screenshots/day.png" width="240" alt="Sesión en curso con un par de ejercicios"> | <img src="docs/screenshots/rest.png" width="240" alt="Cronómetro de descanso"> |
 | **Cómo se hace** | **Historial** | **Rutina completa** |
-| <img src="docs/capturas/como-se-hace.png" width="240" alt="Croquis animado y cuidados de un ejercicio"> | <img src="docs/capturas/historial.png" width="240" alt="Historial y gráfico de un ejercicio"> | <img src="docs/capturas/rutina.png" width="240" alt="Todos los días de la rutina"> |
+| <img src="docs/screenshots/how-to.png" width="240" alt="Croquis animado y cuidados de un ejercicio"> | <img src="docs/screenshots/history.png" width="240" alt="Historial y gráfico de un ejercicio"> | <img src="docs/screenshots/routine.png" width="240" alt="Todos los días de la rutina"> |
 
 | Entrar | Mis rutinas | Agregar rutina | Cuenta |
 |---|---|---|---|
-| <img src="docs/capturas/entrar.png" width="180" alt="Usuario y contraseña para entrar"> | <img src="docs/capturas/mis-rutinas.png" width="180" alt="La rutina en uso y las guardadas"> | <img src="docs/capturas/agregar-rutina.png" width="180" alt="Elegir el archivo de una rutina"> | <img src="docs/capturas/cuenta.png" width="180" alt="Sincronización, contraseña, respaldo y Salir"> |
+| <img src="docs/screenshots/sign-in.png" width="180" alt="Usuario y contraseña para entrar"> | <img src="docs/screenshots/my-routines.png" width="180" alt="La rutina en uso y las guardadas"> | <img src="docs/screenshots/add-routine.png" width="180" alt="Elegir el archivo de una rutina"> | <img src="docs/screenshots/account.png" width="180" alt="Sincronización, contraseña, respaldo y Salir"> |
 
 Las capturas usan la rutina de demostración y datos inventados.
 
@@ -51,13 +51,13 @@ Se busca en una tabla de 300 alimentos que viaja con la app, se carga uno propio
 - La app no calcula ni recomienda un objetivo de calorías. Se usa con el que ponés o sin ninguno.
 - **Tu dieta:** se puede cargar la propia (opciones por comida y pautas en texto libre) y anotar desde ahí con un toque. La app no arma dietas ni da indicaciones. Lo que se anota sin cantidad no tiene calorías: ese día el total dice "al menos" y no dice cuánto falta.
 
-La tabla se arma desde `data/alimentos.csv`, que es la lista elegida a mano. Para regenerarla hay que bajar de la [página de descargas de USDA](https://fdc.nal.usda.gov/download-datasets) el ZIP de SR Legacy en CSV (abril de 2018) y el de FNDDS en JSON (octubre de 2024, el que trae `surveyDownload.json`), sin descomprimirlos ni agregarlos al repo:
+La tabla se arma desde `data/foods.csv`, que es la lista elegida a mano. Para regenerarla hay que bajar de la [página de descargas de USDA](https://fdc.nal.usda.gov/download-datasets) el ZIP de SR Legacy en CSV (abril de 2018) y el de FNDDS en JSON (octubre de 2024, el que trae `surveyDownload.json`), sin descomprimirlos ni agregarlos al repo:
 
 ```bash
-python3 -I scripts/alimentos.py <zip de SR Legacy> <zip de FNDDS>
+python3 -I scripts/build_foods.py <zip de SR Legacy> <zip de FNDDS>
 ```
 
-El script comprueba que sean esos archivos y, si algo no cierra, lista los errores y no escribe nada. Si sale bien, escribe `src/data/foods.json` y `data/alimentos-revision.md`. Antes de publicar, en esa lista hay que mirar que cada nombre corresponda a la descripción de USDA que tiene al lado, que el origen (directo, parecido o receta) sea cierto y que las kcal y el peso de la unidad sean razonables.
+El script comprueba que sean esos archivos y, si algo no cierra, lista los errores y no escribe nada. Si sale bien, escribe `src/data/foods.json` y `data/foods-review.md`. Antes de publicar, en esa lista hay que mirar que cada nombre corresponda a la descripción de USDA que tiene al lado, que el origen (directo, parecido o receta) sea cierto y que las kcal y el peso de la unidad sean razonables.
 
 ## Agua
 
@@ -109,7 +109,7 @@ npm run build      # build de producción
 npm run preview    # sirve el build
 ```
 
-Eso muestra solo la app, que se queda en Entrar: para pasar hacen falta el servidor y una cuenta. Lo más simple es `npm run probar-nube`, que levanta todo con cuentas de prueba (ver [Probar las cuentas en tu máquina](#probar-las-cuentas-en-tu-máquina)).
+Eso muestra solo la app, que se queda en Entrar: para pasar hacen falta el servidor y una cuenta. Lo más simple es `npm run local-cloud`, que levanta todo con cuentas de prueba (ver [Probar las cuentas en tu máquina](#probar-las-cuentas-en-tu-máquina)).
 
 Para probar la rutina de demostración, importá `data/rutina-demo.csv` desde Mis rutinas → Agregar rutina.
 
@@ -125,23 +125,23 @@ Para ir más rápido mientras se trabaja:
 
 ```bash
 npm test -- src/data/sync         # solo los archivos cuya ruta coincida
-npm run e2e -- comida             # un solo recorrido (después de `npm run build`)
+npm run e2e -- food               # un solo recorrido (después de `npm run build`)
 npm run e2e -- --workers=2        # si la máquina está cargada: más lento y con menos memoria
 ```
 
-Las corridas al azar de cuentas están repartidas en `src/data/accounts/random1.test.ts` a `random4.test.ts`. Para explorar otras semillas: `AZAR_RUNS=2000 AZAR_SEED=1000 npm test -- src/data/accounts/random`.
+Las corridas al azar de cuentas están repartidas en `src/data/accounts/random1.test.ts` a `random4.test.ts`. Para explorar otras semillas: `FUZZ_RUNS=2000 FUZZ_SEED=1000 npm test -- src/data/accounts/random`.
 
 Para el servidor hacen falta además [uv](https://docs.astral.sh/uv/), Python 3.14 y PostgreSQL 15:
 
 ```bash
 uv sync
 npm run test:api       # pruebas del servidor, en 4 procesos
-npm run probar-nube    # app y servidor en local, con una base propia
+npm run local-cloud    # app y servidor en local, con una base propia
 ```
 
 Para correr una sola prueba del servidor o depurarla, sin repartir: `npm run test:api -- -n0 -k parte_del_nombre`.
 
-`npm run e2e` también necesita todo eso: `actualizar.spec.ts`, `agua.spec.ts`, `avisos.spec.ts`, `codigo.spec.ts`, `comida.spec.ts`, `correr.spec.ts`, `cuentas.spec.ts`, `dieta.spec.ts`, `entrar.spec.ts`, `nube.spec.ts`, `perfil.spec.ts`, `renombrar.spec.ts`, `rm.spec.ts` y `sesion.spec.ts`, en `e2e/`, levantan el servidor de verdad.
+`npm run e2e` también necesita todo eso: `update.spec.ts`, `water.spec.ts`, `reminders.spec.ts`, `barcode.spec.ts`, `food.spec.ts`, `running.spec.ts`, `accounts.spec.ts`, `diet.spec.ts`, `sign-in.spec.ts`, `cloud.spec.ts`, `profile.spec.ts`, `rename.spec.ts`, `rm.spec.ts` y `session.spec.ts`, en `e2e/`, levantan el servidor de verdad.
 
 ### En GitHub
 
@@ -161,11 +161,11 @@ Si cambian las dependencias del servidor, `api/requirements.txt`, que es lo que 
 ## Probar las cuentas en tu máquina
 
 ```bash
-npm run probar-nube               # en http://localhost:4300
-npm run probar-nube -- --red      # además, desde el teléfono en la misma red Wi-Fi
+npm run local-cloud               # en http://localhost:4300
+npm run local-cloud -- --lan      # además, desde el teléfono en la misma red Wi-Fi
 ```
 
-El script (`scripts/probar_nube.py`) compila la app, levanta un Postgres propio en la carpeta `.nube-local/`, crea dos cuentas de prueba (`duenia`, que es la dueña, y `ana`) y al arrancar muestra la dirección y con qué entrar. No usa `.env.local`, ni Neon, ni un Postgres que ya tengas andando. Se apaga con Ctrl+C; para empezar de cero, borrá `.nube-local/`.
+El script (`scripts/local_cloud.py`) compila la app, levanta un Postgres propio en la carpeta `.local-cloud/`, crea dos cuentas de prueba (`duenia`, que es la dueña, y `ana`) y al arrancar muestra la dirección y con qué entrar. No usa `.env.local`, ni Neon, ni un Postgres que ya tengas andando. Se apaga con Ctrl+C; para empezar de cero, borrá `.local-cloud/`.
 
 Para ver el circuito completo: entrá como `duenia`, abrí **Cuenta** y ahí **Personas**, invitá a alguien y abrí el link en una ventana privada.
 
@@ -177,9 +177,9 @@ Lo que no se puede hacer desde la app se hace con un comando, que muestra a qué
 
 ```bash
 uv run --env-file .env.local python -m server.migrate                                               # crea las tablas: va primero
-uv run --env-file .env.local python -m server.accounts primera-cuenta --app <dirección de la app>   # link para crear la cuenta dueña
-uv run --env-file .env.local python -m server.accounts recuperar <usuario> --app <dirección>        # link de contraseña
-uv run --env-file .env.local python -m server.accounts borrar <usuario>                             # borra la cuenta y sus datos del servidor
+uv run --env-file .env.local python -m server.accounts first-account --app <dirección de la app>   # link para crear la cuenta dueña
+uv run --env-file .env.local python -m server.accounts reset-link <usuario> --app <dirección>      # link de contraseña
+uv run --env-file .env.local python -m server.accounts delete <usuario>                            # borra la cuenta y sus datos del servidor
 ```
 
 ### Si hay que tocar la base

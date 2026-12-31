@@ -150,7 +150,7 @@ def cancel_invites(conn: psycopg.Connection = Depends(request_db)):
 def reset(account_id: str, conn: psycopg.Connection = Depends(request_db)):
     account = store.existing(conn, account_id)
     if account.is_owner:  # con su sesión abierta, cualquiera le cambiaría la contraseña sin saber la actual
-        raise ApiError(422, "is_owner", "La contraseña de la cuenta dueña se recupera con el comando `recuperar`.")
+        raise ApiError(422, "is_owner", "La contraseña de la cuenta dueña se recupera con el comando `reset-link`.")
     return _new_link(links.create_link(conn, "reset", account.id))
 
 

@@ -6,7 +6,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { useOpenSession } from '../../data/hooks'
 import { CSV_COLUMNS } from '../../domain/csv/columns'
 import { shareOrDownload } from '../../lib/share'
-import exampleCsv from '../../assets/ejemplo-rutina.csv?raw'
+import exampleCsv from '../../assets/example-routine.csv?raw'
 
 const BLOCKED_NOTE_ID = 'bloqueo-sesion'
 

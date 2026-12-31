@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { backupFileName, validateBackup, validateBackupText, type BackupV1 } from './backup'
-import mainBackup from './fixtures/respaldo-main.json'
-import shared from './fixtures/validacion.json'
+import mainBackup from './fixtures/main-backup.json'
+import shared from './fixtures/validation.json'
 
 const stamp = { createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z' }
 
@@ -240,7 +240,7 @@ test('la comida, la medida y la base son texto, para poder sumar valores', () =>
   })).ok).toBe(true)
 })
 
-// La misma lista la recorre `server/tests/test_validacion.py`: el respaldo y el servidor aceptan lo mismo.
+// La misma lista la recorre `server/tests/test_validation.py`: el respaldo y el servidor aceptan lo mismo.
 describe.each(Object.entries(shared))('lo mismo que el servidor: %s', (_kind, { campos, validos, invalidos }) => {
   const fields = Object.entries(campos).flatMap(([table, names]) => (names as string[]).map(field => [table, field]))
   test.each(fields)('%s.%s', (table, field) => {

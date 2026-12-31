@@ -97,7 +97,7 @@ def test_con_la_tabla_en_uso_la_migracion_corta_sola_y_se_puede_repetir(empty_pg
         try:
             started = time.monotonic()
             with pytest.raises(SystemExit) as stopped:
-                main(["--si"])
+                main(["--yes"])
             waited = time.monotonic() - started
         finally:
             release.cancel()
@@ -198,19 +198,19 @@ def test_el_comando_pide_confirmacion_y_muestra_la_base_sin_la_clave(empty_pg):
 
 def test_el_comando_usa_la_direccion_sin_pool_y_con_si_no_pregunta(empty_pg):
     env_vars = {"DATABASE_URL": "postgresql://nadie@localhost:1/otra", "DATABASE_URL_UNPOOLED": empty_pg}
-    result = run(env_vars, "--si")
+    result = run(env_vars, "--yes")
     assert result.returncode == 0, result.stderr
     assert [name for name, _ in applied(empty_pg)] == MIGRATIONS
 
 
 def test_el_comando_sin_direccion_avisa():
-    result = run({}, "--si")
+    result = run({}, "--yes")
     assert result.returncode != 0
     assert "DATABASE_URL" in result.stderr
 
 
 def test_una_base_ya_creada_con_la_primera_migracion_suma_las_nuevas_sin_perder_datos(empty_pg):
-    """La carpeta de `npm run probar-nube` puede venir de antes."""
+    """La carpeta de `npm run local-cloud` puede venir de antes."""
     first = ROOT / "db" / "migrations" / MIGRATIONS[0]
     with psycopg.connect(empty_pg, autocommit=True) as conn:
         conn.execute("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())")

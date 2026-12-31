@@ -6,7 +6,7 @@
  * cuenta una fila que ya está en una cuenta. Al final cada fila no borrada está en un solo lugar: su cuenta o el
  * espacio sin cuenta. Si falla, imprime la semilla y la secuencia.
  * Las semillas se reparten en `random1.test.ts` a `random4.test.ts`, que corren a la vez.
- * Para explorar: `AZAR_RUNS=2000 AZAR_SEED=1000 npx vitest run src/data/accounts/random`.
+ * Para explorar: `FUZZ_RUNS=2000 FUZZ_SEED=1000 npx vitest run src/data/accounts/random`.
  */
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { dietWritten } from '../../domain/food/diet'
@@ -31,8 +31,8 @@ import { answer, cancelQuestion, enter, leave, type Context, type Entered } from
 import type { Offer, Reserve } from './transfer'
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
-const RUNS = Number(env.AZAR_RUNS ?? 200)
-const FIRST_SEED = Number(env.AZAR_SEED ?? 1)
+const RUNS = Number(env.FUZZ_RUNS ?? 200)
+const FIRST_SEED = Number(env.FUZZ_SEED ?? 1)
 const PASSWORD = 'una clave larga'
 const NOBODY = 'nadie'
 /**

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   formatDays, localDay, logSlot, monthSummary, normalizeDays, reminderLogId, remindersForDay, reminderTimes, validateName, validateReminder,
 } from './reminders'
-import hours from './fixtures/horas.json'
+import hours from './fixtures/hours.json'
 import type { Reminder, ReminderLog, ReminderPlan } from './types'
 
 const stamp = { createdAt: '2026-12-20T10:00:00.000Z', updatedAt: '2026-12-20T10:00:00.000Z' }

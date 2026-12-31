@@ -4,9 +4,9 @@ import { appendFile, cp, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
-import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi, uploaded } from './apoyo'
-import { inventedReport } from './informeInventado'
-import { pdfFrom } from './pdfInventado'
+import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi, uploaded } from './support'
+import { inventedReport } from './fakeReport'
+import { pdfFrom } from './fakePdf'
 
 /*
  * Un análisis desde un PDF inventado, con el lector de verdad. Puertos propios; en serie porque los comparten.
