@@ -14,6 +14,8 @@ test.each([
   ['menor que 5', range(undefined, lim(5, false))], ['inferior a 5', range(undefined, lim(5, false))],
   ['< 5', range(undefined, lim(5, false))], ['<5', range(undefined, lim(5, false))],
   ['desde 60', range(lim(60, true))], ['≥ 60', range(lim(60, true))],
+  ['mayor o igual a 60', range(lim(60, true))], ['Mayor o igual a 60', range(lim(60, true))],
+  ['menor o igual a 5', range(undefined, lim(5, true))],
   ['mayor de 60', range(lim(60, false))], ['mayor a 60', range(lim(60, false))], ['mayor que 60', range(lim(60, false))],
   ['superior a 60', range(lim(60, false))], ['> 60', range(lim(60, false))], ['Hasta 1.234.567', range(undefined, lim(1234567, true))],
 ])('parseReference(%j)', (input, expected) => expect(parseReference(input)).toEqual(expected))

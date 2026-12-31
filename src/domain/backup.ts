@@ -134,7 +134,7 @@ const ROW_CHECKS = {
     { distanceMeters: int, durationSeconds: int, intervals: v => Array.isArray(v) && v.length > 0 && v.every(shape({}, { distanceMeters: int, durationSeconds: int })), restSeconds: int, notes: str },
   ),
   labReports: shape(
-    { ...STAMP, day: isCalendarDay, source: oneOf('manual', 'ia'), results: arrayOf(labResult) },
+    { ...STAMP, day: isCalendarDay, source: oneOf('manual', 'ia', 'pdf'), results: arrayOf(labResult) },
     { lab: str, note: str },
   ),
   injuries: shape({ ...STAMP, name: str, isActive: bool }),

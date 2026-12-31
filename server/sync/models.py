@@ -403,7 +403,7 @@ class LabReport(Row):
     day: CalendarDay
     lab: Annotated[str, Field(max_length=80)] | None = None
     note: Annotated[str, Field(max_length=1000)] | None = None
-    source: Literal["manual", "ia"]
+    source: Literal["manual", "ia", "pdf"]
     results: Annotated[list[LabResult], Field(min_length=1, max_length=150), AfterValidator(_distinct_ids)]
 
 

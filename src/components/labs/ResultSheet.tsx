@@ -12,6 +12,7 @@ import { DOUBLE_TAP_MS } from '../../lib/touch'
 import { Segmented } from '../food/Segmented'
 import { cancelButton, primaryButton, Sheet } from '../Sheet'
 import { asResult, rowHasContent } from './draft'
+import { chooseRange, warningText, withoutRange } from './pdfRows'
 import { ISSUE_TEXT, SAMPLES } from './texts'
 
 const field = 'flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-soft'
@@ -44,7 +45,10 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
     if (!rowHasContent(row)) nameInput.current?.focus()
     else if (!row.valueText) valueInput.current?.focus()
     return () => {
-      if (opener?.isConnected) opener.focus({ preventScroll: true })
+      // lo que abrió la hoja puede haber desaparecido al resolver el renglón
+      const back = opener?.isConnected ? opener
+        : document.querySelector<HTMLElement>('[data-pdf-title]') ?? document.querySelector<HTMLElement>(`[data-row="${row.id}"]`)
+      back?.focus({ preventScroll: true })
     }
   }, [])
 
@@ -65,7 +69,9 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
         autoCapitalize="off"
         enterKeyHint="done"
         // otra marca es otra pregunta: la respuesta anterior no vale
-        onChange={(e) => onChange({ ...row, [key]: e.target.value, ...(key === 'labMark' ? { labAlert: undefined } : {}) })}
+        onChange={(e) => onChange({
+          ...(key === 'refText' ? withoutRange(row) : row), [key]: e.target.value, ...(key === 'labMark' ? { labAlert: undefined } : {}),
+        })}
         className={inputClass}
         {...extra}
       />
@@ -96,9 +102,11 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
         {text('Unidad', 'unit', LAB_LIMITS.unit)}
       </div>
       {ambiguity && <Question ambiguity={ambiguity} onChoose={(which) => onChange(resolveAmbiguity(result, which))} />}
+      {row.refOptions && <Ranges row={row} onChoose={(choice) => onChange(chooseRange(row, choice))} />}
       {text('Referencia del laboratorio (copiala tal cual)', 'refText', LAB_LIMITS.refText, { 'aria-describedby': `${ids}ref` })}
       <div id={`${ids}ref`} className="flex flex-col gap-1">
         <p role="status" className="m-0 text-sm text-soft empty:hidden">{reading}</p>
+        {row.refFrom && <p className="m-0 text-sm text-soft [overflow-wrap:anywhere]">{`Salió de: ${row.refFrom}`}</p>}
         <p className="m-0 text-sm text-muted">La app no pone rangos propios.</p>
       </div>
       {text('Marca o aviso del laboratorio (copialo tal cual)', 'labMark', LAB_LIMITS.labMark, { placeholder: 'Opcional', autoCapitalize: 'sentences' })}
@@ -118,10 +126,35 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
           {warnings.map((found) => <li key={found.code}>{ISSUE_TEXT[found.code]}</li>)}
         </ul>
       )}
+      {!!row.warnings?.length && (
+        <ul className={`${amber} m-0 flex-none list-none text-sm font-semibold text-power`}>
+          {row.warnings.map((warning) => <li key={warning.kind}>{warningText(warning)}</li>)}
+        </ul>
+      )}
       {onRemove && (
         <button type="button" onClick={onRemove} className="min-h-11 flex-none text-sm font-semibold text-warn">Borrar este resultado</button>
       )}
     </Sheet>
+  )
+}
+
+/** Los rangos posibles de un PDF, sin ninguno elegido hasta que la persona toca. */
+function Ranges({ row, onChoose }: { row: LabDraftRow; onChoose(choice: number): void }) {
+  const title = '¿Con qué rango comparo?'
+  const options = [...row.refOptions!.map(({ refText, from }) => (from ? `${from}: ${refText}` : refText)), 'No comparar']
+  return (
+    <div role="group" aria-label={title} className={`${amber} flex-none`}>
+      <p className="m-0 font-bold text-power">{title}</p>
+      {options.map((label, i) => {
+        const value = i === row.refOptions!.length ? -1 : i
+        return (
+          <button key={i} type="button" aria-pressed={row.refChoice === value} onClick={() => onChoose(value)} className={choice}>
+            {row.refChoice === value && <span aria-hidden="true">✓ </span>}
+            {label}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

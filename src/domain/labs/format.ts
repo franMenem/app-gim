@@ -45,3 +45,10 @@ export function convertedText({ value, decimals, unit }: { value: number; decima
 export function formatDay(day: string): string {
   return day.split('-').reverse().join('/')
 }
+
+/** "2 de junio", con el año si no es el de `today`. */
+export function formatDayWords(day: string, today: string): string {
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+  // al mediodía, para que la zona horaria no corra el día
+  return new Date(`${day}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year })
+}

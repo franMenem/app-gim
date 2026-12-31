@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { applyUpdate, checkForUpdate, requestPersistentStorage, useUpdateState } from './pwa'
+import { applyUpdate, checkForUpdate, findUpdate, requestPersistentStorage, useUpdateState } from './pwa'
 import { activeWorker, fakeServiceWorker } from '../test/fakeServiceWorker'
 
 afterEach(() => {
@@ -108,6 +108,39 @@ describe('saber si hay versión nueva', () => {
     registration.waiting = null
     await act(() => checkForUpdate())
     expect(state()).toBe('applying')
+  })
+
+  test('findUpdate busca aunque haya mirado recién, y espera a que termine de instalarse', async () => {
+    const { registration, state } = start()
+    await act(() => checkForUpdate())
+    registration.update.mockImplementation(async () => void registration.install())
+    let found: boolean | undefined
+    void findUpdate().then((value) => void (found = value))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(found).toBeUndefined()
+    await act(async () => registration.installed())
+    expect(found).toBe(true)
+    expect(state()).toBe('waiting')
+    expect(registration.update).toHaveBeenCalledTimes(2)
+  })
+
+  test('findUpdate sin versión nueva o sin señal dice que no', async () => {
+    const { registration } = start()
+    expect(await findUpdate()).toBe(false)
+    registration.update.mockRejectedValue(new Error('sin señal'))
+    expect(await findUpdate()).toBe(false)
+  })
+
+  test('findUpdate no espera más de 10 segundos', async () => {
+    vi.useFakeTimers()
+    const { registration } = start()
+    registration.update.mockImplementation(async () => void registration.install())
+    let found: boolean | undefined
+    void findUpdate().then((value) => void (found = value))
+    await act(() => vi.advanceTimersByTimeAsync(9_999))
+    expect(found).toBeUndefined()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(found).toBe(false)
   })
 
   function failedApply() {

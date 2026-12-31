@@ -16,7 +16,7 @@ function setState(next: UpdateState): void {
   listeners.forEach((listener) => listener())
 }
 
-let watcher: { check(): Promise<void>; apply(): void; stop(): void } | undefined
+let watcher: { check(): Promise<void>; find(ms: number): Promise<void>; apply(): void; stop(): void } | undefined
 
 /** Sigue las versiones del service worker registrado. Devuelve cómo dejar de hacerlo. */
 export function watchUpdates(registration: ServiceWorkerRegistration, reload = () => location.reload()): () => void {
@@ -111,6 +111,23 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     look()
   }
 
+  /** Busca sin esperar el minuto y, si hay una bajándose, la espera. */
+  async function find(ms: number) {
+    let limit: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<void>((done) => (limit = setTimeout(done, ms)))
+    const found = async () => {
+      lastCheck = undefined
+      await check()
+      while (state === 'none' && registration.installing) {
+        const worker = registration.installing
+        track(worker)
+        await new Promise((done) => worker.addEventListener('statechange', done, { once: true }))
+      }
+    }
+    await Promise.race([found(), late])
+    clearTimeout(limit)
+  }
+
   function apply() {
     if (state !== 'waiting' && state !== 'failed') return
     const waiting = registration.active ? registration.waiting : null
@@ -143,7 +160,7 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     setState('none')
   }
 
-  watcher = { check, apply, stop }
+  watcher = { check, find, apply, stop }
   registration.addEventListener('updatefound', onUpdateFound)
   container.addEventListener('controllerchange', onControllerChange)
   // con la app abierta de fondo el navegador no busca: hay que hacerlo al volver
@@ -158,6 +175,12 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
 /** Busca una versión nueva. Sin registro no hace nada y sin señal falla en silencio. */
 export async function checkForUpdate(): Promise<void> {
   await watcher?.check()
+}
+
+/** Busca ya una versión nueva y espera, con tope, a que quede instalada. Dice si hay una para aplicar. */
+export async function findUpdate(ms = 10_000): Promise<boolean> {
+  await watcher?.find(ms)
+  return state !== 'none'
 }
 
 /** Activa la versión en espera y recarga la página. */
