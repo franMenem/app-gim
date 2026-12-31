@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { db } from '../db'
 import { createRepos } from '../createRepos'
 import { sampleDraft } from '../testFixtures'
+import { OpenSessionError } from '../backupService'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const { routines, sessions } = createRepos()
+const { routines, sessions, history } = createRepos()
 
 beforeEach(async () => {
   await db.delete()
@@ -160,6 +161,59 @@ describe('RoutineRepo', () => {
     expect(await db.routineItems.count()).toBe(5)
     expect(await db.sessions.count()).toBe(1)
     expect(await db.setLogs.count()).toBe(1)
+  })
+
+  /** Una guardada con un entrenamiento terminado y otra rutina en uso. */
+  async function savedWithHistory() {
+    const gone = await routines.importDraft(sampleDraft(), 'Se va')
+    const tree = (await routines.getTree(gone.id))!
+    const item = tree.days[0].items[0]
+    const session = await sessions.start(gone.id, tree.days[0].id)
+    await sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: item.name, setNumber: 1, weightKg: 75, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
+    await sessions.finish(session.id, {})
+    const keep = await routines.importDraft(sampleDraft(), 'Se queda')
+    return { gone, keep }
+  }
+  const trainings = async () => ({
+    sessions: await db.sessions.toArray(), setLogs: await db.setLogs.toArray(),
+    all: await history.allLogs(), one: await history.logsForExercise('back squat'), last: await history.lastSessionLogs('back squat'),
+  })
+  const deleted = async () => (await db.outbox.toArray()).filter(o => o.op === 'delete').map(o => o.table).sort()
+
+  test('removeSaved borra una guardada, anota los borrados y no toca los entrenamientos', async () => {
+    const { gone, keep } = await savedWithHistory()
+    const before = await trainings()
+    expect(before.one).toHaveLength(1)
+
+    expect(await routines.removeSaved(gone.id)).toBe('removed')
+
+    expect((await routines.list()).map(r => r.id)).toEqual([keep.id])
+    expect(await db.routineDays.count()).toBe(2)
+    expect(await db.routineItems.count()).toBe(5)
+    expect(await trainings()).toEqual(before)
+  })
+
+  test('removeSaved no borra la activa', async () => {
+    const { keep } = await savedWithHistory()
+    expect(await routines.removeSaved(keep.id)).toBe('active')
+    expect(await db.routines.count()).toBe(2)
+    expect(await db.routineDays.count()).toBe(4)
+  })
+
+  test('removeSaved no borra nada con una sesión abierta, aunque sea de otra rutina', async () => {
+    const { gone, keep } = await savedWithHistory()
+    await sessions.start(keep.id, (await routines.getTree(keep.id))!.days[0].id)
+    await expect(routines.removeSaved(gone.id)).rejects.toBeInstanceOf(OpenSessionError)
+    expect(await db.routines.count()).toBe(2)
+  })
+
+  test('removeSaved de una que no existe no hace nada', async () => {
+    await savedWithHistory()
+    const outbox = await db.outbox.toArray()
+    expect(await routines.removeSaved('no-existe')).toBe('removed')
+    expect(await db.routines.count()).toBe(2)
+    expect(await db.outbox.toArray()).toEqual(outbox)
+    expect(await deleted()).toEqual([])
   })
 
   test('getItem devuelve el ítem y updateItem lo modifica conservando createdAt', async () => {
