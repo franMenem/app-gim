@@ -1,4 +1,4 @@
-/** La hoja "Un resultado". Cada tecla queda en el borrador: cerrar la app a la mitad no pierde nada. */
+/** The "Un resultado" sheet. Every keystroke stays in the draft: closing the app halfway loses nothing. */
 import { useEffect, useId, useRef, useState } from 'react'
 import type { LabDraftRow } from '../../data/repositories'
 import { resolveAmbiguity, rowAmbiguity, type RowAmbiguity } from '../../domain/labs/ambiguity'
@@ -22,10 +22,10 @@ const choice = 'min-h-11 rounded-[10px] border border-line2 px-3 py-1.5 text-[15
 
 type Props = {
   row: LabDraftRow
-  /** Los controles de este renglón. */
+  /** This row's checks. */
   issues: LabIssue[]
   onChange(row: LabDraftRow): void
-  /** Deja lo escrito. */
+  /** Keeps what was typed. */
   onDone(): void
   onCancel(): void
   onRemove?(): void
@@ -37,15 +37,15 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
   const openedAt = useRef(Date.now())
   const nameInput = useRef<HTMLInputElement>(null)
   const valueInput = useRef<HTMLInputElement>(null)
-  // quién tenía el foco antes de que la hoja se lo lleve
+  // what had the focus before the sheet takes it
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
 
   useEffect(() => {
-    // en un renglón copiado lo que falta es el valor; en uno nuevo, todo
+    // in a copied row what is missing is the value; in a new one, everything
     if (!rowHasContent(row)) nameInput.current?.focus()
     else if (!row.valueText) valueInput.current?.focus()
     return () => {
-      // lo que abrió la hoja puede haber desaparecido al resolver el renglón
+      // what opened the sheet may have disappeared when the row was resolved
       const back = opener?.isConnected ? opener
         : document.querySelector<HTMLElement>('[data-pdf-title]') ?? document.querySelector<HTMLElement>(`[data-row="${row.id}"]`)
       back?.focus({ preventScroll: true })
@@ -68,7 +68,7 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
         autoCorrect="off"
         autoCapitalize="off"
         enterKeyHint="done"
-        // otra marca es otra pregunta: la respuesta anterior no vale
+        // another mark is another question: the previous answer is not valid
         onChange={(e) => onChange({
           ...(key === 'refText' ? withoutRange(row) : row), [key]: e.target.value, ...(key === 'labMark' ? { labAlert: undefined } : {}),
         })}
@@ -83,7 +83,7 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
       label="Un resultado"
       title="Un resultado"
       area={area}
-      // el segundo toque de un toque doble sobre la fila no la cierra
+      // the second tap of a double tap on the row does not close it
       onClose={() => { if (Date.now() - openedAt.current >= DOUBLE_TAP_MS) onDone() }}
       footer={
         <>
@@ -138,7 +138,7 @@ export function ResultSheet({ row, issues, onChange, onDone, onCancel, onRemove 
   )
 }
 
-/** Los rangos posibles de un PDF, sin ninguno elegido hasta que la persona toca. */
+/** The possible ranges from a PDF, with none chosen until the person taps. */
 function Ranges({ row, onChoose }: { row: LabDraftRow; onChoose(choice: number): void }) {
   const title = '¿Con qué rango comparo?'
   const options = [...row.refOptions!.map(({ refText, from }) => (from ? `${from}: ${refText}` : refText)), 'No comparar']
@@ -164,7 +164,7 @@ function Question({ ambiguity, onChoose }: { ambiguity: RowAmbiguity; onChoose(w
     <div role="group" aria-label={title} className={`${amber} flex-none`}>
       <p className="m-0 font-bold text-power">{title}</p>
       {ambiguity.options.map(({ choice: which }, i) => {
-        // sin puntos de miles: serían otra vez el mismo problema
+        // without thousands separators: they would be the same problem again
         const digits = formatNumber(ambiguity.values[i]).replace(/\./g, '')
         const words = numberWords(ambiguity.values[i])
         return (

@@ -95,7 +95,7 @@ describe('varias horas', () => {
 
   test('pausar desde un aparato atrasado no revierte las horas extra ni la principal del plan', async () => {
     const { id } = await reminders.create({ ...base, times: times('09:00', '21:00') })
-    // llegó el plan nuevo y todavía no el aviso
+    // the new plan arrived and the reminder not yet
     const plan = (await db.reminderPlans.get(id))!
     await db.reminderPlans.put({ ...plan, mainTime: '10:00', updatedAt: new Date(Date.parse(plan.updatedAt) + 1000).toISOString() })
     at(`${DAY}T08:05:00`)
@@ -111,7 +111,7 @@ describe('varias horas', () => {
     const stale = (await db.reminders.get(id))!
     await reminders.update(id, { ...base, times: [night] })
     expect((await db.reminderPlans.get(id))!.removedTimes).toEqual(['09:00'])
-    // lo que baja cuando el otro aparato pausa sin haber visto el cambio: su hora vieja, más nueva que el plan
+    // what comes down when the other device pauses without having seen the change: its old time, newer than the plan
     await db.reminders.put({ ...stale, isActive: false, updatedAt: '2027-02-01T00:00:00.000Z' })
     expect(await hours(id)).toEqual([night])
     await reminders.setActive(id, true)

@@ -43,7 +43,7 @@ describe('el día', () => {
   })
 
   test('tocan los activos de ese día de la semana, por hora y después nombre', () => {
-    // 2026-12-28 es lunes y 2026-12-27, domingo
+    // 2026-12-28 is a Monday and 2026-12-27, a Sunday
     const list = [
       reminder('Zinc'),
       reminder('Magnesio', { timeOfDay: '22:00' }),

@@ -8,7 +8,7 @@ describe('fallback sin conexión (index.html)', () => {
     '/', '/rutina', '/rutinas', '/cierre', '/descanso', '/dia/3f2a9c1e-7b1d-4e0a-9d52-0f6c9d7e1a11',
     '/editar/3f2a9c1e-7b1d-4e0a-9d52-0f6c9d7e1a11', '/editar/nuevo',
     '/historial/press%20banca',
-    // un ejercicio con punto en el nombre no es un archivo: tiene que abrir sin conexión
+    // an exercise with a dot in its name is not a file: it has to open offline
     '/historial/press%20inclinado%2030.5', '/historial/remo%20en%20t.2', '/historial/curl%20a%201.5%20manos',
   ])('%s abre index.html', (path) => expect(denied(path)).toBe(false))
 
@@ -17,7 +17,7 @@ describe('fallback sin conexión (index.html)', () => {
     '/assets/index-abc123.js', '/assets/index-abc123.css', '/assets/barlow-latin-400-normal.woff2', '/assets/zxing_reader-abc123.wasm', '/datos.json', '/LEEME.TXT',
   ])('%s es un archivo: no cae en index.html', (path) => expect(denied(path)).toBe(true))
 
-  // /api es del servidor: sin señal tiene que fallar, nunca responder con la app
+  // /api belongs to the server: with no signal it has to fail, never answer with the app
   test.each(['/api/health', '/api/login', '/api/sync', '/api/figures/usage'])(
     '%s es del servidor: no cae en index.html', (path) => expect(denied(path)).toBe(true))
 

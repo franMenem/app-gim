@@ -1,4 +1,4 @@
-/** Reglas de las carreras: totales, ritmo, cómo se escriben, qué se lee del formulario y qué se precarga. */
+/** Rules for runs: totals, pace, how they are written, what is read from the form and what is prefilled. */
 import { formatClock, parseDay, plural } from '../lib/format'
 import type { ExerciseNames } from './aliases'
 import { localDay } from './reminders'
@@ -6,25 +6,25 @@ import { exerciseKey, formatWeight, parseReps, parseWeight } from './text'
 import type { Run, RunInterval } from './types'
 
 export const MAX_INTERVALS = 100
-/** El mayor entero que guarda el servidor. */
+/** The largest integer the server stores. */
 const MAX_INT = 2 ** 31 - 1
 
 export type RunMeasures = Pick<Run, 'distanceMeters' | 'durationSeconds' | 'intervals' | 'restSeconds'>
 export type Totals = RunInterval
 
-/** La suma de un dato, solo si todas las pasadas lo tienen. */
+/** The sum of a value, only if every interval has it. */
 function sumOf(intervals: RunInterval[], pick: (i: RunInterval) => number | undefined): number | undefined {
   return intervals.length > 0 && intervals.every((i) => pick(i) !== undefined) ? intervals.reduce((sum, i) => sum + pick(i)!, 0) : undefined
 }
 
-/** Distancia y tiempo de la carrera entera; en pasadas, sin las pausas. */
+/** Distance and time of the whole run; for intervals, without the pauses. */
 export function runTotals({ distanceMeters, durationSeconds, intervals }: RunMeasures): Totals {
   const distance = intervals ? sumOf(intervals, (i) => i.distanceMeters) : distanceMeters
   const duration = intervals ? sumOf(intervals, (i) => i.durationSeconds) : durationSeconds
   return { ...(distance !== undefined ? { distanceMeters: distance } : {}), ...(duration !== undefined ? { durationSeconds: duration } : {}) }
 }
 
-/** Segundos por kilómetro. */
+/** Seconds per kilometer. */
 export function paceSeconds(distanceMeters: number | undefined, durationSeconds: number | undefined): number | undefined {
   return distanceMeters && durationSeconds ? Math.round(durationSeconds / (distanceMeters / 1000)) : undefined
 }
@@ -34,10 +34,12 @@ export const paceOf = (run: RunMeasures): number | undefined => {
   return paceSeconds(distanceMeters, durationSeconds)
 }
 
-/** "400 m" o "5,2 km". Los metros son enteros: en km nunca hay más de tres decimales y no se recortan. */
+/**
+ * "400 m" or "5,2 km". Meters are integers: in km there are never more than three decimals and they are not trimmed.
+ */
 export const formatDistance = (meters: number): string => (meters < 1000 ? `${meters} m` : `${formatWeight(meters / 1000)} km`)
 
-/** "31:20" o "1:02:05". */
+/** "31:20" or "1:02:05". */
 export function formatDuration(seconds: number): string {
   if (seconds < 3600) return formatClock(seconds)
   return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
@@ -45,11 +47,11 @@ export function formatDuration(seconds: number): string {
 
 export const formatPace = (secondsPerKm: number): string => `${formatClock(secondsPerKm)} /km`
 
-/** Si todas las pasadas son iguales en distancia y en tiempo. */
+/** Whether all the intervals are equal in distance and in time. */
 export const sameIntervals = (intervals: RunInterval[]): boolean =>
   intervals.every((i) => i.distanceMeters === intervals[0].distanceMeters && i.durationSeconds === intervals[0].durationSeconds)
 
-/** Cómo se resume una carrera en la lista y en "La vez pasada". */
+/** How a run is summarized in the list and in "La vez pasada". */
 export function runSummary(run: RunMeasures): string {
   const { distanceMeters, durationSeconds } = runTotals(run)
   const pace = paceSeconds(distanceMeters, durationSeconds)
@@ -58,7 +60,7 @@ export function runSummary(run: RunMeasures): string {
   if (intervals) {
     const one = intervals[0]?.distanceMeters
     const same = one !== undefined && intervals.every((i) => i.distanceMeters === one)
-    // con la distancia en algunas, no hay total ni ritmo
+    // with distance on only some, there is no total and no pace
     parts.push(same ? `${intervals.length} × ${formatDistance(one)}` : plural(intervals.length, 'pasada', 'pasadas'))
     if (!same && distanceMeters !== undefined) parts.push(formatDistance(distanceMeters))
   } else if (distanceMeters !== undefined) {
@@ -69,14 +71,14 @@ export function runSummary(run: RunMeasures): string {
   return parts.join(' · ')
 }
 
-// ---- lo que se escribe en el formulario
+// ---- what is typed into the form
 
 export type IntervalText = { meters: string; min: string; sec: string }
 export type RunText = {
   kind: 'continuous' | 'intervals'
-  /** Seguida. */
+  /** Continuous. */
   km: string; min: string; sec: string
-  /** Pasadas en resumen: `count` veces `each`. Con `rows` (una por una) no cuentan. */
+  /** Intervals in summary: `count` times `each`. With `rows` (one by one) they do not count. */
   count: number; each: IntervalText; rows: IntervalText[] | null
   rest: string
 }
@@ -99,7 +101,7 @@ function positive(value: number, tooBig: string): Field {
 
 function readKm(text: string): Field {
   const written = text.trim()
-  // ",5" es medio kilómetro
+  // ",5" is half a kilometer
   const km = parseWeight(/^[.,]\d/.test(written) ? `0${written}` : written)
   if (km === undefined) return {}
   return km === 'invalid' ? { error: BAD_KM } : positive(Math.round(km * 1000), BAD_KM)
@@ -114,14 +116,14 @@ function readMeters(text: string): Field {
 function readTime(min: string, sec: string): Field {
   const written = [min.trim(), sec.trim()]
   if (written.every((t) => t === '')) return {}
-  // nada de sacar la coma o los dos puntos: "31,5" no es 315
+  // no stripping the comma or the colon: "31,5" is not 315
   if (!written.every((t) => /^\d*$/.test(t))) return { error: BAD_TIME }
   const [minutes, seconds] = written.map(Number)
   if (seconds > 59) return { error: BAD_SECONDS }
   return positive(minutes * 60 + seconds, NOT_POSITIVE)
 }
 
-/** Una distancia y un tiempo; vacío si no se cargó ninguno. */
+/** A distance and a time; empty if neither was entered. */
 function readPair(distance: Field, time: Field): { value: RunInterval } | { error: string } {
   if ('error' in distance) return distance
   if ('error' in time) return time
@@ -130,7 +132,7 @@ function readPair(distance: Field, time: Field): { value: RunInterval } | { erro
 
 const isEmpty = (i: RunInterval) => i.distanceMeters === undefined && i.durationSeconds === undefined
 
-/** Lo cargado, o el primer error que hay. Lo vacío es "no cargado". */
+/** What was entered, or the first error there is. What is empty is "not entered". */
 export function readRun(text: RunText): ReadRun {
   if (text.kind === 'continuous') {
     const read = readPair(readKm(text.km), readTime(text.min, text.sec))
@@ -151,18 +153,18 @@ export function readRun(text: RunText): ReadRun {
   return { measures: { intervals, restSeconds: Number(rest) } }
 }
 
-// ---- la semana
+// ---- the week
 
 export type WeekTotal = { count: number; distanceMeters: number }
 
-/** El lunes de la semana de `day`, corrido `weeks` semanas. */
+/** The Monday of `day`'s week, shifted `weeks` weeks. */
 function monday(day: string, weeks = 0): string {
   const date = parseDay(day)
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + 7 * weeks)
   return localDay(date)
 }
 
-/** La semana de `today` y la anterior, de lunes a domingo. */
+/** `today`'s week and the previous one, Monday to Sunday. */
 export function weekTotals(runs: Run[], today: string): { current: WeekTotal; previous: WeekTotal } {
   const between = (from: string, to: string): WeekTotal => {
     const found = runs.filter((r) => r.day >= from && r.day < to)
@@ -172,13 +174,13 @@ export function weekTotals(runs: Run[], today: string): { current: WeekTotal; pr
   return { current: between(start, monday(today, 1)), previous: between(monday(today, -1), start) }
 }
 
-/** Los kilómetros; si no hay, la cantidad de salidas. */
+/** The kilometers; if there are none, the number of outings. */
 export const weekText = ({ count, distanceMeters }: WeekTotal): string =>
   distanceMeters > 0 ? formatDistance(distanceMeters) : plural(count, 'salida', 'salidas')
 
-// ---- lo que se propone
+// ---- what is suggested
 
-/** La más reciente primero: por día y, el mismo día, por cuándo se anotó. */
+/** Most recent first: by day and, on the same day, by when it was logged. */
 export const byRecent = (a: Run, b: Run): number => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt)
 
 export function lastRunNamed(runs: Run[], name: string, names: ExerciseNames): Run | undefined {
@@ -188,7 +190,7 @@ export function lastRunNamed(runs: Run[], name: string, names: ExerciseNames): R
 
 export type Preload = { kind: RunText['kind']; count: number; rest: string }
 
-/** El tipo, cuántas pasadas y la pausa de la última con ese nombre. Distancia y tiempo quedan vacíos. */
+/** The kind, how many intervals and the pause of the last one with that name. Distance and time are left empty. */
 export function preloadFor(runs: Run[], name: string, names: ExerciseNames): Preload {
   const last = lastRunNamed(runs, name, names)
   return {
@@ -200,7 +202,7 @@ export function preloadFor(runs: Run[], name: string, names: ExerciseNames): Pre
 
 const WARM_UP = ['entrada en calor', 'calentamiento']
 
-/** El único ejercicio del día, fuera de la entrada en calor, que ya tiene carreras y cuyo nombre no se repite. */
+/** The only exercise of the day, outside the warm-up, that already has runs and whose name is not repeated. */
 export function preselectedItem(items: Array<{ id: string; name: string; block: string }>, runs: Run[], names: ExerciseNames): string | undefined {
   const known = new Set(runs.map((r) => names.keyOf(r.name)))
   const found = items.filter((i) => known.has(names.keyOf(i.name)) && !WARM_UP.some((w) => exerciseKey(i.block).startsWith(w)))
@@ -209,7 +211,7 @@ export function preselectedItem(items: Array<{ id: string; name: string; block: 
   return items.filter((i) => names.keyOf(i.name) === key).length === 1 ? found[0].id : undefined
 }
 
-/** La carrera no reparte tiempos: solo un ejercicio de una sola serie por tiempo recibe la duración total. */
+/** A run does not split times: only an exercise with a single timed set receives the total duration. */
 export function setValuesForRun({ sets, reps }: { sets: number; reps: string }, totalSeconds: number | undefined): { durationSeconds?: number } {
   return sets === 1 && totalSeconds !== undefined && parseReps(reps).kind === 'time' ? { durationSeconds: totalSeconds } : {}
 }

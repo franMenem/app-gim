@@ -163,7 +163,7 @@ describe('RoutineRepo', () => {
     expect(await db.setLogs.count()).toBe(1)
   })
 
-  /** Una guardada con un entrenamiento terminado y otra rutina en uso. */
+  /** A saved routine with a finished workout and another routine in use. */
   async function savedWithHistory() {
     const gone = await routines.importDraft(sampleDraft(), 'Se va')
     const tree = (await routines.getTree(gone.id))!
@@ -277,7 +277,7 @@ describe('RoutineRepo', () => {
     await routines.moveItem(b.id, -5)
     expect(await names()).toEqual([['Box Jump', 0], ['Press Militar', 1], ['Back Squat', 2]])
 
-    // el otro día no se toca
+    // the other day is not touched
     expect((await routines.getTree(r.id))!.days[1].items.map(i => i.position)).toEqual([0, 1])
   })
 })

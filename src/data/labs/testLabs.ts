@@ -1,4 +1,4 @@
-/** Análisis inventados para las pruebas. */
+/** Made-up lab reports for the tests. */
 import type { LabData } from '../repositories'
 
 export const labData = (fields: Partial<LabData> = {}): LabData => ({

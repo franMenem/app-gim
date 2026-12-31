@@ -14,7 +14,7 @@ function mixLimb(a: Limb, b: Limb, t: number): Limb {
 
 const FULL: [number, number] = [1, 1]
 
-/** Interpola ángulos (no posiciones de las articulaciones): así los segmentos no cambian de largo. */
+/** Interpolates angles (not joint positions): that way the segments do not change length. */
 export function mixPose(a: Pose, b: Pose, t: number): Pose {
   return {
     anchor: mixPt(a.anchor, b.anchor, t),
@@ -35,10 +35,10 @@ export function mixPose(a: Pose, b: Pose, t: number): Pose {
 }
 
 export type Frame = {
-  /** Solo en las figuras de cuerpo entero. */
+  /** Only in full-body figures. */
   pose?: Pose
   text: string
-  /** Avance del balón entre sus dos posiciones, para dibujarlo suelto. */
+  /** Progress of the ball between its two positions, for drawing it loose. */
   from: number
   to: number
   t: number
@@ -50,7 +50,7 @@ export function cycleSeconds(figure: Figure): number {
 
 const ease = (u: number) => (1 - Math.cos(Math.PI * u)) / 2
 
-/** El cuadro a los `seconds` de empezado el bucle. */
+/** The frame `seconds` after the loop started. */
 export function frameAt(figure: Figure, seconds: number): Frame {
   const total = cycleSeconds(figure)
   let left = total > 0 ? ((seconds % total) + total) % total : 0
@@ -69,7 +69,7 @@ export function frameAt(figure: Figure, seconds: number): Frame {
   return stillFrame(figure, 0, figure.phases[0].text)
 }
 
-/** Una pose quieta, por índice. */
+/** A still pose, by index. */
 export function stillFrame(figure: Figure, index: number, text?: string): Frame {
   const phase = figure.phases.find((p) => p.to === index && p.seconds > 0) ?? figure.phases[0]
   return { pose: figure.view === 'sketch' ? undefined : figure.poses[index], text: text ?? phase.text, from: index, to: index, t: 0 }

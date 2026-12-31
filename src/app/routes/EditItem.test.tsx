@@ -20,7 +20,7 @@ function renderEditor(itemId: string) {
   })
 }
 
-/** Lo que tarda una persona en leer la hoja: antes de eso, un toque es el segundo de un toque doble. */
+/** How long a person takes to read the sheet: before that, a tap is the second one of a double tap. */
 async function answer(user: ReturnType<typeof renderEditor>['user'], name: RegExp) {
   const button = within(await screen.findByRole('dialog')).getByRole('button', { name })
   vi.spyOn(Date, 'now').mockReturnValue(new Date().getTime() + DOUBLE_TAP_MS + 1)
@@ -179,7 +179,7 @@ describe('alternativas', () => {
     await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Landmine press')
     await user.click(screen.getByRole('button', { name: 'Agregar' }))
 
-    // todavía no se guardó nada
+    // nothing was saved yet
     expect((await stored(press.id)).alternatives).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(async () =>
@@ -266,7 +266,7 @@ describe('superserie', () => {
 
   test('pasar a suelto desde el medio de un grupo no parte el grupo', async () => {
     const third = await repos.routines.addItem(tree.days[0].id, { block: 'Fuerza', name: 'Remo', sets: 3, reps: '8', groupKey: 'A', alternatives: [] }, 1)
-    // orden: Back Squat (A), Remo (A), Box Jump (A), Press Militar
+    // order: Back Squat (A), Remo (A), Box Jump (A), Press Militar
     const { user } = renderEditor(third.id)
     await user.selectOptions(await screen.findByLabelText('Superserie'), 'loose')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -472,7 +472,7 @@ describe('avisos de un porcentaje por serie', () => {
   })
 
   test('el de cantidades sigue a la carga y a las series', async () => {
-    // Back Squat tiene 4 series
+    // Back Squat has 4 sets
     const { user } = renderEditor(squat.id)
     await user.clear(await load())
     await user.type(await load(), '70/75/80%')

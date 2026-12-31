@@ -23,7 +23,7 @@ function freezeAt(iso: string) {
   vi.setSystemTime(new Date(iso))
 }
 
-/** Rutina con dos sesiones (una terminada con cambios y una abierta) y series de todos los tipos. */
+/** Routine with two sessions (one finished with changes and one open) and sets of all types. */
 async function seed() {
   freezeAt('2026-10-20T10:00:00.000Z')
   const routine = await routines.importDraft(sampleDraft(), 'Rutina 5 días', 6)
@@ -41,7 +41,7 @@ async function seed() {
   return { routine, tree, s1, s2 }
 }
 
-/** Restaurar con una sesión abierta no se puede: las pruebas que importan la terminan antes. */
+/** You cannot restore with an open session: the tests that import finish it first. */
 async function finishOpen() {
   const open = await sessions.getOpen()
   if (open) await sessions.finish(open.id, {})
@@ -49,7 +49,7 @@ async function finishOpen() {
 
 const withoutDate = ({ exportedAt: _ignored, ...rest }: BackupV1) => rest
 
-/** Restaurar es un cambio nuevo: las filas vuelven iguales salvo `updatedAt`, y en cualquier orden. */
+/** Restoring is a new change: the rows come back identical except `updatedAt`, and in any order. */
 const withoutStamps = (backup: BackupV1) => {
   const clean = (rows: Array<{ id: string; updatedAt: string }>) =>
     rows.map(({ updatedAt: _ignored, ...row }) => row).sort((a, b) => a.id.localeCompare(b.id))
@@ -75,7 +75,7 @@ describe('exportBackup / importBackup', () => {
     expect(exported.sessions).toHaveLength(2)
     expect(exported.setLogs).toHaveLength(3)
 
-    // pasa por el archivo real: JSON y validación
+    // goes through the real file: JSON and validation
     const validated = validateBackup(JSON.parse(JSON.stringify(exported)))
     if (!validated.ok) throw new Error(validated.message)
     expect(validated.counts).toEqual({ routines: 1, sessions: 2, sets: 3 })
@@ -109,7 +109,7 @@ describe('exportBackup / importBackup', () => {
     const { routine } = await seed()
     const snapshot = await exportBackup()
 
-    // después del respaldo se agrega otra rutina con una sesión, una serie y un valor de meta
+    // after the backup another routine is added with a session, a set and a meta value
     const extra = await routines.importDraft(sampleDraft(), 'Rutina nueva')
     await sessions.finish((await sessions.getOpen())!.id, {})
     const extraTree = (await routines.getTree(extra.id))!
@@ -150,7 +150,8 @@ describe('exportBackup / importBackup', () => {
     await meta.set('lastBackupAt', '2026-10-21T00:00:00.000Z')
     const before = await exportBackup()
 
-    // respaldo con una serie repetida: falla al cargar las últimas tablas, cuando ya se borró todo y se cargó casi todo
+    // backup with a repeated set: it fails while loading the last tables, when everything was deleted and almost all
+    // loaded
     const broken = structuredClone(before)
     broken.routines = [{ ...broken.routines[0], name: 'No debería quedar' }]
     broken.setLogs = [broken.setLogs[0], broken.setLogs[0]]
@@ -174,7 +175,7 @@ describe('exportBackup / importBackup', () => {
 
     const result = validateBackup(broken)
     expect(result.ok).toBe(false)
-    if (result.ok) await importBackup(result.backup) // el flujo de las pantallas no llega acá
+    if (result.ok) await importBackup(result.backup) // the screen flow does not get here
 
     expect(withoutDate(await exportBackup())).toEqual(withoutDate(before))
   })
@@ -201,7 +202,7 @@ describe('restaurar como cambio nuevo', () => {
     const extra = await routines.importDraft(sampleDraft(), 'Rutina nueva')
     const before = (await db.meta.get('lastStamp'))!.value
     await db.outbox.clear()
-    freezeAt('2026-10-01T00:00:00.000Z') // aunque el reloj atrase
+    freezeAt('2026-10-01T00:00:00.000Z') // even if the clock runs behind
 
     await importBackup(snapshot)
 
@@ -231,9 +232,9 @@ describe('restaurar como cambio nuevo', () => {
     freezeAt('2026-10-23T10:00:00.000Z')
     const extra = await routines.importDraft(sampleDraft(), 'Rutina nueva')
     const gone = (await db.setLogs.toCollection().first())!
-    await sessions.removeSet(gone.id) // queda un borrado anotado de una fila que el respaldo trae
+    await sessions.removeSet(gone.id) // a deletion stays recorded for a row that the backup brings
     const seen = (await db.meta.get('lastStamp'))!.value
-    // un borrado pendiente de una fila que no está en el respaldo: tampoco tiene que viajar
+    // a pending deletion of a row that is not in the backup: it must not travel either
     await db.outbox.put({ key: 'sessions:ya-borrada', table: 'sessions', id: 'ya-borrada', op: 'delete', updatedAt: seen, queuedAt: seen, token: 't' })
 
     await importBackup(snapshot)
@@ -244,7 +245,7 @@ describe('restaurar como cambio nuevo', () => {
     expect(outbox.map(o => [o.key, o.op, o.updatedAt]).sort()).toEqual(rows.map(({ table, row }) => [`${table}:${row.id}`, 'put', row.updatedAt]).sort())
     expect(outbox.map(o => o.id)).not.toContain(extra.id)
     expect((await db.routines.get(routine.id))?.isActive).toBe(true)
-    // lo que se escriba después sigue quedando por encima de todo lo visto
+    // what is written afterwards still stays above everything seen
     expect((await db.meta.get('lastStamp'))!.value >= seen).toBe(true)
   })
 
@@ -260,7 +261,7 @@ describe('restaurar como cambio nuevo', () => {
     await meta.set('lastSyncAt', '2026-10-22T12:00:00.000Z')
     await meta.set('syncProblem', 'offline')
 
-    await importBackup(snapshot) // conectado: lo pendiente de filas que ya no están sigue para subir
+    await importBackup(snapshot) // connected: what is pending for rows that no longer exist is still to be uploaded
 
     expect(await db.outbox.get('sessions:ya-borrada')).toBeDefined()
     expect(await db.snapshots.count()).toBe(1)
@@ -309,7 +310,7 @@ describe('restaurar un archivo de cada época', () => {
   const PROFILE = ['injuries', 'bodyWeights', 'bodyweightExercises'] as const
   const ADDED = ['exerciseMaxes', ...REMINDERS, ...FOOD, 'exerciseAliases', ...WATER, ...DIET, 'runs', ...PROFILE, 'labReports'] as const
 
-  /** Algo en cada una de las tablas. */
+  /** Something in each of the tables. */
   async function addOfEach(name: string) {
     await maxes.add({ exerciseName: name, weightKg: 61, source: 'manual' })
     const reminder = await reminders.create({ name, timeOfDay: '09:00', days: [1] })
@@ -362,11 +363,11 @@ describe('restaurar un archivo de cada época', () => {
     await importBackup(validated.backup, db, { isOwner: true })
 
     const after = await exportBackup()
-    // lo que quedó no cambió ni en la fecha; lo restaurado sí lleva una nueva
+    // what was left did not change, not even in its date; what was restored does carry a new one
     for (const table of missing) expect(after[table], table).toEqual(now[table])
     const kept = Object.fromEntries(missing.map(table => [table, now[table]]))
     expect(withoutStamps(after)).toEqual(withoutStamps({ ...file, ...kept }))
-    // y solo viaja lo de las tablas que el archivo trae
+    // and only what is in the tables the file brings travels
     const sent = new Set((await db.outbox.toArray()).map(o => o.table))
     expect([...sent].sort()).toEqual(SYNCED_TABLES.filter(table => !missing.some(m => m === table)).sort())
   })
@@ -411,7 +412,7 @@ describe('respaldo y RM', () => {
     if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await add(61)
     const gone = await add(64)
-    await maxes.remove(gone.id) // queda un borrado pendiente
+    await maxes.remove(gone.id) // a pending deletion remains
     const rows = await maxes.list()
     const notes = await db.outbox.toArray()
 
@@ -427,7 +428,7 @@ const RICE = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, meas
 const eat = (day = '2026-12-28') => food.addEntry({ ...RICE, day, meal: 'lunch' })
 const FOOD_TABLES = ['foodEntries', 'customFoods', 'calorieGoals'] as const
 
-/** Una fila en cada tabla de comida. */
+/** One row in each food table. */
 async function seedFood() {
   const own = await food.saveCustomFood({ name: 'Barrita', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g' })
   const entry = await eat()
@@ -484,7 +485,7 @@ describe('respaldo y comida', () => {
     if (connected) await meta.set('cloudConnectedAt', '2026-10-22T11:00:00.000Z')
     await seedFood()
     const gone = await eat()
-    await food.removeEntry(gone.id) // queda un borrado pendiente
+    await food.removeEntry(gone.id) // a pending deletion remains
     const rows = await foodRows()
     const notes = await foodNotes()
 
@@ -580,7 +581,7 @@ describe('recordatorio de respaldo', () => {
     await markBackupDone(new Date(now.getTime() - 8 * DAY))
     expect(await backupReminderDue(now)).toBe(false)
     freezeAt('2026-10-19T11:00:00.000Z')
-    await eat('2026-10-01') // de un día anterior al respaldo, anotada después
+    await eat('2026-10-01') // from a day before the backup, logged afterwards
     expect(await backupReminderDue(now)).toBe(true)
   })
 
@@ -619,7 +620,7 @@ describe('avisos en el respaldo', () => {
   const names = async () => (await db.reminders.toArray()).map(r => r.name).sort()
   const logNames = async () => (await db.reminderLogs.toArray()).map(l => l.name).sort()
   const connect = () => meta.set('cloudConnectedAt', '2026-12-01T00:00:00.000Z')
-  /** Como el que guardó una versión anterior a los avisos. */
+  /** Like one saved by a version from before reminders. */
   const old = ({ reminders: _r, reminderLogs: _l, ...rest }: BackupV1): BackupV1 => rest
 
   test('ida y vuelta: exportar los incluye y restaurar los reemplaza', async () => {

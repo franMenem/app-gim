@@ -1,4 +1,4 @@
-/** Las pantallas de Análisis. Todos los datos son inventados. */
+/** The "Análisis" screens. All the data is made up. */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { fireEvent } from '@testing-library/dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -16,7 +16,7 @@ const guest = { id: 'a2', username: 'ana', isOwner: false }
 
 const realNow = Date.now.bind(Date)
 let skew = 0
-/** Deja pasar el tiempo de un toque doble. */
+/** Lets the time of a double tap pass. */
 const pause = () => { skew += DOUBLE_TAP_MS }
 
 beforeEach(async () => {
@@ -199,7 +199,7 @@ describe('cargar', () => {
     await app.user.click(button('Guardar'))
     pause()
     await app.user.click(button('Revisar y guardar'))
-    // sin referencia y con marca: avisa y deja seguir
+    // without a reference and flagged by the lab: it warns and lets you continue
     expect(screen.getByRole('dialog')).toHaveTextContent('El laboratorio marcó este valor')
     pause()
     await app.user.click(button('Guardar igual'))
@@ -318,7 +318,7 @@ describe('editar', () => {
     expect(await repos.labs.draft()).toBeUndefined()
   })
 
-  /** Como llega de la sincronización: cambia la fila sin tocar el borrador. */
+  /** As it arrives from a sync: the row changes without touching the draft. */
   const remoteChange = (id: string) =>
     act(() => db.labReports.update(id, { note: 'del otro', updatedAt: '2999-01-01T00:00:00.000Z' }))
 
@@ -395,7 +395,7 @@ describe('detalle', () => {
     ])
     open(`/analisis/${report.id}`)
     expect(await screen.findByText('Antes: 100 mg/dL = 5,6 mmol/L, calculado por la app (02/06/2026) · +0,5')).toBeInTheDocument()
-    // mismo laboratorio: 25 − 28,04
+    // same lab: 25 − 28.04
     expect(screen.getByText('Antes: 70 nmol/L = 28 ng/mL, calculado por la app (02/06/2026) · −3')).toBeInTheDocument()
     expect(screen.getByText('Antes: 6,66 mmol/L (20/08/2026, Ejemplo Sur) · Pueden medir distinto')).toBeInTheDocument()
     expect(screen.getByText('= 40,0 mg/dL, calculado por la app')).toBeInTheDocument()
@@ -476,7 +476,7 @@ describe('evolución', () => {
     expect(screen.getByText('Son laboratorios distintos: pueden medir distinto. Por eso no se muestra la diferencia.')).toBeInTheDocument()
     const [newest, middle] = measurementItems()
     expect(newest).toHaveTextContent('14/12/2026')
-    // el rango se evalúa en la unidad original, y lo convertido va aparte
+    // the range is evaluated in the original unit, and what is converted goes separately
     expect(middle).toHaveTextContent('70 nmol/L')
     expect(middle).toHaveTextContent('Ejemplo Sur')
     expect(middle).toHaveTextContent('Ref. 75 a 250')
@@ -559,7 +559,7 @@ describe('para la consulta', () => {
     await waitFor(async () => expect(await note()).toBe('¿Puedo entrenar igual?'))
     expect((await stored())[0].results).toHaveLength(1)
     expect(document.body.textContent).not.toMatch(/crítico|grave|normal|mejoró|empeoró/i)
-    // las casillas no se guardan
+    // the checkboxes are not saved
     app.unmount()
     open(`/analisis/${report.id}/consulta`)
     expect(await screen.findByRole('checkbox', { name: ALWAYS[0] })).toBeChecked()
@@ -635,7 +635,7 @@ describe('para la consulta', () => {
     await screen.findByText('Este análisis cambió en otro teléfono')
     const get = db.labReports.get.bind(db.labReports)
     vi.spyOn(db.labReports, 'get').mockImplementation(((id: string) => {
-      // adentro de una transacción (al guardar) no se puede esperar
+      // inside a transaction (on saving) one cannot wait
       if (Dexie.currentTransaction?.mode === 'readwrite') return get(id)
       return Dexie.waitFor(get(id).then((found) => new Promise((resolve) => setTimeout(() => resolve(found), 150))))
     }) as never)
@@ -769,7 +769,7 @@ describe('correcciones de la revisión', () => {
     expect(await stored()).toHaveLength(1)
     pause()
     await app.user.click(button('Revisar y guardar'))
-    // la segunda vez sigue: quedan los controles de siempre
+    // the second time it continues: the usual controls remain
     expect(screen.getByRole('dialog')).toHaveTextContent('Falta la unidad')
     pause()
     await app.user.click(button('Guardar igual'))
@@ -903,7 +903,7 @@ describe('rangos copiados que quedan al destildar, y números por aclarar', () =
   const REF = REFERENCE
   const previous = () => saveOne([glucose('90'), row('Urea', '30', { unit: 'mg/dL', refText: '10 a 50' })], { day: '2026-06-02' })
 
-  /** Copia del mismo laboratorio, completa Glucosa (con referencia propia en Urea) y destilda. */
+  /** Copy from the same lab, completes "Glucosa" (with its own reference in "Urea") and unchecks. */
   const untick = async () => {
     await previous()
     const app = open('/analisis/nuevo')

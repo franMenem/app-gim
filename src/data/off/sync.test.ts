@@ -1,4 +1,4 @@
-/** Un alimento cargado por código, borrado en un teléfono y vuelto a cargar en otro. */
+/** A food loaded by barcode, deleted on one phone and loaded again on another. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { syncNow } from '../sync/engine'
 import { createFakeServer } from '../sync/fakeServer'

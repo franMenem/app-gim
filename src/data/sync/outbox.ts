@@ -1,18 +1,18 @@
 /**
- * Las lecturas de `outbox`. En WebKit se vio que una anotación queda con su clave y sin valor: se lee `undefined`, y
- * seguía así al recargar. El cambio sigue sin subir y la clave dice tabla e id, así que se arma de nuevo desde la fila.
- * La anotación no se toca: la reemplaza el próximo cambio de la fila y se borra cuando sube.
+ * The reads of `outbox`. In WebKit a record was seen left with its key and no value: it reads as `undefined`, and it
+ * stayed that way on reload. The change is still not uploaded and the key says table and id, so it is rebuilt from the
+ * row. The record is not touched: the row's next change replaces it and it is deleted when it uploads.
  */
 import type { GymDb } from '../db'
 import { SYNCED_TABLES, type OutboxRow, type SyncedTable } from './track'
 
-/** `tableName:id`; el id puede traer más `:`. */
+/** `tableName:id`; the id may carry more `:`. */
 const tableOf = (key: string) => key.slice(0, key.indexOf(':')) as SyncedTable
 const exists = async (db: GymDb, table: string, key: string) => (await db.table(table).where(':id').equals(key).count()) > 0
 
 /**
- * `undefined` si de esa clave no se puede armar nada: no es de una tabla que se sincronice, o la fila también está sin
- * valor (mandarla como borrado la perdería).
+ * `undefined` if nothing can be built from that key: it is not of a synced table, or the row also has no
+ * value (sending it as a deletion would lose it).
  */
 async function rebuild(db: GymDb, key: string): Promise<OutboxRow | undefined> {
   const table = tableOf(key)
@@ -20,19 +20,21 @@ async function rebuild(db: GymDb, key: string): Promise<OutboxRow | undefined> {
   const id = key.slice(table.length + 1)
   const row = await db.table<{ updatedAt: string }, string>(table).get(id)
   if (!row && (await exists(db, table, id))) return undefined
-  // sin fila es un borrado; la fecha que tenía se perdió y vale la más nueva que este dispositivo vio
+  // without a row it is a deletion; the date it had was lost and the newest one this device saw counts
   const updatedAt = row?.updatedAt ?? (await db.meta.get('lastStamp'))?.value ?? new Date().toISOString()
-  // el `token` sale de los datos: dos lecturas seguidas tienen que dar el mismo
+  // the `token` comes from the data: two reads in a row have to give the same one
   return { key, table, id, op: row ? 'put' : 'delete', updatedAt, queuedAt: updatedAt, token: `rearmada:${row?.updatedAt ?? 'borrada'}` }
 }
 
-/** La anotación de una clave, si hay. */
+/** A key's record, if any. */
 export async function readNote(db: GymDb, key: string): Promise<OutboxRow | undefined> {
   const note = await db.outbox.get(key)
   return note ?? ((await exists(db, 'outbox', key)) ? rebuild(db, key) : undefined)
 }
 
-/** Todo lo pendiente; con `tables`, solo lo de esas (dentro de una transacción tienen que estar incluidas, y `meta`). */
+/**
+ * Everything pending; with `tables`, only that of those (inside a transaction they have to be included, and `meta`).
+ */
 export async function readNotes(db: GymDb, tables?: readonly SyncedTable[]): Promise<OutboxRow[]> {
   const wanted = (key: string) => !tables || tables.includes(tableOf(key))
   const all: Array<OutboxRow | undefined> = await db.outbox.toArray()

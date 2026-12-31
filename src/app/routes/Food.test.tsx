@@ -6,7 +6,7 @@ import type { FoodEntry } from '../../domain/types'
 import { renderScreen, repos, resetDb } from '../../test/renderScreen'
 import { Food } from './Food'
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const YESTERDAY = '2026-03-09'
 
 const show = (path = '/comida') => renderScreen(path, { '/comida': <Food /> })
@@ -104,7 +104,7 @@ describe('las comidas', () => {
     expect(screen.getByRole('link', { name: /Pan francés/ })).toHaveAttribute('href', `/comida/anotado/${bread.id}`)
     expect(screen.getByRole('link', { name: /Tomate/ })).toHaveTextContent('Tomate · 1 unidad18')
     expect(screen.getByRole('link', { name: /Leche/ })).toHaveTextContent('Leche · 200 ml120')
-    // el número y la medida no se separan de renglón
+    // the number and the unit are not split across lines
     expect(screen.getByText('60 g')).toHaveClass('whitespace-nowrap')
     expect(meal('Almuerzo')).not.toHaveTextContent('kcal')
     for (const [label, slug] of [['desayuno', 'desayuno'], ['almuerzo', 'almuerzo'], ['merienda', 'merienda'], ['cena', 'cena']]) {

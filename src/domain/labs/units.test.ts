@@ -8,7 +8,7 @@ const convert = (name: string, value: number, from: string, to: string, sample: 
   convertUnit({ name, sample, value, from, to })
 const value = (...args: Parameters<typeof convert>) => convert(...args)?.value
 
-/** Calculados a mano con los factores del diseño. */
+/** Computed by hand with the conversion factors. */
 describe('cada factor, ida y vuelta', () => {
   test.each([
     ['Glucosa', 100, 'mg/dL', 5.551, 'mmol/L'],
@@ -28,7 +28,7 @@ describe('cada factor, ida y vuelta', () => {
     ['Vitamina B12', 400, 'pg/mL', 295.2, 'pmol/L'],
     ['TSH', 2.1, 'µUI/mL', 2.1, 'mUI/L'],
     ['HbA1c', 47.5, 'mmol/mol', 6.4973, '%'],
-    // g/L y mg/L, que no son la unidad de siempre
+    // g/L and mg/L, which are not the usual units
     ['Glucosa', 1, 'g/L', 100, 'mg/dL'],
     ['Glucosa', 1, 'g/L', 5.551, 'mmol/L'],
     ['Urea', 0.4, 'g/L', 6.66, 'mmol/L'],

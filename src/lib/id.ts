@@ -1,6 +1,6 @@
 /**
- * Identificador único (UUID v4). `crypto.randomUUID` solo existe en contextos seguros (https o localhost)
- * y en iOS 15.4 o más; si falta, se arma el UUID con `crypto.getRandomValues`.
+ * Unique identifier (UUID v4). `crypto.randomUUID` only exists in secure contexts (https or localhost)
+ * and on iOS 15.4 or later; if missing, the UUID is built with `crypto.getRandomValues`.
  */
 export function newId(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()

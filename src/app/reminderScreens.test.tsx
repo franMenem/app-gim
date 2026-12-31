@@ -1,4 +1,4 @@
-/** Las rutas de Avisos en la app. */
+/** The "Avisos" routes in the app. */
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test } from 'vitest'

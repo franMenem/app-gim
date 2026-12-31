@@ -113,7 +113,7 @@ describe('useFirstSync', () => {
       ),
     })
   const meta = (key: string, value: string) => db.meta.put({ key, value })
-  /** Lo que lleva cargada la página. */
+  /** How long the page has been loaded. */
   const pageAge = (ms: number) => vi.spyOn(performance, 'now').mockReturnValue(ms)
 
   test('mientras lee no sabe', async () => {
@@ -157,7 +157,7 @@ describe('useFirstSync', () => {
     await act(async () => void (await run))
     await waitFor(() => expect(result.current).toBe('failed'))
 
-    // el reintento
+    // the retry
     act(() => void (run = syncNow(db, api)))
     await wait()
     expect(result.current).toBe('failed')

@@ -4,7 +4,7 @@ import raw from '../../vercel.json?raw'
 const config = JSON.parse(raw)
 
 test('Vercel construye con Vite y manda /api a Python antes de caer en la app', () => {
-  // sin "framework", Vercel detecta FastAPI y le manda todos los pedidos a Python
+  // without "framework", Vercel detects FastAPI and sends every request to Python
   expect(config.framework).toBe('vite')
   expect(config.rewrites).toEqual([
     { source: '/api/(.*)', destination: '/api/index' },
@@ -12,7 +12,8 @@ test('Vercel construye con Vite y manda /api a Python antes de caer en la app', 
   ])
 })
 
-// un archivo que ya no está tiene que dar 404: con `index.html` el service worker guardaría la página en su lugar
+// a file that is no longer there has to give 404: with `index.html` the service worker would store the page in its
+// place
 const toApp = (path: string) => new RegExp(`^${config.rewrites[1].source}$`).test(path)
 
 test.each(['/', '/rutina', '/rutinas/agregar', '/cuenta/link', '/historial/press%20inclinado%2030.5', '/assets', '/dia/assets/1'])(

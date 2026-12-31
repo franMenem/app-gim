@@ -15,23 +15,25 @@ import { WeightDoubt } from './WeightDoubt'
 
 type Props = {
   exerciseName: string
-  /** RM vigente, si hay. */
+  /** Current 1RM, if any. */
   currentKg?: number
-  /** Si viene, el campo arranca con este valor y se muestra de qué serie sale. Para "Cambiar" no se pasa. */
+  /**
+   * If given, the field starts with this value and it shows which set it comes from. For "Cambiar" it is not passed.
+   */
   estimate?: Estimate
-  /** Columna `carga` de los ítems con este ejercicio, para contar qué kilos cambian. */
+  /** The `carga` column of the items with this exercise, to count which kilos change. */
   targetLoads: Array<string | undefined>
   week?: number
-  /** Solo en un ejercicio con peso corporal; entonces `currentKg` es el lastre de hoy. */
+  /** Only in a bodyweight exercise; then `currentKg` is today's added weight. */
   bodyweight?: {
     weights: BodyWeight[]
     current?: ExerciseMax
-    /** Las series del ejercicio, para recalcular el estimado con el peso. */
+    /** The exercise's sets, to recompute the estimate with the weight. */
     logs: SetLog[]
-    /** Se abrió con "Revisar": pasar un RM solo de lastre a uno que cuenta el cuerpo. */
+    /** It was opened with "Revisar": turn a 1RM of added weight only into one that counts the body. */
     review?: boolean
   }
-  /** Al cancelar y también después de guardar. */
+  /** On cancelling and also after saving. */
   onClose: () => void
 }
 
@@ -42,7 +44,7 @@ const NEEDS_WEIGHT = 'Poné tu peso de hoy o marcá que sigue igual.'
 const SAVE_FAILED = 'No se pudo guardar el RM. Probá de nuevo.'
 const MAX_KG = 1000
 
-/** Contando el cuerpo, 0 vale: es el propio peso. */
+/** Counting the body, 0 is valid: it is one's own weight. */
 function parseMax(text: string, zero: boolean): number | undefined {
   const kg = parseWeight(text)
   return typeof kg === 'number' && (kg > 0 || (zero && kg === 0)) && kg <= MAX_KG ? kg : undefined
@@ -53,14 +55,14 @@ export function parseBodyKg(text: string): number | undefined {
   return typeof kg === 'number' && kg >= 20 && kg <= 400 ? kg : undefined
 }
 
-/** Hoja para cargar o cambiar el RM de un ejercicio. Anclada arriba, como `SetEditor`. */
+/** Sheet to enter or change the 1RM of an exercise. Anchored at the top, like `SetEditor`. */
 export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoads, week, bodyweight, onClose }: Props) {
   const { maxes, profile } = useRepos()
   const [now] = useState(() => new Date())
-  // si se abrió sin ningún peso cargado, se puede escribir acá
+  // if it was opened with no weight entered, it can be typed here
   const [asksWeight] = useState(() => bodyweight !== undefined && bodyweight.weights.length === 0)
   const [weightText, setWeightText] = useState('')
-  // el peso con el que se abrió: si es viejo, antes de guardar se pide el de hoy
+  // the weight it was opened with: if it is old, today's is asked for before saving
   const [used] = useState(() => weightOn(bodyweight?.weights ?? [], localDay(now)))
   const [stale] = useState(() => used !== undefined && isStale(used, localDay(now)))
   const [keeps, setKeeps] = useState(false)
@@ -74,12 +76,12 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   )
   const current = bodyweight?.current
   const review = !!bodyweight?.review && current !== undefined
-  // con el peso recién escrito, el estimado cambia
+  // with the just-typed weight, the estimate changes
   const estimate = typedKg !== undefined && (offered || !current) ? proposalFor(bodyweight!.logs, undefined, now, body) : offered
-  // contra qué se compara: con "Revisar", lo que se ve hoy, que es solo el lastre
+  // what it is compared against: with "Revisar", what is seen today, which is the added weight only
   const shown = review ? rmOf(current, undefined) : rmOf(current, body)
   const beforeKg = bodyweight ? (review ? current.weightKg : (shown.addedKg ?? currentKg)) : currentKg
-  /** "Revisar" de un RM estimado: el mismo cálculo con las series de los últimos 90 días, contando el cuerpo. */
+  /** "Revisar" of an estimated 1RM: the same calculation with the sets of the last 90 days, counting the body. */
   const again = review && current.source === 'estimated' && body ? proposalFor(bodyweight!.logs, undefined, now, body) : undefined
   const [usedAgain, setUsedAgain] = useState(false)
   const initialKg = estimate?.kg ?? (review ? current.weightKg : beforeKg)
@@ -88,26 +90,26 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
   const text = typed ?? initial
   const untouched = typed === undefined && weightText === '' && !keeps
   const near = bodyweight && !keeps && typedKg !== undefined ? farWeight(bodyweight.weights, localDay(now), typedKg) : undefined
-  /** `asked`: se muestra la pregunta. El peso que ya se confirmó no se vuelve a preguntar. */
+  /** `asked`: the question is shown. A weight that was already confirmed is not asked about again. */
   const [asked, setAsked] = useState(false)
   const [sure, setSure] = useState<number>()
   const askedAt = useRef(0)
   const [error, setError] = useState<string>()
   const saving = useRef(false)
-  // aparece bajo el dedo: el segundo toque de un toque doble no puede guardar ni cerrar
+  // it appears under the finger: the second tap of a double tap can neither save nor close
   const shownAt = useRef(Date.now())
   const justOpened = () => Date.now() - shownAt.current < DOUBLE_TAP_MS
   const input = useRef<HTMLInputElement>(null)
   const area = useVisibleArea()
   const title = `Tu RM de ${exerciseName}`
   const kg = parseMax(text, body !== undefined)
-  /** "Cambiar" y guardar lo mismo no suma una fila, salvo que falte ayuda: 0 dice que el máximo es el propio peso. */
+  /** "Cambiar" and saving the same adds no row, unless assistance is needed: 0 says the max is one's own weight. */
   const same = !estimate && !review && kg === beforeKg && shown.missingKg === undefined
   const before = bodyweight ? shown.base : currentKg
   const after = kg === undefined ? undefined : body ? { totalKg: kg + body.nowKg, bodyKg: body.nowKg } : kg
   const effects = after === undefined || same ? [] : loadEffects(targetLoads, week, before, after)
 
-  // quién tenía el foco antes de que la hoja se lo lleve
+  // what had the focus before the sheet takes it
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
 
   useEffect(() => {
@@ -123,21 +125,21 @@ export function MaxSheet({ exerciseName, currentKg, estimate: offered, targetLoa
     if (writesWeight && !keeps && weightText.trim() !== '' && typedKg === undefined) return setError(INVALID_WEIGHT)
     if (stale && typedKg === undefined) return setError(NEEDS_WEIGHT)
     if (kg === undefined) return setError(INVALID)
-    // con estimado, guardar ese número sí es una decisión
+    // with an estimate, saving that number is indeed a decision
     if (same && typedKg === undefined) return onClose()
     if (near && sure !== typedKg) {
       askedAt.current = Date.now()
       setError(undefined)
       return setAsked(true)
     }
-    // un toque doble no crea dos filas: solo se vuelve a permitir si falló
+    // a double tap does not create two rows: it is only allowed again if it failed
     if (saving.current) return
     saving.current = true
     setError(undefined)
     const source = review && kg === current.weightKg ? current.source
       : kg === estimate?.kg || (usedAgain && kg === again?.kg) ? 'estimated' : 'manual'
     try {
-      // el peso se guarda aunque el RM no cambie
+      // the weight is saved even if the 1RM does not change
       if (typedKg !== undefined) await profile.setWeight(localDay(now), typedKg)
       if (!same) await maxes.add({ exerciseName, weightKg: kg, source, countsBody: body !== undefined })
     } catch {

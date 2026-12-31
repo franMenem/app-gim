@@ -195,7 +195,7 @@ describe('SessionRepo', () => {
     freezeAt('2026-10-19T11:00:00.000Z')
     await aSet(s3.id)
     await sessions.finish(s3.id, {})
-    await sessions.start(routine.id, tree.days[0].id) // abierta: no aparece
+    await sessions.start(routine.id, tree.days[0].id) // open: it does not show up
 
     expect((await sessions.listFinished()).map(s => s.id)).toEqual([s2.id, s3.id, s1.id])
     expect((await sessions.listFinished(routine.id)).map(s => s.id)).toEqual([s2.id, s1.id])
@@ -264,12 +264,12 @@ describe('la semana en la sesión', () => {
   const stored = async () => (await db.routines.get(routine.id))!
   const weekOf = async (id: string) => (await db.sessions.get(id))!.week
   const startFirst = () => sessions.start(routine.id, tree.days[0].id)
-  /** La rutina como la dejaba la versión anterior: con duración y sin semana elegida, activa hace 15 días. */
+  /** The routine as the previous version left it: with a duration and no week chosen, active 15 days ago. */
   async function unchosen(weeks = 6) {
     await routines.setDuration(routine.id, weeks)
     await db.routines.update(routine.id, { activatedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString() })
   }
-  /** Una sesión terminada antes del cambio: con series y sin semana. */
+  /** A session finished before the change: with sets and without a week. */
   async function oldSession() {
     const id = 'vieja'
     await db.sessions.add({

@@ -20,7 +20,7 @@ const VALID_CSV = [
 
 const csvFile = (text: string, name = 'rutina-noviembre.csv') => new File([text], name, { type: 'text/csv' })
 
-/** Elige un archivo recién cuando la pantalla terminó de cargar (hasta entonces las acciones están bloqueadas). */
+/** Chooses a file only once the screen has finished loading (until then the actions are locked). */
 async function choose(user: ReturnType<typeof userEvent.setup>, label: string, file: File) {
   const input = await screen.findByLabelText(label)
   await waitFor(() => expect(input).toBeEnabled())

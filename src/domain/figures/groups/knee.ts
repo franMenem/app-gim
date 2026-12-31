@@ -1,11 +1,11 @@
-/* Tanda 2: glúteo, rodilla y equilibrio. */
+/* Glutes, knee and balance. */
 import type { BodyFigure, Gear, Phase, Pose, Pt } from '../types'
 import { BASE } from './base'
 import { anchoredBand, feet, hold, legThrough, lower, pulley, reps, upright, variant } from './common'
 
 const base = (name: string) => BASE.find((f) => f.name.startsWith(name))!
 
-/* ── superficies para hacer equilibrio ── */
+/* ── surfaces for balancing ── */
 
 const line = (...points: Pt[]): Gear => ({ kind: 'path', points, width: 3 })
 export const AIREX: Gear[] = [line([90, 171], [134, 171], [134, 179], [90, 179], [90, 171])]
@@ -13,10 +13,10 @@ export const TOWEL: Gear[] = [line([92, 173], [132, 173]), line([92, 178], [132,
 export const BOSU: Gear[] = [line([86, 179], [134, 179]), line([88, 179], [93, 171], [101, 166], [110, 164], [119, 166], [127, 171], [132, 179])]
 export const BOSU_FLAT: Gear[] = [line([86, 164], [134, 164]), line([89, 165], [96, 174], [104, 178], [116, 178], [124, 174], [131, 165])]
 
-/** Alto del tobillo sobre cada superficie. */
+/** Height of the ankle above each surface. */
 export const ON = { floor: 176, airex: 168, towel: 170, bosu: 161 }
 
-/** Un ojo cerrado al lado de la cabeza. */
+/** A closed eye next to the head. */
 export const EYE_CLOSED: Gear[] = [
   { kind: 'path', points: [{ at: 'head', dx: 17, dy: -3 }, { at: 'head', dx: 21, dy: 1 }, { at: 'head', dx: 27, dy: 1 }, { at: 'head', dx: 31, dy: -3 }], width: 2, front: true },
   { kind: 'path', points: [{ at: 'head', dx: 19, dy: 0 }, { at: 'head', dx: 17, dy: 5 }], width: 2, front: true },
@@ -24,7 +24,7 @@ export const EYE_CLOSED: Gear[] = [
   { kind: 'path', points: [{ at: 'head', dx: 29, dy: 0 }, { at: 'head', dx: 31, dy: 5 }], width: 2, front: true },
 ]
 
-/* ── puentes ── */
+/* ── bridges ── */
 
 const bridgeLegs = { leg: { to: [152, 175] as Pt, bend: -1 as const }, arm: [93, 90] as [number, number] }
 const bridge: BodyFigure = {
@@ -45,7 +45,7 @@ const bridge: BodyFigure = {
 }
 
 const kneeBand: Gear = { kind: 'path', points: [{ at: 'nearKnee', dx: -7, dy: -3 }, { at: 'nearKnee', dx: 7, dy: 3 }], width: 7, front: true }
-/** La otra pierna estirada en el aire. */
+/** The other leg stretched out in the air. */
 const freeLeg = (p: Pose): Pose => ({ ...p, farLeg: [-122, -122], farFoot: -35 })
 
 const bandBridge = variant(bridge, {
@@ -62,7 +62,7 @@ const oneLegBridge = variant(bridge, {
   cues: ['Hacé los dos lados.', 'La cadera sube pareja, sin caerse de un lado.', 'Pausa de 2 segundos arriba.'],
 })
 
-/* Curl femoral deslizando los talones sobre una toalla, con la cadera arriba todo el tiempo. */
+/* Leg curl sliding the heels on a towel, with the hips up the whole time. */
 const sliding = (heel: number, foot: number): Pose => ({
   anchor: [58, 170], torso: -113, neck: -90, leg: { to: [heel, 173], bend: -1 }, foot, arm: [93, 90],
 })
@@ -82,7 +82,7 @@ const towelCurl: BodyFigure = {
   ],
   still: 1,
   gear: [
-    // el recorrido de los talones
+    // the path of the heels
     { kind: 'path', points: [[134, 165], [178, 165]], width: 2, tone: 'floor', dash: '3 5' },
     towelUnder('nearAnkle'),
   ],
@@ -90,7 +90,7 @@ const towelCurl: BodyFigure = {
   cues: ['La cadera no toca el piso en ningún momento.', 'Estirá lento: 4 segundos.', 'Si no llegás, estirá menos.'],
 }
 
-/* Caída a posición de freno: de puntas con los brazos arriba a media sentadilla, con la punta del pie quieta. */
+/* Drop into a braking position: from the toes with the arms up to a half squat, with the toe of the foot still. */
 const BRAKE_TOE: Pt = [126, 177]
 const brakeDrop: BodyFigure = {
   name: 'Caída a posición de freno',
@@ -115,7 +115,7 @@ const brakeDrop: BodyFigure = {
   cues: ['Frená con la cadera atrás y la espalda larga.', 'Las rodillas no se pasan hacia adelante ni se meten adentro.', 'Los pies casi no se despegan del piso.'],
 }
 
-/* Elevación de talón con la punta en el borde de un escalón: el talón baja más que el apoyo. */
+/* Calf raise with the forefoot on the edge of a step: the heel goes down lower than the support. */
 const onStep = (foot: number): Pose => ({
   anchor: [128, 148], torso: 0, leg: [0, 0], foot, farLeg: [78, -8], farFoot: 150, arm: { rel: [46, 16], bend: 1 }, farArm: [202, 196],
 })
@@ -139,7 +139,7 @@ const stepRaise: BodyFigure = {
   cues: ['Toalla enrollada bajo los dedos y sin peso.', 'El talón baja por debajo del escalón, controlado.', 'Hasta 3/10 de dolor está permitido.'],
 }
 
-/* Step-down hacia adelante desde un cajón bajo: el talón libre apenas toca. */
+/* Forward step-down from a low box: the free heel barely touches. */
 const frontStep: BodyFigure = {
   name: 'Step-down frontal desde un cajón de 15 cm',
   aliases: [],
@@ -161,7 +161,7 @@ const frontStep: BodyFigure = {
 const thrust = base('Hip Thrust')
 const thrustBox = [thrust.gear[0]]
 
-/* ── equilibrio a una pierna ── */
+/* ── single-leg balance ── */
 
 function stance(ankle: number): Pose[] {
   const pose: Pose = { anchor: [110, ankle], torso: 4, leg: [9, -14], farLeg: [78, -18], farFoot: 160, arm: [142, 112], farArm: [208, 232] }
@@ -199,7 +199,7 @@ const balances: BodyFigure[] = [
   balance('Apoyo unipodal en BOSU del lado plano', ON.bosu, BOSU_FLAT, balanceCues),
 ]
 
-/* Con pases de pelota contra la pared. */
+/* With ball passes against the wall. */
 function passes(name: string, ankle: number, gear: Gear[], cues: string[], aliases: string[] = []): BodyFigure {
   const catching: Pose = { anchor: [100, ankle], torso: 5, leg: [9, -14], farLeg: [78, -18], farFoot: 160, arm: { rel: [27, 16], bend: 1 } }
   const throwing: Pose = { ...catching, torso: 8, arm: { rel: [49, 2], bend: 1 } }
@@ -234,7 +234,7 @@ const passing: BodyFigure[] = [
   passes('Unipodal en el piso con pases de pelota y empujones leves', ON.floor, [{ kind: 'path', points: [[42, 70], [72, 70]] }, { kind: 'path', points: [[64, 63], [72, 70], [64, 77]] }], ['Que alguien te empuje suave para sacarte de eje.', 'Rodilla estable, sin irse hacia adentro.']),
 ]
 
-/* ── alcances en Y: de costado, con el dibujo de la Y en el piso ── */
+/* ── Y reaches: from the side, with the drawing of the Y on the floor ── */
 
 const Y_MAP: Gear[] = [
   { kind: 'disc', at: [44, 46], r: 28, tone: 'floor', width: 2 },
@@ -282,7 +282,7 @@ const yVariants: BodyFigure[] = [
   }),
 ]
 
-/* ── peso muerto a una pierna ── */
+/* ── single-leg deadlift ── */
 
 function oneLegHinge(name: string, ankle: number, gear: Gear[], cues: string[]): BodyFigure {
   const up: Pose = { anchor: [118, ankle], torso: 3, leg: [3, -6], farLeg: [24, -6], farFoot: 120, arm: [180, 180] }
@@ -308,7 +308,7 @@ const hinges: BodyFigure[] = [
   { ...oneLegHinge('RDL a una pierna con mancuerna', ON.floor, [{ kind: 'dumbbells', only: 'near' }], ['Espalda neutra; la cadera no se abre.', 'La mancuerna baja cerca de la pierna.']), aliases: ['Single Leg RDL mancuerna'] },
 ]
 
-/* ── Leg Extension: solo entre 90° y 45° de flexión ── */
+/* ── Leg Extension: only between 90° and 45° of flexion ── */
 
 const extensionSit = { anchor: [96, 128] as Pt, torso: -8, arm: { to: [100, 135] as Pt, bend: 1 as const } }
 const rangeArc: Pt[] = [0, 9, 18, 27, 36, 45].map((a) => [138 + 50 * Math.sin((a * Math.PI) / 180), 128 + 50 * Math.cos((a * Math.PI) / 180)])
@@ -333,7 +333,7 @@ const bandExtension = variant(legExtension, {
   cues: ['Solo de 90° a 45° de flexión: nunca los últimos grados.', 'Banda atada atrás, en la pata de la silla.'],
 })
 
-/* ── prensa a una pierna ── */
+/* ── single-leg press ── */
 
 const pressSeat = { anchor: [96, 150] as Pt, torso: -42, farLeg: { to: [126, 174] as Pt, bend: -1 as const }, foot: -32, farFoot: 90, arm: { to: [99, 154] as Pt, bend: 1 as const } }
 const legPress: BodyFigure = {
@@ -359,7 +359,7 @@ const legPress: BodyFigure = {
   cues: ['Una pierna por vez; el mismo peso en las dos.', 'La rodilla sigue la punta del pie.', 'No trabes la rodilla arriba.'],
 }
 
-/* ── extensión terminal ── */
+/* ── terminal extension ── */
 
 const tkeFar = { farLeg: { to: [90, 175] as Pt, bend: -1 as const }, arm: [178, 170] as [number, number] }
 const tke: BodyFigure = {
@@ -385,9 +385,9 @@ const cableTke = variant(tke, {
   cues: ['Carga liviana detrás de la rodilla.', 'Estirá la rodilla del todo, apretando el cuádriceps.'],
 })
 
-/* ── caminata lateral: de frente, con las rodillas siempre por fuera ── */
+/* ── lateral walk: front view, with the knees always on the outside ── */
 
-/** `near`/`far` son los tobillos; la rodilla queda siempre por fuera de la línea cadera→pie. */
+/** `near`/`far` are the ankles; the knee always stays outside the hip→foot line. */
 function wide(center: number, hipY: number, near: number, far: number, lift: { near?: number; far?: number } = {}): Pose {
   const side = (sign: 1 | -1, x: number, up: number) => {
     const hip: Pt = [center + sign * 7, hipY]
@@ -425,7 +425,7 @@ const monsters: BodyFigure[] = [
   monster('Caminata lateral con minibanda en las rodillas', { kind: 'path', points: ['farKnee', 'nearKnee'], width: 4, front: true }, ['Rodillas hacia afuera, empujando la minibanda.', 'Pasos cortos, la banda siempre tensa.']),
 ]
 
-/* ── bajada lateral del cajón, de frente ── */
+/* ── lateral step-down from the box, front view ── */
 
 function stepDownPose(hipY: number, center: number, nearKnee: Pt, farKnee: Pt, farAnkle: Pt): Pose {
   const near = legThrough([center + 7, hipY], nearKnee, [134, 158])
@@ -475,9 +475,9 @@ const peterson: BodyFigure = {
   cues: ['Talón elevado sobre un disco.', 'Subí con el cuádriceps, sin impulso de la de atrás.', 'La rodilla sigue la punta del pie.'],
 }
 
-/* ── estocada lateral ── */
+/* ── side lunge ── */
 
-/** Pies fijos y anchos; la cadera va hacia la pierna derecha, que se dobla con la rodilla sobre el pie. */
+/** Feet fixed and wide; the hips go toward the right leg, which bends with the knee over the foot. */
 export function side(center: number, hipY: number, nearKnee: Pt, farKnee: Pt, extra: Partial<Pose> = {}): Pose {
   const near = legThrough([center + 7, hipY], nearKnee, [166, 174])
   const far = legThrough([center - 7, hipY], farKnee, [78, 174])
@@ -507,7 +507,7 @@ const shortLunge = variant(sideLunge, {
   cues: ['Ida corta y pie completo apoyado.', 'La rodilla sigue la punta, sin irse adentro.'],
 })
 
-/* Sumo: pies bien abiertos y puntas afuera; se baja hasta el muslo paralelo y no más. */
+/* Sumo: feet wide apart and toes out; go down until the thigh is parallel and no further. */
 const sumo = (hip: number): Pose => ({
   anchor: [120, hip], torso: 0,
   leg: { to: [156, 176], bend: -1 }, farLeg: { to: [84, 176], bend: 1 }, foot: 100, farFoot: 260,
@@ -527,7 +527,7 @@ const sumoSquat: BodyFigure = {
   cues: ['Pies más abiertos que los hombros, puntas afuera.', 'Las rodillas siguen a las puntas.', 'Hasta el muslo paralelo, pecho alto.'],
 }
 
-/* ── trineo hacia atrás ── */
+/* ── backward sled ── */
 
 const pull = (near: Pt, far: Pt, hipX = 92): Pose => ({ anchor: [hipX, 100], torso: -9, leg: { to: near, bend: -1 }, farLeg: { to: far, bend: -1 }, arm: { rel: [47, 22], bend: 1 } })
 const steps = [pull([112, 174], [74, 174]), pull([92, 160], [92, 174]), pull([74, 174], [112, 174]), pull([92, 174], [92, 160])]
@@ -560,7 +560,7 @@ const treadmill = variant(sled, {
   cues: ['Pasos cortos, apoyando primero la punta.', 'Agarrate de la baranda al empezar.'],
 })
 
-/* ── plancha de Copenhagen: de costado al que mira, con la pierna de arriba en el banco ── */
+/* ── Copenhagen plank: side-on to the viewer, with the top leg on the bench ── */
 
 const plank = (torso: number, thigh: number): Pose => ({
   anchor: [66, 175], torso, neck: -90, leg: [thigh, thigh], farLeg: [-92, -68], arm: [180, 90], armShort: [1, 0.35], farArm: [95, 95],
@@ -591,7 +591,7 @@ const kneeCopenhagen = variant(copenhagen, {
   cues: ['La rodilla de arriba apoyada en el banco.', 'De hombros a rodilla en una línea.'],
 })
 
-/* ── almeja: acostado de lado, se abre la rodilla de arriba ── */
+/* ── clamshell: lying on the side, the top knee opens ── */
 
 function clam(knee: Pt): Pose {
   const hip: Pt = [96, 160]
@@ -613,12 +613,12 @@ const clamshell: BodyFigure = {
   cues: ['Talones juntos: solo se abre la rodilla.', 'No ruedes la cadera hacia atrás.', 'El glúteo medio es el que alinea la rodilla.'],
 }
 
-/* ── alternativas sobre poses que ya estaban ── */
+/* ── alternatives built on poses that already existed ── */
 
 const spanish = base('Spanish Squat')
 const nordic = base('Nordic')
 
-/** Sentadilla en la pared: la tibia vertical y la flexión que se pida. */
+/** Wall squat: the shin vertical and whatever flexion is asked for. */
 export function wallSit(degrees: number): BodyFigure {
   const hipX = 108 - 42 * Math.sin((degrees * Math.PI) / 180)
   return variant(spanish, {

@@ -62,7 +62,7 @@ describe('useWakeLock', () => {
     renderHook(() => useWakeLock(true))
     await waitFor(() => expect(sentinels).toHaveLength(1))
 
-    // el navegador suelta el bloqueo cuando la página se oculta
+    // the browser releases the lock when the page is hidden
     setVisibility('hidden')
     sentinels[0].released = true
     expect(request).toHaveBeenCalledTimes(1)

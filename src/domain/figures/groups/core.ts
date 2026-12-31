@@ -1,4 +1,4 @@
-/* Tanda 3: core. */
+/* Core. */
 import type { BodyFigure, Figure, Gear, Pose, Pt, Shape, SketchFigure } from '../types'
 import { BASE } from './base'
 import { anchoredBand, feet, legThrough, lower, pulley, reps, variant } from './common'
@@ -7,7 +7,7 @@ import { FROM_ABOVE } from './closeUp'
 const base = (name: string) => BASE.find((f) => f.name.startsWith(name))!
 const line = (...points: Pt[]): Gear => ({ kind: 'path', points, width: 3 })
 
-/* ── reverse crunch: en banco declinado la cabeza queda arriba ── */
+/* ── reverse crunch: on a decline bench the head stays at the top ── */
 
 const curled = { leg: [-78, 132] as [number, number], foot: 100 }
 const tucked = { leg: [-28, 220] as [number, number], foot: 100 }
@@ -40,9 +40,9 @@ const floorCrunch = variant(declineCrunch, {
   cues: ['Despegá la pelvis, sin patear.', 'Bajá lento y sin balanceo.'],
 })
 
-/* ── crunch en banco declinado: acá la cabeza queda abajo y los pies trabados arriba ── */
+/* ── decline bench crunch: here the head is at the bottom and the feet are hooked at the top ── */
 
-/** Brazos abrazando un disco sobre el pecho: giran con el tronco. */
+/** Arms hugging a plate on the chest: they rotate with the torso. */
 const onChest = (torso: number) => ({ arm: [80 + torso, torso - 143] as [number, number], armShort: [0.9, 0.74] as [number, number] })
 
 const DECLINE_BENCH: Gear[] = [
@@ -50,7 +50,7 @@ const DECLINE_BENCH: Gear[] = [
   line([66, 164], [66, 178]),
   line([134, 136], [134, 178]),
   line([52, 178], [190, 178]),
-  // el brazo de atrás con los dos rodillos: bajo las rodillas y sobre los tobillos
+  // the bench's rear arm with the two rollers: below the knees and above the ankles
   line([136, 133], [156, 110], [185, 116], [185, 178]),
   { kind: 'disc', at: [156, 107], r: 6, solid: true },
   { kind: 'disc', at: { at: 'nearAnkle', dx: 4, dy: -9 }, r: 6, solid: true, front: true },
@@ -73,7 +73,8 @@ const plateCrunch: BodyFigure = {
   cues: ['Disco abrazado contra el pecho.', 'Enrollá la columna, sin tirones.', 'Bajá controlado, sin dejarte caer.'],
 }
 
-/* Manos en la nuca: el codo que cruza va hacia la rodilla y el otro queda abierto, atrás. Ángulos desde el tronco. */
+/* Hands behind the neck: the crossing elbow goes toward the knee and the other stays open, behind. Angles measured
+   from the torso. */
 type NeckArm = { angles: [number, number]; short: [number, number] }
 const cross: NeckArm = { angles: [95, -73], short: [1, 1] }
 const open: NeckArm = { angles: [-39, -220], short: [0.95, 0.63] }
@@ -104,10 +105,10 @@ const twistCrunch: BodyFigure = {
   cues: ['Girá las costillas, no solo los codos.', 'No tires del cuello.'],
 }
 
-/* ── en el piso: crunch con giro y elevación de piernas ── */
+/* ── on the floor: crunch with a twist and leg raise ── */
 
 const floorSit = { anchor: [128, 171] as Pt, leg: { to: [168, 176] as Pt, bend: -1 as const } }
-/** La misma pose del declinado, pero acostado en el piso. */
+/** The same pose as the decline one, but lying on the floor. */
 const onFloor = (pose: Pose): Pose => ({ ...pose, ...floorSit })
 
 const obliqueFloor: BodyFigure = {
@@ -164,7 +165,7 @@ const floorLegRaise: BodyFigure = {
   cues: ['La lumbar pegada al piso.', 'Si se despega, bajá menos o flexioná las rodillas.', 'Bajá lento, sin tocar el piso.'],
 }
 
-/* ── plancha deslizando los antebrazos sobre una toalla ── */
+/* ── plank sliding the forearms on a towel ── */
 
 const slidePlank = (torso: number, upper: number): Pose => ({ anchor: [34, 177], torso, leg: [torso, torso], foot: 170, arm: [upper, 90] })
 const towelPlank: BodyFigure = {
@@ -188,7 +189,7 @@ const towelPlank: BodyFigure = {
   cues: ['De la cabeza a los talones en una línea.', 'Andá solo hasta donde puedas volver sin arquear.', 'Glúteo y abdomen apretados.'],
 }
 
-/* ── espinales boca abajo en el piso ── */
+/* ── face-down back extensions on the floor ── */
 
 const superman: BodyFigure = {
   name: 'Espinales en el piso (Superman)',
@@ -207,7 +208,7 @@ const superman: BodyFigure = {
   cues: ['Se sube poco: estirate largo, no alto.', 'Mirá el piso, sin tirar la cabeza atrás.', 'Cadera y panza apoyadas.'],
 }
 
-/* ── espinales en banco a 45° ── */
+/* ── back extensions on a 45° bench ── */
 
 const ROMAN_CHAIR: Gear[] = [
   { kind: 'path', points: [[110, 124], [126, 108]], width: 9 },
@@ -226,7 +227,7 @@ const backExtension: BodyFigure = {
   view: 'side',
   anchor: 'hip',
   fixed: ['hip', ...feet],
-  // arriba queda en línea con las piernas (45°), nunca más atrás
+  // at the top it stays in line with the legs (45°), never further back
   poses: [extension(45), extension(132)],
   phases: reps(2.5, 0.4, 2, ['Bajá con la espalda larga', 'Sin redondear', 'Subí hasta quedar derecho']),
   still: 0,
@@ -235,7 +236,7 @@ const backExtension: BodyFigure = {
   cues: ['Disco abrazado al pecho.', 'Espalda larga: el movimiento sale de la cadera.', 'Arriba quedá derecho, sin arquear de más.'],
 }
 
-/* ── de rodillas ── */
+/* ── kneeling ── */
 
 const kneel = { leg: [90, -10] as [number, number], foot: -90 }
 const crunchGear = pulley([200, 18], 'nearHand', 212)
@@ -286,7 +287,7 @@ const barRollout = variant(abWheel, {
   cues: ['Lumbar neutra, sin hundirla.', 'Andá solo hasta donde puedas volver sin arquear.'],
 })
 
-/* ── woodchopper: de frente, el pie de atrás pivota ── */
+/* ── woodchopper: front view, the back foot pivots ── */
 
 const chop = (hip: number, torso: number, hands: Pt, farAnkle: Pt, farFoot: number): Pose => ({
   anchor: [hip, 93], torso, leg: { to: [142, 174], bend: -1 }, farLeg: { to: farAnkle, bend: 1 }, foot: 100, farFoot,
@@ -326,7 +327,7 @@ const choppers: BodyFigure[] = [
   chopper('Woodchopper con banda elástica anclada abajo', lowToHigh, upTexts, bandChop(false), chopCues.slice(0, 2), ['Hachazo con banda elástica anclada abajo']),
 ]
 
-/* ── flexión lateral ── */
+/* ── side bend ── */
 
 const lean = (torso: number, curve: number, farArm: [number, number], arm: [number, number]): Pose => ({
   anchor: [120, 90], torso, curve, leg: [-4, -4], farLeg: [4, 4], foot: 100, farFoot: 260, arm, farArm,
@@ -353,13 +354,13 @@ const sideBend = variant(obliqueCrunch, {
   cues: ['Flexión de costado, sin girar.', 'La cadera queda quieta.'],
 })
 
-/* ── Pallof: visto desde arriba, que es como se entiende la anti-rotación ── */
+/* ── Pallof: seen from above, which is how anti-rotation is understood ── */
 
 const stroke = (tone: 'body' | 'gear' | 'care' | 'far', width: number, ...points: Pt[]): Shape => ({ type: 'line', points, tone, width })
 const ring = (tone: 'body' | 'gear' | 'far', width: number, center: Pt, r: number, fill?: 'surface' | 'tone', dash?: string): Shape => ({ type: 'circle', center, r, tone, width, fill, dash })
 
-/** `out` de 0 (manos al pecho) a 1 (brazos estirados). */
-/** Cómo apoya: los dos pies, un pie sobre el almohadón, un pie en el piso o de rodillas en media altura. */
+/** `out` from 0 (hands at the chest) to 1 (arms extended). */
+/** How it is supported: both feet, one foot on the pad, one foot on the floor, or half-kneeling. */
 export type Stance = 'two' | 'pad' | 'one' | 'kneel'
 
 export function fromAbove(out: number, stance: Stance, cable: number): Shape[] {
@@ -370,7 +371,7 @@ export function fromAbove(out: number, stance: Stance, cable: number): Shape[] {
     two: [stroke('far', 9, [104, 130], [104, 106]), stroke('far', 9, [156, 130], [156, 106])],
     pad: [stroke('gear', 3, [95, 100], [121, 100], [121, 138], [95, 138], [95, 100]), ...oneFoot],
     one: oneFoot,
-    // un pie adelante con la rodilla a 90° y la otra rodilla apoyada en el piso
+    // one foot forward with the knee at 90° and the other knee resting on the floor
     kneel: [stroke('far', 7, [108, 144], [108, 112]), stroke('far', 9, [108, 112], [108, 92]), ring('far', 5, [152, 162], 7, 'tone'), stroke('far', 7, [152, 162], [152, 192])],
   }[stance]
   return [
@@ -407,7 +408,7 @@ const pallofs: SketchFigure[] = [
   pallof('Pallof press con banda anclada', 'two', 4, ['La banda tira de costado: no te dejes girar.', 'Pausa de 3 segundos con los brazos estirados.'], ['Pallof con banda anclada', 'Pallof Press con banda', 'Pallof Press con banda (anti-rotación)']),
 ]
 
-/* ── planchas ── */
+/* ── planks ── */
 
 const sidePlank = (torso: number, leg: number): Pose => ({
   anchor: [62, 175], torso, neck: -84, leg: [leg, leg], foot: 100, arm: [4, 2], farArm: [180, 90], farArmShort: [1, 0.35],
@@ -441,7 +442,7 @@ const kneePlank = variant(plankSide, {
   cues: ['Codo justo debajo del hombro.', 'De la cabeza a las rodillas en una línea.'],
 })
 
-/* ── colgado ── */
+/* ── hanging ── */
 
 const hang = base('Dominadas').poses[0]
 function raise(sign: 1 | -1): Pose {
@@ -480,7 +481,7 @@ const kneeRaise = variant(hanging, {
   cues: ['Rodillas flexionadas; lo que sube es la pelvis.', 'Sin balanceo.'],
 })
 
-/* La versión básica: las rodillas llegan a la altura de la cadera y la pelvis casi no se mueve. */
+/* The basic version: the knees come up to hip height and the pelvis barely moves. */
 const basicKneeRaise = variant(hanging, {
   name: 'Elevación de rodillas colgado',
   poses: [hanging.poses[0], { ...hanging.poses[1], torso: -6, neck: 18, leg: [4, -90], foot: 110 }],
@@ -488,7 +489,7 @@ const basicKneeRaise = variant(hanging, {
   cues: ['Subí sin balancearte.', 'Rodillas hasta la altura de la cadera.', 'Bajá lento, sin dejarte caer.'],
 })
 
-/* ── V-ups y hollow ── */
+/* ── V-ups and hollow ── */
 
 const flat: Pose = { anchor: [122, 171], torso: -90, neck: -86, leg: [-90, -90], foot: -20, arm: [-68, -68] }
 const vShape: Pose = { anchor: [122, 171], torso: -40, neck: -30, leg: [-134, -134], foot: -60, arm: [64, 64] }

@@ -19,7 +19,7 @@ import { formatShortDate, plural } from '../../lib/format'
 import { DIET_NOTES_PATH, dietDayPath, nextStep, stepsBack } from '../foodPaths'
 import { useDietAction, useOnce } from '../useDietAction'
 
-/** Cuántos días con algo anotado se ofrecen para armar la dieta, y hasta dónde se busca. */
+/** How many days with something logged are offered to build the diet, and how far back it searches. */
 const NOTED_DAYS = 14
 const LOOK_BACK = 90
 
@@ -36,7 +36,7 @@ export function Diet() {
   const sync = useDietSync()
   const { state } = useLocation()
   const pop = stepsBack(state) > 0
-  // campos abiertos: una segunda dieta que llega mientras se escribe no cambia la pantalla hasta que se cierran
+  // open fields: a second diet that arrives while typing does not change the screen until they are closed
   const [held, setHeld] = useState(0)
   const hold = useCallback(() => {
     setHeld((n) => n + 1)
@@ -57,7 +57,7 @@ export function Diet() {
   )
 }
 
-/** El caso normal: un solo tipo de día, sin nombre ni días. */
+/** The normal case: a single day type, with no name or days. */
 function Single({ day, onWriting }: { day?: DietDay; onWriting: Hold }) {
   const { diet } = useRepos()
   const navigate = useNavigate()
@@ -68,7 +68,7 @@ function Single({ day, onWriting }: { day?: DietDay; onWriting: Hold }) {
   const filled = day !== undefined && hasFood([day])
   const writing = filled || Boolean((state as { escribir?: boolean } | null)?.escribir)
   const keep = () => navigate(pathname, { replace: true, state: { ...(state as object | null), escribir: true } })
-  // una vez que hubo alimentos, sacar el último no vuelve a la pantalla vacía
+  // once there have been foods, removing the last one does not go back to the empty screen
   useEffect(() => {
     if (filled && !(state as { escribir?: boolean } | null)?.escribir) keep()
   }, [filled])
@@ -104,7 +104,7 @@ function Single({ day, onWriting }: { day?: DietDay; onWriting: Hold }) {
           </button>
           <Confirm label="Borrar la dieta" confirm="Tocá otra vez para borrar" onConfirm={() => void run(async () => {
             await diet.remove(day.id)
-            // borrada a propósito: vuelve la pantalla vacía
+            // deleted on purpose: the empty screen comes back
             navigate(pathname, { replace: true, state: { ...(state as object | null), escribir: false } })
           })} />
         </>
@@ -148,7 +148,7 @@ function DayList({ days }: { days: DietDay[] }) {
   )
 }
 
-/** "Usar lo que anoté": cada comida del día elegido queda como una opción. No toca lo anotado. */
+/** "Usar lo que anoté": each meal of the chosen day remains as an option. It does not touch what was logged. */
 function FromNoted({ dietId, onDone, onCancel }: { dietId: string; onDone(): void; onCancel(): void }) {
   const { diet } = useRepos()
   const today = useToday()

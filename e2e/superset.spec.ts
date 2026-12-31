@@ -3,14 +3,14 @@ import type { ChildProcess } from 'node:child_process'
 import { closeDevices, Device, enterAs, importRoutine, kill, noSideScroll, sized, startApi } from './support'
 
 /*
- * El selector "Superserie" con nombres largos (datos inventados). Cómo se arma, en `support.ts`. Puertos propios.
+ * The "Superserie" selector with long names (made-up data). The setup is in `support.ts`. Its own ports.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
 const API_PORT = 8390
 
-/** Dos grupos de nombres que empiezan y terminan igual: cortados, los distingue la clave. */
+/** Two groups of names that start and end alike: when truncated, the letter code tells them apart. */
 const names = [
   ['Sentadilla con pausa larga en el banco bajo', 'A'],
   ['Sentadilla con salto alto sobre el banco bajo', 'A'],
@@ -61,7 +61,7 @@ for (const width of [390, 320]) {
     await select.selectOption('group:B')
     await expect(page.getByText(FULL, { exact: true })).toBeVisible()
     await noSideScroll(page)
-    // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta
+    // the focus ring fits whole: nothing wrapping the selector clips it
     expect(await select.evaluate((el) => {
       const clipped: string[] = []
       for (let node = el.parentElement; node; node = node.parentElement) {

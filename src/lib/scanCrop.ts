@@ -1,12 +1,12 @@
-/** El video se muestra en un marco fijo con `object-cover`; el recuadro va en proporción al marco. */
+/** The video is shown in a fixed frame with `object-cover`; the box is proportional to the frame. */
 const FRAME_ASPECT = 4 / 3
 const BOX = { width: 0.8, height: 0.4 }
 
 export type Crop = { x: number; y: number; width: number; height: number }
 
-/** Lo que se ve dentro del recuadro, en píxeles del video; `undefined` si todavía no hay imagen. */
+/** What is seen inside the box, in video pixels; `undefined` if there is no image yet. */
 export function scanCrop(videoWidth: number, videoHeight: number): Crop | undefined {
-  // la parte visible, centrada: `object-cover` recorta lo que sobra de un lado
+  // the visible part, centered: `object-cover` crops what is left over on one side
   const visibleWidth = Math.min(videoWidth, videoHeight * FRAME_ASPECT)
   const visibleHeight = Math.min(videoHeight, videoWidth / FRAME_ASPECT)
   const width = Math.round(visibleWidth * BOX.width)

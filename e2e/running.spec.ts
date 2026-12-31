@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { allSaved, closeDevices, count, Device, enterAs, finishSession, importRoutine, kill, noSideScroll, sized, startApi, startDay } from './support'
 
 /*
- * Las carreras de punta a punta (datos inventados). Cómo se arma, en `support.ts`. Van en serie porque comparten puertos.
+ * Runs end to end (made-up data). The setup is in `support.ts`. They run serially because they share ports.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -17,7 +17,7 @@ const routine = (running: string) => ({
   buffer: Buffer.from(`dia,bloque,ejercicio,series,reps\nLunes,Principal,${running},8,400 m\nLunes,Fuerza,Remo,3,10\n`),
 })
 const ROUTINE = routine('Ronda lunar')
-/** Un nombre largo ensancha el selector en WebKit. */
+/** A long name widens the selector in WebKit. */
 const LONG_NAME = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
 
 let api: ChildProcess | undefined
@@ -38,7 +38,7 @@ async function connected(browser: Browser, kind: 'iphone' | 'computer', options?
   return device
 }
 
-/** Seis pasadas de 400 m en 1:45 con 90 s de pausa, desde el formulario ya abierto. */
+/** Six intervals of 400 m in 1:45 with 90 s of rest, from the form already open. */
 async function sixIntervals(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Pasadas' }).click()
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Una pasada más' }).click()
@@ -97,8 +97,8 @@ for (const width of [390, 320]) {
     await expect(page.getByText(LONG_NAME, { exact: true })).toBeVisible()
     await sixIntervals(page)
     await noSideScroll(page)
-    // el anillo de foco entra entero: nada de lo que envuelve al selector lo recorta. Se mira sin enfocarlo: en el
-    // WebKit de Linux, después de `focus()` los clics de más abajo caen fuera de la ventana
+    // the focus ring fits whole: nothing wrapping the selector clips it. It is checked without focusing it: in
+    // Linux WebKit, after `focus()` the clicks further down land outside the window
     expect(await select.evaluate((el) => {
       const clipped: string[] = []
       for (let node = el.parentElement; node; node = node.parentElement) {
@@ -108,7 +108,7 @@ for (const width of [390, 320]) {
     })).toEqual([])
     await page.getByRole('button', { name: 'Cambiar una por una' }).click()
     await noSideScroll(page)
-    // en la fila angosta los números se siguen leyendo enteros
+    // in the narrow row the numbers can still be read whole
     for (const label of ['Metros', 'Minutos', 'Segundos']) {
       const box = page.getByRole('group', { name: 'Pasada 1' }).getByRole('textbox', { name: label })
       expect(await box.evaluate((el: HTMLInputElement) => el.scrollWidth - el.clientWidth), label).toBe(0)

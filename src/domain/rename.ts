@@ -1,15 +1,15 @@
-/** Qué se hace al guardar un ejercicio con otro nombre, y cómo queda cada lugar donde figuraba. */
+/** What is done when saving an exercise under another name, and how each place where it appeared ends up. */
 import type { ExerciseNames } from './aliases'
 import { exerciseKey } from './text'
 import type { RoutineItem } from './types'
 
 /**
- * - `plain`: cambia solo ese ejercicio.
- * - `respell`: otras mayúsculas o acentos en el nombre actual de un grupo.
- * - `respellFormer`: lo mismo en un nombre anterior.
- * - `revert`: volver a un nombre del mismo grupo, o actualizar un ejercicio que quedó con uno viejo.
- * - `reserved`: el nombre escrito es como se llamaba antes otro ejercicio; se pregunta si juntarlos.
- * - `ask`: se pregunta si es el mismo ejercicio.
+ * - `plain`: changes only that exercise.
+ * - `respell`: different capitals or accents in the current name of a group.
+ * - `respellFormer`: the same in a previous name.
+ * - `revert`: going back to a name of the same group, or updating an exercise left with an old one.
+ * - `reserved`: the typed name is what another exercise used to be called; it asks whether to merge them.
+ * - `ask`: it asks whether it is the same exercise.
  */
 export type RenameKind = 'plain' | 'respell' | 'respellFormer' | 'revert' | 'reserved' | 'ask'
 
@@ -24,7 +24,7 @@ export function renameKind(names: ExerciseNames, openedWith: string, typed: stri
   return names.keyOf(typed) === after ? 'ask' : 'reserved'
 }
 
-/** Sin alternativas repetidas ni iguales al ejercicio. La nota de una repetida pasa a la que queda, si no tenía. */
+/** No alternatives repeated or equal to the exercise. A repeated one's note moves to the one kept, if it had none. */
 function cleanAlternatives(name: string, alternatives: RoutineItem['alternatives']): RoutineItem['alternatives'] {
   const own = exerciseKey(name)
   const kept = new Map<string, RoutineItem['alternatives'][number]>()
@@ -39,8 +39,8 @@ function cleanAlternatives(name: string, alternatives: RoutineItem['alternatives
 }
 
 /**
- * El ejercicio con `target` en todo lo que se llamaba con alguna de `keys`. Con `rename`, además, el ejercicio mismo
- * pasa a llamarse así. Si no cambia nada devuelve el mismo objeto.
+ * The exercise with `target` in everything that was called any of `keys`. With `rename`, the exercise itself also
+ * takes that name. If nothing changes it returns the same object.
  */
 export function renameItem(item: RoutineItem, keys: ReadonlySet<string>, target: string, rename = false): RoutineItem {
   const name = rename || keys.has(exerciseKey(item.name)) ? target : item.name

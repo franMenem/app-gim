@@ -16,7 +16,7 @@ const phoneOf = (accountId: string | undefined = 'ana') => createPhoneReminders(
 const settle = () => new Promise(resolve => setTimeout(resolve, 5))
 const status = (phone: PhoneReminders) => phone.getState().status
 
-/** Un teléfono con los avisos ya prendidos, recién abierta la app. */
+/** A phone with reminders already turned on, the app just opened. */
 async function turnedOn() {
   const first = phoneOf()
   await first.loadKey()
@@ -264,7 +264,7 @@ describe('mantenerlo vivo', () => {
       .mockReturnValue({ ...resolved, timeZone: 'Asia/Tokyo' })
     api.register.mockImplementationOnce(fail('offline'))
     await phone.check()
-    // vuelve a la zona de antes sin que haya salido ninguno: igual se manda
+    // it goes back to the previous zone without any having gone out: it is sent anyway
     zone.mockRestore()
     await phone.check()
     expect(api.register).toHaveBeenCalledTimes(2)
@@ -428,7 +428,7 @@ describe('la sincronización dio 401', () => {
     api.register.mockImplementation(fail('no_access'))
     await phone.accessDenied()
     expect(status(phone)).toBe('expired')
-    // ya se sabe: no vuelve a preguntar
+    // it is already known: it does not ask again
     api.register.mockClear()
     await phone.accessDenied()
     expect(api.register).not.toHaveBeenCalled()
@@ -485,7 +485,7 @@ describe('apagar y salir', () => {
 
     const off = phone.disable()
     const on = phone.enable()
-    expect(push.requestPermission).toHaveBeenCalled() // en el mismo toque
+    expect(push.requestPermission).toHaveBeenCalled() // in the same tap
     await settle()
     finish()
     await Promise.all([off, on])

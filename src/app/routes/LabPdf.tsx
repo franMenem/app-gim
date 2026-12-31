@@ -1,4 +1,4 @@
-/** Leer un análisis desde un PDF: lo que hay entre elegir el archivo y la carga completa. */
+/** Read a lab report from a PDF: what happens between choosing the file and the full entry form. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { box } from '../../components/accountStyles'
@@ -50,11 +50,11 @@ export function LabPdf() {
   const navigate = useNavigate()
   const fromList = !!(useLocation().state as { fromList?: boolean } | null)?.fromList
   const today = useToday()
-  /** Se suelta apenas termina de leerse. */
+  /** It is released as soon as it has been read. */
   const file = useRef(peekPicked())
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState<Phase>(() => ({ name: file.current ? 'reading' : 'loading' }))
-  /** Lo de la lectura en curso: cancelar o salir lo corta, y lo que llegue después se ignora. */
+  /** State of the reading in progress: cancelling or leaving cuts it off, and whatever arrives later is ignored. */
   const running = useRef(new AbortController())
   const downloads = useRef(0)
   const choosing = useRef(false)
@@ -62,14 +62,14 @@ export function LabPdf() {
 
   const fail = (failure: Failure) => setPhase({ name: 'error', failure })
 
-  /** Guarda el borrador y pasa a la carga. Uno que haya aparecido mientras tanto no se pisa. */
+  /** Saves the draft and moves on to the entry form. One that has appeared meanwhile is not overwritten. */
   async function open(draft: LabDraft, signal: AbortSignal) {
     const pending = await labs.draft()
     if (signal.aborted) return
     if (pending && pending.report !== 'gone') return setPhase({ name: 'draft', draft: pending.draft })
     await labs.saveDraft(draft)
     if (!signal.aborted) return navigate('/analisis/nuevo', { replace: true })
-    // se canceló mientras se guardaba: se saca, salvo que ya sea otro
+    // it was cancelled while saving: it is removed, unless it is already another one
     const saved = await labs.draft()
     if (JSON.stringify(saved?.draft) === JSON.stringify(draft)) await labs.discardDraft()
   }
@@ -130,7 +130,7 @@ export function LabPdf() {
     await prepare(result.reading, 'ninguno', signal)
   }
 
-  /** Nada de lo que falle acá lleva datos del archivo a un registro. */
+  /** Nothing that fails here carries data from the file into a log. */
   const guarded = (work: Promise<unknown>, signal: AbortSignal) =>
     void work.catch(() => {
       if (!signal.aborted) fail({ message: 'No se pudo guardar. Probá de nuevo.' })
@@ -157,14 +157,14 @@ export function LabPdf() {
     else navigate('/analisis', { replace: true })
   }
   const byHand = () => navigate('/analisis/nuevo', { replace: true })
-  /** Una sola respuesta por pregunta, aunque se toque dos veces. */
+  /** A single answer per question, even if tapped twice. */
   const answer = (work: (signal: AbortSignal) => Promise<unknown>) => {
     if (choosing.current) return
     choosing.current = true
     const { signal } = running.current
     guarded(work(signal).finally(() => (choosing.current = false)), signal)
   }
-  // cada pantalla se lleva el foco, así el lector de pantalla la lee
+  // each screen takes the focus, so the screen reader reads it
   const focus = useCallback((element: HTMLElement | null) => element?.focus({ preventScroll: true }), [])
 
   let body: ReactNode = null
@@ -233,7 +233,7 @@ export function LabPdf() {
 
 type ProblemProps = { failure: Failure; focus(element: HTMLElement | null): void; onPick(): void; onByHand(): void }
 
-/** Actualizar y recargar recargan la página: con un entrenamiento abierto no se ofrecen. */
+/** "Actualizar" and reloading reload the page: with an open workout they are not offered. */
 function Problem({ failure: { message, offer }, focus, onPick, onByHand }: ProblemProps) {
   const session = useOpenSession()
   const update = useUpdateState()

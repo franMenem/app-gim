@@ -27,7 +27,7 @@ vi.mock('../../lib/share', async (original) => ({
 }))
 const share = vi.mocked(shareOrDownload)
 
-// con la máquina cargada, el segundo que se espera por defecto no alcanza; la prueba entera tiene que durar más que eso
+// with the machine under load, the default one-second wait is not enough; the whole test has to last longer than that
 configure({ asyncUtilTimeout: 5000 })
 vi.setConfig({ testTimeout: 15_000 })
 
@@ -66,7 +66,7 @@ afterEach(async () => {
 
 const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 30)))
 
-/** La pantalla de la página que abrió la base de `account`. */
+/** The screen of the page that opened `account`'s database. */
 function renderPanel(account: User, { strict = false } = {}) {
   const { accounts, api } = device.page(account.id)
   const panel = (
@@ -77,7 +77,7 @@ function renderPanel(account: User, { strict = false } = {}) {
   return renderScreen('/cuenta', { '/cuenta': strict ? <StrictMode>{panel}</StrictMode> : panel })
 }
 
-/** Ana adentro, con la cookie puesta y al día hace `minutes` minutos. */
+/** Ana signed in, with the cookie set and up to date as of `minutes` minutes ago. */
 async function signedIn({ minutes = 0, problem }: { minutes?: number; problem?: string } = {}) {
   await device.page().accounts.login('ana', PASSWORD)
   setActiveAccount(ana)
@@ -115,14 +115,14 @@ async function reenterWith({ user }: View, password = PASSWORD) {
 const paths = () => device.requests.map(r => r.path)
 const released = () => waitFor(async () => expect(await questionOpen()).toBe(false))
 
-/** Elige un archivo recién cuando la pantalla terminó de cargar (hasta entonces las acciones están bloqueadas). */
+/** Chooses a file only once the screen has finished loading (until then the actions are locked). */
 async function choose(user: ReturnType<typeof userEvent.setup>, label: string, file: File) {
   const input = await screen.findByLabelText(label)
   await waitFor(() => expect(input).toBeEnabled())
   await user.upload(input, file)
 }
 
-/** La fila está apagada hasta que el archivo del respaldo está armado. */
+/** The row is disabled until the backup file is built. */
 async function backupButton() {
   const button = await screen.findByRole('button', { name: 'Hacer respaldo' })
   await waitFor(() => expect(button).toBeEnabled())
@@ -457,7 +457,7 @@ test('ofrece "Bajar la copia de antes de sumar los datos" cuando hay una', async
   const { user } = renderPanel(ana)
   await screen.findByRole('button', { name: 'Salir' })
   expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
-  // la pantalla se entera sola de la escritura: va en `act` para que se redibuje adentro
+  // the screen notices the write by itself: it goes in `act` so that it re-renders inside it
   await act(async () => {
     await db.snapshots.bulkPut([
       { id: 'traspaso:2026-12-27T10:00:00.000Z', createdAt: '2026-12-27T10:00:00.000Z', json: '{"a":2}' },
@@ -605,7 +605,7 @@ describe('respaldo', () => {
     renderPanel(ana)
     const button = await backupButton()
     fireEvent.click(button)
-    expect(share).toHaveBeenCalledTimes(1) // inmediato, en el mismo turno del toque
+    expect(share).toHaveBeenCalledTimes(1) // immediate, in the same turn as the tap
     await screen.findByText('Último: hoy')
   })
 
@@ -650,14 +650,14 @@ describe('restaurar con una cuenta', () => {
     await repos.meta.set('cloudConnectedAt', new Date().toISOString())
   })
 
-  /** Elige un respaldo (el de la rutina de ejemplo, renombrada) y devuelve el botón que lo aplica. */
+  /** Chooses a backup (that of the example routine, renamed) and returns the button that applies it. */
   async function chooseBackup() {
     const backup = await exportBackup()
     backup.routines = backup.routines.map(r => ({ ...r, name: 'Del respaldo' }))
     const { user } = renderScreen('/cuenta', { '/cuenta': <CloudProvider api={api} account={{ id: 'a1', username: 'ana', isOwner: false }}><Account /></CloudProvider> })
     await choose(user, 'Archivo de respaldo', jsonFile(JSON.stringify(backup)))
     const button = await screen.findByRole('button', { name: 'Reemplazar todos mis datos' })
-    // está apagado hasta que se cuenta lo que hay en el teléfono, y un toque antes no hace nada
+    // it is disabled until what is on the phone has been counted, and a tap before that does nothing
     await waitFor(() => expect(button).toBeEnabled())
     return { user, button }
   }
@@ -665,7 +665,7 @@ describe('restaurar con una cuenta', () => {
 
   test('restaurar con cuenta sincroniza antes y después, y avisa que cambia todos tus dispositivos', async () => {
     const { user, button } = await chooseBackup()
-    // el respaldo de ahora trae los avisos, aunque estén vacíos: restaurarlo los reemplaza igual
+    // the current backup carries the reminders, even if empty: restoring it replaces them just the same
     expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos y lo tomado, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
     await user.click(button)
     expect(await screen.findByText('Listo: se restauraron tus datos.')).toBeInTheDocument()
@@ -691,7 +691,7 @@ describe('restaurar con una cuenta', () => {
     api.beforeServer = async () => {
       api.beforeServer = undefined
       const tree = (await repos.routines.getActiveTree())!
-      await repos.sessions.start(tree.routine.id, tree.days[0].id) // como si bajara de otro dispositivo
+      await repos.sessions.start(tree.routine.id, tree.days[0].id) // as if it came down from another device
     }
     const { user, button } = await chooseBackup()
     await user.click(button)

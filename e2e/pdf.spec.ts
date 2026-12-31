@@ -9,7 +9,7 @@ import { inventedReport } from './fakeReport'
 import { pdfFrom } from './fakePdf'
 
 /*
- * Un análisis desde un PDF inventado, con el lector de verdad. Puertos propios; en serie porque los comparten.
+ * A lab report from a made-up PDF, with the real reader. Its own ports; serial because they share them.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -46,14 +46,14 @@ async function openList(page: Page) {
   await expect(page.getByRole('button', { name: 'Cargar desde un PDF' })).toBeVisible()
 }
 
-/** Toca el botón y elige el archivo en el selector que abre ese toque. */
+/** Taps the button and picks the file in the chooser that this tap opens. */
 async function pick(page: Page, buffer: Buffer, button = 'Cargar desde un PDF') {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: button }).click()
   await (await chooser).setFiles({ name: 'inventado.pdf', mimeType: 'application/pdf', buffer })
 }
 
-/** Los botones a la vista que miden menos de 44 px de alto. */
+/** The visible buttons that are less than 44 px tall. */
 const smallButtons = (page: Page) =>
   page.evaluate(() => Array.from(document.querySelectorAll('button, a')).filter((element) => {
     const { height } = element.getBoundingClientRect()
@@ -102,7 +102,7 @@ test('desde elegir el PDF hasta guardarlo y verlo', async ({ browser }, info) =>
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await page.waitForTimeout(DOUBLE_TAP_MS)
 
-  // cerrada a la mitad, la tarjeta vuelve igual
+  // closed halfway, the card comes back the same
   const context = page.context()
   await page.close()
   iphone.page = await context.newPage()
@@ -156,7 +156,7 @@ test('si no se baja el lector, al volver la señal se puede reintentar', async (
   const question = page.getByText('¿Con cuáles comparo?')
   const reload = page.getByRole('button', { name: 'Recargar la app' })
   await expect(question.or(reload)).toBeVisible({ timeout: 40_000 })
-  // hay navegadores que recuerdan la bajada fallida: ahí se sale recargando
+  // some browsers remember the failed download: there the way out is reloading
   if (await reload.isVisible()) {
     console.log('el reintento necesitó recargar la app')
     await reload.click()
@@ -171,10 +171,10 @@ test('con una versión nueva publicada, pide actualizar y después lee', async (
   await cp(resolve('dist'), site, { recursive: true })
   const iphone = await atList(browser, site)
   const { page } = iphone
-  // entrar recarga la página: a esta altura la atiende el service worker
+  // signing in reloads the page: by this point the service worker serves it
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
 
-  // como al publicar: otra versión, y los archivos del lector de la anterior ya no están
+  // as on deploy: another version, and the reader files of the previous one are gone
   await appendFile(join(site, 'sw.js'), '\n// otra versión\n')
   const reader = (await readdir(join(site, 'assets'))).filter((name) => name.startsWith('pdf'))
   expect(reader).toHaveLength(2)

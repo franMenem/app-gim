@@ -1,6 +1,6 @@
 /**
- * Para la consulta: las preguntas de plantilla, la propia (que es la nota del análisis) y copiar o compartir. Lo que se
- * destilda no se guarda.
+ * "Para la consulta": the template questions, your own (which is the report's note) and copy or share. What is
+ * unchecked is not saved.
  */
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -17,7 +17,7 @@ import { questions, questionsText } from '../../domain/labs/questions'
 import { LAB_LIMITS, type LabReport } from '../../domain/labs/types'
 import { canShareLink, copyText, shareText } from '../../lib/share'
 
-/** Cuánto se espera después de la última tecla para guardar la pregunta propia. */
+/** How long to wait after the last keystroke to save your own question. */
 const SAVE_AFTER_MS = 800
 
 export function LabQuestions() {
@@ -49,9 +49,9 @@ export function LabQuestions() {
 }
 
 /**
- * Con la nota en conflicto, salir perdería lo escrito sin decir nada: primero se elige. El gesto de atrás no se puede
- * frenar, así que mientras dura el conflicto hay una entrada de más en el historial: el gesto la consume, la pantalla
- * sigue y pregunta. `onBack` es para el enlace de volver.
+ * With the note in conflict, leaving would lose what was typed without saying anything: you choose first. The back
+ * gesture cannot be stopped, so while the conflict lasts there is one extra entry in the history: the gesture consumes
+ * it, the screen stays and asks. `onBack` is for the back link.
  */
 function useLeaveGuard(conflict: boolean, detail: string, fromDetail: boolean) {
   const navigate = useNavigate()
@@ -68,7 +68,7 @@ function useLeaveGuard(conflict: boolean, detail: string, fromDetail: boolean) {
       held.current = true
       navigate(pathname, { state: { ...(state as object | null), hold: true } })
     } else if (holding) {
-      // resuelto: se saca la entrada de más
+      // resolved: the extra entry is removed
       held.current = false
       navigate(-1)
     } else {
@@ -95,8 +95,8 @@ function useLeaveGuard(conflict: boolean, detail: string, fromDetail: boolean) {
 }
 
 /**
- * La nota del análisis, editada desde acá. Se guarda sola, sin pisar lo que haya cambiado en otro teléfono ni una
- * edición sin terminar de este análisis (guardar la descartaría).
+ * The report's note, edited from here. It saves itself, without overwriting what changed on another phone or an
+ * unfinished edit of this report (saving would discard it).
  */
 function useOwnQuestion(report: LabReport) {
   const { labs } = useRepos()
@@ -104,7 +104,7 @@ function useOwnQuestion(report: LabReport) {
   const [text, setText] = useState(remote)
   const [base, setBase] = useState(remote)
   const [failed, setFailed] = useState(false)
-  // lo último, para lo que corre después de dibujar o al salir
+  // the latest, for what runs after rendering or on leaving
   const latest = useRef({ text: remote, base: remote })
   const queue = useRef(Promise.resolve())
 
@@ -119,11 +119,11 @@ function useOwnQuestion(report: LabReport) {
         if (pending && pending.draft.reportId === report.id) return
         const current = await labs.get(report.id)
         if (!current) return
-        // se lee recién acá: mientras tanto se pudo haber elegido la del otro teléfono
+        // only read here: meanwhile the other phone's one may have been chosen
         const mine = latest.current.text.trim()
         if (mine === latest.current.base) return
         const stored = current.note ?? ''
-        // cambió en otro teléfono: lo decide la persona
+        // it changed on another phone: the person decides
         if (stored !== latest.current.base && stored !== mine) return
         if (stored !== mine) {
           const { day, lab, source, results } = current
@@ -133,13 +133,13 @@ function useOwnQuestion(report: LabReport) {
         setFailed(false)
       })
       .catch((error: unknown) => {
-        // borrado o cambiado justo ahora: la pantalla ya lo muestra con lo que llega
+        // deleted or changed just now: the screen already shows it with what arrives
         if (!(error instanceof LabGoneError || error instanceof LabChangedError)) setFailed(true)
       })
   }
 
-  // Sin nada propio sin guardar, se muestra lo que llega. Si no, hay conflicto, y sigue abierto aunque el campo se
-  // vacíe o vuelva a como estaba: solo lo cierra elegir, o que las dos queden iguales.
+  // With nothing of our own unsaved, what arrives is shown. Otherwise there is a conflict, and it stays open even if
+  // the field is emptied or goes back to how it was: only choosing closes it, or the two becoming equal.
   const [clash, setClash] = useState(false)
   const seen = useRef(remote)
   useEffect(() => {
@@ -164,7 +164,7 @@ function useOwnQuestion(report: LabReport) {
     return () => clearTimeout(timer)
   }, [text])
 
-  // al salir de la pantalla o dejar la app no se espera
+  // on leaving the screen or the app there is no waiting
   const saveNow = useRef(save)
   saveNow.current = save
   useEffect(() => {
@@ -204,7 +204,7 @@ function Questions({ report, reports, header, fromDetail }: QuestionsProps) {
   const all = questions(report, reports)
   const ownText = editing ? (report.note ?? '') : own.text
   const message = questionsText(all.filter((q) => !skipped.has(q)), ownText)
-  // "Copiadas" vale para lo que se copió, no para lo que se elige después
+  // "Copiadas" holds for what was copied, not for what is chosen afterwards
   const done = result?.text === message ? result : undefined
 
   const toggle = (question: string) => {
@@ -213,7 +213,7 @@ function Questions({ report, reports, header, fromDetail }: QuestionsProps) {
     setSkipped(next)
   }
 
-  // las dos van directo desde el toque, sin esperar nada antes: si no, Safari no deja
+  // both go straight from the tap, without waiting for anything first: otherwise Safari does not allow it
   const send = (how: 'copy' | 'share') => {
     const sent = how === 'copy' ? copyText(message) : shareText(message)
     void sent.then(

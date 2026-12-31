@@ -1,6 +1,6 @@
 import type { RoutineDraft } from '../domain/types'
 
-/** Rutina de ejemplo para las pruebas de datos: 2 días, 5 ejercicios, un par con grupo y alternativas. */
+/** Sample routine for the data tests: 2 days, 5 exercises, a grouped pair and alternatives. */
 export function sampleDraft(): RoutineDraft {
   return {
     days: [

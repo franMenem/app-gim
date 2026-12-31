@@ -4,15 +4,15 @@ import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import { allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, kill, noSideScroll, sized, startApi, startDay, tickNext, uploaded } from './support'
 
 /*
- * El perfil de punta a punta: una lesión que se responde al terminar, el peso corporal, un ejercicio marcado, un RM
- * solo de lastre que se revisa y los mismos kilos en el segundo dispositivo. Todos los datos son inventados.
- * Puertos propios (cómo se arma, en `support.ts`).
+ * The profile end to end: an injury that is answered on finishing, bodyweight, a marked exercise, an added-weight-only
+ * 1RM that gets reviewed and the same kilos on the second device. All data is made up.
+ * Its own ports (the setup is in `support.ts`).
  */
 test.setTimeout(120_000)
 test.describe.configure({ mode: 'default' })
 
 const API_PORT = 8380
-/** Un nombre largo y sin espacios, que no puede ensanchar ninguna pantalla. */
+/** A long name without spaces, which must not widen any screen. */
 const INJURY = 'Muñecaizquierdaconnombrelarguisimoyxxxxx'
 const API = `http://127.0.0.1:${API_PORT}`
 const EXERCISE = 'Fondosenparalelasconlastreypausaextralarguisima'
@@ -36,14 +36,14 @@ test.afterEach(async () => {
 
 const card = (page: Page) => page.getByRole('article', { name: 'Dominadas' })
 
-/** Guarda la hoja del RM; recién abierta ignora el botón. */
+/** Saves the 1RM sheet; just opened it ignores the button. */
 async function saveMax(page: Page): Promise<void> {
   await page.waitForTimeout(DOUBLE_TAP_MS)
   await page.getByRole('button', { name: 'Guardar RM' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
-/** Captura, sin desplazamiento horizontal. */
+/** Screenshot, with no horizontal scroll. */
 async function shoot(page: Page, name: string): Promise<void> {
   await noSideScroll(page, name)
   await test.info().attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -55,7 +55,7 @@ for (const width of [390, 320]) {
     await enterAs(page, 'ana')
     await importRoutine(page, routineFile)
 
-    // un RM cargado antes de marcar el ejercicio queda como solo de lastre
+    // a 1RM entered before marking the exercise remains as added weight only
     await startDay(page, 'lunes')
     await card(page).getByRole('button', { name: 'Cargar RM' }).click()
     await page.getByLabel('RM (kg)').fill('30')

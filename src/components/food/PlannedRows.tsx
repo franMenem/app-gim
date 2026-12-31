@@ -17,11 +17,11 @@ type Props = {
   marks: FoodMark[]
   open: boolean
   onToggle(): void
-  /** `from` es lo que se tocó: sirve para que no se corra al dibujarse lo anotado. */
+  /** `from` is what was tapped: used to keep it from shifting when what was logged is rendered. */
   onNote(items: DietItem[], from: HTMLElement): void
 }
 
-/** "De tu dieta": las opciones de una comida, para anotar lo que se comió. Lo planeado no suma a ningún total. */
+/** "De tu dieta": a meal's options, to log what was eaten. What is planned adds to no total. */
 export function PlannedRows({ meal, day, dietId, options, foods, entries, marks, open, onToggle, onNote }: Props) {
   const panel = useId()
   const several = options.length > 1

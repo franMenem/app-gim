@@ -1,4 +1,4 @@
-/** Los pedidos de cuentas. Los mensajes de error los escribe el servidor (ver `server/accounts/routes.py`). */
+/** The account requests. The server writes the error messages (see `server/accounts/routes.py`). */
 import { ApiError, isObject } from '../sync/client'
 import type { Post } from '../sync/http'
 import type { Account } from './device'
@@ -50,7 +50,7 @@ function parse(text: string): unknown {
   }
 }
 
-/** El error que corresponde a una respuesta que no es la esperada. */
+/** The error that corresponds to a response that is not the expected one. */
 function errorFor(status: number, text: string): AccountError {
   const body = parse(text)
   if (status < 400 || status >= 500 || !isObject(body) || typeof body.code !== 'string' || typeof body.message !== 'string') {
@@ -69,7 +69,7 @@ export function createAccountsApi(post: Post): AccountsApi {
     }
   }
 
-  /** Un 200 con la forma esperada; cualquier otra cosa (un portal de wifi, por ejemplo) no sirve. */
+  /** A 200 with the expected shape; anything else (a wifi portal, for example) is no good. */
   async function ask<T>(valid: (v: unknown) => v is T, ...args: Parameters<Post>): Promise<T> {
     const { status, text } = await send(...args)
     if (status !== 200) throw errorFor(status, text)
@@ -78,7 +78,7 @@ export function createAccountsApi(post: Post): AccountsApi {
     return body
   }
 
-  /** Lo que solo contesta 204. */
+  /** What only answers 204. */
   async function run(...args: Parameters<Post>): Promise<void> {
     const { status, text } = await send(...args)
     if (status !== 204) throw errorFor(status, text)
@@ -94,7 +94,7 @@ export function createAccountsApi(post: Post): AccountsApi {
     },
     async logout(accountId) {
       const { status, text } = await send('/api/logout', undefined, { account: accountId })
-      // sin cookie válida ya estaba afuera
+      // without a valid cookie it was already signed out
       if (status !== 204 && status !== 401) throw errorFor(status, text)
     },
     changePassword: (current, next) => run('/api/password', { current, next }),

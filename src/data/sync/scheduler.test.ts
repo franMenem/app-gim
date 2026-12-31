@@ -14,7 +14,7 @@ let sync: ReturnType<typeof vi.fn<() => Promise<SyncOutcome>>>
 let stop: (() => void) | undefined
 let visibility: DocumentVisibilityState
 
-/** Deja que la base y las consultas en vivo terminen, sin mover los relojes de la prueba. */
+/** Lets the database and the live queries finish, without moving the test's clocks. */
 const flush = async () => {
   for (let i = 0; i < 30; i++) await new Promise(resolve => setImmediate(resolve))
 }
@@ -30,7 +30,7 @@ const setVisibility = async (value: DocumentVisibilityState) => {
 async function start() {
   stop = startScheduler(sync, db)
   await flush()
-  await advance(0) // la primera consulta en vivo
+  await advance(0) // the first live query
 }
 
 beforeEach(async () => {
@@ -85,7 +85,7 @@ describe('startScheduler', () => {
     sync.mockClear()
     await sessions.finish(session.id, {})
     await flush()
-    await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
+    await advance(100) // the live query notifies on the next turn; it does not get anywhere near 5 s
     expect(sync).toHaveBeenCalledTimes(1)
   })
 
@@ -94,7 +94,7 @@ describe('startScheduler', () => {
     sync.mockClear()
     const soon = async () => {
       await flush()
-      await advance(100) // muy lejos de los 5 s
+      await advance(100) // very far from 5 s
     }
     const { id } = await reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
     const actions = [
@@ -161,7 +161,7 @@ describe('startScheduler', () => {
     sync.mockClear()
     await change()
     await flush()
-    await advance(100) // la consulta en vivo avisa en el siguiente turno; no llega ni cerca de los 5 s
+    await advance(100) // the live query notifies on the next turn; it does not get anywhere near 5 s
     expect(sync).toHaveBeenCalledTimes(1)
   })
 
@@ -211,7 +211,7 @@ describe('startScheduler', () => {
     expect(sync).toHaveBeenCalledTimes(++calls)
     await advance(600_000)
     expect(sync).toHaveBeenCalledTimes(calls)
-    // la espera vuelve a empezar de cero
+    // the wait starts again from zero
     outcome = 'server_error'
     await setVisibility('visible')
     calls++
@@ -268,7 +268,7 @@ describe('startScheduler sin la marca de servidor (primera corrida de una versiÃ
       finished.push(result)
       return result
     }
-    /** Hasta que terminen `count` llamadas; con el bucle no termina ninguna. */
+    /** Until `count` calls finish; with the loop none finishes. */
     const until = async (count: number) => {
       for (let i = 0; i < 100 && finished.length < count; i++) await advance(0)
       await flush()
@@ -277,7 +277,7 @@ describe('startScheduler sin la marca de servidor (primera corrida de una versiÃ
     stop = startScheduler(run, db)
     await until(1)
     expect(finished.length).toBeGreaterThan(0)
-    // la del arranque y, a lo sumo, una repeticiÃ³n por la primera anotaciÃ³n
+    // the startup one and, at most, one repeat because of the first record
     const first = api.sync.mock.calls.length
     expect(first).toBeLessThanOrEqual(2)
 

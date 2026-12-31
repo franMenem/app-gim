@@ -24,7 +24,7 @@ export function FoodNoted() {
   const { food } = useRepos()
   const goToNotedDay = useGoToNotedDay()
   const found = useFoodEntry(id)
-  // mientras se borra y se sale, no decir que "ya no está"
+  // while it is deleted and we leave, do not say that "ya no está"
   const removing = useRef<FoodEntry>()
   const entry = found === null ? removing.current : found
 

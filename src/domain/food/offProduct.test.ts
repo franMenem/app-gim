@@ -1,6 +1,6 @@
 import { fallbackName, offOption, offPageUrl, parseOffProduct, type OffProduct } from './offProduct'
 
-// Datos inventados.
+// Made-up data.
 const CODE = '7790000000010'
 type Raw = Record<string, unknown>
 const raw = (nutriments: Raw = {}, rest: Raw = {}) => ({ nutriments: { 'energy-kcal_100g': 450, ...nutriments }, ...rest })

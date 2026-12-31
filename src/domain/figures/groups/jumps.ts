@@ -1,4 +1,4 @@
-/* Saltos, lanzamientos y pasos rápidos. */
+/* Jumps, throws and quick steps. */
 import type { Figure } from '../types'
 import type { BodyFigure, Pose, Pt } from '../types'
 import { base } from './builders'
@@ -42,7 +42,7 @@ const overheadThrow: BodyFigure = {
   cues: ['Abdomen apretado: no arquees la espalda al llevarla atrás.', 'Pies firmes, sin saltar.', 'Cada tiro a máxima velocidad.'],
 }
 
-/** De frente: cadera y los dos tobillos. */
+/** From the front: hips and both ankles. */
 const skate = (x: number, y: number, near: Pt, far: Pt, torso = 0): Pose => ({
   anchor: [x, y], torso, leg: { to: near, bend: -1 }, farLeg: { to: far, bend: 1 }, foot: 100, farFoot: 260, arm: [150, 190], farArm: [210, 170],
 })

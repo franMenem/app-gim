@@ -1,6 +1,6 @@
 /**
- * El servidor de sincronización en memoria, para las pruebas. Imita `server/sync/service.py` regla por regla y puede
- * fallar antes de guardar, después de guardar sin responder, o en cualquier página.
+ * The in-memory sync server, for the tests. It imitates `server/sync/service.py` rule by rule and can
+ * fail before saving, after saving without responding, or on any page.
  */
 import { validateBackup } from '../../domain/backup'
 import { ApiError, type SyncApi } from './client'
@@ -13,25 +13,25 @@ export type Fault = 'before' | 'after'
 type Stored = { table: SyncedTable; row: Row; updatedAt: number; rev: number; deleted: boolean }
 
 export type FakeApi = SyncApi & {
-  /** Con `false`, `sync` falla con `no_access`: la sesión ya no vale. */
+  /** With `false`, `sync` fails with `no_access`: the session is no longer valid. */
   access: boolean
-  /** Los próximos pedidos fallan así, en orden. `undefined` deja pasar ese pedido. */
+  /** The next requests fail like this, in order. `undefined` lets that request through. */
   faults: Array<Fault | undefined>
-  /** Para meter cambios mientras el pedido está en camino: antes de llegar al servidor y antes de volver. */
+  /** To slip changes in while the request is in flight: before it reaches the server and before it returns. */
   beforeServer?: (request: SyncRequest) => unknown
   afterServer?: (request: SyncRequest, response: SyncResponse) => unknown
-  /** Los pedidos hechos, en orden. */
+  /** The requests made, in order. */
   requests: SyncRequest[]
 }
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
-/** Las mismas comprobaciones de forma que un respaldo, fila por fila; `null` nunca vale. */
+/** The same shape checks as a backup, row by row; `null` is never valid. */
 function invalid(table: SyncedTable, row: Row): boolean {
   if (typeof row.id !== 'string' || row.id === '' || row.id.length > 500) return true
   if (Object.values(row).some(v => v === null)) return true
   const empty = { app: 'app-gimnasio', version: 1, exportedAt: new Date().toISOString(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [] }
-  // una sesión sola y abierta haría fallar la comprobación del respaldo completo, que acá no corresponde
+  // a lone open session would make the full backup check fail, which does not apply here
   const lonely = table === 'sessions' ? { finishedAt: (row as { finishedAt?: string }).finishedAt ?? row.updatedAt } : {}
   return !validateBackup({ ...empty, [table]: [{ ...row, ...lonely }] }).ok
 }
@@ -44,13 +44,13 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
   const server = {
     rows,
     id: newServerId(),
-    /** La base se rehizo: otro identificador y nada guardado. */
+    /** The database was remade: another identifier and nothing saved. */
     wipe(): void {
       rows.clear()
       rev = 0
       server.id = newServerId()
     },
-    /** Para volver la base a este punto (conservando el identificador, como al restaurar una copia). */
+    /** To put the database back at this point (keeping the identifier, as on restoring a copy). */
     checkpoint: () => ({ rows: copy([...rows]), rev, id: server.id }),
     rollback(point: { rows: Array<[string, Stored]>; rev: number; id: string }): void {
       rows.clear()
@@ -58,10 +58,10 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
       rev = point.rev
       server.id = point.id
     },
-    /** Para que el servidor rechace una fila que acá sería válida. */
+    /** So that the server rejects a row that would be valid here. */
     rejects: undefined as ((table: SyncedTable, row: Row) => string | undefined) | undefined,
 
-    /** Las filas vivas de una tabla, ordenadas por id. */
+    /** The live rows of a table, sorted by id. */
     live(table: SyncedTable): Row[] {
       return [...rows.values()].filter(s => s.table === table && !s.deleted).map(s => copy(s.row)).sort((a, b) => (a.id < b.id ? -1 : 1))
     },
@@ -75,12 +75,12 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
         return { serverId: server.id, reset: true, cursor: 0, changes: [], hasMore: false, rejected: [] }
       }
       const rejected: SyncResponse['rejected'] = []
-      /** Lo que un arreglo automático recupera: con la fecha del borrado + 1 ms. */
+      /** What an automatic fix recovers: with the deletion date + 1 ms. */
       const revive = (s: Stored) => {
         const updatedAt = s.updatedAt + 1
         Object.assign(s, { deleted: false, updatedAt, rev: ++rev, row: { ...s.row, updatedAt: new Date(updatedAt).toISOString() } })
       }
-      const changed = new Set<string>() // conserva el orden del último cambio
+      const changed = new Set<string>() // keeps the order of the last change
       const stale = new Set<string>()
 
       for (const change of request.changes) {
@@ -96,10 +96,10 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
         const updatedAt = Date.parse(change.op === 'put' ? change.row.updatedAt : change.updatedAt)
         const current = rows.get(key)
         if (!current) {
-          if (change.op === 'delete') continue // borrar algo desconocido no deja marca
+          if (change.op === 'delete') continue // deleting something unknown leaves no tombstone
         } else {
           if (updatedAt < current.updatedAt) stale.add(key)
-          // con la misma fecha gana el primero, salvo un alta sobre un borrado
+          // with the same date the first wins, except a creation over a deletion
           const revives = change.op === 'put' && current.deleted
           if (updatedAt < current.updatedAt || (updatedAt === current.updatedAt && !revives)) continue
         }
@@ -109,7 +109,7 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
         changed.add(key)
       }
       for (const key of changed) rows.get(key)!.rev = ++rev
-      // ninguna serie viva queda sin sesión: se mira con el pedido ya mezclado entero
+      // no live set is left without a session: it is checked with the whole request already merged
       if (changed.size > 0) {
         const used = new Set([...rows.values()].filter(s => s.table === 'setLogs' && !s.deleted).map(s => (s.row as Row & { sessionId: string }).sessionId))
         for (const s of rows.values()) {
@@ -117,8 +117,8 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
           revive(s)
         }
       }
-      // ninguna rutina viva queda sin sus días (FUN-34): vuelven, con los ejercicios borrados junto a ellos (su día
-      // quedó a 1 ms). Se mira en todos los pedidos, también en los que no traen cambios
+      // no live routine is left without its days: they come back, with the exercises deleted along with them (their
+      // day was left 1 ms later). Checked on every request, also on those that bring no changes
       type Child = Row & { routineId: string; dayId: string }
       const routineAlive = (day: Stored) => rows.get(`routines:${(day.row as Child).routineId}`)?.deleted === false
       for (const s of rows.values()) if (s.table === 'routineDays' && s.deleted && routineAlive(s)) revive(s)
@@ -136,22 +136,22 @@ export function createFakeServer({ pageSize = 500 }: { pageSize?: number } = {})
           ? { table: s.table, op: 'delete', id: s.row.id, updatedAt: new Date(s.updatedAt).toISOString() }
           : { table: s.table, op: 'put', row: copy(s.row) }
       const changes = page.map(([, s]) => toChange(s))
-      // quien mandó algo viejo recibe la versión del servidor, aunque su cursor ya la haya pasado
+      // whoever sent something stale receives the server's version, even if their cursor already passed it
       for (const key of stale) if (!listed.has(key)) changes.push(toChange(rows.get(key)!))
       return { serverId: server.id, cursor: page.length ? page[page.length - 1][1].rev : request.cursor, changes, hasMore: found.length > pageSize, rejected }
     },
 
-    /** La conexión de un dispositivo con este servidor. */
+    /** A device's connection to this server. */
     api(): FakeApi {
       const api: FakeApi = {
         access: true,
         faults: [],
         requests: [],
         async sync(request) {
-          const sent = copy(request) // lo que viaja es una foto: lo que cambie después no va
+          const sent = copy(request) // what travels is a snapshot: what changes afterwards does not go
           api.requests.push(sent)
           const fault = api.faults.shift()
-          const { access } = api // el de cuando salió: si después se desconecta, el pedido en camino llega igual
+          const { access } = api // the one from when it went out: if it disconnects afterwards, the in-flight request arrives anyway
           await api.beforeServer?.(sent)
           if (fault === 'before') throw new ApiError('offline')
           if (!access) throw new ApiError('no_access')

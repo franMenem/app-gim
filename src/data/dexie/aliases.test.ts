@@ -11,7 +11,7 @@ const { routines, sessions, history, maxes, aliases, meta } = createRepos()
 const item = (name: string, alternatives: string[] = []) =>
   ({ block: 'A', name, sets: 3, reps: '5', alternatives: alternatives.map((alternative) => ({ name: alternative })) })
 
-/** Dos días en la rutina activa y otra rutina, inactiva, que también usa el ejercicio. */
+/** Two days in the active routine and another routine, inactive, that also uses the exercise. */
 const draft: RoutineDraft = {
   days: [
     { name: 'Lunes', items: [item('Sentadila'), item('Remo', ['Sentadila', 'Jalón'])] },
@@ -33,7 +33,7 @@ const find = async (day: string, position: number): Promise<RoutineItem> => {
   const dayId = days.find((d) => d.name === day)!.id
   return (await allItems()).find((i) => i.dayId === dayId && i.position === position)!
 }
-/** "Día: ejercicio (alternativas)" de todo, en orden estable. */
+/** "Day: exercise (alternatives)" of everything, in stable order. */
 async function picture(): Promise<string[]> {
   const days = new Map((await db.routineDays.toArray()).map((d) => [d.id, d.name]))
   return (await allItems())
@@ -43,7 +43,7 @@ async function picture(): Promise<string[]> {
 const table = async () => (await db.exerciseAliases.toArray()).map((a) => `${a.id}>${a.toName}`).sort()
 const names = async () => exerciseNames(await aliases.list())
 
-/** Guarda un nombre como lo hace el editor: con el nombre con el que se abrió. */
+/** Saves a name the way the editor does: with the name it was opened with. */
 async function rename(day: string, position: number, to: string, answer?: 'same' | 'other'): Promise<RenameResult> {
   const stored = await find(day, position)
   const edit: ItemEdit = { name: { openedWith: stored.name }, keepAlternatives: true }
@@ -142,7 +142,7 @@ describe('preguntar antes de cambiar un nombre', () => {
     await sessions.logSet({ sessionId: session.id, exerciseName: 'Sentadila', setNumber: 1, doneAt: '2026-10-01T10:00:00.000Z' })
     await sessions.setOverrides(session.id, { swaps: { [remo.id]: 'Sentadila' }, joins: [] })
     expect(await history.doneInstead('Remo')).toEqual([{ name: 'Sentadila', count: 1 }])
-    await rename('Lunes', 1, 'Sentadilla', 'same') // Remo pasa a ser la misma que la alternativa que se hizo
+    await rename('Lunes', 1, 'Sentadilla', 'same') // "Remo" becomes the same as the alternative that was done
     await rename('Lunes', 0, 'Sentadilla', 'same')
     expect(await history.doneInstead('Sentadilla')).toEqual([])
   })
@@ -159,7 +159,7 @@ describe('con equivalencias', () => {
     expect(await picture()).toEqual([
       'Jueves 0: Sentadila', 'Jueves 1: Press (Fondos)', 'Lunes 0: Sentadila', 'Lunes 1: Remo (Sentadila, Jalón)', 'Viernes 0: Sentadila',
     ])
-    // la equivalencia vieja queda, ignorada: un cambio hecho sin señal desde el otro nombre no puede soltar la historia
+    // the old equivalence stays, ignored: a change made offline from the other name cannot drop the history
     expect(await table()).toEqual(['sentadila>Sentadilla', 'sentadilla>Sentadila'])
     expect((await names()).show('Sentadilla')).toBe('Sentadila')
     expect(await weights('Sentadilla')).toEqual([70])
@@ -339,13 +339,13 @@ describe('con el editor abierto', () => {
   test('si la situación cambió entre la hoja y la respuesta, no escribe nada', async () => {
     const opened = await find('Lunes', 0)
     const before = await picture()
-    // la hoja era la 1; mientras tanto el nombre nuevo pasó a ser un nombre anterior de otro ejercicio
+    // the sheet was the `ask` one; meanwhile the new name became a previous name of another exercise
     const at = '2026-10-01T10:00:00.000Z'
     await db.exerciseAliases.add({ id: 'sentadilla', fromName: 'Sentadilla', toName: 'Prensa', renamedAt: at, createdAt: at, updatedAt: at })
     const result = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name, answer: { kind: 'ask', same: true, current: 'Sentadilla' } } })
     expect(result.status).toBe('changed')
     expect(await picture()).toEqual(before)
-    // sin la respuesta vieja, el editor recibe la pregunta que corresponde ahora
+    // without the old answer, the editor gets the question that applies now
     const asked = await routines.updateItem({ ...opened, name: 'Sentadilla' }, { name: { openedWith: opened.name } })
     expect(asked).toMatchObject({ status: 'question', question: { kind: 'reserved' } })
     expect(await table()).toEqual(['sentadilla>Prensa'])

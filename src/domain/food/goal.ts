@@ -7,14 +7,14 @@ export const GOAL_MAX = 6000
 export const GOAL_STEP = 50
 export const GOAL_ERROR = `Escribí un número entre ${formatInt(GOAL_MIN)} y ${formatInt(GOAL_MAX)}. Menos de ${formatInt(GOAL_MIN)} necesita seguimiento de un profesional.`
 
-/** El objetivo escrito, si se puede guardar. */
+/** The typed goal, if it can be saved. */
 export function parseGoal(text: string): number | undefined {
   const value = parseAmount(text)
   if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
   return value >= GOAL_MIN && value <= GOAL_MAX ? value : undefined
 }
 
-/** El texto que dejan − y + desde lo escrito; `undefined` si el botón va apagado. */
+/** The text that − and + leave starting from what is typed; `undefined` if the button is disabled. */
 export function stepGoal(text: string, direction: 1 | -1): string | undefined {
   const value = parseAmount(text)
   if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
@@ -22,7 +22,7 @@ export function stepGoal(text: string, direction: 1 | -1): string | undefined {
   return formatInt(Math.min(GOAL_MAX, Math.max(GOAL_MIN, value + direction * GOAL_STEP)))
 }
 
-/** El registro que vale ese día. `undefined`: nunca hubo; sin `kcal`: está puesto sin objetivo. */
+/** The record that applies that day. `undefined`: there never was one; without `kcal`: it is set with no goal. */
 export function currentGoal<T extends { day: string }>(goals: readonly T[], day: string): T | undefined {
   let current: T | undefined
   for (const goal of goals) if (goal.day <= day && (!current || goal.day > current.day)) current = goal
@@ -33,18 +33,18 @@ export const goalFor = (goals: readonly CalorieGoal[], day: string): number | un
 
 export type DaySummary = {
   headline: string
-  /** Parte llena de la barra, de 0 a 1; sin ella no hay barra. */
+  /** Filled part of the bar, from 0 to 1; without it there is no bar. */
   bar?: number
   detail?: string
-  /** Enlace a Objetivo, con el texto que va antes si lo lleva. */
+  /** Link to the Goal screen, with the text that goes before it if any. */
   link?: { lead?: string; label: string }
 }
 
-/** El enlace que va cuando hoy no hay un objetivo. */
+/** The link shown when there is no goal today. */
 const noGoalLink = (current: CalorieGoal | undefined): NonNullable<DaySummary['link']> =>
   (current ? { label: 'Poner un objetivo' } : { lead: 'Todavía sin objetivo', label: 'Poner uno' })
 
-/** Con cosas anotadas sin calorías no se sabe el total: ni barra, ni lo que falta o sobra. */
+/** With things logged without calories the total is unknown: no bar, and nothing about what is left or over. */
 function incompleteSummary(entries: readonly FoodEntry[], current: CalorieGoal | undefined, isToday: boolean, marks: number): DaySummary {
   const goal = current?.kcal === undefined ? undefined : `Tu objetivo: ${formatInt(current.kcal)}`
   const none = entries.length === 0
@@ -55,7 +55,7 @@ function incompleteSummary(entries: readonly FoodEntry[], current: CalorieGoal |
   return { headline, ...(detail && { detail }), ...(!goal && isToday && { link: noGoalLink(current) }) }
 }
 
-/** `entries` son las anotaciones de `day`, y `marks`, cuántas cosas se anotaron ese día sin cantidad. */
+/** `entries` are the entries of `day`, and `marks`, how many things were logged that day without an amount. */
 export function daySummary(entries: readonly FoodEntry[], goals: readonly CalorieGoal[], day: string, today: string, marks = 0): DaySummary {
   const isToday = day === today
   if (marks > 0) return incompleteSummary(entries, currentGoal(goals, day), isToday, marks)

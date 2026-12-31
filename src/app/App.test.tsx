@@ -7,7 +7,7 @@ import { App } from './App'
 
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 
-// con cuenta: sin ella solo se ve Entrar (`SignIn.test.tsx`)
+// with an account: without one only "Entrar" is shown (`SignIn.test.tsx`)
 const at = (path: string) =>
   render(
     <CloudProvider account={ana}>

@@ -1,10 +1,10 @@
 /**
- * Anotación de los cambios locales, para sincronizarlos después.
+ * Recording of local changes, to sync them later.
  *
- * Todas estas funciones leen y escriben `outbox` y `meta`, así que se llaman DENTRO de la transacción que escribe
- * el dato: si algo falla, no queda ni el dato ni la anotación. Las fechas que salen de acá son solo para `updatedAt`
- * y las anotaciones; las horas de los hechos (`startedAt`, `finishedAt`, etc.) usan el reloj real, porque
- * `nextStamp` puede ir adelantado.
+ * All these functions read and write `outbox` and `meta`, so they are called INSIDE the transaction that writes
+ * the data: if something fails, neither the data nor the record remains. The dates that come out of here are only for
+ * `updatedAt` and the records; the times of events (`startedAt`, `finishedAt`, etc.) use the real clock, because
+ * `nextStamp` can run ahead.
  */
 import type { Transaction } from 'dexie'
 import type { GymDb } from '../db'
@@ -24,39 +24,42 @@ export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 export type OutboxRow = {
   key: string /* `${table}:${id}` */; table: SyncedTable; id: string; op: 'put' | 'delete'
-  updatedAt: string; queuedAt: string /* hora real; se conserva al anotar de nuevo */; token: string /* newId() en cada anotación */; blocked?: string
+  updatedAt: string; queuedAt: string /* real time; kept when recording again */; token: string /* newId() on each record */; blocked?: string
 }
 export type SnapshotRow = { id: string; createdAt: string; json: string }
 
-/** Con esto empiezan las claves de todos los cursores, también los de versiones anteriores de la app. */
+/** The keys of all cursors start with this, also those of earlier versions of the app. */
 export const CURSOR_PREFIX = 'syncCursor'
 /**
- * Dónde se guarda hasta dónde se bajó. La clave lleva las tablas que se sincronizan: una app que conocía menos ignora
- * las filas del resto pero avanza su cursor, y puede seguir escribiéndolo (una página vieja abierta) después de
- * actualizar. Así ese cursor no se usa nunca y, al sumar una tabla, se vuelve a bajar todo una vez.
+ * Where the download position is saved. The key carries the synced tables: an app that knew fewer ignores
+ * the rows of the rest but advances its cursor, and can keep writing it (an old page left open) after
+ * updating. That way that cursor is never used and, on adding a table, everything is downloaded again once.
  */
 const VERSION_SUFFIX = [...SYNCED_TABLES].sort().join()
 export const CURSOR_KEY = `${CURSOR_PREFIX}:${VERSION_SUFFIX}`
 
 /**
- * Con esto empiezan las marcas de servidor. Sola es la que compartían las versiones anteriores: ya no se escribe,
- * y solo la lee la consulta de cursores viejos (`showOldCursors`).
+ * Server marks start with this. On its own it is the one earlier versions shared: it is no longer written,
+ * and only the query about old cursors (`showOldCursors`) reads it.
  */
 export const SERVER_PREFIX = 'serverId'
 /**
- * El servidor contra el que vale `CURSOR_KEY`: lleva las mismas tablas. Si falta (primera corrida de esta versión) no
- * se sabe qué tiene el servidor y se vuelve a subir y bajar todo; sumar una tabla no pide nada más.
+ * The server against which `CURSOR_KEY` is valid: it carries the same tables. If missing (first run of this version) it
+ * is unknown what the server has and everything is uploaded and downloaded again; adding a table needs nothing else.
  */
 export const SERVER_KEY = `${SERVER_PREFIX}:${VERSION_SUFFIX}`
 
-/** Claves de `meta` que pertenecen a la sincronización. */
+/** `meta` keys that belong to sync. */
 export const CLOUD_META_KEYS = ['cloudConnectedAt', CURSOR_KEY, 'lastSyncAt', 'syncProblem', 'lastStamp', SERVER_PREFIX, SERVER_KEY] as const
 
-/** Traspaso entre bases (ver `accounts/transfer.ts`): la reserva de cada cuenta en el origen, y el origen en el destino. */
+/**
+ * Transfer between databases (see `accounts/transfer.ts`): each account's reserve in the source, and the source in
+ * the destination.
+ */
 export const TRANSFER_PREFIX = 'transfer:'
 export const TRANSFER_FROM = 'transferFrom'
 
-/** Claves de `meta` que restaurar un respaldo no toca: las de la nube y las de un traspaso a medias. */
+/** `meta` keys that restoring a backup does not touch: the cloud ones and those of a half-done transfer. */
 export const isKeptMetaKey = (key: string): boolean =>
   (CLOUD_META_KEYS as readonly string[]).includes(key) || key === TRANSFER_FROM || key.startsWith(TRANSFER_PREFIX)
 
@@ -72,9 +75,9 @@ async function lastStampMs(db: GymDb): Promise<number> {
 }
 
 /**
- * Una fecha posterior a toda fecha que este dispositivo haya visto, aunque su reloj atrase. El margen es de 2 ms y no
- * de 1 porque los arreglos automáticos de `apply.ts` usan la fecha de la fila + 1 ms: un cambio real tiene que
- * ganarles, y con la misma fecha el servidor se queda con el primero que llega.
+ * A date later than every date this device has seen, even if its clock is slow. The margin is 2 ms and not
+ * 1 because the automatic fixes of `apply.ts` use the row's date + 1 ms: a real change has to
+ * beat them, and with the same date the server keeps the first one that arrives.
  */
 export async function nextStamp(db: GymDb): Promise<string> {
   const stamp = new Date(Math.max(Date.now(), (await lastStampMs(db)) + STEP_MS)).toISOString()
@@ -82,7 +85,7 @@ export async function nextStamp(db: GymDb): Promise<string> {
   return stamp
 }
 
-/** Registra una fecha recibida, para que los cambios siguientes queden por encima. */
+/** Registers a received date, so that the following changes stay above it. */
 export async function sawStamp(db: GymDb, updatedAt: string): Promise<void> {
   const seen = Date.parse(updatedAt)
   if (seen > (await lastStampMs(db))) await db.meta.put({ key: LAST_STAMP, value: new Date(seen).toISOString() })
@@ -93,7 +96,7 @@ const keyOf = (table: SyncedTable, id: string) => `${table}:${id}`
 const entry = (table: SyncedTable, row: Stamped, op: OutboxRow['op'], queuedAt: string): OutboxRow =>
   ({ key: keyOf(table, row.id), table, id: row.id, op, updatedAt: row.updatedAt, queuedAt, token: newId() })
 
-/** Una sola anotación por fila: la nueva pisa la anterior (y con eso destraba una rechazada). */
+/** A single record per row: the new one overwrites the previous one (and with that unblocks a rejected one). */
 async function annotate(db: GymDb, table: SyncedTable, rows: Stamped[], op: OutboxRow['op']): Promise<void> {
   if (rows.length === 0) return
   const existing = await db.outbox.bulkGet(rows.map(r => keyOf(table, r.id)))
@@ -105,12 +108,12 @@ export function trackPut(db: GymDb, table: SyncedTable, rows: Stamped[]): Promis
   return annotate(db, table, rows, 'put')
 }
 
-/** `updatedAt` de cada fila es la fecha del borrado, no la que tenía guardada. */
+/** Each row's `updatedAt` is the date of the deletion, not the one it had saved. */
 export function trackDelete(db: GymDb, table: SyncedTable, rows: Stamped[]): Promise<void> {
   return annotate(db, table, rows, 'delete')
 }
 
-/** Anota como `put` las filas de `table` sin anotación. Las pendientes, borradas o apartadas quedan como están. */
+/** Records as `put` the rows of `table` with no record. The pending, deleted or set aside ones stay as they are. */
 export async function trackUntracked(db: GymDb, table: SyncedTable): Promise<void> {
   const queued = new Set(await db.outbox.where('key').startsWith(`${table}:`).primaryKeys())
   const store = db.table<Stamped, string>(table)
@@ -118,17 +121,17 @@ export async function trackUntracked(db: GymDb, table: SyncedTable): Promise<voi
   if (missing.length > 0) await trackPut(db, table, (await store.bulkGet(missing)) as Stamped[])
 }
 
-/** El identificador de una serie sale de lo que es: tildarla en dos dispositivos da un solo registro. */
+/** A set's identifier comes from what it is: ticking it on two devices gives a single record. */
 export function setLogId(sessionId: string, itemId: string, setNumber: number): string {
   return `${sessionId}:${itemId}:${setNumber}`
 }
 
-/** Las que existen en la versión 2: las que se sumaron después todavía no están cuando corre su actualización. */
+/** Those that exist in version 2: the ones added later are not there yet when its upgrade runs. */
 const V2_TABLES = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
 
 /**
- * Actualización a la versión 2: anota como `put` todo lo que ya estaba guardado y deja `lastStamp` en la fecha más
- * alta. Corre dentro de la transacción de actualización: si falla, la base queda como estaba en la versión 1.
+ * Upgrade to version 2: records as `put` everything already saved and leaves `lastStamp` at the latest
+ * date. Runs inside the upgrade transaction: if it fails, the database stays as it was on version 1.
  */
 export async function annotateExisting(tx: Transaction): Promise<void> {
   const now = new Date().toISOString()

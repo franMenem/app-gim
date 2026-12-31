@@ -150,8 +150,8 @@ test('informa todas las columnas obligatorias que faltan', () => {
 test('informa todos los errores por fila y no devuelve draft', () => {
   const rows = [HEADER]
   for (let i = 0; i < 30; i++) rows.push(row({ ...base, ejercicio: `Ejercicio ${i + 1}` }))
-  rows[13] = row({ ...base, ejercicio: 'Remo', series: 'cuatro' })   // fila 14
-  rows[30] = row({ ...base, ejercicio: '' })                          // fila 31
+  rows[13] = row({ ...base, ejercicio: 'Remo', series: 'cuatro' })   // row 14
+  rows[30] = row({ ...base, ejercicio: '' })                          // row 31
   const result = fail(csv(rows))
   expect(result).not.toHaveProperty('draft')
   expect(result.errors).toContainEqual({ row: 14, column: 'series', message: 'Fila 14 · series tiene que ser un número entero mayor que 0 y dice "cuatro".' })

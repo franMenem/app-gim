@@ -1,10 +1,10 @@
-/** Los pedidos de avisos (ver `server/reminders/routes.py`). */
+/** The reminder requests (see `server/reminders/routes.py`). */
 import { ApiError, isObject } from '../sync/client'
 import type { Post } from '../sync/http'
 
 export type DeviceSubscription = { endpoint: string; p256dh: string; auth: string; timezone: string }
 
-/** `code` es el del servidor, `offline` sin señal o `server_error` si la respuesta no se entiende. */
+/** `code` is the server's, `offline` with no connection or `server_error` if the response cannot be understood. */
 export class RemindersError extends Error {
   constructor(readonly code: string) {
     super(code)

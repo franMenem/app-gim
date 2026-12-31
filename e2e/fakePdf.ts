@@ -1,6 +1,6 @@
 /*
- * Escribe a mano un PDF con las páginas inventadas de `testPages`: cada texto en su posición, con Helvetica. Alcanza
- * para que pdf.js devuelva la geometría que espera el lector.
+ * Writes by hand a PDF with the made-up pages of `testPages`: each text in its position, in Helvetica. It is enough
+ * for pdf.js to return the geometry that the reader expects.
  */
 import type { PdfPage, PdfText } from '../src/domain/labs/pdf/types'
 
@@ -11,7 +11,7 @@ const escaped = (str: string) => str.replace(/[\\()]/g, '\\$&')
 const draw = ({ str, x, y, size }: PdfText) => `BT /F1 ${size} Tf 1 0 0 1 ${x} ${(HEIGHT - y).toFixed(2)} Tm (${escaped(str)}) Tj ET`
 
 export function pdfFrom(pages: PdfPage[]): Buffer {
-  // 1: catálogo, 2: páginas, 3: letra; después, por cada página, ella y su contenido
+  // 1: catalog, 2: pages, 3: font; then, for each page, the page and its content
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`,
@@ -24,7 +24,7 @@ export function pdfFrom(pages: PdfPage[]): Buffer {
       ]
     }),
   ]
-  // un byte por letra (latin1), así los largos del texto son las posiciones en el archivo
+  // one byte per character (latin1), so text lengths are the positions in the file
   let pdf = '%PDF-1.7\n'
   const offsets = objects.map((body, i) => {
     const at = pdf.length

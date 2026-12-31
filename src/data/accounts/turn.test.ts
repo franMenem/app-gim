@@ -37,7 +37,7 @@ describe.each([['sin Web Locks', false], ['con Web Locks', true]])('%s', (_name,
     expect(await questionOpen()).toBe(true)
     expect(await inTurn(async () => 'corre', () => 'no')).toBe('corre')
     release()
-    release() // soltar dos veces no rompe la cuenta
+    release() // releasing twice does not break the count
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(await questionOpen()).toBe(false)
     const again = await holdQuestion()

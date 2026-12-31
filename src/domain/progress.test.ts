@@ -79,7 +79,7 @@ test('el cambio compara con la sesión de hace un mes', () => {
   const change = (before: number | undefined, after: number | undefined) => progressGroups(
     null,
     [
-      // la anterior también tiene que tener algún peso para que el ejercicio aparezca
+      // the previous one also has to have some weight for the exercise to appear
       log('Banca', 'a', ago(30), before === undefined ? { reps: 5 } : { weightKg: before, reps: 5 }),
       log('Banca', 'b', ago(1), after === undefined ? { reps: 5 } : { weightKg: after, reps: 5 }),
     ],

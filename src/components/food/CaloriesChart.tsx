@@ -6,15 +6,15 @@ import { formatDayMonth } from '../../lib/format'
 
 const month = (bar: TrendBar) => formatDayMonth(toDate(bar.from)).split(' ')[1]
 
-/** Debajo de cada columna: el número del día o, en 3 meses, el mes donde empieza. */
+/** Under each column: the day number or, in 3 months, the month where it starts. */
 function axisLabel(bars: TrendBar[], i: number, range: TrendRange): string {
   if (range === 'days') return String(toDate(bars[i].from).getDate())
-  // el primer mes se nombra solo si no queda pegado al que sigue
+  // the first month is named only if it does not end up right next to the following one
   const starts = i === 0 ? month(bars[0]) === month(bars[1]) : month(bars[i]) !== month(bars[i - 1])
   return starts ? month(bars[i]) : ''
 }
 
-/** Los tramos seguidos con el mismo objetivo; donde no había, la línea se corta. */
+/** The consecutive stretches with the same goal; where there was none, the line is broken. */
 function goalRuns(bars: TrendBar[]): Array<{ start: number; end: number; goal: number }> {
   const runs: Array<{ start: number; end: number; goal: number }> = []
   bars.forEach(({ goal }, i) => {
@@ -27,11 +27,11 @@ function goalRuns(bars: TrendBar[]): Array<{ start: number; end: number; goal: n
 }
 
 /**
- * Una barra por día o por semana, sobre una escala que parte de 0 e incluye el objetivo. Las columnas entran todas a lo
- * ancho y se tocan en todo su alto, aunque queden más angostas que 44 px.
+ * One bar per day or per week, on a scale that starts at 0 and includes the goal. All columns fit across the width and
+ * are tappable over their whole height, even if they end up narrower than 44 px.
  */
 export function CaloriesChart({ bars, range, labelledBy }: { bars: TrendBar[]; range: TrendRange; labelledBy: string }) {
-  // por fecha y no por lugar: a la medianoche las barras se corren
+  // by date and not by position: at midnight the bars shift
   const [selected, setSelected] = useState<string>()
   const chosen = bars.find((bar) => bar.from === selected)
   const max = Math.max(...bars.flatMap((bar) => [bar.kcal ?? 0, bar.goal ?? 0]), 1)
@@ -39,7 +39,7 @@ export function CaloriesChart({ bars, range, labelledBy }: { bars: TrendBar[]; r
 
   return (
     <>
-      {/* está siempre: un lector anuncia lo que aparece adentro. Guarda su renglón para que nada se corra */}
+      {/* always there: a screen reader announces what appears inside. It keeps its line so that nothing shifts */}
       <p role="status" className="m-0 min-h-[1.35em] text-sm font-semibold">{chosen && barText(chosen, range)}</p>
       <div className="relative">
         <ul aria-labelledby={labelledBy} className="m-0 flex list-none p-0">
@@ -54,7 +54,7 @@ export function CaloriesChart({ bars, range, labelledBy }: { bars: TrendBar[]; r
               >
                 <span className="flex h-44 w-full items-end justify-center">
                   {bar.noTotal ? (
-                    // hueco: se anotó, pero no hay total; la rayita es "sin anotar"
+                    // hollow: it was logged, but there is no total; the little dash is "not logged"
                     <span data-testid="point" className="mb-1 h-2.5 w-2.5 rounded-full border-2 border-accent" />
                   ) : bar.kcal === undefined ? (
                     <span className="h-[3px] w-[70%] max-w-[14px] bg-line2" />
@@ -62,7 +62,7 @@ export function CaloriesChart({ bars, range, labelledBy }: { bars: TrendBar[]; r
                     <span
                       data-testid="bar"
                       className={`w-[70%] max-w-[14px] rounded-t ${bar.isToday ? 'bg-accent/50' : 'bg-accent'}`}
-                      // con un mínimo: un día muy bajo al lado de uno muy alto se sigue viendo
+                      // with a minimum: a very low day next to a very high one is still visible
                       style={{ height: `${(bar.kcal / max) * 100}%`, minHeight: 4 }}
                     />
                   )}

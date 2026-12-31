@@ -11,7 +11,7 @@ const drawImage = vi.fn()
 const onRead = vi.fn()
 const onFailure = vi.fn()
 
-/** Una cámara de mentira con una sola pista. */
+/** A fake camera with a single track. */
 function camera() {
   const track = Object.assign(new EventTarget(), { stop: vi.fn() })
   return { track, stream: { getTracks: () => [track] } as unknown as MediaStream }

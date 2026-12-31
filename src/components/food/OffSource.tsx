@@ -1,11 +1,11 @@
-/** De dónde salen los valores de un `off:`. Los carga la gente: se pide comparar con la etiqueta. */
+/** Where the values of an `off:` come from. People enter them: the user is asked to compare with the label. */
 import type { ReactNode } from 'react'
 import { formatInt } from '../../domain/food/numbers'
 import { offPageUrl } from '../../domain/food/offProduct'
 
 type Props = {
   code: string
-  /** Sin esto va solo la línea de la fuente. */
+  /** Without this only the source line is shown. */
   per100?: { kcal: number; measure: 'g' | 'ml' }
   doubtful?: boolean
   children?: ReactNode

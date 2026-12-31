@@ -1,4 +1,4 @@
-/* Tanda 4: movilidad, liberación y respiración. */
+/* Mobility, release and breathing. */
 import type { BodyFigure, Figure, Gear, Phase, Pose, Pt, Shape, SketchFigure } from '../types'
 import { anchoredBand, feet, legThrough, lower, reps, variant } from './common'
 import { arrow, FROM_ABOVE, CLOSE_UPS, ring, stroke, under, type Roller } from './closeUp'
@@ -9,7 +9,7 @@ const rollArrow = (x: number, y: number): Gear[] => [
   line([x - 20, y], [x + 20, y]), line([x - 13, y - 6], [x - 20, y], [x - 13, y + 6]), line([x + 13, y - 6], [x + 20, y], [x + 13, y + 6]),
 ]
 
-/* ── rodillo y pelota ── */
+/* ── foam roller and ball ── */
 
 const roller = (at: Pt, r: number): Gear => ({ kind: 'disc', at, r, width: 5 })
 const spikes = (at: Pt): Gear => ({ kind: 'disc', at, r: 3, solid: true })
@@ -75,7 +75,7 @@ const releases: BodyFigure[] = [
   }),
 ]
 
-/* ── CARs de cadera y hombro ── */
+/* ── hip and shoulder CARs ── */
 
 const carStand = { anchor: [104, 176] as Pt, torso: 1, farLeg: [1, -2] as [number, number], arm: [185, 170] as [number, number], farArm: { to: [149, 72] as Pt, bend: 1 as const } }
 const carPose = (leg: [number, number], short: number, foot: number): Pose => ({ ...carStand, leg, legShort: [1, short], foot, farLegShort: [1, 1], farFoot: 90 })
@@ -127,7 +127,7 @@ const shoulderCars: BodyFigure = {
   cues: ['El círculo más grande que puedas, lento.', 'No arquees la espalda ni gires el tronco.', 'Sin dolor.'],
 }
 
-/* ── tobillo contra la pared ── */
+/* ── ankle against the wall ── */
 
 const kneeToWall = (shin: number, thigh: number): Pose => ({ anchor: [156, 176], torso: 0, leg: [shin, thigh], farLeg: { to: [82, 172], bend: -1 }, arm: { to: [169, 101], bend: 1 } })
 const dorsiflexion: BodyFigure = {
@@ -150,7 +150,7 @@ const bandDorsiflexion = variant(dorsiflexion, {
   cues: ['La banda tira del tobillo hacia atrás.', 'El talón no se despega del piso.'],
 })
 
-/* ── respiración ── */
+/* ── breathing ── */
 
 const breathe = (seconds: [number, number]) => [
   { to: 1, seconds: seconds[0], text: 'Inhalá por la nariz: sube la panza' },
@@ -191,7 +191,7 @@ const chairBreath = variant(breath9090, {
   cues: breathCues.slice(0, 2),
 })
 
-/* con algo bajo la planta: rodillas flexionadas y un pie apoyado encima */
+/* with something under the sole: knees bent and one foot resting on it */
 const footUp = belly({ leg: { to: [156, 162], bend: -1 }, farLeg: { to: [144, 175], bend: -1 } })
 const underFoot = (kind: Roller): Gear[] =>
   under(kind, [164, 171], 7).map((shape): Gear =>
@@ -211,7 +211,7 @@ const breaths: BodyFigure[] = [
   footBreath('Respiración diafragmática con pelota de tenis bajo la planta', 'tennis', footCues),
 ]
 
-/* ── flexor de cadera y medio split ── */
+/* ── hip flexor and half split ── */
 
 function couchPose(hip: Pt, farAnkle: Pt, farKnee: Pt): Pose {
   const far = legThrough(hip, farKnee, farAnkle)
@@ -260,7 +260,7 @@ const halfSplit: BodyFigure = {
   cues: ['Espalda larga: doblá desde la cadera.', 'Empujá el talón contra el piso 10 segundos.', 'Después levantalo 10 segundos sin manos.'],
 }
 
-/* ── pecho en el marco y colgarse ── */
+/* ── chest on the door frame and hanging ── */
 
 const onFrame: Pose = { anchor: [120, 72], torso: 0, leg: [-3, -3], farLeg: [3, 3], foot: 100, farFoot: 260, arm: [92, 0], farArm: [268, 360] }
 const hanging: Pose = { anchor: [120, 71], torso: 0, leg: [-3, -3], farLeg: [3, 3], legShort: [0.55, 1], foot: 160, farFoot: 200, arm: [16, 4], farArm: [344, 356] }
@@ -284,7 +284,7 @@ const chest: BodyFigure = {
   cues: ['En el marco: codos a la altura del hombro, avanzá suave.', 'Colgado: aflojá los hombros, sin balanceo.', 'Sin dolor en el hombro.'],
 }
 
-/* ── Cossack con TRX ── */
+/* ── Cossack with TRX ── */
 
 const reach = { arm: [148, 300] as [number, number], farArm: [212, 60] as [number, number], armShort: [0.7, 0.7] as [number, number] }
 const cossackStand: Pose = { ...SIDE_STAND, ...reach, farFoot: 260 }
@@ -312,14 +312,14 @@ const columnCossack = variant(cossack, {
   cues: ['Agarrate de la columna con las dos manos.', 'La rodilla sigue la punta del pie.'],
 })
 
-/* ── dos ejercicios en un mismo bucle: primero la cadera, después el tobillo ── */
+/* ── two exercises in the same loop: first the hip, then the ankle ── */
 
-/** Sentado en el piso con una pierna estirada, apoyado en las manos: el pie dibuja en el aire. */
+/** Sitting on the floor with one leg stretched out, leaning on the hands: the foot draws in the air. */
 export const seatedFoot = (foot: number): Pose => ({
   anchor: [92, 170], torso: -20, neck: -8, leg: [-98, -98], foot, farLeg: [30, -135], farFoot: 90, arm: [198, 198],
 })
 
-/** En cuatro apoyos, moviendo la pierna de acá. */
+/** On all fours, moving the near leg. */
 const onAllFours = (leg: [number, number], thigh = 1): Pose => ({
   anchor: [92, 132], torso: 77, neck: 82, leg, legShort: [1, thigh], foot: -90, farLeg: [90, 0], farLegShort: [1, 1], farFoot: -90, arm: [180, 180],
 })
@@ -344,7 +344,7 @@ const quadCars: BodyFigure = {
   zone: { joint: 'hip' },
   cues: ['Círculo lo más grande posible y lento.', 'La pelvis no rota ni se hunde.', 'Hacé los dos sentidos.'],
 }
-/** Cuatro posiciones del pie, desde el índice `first`. */
+/** Four positions of the foot, from index `first`. */
 export const footTurns = (first: number, seconds: number, text: string, times: number): BodyFigure['phases'] =>
   Array.from({ length: 4 * times }, (_, i) => ({ to: first + ((i + 1) % 4), seconds, text, linear: true }))
 
@@ -367,7 +367,7 @@ const quadAndAnkle: BodyFigure = {
   cues: ['Primero la cadera: círculos grandes sin mover la pelvis.', 'Después sentado: solo se mueve el tobillo.', 'Lento y en los dos sentidos.'],
 }
 
-/** Acostado de costado: la pierna de arriba dibuja un círculo grande. */
+/** Lying on the side: the top leg draws a large circle. */
 const onSide = (shin: number, thigh: number): Pose => ({
   anchor: [104, 160], torso: -90, leg: [shin, thigh], foot: shin + 160, farLeg: [-80, -80], farFoot: 100,
   arm: [108, 108], farArm: [270, 270],
@@ -401,7 +401,7 @@ const sideAndAlphabet: BodyFigure = {
   cues: ['Acostado: círculo grande sin rodar la pelvis.', 'Sentado: el abecedario moviendo solo el tobillo.', 'Lento y sin dolor.'],
 }
 
-/* ── flexor de cadera de pie, con el pie de atrás en un banco ── */
+/* ── standing hip flexor, with the back foot on a bench ── */
 
 const rearUp = { farLeg: { to: [72, 140] as Pt, bend: -1 as const }, farFoot: -95, arm: { rel: [3, 40] as Pt, bend: 1 as const } }
 const standingFlexor: BodyFigure = {
@@ -421,7 +421,7 @@ const standingFlexor: BodyFigure = {
   cues: ['Glúteo de atrás apretado y pelvis hacia adentro.', 'No arquees la espalda baja.', 'Tené algo cerca para agarrarte.'],
 }
 
-/* ── isquios: sentado en un banco y acostado con banda ── */
+/* ── hamstrings: sitting on a bench and lying down with a band ── */
 
 const seated = (torso: number, arm: [number, number]): Pose => ({
   anchor: [86, 128], torso, leg: [-90, -90], foot: 5, farLeg: { to: [98, 176], bend: -1 }, farFoot: 90, arm,
@@ -463,13 +463,13 @@ const strapHamstring: BodyFigure = {
   cues: ['La otra pierna larga y apoyada.', 'La cadera no se despega del piso.', 'Fuerza suave, sin dolor.'],
 }
 
-/* ── vistas desde arriba ── */
+/* ── views from above ── */
 
 function fromTop(name: string, poses: Shape[][], phases: Phase[], cues: string[], still = 1): SketchFigure {
   return { name, aliases: [], view: 'sketch', viewLabel: FROM_ABOVE, poses, phases, still, cues }
 }
 
-/** Mariposa: plantas juntas adelante y el tronco va hacia los pies (hacia arriba en el dibujo). `out` de 0 a 1. */
+/** Butterfly: soles together in front and the torso goes toward the feet (upward in the drawing). `out` from 0 to 1. */
 function butterfly(out: number): Shape[] {
   const chest = 140 - out * 36
   const knee = 62 - out * 8
@@ -485,7 +485,7 @@ function butterfly(out: number): Shape[] {
   ]
 }
 
-/** Posición del niño con las rodillas abiertas: la cadera va hacia los talones y las manos quedan adelante. */
+/** Child's pose with the knees apart: the hips go toward the heels and the hands stay forward. */
 function child(back: number): Shape[] {
   const hip = 112 + back * 40
   const chest = hip - 46
@@ -501,7 +501,10 @@ function child(back: number): Shape[] {
   ]
 }
 
-/** Boca arriba a lo largo del rodillo: los brazos pasan de apuntar al techo a abrirse hacia el piso. `open` de 0 a 1. */
+/**
+ * Face up along the foam roller: the arms go from pointing at the ceiling to opening toward the floor. `open` from 0
+ * to 1.
+ */
 export function rollerChest(open: number, half = 12): Shape[] {
   const arm = (side: 1 | -1) => {
     const hand: Pt = [120 + side * (8 + 84 * open), 78 - 2 * open]
@@ -521,7 +524,7 @@ export function rollerChest(open: number, half = 12): Shape[] {
   ]
 }
 
-/** Boca arriba con las rodillas flexionadas apretando una pelota. `press` de 0 a 1. */
+/** Face up with the knees bent, squeezing a ball. `press` from 0 to 1. */
 function ballSqueeze(press: number): Shape[] {
   const half = 19 - press * 5
   return [
@@ -538,7 +541,7 @@ function ballSqueeze(press: number): Shape[] {
   ]
 }
 
-/* Boca abajo en el banco, dibujando letras con los brazos: [codo, mano] del lado derecho. */
+/* Face down on the bench, drawing letters with the arms: [elbow, hand] of the right side. */
 type Arm = [Pt, Pt]
 export const [REST, Y, T, W]: Arm[] = [
   [[144, 96], [142, 110]],
@@ -585,9 +588,9 @@ const topViews: SketchFigure[] = [
     ['Mancuernas livianas.', 'Juntá las escápulas sin encoger los hombros.', 'La frente mira al piso.'], 2),
 ]
 
-/* ── en cuatro apoyos, visto desde atrás: la rodilla se abre al costado ── */
+/* ── on all fours, seen from behind: the knee opens out to the side ── */
 
-/** La cadera y los hombros no se mueven; `knee`, `ankle` y `toe` son de la pierna que trabaja. */
+/** The hips and shoulders do not move; `knee`, `ankle` and `toe` belong to the working leg. */
 function fromBehind(knee: Pt, ankle: Pt, toe: Pt): Shape[] {
   return [
     stroke('floor', 2, [24, 182], [216, 182]),
@@ -623,7 +626,7 @@ const hydrants: SketchFigure = {
   cues: ['La rodilla sigue doblada a 90°.', 'La cadera nivelada, sin volcarte al otro lado.', 'Hacé los dos sentidos.'],
 }
 
-/* ── rotación externa acostado de lado, mirando de frente a la persona ── */
+/* ── side-lying external rotation, looking at the person head-on ── */
 
 const lyingArm = (angle: number, fore: number): Pose => ({
   anchor: [134, 162], torso: -90, leg: [-84, -92], foot: 100, farLeg: [-80, -84], farFoot: 100,
@@ -635,7 +638,7 @@ const sideRotation: BodyFigure = {
   view: 'side',
   anchor: 'hip',
   fixed: ['hip', 'shoulder', 'nearElbow'],
-  // el antebrazo pasa de delante de la panza (se ve corto) a apuntar al techo
+  // the forearm goes from in front of the belly (looks short) to pointing at the ceiling
   poses: [lyingArm(180, 0.32), lyingArm(180, 0.05), lyingArm(0, 0.05), lyingArm(0, 1)],
   phases: [
     { to: 1, seconds: 0.6, text: 'Girá hacia arriba', linear: true },

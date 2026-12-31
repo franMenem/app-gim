@@ -1,7 +1,7 @@
 import type { BodyFigure } from '../types'
 import { barPath, feet, hands, lower, reps, standing } from './common'
 
-/* Los primeros 20. */
+/* The first 20. */
 
 export const BASE: BodyFigure[] = [
   {
@@ -119,7 +119,7 @@ export const BASE: BodyFigure[] = [
     view: 'side',
     anchor: 'hip',
     fixed: ['hip', 'shoulder', ...feet],
-    // un solo brazo: el otro hace lo mismo y, dibujado, se amontonaba con la cabeza
+    // one arm only: the other does the same and, when drawn, it crowded the head
     poses: [
       { anchor: [136, 139], torso: -60, neck: -56, leg: { to: [172, 176], bend: -1 }, arm: { to: [103, 63], bend: 1 } },
       { anchor: [136, 139], torso: -60, neck: -56, leg: { to: [172, 176], bend: -1 }, arm: { to: [114, 101], bend: 1 } },
@@ -159,7 +159,7 @@ export const BASE: BodyFigure[] = [
     fixed: [...hands],
     poses: [
       { anchor: [120, 48.6], torso: 0, leg: [-3, -3], farLeg: [3, 3], legShort: [0.7, 1], foot: 160, farFoot: 200, arm: { to: [141, 90], bend: -1 }, farArm: { to: [99, 90], bend: 1 } },
-      // abajo el codo queda atrás: de frente el brazo se ve corto y el hombro a su altura
+      // at the bottom the elbow stays back: from the front the arm looks short and the shoulder at its height
       {
         anchor: [120, 68.4], torso: 0, leg: [-3, -3], farLeg: [3, 3], legShort: [0.7, 1], foot: 160, farFoot: 200,
         arm: { to: [141, 90], bend: -1 }, farArm: { to: [99, 90], bend: 1 }, armShort: [0.528, 1],
@@ -228,7 +228,7 @@ export const BASE: BodyFigure[] = [
     scale: 0.82,
     anchor: 'nearAnkle',
     fixed: [...feet],
-    // la cabeza se corre atrás mientras la barra pasa por delante de la cara, y vuelve cuando ya está arriba
+    // the head moves back while the barbell passes in front of the face, and returns once it is up
     poses: [
       { anchor: [112, 176], torso: 0, neck: -24, leg: [1, -2], arm: { rel: [15, -1], bend: 1 } },
       { anchor: [112, 176], torso: 1, neck: -30, leg: [1, -2], arm: { rel: [20, -28], bend: 1 } },
@@ -269,7 +269,7 @@ export const BASE: BodyFigure[] = [
     view: 'side',
     anchor: 'nearAnkle',
     fixed: [...feet],
-    // brazos estirados y la barra rozando la pierna en todo el recorrido
+    // arms straight and the barbell brushing the leg through the whole range
     ...barPath(standing(110), { ...standing(110), torso: 53, leg: [15, -75] }, [2, 0.7, 1], ['Bajá en 2 segundos', 'Apoyá la barra, espalda neutra', 'Empujá el piso']),
     gear: [{ kind: 'bar', at: 'hands', radius: 26 }],
     zone: lower,

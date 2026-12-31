@@ -11,7 +11,7 @@ import { formatDayMonth, formatShortDate } from '../../lib/format'
 const DAY = 24 * 60 * 60 * 1000
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
 
-// derecho a la base: estas series son de sesiones viejas que la prueba no necesita armar
+// straight to the database: these sets are from old sessions that the test does not need to build
 async function logSet(exerciseName: string, sessionId: string, days: number, weightKg: number) {
   const doneAt = ago(days)
   await db.setLogs.add({

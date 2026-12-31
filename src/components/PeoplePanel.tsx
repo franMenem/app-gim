@@ -1,6 +1,6 @@
 /**
- * "Personas", lo que despliega su fila en Cuenta, solo en la cuenta dueña: invitar, dar un link de contraseña y
- * suspender. Se pide al abrirla y no se guarda en el dispositivo. El servidor exige ser dueña en cada acción.
+ * "Personas", what its row in "Cuenta" unfolds, only in the owner account: invite, give a password link and suspend.
+ * It is requested on opening it and is not stored on the device. The server requires being the owner for each action.
  */
 import { useEffect, useRef, useState } from 'react'
 import { AccountError, type People } from '../data/accounts/client'
@@ -25,7 +25,7 @@ export function PeopleList() {
   const [actionError, setActionError] = useState<string>()
   const [shown, setShown] = useState<Shown>()
   const [busy, setBusy] = useState(false)
-  const working = useRef(false) // dos toques seguidos, y la segunda pasada de StrictMode
+  const working = useRef(false) // two quick taps, and StrictMode's second pass
 
   async function load() {
     try {
@@ -38,7 +38,7 @@ export function PeopleList() {
     }
   }
 
-  /** La acción y, salga como salga, la lista de nuevo. */
+  /** The action and, however it goes, the list again. */
   async function run(action?: () => Promise<void>) {
     if (working.current) return
     working.current = true
@@ -71,7 +71,7 @@ export function PeopleList() {
 
   const cancelInvites = () => run(async () => {
     await accounts.cancelInvites()
-    setShown((current) => (current?.kind === 'invite' ? undefined : current)) // ese link ya no sirve
+    setShown((current) => (current?.kind === 'invite' ? undefined : current)) // that link is no longer valid
   })
 
   const error = actionError ?? loadError
@@ -117,11 +117,11 @@ function PersonRow({ person, busy, onReset, onAccess }: {
 }) {
   const [confirming, setConfirming] = useState(false)
   const { id, username, isOwner, disabled } = person
-  // al cerrar la confirmación el botón tocado desaparece: el foco vuelve a "Suspender" (o a "Reactivar")
+  // on closing the confirmation the tapped button disappears: the focus goes back to "Suspender" (or to "Reactivar")
   const access = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
   useEffect(() => {
-    if (!returnFocus.current || confirming || busy) return // apagado no lo acepta: espera a que termine la acción
+    if (!returnFocus.current || confirming || busy) return // a disabled button does not take focus: wait for the action to end
     returnFocus.current = false
     access.current?.focus()
   }, [confirming, busy])
@@ -187,7 +187,10 @@ function Confirm({ id, text, busy, onCancel, onConfirm }: {
   )
 }
 
-/** El link recién creado. Compartir y copiar van en un segundo toque: Safari no los deja después de esperar al servidor. */
+/**
+ * The newly created link. Sharing and copying take a second tap: Safari does not allow them after waiting for the
+ * server.
+ */
 function LinkBox({ shown: { title, lasts, url } }: { shown: Shown }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])

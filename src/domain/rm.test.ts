@@ -29,7 +29,7 @@ function item(id: string, name: string, position: number, targetLoad?: string): 
 
 test.each([
   [55, 5, 64], [100, 1, 100], [61.3, 1, 61.3], [60, 10, 80], [60, 11, 82], [60, 20, 100], [20, 3, 22],
-  // 45 × 34/30 = 51 justo
+  // 45 × 34/30 = exactly 51
   [45, 4, 51],
 ])('estima %d kg × %d en %d', (kg, reps, expected) => {
   expect(estimateMax(kg, reps)).toBe(expected)
@@ -51,7 +51,7 @@ test('bestEstimate usa las de 11 a 20 solo si no hay otras, y lo marca', () => {
 
 test('una serie larga con más peso que la estimación corta vale, marcada', () => {
   expect(bestEstimate([set(20, 5), set(60, 12)])).toMatchObject({ kg: 84, weightKg: 60, rough: true })
-  // con el mismo peso que la estimación no alcanza
+  // with the same weight as the estimate it is not enough
   expect(bestEstimate([set(30, 1), set(30, 12)])).toMatchObject({ kg: 30, rough: false })
 })
 

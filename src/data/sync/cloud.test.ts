@@ -68,9 +68,9 @@ describe('lo que el servidor rechazó se reintenta cuando puede haberse arreglad
     server.rejects = table => (table === 'routines' ? 'campo inválido' : undefined)
     await iphone.routines.importDraft(sampleDraft(), 'Rechazada')
     await syncNow(iphone.db, iphone.api)
-    server.rejects = undefined // se arregló el servidor
+    server.rejects = undefined // the server was fixed
     await syncNow(iphone.db, iphone.api)
-    expect(server.live('routines')).toEqual([]) // solo, no insiste
+    expect(server.live('routines')).toEqual([]) // on its own, it does not insist
   })
 
   test.each([

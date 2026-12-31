@@ -1,4 +1,4 @@
-/* Automasaje, movilidad y estiramientos. */
+/* Self-massage, mobility and stretching. */
 import type { Figure } from '../types'
 import type { BodyFigure, Pose, Pt, Shape } from '../types'
 import { move, sketch } from './builders'
@@ -44,14 +44,14 @@ const wallCircles = variant(shoulderCars, {
   cues: ['El brazo se desliza apoyado en la pared.', 'No gires el tronco.', 'Hasta donde no duela.'],
 })
 
-/** El pie de costado, con la mano que levanta el dedo gordo; los otros quedan apoyados. */
+/** The foot from the side, with the hand lifting the big toe; the others stay resting. */
 function handToe(y: number): Shape[] {
   return [
     stroke('floor', 2, [22, 170], [224, 170]),
     foot(),
     stroke('far', 6, [166, 158], [186, 162], [204, 165]),
     stroke('gear', 10, [166, 158], [188, (158 + y) / 2 - 3], [208, y]),
-    // la mano: el índice por debajo del dedo y el pulgar por arriba
+    // the hand: the index finger below the toe and the thumb above
     stroke('body', 5, [236, y - 30], [220, y + 12], [204, y + 9]),
     stroke('body', 5, [236, y - 30], [206, y - 10]),
   ]
@@ -81,7 +81,10 @@ const ringStretch: BodyFigure = {
   cues: ['En la pared: codo a la altura del hombro, avanzá suave.', 'Colgado: aflojá los hombros, sin balanceo.', 'Sin dolor en el hombro.'],
 }
 
-/** La planta vista de frente, con los dos pulgares y una toalla fría. `up` = los pulgares del talón (0) a los dedos (1); `cold` = la toalla apoyada. */
+/**
+ * The sole seen from the front, with both thumbs and a cold towel. `up` = the thumbs from the heel (0) to the toes
+ * (1); `cold` = the towel resting on it.
+ */
 function soleRub(up: number, cold: number): Shape[] {
   const y = 160 - 68 * up
   const hand = (side: 1 | -1): Shape[] => {
@@ -148,7 +151,7 @@ const wallBall = move(
   { zone: { joint: 'shoulder' } },
 )
 
-/* Paloma: la pierna de adelante doblada en el piso y la de atrás larga; el tronco baja. */
+/* Pigeon: the front leg bent on the floor and the back one long; the torso lowers. */
 const front1 = legThrough([108, 166], [148, 171], [118, 176])
 
 const pigeonPose = (torso: number, hand: number): Pose => ({

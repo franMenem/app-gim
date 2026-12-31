@@ -4,7 +4,7 @@ import type { ExerciseAlias } from '../domain/types'
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 
-/** "Nombres anteriores" del historial, con "Separar" para volver a tener dos ejercicios. */
+/** "Nombres anteriores" in the history, with "Separar" to have two exercises again. */
 export function FormerNames({ names }: { names: ExerciseAlias[] }) {
   const { aliases } = useRepos()
   const [confirming, setConfirming] = useState<string>()

@@ -1,4 +1,4 @@
-/** El borrador que usa la pantalla de carga, con la elección de sexo ya aplicada. */
+/** The draft the entry screen uses, with the choice of sex already applied. */
 import { newId } from '../../../lib/id'
 import { resolveReference } from './references'
 import type { PdfDraft, PdfDraftRow, PdfReading, SexChoice } from './types'

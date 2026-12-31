@@ -25,7 +25,7 @@ test('arma el borrador de la app, con los campos de más', () => {
 test('avisa si hay que preguntar el sexo', () => {
   expect(reading(bySex()).needsSex).toBe(true)
   expect(reading(t.row('Alfa', '1', 269, { ref: '1 - 2' })).needsSex).toBe(false)
-  // separa por sexo, pero con ninguna elección se puede comparar
+  // split by sex, but with neither choice can it be compared
   expect(reading(t.row('Alfa', '1', 269, { ref: ['Hombres: poco', 'Mujeres: mucho'] })).needsSex).toBe(false)
 })
 

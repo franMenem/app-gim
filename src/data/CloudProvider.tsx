@@ -14,10 +14,10 @@ export function CloudProvider({
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>
 }
 
-/** Los pedidos de los links y de Personas: no cambian nada en el dispositivo (ver `accounts/client.ts`). */
+/** The requests for links and "Personas": they change nothing on the device (see `accounts/client.ts`). */
 export const useAccountsApi = () => useCloudContext().accounts
 
-/** La cuenta de la página y lo que se puede hacer con ella (ver `accounts/session.ts`). */
+/** The page's account and what can be done with it (see `accounts/session.ts`). */
 export function useAccount() {
   const { db, api, accounts, account, reload, phone } = useCloudContext()
   return useMemo(() => {

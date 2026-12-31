@@ -1,6 +1,7 @@
 /**
- * Un teléfono que sabe de notificaciones (jsdom no trae nada de esto): el permiso, el `PushManager` de un service
- * worker listo y la suscripción. `gesture: false` hace de iPhone que no deja suscribirse sin un toque.
+ * A phone that knows about notifications (jsdom has none of this): the permission, the `PushManager` of a ready
+ * service worker and the subscription. `gesture: false` acts as an iPhone that does not allow subscribing without a
+ * tap.
  */
 import { vi } from 'vitest'
 
@@ -13,7 +14,7 @@ export function fakePush({ permission = 'default' as NotificationPermission } = 
   let made = 0
   const state = {
     permission,
-    /** Lo que contesta la persona cuando se le pregunta. */
+    /** What the person answers when asked. */
     answer: 'granted' as NotificationPermission,
     gesture: true,
     subscription: null as ReturnType<typeof subscription> | null,
@@ -55,7 +56,7 @@ export function fakePush({ permission = 'default' as NotificationPermission } = 
     state,
     manager,
     requestPermission,
-    /** Ya suscripto de antes, con esa clave. */
+    /** Already subscribed from before, with that key. */
     subscribed: (key = KEY) => (state.subscription = subscription(key)),
     stop() {
       vi.unstubAllGlobals()

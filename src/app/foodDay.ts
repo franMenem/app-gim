@@ -6,8 +6,8 @@ import { clearDietView } from './dietView'
 import { dayPath, stepsBack } from './foodPaths'
 
 /*
- * Qué día muestra Comida. Quedar mirando otro día no tiene que hacer anotar ahí la comida siguiente: si la app
- * estuvo oculta un rato largo, la próxima vez que se muestre `/comida` va a hoy.
+ * Which day "Comida" shows. Being left looking at another day must not make the next meal get logged there: if the
+ * app was hidden for a long while, the next time `/comida` is shown it goes to today.
  */
 const HIDDEN_AT = 'comidaOcultaDesde'
 const BACK_TO_TODAY = 'comidaVolverAHoy'
@@ -18,13 +18,13 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener)
 }
 
-// en memoria: se anota y se muestra el día en el mismo momento
+// in memory: logging and showing the day happen at the same moment
 let noted = false
-// también en memoria, para que la regla ande sin almacenamiento y aunque otra pestaña borre la marca
+// also in memory, so that the rule works without storage and even if another tab deletes the mark
 let hiddenSince: number | undefined
 let goBackToToday = false
 
-// sin almacenamiento la app sigue andando: queda lo que está en memoria
+// without storage the app keeps working: what is in memory remains
 function stored(key: string): string | null {
   try {
     return localStorage.getItem(key)
@@ -38,14 +38,14 @@ function store(key: string, value: string | null): void {
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, value)
   } catch {
-    // sin almacenamiento no hay qué recordar
+    // without storage there is nothing to remember
   }
 }
 
-/** Guarda desde cuándo está oculta o, al verse, decide si hay que volver a hoy. */
+/** Saves since when it has been hidden or, on becoming visible, decides whether to go back to today. */
 function record(): void {
   const saved = stored(HIDDEN_AT)
-  // vale la hora más vieja: ni un segundo "hidden" ni otra pestaña la corren
+  // the oldest time wins: neither a second "hidden" nor another tab moves it
   const since = Math.min(hiddenSince ?? Infinity, saved === null ? Infinity : Number(saved))
   if (document.visibilityState === 'hidden') {
     hiddenSince = since === Infinity ? Date.now() : since
@@ -64,9 +64,9 @@ function record(): void {
 
 const backToToday = (): boolean => goBackToToday || stored(BACK_TO_TODAY) !== null
 
-/** A nivel de la app: vale aunque se haya ocultado en otra pantalla. */
+/** At app level: it holds even if the app was hidden on another screen. */
 export function useWatchAway(): void {
-  // en el primer dibujado, antes de que alguna pantalla mire: así vale también después de una recarga
+  // on the first render, before any screen looks: that way it also holds after a reload
   useState(() => {
     if (document.visibilityState === 'visible') record()
   })
@@ -80,14 +80,15 @@ export function useWatchAway(): void {
   }, [])
 }
 
-// dónde está la persona ahora: guardar tarda, y mientras puede haberse ido de la pantalla que guarda
+// where the person is now: saving takes a while, and meanwhile they may have left the screen that saves
 let here: Location
 const FOOD = /^\/comida(\/|$)/
 const NOTING = /^\/comida\/(agregar|cantidad|anotado|alimento|renglon|marca)(\/|$)/
-// con qué reemplazar la entrada a la que se llega, mientras el historial retrocede; `noted`: es el día de lo anotado
+// what to replace the entry being arrived at with, while the history goes back; `noted`: it is the day of what was
+// logged
 let returning: { path: string; noted: boolean } | undefined
 
-/** A nivel de la app: sigue dónde está la persona y, al llegar a la primera entrada, la reemplaza por el día anotado. */
+/** At app level: tracks where the person is and, on reaching the first entry, replaces it with the logged day. */
 export function useReturnToDay(): void {
   const navigate = useNavigate()
   const location = useLocation()
@@ -98,8 +99,8 @@ export function useReturnToDay(): void {
   useEffect(() => {
     const target = returning
     returning = undefined
-    // solo vale para la llegada que pidió: retrocediendo, a la primera entrada
-    // ni fuera de Comida: desarmando de más no se pisa otra sección
+    // it only applies to the arrival that asked for it: going back, to the first entry
+    // and not outside "Comida": if too much gets unwound, another section is not overwritten
     if (!target || type !== 'POP' || stepsBack(location.state) > 0 || !FOOD.test(location.pathname)) return
     noted = target.noted
     navigate(target.path, { replace: true })
@@ -107,19 +108,19 @@ export function useReturnToDay(): void {
 }
 
 /**
- * La única forma de volver al día después de anotar, guardar o borrar: así ese día se muestra aunque tocara volver
- * a hoy. Desarma lo que se abrió encima del día: "atrás" no vuelve a la búsqueda ni repite la anotación.
- * Se llama al terminar de guardar. Si falla después de que la persona salió no se avisa aparte: el día muestra que
- * no está, y alcanza.
+ * The only way back to the day after logging, saving or deleting: that way that day is shown even if it was due to go
+ * back to today. It unwinds what was opened on top of the day: "back" does not return to the search or repeat the
+ * entry. It is called when saving finishes. If it fails after the person has left there is no separate notice: the day
+ * shows that it is not there, and that is enough.
  */
 export function useGoToNotedDay(): (day: string) => void {
   const navigate = useNavigate()
   return (day) => {
-    // ya salió, o ya está en el día: no se la mueve
+    // they already left, or are already on the day: they are not moved
     if (!NOTING.test(here.pathname)) return
     const path = dayPath(day, localDay(new Date()))
     const steps = stepsBack(here.state)
-    // lo pone el router del navegador: cuántas entradas hay de verdad debajo de esta
+    // set by the browser router: how many entries there really are underneath this one
     const below = (window.history.state as { idx?: number } | null)?.idx
     if (steps === 0 || (below !== undefined && steps > below)) {
       noted = true
@@ -132,8 +133,9 @@ export function useGoToNotedDay(): (day: string) => void {
 }
 
 /**
- * Sale a la búsqueda desde la edición de un alimento que ya no está. Con dos entradas o más debajo, son su cantidad y
- * la búsqueda. Con una, es la cantidad: se vuelve a ella para reemplazarla, así no queda atrás.
+ * Leaves the edit screen of a food that no longer exists and goes to the search. With two or more entries underneath,
+ * they are its amount screen and the search. With one, it is the amount screen: we go back to it to replace it, so it
+ * is not left behind.
  */
 export function useGoToSearch(): (path: string) => void {
   const navigate = useNavigate()
@@ -148,7 +150,7 @@ export function useGoToSearch(): (path: string) => void {
   }
 }
 
-/** El día que muestra `/comida`. */
+/** The day that `/comida` shows. */
 export function useShownDay(): { day: string; today: string } {
   const today = useToday()
   const [params] = useSearchParams()
@@ -157,16 +159,16 @@ export function useShownDay(): { day: string; today: string } {
   const pending = useSyncExternalStore(subscribe, backToToday)
   const param = params.get('dia')
 
-  // no en `useLayoutEffect`: al abrir, el router todavía no escucha y la redirección se pierde
+  // not in `useLayoutEffect`: on opening, the router is not listening yet and the redirect is lost
   useEffect(() => {
-    // lo recién anotado gana, una sola vez
+    // what was just logged wins, only once
     const keep = noted
     noted = false
     if (!backToToday()) return
     goBackToToday = false
     store(BACK_TO_TODAY, null)
     if (!keep && param !== null) navigate('/comida', { replace: true })
-    // una vez por cada vez que se muestra
+    // once for each time it is shown
   }, [pending, key])
 
   return { day: resolveDay(param, today), today }

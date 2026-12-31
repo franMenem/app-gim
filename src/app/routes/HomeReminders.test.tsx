@@ -1,4 +1,4 @@
-/** Lo de los avisos en Hoy. */
+/** What concerns reminders on "Hoy". */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Home } from './Home'

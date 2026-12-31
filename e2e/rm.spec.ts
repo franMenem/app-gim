@@ -7,12 +7,12 @@ import {
 } from './support'
 
 /*
- * El RM de punta a punta: la rutina pide porcentajes, se carga el RM, se entrena más pesado, el cierre propone subirlo
- * y el segundo dispositivo de la cuenta muestra los mismos kilos. También la semana de la rutina, que mueve esos
- * porcentajes. Puertos propios (cómo se arma, en `support.ts`).
+ * The 1RM end to end: the routine asks for percentages, the 1RM is entered, training is heavier, the closing screen
+ * offers to raise it and the account's second device shows the same kilos. Also the routine's week, which moves those
+ * percentages. Its own ports (the setup is in `support.ts`).
  */
 test.setTimeout(120_000)
-// comparten los puertos: de a uno
+// they share the ports: one at a time
 test.describe.configure({ mode: 'default' })
 
 const API_PORT = 8310
@@ -45,13 +45,13 @@ async function loadMax(page: Page, exercise: string, kg: string): Promise<void> 
   await card(page, exercise).getByRole('button', { name: 'Cargar RM' }).click()
   const sheet = page.getByRole('dialog', { name: `Tu RM de ${exercise}` })
   await sheet.getByLabel('RM (kg)').fill(kg)
-  // recién abierta la hoja ignora "Guardar RM": sería el segundo toque de un toque doble
+  // the sheet, just opened, ignores "Guardar RM": it would be the second tap of a double tap
   await page.waitForTimeout(DOUBLE_TAP_MS)
   await sheet.getByRole('button', { name: 'Guardar RM' }).click()
   await expect(sheet).toHaveCount(0)
 }
 
-/** Registra la serie que sigue con otro peso: mantenerla presionada abre el editor. */
+/** Logs the next set with another weight: pressing and holding it opens the editor. */
 async function liftNext(page: Page, kg: string): Promise<void> {
   const before = await count(page, 'setLogs')
   await page.getByRole('button', { name: /la que sigue/ }).click({ delay: 700 })
@@ -74,11 +74,11 @@ test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser 
     const box = (await locator.boundingBox())!
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
-  // dónde queda "Guardar RM", para poner "Cargar RM" justo ahí
+  // where "Guardar RM" ends up, to put "Cargar RM" right there
   await button.tap()
   const target = await center(save)
   await sheet.getByRole('button', { name: 'Cancelar' }).click()
-  // con lugar de sobra para desplazar la página en cualquier sentido
+  // with plenty of room to scroll the page in any direction
   await page.evaluate(() => { document.querySelector('main')!.style.paddingBlock = '100vh' })
   const from = await center(button)
   await page.evaluate((dy) => window.scrollBy(0, dy), from.y - target.y)
@@ -116,7 +116,7 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
   await loadMax(page, 'Sentadilla', '61')
   await expect(squat.getByText('75% de tu RM de 61 kg')).toBeVisible()
   await expect(squat.getByRole('button', { name: 'Serie 1, la que sigue: 45 kg por 5' })).toBeVisible()
-  // por semanas: la primera pide 70%. El que no sigue está plegado
+  // by weeks: the first asks for 70%. The one that is not up next is collapsed
   await page.getByRole('button', { name: /Press banca/ }).click()
   await loadMax(page, 'Press banca', '40')
   await expect(card(page, 'Press banca').getByText('70% de tu RM de 40 kg')).toBeVisible()
@@ -141,7 +141,7 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
 
   await startDay(page, 'lunes')
   await expect(squat.getByText('75% de tu RM de 64 kg')).toBeVisible()
-  // los kilos salen del RM, no de los 55 de la sesión anterior
+  // the kilos come from the 1RM, not from the 55 of the previous session
   await expect(squat.getByRole('button', { name: 'Serie 1, la que sigue: 47,5 kg por 5' })).toBeVisible()
   await page.getByRole('button', { name: 'Descartar sesión' }).click()
 
@@ -181,12 +181,12 @@ const byWeeks = {
   ),
 }
 
-/** Ni la página ni `box` se desbordan de costado, y nada adentro de `box` queda cortado. */
+/** Neither the page nor `box` overflows sideways, and nothing inside `box` is cut off. */
 async function fits(page: Page, box: Locator): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   const cut = await box.evaluate((root) => {
     const edge = root.getBoundingClientRect()
-    // un `<wbr>` no tiene caja: sus medidas son todas 0 y parecería que se sale
+    // a `<wbr>` has no box: its measurements are all 0 and it would look like it sticks out
     return [root, ...Array.from(root.querySelectorAll('*:not(wbr)'))]
       .filter((el) => {
         const { left, right } = el.getBoundingClientRect()
@@ -197,7 +197,7 @@ async function fits(page: Page, box: Locator): Promise<void> {
   expect(cut).toEqual([])
 }
 
-/** Deja la rutina como la deja la actualización: sin semana elegida. La app no lo nota hasta recargar. */
+/** Leaves the routine as the update leaves it: with no week chosen. The app does not notice until reloading. */
 async function forgetWeek(page: Page): Promise<void> {
   await page.evaluate(
     (dbName) =>
@@ -220,7 +220,7 @@ async function forgetWeek(page: Page): Promise<void> {
   await page.reload()
 }
 
-/** Los botones de `box` miden al menos 44 px de lado. */
+/** The buttons in `box` are at least 44 px on each side. */
 async function tappable(box: Locator): Promise<void> {
   for (const button of await box.getByRole('button').all()) {
     const { width, height } = (await button.boundingBox())!
@@ -229,7 +229,7 @@ async function tappable(box: Locator): Promise<void> {
 }
 
 test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
-  // todo el recorrido a 320 px desde el principio
+  // the whole e2e test at 320 px from the beginning
   const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   expect(await page.evaluate(() => window.innerWidth)).toBe(320)
   await enterAs(page, 'ana')
@@ -270,7 +270,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(question).toContainText('Completaste los 2 días de la semana 1.')
   await fits(page, question)
   await tappable(question)
-  // sigue ahí aunque se cierre la app
+  // still there even if the app is closed
   await page.reload()
   await question.getByRole('button', { name: 'Pasar a la semana 2' }).tap()
   await expect(question).toHaveCount(0)
@@ -281,11 +281,11 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(card(page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 75 kg por 5' })).toBeVisible()
   await tickNext(page)
   await finishSession(page)
-  // cada entrenamiento quedó con la semana con la que se hizo
+  // each workout kept the week it was done with
   const weeks = async (on: Page) => (await dump(on)).sessions.map((s) => s.week).sort()
   expect(await weeks(page)).toEqual([1, 1, 2])
 
-  // sin semana elegida, como al actualizar: la pregunta
+  // with no week chosen, as on update: the question
   await forgetWeek(page)
   const which = page.getByRole('region', { name: 'Qué semana te toca' })
   await expect(which).toContainText('1 de 3')
@@ -296,7 +296,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await which.getByRole('button', { name: 'Listo' }).tap()
   await expect(page.getByText('Rutina activa · Semana 3 de 3')).toBeVisible()
 
-  // en la última, repetir el ciclo pide confirmar
+  // on the last one, repeating the cycle asks for confirmation
   await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
   const back = page.getByRole('button', { name: 'Volver a la semana 1' })
   const confirmation = page.getByRole('group', { name: 'Los días hechos dejan de contar.' })
@@ -310,7 +310,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(week).toContainText('1 de 3')
   await expect(back).toHaveCount(0)
 
-  // el otro dispositivo de la cuenta recibe la semana, el corte y la de cada entrenamiento
+  // the account's other device receives the week, the cut and each workout's week
   await page.goto('/cuenta')
   await allSaved(page)
   const computer = await Device.open(browser, 'computer', 4312, API)
@@ -342,8 +342,8 @@ test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ br
 })
 
 /**
- * Ningún renglón de texto dentro de `box` se sale de `box` ni de la pantalla. Se mide el texto y no las cajas: una
- * palabra larga se sale de su caja sin agrandarla.
+ * No line of text inside `box` sticks out of `box` or of the screen. The text is measured, not the boxes: a
+ * long word sticks out of its box without enlarging it.
  */
 async function textFits(box: Locator): Promise<void> {
   const cut = await box.evaluate((root) => {
@@ -360,7 +360,7 @@ async function textFits(box: Locator): Promise<void> {
     }
     return out
   })
-  // `soft`: si se corta en más de un lugar, que se vean todos
+  // `soft`: if it is cut in more than one place, let them all show
   expect.soft(cut).toEqual([])
 }
 
@@ -390,7 +390,7 @@ test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async
   await expect.poll(async () => (await dump(page)).setLogs.map((l) => l.weightKg).sort()).toEqual([42.5, 45, 50])
 
   const bench = card(page, 'Press banca')
-  // sin RM se muestra el texto escrito
+  // with no 1RM the written text is shown
   await expect(bench.getByText(`Objetivo ${LONG}`)).toBeVisible()
   await textFits(bench)
   await bench.getByRole('button', { name: 'Cargar RM' }).click()

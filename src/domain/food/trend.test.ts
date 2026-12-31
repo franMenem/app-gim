@@ -1,7 +1,7 @@
 import { entry, goal } from './testFixtures'
 import { barText, trend, trendStart, weekAverage } from './trend'
 
-const TODAY = '2026-12-30' // miércoles
+const TODAY = '2026-12-30' // Wednesday
 const ate = (day: string, kcal: number) => entry({ day, grams: kcal, kcalPer100: 100 })
 const EMPTY = 'Cuando anotes lo que comés, acá vas a ver cómo viene.'
 
@@ -36,15 +36,15 @@ describe('evolución: 2 semanas', () => {
 describe('evolución: 3 meses', () => {
   it('13 semanas de lunes a domingo, con el promedio de los días anotados', () => {
     const entries = [
-      ate('2026-10-04', 9000), // domingo anterior a la primera semana
+      ate('2026-10-04', 9000), // Sunday before the first week
       ate('2026-10-05', 1000), ate('2026-10-11', 2001),
-      ate('2026-12-27', 1800), // domingo
+      ate('2026-12-27', 1800), // Sunday
       ate('2026-12-28', 2000), ate(TODAY, 5000),
     ]
     const { bars } = trend('weeks', entries, [], TODAY)
     expect(bars).toHaveLength(13)
     expect(bars[0]).toEqual({ from: '2026-10-05', to: '2026-10-11', kcal: 1501, isToday: false })
-    expect(bars[1].kcal).toBeUndefined() // semana sin anotaciones
+    expect(bars[1].kcal).toBeUndefined() // week with no entries
     expect(bars[11].kcal).toBe(1800)
     expect(bars[12]).toEqual({ from: '2026-12-28', to: '2027-01-03', kcal: 2000, isToday: false })
   })

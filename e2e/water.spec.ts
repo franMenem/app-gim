@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
 import { allSaved, closeDevices, count, Device, dump, enterAs, kill, startApi, uploaded } from './support'
 
-/* Agua de punta a punta: build de producción, servidor de verdad y dos dispositivos (cómo se arma, en `support.ts`). */
+/* Water end to end: production build, real server and two devices (the setup is in `support.ts`). */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
@@ -13,10 +13,10 @@ const USER = 'duenia'
 let api: ChildProcess | undefined
 let timezoneId: string
 
-/** Una zona donde ahora es cerca del mediodía: la corrida nunca cruza la medianoche, sea cual sea la hora. */
+/** A time zone where it is now about noon: the run never crosses midnight, whatever time it is. */
 const noonZone = (now = new Date()): string => {
   const behind = now.getUTCHours() - 12
-  return `Etc/GMT${behind < 0 ? behind : `+${behind}`}` // en `Etc`, el signo va al revés
+  return `Etc/GMT${behind < 0 ? behind : `+${behind}`}` // in `Etc`, the sign is reversed
 }
 
 test.beforeEach(async () => {
@@ -29,16 +29,16 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-/** Un dispositivo ya adentro de la cuenta, mirando Hoy. */
+/** A device already signed in to the account, looking at "Hoy". */
 async function connected(browser: Browser, kind: keyof typeof APP_PORTS): Promise<Device> {
   const device = await Device.open(browser, kind, APP_PORTS[kind], `http://127.0.0.1:${API_PORT}`, undefined, { timezoneId })
   await enterAs(device.page, USER)
-  await device.page.goto('/') // entrar deja en Cuenta
+  await device.page.goto('/') // signing in leaves you on "Cuenta"
   return device
 }
 
 const card = (page: Page) => page.getByRole('region', { name: 'Agua' })
-/** El total en cero: sin ancla, "0 ml" también está dentro de "250 ml". */
+/** The total at zero: without the anchor, "0 ml" is also inside "250 ml". */
 const NOTHING = /(?<![\d.])0 ml de 2\.000/
 const glass = (page: Page) => page.getByRole('button', { name: 'Sumar un vaso, 250 ml' })
 const bottle = (page: Page) => page.getByRole('button', { name: 'Sumar una botella, 500 ml' })
@@ -59,14 +59,14 @@ test('objetivo, sumar, deshacer y borrar, y lo mismo en el otro dispositivo', as
   await glass(iphone.page).click()
   await bottle(iphone.page).click()
   await expect(card(iphone.page)).toContainText('750 ml de 2.000')
-  expect(await height()).toBe(empty) // "Deshacer" no corre lo de abajo
+  expect(await height()).toBe(empty) // "Deshacer" does not shift what is below
   await iphone.page.getByRole('button', { name: 'Deshacer último: 500 ml' }).click()
   await expect(card(iphone.page)).toContainText('250 ml de 2.000')
 
   await iphone.page.getByRole('link', { name: 'Ver más' }).click()
   const remove = iphone.page.getByRole('button', { name: /^Borrar/ })
   await remove.click()
-  await iphone.page.waitForTimeout(700) // un segundo toque enseguida es el mismo gesto
+  await iphone.page.waitForTimeout(700) // a second tap right away is the same gesture
   await iphone.page.getByRole('button', { name: /^Tocá otra vez para borrar/ }).click()
   await expect(card(iphone.page)).toContainText(NOTHING)
   await expect.poll(() => count(iphone.page, 'waterLogs')).toBe(0)
@@ -125,7 +125,7 @@ test('capturas a 390 y 320 px con avisos, cartel de compra y agua, sin barra hor
       await page.goto(path)
       await expect(page.getByRole('main')).toBeVisible()
       if (path === '/') {
-        // el cartel de compra es lo último: llegando al final tiene que quedar entero por encima de la barra
+        // the purchase notice is last: on reaching the end it has to be entirely above the bar
         const buy = page.getByText(/Te queda Creatina para .* Comprá más\./)
         await expect(buy).toBeVisible()
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))

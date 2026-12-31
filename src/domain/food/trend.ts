@@ -5,23 +5,24 @@ import { goalFor } from './goal'
 import { formatInt } from './numbers'
 import { dayTotals } from './totals'
 
-/** 'days': 2 semanas. 'weeks': 3 meses. */
+/** 'days': 2 weeks. 'weeks': 3 months. */
 export type TrendRange = 'days' | 'weeks'
 /**
- * Sin `kcal` no hay barra; sin `goal`, la línea del objetivo se corta. `noTotal`: hay algo anotado sin calorías y
- * por eso no hay barra ('today': lo único es de hoy, que todavía no promedia). `partial`: la semana dejó días afuera.
+ * Without `kcal` there is no bar; without `goal`, the goal line breaks. `noTotal`: something is logged without calories
+ * and so there is no bar ('today': the only thing is from today, which does not average yet). `partial`: the week
+ * left days out.
  */
 export type TrendBar = { from: string; to: string; kcal?: number; goal?: number; isToday: boolean; noTotal?: 'day' | 'today'; partial?: true }
-/** `incomplete`: algún día a la vista no tiene total. */
+/** `incomplete`: some day in view has no total. */
 export type Trend = { bars: TrendBar[]; reference?: string; emptyText?: string; incomplete?: true }
-/** De lo anotado sin cantidad acá solo importa el día. */
+/** For what was logged without an amount, only the day matters here. */
 type Marked = ReadonlyArray<{ day: string }>
 
 const DAYS = 14
 const WEEKS = 13
 const AVERAGE_DAYS = 7
 
-/** Las kcal de cada día anotado. Un día con algo sin calorías no tiene total. */
+/** The kcal of each logged day. A day with something without calories has no total. */
 function kcalByDay(entries: readonly FoodEntry[], marked: ReadonlySet<string>): Map<string, number> {
   const byDay = new Map<string, FoodEntry[]>()
   for (const e of entries) if (!marked.has(e.day)) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e])
@@ -30,17 +31,17 @@ function kcalByDay(entries: readonly FoodEntry[], marked: ReadonlySet<string>): 
 
 const some = (days: ReadonlySet<string>, from: string, to: string): boolean => [...days].some((day) => day >= from && day <= to)
 
-/** Promedio de los días anotados entre `from` y `to`, ambos incluidos. */
+/** Average of the logged days between `from` and `to`, both inclusive. */
 function average(totals: Map<string, number>, from: string, to: string): { kcal?: number; days: number } {
   const values = [...totals].filter(([day]) => day >= from && day <= to).map(([, kcal]) => kcal)
   if (values.length === 0) return { days: 0 }
   return { kcal: Math.round(values.reduce((a, b) => a + b, 0) / values.length), days: values.length }
 }
 
-/** El primer día que miran las barras de 3 meses; alcanza también para las de 2 semanas y el promedio. */
+/** The first day the 3-month bars look at; it also covers the 2-week ones and the average. */
 export const trendStart = (today: string): string => addDays(weekStart(today), 7 * (1 - WEEKS))
 
-/** Lo que dice una barra al tocarla y a un lector de pantalla. */
+/** What a bar says when tapped and to a screen reader. */
 export function barText({ from, kcal, noTotal, partial }: TrendBar, range: TrendRange): string {
   const date = range === 'days' ? formatShortDate(toDate(from)) : `Semana del ${formatDayMonth(toDate(from))}`
   if (noTotal) return `${date}: ${noTotal === 'today' ? 'anotado hoy, todavía sin promedio' : 'anotado, sin total de calorías'}`
@@ -56,7 +57,7 @@ export function trend(range: TrendRange, entries: readonly FoodEntry[], goals: r
 
   const week = (monday: string): TrendBar => {
     const sunday = addDays(monday, 6)
-    const yesterday = addDays(today, -1) // hoy no entra
+    const yesterday = addDays(today, -1) // today is not included
     const until = sunday < yesterday ? sunday : yesterday
     const { kcal } = average(totals, monday, until)
     const left = some(marked, monday, until)
@@ -82,7 +83,7 @@ export function trend(range: TrendRange, entries: readonly FoodEntry[], goals: r
   }
 }
 
-/** Los 7 días anteriores a hoy. */
+/** The 7 days before today. */
 export function weekAverage(entries: readonly FoodEntry[], today: string, marks: Marked = []): { kcal?: number; text: string } {
   const marked = new Set(marks.map((m) => m.day))
   const from = addDays(today, -AVERAGE_DAYS)

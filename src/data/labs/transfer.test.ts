@@ -41,7 +41,7 @@ describe('el traspaso al entrar', () => {
   test('sin análisis, la copia interna no los menciona: restaurarla no borra los de ahora', async () => {
     const [source, target] = [open(), open()]
     await createLabRepo(source).save(labData())
-    await move(source, target) // cuenta no dueña: nada viaja
+    await move(source, target) // non-owner account: nothing travels
     await source.runs.put({ id: 'r1', day: '2026-12-01', kind: 'continuous', createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z' } as never)
     await move(source, target)
     const [copy] = await target.snapshots.toArray()

@@ -1,4 +1,4 @@
-/** La sincronización contra `/api`. El pedido en sí está en `http.ts`. */
+/** Sync against `/api`. The request itself is in `http.ts`. */
 import type { Post } from './http'
 import type { SyncOutcome, SyncRequest, SyncResponse } from './protocol'
 
@@ -21,7 +21,7 @@ const isRow = (v: unknown) => isObject(v) && typeof v.id === 'string' && typeof 
 const isChange = (v: unknown) =>
   isObject(v) && typeof v.table === 'string' && (v.op === 'put' ? isRow(v.row) : v.op === 'delete' && isRow(v))
 
-/** Lo que llega se escribe en la base: si no tiene la forma del protocolo, no se usa nada. */
+/** What arrives is written to the database: if it does not have the protocol's shape, nothing is used. */
 function parseResponse(text: string): SyncResponse {
   let body: unknown
   try {

@@ -39,12 +39,12 @@ async function log(item: RoutineItem, setNumber: number, values: Partial<SetLog>
   })
 }
 
-/** Marca como hechas las `count` series de un ejercicio. */
+/** Marks the `count` sets of an exercise as done. */
 const finish = async (item: RoutineItem, count = item.sets) => {
   for (let n = 1; n <= count; n++) await log(item, n)
 }
 
-/** Sesión terminada el 6 de octubre, para probar la precarga con historial. */
+/** Session finished on 6 October, to test prefilling with history. */
 async function earlierSession(): Promise<Session> {
   const earlier: Session = {
     ...session, id: crypto.randomUUID(), startedAt: '2026-10-06T10:00:00.000Z', finishedAt: '2026-10-06T11:00:00.000Z',
@@ -283,7 +283,7 @@ describe('editar y destildar', () => {
     const done = await log(squat, 1, { weightKg: 70, reps: 5 })
     const { user } = renderDay()
 
-    // la serie se hizo hace instantes: se espera a que pase la ventana contra toques dobles
+    // the set was done moments ago: we wait for the double-tap window to pass
     await new Promise((r) => setTimeout(r, 700))
     await user.click(await within(await card('Back Squat')).findByRole('button', { name: 'Serie 1 hecha: 70 kg por 5' }))
     const dialog = await screen.findByRole('dialog', { name: 'Serie 1 · Back Squat' })
@@ -355,7 +355,7 @@ describe('editar y destildar', () => {
     fireEvent.pointerDown(cell)
     const dialog = await screen.findByRole('dialog', { name: 'Serie 2 · Back Squat' }, { timeout: 1500 })
     fireEvent.pointerUp(cell)
-    fireEvent.click(cell) // el toque que sigue al soltar no tilda la serie
+    fireEvent.click(cell) // the tap that follows the release does not tick the set
     expect(await repos.sessions.logsForSession(session.id)).toHaveLength(mobility.sets)
 
     await user.type(within(dialog).getByLabelText('Peso (kg)'), '80')
@@ -475,7 +475,7 @@ describe('navegación', () => {
     await finish(mobility)
     renderDay()
     expect(within(await card('Back Squat')).getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
-    expect(within(await card('Back Squat')).queryByRole('button', { name: 'Juntar con otro ejercicio' })).not.toBeInTheDocument() // pertenece a un par del archivo
+    expect(within(await card('Back Squat')).queryByRole('button', { name: 'Juntar con otro ejercicio' })).not.toBeInTheDocument() // belongs to a pair from the file
   })
 
   test('un ejercicio suelto sin series hechas ofrece Juntar con otro ejercicio', async () => {
@@ -592,7 +592,7 @@ describe('descartar la sesión', () => {
 describe('con otra rutina activa', () => {
   test('con otra rutina activa, la sesión abierta se puede seguir, descansar y terminar', async () => {
     await repos.routines.updateItem({ ...squat, groupKey: undefined, restSeconds: 90 })
-    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+    await repos.routines.importDraft(draft(), 'Otra rutina') // remains active
     await finish(mobility)
     const { user, currentPath } = renderScreen(`/dia/${tree.days[0].id}`, {
       '/': <div>Inicio</div>,
@@ -619,7 +619,7 @@ describe('con otra rutina activa', () => {
 })
 
 describe('la sincronización cambia la sesión abierta con la pantalla a la vista', () => {
-  /** Lo que hace `applyRemote` en un conflicto: la de acá se cierra y queda abierta otra, del mismo día. */
+  /** What `applyRemote` does on a conflict: the local one is closed and another one, of the same day, is left open. */
   const switchSession = () =>
     db.transaction('rw', db.sessions, async () => {
       await db.sessions.update(session.id, { finishedAt: new Date().toISOString() })
@@ -629,7 +629,7 @@ describe('la sincronización cambia la sesión abierta con la pantalla a la vist
   test('el editor abierto para la sesión anterior se cierra: nada se escribe en la nueva', async () => {
     const view = renderDay()
     const sets = await screen.findAllByRole('button', { name: /Serie 1/ })
-    fireEvent.pointerDown(sets[0]) // mantener presionada abre el editor
+    fireEvent.pointerDown(sets[0]) // long press opens the editor
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     await switchSession()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -671,7 +671,7 @@ describe('Rest con la sesión cambiada', () => {
     expect(await screen.findByRole('region', { name: 'Lo que sigue' })).toBeInTheDocument()
     expect(await screen.findByText(/serie 1 de 3 hecha|vuelta 1 de 3/)).toBeInTheDocument()
 
-    // como deja las cosas `applyRemote`: otra sesión abierta, del segundo día, y el descanso borrado aparte
+    // how `applyRemote` leaves things: another session open, of the second day, and the rest deleted separately
     await db.transaction('rw', db.sessions, async () => {
       await db.sessions.update(session.id, { finishedAt: new Date().toISOString() })
       await db.sessions.add({ ...session, id: 'otra', dayId: tree.days[1].id, startedAt: new Date().toISOString() })
@@ -759,11 +759,11 @@ describe('carga por porcentaje del RM', () => {
     expect(button).toHaveClass('h-11')
     await user.click(button)
     const dialog = within(await screen.findByRole('dialog', { name: 'Tu RM de Back Squat' }))
-    // 50 × 5 estima 58
+    // 50 × 5 estimates 58
     expect(dialog.getByLabelText('RM (kg)')).toHaveValue('58')
     expect(dialog.getByText('Estimado con 50 kg × 5')).toBeInTheDocument()
     expect(dialog.getByText('Tu carga (75%) va a ser de 42,5 kg.')).toBeInTheDocument()
-    // recién abierta la hoja ignora "Guardar RM"
+    // just opened, the sheet ignores "Guardar RM"
     await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(dialog.getByRole('button', { name: 'Guardar RM' }))
 
@@ -829,7 +829,7 @@ describe('carga por porcentaje del RM', () => {
       const jumpCard = within(await card('Box Jump'))
       expect(jumpCard.getByRole('button', { name: /Serie 1.*: 50 kg por 3/ })).toBeInTheDocument()
       expect(jumpCard.getByRole('button', { name: 'Serie 2: 60 kg por 3' })).toBeInTheDocument()
-      // sobra una serie: usa el último
+      // there is one extra set: it uses the last one
       expect(jumpCard.getByRole('button', { name: 'Serie 3: 60 kg por 3' })).toBeInTheDocument()
       expect(within(await card('Back Squat')).getByRole('button', { name: 'Serie 2: 45 kg por 5' })).toBeInTheDocument()
     })
@@ -861,7 +861,7 @@ describe('carga por porcentaje del RM', () => {
     await user.click(front.getByRole('button', { name: 'Cargar RM' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Tu RM de Front Squat' }))
     await user.type(dialog.getByLabelText('RM (kg)'), '40')
-    // recién abierta la hoja ignora "Guardar RM"
+    // just opened, the sheet ignores "Guardar RM"
     await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(dialog.getByRole('button', { name: 'Guardar RM' }))
     expect(await front.findByText('75% de tu RM de 40 kg')).toBeInTheDocument()
@@ -971,7 +971,7 @@ describe('carreras', () => {
     const { user } = renderDay()
 
     const set = await within(await card('Press Militar')).findByRole('button', { name: 'Serie 1, la que sigue: 30 kg por 8' })
-    // lo que se cuenta de la vez anterior sigue siendo la última, aunque no tenga valores
+    // what is shown about the previous time is still the latest one, even if it has no values
     expect(screen.getByText(`La vez anterior (${formatShortDate('2026-10-06T10:00:00.000Z')}): Hecho`)).toBeInTheDocument()
     await user.click(set)
     await waitFor(async () => expect((await repos.sessions.logsForSession(session.id)).filter((l) => l.itemId === press.id))

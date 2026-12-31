@@ -19,7 +19,7 @@ const FIRST_BATCH = [
   'Spanish Squat isométrico (banda detrás de las rodillas)',
 ]
 
-/** Todas las poses y 240 instantes del bucle. */
+/** Every pose and 240 instants of the loop. */
 function frames(figure: Figure): Frame[] {
   const total = cycleSeconds(figure)
   return [
@@ -30,18 +30,18 @@ function frames(figure: Figure): Frame[] {
 
 const distance = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-/** Distancia de un punto a un segmento. */
+/** Distance from a point to a segment. */
 function toSegment(p: Pt, a: Pt, b: Pt): number {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
   const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
   return distance(p, [a[0] + dx * t, a[1] + dy * t])
 }
 
-// Estas pruebas revisan cientos de miles de puntos, y un `expect` por punto que pasa cuesta minutos en GitHub. En los
-// bucles sobre instantes la condición se calcula acá y el `expect` se llama solo cuando no se cumple, para que falle
-// con su mensaje de siempre. Cada condición es la misma que evalúa su `expect` (con `!`, así un NaN también falla).
+// These tests check hundreds of thousands of points, and one passing `expect` per point takes minutes on GitHub. In
+// the loops over instants the condition is computed here and `expect` is called only when it does not hold, so that it
+// fails with its usual message. Each condition is the same one its `expect` evaluates (with `!`, so a NaN fails too).
 
-/** Cada miembro con el largo que le toca: el suyo, acortado solo por el escorzo que declare la pose. */
+/** Each limb with the length it should have: its own, shortened only by the foreshortening the pose declares. */
 function segments(s: Skeleton, pose: Pose): Array<[number, number]> {
   return (['near', 'far'] as const).flatMap((side): Array<[number, number]> => {
     const near = side === 'near'
@@ -67,7 +67,7 @@ describe.each(BODIES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
     for (const frame of frames(figure)) {
       for (const [actual, expected] of segments(solve(figure, frame.pose!), frame.pose!)) {
         const length = expected * (figure.scale ?? 1)
-        // toBeCloseTo(length, 4): la diferencia es menor que 10⁻⁴ / 2.
+        // toBeCloseTo(length, 4): the difference is less than 10⁻⁴ / 2.
         if (!(Math.abs(length - actual) < 10 ** -4 / 2)) expect(actual).toBeCloseTo(length, 4)
       }
     }
@@ -112,11 +112,11 @@ describe.each(FIGURES.map((f) => [f.name, f] as const))('%s', (_, figure) => {
         const margin = (shape.type === 'circle' ? shape.r : 0) + shape.width / 2
         for (const [x, y] of points) {
           const inside = x - margin >= 0 && x + margin <= VIEWBOX.width && y - margin >= 0
-          // la zona a cuidar es una marca, no un objeto: puede asomar bajo el piso
+          // the area to protect is a mark, not an object: it may stick out below the floor
           const aboveFloor = shape.tone === 'care' || figure.view === 'sketch' ? y + margin <= VIEWBOX.height : y + margin <= FLOOR_Y + 3
           if (!(inside && aboveFloor)) expect([false, shape.tone, Math.round(x), Math.round(y)]).toEqual([true, shape.tone, Math.round(x), Math.round(y)])
           if (shape.tone !== 'floor') {
-            // margen de 2: el encuadre se calcula con menos instantes que esta prueba
+            // margin of 2: the framing is computed with fewer instants than this test
             if (!(x >= box.x - 2)) expect(x).toBeGreaterThanOrEqual(box.x - 2)
             if (!(x <= box.x + box.width + 2)) expect(x).toBeLessThanOrEqual(box.x + box.width + 2)
             if (!(y >= box.y - 2)) expect(y).toBeGreaterThanOrEqual(box.y - 2)
@@ -155,7 +155,7 @@ describe('catálogo', () => {
   })
 
   test('todo ejercicio principal del CSV tiene croquis, salvo las excepciones anotadas', () => {
-    /** Nombre del CSV → por qué no tiene dibujo. */
+    /** CSV name → why it has no drawing. */
     const EXCEPTIONS: Record<string, string> = {}
     const parsed = parseRoutineCsv(readFileSync('data/rutina-demo.csv', 'utf8'))
     if (!parsed.ok) throw new Error('El CSV de la rutina no se pudo leer')
@@ -245,7 +245,7 @@ describe('catálogo', () => {
     'Monster walk lateral con banda', 'Caminata lateral con minibanda en las rodillas', 'Lateral Step-Down', 'Lateral Lunge excéntrico',
     'Estocada lateral con peso corporal y ida corta, pie completo apoyado', 'Elevaciones laterales', 'Cossack Squat',
   ])('en %s ninguna rodilla se mete hacia adentro', (name) => {
-    /** Cuánto se sale la rodilla de la línea cadera→tobillo (positivo: a la derecha). */
+    /** How far the knee sticks out from the hip→ankle line (positive: to the right). */
     const out = (hip: Pt, knee: Pt, ankle: Pt) => knee[0] - (hip[0] + ((ankle[0] - hip[0]) * (knee[1] - hip[1])) / (ankle[1] - hip[1]))
     for (const s of skeletons(body(name))) {
       expect(out(s.nearHip, s.nearKnee, s.nearAnkle)).toBeGreaterThan(-1.5)
@@ -264,7 +264,7 @@ describe('catálogo', () => {
     for (const name of NEW_BATCH) expect(findFigure(name)?.name, name).toBe(name)
   })
 
-  /** El pie toca el piso (y = 180) con el tobillo o con la punta. */
+  /** The foot touches the floor (y = 180) with the ankle or with the toe. */
   const onFloor = (ankle: Pt, toe: Pt) => Math.max(ankle[1], toe[1]) >= 175
 
   test.each(['Caminata suave', 'Caminata rápida', 'Marcha de carrera contra la pared'])('en %s siempre hay un pie apoyado', (name) => {
@@ -277,7 +277,7 @@ describe('catálogo', () => {
   })
 
   test.each(['Pasadas en cinta inclinada', 'Pasadas en subida', 'Aceleraciones progresivas en subida'])('en %s ningún pie atraviesa la cuesta', (name) => {
-    /** La superficie en subida: 152 de alto en x = 120 y 1 de subida cada 4 de avance. */
+    /** The surface going uphill: 152 high at x = 120 and it rises 1 for every 4 of advance. */
     const slope = (x: number) => 152 - (x - 120) / 4
     for (const s of skeletons(body(name))) {
       for (const [x, y] of [s.nearAnkle, s.nearToe, s.farAnkle, s.farToe]) expect(y).toBeLessThanOrEqual(slope(x) + 0.5)
@@ -643,7 +643,7 @@ describe('catálogo', () => {
     expect(body('Step-down frontal desde un cajón de 15 cm').cues.join(' ')).toContain('hacia adentro')
   })
 
-  /** Grados que se levanta el segmento desde la horizontal. */
+  /** Degrees the segment rises from horizontal. */
   const lift = (from: Pt, to: Pt) => (Math.atan2(from[1] - to[1], Math.abs(to[0] - from[0])) * 180) / Math.PI
 
   test('en los espinales en el piso se sube poco: brazos, pecho y piernas entre 0 y 15 grados', () => {
@@ -654,7 +654,7 @@ describe('catálogo', () => {
         expect(angle).toBeGreaterThan(-0.5)
         expect(angle).toBeLessThanOrEqual(15)
       }
-      // la cabeza sigue al tronco o mira al piso: nunca tirada atrás
+      // the head follows the torso or faces the floor: never thrown back
       expect(lift(s.shoulder, s.head)).toBeLessThanOrEqual(lift(s.hip, s.shoulder) + 0.5)
     }
     for (const angle of parts(solve(superman, superman.poses[superman.still]))) expect(angle).toBeGreaterThanOrEqual(10)

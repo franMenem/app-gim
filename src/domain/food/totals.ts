@@ -12,12 +12,12 @@ export const MEALS: ReadonlyArray<{ id: Meal; label: string }> = [
 export const entryKcal = (entry: Pick<FoodEntry, 'grams' | 'kcalPer100'>): number =>
   Math.round((entry.grams * entry.kcalPer100) / 100)
 
-/** Sin `protein`, ningún alimento tiene el dato; con `atLeast`, a alguno le falta. */
+/** Without `protein`, no food has the data; with `atLeast`, some are missing it. */
 export type Totals = { kcal: number; protein?: { grams: number; atLeast: boolean } }
 
-/** `unknown`: cuántas cosas anotadas sin cantidad hay, que no tienen ningún dato. */
+/** `unknown`: how many things were logged without an amount, which have no data at all. */
 export function dayTotals(entries: ReadonlyArray<Pick<FoodEntry, 'grams' | 'kcalPer100' | 'proteinPer100'>>, unknown = 0): Totals {
-  // Se suman los enteros que se ven; las proteínas se redondean recién al final.
+  // The integers shown are what gets added; protein is rounded only at the end.
   const kcal = entries.reduce((sum, e) => sum + entryKcal(e), 0)
   const known = entries.filter((e) => e.proteinPer100 !== undefined)
   if (known.length === 0) return { kcal }
@@ -27,7 +27,7 @@ export function dayTotals(entries: ReadonlyArray<Pick<FoodEntry, 'grams' | 'kcal
 
 export type MealGroup = { meal: Meal | 'other'; label: string; entries: FoodEntry[] }
 
-/** Las cuatro comidas en orden y, solo si hay, "Otras" con las que la app no conoce. */
+/** The four meals in order and, only if there are any, "Otras" with those the app does not know. */
 export function byMeal(entries: readonly FoodEntry[]): MealGroup[] {
   const sorted = [...entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const groups: MealGroup[] = MEALS.map(({ id, label }) => ({ meal: id, label, entries: sorted.filter((e) => e.meal === id) }))

@@ -1,7 +1,7 @@
 /*
- * Lo común de los recorridos con servidor: la API en Python con un Postgres
- * temporal (`scripts/e2e_server.py`) y navegadores con el build de producción. Cada uno tiene su propio
- * `vite preview`, así "quedarse sin señal" es apagar el suyo: la app sale del service worker y `/api` no responde.
+ * What the e2e tests with a server have in common: the Python API with a temporary Postgres
+ * (`scripts/e2e_server.py`) and browsers with the production build. Each one has its own `vite preview`, so "going
+ * offline" is shutting down its own: the app comes from the service worker and `/api` does not respond.
  */
 import { devices, expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -15,7 +15,7 @@ export const routineB = {
   mimeType: 'text/csv',
   buffer: Buffer.from('dia,bloque,ejercicio,series,reps\nViernes,Fuerza,Remo con mancuerna,3,10\n'),
 }
-export const PASSWORD = 'prueba-local-1' // la de scripts/e2e_server.py
+export const PASSWORD = 'prueba-local-1' // the one from scripts/e2e_server.py
 export const GUEST = 'app-gimnasio'
 export const NO_ROUTINES = 'Todavía no tenés rutinas.'
 export const TABLES = [
@@ -42,7 +42,7 @@ export async function kill(child: ChildProcess | undefined): Promise<void> {
   await exited(child)
 }
 
-/** La API en `port`, con las cuentas de prueba y una base vacía. */
+/** The API on `port`, with the test accounts and an empty database. */
 export async function startApi(port: number, env: Record<string, string> = {}): Promise<ChildProcess> {
   const health = `http://127.0.0.1:${port}/api/health`
   expect(await isUp(health), `el puerto ${port} ya está ocupado`).toBe(false)
@@ -53,7 +53,7 @@ export async function startApi(port: number, env: Record<string, string> = {}): 
   try {
     await expect.poll(() => isUp(health), { timeout: 30_000 }).toBe(true)
   } catch (error) {
-    await kill(api) // quien llama no lo recibió: no lo puede cerrar
+    await kill(api) // the caller did not receive it: it cannot close it
     throw error
   }
   return api
@@ -71,9 +71,9 @@ export async function closeDevices(): Promise<void> {
 }
 
 /**
- * Un paso entre `vite preview` y la API. Con `hold`, el servidor atiende la sincronización pero la respuesta, con su
- * cookie, queda en camino hasta que se llama a `send`. Con `cut`, `/api/sync` no llega (`page.route` no sirve: con un
- * service worker activo puede no interceptar).
+ * A hop between `vite preview` and the API. With `hold`, the server handles the sync but the response, with its
+ * cookie, stays in flight until `send` is called. With `cut`, `/api/sync` does not get through (`page.route` does not
+ * work: with an active service worker it may not intercept).
  */
 export async function slowSync(apiPort: number) {
   type Held = { cookie: string; send(): Promise<void> }
@@ -125,7 +125,7 @@ export class Device {
     return `http://localhost:${this.port}`
   }
 
-  /** `api` es a dónde manda `/api` su `vite preview`; `outDir`, qué carpeta sirve en lugar de `dist`. */
+  /** `api` is where its `vite preview` sends `/api`; `outDir`, which folder it serves instead of `dist`. */
   static async open(
     browser: Browser, kind: 'iphone' | 'computer', port: number, api: string, outDir?: string, options?: BrowserContextOptions,
   ): Promise<Device> {
@@ -138,15 +138,15 @@ export class Device {
       acceptDownloads: true,
       ...options,
     })
-    // sin la hoja de compartir del sistema, el respaldo se descarga
+    // without the system share sheet, the backup is downloaded
     await context.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
-    // en el WebKit de Linux de Playwright 1.65, getSubscription() deja la página congelada
+    // in the Linux WebKit of Playwright 1.65, getSubscription() leaves the page frozen
     await context.addInitScript(() => {
       if ('PushManager' in window) PushManager.prototype.getSubscription = () => Promise.resolve(null)
     })
     device.page = await context.newPage()
-    // la app queda instalada antes de empezar: el WebKit de Playwright deja el service worker clavado en "installing"
-    // si la página se recarga apenas dibuja
+    // the app is installed before starting: Playwright's WebKit leaves the service worker stuck at "installing"
+    // if the page reloads as soon as it renders
     await device.page.goto('/')
     await device.page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
     return device
@@ -162,7 +162,7 @@ export class Device {
     await expect.poll(() => isUp(this.origin), { timeout: 20_000 }).toBe(true)
   }
 
-  /** Sin señal. Antes, el service worker tiene que haber guardado la app. */
+  /** Offline. Before that, the service worker has to have saved the app. */
   async offline(): Promise<void> {
     await this.page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
     await kill(this.server)
@@ -175,14 +175,14 @@ export class Device {
   }
 }
 
-/** El nombre de la base que usa la página: la de la cuenta activa o, sin cuenta, el espacio sin cuenta. */
+/** The name of the database the page uses: that of the active account or, for a guest, the guest space. */
 export const activeDb = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const account = JSON.parse(localStorage.getItem('cuentaActiva') ?? 'null') as { id: string } | null
     return account ? `app-gimnasio:${account.id}` : 'app-gimnasio'
   })
 
-/** Las filas de una tabla, leídas directo de una base del navegador. Sin `db`, la de la cuenta activa. */
+/** The rows of a table, read directly from a browser database. Without `db`, that of the active account. */
 export async function rows(page: Page, table: string, db?: string): Promise<Array<Record<string, unknown>>> {
   return page.evaluate(
     ({ dbName, name }) =>
@@ -202,7 +202,7 @@ export async function rows(page: Page, table: string, db?: string): Promise<Arra
 
 export const count = async (page: Page, table: string, db?: string) => (await rows(page, table, db)).length
 
-/** Las tablas que se sincronizan (`TABLES`), enteras y ordenadas por id para poder compararlas. */
+/** The tables that are synced (`TABLES`), whole and sorted by id so they can be compared. */
 export async function dump(page: Page, db?: string): Promise<Dump> {
   const entries = await Promise.all(
     TABLES.map(async (t) => [t, (await rows(page, t, db)).sort((a, b) => String(a.id).localeCompare(String(b.id)))] as const),
@@ -210,7 +210,7 @@ export async function dump(page: Page, db?: string): Promise<Dump> {
   return Object.fromEntries(entries) as Dump
 }
 
-/** No queda nada por subir (tampoco nada rechazado). */
+/** Nothing left to upload (nothing rejected either). */
 export const uploaded = (page: Page) => expect.poll(() => count(page, 'outbox'), { timeout: 20_000 }).toBe(0)
 
 export async function allSaved(page: Page): Promise<void> {
@@ -218,13 +218,13 @@ export async function allSaved(page: Page): Promise<void> {
   await uploaded(page)
 }
 
-/** Completa usuario y contraseña en Entrar. No espera a cómo sale. */
+/** Fills in username and password on "Entrar". Does not wait to see how it turns out. */
 export async function signIn(page: Page, username: string, password = PASSWORD): Promise<void> {
   await page.goto('/')
   await fillSignIn(page, username, password)
 }
 
-/** Lo mismo, en la pantalla de Entrar que ya está abierta. */
+/** The same, on the "Entrar" screen that is already open. */
 export async function fillSignIn(page: Page, username: string, password = PASSWORD): Promise<void> {
   await page.getByLabel('Usuario', { exact: true }).fill(username)
   await page.getByLabel('Contraseña', { exact: true }).fill(password)
@@ -233,11 +233,14 @@ export async function fillSignIn(page: Page, username: string, password = PASSWO
 
 export const sections = (page: Page) => page.getByRole('navigation', { name: 'Secciones' })
 
-/** Adentro: la página ya se recargó en la base de la cuenta, está en Hoy y no queda nada por subir. Termina en Cuenta. */
+/**
+ * Inside: the page already reloaded on the account's database, is on "Hoy" and nothing is left to upload. Ends on
+ * "Cuenta".
+ */
 export async function entered(page: Page, username: string): Promise<void> {
   await expect(sections(page)).toBeVisible({ timeout: 20_000 })
   await expect(page).toHaveURL(/:\d+\/$/)
-  // sin recargar, para no cortar la primera sincronización
+  // without reloading, so as not to cut the first sync
   await sections(page).getByRole('link', { name: 'Mis rutinas' }).click()
   await page.getByRole('link', { name: 'Tu cuenta' }).click()
   await expect(page.getByText(username, { exact: true })).toBeVisible()
@@ -249,7 +252,7 @@ export async function enterAs(page: Page, username: string, password = PASSWORD)
   await entered(page, username)
 }
 
-/** Entrar, ya recargada, sin barra y sobre el espacio sin cuenta. */
+/** "Entrar", already reloaded, without the bar and on the guest space. */
 export async function signedOut(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
   await expect(sections(page)).toHaveCount(0)
@@ -279,15 +282,15 @@ export async function importRoutine(page: Page, file: Parameters<ReturnType<Page
 const SEED = { id: 'siembra', username: 'siembra', isOwner: false }
 
 /**
- * Deja datos en el espacio sin cuenta, donde ya no se puede usar la app: `steps` corre con una cuenta de mentira (la
- * app anda igual con el acceso vencido) y sus filas se suman a `app-gimnasio`, así son las que arma la app de verdad.
- * Termina en Entrar, recargada: lo escrito por fuera de Dexie no se ve hasta entonces.
+ * Leaves data in the guest space, where the app can no longer be used: `steps` runs with a fake account (the
+ * app works the same with expired access) and its rows are added to `app-gimnasio`, so they are the ones the real app
+ * builds. Ends on "Entrar", reloaded: what is written from outside Dexie is not visible until then.
  */
 export async function seedGuest(page: Page, steps: () => Promise<unknown>): Promise<void> {
   const signInButton = page.getByRole('button', { name: 'Entrar', exact: true })
-  await page.goto('/') // carga limpia, por si la prueba dejó `localStorage` pisado
+  await page.goto('/') // clean load, in case the test left `localStorage` overwritten
   await expect(signInButton).toBeVisible()
-  // la tiene que haber creado la app: abrirla desde acá la dejaría sin tablas
+  // the app has to have created it: opening it from here would leave it without tables
   await expect.poll(() => page.evaluate(async (name) => (await indexedDB.databases()).some((d) => d.name === name), GUEST)).toBe(true)
   await page.evaluate((account) => localStorage.setItem('cuentaActiva', JSON.stringify(account)), SEED)
   await page.reload()
@@ -323,7 +326,7 @@ export async function seedGuest(page: Page, steps: () => Promise<unknown>): Prom
   await expect(signInButton).toBeVisible()
 }
 
-/** Tilda la serie que sigue y, si ese ejercicio tiene descanso, lo saltea. */
+/** Ticks the next set and, if that exercise has a rest, skips it. */
 export async function tickNext(page: Page): Promise<void> {
   const before = await count(page, 'setLogs')
   await page.getByRole('button', { name: /la que sigue/ }).click()
@@ -339,12 +342,13 @@ export async function tickNext(page: Page): Promise<void> {
 }
 
 /**
- * Opciones para que un teléfono nazca con ese tamaño. No se achica ni se agranda con la app abierta: en Linux, WebKit
- * deja la página con el zoom del ancho anterior (`innerWidth` 475 con la página a 320) y recargar no siempre lo arregla.
+ * Options for a phone to start out at that size. It is not shrunk or enlarged with the app open: on Linux, WebKit
+ * leaves the page with the zoom of the previous width (`innerWidth` 475 with the page at 320) and reloading does not
+ * always fix it.
  */
 export const sized = (width: number, height: number) => ({ viewport: { width, height }, screen: { width, height } })
 
-/** La pantalla no se corre de costado, medido contra el ancho del teléfono y no contra el que informe la página. */
+/** The screen does not shift sideways, measured against the phone's width and not against what the page reports. */
 export async function noSideScroll(page: Page, where?: string): Promise<void> {
   const { width } = page.viewportSize()!
   expect(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]), where).toEqual([width, width])

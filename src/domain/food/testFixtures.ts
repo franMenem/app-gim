@@ -1,7 +1,7 @@
 import type { CalorieGoal, CustomFood, FoodEntry } from '../types'
 import type { Food } from './types'
 
-/** Datos inventados: las pruebas no dependen de la tabla que viaja con la app. */
+/** Made-up data: the tests do not depend on the table that ships with the app. */
 const stamp = '2026-01-01T00:00:00.000Z'
 
 export function entry(over: Partial<FoodEntry> = {}): FoodEntry {

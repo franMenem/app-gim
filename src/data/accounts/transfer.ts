@@ -1,12 +1,12 @@
 /**
- * Traspaso de los datos de una base del dispositivo (el espacio sin cuenta, o la base de una cuenta que se creó de
- * nuevo) a la base de una cuenta. No decide cuándo correr. Los pasos van en este orden: `reserve` en el origen,
- * `copyInto` al destino, activar la cuenta y `finishTransfer`. Si `copyInto` falla, va
- * `restoreReserve` con lo que devolvió `reserve`.
+ * Transfer of the data of one database on the device (the guest space, or the database of an account that was created
+ * again) to the database of an account. It does not decide when to run. The steps go in this order: `reserve` on the
+ * source, `copyInto` to the destination, activate the account and `finishTransfer`. If `copyInto` fails, run
+ * `restoreReserve` with what `reserve` returned.
  *
- * Origen y destino son bases distintas, sin transacción común: la app se puede cerrar entre dos pasos. Por eso el
- * origen anota qué filas son de quién (`transfer:<cuenta>`) y el destino de dónde vinieron (`transferFrom`). Se puede
- * repetir cualquier paso.
+ * Source and destination are different databases, with no common transaction: the app can close between two steps.
+ * So the source records which rows belong to whom (`transfer:<cuenta>`) and the destination where they came from
+ * (`transferFrom`). Any step can be repeated.
  */
 import { readNotes } from '../sync/outbox'
 import { backupOf, OpenSessionError } from '../backupService'
@@ -19,12 +19,15 @@ import { settleConflicts } from '../sync/apply'
 import type { Row } from '../sync/protocol'
 import { nextStamp, sawStamp, SYNCED_TABLES, TRANSFER_FROM, TRANSFER_PREFIX, trackPut, type SyncedTable } from '../sync/track'
 
-/** `diet`: hay una dieta o pautas; `marks`: anotados sin calorías; `runs`: carreras; `profile`: lesiones, pesos y marcas; `labs`: análisis. Faltan si no hay. */
+/**
+ * `diet`: there is a diet or guidelines; `marks`: entries without calories; `runs`: runs; `profile`: injuries,
+ * bodyweights and marked exercises; `labs`: lab reports. Absent if there are none.
+ */
 type Counts = { routines: number; sessions: number; sets: number; diet?: boolean; marks?: number; runs?: number; profile?: number; labs?: number }
-/** `reserved`: hay un traspaso a medias para esta cuenta. `free`: lo que no reservó nadie. */
+/** `reserved`: there is a half-done transfer for this account. `free`: what nobody reserved. */
 export type Offer = { reserved: boolean; free: Counts | null }
-/** `at` identifica esta versión de la lista: cambia con ella. */
-export type Reserve = { at: string; rows: Array<[SyncedTable, string, string]> } // tabla, id, updatedAt
+/** `at` identifies this version of the list: it changes with it. */
+export type Reserve = { at: string; rows: Array<[SyncedTable, string, string]> } // table, id, updatedAt
 
 type From = { name: string; at: string }
 type Rows = Record<SyncedTable, Row[]>
@@ -38,7 +41,7 @@ async function readReserve(db: GymDb, accountId: string): Promise<Reserve | unde
   return stored && (JSON.parse(stored.value) as Reserve)
 }
 
-/** De qué fila cuelga cada una: va de la rutina hacia abajo, así la cadena se resuelve de una pasada. */
+/** Which row each one hangs from: it goes from the routine downwards, so the chain is resolved in one pass. */
 const HANGS_FROM = [
   ['routineDays', 'routines', 'routineId'],
   ['routineItems', 'routineDays', 'dayId'],
@@ -49,8 +52,9 @@ const HANGS_FROM = [
 ] as const
 
 /**
- * De qué cuenta es cada fila tomada: la que figura en una reserva es de esa, y la que no figura pero cuelga de una
- * tomada (cargada después) es de la misma. Una sesión no cuelga de su rutina. Va dentro de una transacción.
+ * Which account each taken row belongs to: one listed in a reserve belongs to that one, and one not listed that
+ * hangs from a taken one (entered later) belongs to the same. A session does not hang from its routine. Runs inside
+ * a transaction.
  */
 async function takenRows(db: GymDb): Promise<Map<string, string>> {
   const owners = new Map<string, string>()
@@ -78,7 +82,7 @@ export async function offerFor(source: GymDb, accountId: string, isOwner = false
     const marks = await count('foodMarks')
     const runs = await count('runs')
     const profile = await count('injuries') + await count('bodyWeights') + await count('bodyweightExercises')
-    // los análisis solo pasan a la cuenta dueña
+    // lab reports only go to the owner account
     const labs = isOwner ? await count('labReports') : 0
     const free: Counts = {
       routines: await count('routines'), sessions: await count('sessions'), sets: await count('setLogs'),
@@ -92,20 +96,20 @@ export async function offerFor(source: GymDb, accountId: string, isOwner = false
 }
 
 /**
- * Paso 1. La reserva solo crece: se queda con todo lo que ya tenía (con las fechas de ahora), le suma lo que cuelga de
- * eso y, con `own+free`, lo que no tomó nadie. Devuelve la anterior. Los análisis solo entran en la de la cuenta dueña:
- * a otra no se llevan, no se copian ni se borran del origen.
+ * Step 1. The reserve only grows: it keeps everything it already had (with the current dates), adds what hangs from
+ * that and, with `own+free`, what nobody took. Returns the previous one. Lab reports only go into the owner account's:
+ * for any other account they are not taken, copied or deleted from the source.
  */
 export async function reserve(source: GymDb, accountId: string, what: 'own' | 'own+free', isOwner = false): Promise<Reserve | undefined> {
   return source.transaction('rw', [...synced(source), source.meta], async () => {
-    // acá adentro: la sesión se pudo haber abierto mientras se preguntaba
+    // inside here: the session may have been opened while being asked
     if (await findOpenSession(source)) throw new OpenSessionError()
     const previous = await readReserve(source, accountId)
     const rows: Reserve['rows'] = [...(previous?.rows ?? [])]
     for (const table of SYNCED_TABLES) {
       const own = rows.flatMap((row, i) => (row[0] === table ? [i] : []))
       const found = await source.table<Row, string>(table).bulkGet(own.map(i => rows[i][1]))
-      // la que ya no está conserva su lugar y su fecha: puede volver al restaurar un respaldo
+      // one that is gone keeps its place and its date: it can come back on restoring a backup
       own.forEach((i, n) => {
         const now = found[n]
         if (now) rows[i] = [table, now.id, now.updatedAt]
@@ -123,7 +127,7 @@ export async function reserve(source: GymDb, accountId: string, what: 'own' | 'o
       }
     }
     if (rows.length > 0 && JSON.stringify(rows) !== JSON.stringify(previous?.rows)) {
-      // `nextStamp` no repite nunca, ni en el mismo milisegundo ni después de borrar una reserva
+      // `nextStamp` never repeats, not even in the same millisecond or after deleting a reserve
       const next: Reserve = { at: await nextStamp(source), rows }
       await source.meta.put({ key: reserveKey(accountId), value: JSON.stringify(next) })
     }
@@ -131,7 +135,7 @@ export async function reserve(source: GymDb, accountId: string, what: 'own' | 'o
   })
 }
 
-/** Las filas reservadas que hoy existen en el origen. */
+/** The reserved rows that exist in the source today. */
 async function reservedRows(source: GymDb, reserved: Reserve): Promise<Rows> {
   const entries = []
   for (const table of SYNCED_TABLES) {
@@ -142,7 +146,7 @@ async function reservedRows(source: GymDb, reserved: Reserve): Promise<Rows> {
   return Object.fromEntries(entries) as Rows
 }
 
-/** Escribe y anota las filas que le ganan a lo que hay en el destino; a igualdad queda lo del destino. */
+/** Writes and records the rows that beat what is in the destination; on a tie the destination's stays. */
 async function merge(target: GymDb, table: SyncedTable, rows: Row[]): Promise<void> {
   const store = target.table<Row, string>(table)
   const local = await store.bulkGet(rows.map(r => r.id))
@@ -156,17 +160,17 @@ async function merge(target: GymDb, table: SyncedTable, rows: Row[]): Promise<vo
   await trackPut(target, table, wins)
 }
 
-/** Paso 2. Todo en una sola transacción del destino: o queda entero o no queda nada. */
+/** Step 2. All in a single destination transaction: either it all stays or nothing does. */
 export async function copyInto(source: GymDb, target: GymDb, accountId: string): Promise<void> {
-  // el origen se lee antes: adentro de la transacción del destino no se puede esperar a otra base
+  // the source is read first: inside the destination transaction you cannot wait on another database
   const read = await source.transaction('r', [...synced(source), source.meta], async () => {
     const reserved = await readReserve(source, accountId)
     return reserved && { at: reserved.at, rows: await reservedRows(source, reserved) }
   })
   if (!read) return
   const { at, rows } = read
-  const backup = backupOf(rows as unknown as Pick<BackupV1, SyncedTable>) // en la base `Row` son las filas enteras
-  // con la tabla vacía, restaurar la copia borraría los análisis que haya en ese momento
+  const backup = backupOf(rows as unknown as Pick<BackupV1, SyncedTable>) // in the database `Row`s are the whole rows
+  // with the table empty, restoring the copy would delete whatever lab reports there are at that moment
   if (backup.labReports?.length === 0) delete backup.labReports
   const snapshot = { id: `traspaso:${at}`, createdAt: backup.exportedAt, json: JSON.stringify(backup) }
   const from: From = { name: source.name, at }
@@ -181,13 +185,13 @@ export async function copyInto(source: GymDb, target: GymDb, accountId: string):
   })
 }
 
-/** Si falló el paso 2: la reserva vuelve a ser la de antes (nunca suelta lo que ya pudo haber llegado a la cuenta). */
+/** If step 2 failed: the reserve goes back to what it was (it never releases what may have reached the account). */
 export async function restoreReserve(source: GymDb, accountId: string, previous: Reserve | undefined): Promise<void> {
   if (previous) await source.meta.put({ key: reserveKey(accountId), value: JSON.stringify(previous) })
   else await source.meta.delete(reserveKey(accountId))
 }
 
-/** Borra las filas reservadas que no cambiaron y la reserva. Con `onlyAt`, solo si la reserva es esa. */
+/** Deletes the reserved rows that did not change, and the reserve. With `onlyAt`, only if the reserve is that one. */
 async function clearReserved(source: GymDb, accountId: string, onlyAt?: string): Promise<void> {
   await source.transaction('rw', [...synced(source), source.outbox, source.meta, source.snapshots], async () => {
     const reserved = await readReserve(source, accountId)
@@ -197,11 +201,11 @@ async function clearReserved(source: GymDb, accountId: string, onlyAt?: string):
     for (const table of SYNCED_TABLES) {
       const gone = rows[table].filter(r => r.updatedAt === stamps.get(rowKey(table, r.id))).map(r => r.id)
       const store = source.table<Row, string>(table)
-      // lo normal es que se vaya la tabla entera: vaciarla de una es mucho más rápido que fila por fila con índices
+      // normally the whole table goes: clearing it in one go is much faster than row by row with indexes
       if (gone.length === (await store.count())) await store.clear()
       else await store.bulkDelete(gone)
       await source.outbox.bulkDelete(gone.map(id => rowKey(table, id)))
-      // en una copia del origen quedarían donde borrar el análisis ya no llega
+      // in a copy of the source they would remain where deleting the lab report no longer reaches
       if (table === 'labReports') await forgetLabReports(source, new Set(gone))
     }
     await source.meta.delete(reserveKey(accountId))
@@ -209,8 +213,9 @@ async function clearReserved(source: GymDb, accountId: string, onlyAt?: string):
 }
 
 /**
- * Paso 4, al activar la cuenta y al arrancar en su base: si quedó sin vaciar el origen, se vacía. Si la reserva cambió después de la
- * copia tiene filas que no llegaron, así que no se toca: se copian al volver a entrar.
+ * Step 4, on activating the account and on startup on its database: if the source was left unemptied, it is emptied. If
+ * the reserve changed after the copy it has rows that did not arrive, so it is left alone: they are copied on
+ * signing in again.
  */
 export async function finishTransfer(db: GymDb, accountId: string, openDb: (name: string) => GymDb): Promise<void> {
   const stored = await db.meta.get(TRANSFER_FROM)

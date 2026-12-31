@@ -12,7 +12,7 @@ type Chosen =
 
 const DURATION_ERROR = 'La duración tiene que ser un número entero de semanas, 1 o más.'
 
-/** Duración en semanas: vacío = sin duración; si no es un entero ≥ 1, `invalid`. */
+/** Duration in weeks: empty = no duration; if it is not an integer ≥ 1, `invalid`. */
 function parseWeeks(text: string): { weeks?: number; invalid?: boolean } {
   const trimmed = text.trim()
   if (trimmed === '') return {}
@@ -42,7 +42,7 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       setChosen({ fileName: file.name, errors: [{ message }] })
       return
     } finally {
-      input.value = '' // permite volver a elegir el mismo archivo después de corregirlo
+      input.value = '' // allows choosing the same file again after fixing it
     }
     const result = parseRoutineCsv(text)
     if (result.ok) {

@@ -1,4 +1,4 @@
-/** Entrar: lo único que se ve sin cuenta en el dispositivo (salvo la página de un link). */
+/** "Entrar": the only thing seen without an account on the device (except a link's page). */
 import { useEffect, useRef, useState } from 'react'
 import { LoginForm } from '../../components/AccountForms'
 import { powerBox, warnBox } from '../../components/accountStyles'
@@ -19,13 +19,13 @@ export function SignIn() {
   const { question, doing, error } = actions
   const space = useGuestSpace()
   const open = space?.open
-  const [touched, setTouched] = useState(false) // se escribió o se pidió un respaldo
+  const [touched, setTouched] = useState(false) // something was typed or a backup was requested
   const [forgot, setForgot] = useState(false)
 
-  // Aplicar la versión nueva recarga la página: solo si no hay nada que se pueda perder.
+  // Applying the new version reloads the page: only if there is nothing that could be lost.
   usePendingUpdate(space && !open && !touched && !question && !doing)
 
-  // al cerrarse la pregunta o el entrenamiento se va el botón tocado: que el foco no quede en la nada
+  // when the question or the workout closes, the tapped button goes away: the focus must not end up nowhere
   const title = useRef<HTMLHeadingElement>(null)
   const boxed = question !== undefined || open !== undefined
   const wasBoxed = useRef(false)
@@ -55,7 +55,7 @@ export function SignIn() {
           actions={actions}
           onCancel={() => {
             actions.cancel()
-            setTouched(false) // el formulario vuelve vacío
+            setTouched(false) // the form comes back empty
           }}
         />
       ) : (
@@ -93,12 +93,12 @@ export function SignIn() {
   )
 }
 
-/** Quien no tenga cuenta ya no puede ver estos datos desde la app: acá se avisa y se pueden respaldar. */
+/** Whoever has no account can no longer see this data from the app: here they are warned and can back it up. */
 function GuestData({ sessionOpen, onBackup }: { sessionOpen: boolean; onBackup(): void }) {
   return (
     <section aria-label="Datos sin cuenta" className={`${powerBox} flex flex-col gap-2`}>
       <p className="m-0">En este teléfono hay datos cargados sin cuenta. Si son tuyos, los vas a poder sumar al entrar.</p>
-      {/* con un entrenamiento abierto el respaldo podría no poder restaurarse, así que no se ofrece ni se pide */}
+      {/* with an open workout the backup might not be restorable, so it is neither offered nor requested */}
       {!sessionOpen && (
         <>
           {isSafariNotInstalled() && (
@@ -120,7 +120,9 @@ function GuestBackup({ onUse }: { onUse(): void }) {
   const [failed, setFailed] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
 
-  /** Va directo desde el toque: el archivo ya está armado y `shareBackup` abre la hoja de compartir sin esperar nada. */
+  /**
+   * It goes straight from the tap: the file is already built and `shareBackup` opens the share sheet without waiting.
+   */
   function backup() {
     if (busy || !file) return
     onUse()

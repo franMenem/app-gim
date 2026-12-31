@@ -118,7 +118,7 @@ describe('formato', () => {
 
   test('150 renglones entran y 151 no', () => {
     const many = (count: number) => t.simple(...Array.from({ length: count }, (_, i) => t.row(`Dato ${i}`, '1', 260 + i * 3.6)))
-    // a 3,6 puntos ningún renglón comparte altura con otro
+    // 3.6 points apart, no row shares a height with another
     expect(rows(many(150))).toHaveLength(150)
     expect(reason(many(151))).toBe('row-count')
   })
@@ -435,7 +435,7 @@ describe('repetidos', () => {
     const found = reading(t.pages([
       t.sector('QUIMICA CLINICA', 223), t.study('GLUCOSA EN SANGRE', 241), ...t.row('RESULTADO', '1', 269), ...t.row('Glucosa', '2', 285),
     ]))
-    // el segundo se llama "<estudio> · <renglón>" porque el estudio tiene un RESULTADO: no chocan
+    // the second is called "<study> · <row>" because the study has a "RESULTADO": they do not clash
     expect(found.rows.map((r) => r.name)).toEqual(['Glucosa', 'GLUCOSA EN SANGRE · Glucosa'])
     const same = reading(t.simple(t.row('Alfa', '1', 269), t.row('Alfa:', '2', 285)))
     expect(same.rows.map((r) => [r.name, r.warnings])).toEqual([['Alfa', [repeated]], ['Alfa', [repeated]]])

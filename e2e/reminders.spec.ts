@@ -6,9 +6,9 @@ import {
 } from './support'
 
 /*
- * Los avisos de punta a punta, con las cuentas y el armado de `support.ts`. Van en serie porque comparten los puertos; cada
- * uno arranca con una base vacía. El reloj de cada teléfono arranca en un miércoles fijo y de ahí corre solo: con el
- * reloj detenido no avanzarían los reintentos ni la espera de "Sin subir todavía".
+ * Reminders end to end, with the accounts and the setup of `support.ts`. They run serially because they share ports;
+ * each one starts with an empty database. Each phone's clock starts on a fixed Wednesday and runs by itself from
+ * there: with a stopped clock neither the retries nor the "Sin subir todavía" wait would advance.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -17,14 +17,14 @@ const APP_PORT = 4320
 const API_PORT = 8320
 const API = `http://127.0.0.1:${API_PORT}`
 
-const NOW = new Date(2026, 11, 16, 10, 0) // miércoles
+const NOW = new Date(2026, 11, 16, 10, 0) // Wednesday
 const TODAY = '2026-12-16'
 const YESTERDAY = '2026-12-15'
 const AT_NOW = /10:0\d/
 const UNSYNCED = 'Sin subir todavía'
 const UNSYNCED_LINE = 'Lo que falta subir todavía no cambia lo que suena.'
 
-// el servidor de prueba hereda el entorno: acá tiene que estar sin la clave
+// the test server inherits the environment: here it has to be without the key
 delete process.env.VAPID_PRIVATE_KEY
 
 let api: ChildProcess | undefined
@@ -47,7 +47,7 @@ async function phone(browser: Browser, username = 'ana', options?: BrowserContex
   return device
 }
 
-/** Otro teléfono contra el mismo `vite preview`: cada contexto tiene su base, sus cookies y su service worker. */
+/** Another phone against the same `vite preview`: each context has its own database, cookies and service worker. */
 async function anotherPhone(browser: Browser, first: Device, username: string): Promise<Page> {
   const context = await browser.newContext({ ...devices['iPhone 13'], baseURL: first.origin })
   extra.push(context)
@@ -65,7 +65,7 @@ const takenButton = (scope: Page | ReturnType<typeof today>) => scope.getByRole(
 const undoButton = (scope: Page | ReturnType<typeof today>) => scope.getByRole('button', { name: /^Tomado a las .*deshacer$/ })
 const row = (page: Page, name: string) => mine(page).getByRole('listitem').filter({ hasText: name })
 
-/** Desde Avisos, por los botones de la app: sirve igual sin señal. */
+/** From "Avisos", through the app's buttons: it works the same offline. */
 async function addReminder(page: Page, name: string, time = '09:00'): Promise<void> {
   await page.getByRole('link', { name: 'Agregar aviso' }).click()
   await page.getByLabel('Qué te recuerdo').fill(name)
@@ -74,7 +74,7 @@ async function addReminder(page: Page, name: string, time = '09:00'): Promise<vo
   await expect(row(page, name)).toBeVisible()
 }
 
-/** Crea uno y lo deja subido, parado en Avisos. */
+/** Creates one and leaves it uploaded, standing on "Avisos". */
 async function withReminder(page: Page, name: string): Promise<string> {
   await page.goto('/avisos')
   await addReminder(page, name)
@@ -85,14 +85,14 @@ async function withReminder(page: Page, name: string): Promise<string> {
 const toToday = (page: Page) => page.getByRole('link', { name: 'Volver a Hoy' }).click()
 const toList = (page: Page) => page.getByRole('link', { name: 'Ver todos' }).click()
 
-/** Vuelve a la app, que al verse sincroniza. */
+/** Comes back to the app, which syncs on becoming visible. */
 async function comeBack(page: Page): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 }
 
 /**
- * Un teléfono que sabe de notificaciones: el WebKit de Playwright no puede suscribirse. El service worker es el de
- * verdad; solo se le cambia el `pushManager`.
+ * A phone that knows about notifications: Playwright's WebKit cannot subscribe. The service worker is the real
+ * one; only its `pushManager` is replaced.
  */
 async function fakePush(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -131,8 +131,8 @@ async function fakePush(page: Page): Promise<void> {
 type Sent = { method: string; path: string; body: unknown }
 
 /**
- * Contesta las rutas de avisos como si el servidor tuviera la clave, y anota lo que le llega. Se envuelve `fetch` en la
- * página porque con el service worker activo `page.route` no intercepta (ver `support.ts`).
+ * Answers the reminder routes as if the server had the key, and records what reaches it. `fetch` is wrapped in the
+ * page because with the service worker active `page.route` does not intercept (see `support.ts`).
  */
 async function fakeRoutes(page: Page): Promise<() => Promise<Sent[]>> {
   await page.addInitScript((publicKey) => {
@@ -147,7 +147,7 @@ async function fakeRoutes(page: Page): Promise<() => Promise<Sent[]>> {
       return new Response(null, { status: 204 })
     }
   }, randomBytes(65).toString('base64url'))
-  /** Lo que llegó desde la última vez que se miró. */
+  /** What arrived since the last time it was looked at. */
   return () => page.evaluate(() => (window as unknown as { reminderRequests: Sent[] }).reminderRequests.splice(0))
 }
 
@@ -205,7 +205,7 @@ test('cambiar nombre y hora, pausar, reactivar y borrar: lo tomado queda en el h
   await expect(row(page, 'Omega 3')).toHaveCount(0)
   await toToday(page)
   await expect(today(page)).toContainText('Magnesio')
-  await expect(undoButton(today(page))).toBeVisible() // lo marcado sigue siendo de ese aviso
+  await expect(undoButton(today(page))).toBeVisible() // what was marked still belongs to that reminder
 
   await toList(page)
   const active = mine(page).getByRole('switch', { name: 'Magnesio' })
@@ -257,7 +257,7 @@ test('dos teléfonos de la misma cuenta se ven lo creado, lo tomado y lo borrado
   await comeBack(a)
   await expect(undoButton(today(a))).toBeVisible({ timeout: 20_000 })
 
-  // deshacer también viaja
+  // undoing also travels
   await undoButton(today(a)).click()
   await uploaded(a)
   await comeBack(b)
@@ -279,7 +279,7 @@ test('dos teléfonos de la misma cuenta se ven lo creado, lo tomado y lo borrado
   await uploaded(a)
   await comeBack(b)
   await expect.poll(() => count(b, 'reminders'), { timeout: 20_000 }).toBe(0)
-  await b.getByRole('link', { name: 'Avisos y suplementos' }).click() // sin ninguno, Hoy vuelve a esa fila
+  await b.getByRole('link', { name: 'Avisos y suplementos' }).click() // with none, "Hoy" goes back to that row
   await expect(b.getByText('Todavía no creaste ninguno.')).toBeVisible()
   await expect(b.getByText('Vitamina D')).toHaveCount(0)
   expect(await rows(b, 'reminderLogs')).toMatchObject([{ name: 'Creatina', day: TODAY }])
@@ -324,7 +324,7 @@ test('lo que abre la notificación muestra ese aviso y marca el día que dice, a
   expect(await rows(page, 'reminderLogs')).toMatchObject([{ reminderId: id, day: YESTERDAY }])
   await uploaded(page)
 
-  // el de hoy es otro: sigue sin marcar
+  // today's is another one: it is still unmarked
   await page.goto(`/avisos?aviso=${id}&dia=${TODAY}`)
   await expect(page.getByText('Hoy a las 9:00')).toBeVisible()
   await expect(takenButton(page)).toBeVisible()
@@ -349,15 +349,15 @@ test('la app armada: el service worker suma avisos-sw.js, navega al recibir el m
     }
     return { state: registration.active?.state, sw: await text('/sw.js'), remindersSw: await text('/avisos-sw.js') }
   })
-  // si `importScripts` no hubiera podido cargar el archivo, no se habría instalado
+  // if `importScripts` had not been able to load the file, it would not have been installed
   expect(worker.state).toBe('activated')
   expect(worker.sw.body).toMatch(/importScripts\(["']avisos-sw\.js["']\)/)
-  // sin esto, el botón de actualizar la app no haría nada
+  // without this, the button to update the app would do nothing
   expect(worker.sw.body).toContain('SKIP_WAITING')
   expect(worker.remindersSw.status).toBe(200)
   expect(worker.remindersSw.body).toContain('AVISOS_NAVEGAR')
 
-  // el mensaje lo arma acá la prueba: el `notificationclick` de verdad no se puede disparar en este navegador
+  // the test builds the message here: the real `notificationclick` cannot be fired in this browser
   const send = (url: string) => page.evaluate((target) => {
     navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'AVISOS_NAVEGAR', url: target } }))
   }, url)
@@ -373,7 +373,7 @@ test('la app armada: el service worker suma avisos-sw.js, navega al recibir el m
   await page.goto('/avisos')
   await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
   await expect(row(page, 'Creatina')).toBeVisible()
-  expect(await page.evaluate(() => 'samePage' in window)).toBe(false) // cargó de nuevo, del service worker
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(false) // it loaded again, from the service worker
 })
 
 test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browser }) => {
@@ -413,7 +413,7 @@ test('prender en este teléfono, mandar uno de prueba y apagar', async ({ browse
 
 test('sin la clave en el servidor, la pantalla dice que todavía no están disponibles', async ({ browser }) => {
   const { page } = await phone(browser)
-  await fakePush(page) // sin esto no llega a preguntar: este navegador no puede recibir avisos
+  await fakePush(page) // without this it does not get to asking: this browser cannot receive notifications
   const key = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/avisos/clave')
   await page.goto('/avisos')
   const response = await key
@@ -422,7 +422,7 @@ test('sin la clave en el servidor, la pantalla dice que todavía no están dispo
   await expect(page.getByText('Todavía no están disponibles')).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Avisos en este teléfono' })).toHaveCount(0)
 
-  // igual se pueden cargar y marcar
+  // they can still be added and marked
   await addReminder(page, 'Creatina')
   await toToday(page)
   await takenButton(today(page)).click()
@@ -432,8 +432,8 @@ test('sin la clave en el servidor, la pantalla dice que todavía no están dispo
 })
 
 /**
- * Cambia el ancho y descarta la primera carga: en Linux, WebKit la deja con el zoom del ancho anterior (`innerWidth` 475
- * con la página dibujada a 320) y recién la siguiente queda bien.
+ * Changes the width and discards the first load: on Linux, WebKit leaves it with the zoom of the previous width
+ * (`innerWidth` 475 with the page drawn at 320) and only the next one comes out right.
  */
 async function resize(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 700 })
@@ -441,7 +441,7 @@ async function resize(page: Page, width: number): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Avisos', exact: true })).toBeVisible()
 }
 
-/** La pantalla no se corre de costado y todo lo que se toca mide 44 px de alto o más. */
+/** The screen does not shift sideways and everything that can be tapped is 44 px tall or more. */
 async function measure(page: Page, screen: string, width: number): Promise<void> {
   const found = await page.evaluate((width) => {
     const controls = Array.from(document.querySelectorAll<HTMLElement>('button, a[href], input, [role="switch"]'))
@@ -449,7 +449,7 @@ async function measure(page: Page, screen: string, width: number): Promise<void>
       scroll: document.documentElement.scrollWidth,
       inner: window.innerWidth,
       outside: Array.from(document.querySelectorAll<HTMLElement>('body *'))
-        // contra el ancho pedido: si algo desborda, `innerWidth` se estira con eso y no lo muestra
+        // against the requested width: if something overflows, `innerWidth` stretches with it and does not show it
         .filter((el) => el.getBoundingClientRect().right > width + 0.5)
         .map((el) => {
           const { left, right } = el.getBoundingClientRect()
@@ -457,7 +457,7 @@ async function measure(page: Page, screen: string, width: number): Promise<void>
         }),
       view: `${window.innerWidth}x${window.innerHeight}, escala ${window.visualViewport?.scale}`,
       short: controls
-        // los enlaces metidos en una oración son texto, no botones
+        // links inside a sentence are text, not buttons
         .filter((el) => !(el.tagName === 'A' && el.parentElement?.tagName === 'P'))
         .map((el) => ({ label: el.getAttribute('aria-label') ?? el.textContent?.slice(0, 30), height: el.getBoundingClientRect().height }))
         .filter((c) => c.height > 0 && c.height < 43.5),
@@ -487,7 +487,7 @@ test('a 390 y 320 px, un nombre de 80 caracteres sin espacios no desborda y los 
     const name = () => expect(page.getByText(NAME).first()).toBeVisible()
     const onPhone = page.getByRole('switch', { name: 'Avisos en este teléfono' })
 
-    // sin rutina y con el cartel de apagados
+    // with no routine and with the turned-off notice
     await visit('Hoy', '/', async () => {
       await name()
       await expect(page.getByText('Apagados en este teléfono.')).toBeVisible()
@@ -521,7 +521,7 @@ test('a 390 y 320 px, un nombre de 80 caracteres sin espacios no desborda y los 
     await expect(takenButton(today(page))).toBeVisible()
   }
 
-  // Hoy con rutina cargada
+  // "Hoy" with a routine loaded
   await importRoutine(page, ROUTINE_CSV)
   for (const width of [390, 320]) {
     await resize(page, width)
@@ -531,7 +531,7 @@ test('a 390 y 320 px, un nombre de 80 caracteres sin espacios no desborda y los 
   }
 })
 
-/** Con la pantalla parada en "Nuevo aviso": tres horas y la cuenta en gramos. */
+/** With the screen standing on "Nuevo aviso": three times of day and the count in grams. */
 async function addTracked(page: Page, name: string, count: string): Promise<void> {
   await page.getByRole('link', { name: 'Agregar aviso' }).click()
   await page.getByLabel('Qué te recuerdo').fill(name)
@@ -546,7 +546,7 @@ async function addTracked(page: Page, name: string, count: string): Promise<void
   await expect(row(page, name)).toBeVisible()
 }
 
-/** Captura, sin desplazamiento hacia los costados. */
+/** Screenshot, with no sideways scroll. */
 async function shot(page: Page, name: string): Promise<void> {
   await noSideScroll(page, name)
   await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true })
@@ -596,7 +596,7 @@ for (const width of [390, 320]) {
 
     await page.getByRole('link', { name: 'Ver la cuenta de Creatina' }).click()
     await page.getByRole('button', { name: 'Compré más' }).click()
-    // el foco del campo se dibuja por fuera: tiene que entrar en la hoja, que recorta lo que sobresale
+    // the field's focus ring is drawn outside: it has to fit in the sheet, which clips what sticks out
     await page.getByLabel('¿Cuánto trae?').focus()
     const room = await page.getByLabel('¿Cuánto trae?').evaluate(input => {
       let box = input.parentElement!
@@ -617,7 +617,7 @@ for (const width of [390, 320]) {
 test('dos dispositivos sin señal llegan a la misma cantidad', async ({ browser }) => {
   const first = await phone(browser)
   const second = await Device.open(browser, 'iphone', APP_PORT + 1, API)
-  // diez minutos adelante: su compra tiene que caer después del conteo que hace el primero
+  // ten minutes ahead: its purchase has to fall after the count that the first one makes
   await second.page.clock.install({ time: new Date(NOW.getTime() + 10 * 60_000) })
   await enterAs(second.page, 'ana')
 

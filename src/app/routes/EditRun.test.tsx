@@ -9,7 +9,7 @@ import { swap } from '../../domain/overrides'
 import { formatShortDate, parseDay } from '../../lib/format'
 import type { RoutineDraft, RoutineTree, Session } from '../../domain/types'
 
-/* Datos inventados. */
+/* Made-up data. */
 const item = (name: string, sets = 3, reps = '400 m', block = 'Principal') => ({ block, name, sets, reps, alternatives: [] })
 const draft = (items = [item('Movilidad', 2, '10', 'Entrada en calor'), item('Ronda lunar', 8), item('Remo')]): RoutineDraft =>
   ({ days: [{ name: 'Lunes', items }] })

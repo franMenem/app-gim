@@ -1,4 +1,4 @@
-/* Con el peso del cuerpo, bandas o anillas. */
+/* With bodyweight, bands or rings. */
 import type { Figure } from '../types'
 import type { BodyFigure, Gear, Pose, Pt } from '../types'
 import { move, squat } from './builders'

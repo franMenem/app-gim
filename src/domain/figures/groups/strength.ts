@@ -1,4 +1,4 @@
-/* Tanda 1: fuerza y potencia. */
+/* Strength and power. */
 import type { BodyFigure, Gear, Phase, Pose } from '../types'
 import { BASE } from './base'
 import { barPath, anchoredBand, feet, front, hands, lower, pulley, reps, standing, upright, variant } from './common'
@@ -6,7 +6,7 @@ import { PUSH_UPS } from './pushUps'
 
 const base = (name: string) => BASE.find((f) => f.name.startsWith(name))!
 
-/* ── piezas compartidas ── */
+/* ── shared pieces ── */
 
 const slamPose: Pose = { anchor: [100, 176], torso: 58, leg: [22, -64], arm: { rel: [24, 42], bend: 1 } }
 
@@ -64,7 +64,7 @@ const landmine: BodyFigure = {
   cues: ['Impulso chico de piernas, sin despegar los pies.', 'Abdomen apretado: no arquees la espalda.', 'Empujá arriba y adelante, como un remate.'],
 }
 
-/* Rotación vista de frente: se carga sobre un lado y el pie de atrás pivota hacia el otro. */
+/* Rotation seen from the front: you load onto one side and the back foot pivots toward the other. */
 const rotationLoad: Pose = {
   anchor: [114, 93], torso: -8, leg: { to: [142, 174], bend: -1 }, farLeg: { to: [96, 174], bend: 1 },
   foot: 100, farFoot: 260, arm: { to: [88, 89], bend: -1 }, farArm: { to: [84, 87], bend: 1 },
@@ -175,7 +175,7 @@ const externalRotation: BodyFigure = {
   cues: ['Codo pegado al cuerpo y doblado a 90°.', 'Solo se mueve el antebrazo.', 'Banda liviana y sin dolor.'],
 }
 
-/* Dominadas con agarre cerrado: de frente, con las manos juntas. */
+/* Close-grip pull-ups: front view, with the hands together. */
 const chinHands = { arm: { to: [130, 24] as [number, number], bend: 1 as const }, farArm: { to: [110, 24] as [number, number], bend: -1 as const } }
 const chinUp: BodyFigure = {
   ...base('Dominadas'),
@@ -292,7 +292,7 @@ const stepUp: BodyFigure = {
   cues: ['Todo el pie arriba y la rodilla siguiendo la punta.', 'Sin impulso con la pierna de abajo.', 'Hacé los dos lados.'],
 }
 
-/* Bicicleta: cuatro posiciones del pedal; la pierna lejana va media vuelta atrás. */
+/* Bike: four pedal positions; the far leg is half a revolution behind. */
 const PEDAL: Array<[number, number]> = [[128, 134], [144, 150], [128, 166], [112, 150]]
 const bikePose = (i: number): Pose => ({
   anchor: [100, 102], torso: 42, leg: { to: PEDAL[i], bend: -1 }, farLeg: { to: PEDAL[(i + 2) % 4], bend: -1 }, arm: { to: [156, 92], bend: 1 },
@@ -319,7 +319,7 @@ const bike: BodyFigure = {
   cues: ['Sentado: potencia sin un solo impacto.', '8 segundos a fondo y 52 suaves.', 'Asiento alto: rodilla apenas flexionada abajo.'],
 }
 
-/* Gemelo sentado: la punta del pie apoyada en un taco y el talón sube. */
+/* Seated calf raise: the forefoot resting on a block and the heel goes up. */
 const calfPose = (ankle: [number, number], foot: number, hand: [number, number]): Pose => ({
   anchor: [104, 132], torso: 2, leg: { to: ankle, bend: -1 }, foot, arm: { to: hand, bend: 1 },
 })
@@ -338,7 +338,7 @@ const seatedCalf: BodyFigure = {
   cues: ['Subí alto y bajá lento hasta estirar.', 'La punta apoyada; el talón se mueve libre.', 'Hasta 3/10 de dolor está permitido.'],
 }
 
-/* ── alternativas: la misma pose con otro implemento o apoyo ── */
+/* ── alternatives: the same pose with different equipment or support ── */
 
 const squat = base('Back Squat')
 const gobletArms = { arm: { rel: [13, 15] as [number, number], bend: 1 as const } }
@@ -506,7 +506,7 @@ const variants: BodyFigure[] = [
   }),
   variant(bike, {
     name: 'Bici suave',
-    // más erguido y con el pedaleo lento, para que no se lea como un sprint
+    // more upright and with slow pedaling, so that it does not read as a sprint
     poses: bike.poses.map((p) => ({ ...p, torso: 30 })),
     phases: pedalling(0.4, 'Pedaleá suave y parejo'),
     cues: ['Ritmo cómodo: tenés que poder hablar.', 'Asiento alto: rodilla apenas flexionada abajo.', 'Hombros y manos sueltos.'],
@@ -522,7 +522,7 @@ const variants: BodyFigure[] = [
   }),
 ]
 
-/* Elíptica: los pies dibujan un óvalo sin despegarse de los pedales y las manos acompañan en las palancas. */
+/* Elliptical: the feet draw an oval without leaving the pedals and the hands follow along on the levers. */
 const STRIDES = 8
 function ellipticalPose(i: number): Pose {
   const angle = (2 * Math.PI * i) / STRIDES
@@ -559,7 +559,7 @@ const elliptical: BodyFigure = {
   cues: ['Sin impacto: los pies no se despegan de los pedales.', 'Ritmo cómodo, pudiendo hablar.', 'Tronco derecho, sin colgarte de las manijas.'],
 }
 
-/* Remo con el pecho apoyado en un banco inclinado. */
+/* Row with the chest supported on an incline bench. */
 const chestOn: Pose = { anchor: [96, 118], torso: 50, neck: 62, leg: { to: [37, 170], bend: -1 }, foot: 128, arm: { rel: [1, 53.5], bend: 1 } }
 const inclineRow: BodyFigure = {
   name: 'Remo con mancuerna apoyado en un banco inclinado',
@@ -580,7 +580,7 @@ const inclineRow: BodyFigure = {
   cues: ['El pecho no se despega del banco.', 'Llevá el codo hacia la cadera.', 'Bajá hasta estirar el brazo.'],
 }
 
-/* Estocada hacia atrás: el pie de adelante no se mueve. */
+/* Reverse lunge: the front foot does not move. */
 const lungeTop: Pose = { anchor: [132, 176], torso: 2, leg: [1, -2], farLeg: { to: [131, 176], bend: -1 }, arm: [180, 180], farArm: [186, 184] }
 const lungeStep: Pose = { ...lungeTop, torso: 6, leg: [3, -42], farLeg: { to: [88, 164], bend: -1 }, farFoot: 112 }
 const lungeBottom: Pose = { ...lungeTop, torso: 9, leg: [4, -82], farLeg: { to: [56, 165], bend: -1 }, farFoot: 122 }
@@ -605,7 +605,7 @@ const reverseLunge: BodyFigure = {
   cues: ['El pie de adelante entero apoyado.', 'La rodilla de adelante sigue la punta del pie.', 'Bajá controlado, sin golpear la rodilla de atrás.'],
 }
 
-/* Fondos con el tronco inclinado, de costado: abajo el hombro queda a la altura del codo. */
+/* Dips with the torso leaning, from the side: at the bottom the shoulder is level with the elbow. */
 const dipLegs = { leg: [104, 14] as [number, number], foot: 275 }
 const leanDip: BodyFigure = {
   name: 'Fondos en paralelas con tronco inclinado',
@@ -619,7 +619,7 @@ const leanDip: BodyFigure = {
   ],
   phases: reps(3, 0.4, 0.9, ['Bajá en 3 segundos', 'Hombro a la altura del codo', 'Empujá hasta estirar']),
   still: 1,
-  // las dos paralelas: la de atrás, apagada y corrida, para que no se lea como una silla
+  // the two parallel bars: the far one dimmed and offset, so that it does not read as a chair
   gear: [
     { kind: 'path', points: [[62, 106], [172, 106]], width: 5, tone: 'floor' },
     { kind: 'path', points: [[68, 106], [68, 178]], tone: 'floor' },
@@ -632,7 +632,7 @@ const leanDip: BodyFigure = {
   cues: ['Inclinate hacia adelante: trabaja más el pecho.', 'Bajá hasta que el hombro quede a la altura del codo, no más.', 'Sin balanceo.'],
 }
 
-/* Buenos días: la barra en la espalda y la cadera atrás, con la espalda larga. */
+/* Good mornings: the barbell on the back and the hips back, with a long back. */
 const morningTop: Pose = { anchor: [112, 176], torso: 4, leg: [2, -4], arm: { rel: [9, 5], bend: 1 } }
 const morningLow: Pose = { anchor: [112, 176], torso: 74, leg: [6, -28], arm: { rel: [-2, 10], bend: 1 } }
 const goodMorning: BodyFigure = {
@@ -649,7 +649,7 @@ const goodMorning: BodyFigure = {
   cues: ['Barra liviana, apoyada en la espalda alta.', 'Espalda larga: si se redondea, frená ahí.', 'Rodillas apenas flexionadas.'],
 }
 
-/* La goblet de movilidad: baja más que las demás y se queda. */
+/* The mobility goblet squat: goes lower than the others and stays there. */
 const deepGoblet = variant(base('Back Squat'), {
   name: 'Sentadilla goblet profunda en pausa de 5 seg',
   poses: [
@@ -661,7 +661,7 @@ const deepGoblet = variant(base('Back Squat'), {
   cues: ['Bajá todo lo que puedas sin despegar los talones.', 'Los codos empujan suave las rodillas hacia afuera.', 'Pecho alto, sin dolor.'],
 })
 
-/* La bici de las aceleraciones, con tres barras que suben. */
+/* The bike for accelerations, with three rising bars. */
 const rising: Gear[] = [[30, 40], [42, 28], [54, 16]].map(([x, top]) => ({ kind: 'path', points: [[x, 58], [x, top]], width: 7 }))
 const bikeSurges = variant(bike, {
   name: 'Aceleraciones progresivas en bici',
@@ -676,7 +676,7 @@ const bikeEasy = variant(bike, {
   cues: ['Casi sin resistencia.', 'Asiento alto y hombros sueltos.'],
 })
 
-/* Kickstand: el pie de atrás apenas toca con los dedos, para equilibrar. */
+/* Kickstand: the back foot barely touches with the toes, for balance. */
 const toeBack = { farLeg: { to: [90, 167] as [number, number], bend: -1 as const }, farFoot: 140, arm: [180, 180] as [number, number] }
 const kickstand: BodyFigure = {
   name: 'Peso muerto con apoyo de los dedos del otro pie (kickstand), sin carga',
@@ -692,7 +692,7 @@ const kickstand: BodyFigure = {
   cues: ['El pie de atrás solo toca con los dedos.', 'Espalda neutra; la cadera no se abre.', 'Hacé los dos lados.'],
 }
 
-/* Rack pull: la barra sale de los bloques, apenas debajo de la rodilla. */
+/* Rack pull: the barbell starts from the blocks, just below the knee. */
 const rackPull = variant(base('Peso muerto convencional'), {
   name: 'Peso muerto desde bloques (rack pull)',
   ...barPath(standing(110), { ...standing(110), torso: 53, leg: [12, -55] }, [2, 0.7, 1], ['Bajá hasta los bloques', 'Apoyá la barra, espalda neutra', 'Empujá y cerrá la cadera']),
@@ -709,7 +709,7 @@ const lightRdl = variant(base('Peso muerto rumano'), {
   cues: ['Peso liviano: buscá sentir los isquios.', 'Cadera atrás con la espalda neutra.', 'Rodillas apenas flexionadas.'],
 })
 
-/* Fondos con las manos atrás en un banco y el peso sobre los muslos. */
+/* Dips with the hands behind on a bench and the weight on the thighs. */
 const benchDipAt = (anchor: [number, number], torso: number, arm: [number, number]): Pose => ({
   anchor, torso, leg: { to: [166, 175], bend: -1 }, foot: 20, arm,
 })
@@ -724,14 +724,14 @@ const benchDip: BodyFigure = {
   still: 1,
   gear: [
     { kind: 'bench', from: [52, 140], to: [90, 140] },
-    // el disco, acostado sobre el muslo y visto de canto
+    // the plate, lying on the thigh and seen edge-on
     { kind: 'path', points: [{ at: 'hip', toward: 'nearKnee', along: 0.4, dy: -7 }, { at: 'hip', toward: 'nearKnee', along: 0.85, dy: -7 }], width: 9, front: true },
   ],
   zone: { joint: 'nearShoulder' },
   cues: ['No bajes el hombro por debajo del codo.', 'La espalda pasa cerca del banco.', 'Codos hacia atrás, sin abrirlos.'],
 }
 
-/* Press sentado con respaldo: los brazos hacen lo mismo que de pie. */
+/* Seated press with back support: the arms do the same as when standing. */
 const seatedPress = variant(base('Press militar'), {
   name: 'Press militar con mancuernas sentado',
   aliases: ['Press militar mancuernas sentado'],
@@ -746,7 +746,7 @@ const seatedPress = variant(base('Press militar'), {
   cues: ['Espalda apoyada en el respaldo.', 'No arquees la espalda baja.', 'Subí sin trabar los codos.'],
 })
 
-/* Curl sentado en banco inclinado, un brazo por vez. */
+/* Seated curl on an incline bench, one arm at a time. */
 const reclined = { anchor: [112, 134] as [number, number], torso: -28, neck: -20, leg: { to: [156, 174] as [number, number], bend: -1 as const } }
 const inclineArms = (near: number, far: number): Pose => ({ ...reclined, arm: [180, near], farArm: [180, far] })
 const inclineCurl: BodyFigure = {

@@ -6,7 +6,7 @@ describe('código de barras', () => {
   test.each([
     ['7790000000010', '7790000000010'],
     [' 779 0000000010 ', '7790000000010'],
-    ['012345678905', '0012345678905'], // UPC-A: se completa con un 0
+    ['012345678905', '0012345678905'], // UPC-A: padded with a 0
     ['0012345678905', '0012345678905'],
     ['96385074', '96385074'],
   ])('una sola forma: %j', (input, code) => expect(readBarcode(input)).toEqual(product(code)))

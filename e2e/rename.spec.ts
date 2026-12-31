@@ -7,8 +7,8 @@ import {
 } from './support'
 
 /*
- * Renombrar un ejercicio de punta a punta: se registra, se carga el RM, se corrige el nombre, el historial y los kilos
- * siguen, el segundo dispositivo ve lo mismo y "Separar" lo deshace. Las hojas, a 390 y 320 px. Puertos propios.
+ * Renaming an exercise end to end: it is logged, the 1RM is entered, the name is corrected, the history and the kilos
+ * stay, the second device sees the same and "Separar" undoes it. The sheets, at 390 and 320 px. Its own ports.
  */
 test.setTimeout(120_000)
 test.describe.configure({ mode: 'default' })
@@ -46,7 +46,7 @@ async function fits(page: Page, box: Locator): Promise<void> {
       .filter((el) => {
         const { left, right, width } = el.getBoundingClientRect()
         if (width === 0) return false
-        // un texto que no parte no agranda su caja: se ve en que su contenido no entra
+        // a text that does not break does not enlarge its box: it shows in that its content does not fit
         return left < edge.left - 0.5 || right > edge.right + 0.5 || (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
       })
       .map((el) => `${el.tagName} ${el.textContent}`)
@@ -54,7 +54,7 @@ async function fits(page: Page, box: Locator): Promise<void> {
   expect(cut).toEqual([])
 }
 
-/** Desde Rutina: abre el editor del primer ejercicio con ese nombre y guarda el nuevo. */
+/** From "Rutina": opens the editor of the first exercise with that name and saves the new one. */
 async function rename(page: Page, from: string, to: string): Promise<void> {
   await page.goto('/rutina')
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
@@ -63,7 +63,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 }
 
-/** Recién abierta la hoja ignora la respuesta: sería el segundo toque de un toque doble. */
+/** The sheet, just opened, ignores the answer: it would be the second tap of a double tap. */
 async function answer(page: Page, sheet: Locator, name: RegExp | string): Promise<void> {
   await page.waitForTimeout(DOUBLE_TAP_MS)
   await sheet.getByRole('button', { name }).click()
@@ -158,16 +158,16 @@ test('con nombres largos y sin espacios, nada se sale a 320 px y el aviso se pue
   const former = page.getByRole('region', { name: 'Nombres anteriores' })
   await fits(page, former)
 
-  // el caso largo: juntar con un nombre que ya tiene historial
+  // the long case: merging with a name that already has history
   await rename(page, 'Press banca', long)
   const join = page.getByRole('dialog', { name: `Ya tenés "${long}"` })
   await fits(page, join)
   const warning = join.getByText(/^Si los juntás/)
   await warning.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('juntar-largo-320.png') })
-  // el título se desplaza con el resto: si quedara fijo, en esta pantalla no quedaría lugar para leer
-  // WebKit 27 recorta en píxeles enteros la caja que desliza y deja afuera fracciones de píxel: 0,99 de la altura
-  // del aviso es menos que el medio píxel que ya admite la comprobación de abajo
+  // the title scrolls with the rest: if it stayed fixed, on this screen there would be no room left to read
+  // WebKit 27 clips the scrolling box at whole pixels and leaves fractions of a pixel outside: 0.99 of the warning's
+  // height is less than the half pixel that the check below already allows
   await expect(warning).toBeInViewport({ ratio: 0.99 })
   const shown = await warning.evaluate((el) => {
     const box = el.getBoundingClientRect()

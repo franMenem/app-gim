@@ -41,10 +41,10 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const saving = useSaving()
-  // sin traer la cuenta, "vacío" podría querer decir "todavía no llegó": guardar pisaría lo de la cuenta
+  // until the account is fetched, "empty" could mean "not arrived yet": saving would overwrite the account's values
   const firstSync = useFirstSync()
   const blocked = firstSync !== 'done'
-  // sin tocar, cada campo muestra lo vigente; lo que llegue de otro lado no pisa lo escrito
+  // untouched, each field shows the current value; what arrives from elsewhere does not overwrite what was typed
   const [typed, setTyped] = useState<Partial<Record<Field, string>>>({})
   const [invalid, setInvalid] = useState<Field>()
   const goalText = typed.goal ?? (goal === undefined ? '' : formatInt(goal))
@@ -68,7 +68,7 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
     ;(form.elements.namedItem(field) as HTMLInputElement).focus()
   }
 
-  /** Lo que haya que guardar de los tamaños; si uno no vale, lo marca y devuelve `undefined`. */
+  /** Whatever has to be saved of the sizes; if one is not valid, it marks it and returns `undefined`. */
   function readSizes(form: HTMLFormElement): Pick<WaterSettingsChange, 'sizes'> | undefined {
     const glassMl = parseSize(glassText)
     if (glassMl === undefined) return void fail(form, 'glass')
@@ -77,7 +77,7 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
     return glassMl !== sizes.glassMl || bottleMl !== sizes.bottleMl ? { sizes: { glassMl, bottleMl } } : {}
   }
 
-  /** Quita el objetivo y guarda los tamaños que se hayan cambiado. */
+  /** Removes the goal and saves the sizes that have been changed. */
   function removeGoal(form: HTMLFormElement) {
     saving.clearFailure()
     const changed = readSizes(form)
@@ -89,13 +89,13 @@ function SettingsForm({ goal, sizes }: { goal?: number; sizes: Sizes }) {
     if (blocked) return
     saving.clearFailure()
     const form = event.currentTarget
-    // sin objetivo vigente, vacío es "sigue sin objetivo"; con uno, para quitarlo está el otro botón
+    // with no current goal, empty is "still no goal"; with one, the other button is there to remove it
     const nextGoal = goal === undefined && goalText.trim() === '' ? undefined : parseWaterGoal(goalText)
     if (nextGoal === undefined && !(goal === undefined && goalText.trim() === '')) return fail(form, 'goal')
     const changed = readSizes(form)
     if (!changed) return
 
-    // solo lo que se cambió: guardar el vaso no tiene que reescribir el objetivo
+    // only what was changed: saving the glass does not have to rewrite the goal
     void store({
       ...(typed.goal !== undefined && nextGoal !== undefined && nextGoal !== goal && { goal: nextGoal }),
       ...changed,

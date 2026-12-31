@@ -14,7 +14,7 @@ import { createSessionRepo } from './dexie/sessions'
 import { createWaterRepo } from './dexie/water'
 import type { Repos } from './repositories'
 
-/** Arma los repositorios sobre la única instancia `db`. */
+/** Builds the repositories on the single `db` instance. */
 export function createRepos(): Repos {
   return {
     aliases: createAliasRepo(db),

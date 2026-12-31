@@ -1,20 +1,20 @@
-/** Lo que el navegador sabe de notificaciones. El estado de los avisos en este teléfono está en `data/reminders/phone.ts`. */
+/** What the browser knows about notifications. The state of reminders on this phone is in `data/reminders/phone.ts`. */
 import { isSafariNotInstalled } from '../components/InstallNotice'
 
-/** Sin service worker registrado `ready` no se resuelve nunca. */
+/** With no service worker registered `ready` never resolves. */
 const READY_MS = 10_000
 
 export type PushSupport = 'ok' | 'install' | 'unsupported'
 
 export function pushSupport(): PushSupport {
-  // en iPhone, Safari sin instalar ni siquiera tiene `PushManager`: se pide instalar
+  // on iPhone, Safari without installing does not even have `PushManager`: the person is asked to install
   if (isSafariNotInstalled()) return 'install'
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window ? 'ok' : 'unsupported'
 }
 
 export const permission = (): NotificationPermission => Notification.permission
 
-/** iOS solo lo acepta llamado directo desde un toque: nada de esperas antes. */
+/** iOS only accepts it when called straight from a tap: no waiting before it. */
 export function askPermission(): Promise<NotificationPermission> {
   try {
     return Promise.resolve(Notification.requestPermission())
@@ -42,7 +42,7 @@ export const currentSubscription = async (): Promise<PushSubscription | null> =>
 export const subscribe = async (publicKey: string): Promise<PushSubscription> =>
   (await pushManager()).subscribe({ userVisibleOnly: true, applicationServerKey: decode(publicKey) })
 
-/** Si el navegador no dice con qué clave se suscribió, se da por buena. */
+/** If the browser does not say which key it subscribed with, it is taken as good. */
 export function sameKey(subscription: PushSubscription, publicKey: string): boolean {
   const used = subscription.options?.applicationServerKey
   if (!used) return true

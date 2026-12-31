@@ -74,7 +74,7 @@ test('un tramo que no es porcentaje queda sin porcentaje solo para sus semanas',
 test.each([
   [61 * 75 / 100, 45], [64 * 75 / 100, 47.5], [61 * 0.75, 45], [64 * 0.75, 47.5], [0.7 * 25, 17.5],
   [9.9, 10], [10, 10], [11.25, 12.5], [11.24, 10], [8.4, 8], [8.5, 9], [0.3, 1], [1.4, 1], [100, 100], [101.2, 100],
-  // el error de coma flotante deja el empate apenas por debajo
+  // floating-point error leaves the tie just below
   [(0.1 + 0.2) * 37.5, 12.5],
 ])('redondea %d kg a %d', (kg, expected) => {
   expect(roundLoad(kg)).toBe(expected)
@@ -253,7 +253,7 @@ test.each([
   ['8/8/8%', 3, ['¿8 % de tu RM? Revisá la carga']],
   ['Sem 1: 70% · Sem 2: 5/5%', 3, ['Sem 2: ' + LOW]],
   ['RPE 5/5%', 2, []],
-  // con texto antes de la primera semana no se calcula nada, así que tampoco se avisa
+  // with text before the first week nothing is calculated, so no warning is given either
   ['x Sem 1: 5/5%', 2, []],
   ['5-75%', 2, []],
   ['5/75/80%', 4, ['Hay 3 porcentajes y 4 series: las que sobran usan 80%.', LOW]],

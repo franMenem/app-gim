@@ -7,13 +7,13 @@ import { evaluate, groupOf } from './status'
 import type { LabReport, LabResult } from './types'
 
 export type CheckCode =
-  // Avisan y dejan seguir.
+  // They warn and let you continue.
   | 'far-from-range'
   | 'big-change'
   | 'missing-unit'
   | 'review-lab-mark'
   | 'duplicate-row'
-  // Bloquean.
+  // They block.
   | 'ambiguous-number'
   | 'missing-alert'
   | 'inverted-limits'
@@ -24,7 +24,7 @@ export type CheckCode =
 export interface LabIssue {
   code: CheckCode
   level: 'warn' | 'block'
-  /** Sin renglón cuando es del análisis entero. */
+  /** No row when it concerns the whole report. */
   rowId?: string
 }
 
@@ -40,7 +40,7 @@ const issue = (code: CheckCode, rowId?: string): LabIssue => ({
 
 export const hasBlocking = (issues: LabIssue[]) => issues.some((i) => i.level === 'block')
 
-/** Con un margen mínimo, para que la coma flotante no esconda un "10 veces" justo. */
+/** With a minimum margin, so floating point does not hide an exact "10 times". */
 const tenTimes = (big: number, small: number) => big >= small * 10 * (1 - 1e-9)
 
 function farFromRange(row: LabResult): boolean {
@@ -69,7 +69,7 @@ function bigChange(row: LabResult, previous: LabResult, compare: CompareOptions 
   return tenTimes(now.value, earlier) || tenTimes(earlier, now.value)
 }
 
-/** Los controles al cargar. Un renglón sin valor no se guarda, así que no se controla. */
+/** The checks on data entry. A row without a value is not saved, so it is not checked. */
 export function checkReport(
   draft: ReportPosition,
   context: { today: string; reports: LabReport[]; compare?: CompareOptions },

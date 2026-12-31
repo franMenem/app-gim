@@ -4,19 +4,19 @@ import { byMeal, dayTotals, entryKcal } from './totals'
 
 describe('totales', () => {
   it('las kcal de una anotación se redondean a entero', () => {
-    expect(entryKcal(entry({ grams: 150, kcalPer100: 131 }))).toBe(197) // 196,5
+    expect(entryKcal(entry({ grams: 150, kcalPer100: 131 }))).toBe(197) // 196.5
     expect(entryKcal(entry({ grams: 30, kcalPer100: 440 }))).toBe(132)
     expect(entryKcal(entry({ grams: 1, kcalPer100: 40 }))).toBe(0)
   })
 
   it('el total suma los enteros ya redondeados', () => {
-    const half = entry({ grams: 10, kcalPer100: 104 }) // 10,4 cada una: 31,2 sin redondear
+    const half = entry({ grams: 10, kcalPer100: 104 }) // 10.4 each: 31.2 unrounded
     expect(dayTotals([half, half, half]).kcal).toBe(30)
     expect(dayTotals([])).toEqual({ kcal: 0 })
   })
 
   it('las proteínas se suman sin redondear y se redondea el total', () => {
-    const e = entry({ grams: 10, proteinPer100: 14 }) // 1,4 cada una
+    const e = entry({ grams: 10, proteinPer100: 14 }) // 1.4 each
     expect(dayTotals([e, e, e]).protein).toEqual({ grams: 4, atLeast: false })
   })
 

@@ -1,4 +1,4 @@
-/** Las clases que comparten la sección Cuenta y lo que cuelga de ella. El campo lo declara cada archivo que tiene uno. */
+/** The classes shared by the "Cuenta" section and what hangs from it. Each file that has a field declares its own. */
 export const primary = 'h-11 rounded-[10px] bg-accent text-sm font-bold text-onaccent disabled:opacity-40'
 export const outline = 'h-11 rounded-[10px] border border-line text-sm font-semibold disabled:opacity-40'
 export const link = 'min-h-11 text-sm font-semibold text-accent'

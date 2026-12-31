@@ -49,8 +49,8 @@ describe('anotaciones', () => {
   })
 
   test('recentEntries trae los últimos 90 días contando hoy', async () => {
-    await add('2026-09-29') // el día 91 hacia atrás
-    await add('2026-09-30') // el día 90
+    await add('2026-09-29') // the 91st day back
+    await add('2026-09-30') // the 90th day
     await add('2026-12-28')
     expect((await food.recentEntries('2026-12-28')).map(e => e.day).sort()).toEqual(['2026-09-30', '2026-12-28'])
   })
@@ -68,7 +68,7 @@ describe('anotaciones', () => {
     const saved = await add('2026-12-26', { ...EGGS, proteinPer100: 12 })
     freezeAt('2026-12-28T16:00:00.000Z')
     await db.outbox.clear()
-    // aunque le llegue una anotación entera, no se mueve de día ni de comida
+    // even if a whole entry reaches it, it does not move day or meal
     const data = { ...RICE, proteinPer100: undefined, day: '2026-01-01', meal: 'dinner' } as EntryData
     delete data.proteinPer100
     await food.updateEntry(saved.id, data)
@@ -200,7 +200,7 @@ describe('objetivos', () => {
       id: '2026-12-28', day: '2026-12-28', kcal: 2200, createdAt: '2026-12-28T15:00:00.000Z', updatedAt: '2026-12-28T15:00:00.000Z',
     }])
     freezeAt('2026-12-28T16:00:00.000Z')
-    await food.setGoal('2026-12-28') // sin objetivo: la fila va sin la clave
+    await food.setGoal('2026-12-28') // no goal: the row goes without the key
     expect(await food.goals()).toStrictEqual([{
       id: '2026-12-28', day: '2026-12-28', createdAt: '2026-12-28T15:00:00.000Z', updatedAt: '2026-12-28T16:00:00.000Z',
     }])

@@ -11,7 +11,7 @@ import { stepsBack } from '../foodPaths'
 import { useDietAction } from '../useDietAction'
 import { useDraft } from '../useDraft'
 
-/** Las pautas: un texto libre que la app muestra y no interpreta. */
+/** The guidelines: free text that the app shows and does not interpret. */
 export function DietNotes() {
   const { state } = useLocation()
   const note = useDietNote()
@@ -53,7 +53,7 @@ function Editor({ stored, onDone }: { stored: string; onDone(): void }) {
         value={field.value}
         maxLength={NOTES_MAX}
         onChange={(e) => field.change(e.target.value)}
-        // si no se pudo guardar, el campo queda abierto con lo escrito y el aviso
+        // if it could not be saved, the field stays open with what was typed and the notice
         onBlur={() => void field.commit().then((saved) => saved && onDone())}
         className="box-border min-h-[50dvh] w-full flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[17px] text-fg focus:border-accent"
       />

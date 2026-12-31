@@ -21,7 +21,7 @@ beforeEach(async () => {
   await resetDb()
   ;({ tree } = await seedRoutine())
   scrolled.length = 0
-  // jsdom no hace scroll: se anota a qué elemento se le pidió
+  // jsdom does not scroll: we record which element was asked to
   Element.prototype.scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this.id) })
 })
 
@@ -40,7 +40,7 @@ describe('rutina completa', () => {
     expect(within(monday).getByRole('heading', { name: 'Accesorios' })).toBeInTheDocument()
     expect(within(monday).getByText('Back Squat')).toBeInTheDocument()
     expect(within(monday).getByText('4 × 5')).toBeInTheDocument()
-    expect(within(monday).getByText('75 kg')).toBeInTheDocument() // la carga objetivo
+    expect(within(monday).getByText('75 kg')).toBeInTheDocument() // the target load
     expect(within(monday).getByText('3 × 8-10')).toBeInTheDocument()
     const tuesday = screen.getByRole('region', { name: 'Martes' })
     expect(within(tuesday).getByText('Press Banca')).toBeInTheDocument()
@@ -116,7 +116,7 @@ describe('modo edición', () => {
 
     await user.click(within(monday).getByRole('button', { name: 'Bajar Box Jump' }))
     await waitFor(async () => expect(await orderOf(0)).toEqual(['Back Squat', 'Box Jump', 'Press Militar']))
-    expect(await orderOf(1)).toEqual(['Press Banca', 'Plancha']) // el otro día no cambia
+    expect(await orderOf(1)).toEqual(['Press Banca', 'Plancha']) // the other day does not change
   })
 
   test('en el borde de un bloque subir o bajar está deshabilitado', async () => {
@@ -124,7 +124,7 @@ describe('modo edición', () => {
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     const monday = screen.getByRole('region', { name: 'Lunes · Gym A' })
     expect(within(monday).getByRole('button', { name: 'Subir Back Squat' })).toBeDisabled()
-    expect(within(monday).getByRole('button', { name: 'Bajar Box Jump' })).toBeDisabled() // el siguiente es de otro bloque
+    expect(within(monday).getByRole('button', { name: 'Bajar Box Jump' })).toBeDisabled() // the next one is from another block
     expect(within(monday).getByRole('button', { name: 'Subir Press Militar' })).toBeDisabled()
     expect(within(monday).getByRole('button', { name: 'Bajar Press Militar' })).toBeDisabled()
   })
@@ -228,7 +228,7 @@ describe('semana', () => {
     await db.routines.update(tree.routine.id, { activatedAt: START })
   })
 
-  /** Un entrenamiento terminado, con una serie. */
+  /** A finished workout, with one set. */
   async function train(dayId: string) {
     const session = await repos.sessions.start(tree.routine.id, dayId)
     await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })

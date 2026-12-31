@@ -1,4 +1,4 @@
-/** "Tomado" y lo que lo rodea: en Hoy, en el aviso grande y en lo demás de ese día. */
+/** "Tomado" and what surrounds it: on "Hoy", in the large reminder and in that day's other ones. */
 import { useId, useState } from 'react'
 import type { DayReminder } from '../data/hooks'
 import type { ReminderView } from '../data/repositories'
@@ -8,7 +8,7 @@ import { formatDoseDays, formatQuantity, formatTime, formatTimeOfDay } from '../
 import { ListCard } from './ListCard'
 import { errorText, reminderName, row, SAVE_FAILED, UNSYNCED_TEXT } from './reminderStyles'
 
-/** Marca o deshace siempre sobre `day`, el que muestra la pantalla: nunca el del reloj al tocar. */
+/** Always marks or undoes on `day`, the one the screen shows: never the clock's day at the time of the tap. */
 export function TakenButton({ reminderId, day, slot, log, describedBy, large }: {
   reminderId: string
   slot: string
@@ -64,12 +64,12 @@ export function DayReminderList({ items, day, unsynced }: { items: DayReminder[]
   )
 }
 
-/** "5 g", la dosis de un suplemento; nada si no lleva la cuenta. */
+/** "5 g", a supplement's dose; nothing if it does not keep a count. */
 export function doseText({ plan }: ReminderView): string | undefined {
   return plan?.unit !== undefined && plan.dose !== undefined ? formatQuantity(plan.dose, plan.unit) : undefined
 }
 
-/** En la fila de Hoy, lo que queda solo se dice si es poco. */
+/** In the "Hoy" row, what is left is only said if it is low. */
 function lowText({ reminder, stock }: ReminderView): string | undefined {
   if (!stock?.low || !reminder.isActive) return
   if (stock.remaining === 0) return 'no queda nada'

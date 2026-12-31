@@ -49,7 +49,7 @@ describe('cantidad', () => {
     expect(at('0,1')).toBeUndefined()
     expect(at('0')).toBe('La cantidad tiene que ser mayor que 0.')
     expect(at('5.001')).toBe('El máximo es 5.000 ml.')
-    expect(at('167', bread)).toBe('El máximo es 5.000 g.') // 167 rodajas de 30 g
+    expect(at('167', bread)).toBe('El máximo es 5.000 g.') // 167 slices of 30 g
     expect(at('')).toBe('Escribí una cantidad.')
     expect(at('dos')).toBe('Escribí un número.')
   })

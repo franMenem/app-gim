@@ -15,7 +15,7 @@ function maxOf(values: Array<number | undefined>): number | undefined {
   return defined.length ? Math.max(...defined) : undefined
 }
 
-/** Resume los registros de un ejercicio (todas sus sesiones) para la pantalla Historial. */
+/** Summarizes the records of one exercise (all its sessions) for the History screen. */
 export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
   const bySession = new Map<string, SetLog[]>()
   for (const log of logs) bySession.set(log.sessionId, [...(bySession.get(log.sessionId) ?? []), log])
@@ -31,7 +31,7 @@ export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
   const monthAgo = eligible.reduce<SessionSummary | undefined>(
     (best, s) => (!best || Math.abs(Date.parse(s.date) - target) < Math.abs(Date.parse(best.date) - target) ? s : best), undefined)
 
-  // Una sola unidad para todo el gráfico: kg si alguna vez se registró peso; si no, repeticiones; si no, segundos.
+  // A single unit for the whole chart: kg if weight was ever logged; otherwise reps; otherwise seconds.
   const has = (pick: (l: SetLog) => number | undefined) => logs.some((l) => pick(l) !== undefined)
   const [unit, valueOf]: ['kg' | 'reps' | 's', (s: SessionSummary) => number | undefined] = has((l) => l.weightKg)
     ? ['kg', (s) => s.topWeightKg]
@@ -45,17 +45,17 @@ export function summarizeHistory(logs: SetLog[], now: Date): HistorySummary {
   return { last: sessions[0], monthAgo, sessions, points }
 }
 
-/** Si la serie tiene algo anotado: peso, repeticiones o tiempo. */
+/** Whether the set has something logged: weight, reps or time. */
 export const hasValues = ({ weightKg, reps, durationSeconds }: SetLog): boolean =>
   weightKg !== undefined || reps !== undefined || durationSeconds !== undefined
 
-/** Si ninguna serie tiene peso, repeticiones ni tiempo (hechas sin valores, como las que tilda una carrera). */
+/** Whether no set has weight, reps or time (done without values, like the ones a run ticks off). */
 export const haveNoValues = (sets: SetLog[]): boolean => !sets.some(hasValues)
 
-/** Lo que se muestra de una sesión cuyas series no tienen valores. */
+/** What is shown for a session whose sets have no values. */
 export const DONE_WITHOUT_VALUES = 'Hecho'
 
-/** "72,5 kg × 5" con el peso más alto de la sesión y las repeticiones más altas hechas con ese peso. */
+/** "72,5 kg × 5" with the session's highest weight and the highest reps done with that weight. */
 export function headline(session: SessionSummary): string {
   if (haveNoValues(session.sets)) return DONE_WITHOUT_VALUES
   const top = session.topWeightKg
@@ -71,7 +71,7 @@ export function headline(session: SessionSummary): string {
   return amount === undefined ? `${formatWeight(top)} kg` : `${formatWeight(top)} kg × ${amount}`
 }
 
-/** Pasos "redondos" para el eje: 1, 2, 2,5 y 5 por cada potencia de 10. */
+/** "Round" steps for the axis: 1, 2, 2.5 and 5 for each power of 10. */
 function* niceSteps(finest: number): Generator<number> {
   for (let exp = finest; exp <= 6; exp++) for (const m of [1, 2, 2.5, 5]) yield Number((m * 10 ** exp).toPrecision(2))
 }
@@ -79,14 +79,14 @@ function* niceSteps(finest: number): Generator<number> {
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 
 /**
- * Cuatro marcas redondas y parejas para el eje Y que contienen todos los valores, con un margen
- * para que los extremos no queden pegados al borde. Los valores no negativos no generan marcas negativas.
- * `finest` es la potencia de 10 del paso más chico: para rangos como 1,015 a 1,025.
+ * Four round, even ticks for the Y axis that contain all the values, with a margin
+ * so that the extremes do not stick to the edge. Non-negative values do not produce negative ticks.
+ * `finest` is the power of 10 of the smallest step: for ranges like 1.015 to 1.025.
  */
 export function axisTicks(values: number[], finest = -1): number[] {
   const min = Math.min(...values)
   const max = Math.max(...values)
-  // con todos iguales, el margen es de al menos 1, salvo que se pidan pasos finos
+  // with all values equal, the margin is at least 1, unless fine steps are requested
   const pad = max > min ? (max - min) * 0.1 : finest < -1 ? Math.abs(max) * 0.1 || 1 : Math.max(1, Math.abs(max) * 0.1)
   const round = finest < -1 ? (n: number) => Number(n.toPrecision(12)) : round3
   const low = min >= 0 ? Math.max(0, min - pad) : min - pad

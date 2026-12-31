@@ -1,7 +1,7 @@
-/** Lo que entra y lo que sale al leer un análisis desde un PDF. Acá no se conoce pdf.js. */
+/** What goes in and what comes out when reading a lab report from a PDF. pdf.js is not known here. */
 import type { LabResult, LabSample } from '../types'
 
-/** Un texto de una página, en puntos: `x` desde la izquierda, `y` la línea de base desde arriba, `size` la letra. */
+/** A text of a page, in points: `x` from the left, `y` the baseline from the top, `size` the font size. */
 export interface PdfText {
   str: string
   x: number
@@ -14,47 +14,48 @@ export type PdfPage = PdfText[]
 
 export type SexChoice = 'hombres' | 'mujeres' | 'ninguno'
 
-/** Por qué no se cargó nada. Nunca lleva texto del PDF. */
+/** Why nothing was loaded. It never carries text from the PDF. */
 export type PdfRejectReason =
-  | 'no-text' // ningún texto
-  | 'columns' // faltan los títulos de columna o están en otro lugar
-  | 'footer' // falta el pie o las páginas no cierran
-  | 'date' // sin fecha válida, o distinta entre páginas
-  | 'stray-text' // sobra un texto
-  | 'glued' // dos columnas en un solo texto
-  | 'row' // un renglón incompleto o ambiguo
-  | 'row-count' // ninguno o más que el límite
-  | 'limit' // un texto pasa el límite de la app
+  | 'no-text' // no text at all
+  | 'columns' // the column headings are missing or are somewhere else
+  | 'footer' // the footer is missing or the pages do not add up
+  | 'date' // no valid date, or different between pages
+  | 'stray-text' // a text is left over
+  | 'glued' // two columns in a single text
+  | 'row' // an incomplete or ambiguous row
+  | 'row-count' // none, or more than the limit
+  | 'limit' // a text exceeds the app's limit
 
-/** Lo que hay que mirar de un renglón. */
+/** What needs to be looked at in a row. */
 export type PdfWarning =
-  | { kind: 'sample-date'; day: string } // el laboratorio indica muestra de otra fecha
-  | { kind: 'second-line'; text: string } // segunda línea del resultado
-  // otro renglón con el mismo nombre: `of` es lo que comparten, y `same` que no se juntaron aunque nada difiera
+  | { kind: 'sample-date'; day: string } // the lab states a sample from another date
+  | { kind: 'second-line'; text: string } // second line of the result
+  // another row with the same name: `of` is what they share, and `same`, that they were not merged though nothing
+  // differs
   | { kind: 'repeated'; of: string; same?: boolean }
-  | { kind: 'sample-unknown' } // muestra sin reconocer, u orina en otro sector
+  | { kind: 'sample-unknown' } // unrecognized sample, or urine in another section
 
 export interface ReferenceOption {
   refText: string
-  /** De qué grupo salió: "Hombres, 20 a 39 años". */
+  /** Which group it came from: "Hombres, 20 a 39 años". */
   from?: string
 }
 
-/** Qué referencia se guarda para una elección de sexo. */
+/** Which reference is saved for a choice of sex. */
 export interface ResolvedReference {
   refText?: string
   refFrom?: string
-  /** Hay que elegir uno; mientras, `refText` es el texto completo y no se compara. */
+  /** One has to be chosen; meanwhile, `refText` is the full text and nothing is compared. */
   refOptions?: ReferenceOption[]
 }
 
-/** Un renglón leído, con la referencia todavía sin resolver. */
+/** A row that was read, with the reference still unresolved. */
 export interface PdfRow {
   name: string
   sample: LabSample
   valueText: string
   unit?: string
-  /** Las líneas impresas, ya con coma decimal. */
+  /** The printed lines, already with a decimal comma. */
   refLines: string[]
   study: string
   warnings: PdfWarning[]
@@ -62,11 +63,11 @@ export interface PdfRow {
 
 export interface PdfReading {
   day: string
-  /** Cuántos renglones tiene el PDF, antes de juntar repetidos. */
+  /** How many rows the PDF has, before merging duplicates. */
   read: number
-  /** El nombre de cada renglón repetido e idéntico que se juntó. */
+  /** The name of each repeated, identical row that was merged. */
   merged: string[]
-  /** Alguna referencia depende del sexo. */
+  /** Some reference depends on sex. */
   needsSex: boolean
   rows: PdfRow[]
 }
@@ -75,23 +76,23 @@ export type PdfReadResult =
   | { ok: true; reading: PdfReading }
   | { ok: false; reason: PdfRejectReason; page?: number }
 
-/** Los campos de más de un renglón del borrador; no se guardan con el análisis. */
+/** The extra fields of a draft row; they are not saved with the lab report. */
 export interface PdfRowExtras {
   study?: string
   warnings?: PdfWarning[]
   refFrom?: string
   refOptions?: ReferenceOption[]
-  /** Lo que se eligió entre las opciones (-1: no comparar) y el texto completo, para poder cambiarlo. */
+  /** What was chosen among the options (-1: do not compare) and the full text, to be able to change it. */
   refChoice?: number
   refFull?: string
 }
 
 export type PdfDraftRow = LabResult & PdfRowExtras
 
-/** Lo que la carga sabe del PDF; tampoco se guarda. */
+/** What the entry screen knows about the PDF; it is not saved either. */
 export interface PdfDraftInfo {
   read: number
-  /** Cuántos quedaron al terminar de leer, el "Leí N": no cambia al borrar o agregar. */
+  /** How many there were when reading finished, the "Leí N": it does not change on deleting or adding. */
   loaded: number
   merged: string[]
 }
@@ -100,7 +101,7 @@ export interface PdfDraft {
   day: string
   source: 'pdf'
   results: PdfDraftRow[]
-  /** Solo si hubo que preguntarlo. */
+  /** Only if it had to be asked. */
   sex?: SexChoice
   pdf: PdfDraftInfo
 }

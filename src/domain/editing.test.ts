@@ -8,10 +8,10 @@ function item(id: string, extra: Partial<RoutineItem> = {}): RoutineItem {
   }
 }
 
-/** Arma un día con las posiciones 0..n-1 en el orden recibido. */
+/** Builds a day with positions 0..n-1 in the order received. */
 const day = (...items: RoutineItem[]) => items.map((it, position) => ({ ...it, position }))
 
-/** Aplica un movimiento como lo hace el repositorio (`moveItem`) y devuelve los ids resultantes con su grupo. */
+/** Applies a move the way the repository does (`moveItem`) and returns the resulting ids with their group. */
 function applyMove(items: RoutineItem[], id: string, direction: -1 | 1): string[] | undefined {
   const move = moveStep(items, id, direction)
   if (!move) return undefined
@@ -31,7 +31,7 @@ describe('moveStep', () => {
   test('no se mueve más allá del borde del día ni del bloque', () => {
     const items = day(item('a'), item('b', { block: 'Accesorios' }), item('c', { block: 'Accesorios' }))
     expect(moveStep(items, 'a', -1)).toBeUndefined()
-    expect(moveStep(items, 'a', 1)).toBeUndefined() // el vecino es de otro bloque
+    expect(moveStep(items, 'a', 1)).toBeUndefined() // the neighbor belongs to another block
     expect(moveStep(items, 'b', -1)).toBeUndefined()
     expect(moveStep(items, 'c', 1)).toBeUndefined()
     expect(applyMove(items, 'c', -1)).toEqual(['a', 'c', 'b'])
@@ -142,7 +142,7 @@ describe('groupOptions', () => {
     expect(groupOptions(items, 's').map((o) => o.label)).toEqual(['Suelto', 'Superserie A (con Back Squat y Box Jump)', 'Grupo S (sin otros ejercicios)', 'Nuevo grupo'])
   })
 
-  /** El texto corto del primer grupo, visto desde un ejercicio suelto que está al final. */
+  /** The short text of the first group, seen from a standalone exercise that is at the end. */
   const shortOf = (key: string, ...names: string[]) =>
     groupOptions(day(...names.map((name, i) => item(`m${i}`, { name, groupKey: key })), item('x')), 'x')[1].short
 

@@ -14,8 +14,8 @@ import { SAVE_FAILED, sectionTitle } from '../reminderStyles'
 import { WaterBar } from './WaterBar'
 
 /**
- * El agua de hoy: el total, los dos botones de sumar y deshacer. `more` suma el camino a `/agua`; con `fetchingShown`
- * la pantalla ya dice que está trayendo los datos y la tarjeta no lo repite.
+ * Today's water: the total, the two add buttons and undo. `more` adds the way to `/agua`; with `fetchingShown` the
+ * screen already says it is fetching the data and the card does not repeat it.
  */
 export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingShown?: boolean }) {
   const repo = useRepos().water
@@ -23,11 +23,11 @@ export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingSho
   const logs = useWaterDay(today)
   const goals = useWaterGoals()
   const firstSync = useFirstSync()
-  // por botón: el segundo toque de un toque doble no cuenta, pero vaso y botella seguidos sí
+  // per button: the second tap of a double tap does not count, but glass and bottle in a row do
   const tapped = useRef<Record<string, number>>({})
   const [failed, setFailed] = useState(false)
 
-  // sin saber cómo va la primera sincronización, "0 ml" podría ser que todavía no llegó
+  // not knowing how the first sync is going, "0 ml" could be that it has not arrived yet
   if (!logs || !goals || !firstSync) return null
 
   const goal = waterGoalFor(goals, today)
@@ -43,12 +43,12 @@ export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingSho
     try {
       await save()
     } catch {
-      tapped.current[button] = 0 // no cambió nada: se puede reintentar enseguida
+      tapped.current[button] = 0 // nothing changed: it can be retried right away
       setFailed(true)
     }
   }
 
-  // el día se lee al tocar: pasada la medianoche no se anota en el de ayer
+  // the day is read on tapping: past midnight it is not logged to yesterday's
   const add = (button: string, ml: number) => tap(button, () => repo.add(localDay(new Date()), ml))
 
   return (
@@ -81,7 +81,8 @@ export function WaterCard({ more, fetchingShown }: { more?: boolean; fetchingSho
         <AddButton name="Vaso" label="un vaso" ml={glassMl} onClick={() => void add('glass', glassMl)} />
         <AddButton name="Botella" label="una botella" ml={bottleMl} onClick={() => void add('bottle', bottleMl)} />
       </div>
-      {/* el lugar queda aunque no haya qué deshacer: si no, lo de abajo se corre y un segundo toque cae en otra cosa */}
+      {/* the space stays even if there is nothing to undo: otherwise what is below shifts and a second tap hits
+          something else */}
       <div data-undo className="-mb-2 flex min-h-11 flex-col">
         {last && (
           <button

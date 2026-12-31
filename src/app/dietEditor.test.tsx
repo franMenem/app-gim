@@ -6,7 +6,7 @@ import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 import { clearDietView } from './dietView'
 
-/* Datos inventados. */
+/* Made-up data. */
 const synced = async () => {
   await db.meta.put({ key: 'lastSyncAt', value: new Date(2026, 2, 10, 8).toISOString() })
   await db.meta.put({ key: CURSOR_KEY, value: '1' })
@@ -36,7 +36,7 @@ async function open(path = '/comida/dieta') {
   return app
 }
 
-/** Abre "+ Escribir" del almuerzo y devuelve el campo. */
+/** Opens "+ Escribir" for lunch and returns the field. */
 async function write(app: ReturnType<typeof renderApp>) {
   await app.user.click(within(await screen.findByRole('region', { name: 'Almuerzo' })).getByRole('button', { name: 'Escribir' }))
   return screen.getByRole('textbox', { name: /Un alimento por renglón/ })
@@ -149,7 +149,7 @@ describe('cargar la dieta', () => {
     expect(day.meals.lunch![0].items[0]).toMatchObject({ kcalPer100: expect.any(Number), grams: expect.any(Number) })
     expect(await db.foodEntries.count()).toBe(0)
 
-    // y su renglón abre la cantidad planeada
+    // and its line opens the planned amount
     await app.user.click(within(await screen.findByRole('region', { name: 'Almuerzo' })).getByRole('link', { name: /Arroz/ }))
     expect(await screen.findByRole('textbox', { name: 'Cantidad' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sacar de la dieta' })).toBeInTheDocument()
@@ -255,7 +255,7 @@ const hide = async () => {
   await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
   hidden.mockRestore()
 }
-/** Lo que tarda la pantalla en enterarse de un cambio hecho por fuera, como el de una sincronización. */
+/** How long the screen takes to notice a change made from outside, such as one from a sync. */
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 80)))
 const field = () => screen.queryByRole('textbox', { name: /Un alimento por renglón/ })
 const add = () => screen.getByRole('button', { name: 'Agregar' })

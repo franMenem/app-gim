@@ -1,12 +1,12 @@
-/** El nombre, la muestra y los repetidos. */
+/** The name, the sample and the duplicates. */
 import { textKey } from '../keys'
 import type { LabSample } from '../types'
 import { bare, type PrintedRow, type PrintedStudy } from './layout'
 import type { PdfRow, PdfWarning } from './types'
 
 /**
- * Los nombres que la app ya usa, por estudio y renglón exactos. Solo análisis de rutina: el repo es público y la lista
- * no tiene que contar qué se hizo nadie.
+ * The names the app already uses, by exact study and row. Routine tests only: the repo is public and the list
+ * must not tell what tests anyone had done.
  */
 const TABLE: [study: string, row: string, name: string][] = [
   ['GLUCOSA EN SANGRE', 'RESULTADO', 'Glucosa'],
@@ -32,8 +32,8 @@ const TABLE: [study: string, row: string, name: string][] = [
 const KNOWN = new Map(TABLE.map(([study, row, name]) => [`${study}\n${row}`, name]))
 
 /**
- * Los nombres que son el mismo resultado esté en el estudio que esté. Cualquier otro puede medir cosas
- * distintas en cada estudio.
+ * The names that are the same result whatever study they are in. Any other one may measure different
+ * things in each study.
  */
 const SAME_ANYWHERE = new Set(
   [...TABLE.map(([, , name]) => name), 'Proteínas totales', 'Bilirrubina total', 'Fosfatasa alcalina'].map(textKey),
@@ -52,11 +52,11 @@ function sampleOf({ sector, name }: PrintedStudy): { sample: LabSample; unknown:
 
 export interface Named {
   row: PdfRow
-  /** El nombre del renglón como está impreso. */
+  /** The row's name as printed. */
   printed: string
 }
 
-/** El nombre y la muestra de cada renglón. `values` ya trae el valor y la referencia como se van a guardar. */
+/** The name and sample of each row. `values` already carries the value and the reference as they will be saved. */
 export function nameRows(
   rows: PrintedRow[], sampleDays: Map<PrintedStudy, string>, day: string,
   values: (row: PrintedRow) => Pick<PdfRow, 'valueText' | 'refLines'>,
@@ -78,14 +78,14 @@ export function nameRows(
   })
 }
 
-/** Lo que tienen que compartir dos renglones para ser el mismo resultado repetido. */
+/** What two rows have to share to be the same result repeated. */
 const content = ({ valueText, unit, refLines, warnings }: PdfRow) => JSON.stringify([valueText, unit, refLines, warnings])
 
 /**
- * Mismo nombre y muestra. Si es un nombre inequívoco, o están en el mismo estudio, y todo lo demás coincide queda uno
- * solo; si no coincide, el primero conserva el nombre común y el otro lleva su estudio (o el nombre impreso, si es del
- * mismo). Un nombre genérico que aparece en estudios distintos no se junta entre ellos: todos llevan el estudio. Los
- * que quedan van a mirar.
+ * Same name and sample. If it is an unambiguous name, or they are in the same study, and everything else matches, only
+ * one remains; if it does not match, the first keeps the common name and the other carries its study (or the printed
+ * name, if it is from the same one). A generic name that appears in different studies is not merged across them: all
+ * of them carry the study. The ones that remain are flagged to be looked at.
  */
 export function mergeRepeated(named: Named[]): { rows: PdfRow[]; merged: string[] } {
   const rows: PdfRow[] = []

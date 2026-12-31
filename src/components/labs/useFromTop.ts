@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 
-/** Se llega tocando algo que está abajo en el detalle: sin esto, la pantalla abre corrida. */
+/** One arrives by tapping something low down in the detail: without this, the screen opens scrolled. */
 export function useFromTop() {
   useLayoutEffect(() => { document.documentElement.scrollTop = 0 }, [])
 }

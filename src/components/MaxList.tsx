@@ -7,12 +7,12 @@ import { formatShortDate } from '../lib/format'
 
 const DELETE_FAILED = 'No se pudo borrar el RM. Probá de nuevo.'
 
-/** Los RM cargados de un ejercicio, el vigente primero. Borrar pide un segundo toque en la misma fila. */
+/** The entered 1RMs of an exercise, the current one first. Deleting asks for a second tap on the same row. */
 export function MaxList({ maxes, marked, body }: { maxes: ExerciseMax[]; marked?: boolean; body?: BodyState }) {
   const repos = useRepos()
   const [asking, setAsking] = useState<string>()
   const [error, setError] = useState<string>()
-  // al cancelar, el foco vuelve al tacho de esa fila, que se vuelve a montar
+  // on cancelling, the focus goes back to that row's trash button, which is mounted again
   const returnTo = useRef<string>()
 
   async function remove(id: string) {
@@ -25,7 +25,7 @@ export function MaxList({ maxes, marked, body }: { maxes: ExerciseMax[]; marked?
     }
   }
 
-  /** En un ejercicio con peso corporal dice además sobre qué peso se cargó, o que es solo del lastre. */
+  /** In a bodyweight exercise it also says at what body weight it was entered, or that it is added weight only. */
   const kilos = (max: ExerciseMax) => {
     const own = `${formatWeight(max.weightKg)} kg`
     if (!marked) return own

@@ -1,6 +1,6 @@
 /*
- * Primeros planos del pie, de costado y desde adentro (talón a la izquierda, dedos a la derecha, piso en y=170),
- * y las vistas desde arriba. Cada pose es el dibujo entero, con las mismas piezas en el mismo orden.
+ * Close-ups of the foot, from the side and seen from the inside (heel on the left, toes on the right, floor at y=170),
+ * and the views from above. Each pose is the whole drawing, with the same pieces in the same order.
  */
 import type { Phase, Pt, Shape, SketchFigure, Tone } from '../types'
 import { reps } from './common'
@@ -20,15 +20,15 @@ export const arrow = (from: Pt, to: Pt, tone: Tone = 'care'): Shape => {
 const floor = stroke('floor', 2, [22, 170], [224, 170])
 
 type Sole = {
-  /** Alto del arco sobre el piso. */
+  /** Height of the arch above the floor. */
   arch?: number
-  /** Cuánto se acerca el talón a los dedos. */
+  /** How far the heel moves toward the toes. */
   heel?: number
-  /** Alto de toda la planta sobre el piso. */
+  /** Height of the whole sole above the floor. */
   lift?: number
 }
 
-/** Pierna y pie hasta la base de los dedos. */
+/** Leg and foot up to the base of the toes. */
 export function foot({ arch = 9, heel = 0, lift = 0 }: Sole = {}): Shape {
   const y = (value: number): number => value - lift
   return stroke('body', 5,
@@ -37,14 +37,14 @@ export function foot({ arch = 9, heel = 0, lift = 0 }: Sole = {}): Shape {
     [170, y(150)], [142 + heel * 0.1, y(132 - arch * 0.7)], [116 + heel * 0.4, y(106 - arch * 0.4)], [104 + heel * 0.6, y(36)])
 }
 
-/** Los cinco dedos juntos, desde la planta delantera hasta `tip`. */
+/** The five toes together, from the front of the sole to `tip`. */
 export const toes = (tip: Pt, mid: Pt, lift = 0): Shape => stroke('body', 8, [166, 159 - lift], mid, tip)
 
 function closeup(name: string, poses: Shape[][], phases: Phase[], cues: string[], aliases: string[] = [], viewLabel = FOOT_CLOSEUP): SketchFigure {
   return { name, aliases, view: 'sketch', viewLabel, poses, phases, still: 1, cues }
 }
 
-/* ── pie intrínseco ── */
+/* ── intrinsic foot ── */
 
 const flatToes = toes([208, 165], [188, 162])
 const doming = (arch: number, heel: number, extra: Shape[]): Shape[] => [
@@ -58,7 +58,7 @@ const shortCues = ['Acortá el pie elevando el arco.', 'Sin enroscar los dedos.'
 const shortFoot = (name: string, extra: Shape[], aliases: string[] = []) =>
   closeup(name, [doming(8, 0, extra), doming(30, 14, extra)], reps(1, 5, 1, ['Subí el arco', 'Aguantá 5 segundos', 'Aflojá']), shortCues, aliases)
 
-/** `big` y `rest` son la altura de la punta del dedo gordo y de los otros cuatro. */
+/** `big` and `rest` are the height of the tip of the big toe and of the other four. */
 const yoga = (big: number, rest: number): Shape[] => [
   floor, foot(),
   stroke('far', 6, [166, 158], [186, (158 + rest) / 2], [204, rest]),
@@ -79,7 +79,7 @@ const toeYoga = closeup(
   ['Toe Yoga', 'Toe yoga sentado'],
 )
 
-/** La toalla: con `gathered` de 0 a 1 se frunce bajo los dedos. */
+/** The towel: with `gathered` from 0 to 1 it bunches up under the toes. */
 function towel(gathered: number): Shape {
   const points: Pt[] = Array.from({ length: 11 }, (_, i) => {
     const x = 158 + i * (7 - gathered * 2.6)
@@ -110,17 +110,17 @@ function marbles(): SketchFigure {
   return closeup('Recoger canicas con los dedos del pie', [pose(0), pose(1)], reps(1, 0.8, 1, ['Agarrá una canica', 'Levantala', 'Soltala']), ['Movimiento lento, solo con los dedos.', 'El talón queda apoyado.'])
 }
 
-/* ── pelota o botella bajo la planta ── */
+/* ── ball or bottle under the sole ── */
 
 export type Roller = 'ball' | 'tennis' | 'bottle' | 'towel'
 
-/** Lo que rueda, centrado en `center`. */
+/** What rolls, centered at `center`. */
 export function under(kind: Roller, [x, y]: Pt, r: number): Shape[] {
   if (kind === 'towel') return [stroke('gear', 4, [x - r, y - 3], [x + r, y - 3]), stroke('gear', 4, [x - r, y + 4], [x + r, y + 4], [x + r + 3, y], [x + r, y - 3])]
   const ball = ring('gear', 4, [x, y], r)
   if (kind === 'ball') return [ball, ring('gear', 2, [x, y], 2, 'tone')]
   if (kind === 'tennis') return [ball, stroke('gear', 2, [x - r * 0.8, y - r * 0.4], [x - r * 0.2, y], [x - r * 0.8, y + r * 0.4]), stroke('gear', 2, [x + r * 0.8, y - r * 0.4], [x + r * 0.2, y], [x + r * 0.8, y + r * 0.4])]
-  // botella congelada vista de punta: un copo adentro
+  // frozen bottle seen end-on: a snowflake inside
   return [ball, ...[0, 60, 120].map((a) => {
     const [dx, dy] = [Math.cos((a * Math.PI) / 180) * r * 0.65, Math.sin((a * Math.PI) / 180) * r * 0.65]
     return stroke('gear', 2, [x - dx, y - dy], [x + dx, y + dy])
@@ -137,14 +137,14 @@ function rolling(name: string, kind: Roller, cues: string[], aliases: string[] =
 
 const rollCues = ['Presión moderada recorriendo el arco.', 'No busques dolor fuerte.']
 
-/* ── círculos de tobillo ── */
+/* ── ankle circles ── */
 
-/** El pie gira alrededor del tobillo; `toe` es adónde apunta. */
+/** The foot turns around the ankle; `toe` is where it points. */
 function ankleAt(toe: Pt): Shape[] {
   const ankle: Pt = [100, 104]
   const length = Math.hypot(toe[0] - ankle[0], toe[1] - ankle[1])
   const [ux, uy] = [(toe[0] - ankle[0]) / length, (toe[1] - ankle[1]) / length]
-  /** A `along` del tobillo hacia la punta y `down` hacia el lado de la planta. */
+  /** At `along` from the ankle toward the tip and `down` toward the sole side. */
   const at = (along: number, down: number): Pt => [ankle[0] + ux * along - uy * down, ankle[1] + uy * along + ux * down]
   return [
     ring('floor', 2, [166, 112], 36, undefined, '4 5'),
@@ -167,9 +167,9 @@ const ankleCars: SketchFigure = {
   cues: ['Círculos máximos y lentos, en los dos sentidos.', 'La pierna quieta: solo se mueve el tobillo.'],
 }
 
-/* ── vistas desde arriba ── */
+/* ── views from above ── */
 
-/** Sapo: rodillas anchas y fijas; la cadera va hacia atrás y vuelve. */
+/** Frog: knees wide and fixed; the hips move back and return. */
 function frogPose(back: number): Shape[] {
   const hip = 112 + back
   return [
@@ -191,7 +191,7 @@ const frog = closeup(
   FROM_ABOVE,
 )
 
-/** Panqueque: piernas abiertas; el tronco va hacia adelante (hacia arriba en el dibujo). */
+/** Pancake: legs apart; the torso goes forward (upward in the drawing). */
 function pancakePose(out: number): Shape[] {
   const chest = 150 - out * 58
   return [
@@ -214,7 +214,7 @@ const pancake = closeup(
   FROM_ABOVE,
 )
 
-/* ── 90/90 visto desde arriba: las dos piernas forman un molinete que pasa de un lado al otro ── */
+/* ── 90/90 seen from above: the two legs form a pinwheel that passes from one side to the other ── */
 
 type Leg = [knee: Pt, ankle: Pt]
 

@@ -47,7 +47,7 @@ test('un sessionGroup ocupa el lugar del primero de sus ejercicios y los saca de
   const units = buildUnits(items, { swaps: {}, joins: [['e4', 'e2']] })
   expect(units).toEqual([
     { kind: 'single', block: 'Fuerza', itemIds: ['e1'] },
-    { kind: 'sessionGroup', block: 'Fuerza', itemIds: ['e4', 'e2'] },   // orden de joins; lugar de e2 (primero según position)
+    { kind: 'sessionGroup', block: 'Fuerza', itemIds: ['e4', 'e2'] },   // joins order; e2's place (first by position)
     { kind: 'single', block: 'Fuerza', itemIds: ['e3'] },
     { kind: 'single', block: 'Core', itemIds: ['e5'] },
   ])
@@ -75,11 +75,11 @@ test('con distinta cantidad de series, cuando uno termina siguen las del otro', 
 test('nextSet devuelve la primera pendiente aunque se hayan tildado series salteadas', () => {
   const items = [item('s1', 1, { sets: 3 }), item('s2', 2, { sets: 2 })]
   const units = buildUnits(items, none)
-  // s1: hechas la 1 y la 3 (salteó la 2)
+  // s1: 1 and 3 done (skipped 2)
   expect(nextSet(units, byIdMap(items), [log('s1', 1), log('s1', 3)])).toEqual({ itemId: 's1', setNumber: 2 })
-  // s1 completo y de s2 hecha la 2: sigue la 1 de s2
+  // s1 complete and set 2 of s2 done: set 1 of s2 comes next
   expect(nextSet(units, byIdMap(items), [log('s1', 1), log('s1', 2), log('s1', 3), log('s2', 2)])).toEqual({ itemId: 's2', setNumber: 1 })
-  // sin nada hecho
+  // with nothing done
   expect(nextSet(units, byIdMap(items), [])).toEqual({ itemId: 's1', setNumber: 1 })
 })
 
@@ -119,7 +119,7 @@ test('restAfter en sessionGroup: sin descanso entre ejercicios y el mayor descan
 })
 
 test('restAfter en sessionGroup: el cierre de la vuelta es el último ejercicio que aún tiene esa serie', () => {
-  // x: 3 series (90 s), y: 2 series (60 s). La vuelta 3 solo tiene a x: x la cierra.
+  // x: 3 sets (90 s), y: 2 sets (60 s). Round 3 only has x: x closes it.
   const items = [item('x', 1, { sets: 3, restSeconds: 90 }), item('y', 2, { sets: 2, restSeconds: 60 })]
   const [joined] = buildUnits(items, { swaps: {}, joins: [['x', 'y']] })
   const byId = byIdMap(items)

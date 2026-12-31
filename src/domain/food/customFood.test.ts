@@ -58,9 +58,9 @@ describe('alimento propio', () => {
     expect(errorOf({ kcal: 'x' })).toEqual(['kcal', 'Escribí un número.'])
     expect(errorOf({ basis: 'hundred', kcal: '902' })).toBeUndefined()
     expect(errorOf({ basis: 'hundred', kcal: '903' })).toEqual(['kcal', KJ])
-    expect(errorOf({ portion: '30', kcal: '270,6' })).toBeUndefined() // 902 justos
+    expect(errorOf({ portion: '30', kcal: '270,6' })).toBeUndefined() // exactly 902
     expect(errorOf({ portion: '30', kcal: '271' })).toEqual(['kcal', KJ])
-    expect(errorOf({ portion: '200', kcal: '1.500' })).toBeUndefined() // 750 cada 100
+    expect(errorOf({ portion: '200', kcal: '1.500' })).toBeUndefined() // 750 per 100
   })
 
   it('proteínas opcionales y hasta 100 cada 100', () => {

@@ -27,7 +27,7 @@ afterEach(() => {
 
 type Row = { id: string; updatedAt: string }
 
-/** Foto de las tablas que se sincronizan: `tabla:id` → fila. */
+/** Snapshot of the synced tables: `table:id` → row. */
 async function photo(): Promise<Map<string, Row>> {
   const rows = new Map<string, Row>()
   for (const table of SYNCED_TABLES) {
@@ -36,7 +36,7 @@ async function photo(): Promise<Map<string, Row>> {
   return rows
 }
 
-/** Lo que cambió entre dos fotos, con la operación que corresponde anotar. */
+/** What changed between two snapshots, with the operation that should be recorded. */
 function changes(before: Map<string, Row>, after: Map<string, Row>): Record<string, 'put' | 'delete'> {
   const result: Record<string, 'put' | 'delete'> = {}
   for (const [key, row] of after) if (JSON.stringify(before.get(key)) !== JSON.stringify(row)) result[key] = 'put'
@@ -51,7 +51,7 @@ const aSet = async (sessionId: string, setNumber = 1) =>
   sessions.logSet({ sessionId, itemId: tree.days[0].items[0].id, exerciseName: 'Back Squat', setNumber, reps: 5, doneAt: new Date().toISOString() })
 const item = (i = 0) => tree.days[0].items[i]
 
-/** Cada caso prepara lo que necesita y devuelve la llamada que se mide. */
+/** Each case prepares what it needs and returns the call that is measured. */
 type Case = () => Promise<() => Promise<unknown>>
 
 const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
@@ -64,7 +64,7 @@ const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
       await routines.importDraft(sampleDraft(), 'Otra')
       return () => routines.activate(routine.id)
     },
-    async () => () => routines.activate(routine.id), // ya está activa: no cambia nada
+    async () => () => routines.activate(routine.id), // already active: nothing changes
   ],
   setDuration: [
     async () => () => routines.setDuration(routine.id, 8),
@@ -77,10 +77,10 @@ const ROUTINE_CASES: Record<keyof RoutineRepo, Case[]> = {
   remove: [async () => () => routines.remove(routine.id), async () => () => routines.remove('no-existe')],
   removeSaved: [
     async () => {
-      await routines.importDraft(sampleDraft(), 'Otra') // la primera deja de estar en uso
+      await routines.importDraft(sampleDraft(), 'Otra') // the first one stops being in use
       return () => routines.removeSaved(routine.id)
     },
-    async () => () => routines.removeSaved(routine.id), // la que está en uso: no cambia nada
+    async () => () => routines.removeSaved(routine.id), // the one in use: nothing changes
   ],
   countDays: [async () => () => routines.countDays()],
   getItem: [async () => () => routines.getItem(item().id)],
@@ -99,7 +99,7 @@ const SESSION_CASES: Record<keyof SessionRepo, Case[]> = {
     async () => () => open(),
     async () => {
       await routines.setDuration(routine.id, 6)
-      return () => open() // sin sesiones hechas, además deja elegida la semana 1
+      return () => open() // with no sessions done, it also leaves week 1 chosen
     },
   ],
   setOverrides: [async () => {
@@ -115,7 +115,7 @@ const SESSION_CASES: Record<keyof SessionRepo, Case[]> = {
     async () => {
       const s = await open()
       await sessions.finish(s.id, {})
-      return () => sessions.finish(s.id, { heelPain: 9 }) // ya terminada: no cambia nada
+      return () => sessions.finish(s.id, { heelPain: 9 }) // already finished: nothing changes
     },
   ],
   discard: [
@@ -142,7 +142,7 @@ const SESSION_CASES: Record<keyof SessionRepo, Case[]> = {
     async () => {
       const s = await open()
       await aSet(s.id)
-      return () => aSet(s.id) // la reemplaza
+      return () => aSet(s.id) // replaces it
     },
   ],
   updateSet: [async () => {
@@ -170,7 +170,7 @@ const MAX_CASES: Record<keyof MaxRepo, Case[]> = {
     async () => () => aMax(),
     async () => {
       await aMax()
-      return () => aMax() // no reemplaza a la anterior: suma una fila
+      return () => aMax() // does not replace the previous one: adds a row
     },
   ],
   remove: [
@@ -207,7 +207,7 @@ const REMINDER_CASES: Record<keyof ReminderRepo, Case[]> = {
     },
     async () => {
       const r = await aReminder()
-      return () => reminders.setActive(r.id, true) // ya está activo: no cambia nada
+      return () => reminders.setActive(r.id, true) // already active: nothing changes
     },
   ],
   remove: [
@@ -230,7 +230,7 @@ const REMINDER_CASES: Record<keyof ReminderRepo, Case[]> = {
     async () => {
       const r = await aReminder()
       await reminders.markTaken(r.id, DAY)
-      return () => reminders.markTaken(r.id, DAY) // ya estaba
+      return () => reminders.markTaken(r.id, DAY) // it was already there
     },
   ],
   undoTaken: [
@@ -341,7 +341,7 @@ const aDiet = async () => {
   const id = await diet.addItems('new', 'lunch', 'new', [{ id: 'x', name: 'Fruta' }])
   return { id, option: (await diet.get(id))!.meals.lunch![0].id }
 }
-/** Arma una dieta y deja la llamada lista. */
+/** Builds a diet and leaves the call ready. */
 const onDiet = (call: (id: string, option: string) => Promise<unknown>): Case => async () => {
   const { id, option } = await aDiet()
   return () => call(id, option)
@@ -448,7 +448,7 @@ describe('anotaciones', () => {
     expect(s.createdAt).toBe('2027-03-01T10:00:00.000Z')
     expect(s.updatedAt > FUTURE).toBe(true)
     await aSet(s.id)
-    // una hora después de la última serie: no está olvidada, aunque lastStamp vaya años adelante
+    // one hour after the last set: it is not forgotten, even if `lastStamp` is years ahead
     vi.setSystemTime(new Date('2027-03-01T11:00:00.000Z'))
     await sessions.finish(s.id, {})
     const done = (await db.sessions.get(s.id))!
@@ -486,7 +486,7 @@ describe('anotaciones', () => {
 
   test('nextStamp supera a toda fecha vista, aunque el reloj atrase y la fila ya no exista', async () => {
     await db.transaction('rw', db.meta, () => sawStamp(db, FUTURE))
-    await db.transaction('rw', db.meta, () => sawStamp(db, '2020-01-01T00:00:00.000Z')) // una más vieja no lo baja
+    await db.transaction('rw', db.meta, () => sawStamp(db, '2020-01-01T00:00:00.000Z')) // an older one does not lower it
     expect(await meta.get('lastStamp')).toBe(FUTURE)
     await routines.remove(routine.id)
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -559,7 +559,7 @@ describe('anotaciones', () => {
 
 describe('actualización de una base ya instalada', () => {
   const NAME = 'actualizacion-v1'
-  /** El esquema que ya está instalado en el teléfono: no tocar. */
+  /** The schema already installed on the phone: do not touch. */
   const V1 = {
     routines: 'id, isActive', routineDays: 'id, routineId', routineItems: 'id, dayId',
     sessions: 'id, finishedAt, dayId', setLogs: 'id, sessionId, [exerciseKey+doneAt]', meta: 'key',
@@ -576,9 +576,9 @@ describe('actualización de una base ya instalada', () => {
     ],
     meta: [{ key: 'lastBackupAt', value: '2026-11-01T00:00:00.000Z' }],
   }
-  /** Las que existían antes de la versión 3. */
+  /** Those that existed before version 3. */
   const OLD = ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const
-  /** Las que sumaron la 3 y las siguientes. */
+  /** Those added by 3 and the following ones. */
   const ADDED = ['exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks', 'runs', 'labReports'] as const
 
   beforeEach(async () => {
@@ -612,7 +612,7 @@ describe('actualización de una base ya instalada', () => {
   })
 
   test('si la actualización falla, la base queda en la versión 1 y entera, y se puede reintentar', async () => {
-    // falla a mitad de camino: cuando ya anotó algunas tablas
+    // fails halfway: when it has already recorded some tables
     let calls = 0
     const real = crypto.randomUUID.bind(crypto)
     const spy = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {

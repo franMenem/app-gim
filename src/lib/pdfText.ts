@@ -1,23 +1,23 @@
 /**
- * Abre un PDF en el teléfono con pdf.js y devuelve sus textos con posición, por página. No sabe de laboratorios ni
- * elige mensajes. pdf.js se baja recién al usarlo y el archivo no sale ni se guarda.
+ * Opens a PDF on the phone with pdf.js and returns its texts with their position, per page. It knows nothing about labs
+ * and chooses no messages. pdf.js is downloaded only when used, and the file is neither sent out nor saved.
  */
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { PdfPage } from '../domain/labs/pdf/types'
 
 export type PdfTextErrorCode =
   | 'cancelled'
-  | 'unsupported' // el navegador no tiene lo que pdf.js necesita
-  | 'offline' // no se bajó el lector y el teléfono dice que no hay señal
-  | 'download' // no se bajó el lector por otra causa
+  | 'unsupported' // the browser does not have what pdf.js needs
+  | 'offline' // the reader was not downloaded and the phone says there is no signal
+  | 'download' // the reader was not downloaded for another reason
   | 'password'
-  | 'invalid' // no es un PDF o está dañado
+  | 'invalid' // it is not a PDF or it is damaged
   | 'too-large'
   | 'too-many-pages'
   | 'timeout'
-  | 'scanned' // ninguna página tiene texto
+  | 'scanned' // no page has text
 
-/** El mensaje es solo el código: nada del archivo llega a un error ni a un registro. */
+/** The message is only the code: nothing from the file reaches an error or a log. */
 export class PdfTextError extends Error {
   constructor(readonly code: PdfTextErrorCode) {
     super(code)
@@ -28,15 +28,15 @@ export class PdfTextError extends Error {
 export const PDF_LIMITS = { bytes: 10 * 1024 * 1024, pages: 20, ms: 30_000 } as const
 
 /**
- * Lo que pdf.js usa y su versión *legacy* no completa, más `URL.parse`, que llegó con iOS 18, el más viejo que se
- * admite. Se mira antes de importarlo, porque al importarse agrega las suyas.
+ * What pdf.js uses and its *legacy* build does not polyfill, plus `URL.parse`, which arrived with iOS 18, the oldest
+ * one supported. It is checked before importing it, because on import it adds its own.
  */
 function supported(): boolean {
   return typeof Worker === 'function' && typeof (Promise as { withResolvers?: unknown }).withResolvers === 'function'
     && typeof AbortSignal.any === 'function' && typeof URL.parse === 'function'
 }
 
-/** De los textos de pdf.js (origen abajo a la izquierda) a los de la app (la altura, desde arriba). */
+/** From pdf.js texts (origin at the bottom left) to the app's (the height, from the top). */
 export function toPdfPage(items: readonly object[], view: readonly number[]): PdfPage {
   return items.flatMap((item) => {
     if (!('str' in item)) return []
@@ -45,7 +45,7 @@ export function toPdfPage(items: readonly object[], view: readonly number[]): Pd
   })
 }
 
-/** Cada espera se puede cancelar y tiene un tope. */
+/** Each wait can be cancelled and has a time limit. */
 function limit(signal: AbortSignal | undefined, late: PdfTextErrorCode) {
   let fail: (error: PdfTextError) => void
   const failed = new Promise<never>((_, reject) => {
@@ -65,7 +65,7 @@ function limit(signal: AbortSignal | undefined, late: PdfTextErrorCode) {
   }
 }
 
-/** Que el worker haya avisado que arrancó es la prueba de que se bajó. */
+/** The worker having reported that it started is the proof that it was downloaded. */
 function started(worker: Worker): Promise<void> {
   return new Promise((resolve, reject) => {
     worker.addEventListener('message', (event) => {
@@ -84,8 +84,8 @@ export async function readPdfText(file: Blob, { signal }: { signal?: AbortSignal
 
   let worker: Worker | undefined
   try {
-    // Primero el lector entero. El worker se crea acá: si pdf.js no lo encuentra usa un plan B que deja guardado el
-    // error y hace fallar los reintentos.
+    // First the whole reader. The worker is created here: if pdf.js does not find it, it uses a fallback that keeps the
+    // error stored and makes retries fail.
     const download = limit(signal, 'download')
     let pdfjs: typeof import('pdfjs-dist/legacy/build/pdf.mjs')
     try {
@@ -112,9 +112,9 @@ async function extract(
   let task: ReturnType<typeof pdfjs.getDocument> | undefined
   try {
     const data = new Uint8Array(await reading.wait(file.arrayBuffer()))
-    // los tipos de pdf.js piden `null` en `port`, pero es la forma de pasarle un worker ya arrancado
+    // pdf.js types ask for `null` in `port`, but it is the way to pass it an already started worker
     pdfWorker = new pdfjs.PDFWorker({ port: port as unknown as null })
-    // solo sacar texto: sin dibujar, sin fuentes del PDF, sin XFA ni wasm, y que un archivo dañado falle
+    // only extract text: no drawing, no PDF fonts, no XFA or wasm, and a damaged file should fail
     task = pdfjs.getDocument({
       data, worker: pdfWorker, stopAtErrors: true, useSystemFonts: false, disableFontFace: true, enableXfa: false,
       useWasm: false, useWorkerFetch: false, isOffscreenCanvasSupported: false, isImageDecoderSupported: false,
@@ -135,7 +135,7 @@ async function extract(
     throw new PdfTextError((error as Error | undefined)?.name === 'PasswordException' ? 'password' : 'invalid')
   } finally {
     reading.end()
-    // con el worker trabado, destruir no termina nunca: se espera un momento y después se lo corta
+    // with the worker stuck, destroying never finishes: wait a moment and then cut it off
     await Promise.race([task?.destroy().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1000))])
     pdfWorker?.destroy()
   }

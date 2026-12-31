@@ -19,7 +19,7 @@ function changeText({ diffKg, since }: NonNullable<ProgressRow['change']>): stri
   return `${diffKg > 0 ? '+' : '−'}${formatWeight(Math.abs(diffKg))} kg desde el ${date}`
 }
 
-/** `unread`: sin poder leer el perfil no se ofrece cargar un RM. */
+/** `unread`: without being able to read the profile, entering a 1RM is not offered. */
 function Row({ row, unread }: { row: ProgressRow; unread: boolean }) {
   return (
     <li>
@@ -47,7 +47,7 @@ function Row({ row, unread }: { row: ProgressRow; unread: boolean }) {
   )
 }
 
-/** Con alguna carrera anotada: la semana, y la entrada a Carrera. */
+/** With some run logged: the week, and the way into "Carrera". */
 function RunsCard() {
   const runs = useRuns()
   const today = useToday()
@@ -84,7 +84,7 @@ export function Progress() {
   )
 
   const empty = groups !== undefined && !groups.inRoutine.length && !groups.others.length
-  // con la cuenta recién entrada, vacío puede ser que todavía no bajó nada
+  // with the account just signed in, empty may mean that nothing has been downloaded yet
   const waiting = empty && (firstSync === undefined || firstSync === 'waiting')
   const hidden = groups?.withoutWeights ?? []
   const unread = body?.of('').body === 'unknown'

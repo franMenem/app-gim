@@ -4,9 +4,9 @@ import { db } from '../data/db'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Tus calorías: lo que se lee. Las cuentas están probadas en el dominio. */
+/* "Tus calorías": what it shows. The calculations are tested in the domain. */
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const EMPTY = 'Cuando anotes lo que comés, acá vas a ver cómo viene.'
 const NO_AVERAGE = 'Todavía no hay días para promediar.'
 
@@ -16,7 +16,7 @@ const ate = (day: string, kcal: number) =>
 const list = () => screen.findByRole('list', { name: /por día/ })
 const items = async () => within(await list()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
 const bar = (name: RegExp) => screen.getByRole('button', { name })
-// hay otro `status` en la app (el del cartel de actualizar)
+// there is another `status` in the app (the update banner's)
 const detail = () => within(screen.getByRole('main')).getByRole('status')
 const heights = () => screen.getAllByTestId('bar').map((b) => b.style.height)
 
@@ -88,7 +88,7 @@ test('2 semanas: la lista entera, los días sin anotar, el objetivo y el promedi
   expect(screen.getByText('kcal de promedio en los últimos 7 días')).toBeInTheDocument()
   expect(screen.getByText('2 de 7 días anotados')).toBeInTheDocument()
   expect(screen.getByText('Los días sin anotar no cuentan en el promedio. Hoy tampoco, hasta que termine.')).toBeInTheDocument()
-  // la escala parte de 0 y llega al día más alto; solo los anotados tienen barra
+  // the scale starts at 0 and reaches the highest day; only logged days have a bar
   expect(heights()).toEqual([`${(2000 / 9000) * 100}%`, `${(1500 / 9000) * 100}%`, '100%'])
 })
 
@@ -183,7 +183,7 @@ test('a la medianoche la barra elegida sigue elegida, sin volver a "Cargando…"
   const { user } = renderApp('/comida/calorias')
   await list()
   await user.click(bar(/sáb 7 mar/))
-  await ate('2026-03-11', 800) // del día que empieza
+  await ate('2026-03-11', 800) // for the day that is starting
   vi.setSystemTime(new Date(2026, 2, 11, 0, 1))
   act(() => void document.dispatchEvent(new Event('visibilitychange')))
   expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
@@ -193,7 +193,7 @@ test('a la medianoche la barra elegida sigue elegida, sin volver a "Cargando…"
 })
 
 test('la línea del objetivo: un tramo, el corte y otro tramo', async () => {
-  // columnas 0 a 13: del 25 feb al 10 mar
+  // columns 0 to 13: from 25 Feb to 10 Mar
   await repos.food.setGoal('2026-02-27', 2000)
   await repos.food.setGoal('2026-03-02')
   await repos.food.setGoal('2026-03-06', 2500)
@@ -202,7 +202,7 @@ test('la línea del objetivo: un tramo, el corte y otro tramo', async () => {
   await list()
   const lines = [...screen.getByRole('figure').querySelectorAll('line')]
   const spans = lines.map((line) => ['x1', 'x2', 'y1'].map((name) => Math.round(parseFloat(line.getAttribute(name)!))))
-  // [desde, hasta, altura] en %: columnas 2 a 4 con 2.000 y 9 a 13 con 2.500, sobre una escala de 2.500
+  // [from, to, height] in %: columns 2 to 4 with 2,000 and 9 to 13 with 2,500, on a scale of 2,500
   expect(spans).toEqual([[14, 36, 20], [64, 100, 0]])
 })
 

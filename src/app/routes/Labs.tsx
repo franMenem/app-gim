@@ -1,4 +1,4 @@
-/** Análisis: la lista por fecha, la carga sin terminar y borrar todos. */
+/** "Análisis": the list by date, the unfinished entry and deleting them all. */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { box, warnBox } from '../../components/accountStyles'
@@ -46,7 +46,7 @@ export function Labs() {
             </ListCard>
           )}
           <div className="flex flex-col gap-2">
-            {/* con una carga sin terminar primero se elige qué hacer con ella, y recién ahí el archivo */}
+            {/* with an unfinished entry you first choose what to do with it, and only then the file */}
             <button type="button" onClick={draft ? openPdf : picker.open} className={primaryButton}>Cargar desde un PDF</button>
             <button type="button" onClick={() => navigate('/analisis/nuevo', { state: { fresh: !!draft } })} className={secondButton}>Cargar a mano</button>
             {picker.input}
@@ -81,7 +81,7 @@ function Row({ report, rejected }: { report: LabReport; rejected: boolean }) {
   )
 }
 
-/** `navigator.onLine` solo asegura el "no": con señal dudosa decide la sincronización. */
+/** `navigator.onLine` only guarantees the "no": with a doubtful signal the sync decides. */
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {

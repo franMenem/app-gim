@@ -14,7 +14,7 @@ beforeEach(async () => {
   ;({ routine, tree } = await seedRoutine())
 })
 
-/** Una sesión terminada con estas respuestas. */
+/** A finished session with these answers. */
 async function done(pains: Record<string, number>) {
   const session = await repos.sessions.start(routine.id, tree.days[0].id)
   await repos.sessions.finish(session.id, { pains })
@@ -75,7 +75,7 @@ describe('lesiones', () => {
     expect(await db.sessions.get(second)).not.toHaveProperty('pains')
     expect((await notes()).sort()).toEqual(['injuries:delete', 'sessions:put', 'sessions:put'])
 
-    // una fija sin fila: solo las sesiones
+    // a fixed one without a row: only the sessions
     await repos.profile.removeInjury('heel')
     expect(await db.sessions.get(first)).not.toHaveProperty('heelPain')
     expect(await names()).toEqual([])

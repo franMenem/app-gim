@@ -19,7 +19,7 @@ import { DOUBLE_TAP_MS } from '../../lib/touch'
 const EMPTY_OVERRIDES = { swaps: {}, joins: [] }
 const BLOCKED_NOTE_ID = 'session-block'
 
-/** Etiqueta dentro del par o superserie del archivo ("A1", "A2") y si es la transferencia (el segundo). */
+/** Label within the pair or superset from the file ("A1", "A2") and whether it is the transfer (the second one). */
 function groupLabels(items: RoutineItem[]): Map<string, { label: string; transfer: boolean }> {
   const labels = new Map<string, { label: string; transfer: boolean }>()
   const byId = new Map(items.map((i) => [i.id, i]))
@@ -32,7 +32,7 @@ function groupLabels(items: RoutineItem[]): Map<string, { label: string; transfe
   return labels
 }
 
-/** Ejercicios del día agrupados por bloque, en el orden de la primera aparición de cada bloque. */
+/** The day's exercises grouped by block, in the order of each block's first appearance. */
 function blocksOf(items: RoutineItem[]): Array<{ name: string; items: RoutineItem[] }> {
   const blocks: Array<{ name: string; items: RoutineItem[] }> = []
   for (const item of [...items].sort((a, b) => a.position - b.position)) {
@@ -47,7 +47,7 @@ const blockTitle = 'm-0 font-display text-sm font-semibold uppercase tracking-[0
 const iconButton = 'flex h-11 w-11 items-center justify-center rounded-[10px] text-soft disabled:opacity-30'
 const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
-/** Los kilos de esta semana bajo una carga por porcentaje. */
+/** This week's kilos under a percentage load. */
 function PlannedLine({ targetLoad, week, max, body }: { targetLoad?: string; week?: number; max?: ExerciseMax; body?: BodyState }) {
   const rm = rmOf(max, body)
   const load = plannedLoad(targetLoad, week, rm.base)
@@ -78,7 +78,7 @@ export function Routine() {
   const [editing, setEditing] = useState(false)
   const [failed, setFailed] = useState(false)
   const week = useRoutineWeek(tree)
-  /** La rutina para la que se está confirmando "Volver a la semana 1". */
+  /** The routine for which "Volver a la semana 1" is being confirmed. */
   const [restarting, setRestarting] = useState<string>()
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
@@ -94,10 +94,11 @@ export function Routine() {
   const { routine, days } = tree
   const totalItems = days.reduce((sum, d) => sum + d.items.length, 0)
   const canRestart = week != null && week.of > 1 && week.week === week.of
-  // si se dejó la última con la confirmación abierta, se va con ella
+  // if the last week was left with the confirmation open, the confirmation goes away
   if (restarting !== undefined && (restarting !== routine.id || !canRestart)) setRestarting(undefined)
   const selected = selectedDayId ?? days[0]?.id
-  // Hasta saber si hay una sesión abierta, editar queda bloqueado; si se abre una, el modo edición se apaga solo.
+  // Until it is known whether there is an open session, editing stays locked; if one opens, edit mode turns off by
+  // itself.
   const blocked = open !== null
   const editMode = editing && !blocked
 
@@ -106,7 +107,7 @@ export function Routine() {
     document.getElementById(`day-${day.id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
-  /** Una operación por vez y siempre sobre lo último guardado, así dos toques seguidos no pisan el orden. */
+  /** One operation at a time and always on the last saved state, so two quick taps do not overwrite the order. */
   function run(operation: () => Promise<void>) {
     const result = queue.current.then(operation)
     queue.current = result.catch(() => undefined)
@@ -125,7 +126,7 @@ export function Routine() {
     })
   }
 
-  /** La 1 otra vez, sin que cuente nada de lo hecho hasta ahora. */
+  /** Week 1 again, without counting anything done until now. */
   function restart() {
     setRestarting(undefined)
     return run(() => routines.setWeek(routine.id, 1, new Date().toISOString()))
@@ -279,7 +280,7 @@ export function Routine() {
 function ConfirmRestart({ onCancel, onConfirm }: { onCancel(): void; onConfirm(): void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
-  // aparece donde estaba "Volver a la semana 1": el segundo toque de un toque doble no puede confirmar
+  // it appears where "Volver a la semana 1" was: the second tap of a double tap cannot confirm
   const shownAt = useRef(Date.now())
   const confirm = () => {
     if (Date.now() - shownAt.current >= DOUBLE_TAP_MS) onConfirm()

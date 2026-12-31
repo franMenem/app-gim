@@ -39,7 +39,10 @@ afterEach(async () => {
 const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 30)))
 const paths = () => device.requests.map(r => r.path)
 
-/** Cuenta, con `account` adentro y la cookie puesta. `userEvent` trae su portapapeles: `clipboard` se pone después. */
+/**
+ * "Cuenta", with `account` signed in and the cookie set. `userEvent` brings its own clipboard: `clipboard` is set
+ * afterwards.
+ */
 async function renderAccount(account = owner, { problem }: { problem?: string } = {}) {
   await device.page().accounts.login(account.username, PASSWORD)
   setActiveAccount(account)
@@ -64,7 +67,7 @@ async function openPeople(account = owner) {
   return view
 }
 
-/** Hay más listas en la pantalla: esta es la de las cuentas. */
+/** There are more lists on the screen: this is the accounts one. */
 const people = () => screen.findByRole('list', { name: 'Personas' })
 const row = (name: string) => screen.getByText(name, { selector: 'li span' }).closest('li')!
 const linkField = () => screen.findByRole('textbox', { name: 'Link' })
@@ -132,7 +135,8 @@ describe('links', () => {
     expect(paths()).toEqual(['/api/people', '/api/people/invite', '/api/people'])
     expect(screen.getByRole('button', { name: 'Copiar' })).toBeEnabled()
 
-    // `fireEvent` corre el toque entero antes de volver: si algo se esperara antes, todavía no se habría llamado
+    // `fireEvent` runs the whole tap before returning: if something were awaited first, it would not have been called
+    // yet
     fireEvent.click(screen.getByRole('button', { name: 'Compartir' }))
     expect(share).toHaveBeenCalledWith({ url: url('token-invite-1') })
     await settle()
@@ -244,14 +248,14 @@ describe('acciones', () => {
     await user.click(screen.getByRole('button', { name: 'Anular todas' }))
     await waitFor(() => expect(screen.queryByText(/pendiente/)).not.toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Anular todas' })).not.toBeInTheDocument()
-    // el que estaba a la vista tampoco sirve más
+    // the one that was on screen is no longer valid either
     expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
   })
 
   test('un error del servidor se muestra sin perder la lista, que se vuelve a pedir', async () => {
     const { user } = await openPeople()
     const other = cloud.add('carla', PASSWORD)
-    cloud.account(beto.id).account.isOwner = true // el servidor no deja suspender a la dueña
+    cloud.account(beto.id).account.isOwner = true // the server does not let the owner be suspended
     await user.click(screen.getByRole('button', { name: 'Suspender a beto' }))
     await user.click(screen.getByRole('button', { name: 'Sí, suspender' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La cuenta dueña no se puede suspender.')

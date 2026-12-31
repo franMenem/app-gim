@@ -4,9 +4,9 @@ import { db } from '../data/db'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Poner el objetivo. Con la app entera: importa dónde queda "atrás". */
+/* Setting the goal. With the whole app: where "back" ends up matters. */
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const YESTERDAY = '2026-03-09'
 const ERROR = 'Escribí un número entre 1.200 y 6.000. Menos de 1.200 necesita seguimiento de un profesional.'
 const FAILED = 'No se pudo guardar. Probá de nuevo.'
@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Abre Rutina, el día y, tocando la tarjeta, el objetivo. */
+/** Opens "Rutina", the day and, by tapping the card, the goal. */
 async function openGoal(path = '/comida', name = /kcal|No anotaste/) {
   const app = renderApp('/rutina')
   await app.go(path)
@@ -79,7 +79,7 @@ test.each([['1200', 1200], ['6000', 6000], ['2.200', 2200], ['2200', 2200]])('"%
   await app.user.click(button('Guardar'))
   await waitFor(() => expect(app.location()).toBe('/comida'))
   expect(await goals()).toEqual([{ day: TODAY, kcal }])
-  await app.back() // no al objetivo
+  await app.back() // not to the goal
   expect(app.location()).toBe('/rutina')
 })
 
@@ -197,7 +197,7 @@ test('tocar dos veces no guarda dos veces', async () => {
   expect(put).toHaveBeenCalledTimes(1)
 })
 
-/** La app queda oculta y vuelve a verse en `when`. */
+/** The app gets hidden and becomes visible again at `when`. */
 function awayUntil(when: Date) {
   const show = (state: DocumentVisibilityState) => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
@@ -208,7 +208,7 @@ function awayUntil(when: Date) {
   show('visible')
 }
 
-/** Toca el "+" de la cena, anota y dice en qué día quedó. */
+/** Taps the "+" of dinner, logs and tells which day it landed on. */
 async function noteDinner(app: ReturnType<typeof renderApp>) {
   await app.user.click(await screen.findByRole('link', { name: 'Agregar a cena' }))
   await app.user.type(screen.getByRole('searchbox'), 'banana')

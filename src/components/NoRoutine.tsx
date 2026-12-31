@@ -5,8 +5,8 @@ import { FETCHING_TEXT } from './cloudTexts'
 import { NotFetchedNotice } from './NotFetchedNotice'
 
 /**
- * Pantalla vacía cuando todavía no hay una rutina activa (Inicio y Rutina completa). `top` va arriba de todo, `notice`
- * debajo del título y `bottom` al final.
+ * Empty screen when there is no active routine yet ("Inicio" and "Rutina completa"). `top` goes above everything,
+ * `notice` under the title and `bottom` at the end.
  */
 export function NoRoutine({ top, notice, bottom }: { top?: ReactNode; notice?: ReactNode; bottom?: ReactNode }) {
   const firstSync = useFirstSync()
@@ -17,7 +17,7 @@ export function NoRoutine({ top, notice, bottom }: { top?: ReactNode; notice?: R
         {top}
         <p aria-busy="true" className="m-0 text-muted">{firstSync ? FETCHING_TEXT : 'Cargando…'}</p>
         {notice}
-        {/* con `key`: lo de abajo no se vuelve a montar cuando cambia lo de arriba */}
+        {/* with `key`: what is below is not mounted again when what is above changes */}
         <Fragment key="bottom">{bottom}</Fragment>
       </main>
     )

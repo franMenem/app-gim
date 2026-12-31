@@ -5,7 +5,7 @@ import { nextStamp, setLogId, trackDelete, trackPut } from '../sync/track'
 import { byRecent, runTotals, setValuesForRun } from '../../domain/run'
 import { exerciseKey } from '../../domain/text'
 
-/** La carrera que se editaba ya no está: se borró, quizás en otro dispositivo. No se revive. */
+/** The run being edited is gone: it was deleted, maybe on another device. It is not brought back. */
 export class RunGoneError extends Error {
   constructor() {
     super('La carrera ya no está')
@@ -29,7 +29,7 @@ export function createRunRepo(db: GymDb): RunRepo {
 
         const session = tick && await db.sessions.get(tick.sessionId)
         const item = tick && await db.routineItems.get(tick.itemId)
-        // otro dispositivo pudo terminarla o borrarla: la carrera se guarda igual
+        // another device may have finished or deleted it: the run is saved anyway
         if (!session || session.finishedAt || !item) return run
         const values = setValuesForRun(item, runTotals(run).durationSeconds)
         for (let setNumber = 1; setNumber <= item.sets; setNumber++) {

@@ -120,7 +120,7 @@ describe('juntar desde el día', () => {
     await user.click(screen.getByRole('button', { name: 'Separar' }))
     await waitFor(async () => expect((await repos.sessions.getOpen())?.overrides.joins).toEqual([]))
     expect(screen.queryByText('Superserie de hoy · solo esta sesión')).not.toBeInTheDocument()
-    // cada uno vuelve a su lugar: Press (con su serie 1 hecha) sigue abierto y Remo queda como tarjeta compacta
+    // each one goes back to its place: "Press" (with its set 1 done) is still open and "Remo" stays as a compact card
     expect(await screen.findByRole('article', { name: 'Press Militar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Remo/ })).toHaveTextContent('2 × 10')
   })

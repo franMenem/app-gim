@@ -1,4 +1,4 @@
-/** Cargar un análisis desde un PDF. El lector de textos es de mentira; las páginas y los datos son inventados. */
+/** Loading a lab report from a PDF. The text reader is fake; the pages and the data are made up. */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { fireEvent } from '@testing-library/dom'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -15,7 +15,7 @@ import { repos, resetDb } from '../test/renderScreen'
 
 vi.mock('../lib/pdfText', async (original) => ({ ...(await original<typeof import('../lib/pdfText')>()), readPdfText: vi.fn() }))
 
-/** Para frenar el guardado del borrador: se escribe, y la respuesta espera. */
+/** To hold the saving of the draft: it is written, and the response waits. */
 const saving = vi.hoisted(() => ({ hold: undefined as Promise<void> | undefined }))
 vi.mock('../data/createRepos', async (original) => {
   const real = await original<typeof import('../data/createRepos')>()
@@ -48,7 +48,7 @@ beforeEach(async () => {
   await resetDb()
 })
 
-/** Cuatro resultados: uno por sexo, uno con dos rangos, uno con segunda línea y un repetido idéntico. */
+/** Four results: one by sex, one with two ranges, one with a second line and an identical duplicate. */
 const report = (): PdfPage[] => t.simple(
   t.row('Alfa', '1', 269, { unit: 'U/L', ref: ['Hombres: hasta 41', 'Mujeres: hasta 31'] }),
   t.row('Beta', '2.5', 295, { ref: ['Con ayuno: 2 - 13', 'Sin ayuno: 2 - 14'] }),
@@ -66,7 +66,7 @@ const findButton = (name: string | RegExp) => screen.findByRole('button', { name
 const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!
 type App = ReturnType<typeof open>
 
-/** Toca el botón y elige el archivo. */
+/** Taps the button and chooses the file. */
 async function pick(app: App, picked = file(), name = 'Cargar desde un PDF') {
   await app.user.click(await findButton(name))
   await app.user.upload(input(), picked)
@@ -130,7 +130,7 @@ describe('elegir el PDF', () => {
     expect(await draft()).toBeUndefined()
   })
 
-  /** Cancela con el borrador ya escrito y el guardado sin responder. */
+  /** Cancels with the draft already written and the save not yet answered. */
   async function cancelWhileSaving() {
     let release!: () => void
     saving.hold = new Promise((resolve) => { release = resolve })

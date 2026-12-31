@@ -69,7 +69,7 @@ describe('el cartel de versión nueva', () => {
     expect(button()).not.toBeInTheDocument()
   })
 
-  // en Entrar la versión se aplica sola: un cartel ahí diría "Actualizando…"
+  // on "Entrar" the version is applied by itself: a banner there would say "Actualizando…"
   test.each(['/', '/cuenta/link'])('sin cuenta no hay cartel en %s', async (path) => {
     withNewVersion()
     render(
@@ -87,7 +87,7 @@ describe('el cartel de versión nueva', () => {
     sw = fakeServiceWorker()
     at('/rutinas')
     await settle()
-    // el del cartel está fuera de la pantalla: Mis rutinas tiene el suyo
+    // the banner's one is outside the screen's `main`: "Mis rutinas" has its own
     const status = screen.getAllByRole('status').find((element) => !element.closest('main') && element.textContent === '')!
     expect(status).toBeDefined()
     act(() => void sw.registration.newVersion())
@@ -142,7 +142,7 @@ describe('el cartel de versión nueva', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const broken = vi.spyOn(repos.sessions, 'getOpen').mockRejectedValue(new Error('rota'))
     const user = userEvent.setup()
-    // solo el cartel: si no, la pantalla de la sección también se cae y tapa lo que hace el suyo
+    // only the banner: otherwise the section's screen also crashes and hides what the banner's does
     alone()
     await settle()
     expect(logged).toHaveBeenCalled()

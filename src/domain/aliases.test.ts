@@ -3,13 +3,13 @@ import { exerciseNames, separationIds } from './aliases'
 import { exerciseKey } from './text'
 import type { ExerciseAlias } from './types'
 
-/** "A es B": el `id` es la clave del nombre viejo; `at` ordena los cambios. */
+/** "A is B": the `id` is the key of the old name; `at` orders the changes. */
 function alias(fromName: string, toName: string, at: number): ExerciseAlias {
   const stamp = new Date(Date.UTC(2026, 0, 1, 0, 0, at)).toISOString()
   return { id: exerciseKey(fromName), fromName, toName, renamedAt: stamp, createdAt: stamp, updatedAt: stamp }
 }
 
-/** Todos los órdenes posibles de una lista corta. */
+/** Every possible order of a short list. */
 function orders<T>(list: T[]): T[][] {
   if (list.length < 2) return [list]
   return list.flatMap((head, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [head, ...rest]))
@@ -43,7 +43,7 @@ describe('exerciseNames', () => {
       const names = exerciseNames(order)
       expect(names.keyOf('Dos')).toBe(root)
       expect(names.show('Dos')).toBe('Uno')
-      // la ignorada es la de la raíz: no figura entre los nombres anteriores
+      // the ignored one is the root's: it is not listed among the previous names
       expect(names.formerNames('Dos').map((a) => a.fromName)).toEqual(former)
     }
   })

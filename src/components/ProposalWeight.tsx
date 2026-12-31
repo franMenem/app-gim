@@ -8,7 +8,7 @@ import { DOUBLE_TAP_MS } from '../lib/touch'
 import { parseBodyKg } from './MaxSheet'
 import { WeightDoubt } from './WeightDoubt'
 
-/** En una propuesta del cierre, con el último peso viejo: el de hoy, escrito o "sigue igual". */
+/** In a closing proposal, when the last weight is old: today's, either typed or "sigue igual". */
 export function ProposalWeight({ used, weights, today, onSaved }: { used: BodyWeight; weights: BodyWeight[]; today: string; onSaved(): void }) {
   const { profile } = useRepos()
   const [text, setText] = useState('')
@@ -40,7 +40,7 @@ export function ProposalWeight({ used, weights, today, onSaved }: { used: BodyWe
 
   return (
     <form onSubmit={save} className="flex flex-col gap-2">
-      {/* el mediodía de ese día, para que el huso no lo corra al anterior */}
+      {/* noon of that day, so that the time zone does not shift it to the previous one */}
       <p className="m-0 text-sm text-warn">{`Tu último peso es de ${formatWeight(used.kg)} kg, del ${formatDayMonth(`${used.day}T12:00:00`)}: hace más de un mes.`}</p>
       <label className="flex flex-col gap-1.5 text-sm font-semibold text-muted">
         Tu peso de hoy (kg)

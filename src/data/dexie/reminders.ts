@@ -11,7 +11,7 @@ import { hasTwoDecimals, isDose, MAX_WARN_DAYS, stockOf } from '../../domain/sto
 import { newId } from '../../lib/id'
 import type { Reminder, ReminderLog, ReminderPlan, StockEvent } from '../../domain/types'
 
-/** El servidor planea hasta acá. */
+/** The server plans up to here. */
 export const MAX_ACTIVE_REMINDERS = 50
 
 export class ReminderLimitError extends Error {
@@ -26,7 +26,7 @@ const isAmount = (n: number) => Number.isFinite(n) && n >= 0 && hasTwoDecimals(n
 const validStock = ({ unit, dose, warnDays, count }: StockDraft) =>
   unit !== '' && isDose(dose) && Number.isInteger(warnDays) && warnDays >= 1 && warnDays <= MAX_WARN_DAYS && (count === undefined || isAmount(count))
 
-/** Solo los campos del aviso, ya prolijos; lanza si no son válidos. */
+/** Only the reminder's fields, already tidied; throws if they are not valid. */
 function clean(draft: ReminderDraft) {
   const fields = { name: draft.name.trim(), timeOfDay: draft.times?.[0]?.time ?? draft.timeOfDay, days: normalizeDays(draft.days) }
   if (!validateReminder(fields)) throw invalid()
@@ -38,13 +38,13 @@ function clean(draft: ReminderDraft) {
   return fields
 }
 
-/** El identificador de una hora extra: corto y sin `:`, que separa las partes del id de lo tomado. */
+/** The identifier of an extra time: short and without `:`, which separates the parts of a taken log's id. */
 const newSlot = () => newId().replace(/-/g, '').slice(0, 8)
 
 /**
- * Las horas que quedan al guardar. `current` son las de ahora (ninguna al crear). Las que traen identificador lo
- * conservan y la principal sigue siendo la misma; si se borró, pasa a serlo la más temprana. Las nuevas nunca reciben
- * `''`, salvo la primera de un aviso nuevo.
+ * The times that remain on saving. `current` are the present ones (none on create). Those that bring an identifier keep
+ * it and the main one stays the same; if it was deleted, the earliest one becomes it. New ones never get `''`, except
+ * the first of a new reminder.
  */
 function nextTimes(draft: ReminderDraft, current: ReminderTime[], mainSlot: string): { main: ReminderTime; more: ReminderTime[] } {
   const wanted: Array<{ slot?: string; time: string }> = draft.times
@@ -69,7 +69,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
   const write = <T>(run: () => Promise<T>) => db.transaction('rw', [...tables, db.outbox, db.meta], run)
   const read = <T>(run: () => Promise<T>) => db.transaction('r', tables, run)
 
-  /** Va dentro de la transacción: dos pestañas no pueden pasarse del tope a la vez. */
+  /** Runs inside the transaction: two tabs cannot go over the cap at the same time. */
   async function save(row: Reminder): Promise<void> {
     if (row.isActive) {
       const others = await db.reminders.filter(r => r.isActive && r.id !== row.id).count()
@@ -85,7 +85,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     return reminder
   }
 
-  /** Después de todo lo que ya se conoce del aviso: con el reloj atrasado, lo recién anotado igual cuenta. */
+  /** After everything already known about the reminder: with a slow clock, what was just recorded still counts. */
   async function momentAfterKnown(reminderId: string, now: Date): Promise<string> {
     const known = [
       ...(await eventsOf(reminderId)).map(e => e.happenedAt),
@@ -105,7 +105,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     return row
   }
 
-  /** Guarda el aviso y su plan juntos, con la misma fecha (ver `reminderTimes`). */
+  /** Saves the reminder and its plan together, with the same date (see `reminderTimes`). */
   async function store(id: string, draft: ReminderDraft, stored?: Reminder): Promise<Reminder> {
     const fields = clean(draft)
     const plan = await db.reminderPlans.get(id)
@@ -119,7 +119,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     }
     await save(row)
 
-    // la principal borrada queda anotada: un aparato atrasado la vuelve a escribir al pausar (ver `mainTimeOf`)
+    // the deleted main one stays recorded: a device that is behind writes it again on pausing (see `mainTimeOf`)
     const gone = current.length > 0 && !more.concat(main).some(t => t.slot === (plan?.mainSlot ?? ''))
       ? [mainTimeOf(stored!, plan)]
       : []
@@ -152,7 +152,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
   }
 
   return {
-    // cada uno con la hora principal que rige, que puede ser la del plan
+    // each one with the main time in force, which may be the plan's
     list: () => read(async () => {
       const plans = new Map((await db.reminderPlans.toArray()).map(p => [p.id, p]))
       return sortReminders((await db.reminders.toArray()).map(r => ({ ...r, timeOfDay: mainTimeOf(r, plans.get(r.id)) })))
@@ -162,7 +162,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     views: () => read(async () => {
       const plans = new Map((await db.reminderPlans.toArray()).map(p => [p.id, p]))
       const views = await Promise.all((await db.reminders.toArray()).map(r => viewOf(r, plans.get(r.id))))
-      // por la primera hora y después nombre
+      // by the first time of day and then by name
       return views.sort((a, b) => a.times[0].time.localeCompare(b.times[0].time) || byName(a.reminder.name, b.reminder.name))
     }),
     view: id => read(async () => {
@@ -170,7 +170,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
       return reminder && viewOf(reminder, await db.reminderPlans.get(id))
     }),
 
-    // `async` en la función: sin eso Dexie no sigue los `await` y la transacción se cierra antes
+    // `async` on the function: without it Dexie does not follow the `await`s and the transaction closes early
     create: draft => write(async () => store(newId(), draft)),
 
     update(id, draft) {
@@ -181,7 +181,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
       return write(async () => {
         const stored = await existing(id)
         if (stored.isActive === isActive) return
-        // solo la fila del aviso, con la hora que rige: no pisa un plan editado en otro aparato
+        // only the reminder's row, with the time in force: it does not overwrite a plan edited on another device
         const timeOfDay = mainTimeOf(stored, await db.reminderPlans.get(id))
         await save({ ...stored, isActive, timeOfDay, updatedAt: await nextStamp(db) })
       })
@@ -208,7 +208,7 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
         if (!isCalendarDay(day)) throw new Error('Día inválido')
         const id = reminderLogId(reminderId, day, slot)
         const stored = await db.reminderLogs.get(id)
-        if (stored) return stored // vale la primera hora
+        if (stored) return stored // the first recorded time stands
         const reminder = await existing(reminderId)
         const plan = await db.reminderPlans.get(reminderId)
         const at = new Date().toISOString()
@@ -249,7 +249,8 @@ export function createReminderRepo(db: GymDb): ReminderRepo {
     async unsyncedIds() {
       const own = ['reminders', 'reminderLogs', 'reminderPlans', 'stockEvents'] as const
       const notes = await db.transaction('r', [...own.map(t => db.table(t)), db.outbox, db.meta], () => readNotes(db, own))
-      // lo anotado puede estar borrado: el aviso es la primera parte de su id (`<aviso>`, `<aviso>:<día>[:<hora>]`…)
+      // what is recorded may be deleted: the reminder is the first part of its id (`<aviso>`,
+      // `<aviso>:<día>[:<hora>]`…)
       return [...new Set(notes.map(o => o.id.split(':')[0]))].sort()
     },
   }

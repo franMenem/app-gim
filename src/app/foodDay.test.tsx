@@ -9,7 +9,7 @@ import { resetDb } from '../test/renderScreen'
 import { App } from './App'
 import { useGoToNotedDay } from './foodDay'
 
-/* El día que muestra Comida, con la app entera: cada caso termina tocando una comida y mira dónde se anotaría. */
+/* The day that "Comida" shows, with the whole app: each case ends by tapping a meal and checks where it would log. */
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 2, day, hour, minute)
 const account = { id: 'a1', username: 'ana', isOwner: false }
@@ -50,7 +50,7 @@ function comeBack(when: Date) {
   setVisibility('visible')
 }
 
-/** Toca "+" de la cena y dice en qué día quedaría. */
+/** Taps the "+" of dinner and tells which day it would land on. */
 async function dinnerDay(user: ReturnType<typeof userEvent.setup>, heading: string): Promise<string | null> {
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
   expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
@@ -156,7 +156,7 @@ test('recargando /comida?dia= de ayer al día siguiente, va a hoy', async () => 
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-/** Lo que hacen las pantallas que anotan, guardan o borran al terminar. */
+/** What the screens that log, save or delete do when they finish. */
 const finishNoting = (day: string) => act(() => goToNotedDay(day))
 
 test.each([

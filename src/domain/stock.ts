@@ -1,7 +1,7 @@
 /**
- * Cuánto queda de un suplemento. No hay un contador que se pise: sale de lo contado, lo comprado y las tomas marcadas,
- * así dos dispositivos sin señal no descuentan dos veces. El servidor hace la misma cuenta
- * (`server/reminders/stock.py`); los casos de `fixtures/stock.json` valen para los dos.
+ * How much is left of a supplement. There is no counter that gets overwritten: it comes from what was counted, what was
+ * bought and the doses marked, so two offline devices do not deduct twice. The server does the same calculation
+ * (`server/reminders/stock.py`); the cases in `fixtures/stock.json` apply to both.
  */
 import type { ReminderLog, ReminderPlan, StockEvent } from './types'
 
@@ -9,7 +9,7 @@ export const UNITS = ['g', 'ml', 'cápsulas', 'comprimidos', 'scoops', 'gotas', 
 export const DEFAULT_WARN_DAYS = 3
 export const MAX_WARN_DAYS = 60
 
-/** Con 2 decimales como máximo. */
+/** With 2 decimals at most. */
 export const hasTwoDecimals = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-7
 export const isDose = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0.01 && hasTwoDecimals(v)
 
@@ -17,23 +17,23 @@ export type StockPlan = Pick<ReminderPlan, 'unit' | 'dose' | 'warnDays'>
 
 export type Stock = {
   remaining: number
-  /** Para cuántos días de toma alcanza. */
+  /** How many days of doses it covers. */
   days: number
   low: boolean
-  /** Hubo una toma restada después del último conteo o compra: recién ahí sale la notificación. */
+  /** There was a dose deducted after the last count or purchase: only then does the notification go out. */
   taken: boolean
-  /** El movimiento que identifica el envase: hay una sola notificación por cada uno. */
+  /** The movement that identifies the package: there is a single notification for each one. */
   container: string
 }
 
-/** En centésimas enteras, para que los decimales no acumulen error. */
+/** In whole hundredths, so decimals do not accumulate error. */
 const cents = (n: number) => Math.round(n * 100)
 const byMoment = (a: { at: number; id: string }, b: { at: number; id: string }) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-/** El envase actual, entre los movimientos ya ordenados; hay al menos un conteo en `unit`. */
+/** The current package, among the already sorted movements; there is at least one count in `unit`. */
 function containerOf(events: StockEvent[], unit: string, threshold: number): string {
   const counts = events.map((e, i) => ({ e, i })).filter(({ e }) => e.kind === 'count')
-  // la racha: los conteos en la unidad actual sin uno en otra en el medio; antes de ella está el corte
+  // the streak: the counts in the current unit with none in another in between; the cutoff is before it
   let last = counts.length - 1
   while (counts[last].e.unit !== unit) last--
   let first = last
@@ -43,7 +43,10 @@ function containerOf(events: StockEvent[], unit: string, threshold: number): str
   return (opening.length > 0 ? opening[opening.length - 1] : counts[first].e).id
 }
 
-/** `timesPerDay`: cuántas horas tiene el aviso. Sin cuenta, o sin ningún conteo en su unidad, no hay respuesta. */
+/**
+ * `timesPerDay`: how many times of day the reminder has. Without a count, or any count in its unit, there is no
+ * answer.
+ */
 export function stockOf(plan: StockPlan, timesPerDay: number, events: StockEvent[], logs: ReminderLog[]): Stock | undefined {
   const { unit, dose, warnDays = DEFAULT_WARN_DAYS } = plan
   if (unit === undefined || dose === undefined) return

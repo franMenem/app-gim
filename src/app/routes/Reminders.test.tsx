@@ -46,7 +46,7 @@ describe('interruptor de este teléfono', () => {
     act(() => release())
     await ready()
     fireEvent.click(phoneSwitch())
-    expect(fake.phone.enable).toHaveBeenCalledTimes(1) // sin esperar nada
+    expect(fake.phone.enable).toHaveBeenCalledTimes(1) // without waiting for anything
   })
 
   test('apagado y prendido, con su texto', async () => {

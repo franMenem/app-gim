@@ -1,4 +1,4 @@
-/** Anotar una carrera (desde Hoy, desde un día o desde Carrera) o cambiarla. */
+/** Log a run (from "Hoy", from a day or from "Carrera") or change it. */
 import { useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { errorText } from '../../components/reminderStyles'
@@ -27,7 +27,7 @@ const label = 'flex flex-col gap-1.5 text-sm font-semibold text-soft'
 const inputClass = 'h-[52px] w-full min-w-0 rounded-xl border border-line2 bg-surface2 px-3.5 text-[17px] font-semibold text-fg'
 const outline = 'flex h-12 items-center justify-center rounded-xl border border-line2 text-base font-semibold disabled:opacity-40'
 
-/** El día de la sesión abierta, con los nombres que se están haciendo y las series que faltan. */
+/** The day of the open session, with the names being done and the sets that are left. */
 type DayItem = { id: string; name: string; block: string; pending: number }
 type OpenDay = { sessionId: string; items: DayItem[] }
 
@@ -38,7 +38,7 @@ export function EditRun() {
   return <Loader key={id ?? String(fromDay)} id={id} fromDay={fromDay} />
 }
 
-/** Espera lo que hace falta para armar el formulario; después, lo que cambie no le borra lo escrito. */
+/** Waits for what is needed to build the form; after that, whatever changes does not erase what was typed. */
 function Loader({ id, fromDay }: { id?: string; fromDay: boolean }) {
   const runs = useRuns()
   const names = useExerciseNames()
@@ -58,7 +58,7 @@ function Loader({ id, fromDay }: { id?: string; fromDay: boolean }) {
     }
     : undefined
 
-  // lo que había al abrir: la carrera que se edita y si se entró desde un día
+  // what was there on opening: the run being edited and whether it was entered from a day
   const [opened, setOpened] = useState<{ runs: Run[]; day?: OpenDay }>()
   const known = session === null || (tree !== undefined && (!day || live !== undefined))
   if (!opened) {
@@ -78,9 +78,9 @@ const toRow = ({ distanceMeters, durationSeconds }: { distanceMeters?: number; d
   ({ meters: distanceMeters === undefined ? '' : String(distanceMeters), ...toTime(durationSeconds) })
 const EMPTY_ROW: IntervalText = { meters: '', min: '', sec: '' }
 
-/** Lo escrito que corresponde a una carrera guardada (o a una nueva). Las pasadas distintas se ven una por una. */
+/** The typed text corresponding to a saved run (or to a new one). Differing intervals are seen one by one. */
 function textOf(run?: Run): RunText {
-  // una lista vacía (datos de afuera) se abre como si no hubiera pasadas
+  // an empty list (outside data) opens as if there were no intervals
   const intervals = run?.intervals?.length ? run.intervals : undefined
   const same = intervals !== undefined && sameIntervals(intervals)
   return {
@@ -102,7 +102,7 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   const location = useLocation()
   const today = useToday()
 
-  // el día se sigue mientras sea la misma sesión; si desaparece, queda como se vio por última vez
+  // the day is followed while it is the same session; if it disappears, it stays as it was last seen
   const lastDay = useRef(opened)
   if (live && live.sessionId === lastDay.current?.sessionId) lastDay.current = live
   const day = lastDay.current
@@ -121,10 +121,10 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   const [problem, setProblem] = useState<string>()
   const [deleting, setDeleting] = useState(false)
   const busy = useRef(false)
-  /** Si ya se tocó el tipo, la cantidad, la pausa, la distancia o el tiempo, no se precarga más. */
+  /** If the type, the count, the pause, the distance or the time was already touched, nothing more is prefilled. */
   const touched = useRef(false)
 
-  // el elegido se borró de la rutina: queda "Ninguno", con lo escrito
+  // the chosen one was deleted from the routine: "Ninguno" remains, with what was typed
   if (choice !== '' && choice !== NONE && !item) setChoice(NONE)
 
   const asksName = !day || choice === NONE
@@ -135,7 +135,7 @@ function Form({ run, opened, live, runs, names }: FormProps) {
     setText((before) => ({ ...before, ...change }))
   }
 
-  /** El tipo, la cantidad y la pausa de la última con ese nombre. */
+  /** The type, the count and the pause of the last one with that name. */
   function preload(of: string) {
     if (run || touched.current) return
     setText((before) => ({ ...before, ...preloadFor(runs, of, names), rows: null }))
@@ -174,7 +174,7 @@ function Form({ run, opened, live, runs, names }: FormProps) {
     if (read.error !== undefined) return setProblem(read.error)
     const data = {
       day: day ? today : date,
-      // sin tocar el nombre se conserva el guardado, aunque el ejercicio se llame distinto
+      // without touching the name the stored one is kept, even if the exercise is named differently
       name: run && chosenName === shownName ? run.name : chosenName,
       ...read.measures,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -186,7 +186,7 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   }
 
   const previous = !run && chosenName ? lastRunNamed(runs, chosenName, names) : undefined
-  // vienen de la más reciente a la más vieja: cada nombre queda donde se usó por última vez
+  // they come from the most recent to the oldest: each name stays where it was last used
   const used = [...new Map(runs.map((r) => [names.keyOf(r.name), names.show(r.name)])).values()]
   const labels = optionLabels(day?.items ?? [])
   const chosenLabel = item && labels[day!.items.indexOf(item)]
@@ -215,13 +215,14 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-5 px-5 pb-10 pt-6">
       <ScreenHeader title={run ? 'Editar carrera' : 'Anotar carrera'} back="/" backLabel="Volver" pop={location.key !== 'default'} />
-      {/* los controles son propios: los del navegador no dejarían mostrar los textos */}
+      {/* the controls are our own: the browser's would not allow showing the texts */}
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
         {day && (
           <div className="flex flex-col gap-1.5">
             <label className={label}>
               ¿Qué ejercicio era?
-              {/* en WebKit el texto de un nombre largo se sale del selector y ensancha la página; recortarse a sí mismo no toca el anillo de foco */}
+              {/* in WebKit the text of a long name sticks out of the select and widens the page; clipping the select
+                  itself does not affect the focus ring */}
               <select value={choice} onChange={(e) => choose(e.target.value)} className={`${inputClass} overflow-hidden`}>
                 <option value="" disabled>Elegí uno</option>
                 {day.items.map((i, index) => <option key={i.id} value={i.id}>{labels[index].short}</option>)}
@@ -370,7 +371,9 @@ function Form({ run, opened, live, runs, names }: FormProps) {
   )
 }
 
-/** Minutos y segundos por separado, con teclado numérico. Los minutos admiten más de 59. `compact`, en una fila: "1 : 45". */
+/**
+ * Minutes and seconds separately, with a numeric keypad. Minutes allow more than 59. `compact`, in one row: "1 : 45".
+ */
 function TimeFields({ min, sec, onChange, compact }: { min: string; sec: string; onChange(time: { min?: string; sec?: string }): void; compact?: boolean }) {
   const box = (shown: string, value: string, unit: string, key: 'min' | 'sec') => (
     <span className="flex min-w-0 flex-1 items-center gap-1">

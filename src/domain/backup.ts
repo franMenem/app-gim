@@ -10,25 +10,25 @@ import type { LabReport } from './labs/types'
 export type BackupV1 = {
   app: 'app-gimnasio'; version: 1; exportedAt: string
   routines: Routine[]; routineDays: RoutineDay[]; routineItems: RoutineItem[]; sessions: Session[]; setLogs: SetLog[]
-  /** Falta en los respaldos de antes de los RM. */
+  /** Missing in backups from before 1RMs. */
   exerciseMaxes?: ExerciseMax[]
-  /** Faltan en los respaldos de antes de los avisos. */
+  /** Missing in backups from before reminders. */
   reminders?: Reminder[]; reminderLogs?: ReminderLog[]
-  /** Faltan en los respaldos de antes de Comida; cada una por separado. */
+  /** Missing in backups from before Food; each one separately. */
   foodEntries?: FoodEntry[]; customFoods?: CustomFood[]; calorieGoals?: CalorieGoal[]
-  /** Falta en los respaldos de antes de poder renombrar ejercicios. */
+  /** Missing in backups from before exercises could be renamed. */
   exerciseAliases?: ExerciseAlias[]
-  /** Faltan en los respaldos de antes de las varias horas y la cuenta de suplementos. */
+  /** Missing in backups from before multiple times of day and the supplement count. */
   reminderPlans?: ReminderPlan[]; stockEvents?: StockEvent[]
-  /** Faltan en los respaldos de antes del agua; cada una por separado. */
+  /** Missing in backups from before water; each one separately. */
   waterLogs?: WaterLog[]; waterGoals?: WaterGoal[]
-  /** Faltan en los respaldos de antes de la dieta. */
+  /** Missing in backups from before the diet. */
   dietDays?: DietDay[]; dietNotes?: DietNote[]; foodMarks?: FoodMark[]
-  /** Falta en los respaldos de antes de las carreras. */
+  /** Missing in backups from before runs. */
   runs?: Run[]
-  /** Falta en los respaldos de antes de los análisis. */
+  /** Missing in backups from before lab reports. */
   labReports?: LabReport[]
-  /** Faltan en los respaldos de antes del perfil. */
+  /** Missing in backups from before the profile. */
   injuries?: Injury[]; bodyWeights?: BodyWeight[]; bodyweightExercises?: BodyweightExercise[]
 }
 
@@ -46,13 +46,13 @@ type Check = (value: unknown) => boolean
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str: Check = v => typeof v === 'string'
 const num: Check = v => typeof v === 'number' && Number.isFinite(v)
-/** Los enteros del servidor (32 bits). */
+/** The server's integers (32 bits). */
 const int: Check = v => Number.isInteger(v) && (v as number) >= -(2 ** 31) && (v as number) < 2 ** 31
-/** Fecha y hora ISO 8601 completa, con segundos y huso; la misma forma que exige el servidor (`STAMP_FORM`). */
+/** Full ISO 8601 date and time, with seconds and time zone; the same form the server requires (`STAMP_FORM`). */
 const STAMP_FORM = /^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/
 const date: Check = v => {
   const found = typeof v === 'string' ? STAMP_FORM.exec(v) : null
-  // el día tiene que existir en ese mes: `Date.parse` deja pasar el 31 de abril
+  // the day has to exist in that month: `Date.parse` lets April 31 through
   return found !== null && Number(found[3]) <= new Date(Date.UTC(Number(found[1]), Number(found[2]), 0)).getUTCDate()
 }
 const positive: Check = v => num(v) && (v as number) > 0
@@ -63,20 +63,21 @@ const objectOf = (item: Check): Check => v => isObject(v) && Object.values(v).ev
 const shape = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => v => {
   if (!isObject(v)) return false
   if (!Object.entries(required).every(([key, check]) => check(v[key]))) return false
-  // un campo opcional puede faltar, pero si está tiene que ser del tipo correcto (null no vale: JSON no guarda undefined)
+  // an optional field may be missing, but if present it has to be of the right type (null does not count: JSON
+  // does not store undefined)
   return Object.entries(optional).every(([key, check]) => !(key in v) || check(v[key]))
 }
 
 const STAMP = { id: str, createdAt: date, updatedAt: date }
 const oneOf = (...values: string[]): Check => v => values.includes(v as string)
 
-/** Solo la forma: los topes de largo y de cantidad los ponen la pantalla y el servidor. */
+/** Only the shape: the limits on length and count are set by the screen and the server. */
 const labResult = shape(
   { id: str, name: str, sample: oneOf('sangre', 'orina', 'otra'), valueText: str },
   { unit: str, refText: str, labMark: str, labAlert: bool },
 )
 
-/** Con cantidad van el alimento, los gramos, las kcal y la medida; sin cantidad, ninguno de esos ni lo demás. */
+/** With an amount come the food, the grams, the kcal and the measure; without one, none of those nor the rest. */
 const QUANTITY = ['foodId', 'grams', 'kcalPer100', 'measure']
 const dietItemShape = shape(
   { id: str, name: str },
@@ -84,7 +85,7 @@ const dietItemShape = shape(
 )
 const dietItem: Check = v => dietItemShape(v)
   && (QUANTITY.every(key => key in (v as Obj)) || ![...QUANTITY, 'proteinPer100', 'units', 'unitName'].some(key => key in (v as Obj)))
-/** De 0 a 7 días, sin repetir: no es `isWeekdays`, que es de los avisos y pide al menos uno. */
+/** 0 to 7 days, no repeats: this is not `isWeekdays`, which belongs to reminders and requires at least one. */
 const dietWeekdays: Check = v => Array.isArray(v) && v.every(d => Number.isInteger(d) && d >= 1 && d <= 7) && new Set(v).size === v.length
 
 const ROW_CHECKS = {
@@ -110,7 +111,7 @@ const ROW_CHECKS = {
     { removedTimes: arrayOf(isTimeOfDay), unit: str, dose: isDose, warnDays: int },
   ),
   stockEvents: shape({ ...STAMP, reminderId: str, kind: str, amount: notNegative, unit: str, day: isCalendarDay, happenedAt: date }),
-  // los límites de las pantallas no van acá: un cambio futuro no tiene que trabar filas viejas
+  // the screens' limits do not go here: a future change must not block old rows
   foodEntries: shape(
     { ...STAMP, day: isCalendarDay, meal: str, foodId: str, name: str, grams: positive, kcalPer100: notNegative, measure: str },
     { proteinPer100: notNegative, units: positive, unitName: str },
@@ -143,7 +144,7 @@ const ROW_CHECKS = {
 } satisfies Record<string, Check>
 
 const TABLES = Object.keys(ROW_CHECKS) as Array<keyof typeof ROW_CHECKS>
-/** Tablas sumadas después: un respaldo anterior no las trae. */
+/** Tables added later: an earlier backup does not include them. */
 const OPTIONAL: ReadonlySet<string> = new Set([
   'exerciseMaxes', 'reminders', 'reminderLogs', 'foodEntries', 'customFoods', 'calorieGoals', 'exerciseAliases', 'reminderPlans', 'stockEvents',
   'waterLogs', 'waterGoals', 'injuries', 'bodyWeights', 'bodyweightExercises',
@@ -167,7 +168,7 @@ export function validateBackup(json: unknown): BackupValidation {
   const activeRoutines = backup.routines.filter(r => r.isActive).length
   if (openSessions > 1 || activeRoutines > 1) return { ok: false, message: DAMAGED }
 
-  // la sesión abierta (si hay) tiene que poder retomarse: su rutina y su día tienen que estar en el mismo respaldo
+  // the open session (if any) has to be resumable: its routine and its day have to be in the same backup
   const open = backup.sessions.find(s => s.finishedAt === undefined)
   if (open) {
     const day = backup.routineDays.find(d => d.id === open.dayId)
@@ -179,7 +180,9 @@ export function validateBackup(json: unknown): BackupValidation {
   return { ok: true, backup, counts: { routines: backup.routines.length, sessions: backup.sessions.length, sets: backup.setLogs.length } }
 }
 
-/** Igual que `validateBackup` pero partiendo del texto del archivo (tolera BOM). Si no es JSON, no es un respaldo. */
+/**
+ * Same as `validateBackup` but starting from the file's text (tolerates a BOM). If it is not JSON, it is not a backup.
+ */
 export function validateBackupText(text: string): BackupValidation {
   try {
     return validateBackup(JSON.parse(text.replace(/^﻿/, '')))
@@ -188,7 +191,7 @@ export function validateBackupText(text: string): BackupValidation {
   }
 }
 
-/** `respaldo-gimnasio-AAAA-MM-DD.json`, con la fecha local. */
+/** `respaldo-gimnasio-AAAA-MM-DD.json`, with the local date. */
 export function backupFileName(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `respaldo-gimnasio-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`

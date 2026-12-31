@@ -1,4 +1,4 @@
-/** La consulta a Open Food Facts: solo viaja el código, una vez y sin reintentos. */
+/** The Open Food Facts lookup: only the barcode travels, once and without retries. */
 import { parseOffProduct, type OffParsed } from '../../domain/food/offProduct'
 
 export const OFF_TIMEOUT_MS = 8000
@@ -22,12 +22,12 @@ export async function fetchOffProduct(code: string, signal?: AbortSignal): Promi
     const response = await fetch(`https://world.openfoodfacts.org/api/v3.4/product/${code}.json?fields=${FIELDS}`,
       { credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal })
     const body = (await response.json()) as Body
-    // "no está" solo si lo dice el cuerpo: un 404 cualquiera es una falla
+    // "not there" only if the body says so: any old 404 is a failure
     if (body?.result?.id === 'product_not_found') return { kind: 'missing' }
     if (!response.ok || !body?.product) return { kind: 'unavailable' }
     return parseOffProduct(code, body.product)
   } catch {
-    return { kind: 'unavailable' } // límite, caída, falla de red, demora o respuesta rota
+    return { kind: 'unavailable' } // rate limit, outage, network failure, delay or broken response
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', abort)

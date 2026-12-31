@@ -6,7 +6,7 @@ import { DOUBLE_TAP_MS } from '../../lib/touch'
 import { box, outline, primary } from '../accountStyles'
 import { rowHasContent } from './draft'
 
-/** La carga sin terminar: seguirla o descartarla (con confirmación, porque no se recupera). */
+/** The unfinished entry: resume it or discard it (with confirmation, because it cannot be recovered). */
 export function DraftCard({ draft, onResume, onDiscard }: { draft: LabDraft; onResume(): void; onDiscard(): void }) {
   const [confirming, setConfirming] = useState(false)
   const askedAt = useRef(0)

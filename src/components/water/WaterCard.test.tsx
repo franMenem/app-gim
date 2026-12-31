@@ -12,12 +12,12 @@ const account = { id: 'a1', username: 'ana', isOwner: false }
 const show = () => renderScreen('/', { '/': <WaterCard more />, '/agua': <div />, '/agua/ajustes': <div /> })
 const showConnected = () => renderScreen('/', { '/': <CloudProvider db={db} account={account}><WaterCard more /></CloudProvider> })
 const card = () => screen.findByRole('region', { name: 'Agua' })
-/** El total en cero: sin ancla, "0 ml" también está dentro de "250 ml". */
+/** The total at zero: without the anchor, "0 ml" is also inside "250 ml". */
 const NOTHING = /(?<![\d.])0 ml hoy/
 const glass = () => screen.getByRole('button', { name: 'Sumar un vaso, 250 ml' })
 const bottle = () => screen.getByRole('button', { name: 'Sumar una botella, 500 ml' })
 const logs = () => db.waterLogs.toArray()
-/** El toque siguiente ya es otro gesto. */
+/** The next tap is already another gesture. */
 const later = () => vi.setSystemTime(Date.now() + DOUBLE_TAP_MS)
 
 beforeEach(async () => {
@@ -98,7 +98,7 @@ describe('sumar y deshacer', () => {
     await card()
     await user.click(glass())
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
-    // sin esperar: lo que no se guardó se puede reintentar enseguida
+    // without waiting: what was not saved can be retried right away
     await user.click(glass())
     await waitFor(async () => expect(await logs()).toHaveLength(1))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())

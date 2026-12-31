@@ -7,13 +7,13 @@ import type { LabData, LabRepo } from '../repositories'
 import { readNotes } from '../sync/outbox'
 import { nextStamp, trackDelete, trackPut } from '../sync/track'
 
-/** Sin los textos vacíos ni los campos que no vinieron: la sincronización no acepta `null`. */
+/** Without the empty texts or the fields that did not come: sync does not accept `null`. */
 const compact = <T extends object>(row: T): T =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined && value !== '')) as T
 
 const trimmed = (text: string | undefined) => text?.trim()
 
-/** Solo lo que es del análisis: lo que la pantalla guarde de más en el borrador no viaja. */
+/** Only what belongs to the lab report: whatever extra the screen keeps in the draft does not travel. */
 function clean({ day, lab, note, source, results }: LabData): LabData {
   return compact({
     day, source, lab: trimmed(lab), note: trimmed(note),
@@ -24,15 +24,15 @@ function clean({ day, lab, note, source, results }: LabData): LabData {
   })
 }
 
-/** Por fecha de extracción y, si coincide, por fecha de carga; lo más nuevo primero. */
+/** By sample date and, if equal, by entry date; newest first. */
 const newestFirst = (a: LabReport, b: LabReport) =>
   b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
 
 export function createLabRepo(db: GymDb): LabRepo {
-  /** Todo lo que toca borrar o guardar un análisis. */
+  /** Everything that deleting or saving a lab report touches. */
   const writing = <T>(run: () => Promise<T>) => db.transaction('rw', [db.labReports, db.outbox, db.meta, db.snapshots], run)
 
-  /** El borrador se va al guardar lo que se estaba cargando; el de otra carga queda. */
+  /** The draft goes away on saving what was being entered; another entry's draft stays. */
   async function dropDraft(reportId: string | undefined): Promise<void> {
     const draft = await readLabDraft(db)
     if (draft && draft.reportId === reportId) await db.meta.delete(LAB_DRAFT_KEY)
@@ -74,7 +74,7 @@ export function createLabRepo(db: GymDb): LabRepo {
     }),
 
     async removeAll(sync) {
-      // primero se baja lo cargado en otro dispositivo, para borrarlo también
+      // first what was entered on another device is downloaded, to delete it too
       const outcome = await sync()
       if (outcome !== 'ok' && outcome !== 'not_connected') throw new LabRemoveAllError(outcome)
       await writing(async () => {
@@ -95,7 +95,7 @@ export function createLabRepo(db: GymDb): LabRepo {
     },
 
     saveDraft: draft => db.transaction('rw', db.labReports, db.meta, async () => {
-      // un guardado automático que llega tarde no puede volver a dejar valores de un análisis borrado
+      // an autosave that arrives late cannot put back values of a deleted lab report
       if (draft.reportId !== undefined && !(await db.labReports.get(draft.reportId))) throw new LabGoneError()
       await db.meta.put({ key: LAB_DRAFT_KEY, value: JSON.stringify(draft) })
     }),

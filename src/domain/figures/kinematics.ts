@@ -1,10 +1,10 @@
 import type { BodyFigure, Limb, Pose, Pt, Skeleton } from './types'
 
 export const LENGTHS = { shin: 42, thigh: 42, torso: 46, neck: 19, upperArm: 27, forearm: 27, foot: 14 }
-/** Ancho de hombros y caderas en la vista de frente. */
+/** Shoulder and hip width in the front view. */
 const WIDTHS = { shoulder: 24, hip: 14 }
 
-/** Vector de largo `length` a `angle` grados de la vertical hacia arriba, positivo a la derecha. */
+/** Vector of length `length` at `angle` degrees from the upward vertical, positive to the right. */
 function polar(angle: number, length: number): Pt {
   const r = (angle * Math.PI) / 180
   return [Math.sin(r) * length, -Math.cos(r) * length]
@@ -12,7 +12,7 @@ function polar(angle: number, length: number): Pt {
 const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]]
 const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]]
 
-/** Dos segmentos de largo fijo desde `root` hasta `target`: devuelve la articulación del medio y la punta. */
+/** Two fixed-length segments from `root` to `target`: returns the middle joint and the tip. */
 function reach(root: Pt, target: Pt, first: number, second: number, bend: 1 | -1): [Pt, Pt] {
   const [dx, dy] = sub(target, root)
   const raw = Math.hypot(dx, dy)
@@ -25,14 +25,14 @@ function reach(root: Pt, target: Pt, first: number, second: number, bend: 1 | -1
   return [mid, [root[0] + ux * d, root[1] + uy * d]]
 }
 
-/** [articulación del medio, punta] de una pierna (desde la cadera) o un brazo (desde el hombro). */
+/** [middle joint, tip] of a leg (from the hip) or an arm (from the shoulder). */
 function limb(kind: 'leg' | 'arm', root: Pt, spec: Limb, scale: number, short: [number, number] = [1, 1]): [Pt, Pt] {
   const [first, second] = kind === 'leg'
     ? [LENGTHS.thigh * scale * short[1], LENGTHS.shin * scale * short[0]]
     : [LENGTHS.upperArm * scale * short[0], LENGTHS.forearm * scale * short[1]]
   if (Array.isArray(spec)) {
     if (kind === 'leg') {
-      // la pierna se define de abajo hacia arriba: se la recorre al revés desde la cadera
+      // the leg is defined from the bottom up: it is traversed backward from the hip
       const knee = sub(root, polar(spec[1], first))
       return [knee, sub(knee, polar(spec[0], second))]
     }
@@ -49,7 +49,7 @@ export function solve(figure: BodyFigure, pose: Pose): Skeleton {
   const hipHalf = front ? (WIDTHS.hip * scale) / 2 : 0
   const shoulderHalf = front ? (WIDTHS.shoulder * scale) / 2 : 0
 
-  /** Todo el cuerpo con la cadera en `hip`. */
+  /** The whole body with the hips at `hip`. */
   const build = (hip: Pt): Skeleton => {
     const shoulder = add(hip, polar(pose.torso, LENGTHS.torso * scale))
     const head = add(shoulder, polar(pose.neck ?? pose.torso, LENGTHS.neck * scale))
@@ -72,7 +72,7 @@ export function solve(figure: BodyFigure, pose: Pose): Skeleton {
     }
   }
 
-  // El anclaje sale de ángulos (o es el tronco), así que se ubica con una primera pasada y después se traslada.
+  // The anchor comes from angles (or is the torso), so it is placed with a first pass and then translated.
   const probe = build([0, 0])
   return build(sub(pose.anchor, probe[figure.anchor]))
 }

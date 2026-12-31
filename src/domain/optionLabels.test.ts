@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { endCut, optionLabels } from './optionLabels'
 
-/* Datos inventados. */
+/* Made-up data. */
 const item = (name: string, block = 'Principal') => ({ name, block })
 const shorts = (...items: ReturnType<typeof item>[]) => optionLabels(items).map((l) => l.short)
 

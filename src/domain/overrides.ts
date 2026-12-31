@@ -3,7 +3,7 @@ import type { RoutineItem, SessionOverrides, SetLog } from './types'
 
 export const emptyOverrides: SessionOverrides = { swaps: {}, joins: [] }
 
-/** El nombre con el que se hace hoy. El de la alternativa elegida puede haber cambiado desde que se eligió. */
+/** The name it is done under today. The chosen alternative's name may have changed since it was chosen. */
 export function effectiveName(item: RoutineItem, o: SessionOverrides, names: ExerciseNames = NO_NAMES): string {
   const swapped = o.swaps[item.id]
   return swapped === undefined ? item.name : names.show(swapped)
@@ -19,7 +19,7 @@ export function unswap(o: SessionOverrides, itemId: string): SessionOverrides {
   return { ...o, swaps }
 }
 
-/** Todos los ejercicios del día menos el propio; los que no se pueden juntar traen el motivo. */
+/** All the day's exercises except the one itself; those that cannot be joined come with the reason. */
 export function joinCandidates(base: RoutineItem, dayItems: RoutineItem[], o: SessionOverrides, logs: SetLog[]):
   Array<{ item: RoutineItem; blockedReason?: string }> {
   const joined = new Set(o.joins.flat())
@@ -33,7 +33,10 @@ export function joinCandidates(base: RoutineItem, dayItems: RoutineItem[], o: Se
   })
 }
 
-/** Arma un grupo con `itemIds` (al menos 2 distintos; si no, no cambia nada). Si alguno ya estaba en un grupo, se fusionan. */
+/**
+ * Builds a group with `itemIds` (at least 2 distinct; otherwise nothing changes). If any was already in a group, they
+ * merge.
+ */
 export function join(o: SessionOverrides, itemIds: string[]): SessionOverrides {
   const ids = itemIds.filter((id, i) => itemIds.indexOf(id) === i)
   if (ids.length < 2) return o
@@ -43,7 +46,7 @@ export function join(o: SessionOverrides, itemIds: string[]): SessionOverrides {
   return { ...o, joins: [...untouched, merged] }
 }
 
-/** Saca el ejercicio de su grupo; si el grupo queda con un solo ejercicio, se disuelve entero. */
+/** Takes the exercise out of its group; if the group is left with a single exercise, it is dissolved entirely. */
 export function separate(o: SessionOverrides, itemId: string): SessionOverrides {
   if (!o.joins.some((group) => group.includes(itemId))) return o
   const joins = o.joins.flatMap((group) => {

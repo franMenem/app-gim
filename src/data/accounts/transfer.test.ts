@@ -24,7 +24,7 @@ function open(name = `traspaso-${++next}`): GymDb {
   opened.push(db)
   return db
 }
-/** Como volver a abrir la app después de un corte. */
+/** Like opening the app again after a cut. */
 function reopen(db: GymDb): GymDb {
   db.close()
   return open(db.name)
@@ -42,7 +42,7 @@ function freezeAt(iso: string) {
   vi.setSystemTime(new Date(iso))
 }
 
-/** Una rutina con una sesión terminada y dos series. */
+/** A routine with a finished session and two sets. */
 async function workout(db: GymDb, name = 'Rutina') {
   const routines = createRoutineRepo(db)
   const sessions = createSessionRepo(db)
@@ -77,7 +77,7 @@ async function move(source: GymDb, target: GymDb, accountId = ANA, what: 'own' |
   await finishTransfer(target, accountId, open)
 }
 
-/** Hace fallar la última escritura de la copia. */
+/** Makes the last write of the copy fail. */
 function breakCopy(target: GymDb) {
   const fail = (_key: unknown, row: { key: string }) => {
     if (row.key === 'transferFrom') throw new Error('sin lugar')
@@ -206,7 +206,7 @@ describe('traspaso', () => {
     const before = await rowsOf(source)
     for (const table of SYNCED_TABLES) expect(before[table].length, table).toBeGreaterThan(0)
 
-    await move(source, target, ANA, 'own+free', true) // los análisis solo pasan a la dueña
+    await move(source, target, ANA, 'own+free', true) // lab reports only go to the owner
 
     expect(await rowsOf(target)).toEqual(before)
     expect(keysOf(await rowsOf(source))).toEqual([])
@@ -256,7 +256,7 @@ describe('traspaso', () => {
 
     await reserve(source, ANA, 'own+free')
     await copyInto(source, target, ANA)
-    await copyInto(source, target, ANA) // repetida: no suma otra copia
+    await copyInto(source, target, ANA) // repeated: does not add another copy
     await finishTransfer(target, ANA, open)
 
     const [copy, ...rest] = await copies(target)
@@ -288,7 +288,7 @@ describe('traspaso', () => {
     const [copy] = await copies(beto)
     expect(keysOf(copy.backup).filter(k => ofAna.includes(k))).toEqual([])
     expect(keysOf(await rowsOf(beto)).filter(k => ofAna.includes(k))).toEqual([])
-    // lo de Ana sigue en el origen: la rutina nueva apagó la suya, pero sigue reservada
+    // what is Ana's is still in the source: the new routine deactivated hers, but it is still reserved
     expect(keysOf(await rowsOf(source))).toEqual(ofAna)
   })
 
@@ -338,17 +338,17 @@ describe('traspaso', () => {
     await reserve(source, ANA, 'own+free')
     const kept = await reserveOf(source, ANA)
 
-    await importBackup(empty, source) // las filas reservadas dejan de estar
+    await importBackup(empty, source) // the reserved rows are gone
     await cleanGuest(source)
     expect(await reserveOf(source, ANA)).toEqual(kept)
 
-    // vuelven a aparecer: siguen siendo de Ana
+    // they reappear: they are still Ana's
     await importBackup(full, source)
     expect(await offerFor(source, BETO)).toEqual({ reserved: false, free: null })
   })
 
   test('las filas que ya no están siguen en la reserva y el `at` cambia solo si cambian las filas o sus fechas', async () => {
-    freezeAt('2026-10-20T10:00:00.000Z') // todo cae en el mismo milisegundo
+    freezeAt('2026-10-20T10:00:00.000Z') // everything falls in the same millisecond
     const source = open()
     const { sessions, session } = await workout(source)
     expect(await reserve(source, ANA, 'own+free')).toBeUndefined()
@@ -375,7 +375,7 @@ describe('traspaso', () => {
     expect(third.at).not.toBe(second.at)
     expect(third.rows.length).toBeGreaterThan(second.rows.length)
 
-    // volver a la anterior y sumar otra vez no repite un `at` ya usado
+    // going back to the previous one and adding again does not repeat an already used `at`
     await restoreReserve(source, ANA, second)
     await reserve(source, ANA, 'own+free')
     expect([first.at, second.at, third.at]).not.toContain((await reserveOf(source, ANA))!.at)
@@ -389,7 +389,7 @@ describe('traspaso', () => {
     await copyInto(source, target, ANA)
 
     source = reopen(source)
-    await workout(source, 'Segunda') // apaga la primera en el origen
+    await workout(source, 'Segunda') // deactivates the first one in the source
     const before = await rowsOf(source)
     await move(source, target)
 
@@ -478,7 +478,7 @@ describe('traspaso', () => {
 
 type Seeded = Awaited<ReturnType<typeof workout>>
 
-/** Cosas que se cargan después sobre filas ya reservadas. Cada una devuelve las filas nuevas. */
+/** Things entered later on top of already reserved rows. Each one returns the new rows. */
 const HANGING: Array<[string, (db: GymDb, seeded: Seeded) => Promise<string[]>]> = [
   ['un ejercicio en un día', async (_db, { routines, tree }) => {
     const item = await routines.addItem(tree.days[0].id, sampleDraft().days[1].items[0], 0)
@@ -502,7 +502,7 @@ describe.each(HANGING)('cargado después sobre algo reservado: %s', (_case, add)
     const target = open()
     const seeded = await workout(source)
     await reserve(source, ANA, 'own+free')
-    await copyInto(source, target, ANA) // cortado acá
+    await copyInto(source, target, ANA) // cut here
     const added = await add(source, seeded)
     const before = await rowsOf(source)
 
@@ -649,7 +649,7 @@ describe('conflictos en el destino', () => {
     const older = await workout(source, 'Vieja')
     freezeAt('2026-10-02T10:00:00.000Z')
     const newer = await workout(target, 'Nueva')
-    // una fila que ya está en el destino, con otra versión más nueva acá, y otra más nueva allá
+    // a row that is already in the destination, with a newer version here, and another one newer there
     const [first, second] = older.tree.days
     await target.routineDays.bulkPut([
       { ...(await source.routineDays.get(first.id))!, name: 'Vieja en la cuenta', updatedAt: '2020-01-01T00:00:00.000Z' },
@@ -661,9 +661,9 @@ describe('conflictos en el destino', () => {
 
     expect((await target.routineDays.get(first.id))!.name).toBe(first.name)
     expect((await target.routineDays.get(second.id))!.name).toBe('Nueva en la cuenta')
-    expect(await target.outbox.get(`routineDays:${second.id}`)).toBeUndefined() // lo que no se escribe no se anota
+    expect(await target.outbox.get(`routineDays:${second.id}`)).toBeUndefined() // what is not written is not recorded
     expect((await target.routines.filter(r => r.isActive).toArray()).map(r => r.id)).toEqual([newer.routine.id])
-    // apagar la que llegó también queda anotado, con su fecha nueva
+    // deactivating the one that arrived is also recorded, with its new date
     const turnedOff = (await target.routines.get(older.routine.id))!
     expect((await target.outbox.get(`routines:${older.routine.id}`))!.updatedAt).toBe(turnedOff.updatedAt)
   })

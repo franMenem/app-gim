@@ -21,12 +21,12 @@ const GROUP: Record<LabStatus, LabGroup> = {
 
 export const groupOf = (status: LabStatus): LabGroup => GROUP[status]
 
-/** Todos los valores posibles de un resultado; un extremo "abierto" queda afuera. */
+/** All the possible values of a result; an "open" end is left out. */
 function interval(value: Extract<ParsedValue, { kind: 'number' | 'signed' }>, min?: Limit) {
   const point = { lo: value.value, loOpen: false, hi: value.value, hiOpen: false }
   if (value.kind === 'number') return point
   if (value.sign === '>' || value.sign === '≥') return { ...point, loOpen: value.sign === '>', hi: Infinity, hiOpen: true }
-  // Con un rango que empieza en 0, "<5" no baja de 0.
+  // With a range that starts at 0, "<5" does not go below 0.
   const fromZero = min?.value === 0
   return { lo: fromZero ? 0 : -Infinity, loOpen: !fromZero, hi: value.value, hiOpen: value.sign === '<' }
 }
@@ -57,7 +57,7 @@ export function evaluate(result: Pick<LabResult, 'valueText' | 'refText' | 'unit
 const ORDER: Record<LabGroup, number> = { outside: 1, compare: 2, 'no-ref': 3, within: 4 }
 const rank = (result: LabResult) => (result.labAlert ? 0 : ORDER[groupOf(evaluate(result))])
 
-/** Alerta del laboratorio, fuera, comparar, sin referencia, dentro; en cada grupo, como se cargaron. */
+/** Lab alert, out of range, compare, no reference, within range; within each group, as they were entered. */
 export function sortResults(results: LabResult[]): LabResult[] {
   return [...results].sort((a, b) => rank(a) - rank(b))
 }
@@ -82,7 +82,7 @@ export function summarize(results: LabResult[]): LabSummary {
   }
 }
 
-/** Qué aviso va arriba de los resultados: el de alerta reemplaza al general. */
+/** Which notice goes above the results: the alert one replaces the general one. */
 export function warningKind(results: LabResult[]): 'alert' | 'review' | null {
   const { hasAlert, outside, compare } = summarize(results)
   if (hasAlert) return 'alert'

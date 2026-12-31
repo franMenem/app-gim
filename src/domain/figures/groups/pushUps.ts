@@ -2,19 +2,19 @@ import type { BodyFigure, Gear, Pt } from '../types'
 import { hands, reps } from './common'
 
 /*
- * Flexiones con el cuerpo recto: la punta del pie queda fija y el cuerpo gira alrededor del tobillo.
- * Los ángulos salen de la altura a la que tiene que quedar el hombro.
+ * Push-ups with a straight body: the toes stay fixed and the body rotates around the ankle.
+ * The angles come from the height the shoulder has to be at.
  */
 const ANKLE_BELOW_TOE = 14
 const BODY = 130
 const KNEE_BODY = 88
 
 type Setup = {
-  /** Alto de la superficie donde apoyan los pies (punta) y las manos. */
+  /** Height of the surface where the feet (toes) and the hands rest. */
   toeY?: number
   handY?: number
   handX: number
-  /** Cuánto queda el hombro sobre las manos abajo. */
+  /** How high the shoulder stays above the hands at the bottom. */
   low?: number
 }
 
@@ -44,11 +44,11 @@ function push({ toeY = 177, handY = 176, handX, low = 8 }: Setup, name: string, 
 
 const bench = (from: number, to: number, top: number): Gear => ({ kind: 'bench', from: [from, top + 4], to: [to, top + 4] })
 
-/** Con despegue de manos, sobre los pies o sobre las rodillas. */
+/** With the hands lifting off, on the feet or on the knees. */
 export function explosive(name: string, knees: boolean, cues: string[], toeY = 177, extra: Gear[] = []): BodyFigure {
   const hand: Pt = knees ? [150, 176] : [158, 176]
   const length = knees ? KNEE_BODY : BODY
-  /** Altura del punto sobre el que gira el cuerpo: la rodilla o el tobillo. */
+  /** Height of the point the body rotates on: the knee or the ankle. */
   const pivot = knees ? 174 : toeY - ANKLE_BELOW_TOE
   const pose = (above: number, lifted = 0) => {
     const a = degrees((pivot - (176 - above)) / length)

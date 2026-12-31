@@ -1,19 +1,19 @@
 /**
- * La tabla cerrada de unidades y nombres equivalentes. Lo que no está acá no se convierte ni se equipara, y solo vale
- * para muestras de sangre y con el nombre completo.
+ * The closed table of units and equivalent names. What is not here is neither converted nor matched, and it only
+ * applies to blood samples and with the full name.
  */
 import type { CompareOptions } from './compare'
 import { textKey, unitKey } from './keys'
 import type { LabSample } from './types'
 
-/** De una unidad a la unidad base del resultado: `base = valor * scale + offset`. */
+/** From a unit to the result's base unit: `base = value * scale + offset`. */
 type Scale = { scale: number; offset: number }
 type Units = Array<[spellings: string[], scale: number, offset?: number]>
 
 const MG_DL = ['mg/dL', 'mg%', 'mg/100 mL']
-/** mg/dL y sus escrituras, más g/L (× 100 = mg/dL), contra mmol/L. */
+/** mg/dL and its spellings, plus g/L (× 100 = mg/dL), against mmol/L. */
 const mmol = (factor: number): Units => [[MG_DL, factor], [['g/L'], factor * 100], [['mmol/L'], 1]]
-/** Igual, pero con mg/L (× 0,1 = mg/dL), contra µmol/L. */
+/** Same, but with mg/L (× 0.1 = mg/dL), against µmol/L. */
 const umol = (factor: number): Units => [[MG_DL, factor], [['mg/L'], factor * 0.1], [['µmol/L'], 1]]
 const COUNT: Units = [
   [['/mm³', '/µL'], 0.001],
@@ -36,12 +36,12 @@ const TABLE: Array<{ names: string[]; units: Units }> = [
   { names: ['Hierro', 'Hierro sérico', 'Ferremia', 'Sideremia'], units: [[['µg/dL', 'µg%'], 0.1791], [['µmol/L'], 1]] },
   { names: ['25-hidroxivitamina D', '25-OH vitamina D', 'Vitamina D (25-OH)'], units: [[['ng/mL'], 2.496], [['nmol/L'], 1]] },
   { names: ['Vitamina B12', 'Cobalamina'], units: [[['pg/mL', 'ng/L'], 0.738], [['pmol/L'], 1]] },
-  // "µU" no pasa por la equivalencia de micro de `unitKey`: van las tres escrituras
+  // "µU" does not go through `unitKey`'s micro equivalence: all three spellings are listed
   { names: ['TSH', 'Tirotrofina', 'TSH ultrasensible'], units: [[['µUI/mL', 'µU/mL', 'uU/mL', 'mcU/mL', 'mUI/L', 'mU/L'], 1]] },
   { names: ['HbA1c', 'Hemoglobina glicosilada', 'Hemoglobina glicada', 'Hemoglobina A1c'], units: [[['%'], 1], [['mmol/mol'], 0.09148, 2.152]] },
 ]
 
-/** Sin contar mayúsculas, acentos, espacios ni guiones. */
+/** Ignoring case, accents, spaces and dashes. */
 const nameOf = (name: string) => textKey(name).replace(/[-‐-―−]/g, '')
 
 const ENTRIES = new Map(
@@ -58,12 +58,12 @@ const ENTRIES = new Map(
 
 const entryOf = (name: string, sample: LabSample) => (sample === 'sangre' ? ENTRIES.get(nameOf(name)) : undefined)
 
-/** La misma clave para los nombres equivalentes; el resto queda como figura. */
+/** The same key for equivalent names; the rest stays as it appears. */
 export const canonicalName = (name: string, sample: LabSample): string => entryOf(name, sample)?.key ?? name
 
 /**
- * Cuántos decimales sostiene lo convertido: los que dan la misma resolución que el origen, con 2 o 3 cifras
- * significativas. Entre unidades que valen lo mismo, los del origen.
+ * How many decimals the converted value supports: those that give the same resolution as the original, with 2 or 3
+ * significant figures. Between units worth the same, those of the original.
  */
 function decimalsFor(result: number, decimals: number, ratio: number): number {
   if (Math.abs(ratio - 1) < 1e-9) return decimals
@@ -75,7 +75,7 @@ function decimalsFor(result: number, decimals: number, ratio: number): number {
 
 type Input = Parameters<NonNullable<CompareOptions['convert']>>[0]
 
-/** `value` va sin redondear; `decimals` es con cuántos mostrarlo. */
+/** `value` is unrounded; `decimals` is how many to show it with. */
 export function convertUnit({ name, sample, value, decimals, from, to }: Input): { value: number; decimals: number } | null {
   const units = entryOf(name, sample)?.units
   const source = units?.get(unitKey(from))
@@ -86,5 +86,5 @@ export function convertUnit({ name, sample, value, decimals, from, to }: Input):
   return { value: result, decimals: decimalsFor(result, written, source.scale / target.scale) }
 }
 
-/** Lo que usan todas las comparaciones de la app. */
+/** What all the comparisons in the app use. */
 export const labCompare: CompareOptions = { nameKey: canonicalName, convert: convertUnit }

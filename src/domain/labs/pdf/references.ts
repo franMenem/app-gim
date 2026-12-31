@@ -1,6 +1,6 @@
 /**
- * Qué parte de la referencia impresa se guarda cuando trae varios grupos. Los rótulos son listas cerradas: con
- * cualquier palabra de más, se guarda el texto completo y no se compara.
+ * Which part of the printed reference is kept when it carries several groups. The labels are closed lists: with
+ * any extra word, the full text is saved and nothing is compared.
  */
 import { normalizeText } from '../numbers'
 import { parseReference } from '../reference'
@@ -15,7 +15,7 @@ type Labels = Partial<Record<Kind, Label>>
 
 const CONDITIONS = 'con ayuno|sin ayuno|matinal|vespertino'
 const END = '(?=$|[ :(])'
-/** El orden importa: "Hombres adultos" antes que "Hombres". */
+/** The order matters: "Hombres adultos" before "Hombres". */
 const LABELS: [pattern: RegExp, kinds: (match: string) => Labels][] = [
   [new RegExp(`^(?:hombres adultos|mujeres adultas)${END}`, 'i'), (match) => ({
     sex: { text: match, value: match.slice(0, 7).toLowerCase() }, population: { text: '', value: 'adultos' },
@@ -27,18 +27,18 @@ const LABELS: [pattern: RegExp, kinds: (match: string) => Labels][] = [
     (match) => ({ age: { text: match, value: match } })],
   [new RegExp(`^(?:${CONDITIONS})${END}`, 'i'), (match) => ({ condition: { text: match, value: match.toLowerCase() } })],
 ]
-/** Un rótulo de sexo o población unido a otra cosa ("Niños y adultos mayores"): no se sabe a quiénes nombra. */
+/** A sex or population label joined to something else ("Niños y adultos mayores"): it is unknown whom it names. */
 const JOINED = /^(?:hombres adultos|mujeres adultas|hombres|mujeres|población adulta|adultos|niños) ?(?:\/|(?:y|e|o)(?=$|[ :(]))/i
-/** La condición entre paréntesis, después del rango. */
+/** The condition in parentheses, after the range. */
 const TRAILING = new RegExp(`\\( ?(${CONDITIONS}) ?\\)$`, 'i')
 
 interface Line {
   labels: Labels
-  /** El rango, si la línea trae uno y nada más. */
+  /** The range, if the line carries one and nothing else. */
   range?: string
-  /** Quedaron palabras fuera de las listas. */
+  /** Words outside the lists were left over. */
   unknown: boolean
-  /** Trae un rótulo compuesto: no se puede saber qué descartar. */
+  /** It carries a compound label: there is no telling what to discard. */
   joined?: boolean
 }
 
@@ -82,7 +82,8 @@ export function resolveReference(refLines: string[], sex: SexChoice, unit?: stri
   const byPopulation = lines.some((line) => line.labels.population?.value === 'niños')
   if ((bySex && sex === 'ninguno') || lines.some((line) => line.joined)) return full
 
-  // Un rótulo sin rango vale para las siguientes; con rango, vale para la suya y corta el anterior de su clase.
+  // A label without a range applies to the following ones; with a range, to its own, ending the earlier one of its
+  // kind.
   const current: Labels = {}
   const ranges: { range: string; labels: Labels }[] = []
   for (const line of lines) {
@@ -111,7 +112,7 @@ export function resolveReference(refLines: string[], sex: SexChoice, unit?: stri
   return { ...full, refOptions: options }
 }
 
-/** Si la referencia separa por sexo y elegirlo cambia algo. */
+/** Whether the reference splits by sex and choosing it changes anything. */
 export function dependsOnSex(refLines: string[], unit?: string): boolean {
   const plain = JSON.stringify(resolveReference(refLines, 'ninguno', unit))
   return (['hombres', 'mujeres'] as const).some((sex) => JSON.stringify(resolveReference(refLines, sex, unit)) !== plain)

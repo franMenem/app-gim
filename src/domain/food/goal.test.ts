@@ -76,7 +76,7 @@ describe('resumen del día', () => {
 test('− y + del objetivo: de a 50 sin pasar de los límites; apagados si no hay de dónde', () => {
   expect([stepGoal('2.200', 1), stepGoal('2200', -1), stepGoal('2175', 1)]).toEqual(['2.250', '2.150', '2.225'])
   expect([stepGoal('1230', -1), stepGoal('5990', 1)]).toEqual(['1.200', '6.000'])
-  // escrito fuera de los límites: se acerca a ellos
+  // typed outside the limits: it moves toward them
   expect([stepGoal('900', 1), stepGoal('7000', -1)]).toEqual(['1.200', '6.000'])
   for (const [text, direction] of [['', 1], ['', -1], ['abc', 1], ['2200,5', -1], ['1200', -1], ['6000', 1]] as const)
     expect(stepGoal(text, direction)).toBeUndefined()

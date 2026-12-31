@@ -97,7 +97,7 @@ describe('buscar', () => {
 
   it('los recientes son de los últimos 90 días, hoy incluido', () => {
     const entries = [
-      entry({ foodId: 'cafe', day: '2026-09-30' }), // el día 90
+      entry({ foodId: 'cafe', day: '2026-09-30' }), // day 90
       entry({ foodId: 'dulce', day: '2026-09-29' }),
     ]
     expect(ids(recentOptions(entries, options, TODAY))).toEqual(['cafe'])

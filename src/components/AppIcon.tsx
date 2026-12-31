@@ -1,4 +1,6 @@
-/** El dibujo de `public/icono.svg`, sin el fondo. Es decorativo: al lado siempre va el nombre de la app. */
+/**
+ * The figure from `public/icono.svg`, without the background. It is decorative: the app name always goes next to it.
+ */
 export function AppIcon() {
   return (
     <svg width="120" height="120" viewBox="0 0 512 512" aria-hidden="true" className="flex-none">

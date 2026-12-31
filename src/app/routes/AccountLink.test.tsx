@@ -45,7 +45,7 @@ function Location() {
   return <div data-testid="location">{useLocation().pathname}</div>
 }
 
-/** La app abierta en el link: la dirección real tiene el token después del `#`. */
+/** The app opened at the link: the real address has the token after the `#`. */
 function open(token: string, { account, strict = false }: { account?: Account; strict?: boolean } = {}) {
   window.history.replaceState(null, '', token ? `/cuenta/link#${token}` : '/cuenta/link')
   const { accounts, api } = device.page(account?.id)
@@ -114,7 +114,7 @@ test.each([false, true])('lee el token, lo saca de la dirección y lo comprueba 
   expect(window.location.pathname).toBe('/cuenta/link')
   expect(paths()).toEqual(['/api/links/check'])
   expect(JSON.stringify([window.history.state, { ...localStorage }, { ...sessionStorage }])).not.toContain(token)
-  // el token sigue en memoria
+  // the token is still in memory
   await create(user)
   expect(await screen.findByText('Tu cuenta está lista')).toBeInTheDocument()
 })

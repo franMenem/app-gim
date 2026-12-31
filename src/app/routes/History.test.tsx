@@ -46,7 +46,7 @@ async function addLog(name: string, sessionId: string, setNumber: number, doneAt
   await db.setLogs.add(log)
 }
 
-/** Una sesión con las series indicadas (peso y repeticiones por serie) hace `days` días. */
+/** A session with the given sets (weight and reps per set) `days` days ago. */
 async function addSession(name: string, sessionId: string, days: number, sets: Array<[number | undefined, number]>) {
   for (const [i, [weightKg, reps]] of sets.entries()) {
     await addLog(name, sessionId, i + 1, new Date(Date.parse(ago(days)) + i * 60_000).toISOString(), { reps, ...(weightKg !== undefined ? { weightKg } : {}) })
@@ -121,7 +121,7 @@ describe('con historial', () => {
     expect(targets).toHaveLength(5)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-    await user.click(targets[2]) // hace 21 días
+    await user.click(targets[2]) // 21 days ago
     const tooltip = screen.getByRole('tooltip')
     expect(tooltip).toHaveTextContent(formatShortDate(ago(21)))
     expect(tooltip).toHaveTextContent('72 kg')
@@ -130,7 +130,7 @@ describe('con historial', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('70 kg')
     expect(screen.getByRole('tooltip')).toHaveTextContent(formatShortDate(ago(42)))
 
-    await user.click(targets[0]) // el mismo punto otra vez lo oculta
+    await user.click(targets[0]) // the same point again hides it
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
     await user.click(targets[4])
@@ -144,9 +144,9 @@ describe('con historial', () => {
     renderHistory('back squat')
     await screen.findByRole('img', { name: /Peso de trabajo/ })
     const targets = screen.getAllByTestId('touch-point')
-    expect(targets).toHaveLength(12) // las últimas 12 sesiones
+    expect(targets).toHaveLength(12) // the last 12 sessions
     for (const target of targets) expect(Number(target.getAttribute('width'))).toBeGreaterThanOrEqual(44)
-    // las áreas no se pisan entre sí
+    // the areas do not overlap each other
     const xs = targets.map((t) => Number(t.getAttribute('x')))
     for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(44)
   })
@@ -223,7 +223,10 @@ describe('otras unidades y casos', () => {
   })
 })
 
-/** Una sesión sin series no cuenta para "En su lugar hiciste": se le registra algo que no toca estos historiales. */
+/**
+ * A session without sets does not count for "En su lugar hiciste": something that does not touch these histories is
+ * logged in it.
+ */
 const didSomething = (sessionId: string) =>
   repos.sessions.logSet({ sessionId, exerciseName: 'Plancha', setNumber: 1, durationSeconds: 30, doneAt: ago(1) })
 
@@ -302,7 +305,7 @@ describe('en su lugar', () => {
 })
 
 let maxCounter = 0
-/** Un RM con la fecha que haga falta: el repositorio siempre pone la de ahora. */
+/** A 1RM with whatever date is needed: the repository always sets the current one. */
 async function addMax(name: string, weightKg: number, days: number, source: ExerciseMax['source'] = 'manual') {
   maxCounter += 1
   const at = ago(days)
@@ -353,7 +356,7 @@ describe('tarjeta "Tu RM"', () => {
     const card = within(await maxCard())
     expect(card.getByText(`Desde el ${formatDayMonth(ago(10))} · a mano`)).toBeInTheDocument()
     await user.click(card.getByRole('button', { name: 'Usar 64 kg' }))
-    // recién abierta la hoja ignora "Guardar RM"
+    // just opened, the sheet ignores "Guardar RM"
     await new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar RM' }))
     expect(await card.findByText(/· estimado/)).toBeInTheDocument()
@@ -411,7 +414,7 @@ describe('ejercicios que no llevan RM', () => {
     if (sessions) await addSession('Dominadas', 'd1', 3, [[undefined, 8]])
     renderHistory(key)
     expect(await screen.findByText(`Historial · ${sessions} ${sessions === 1 ? 'sesión' : 'sesiones'}`)).toBeInTheDocument()
-    // el interruptor sigue: es la forma de decir que lleva lastre
+    // the switch is still there: it is the way to say that it carries added weight
     expect(await screen.findByRole('switch', { name: 'Con peso corporal' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Tu RM' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
@@ -472,7 +475,7 @@ describe('gráfico de RM estimado', () => {
     const ticks = screen.getAllByTestId('y-tick').map((t) => Number((t.textContent ?? '').replace(',', '.')))
     expect(ticks[3]).toBeGreaterThanOrEqual(90)
     const chart = screen.getByRole('img', { name: /RM estimado/ })
-    // la altura de la letra entra por encima de la base
+    // the letter height fits above the baseline
     expect(Number(chart.querySelector('text.last-value-label')!.getAttribute('y'))).toBeGreaterThanOrEqual(11)
   })
 

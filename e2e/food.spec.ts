@@ -6,9 +6,9 @@ import {
 } from './support'
 
 /*
- * Comida de punta a punta: build de producción, servidor de verdad y dos dispositivos (cómo se arma, en `support.ts`).
- * Van en serie porque comparten puertos. Las calorías esperadas están hechas a mano con los valores de la tabla
- * (banana 89 kcal y 1,1 g de proteína cada 100 g, una pesa 120 g; arroz blanco cocido 129 y 2,7).
+ * Food end to end: production build, real server and two devices (the setup is in `support.ts`).
+ * They run serially because they share ports. The expected calories are worked out by hand from the table values
+ * (banana 89 kcal and 1.1 g of protein per 100 g, one weighs 120 g; cooked white rice 129 and 2.7).
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -19,10 +19,10 @@ const USER = 'duenia'
 let api: ChildProcess | undefined
 let timezoneId: string
 
-/** Una zona donde ahora es cerca del mediodía: la corrida nunca cruza la medianoche, sea cual sea la hora. */
+/** A time zone where it is now about noon: the run never crosses midnight, whatever time it is. */
 const noonZone = (now = new Date()): string => {
   const behind = now.getUTCHours() - 12
-  return `Etc/GMT${behind < 0 ? behind : `+${behind}`}` // en `Etc`, el signo va al revés
+  return `Etc/GMT${behind < 0 ? behind : `+${behind}`}` // in `Etc`, the sign is reversed
 }
 
 test.beforeEach(async () => {
@@ -35,7 +35,7 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-/** Un dispositivo ya adentro de la cuenta, mirando Comida. */
+/** A device already signed in to the account, looking at Food. */
 async function connected(browser: Browser, kind: 'iphone' | 'computer', viewport?: ViewportSize): Promise<Device> {
   const port = kind === 'iphone' ? 4330 : 4331
   const device = await Device.open(browser, kind, port, `http://127.0.0.1:${API_PORT}`, undefined, { timezoneId, ...(viewport && { viewport }) })
@@ -49,14 +49,14 @@ const card = (page: Page) => page.locator('a[href="/comida/objetivo"]')
 const amount = (page: Page) => page.getByRole('textbox', { name: 'Cantidad' })
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 
-/** Desde el día: "+" de la comida, buscar y tocar el primero que empiece así. Queda en la cantidad. */
+/** From the day: the meal's "+", search and tap the first one that starts like that. Ends up on the quantity. */
 async function choose(page: Page, mealName: Parameters<typeof meal>[1], food: string): Promise<void> {
   await page.getByRole('link', { name: `Agregar a ${mealName.toLowerCase()}` }).click()
   await page.getByRole('searchbox', { name: 'Buscar alimento' }).fill(food)
   await page.getByRole('link', { name: new RegExp(`^${food}`, 'i') }).first().click()
 }
 
-/** Anota la cantidad con la que se abre (1 unidad) y espera a estar de vuelta en el día. */
+/** Logs the quantity it opens with (1 unit) and waits to be back on the day. */
 async function note(page: Page, mealName: Parameters<typeof meal>[1], food: string): Promise<void> {
   await choose(page, mealName, food)
   await press(page, 'Anotar')
@@ -78,7 +78,7 @@ async function setGoal(page: Page, kcal: string): Promise<void> {
   await expect(card(page)).toContainText(`de ${kcal}`)
 }
 
-/** Carga la app de nuevo, que sincroniza al arrancar, y espera la respuesta aplicada y nada pendiente. */
+/** Loads the app again, which syncs on startup, and waits for the response applied and nothing pending. */
 async function reloadAndSync(page: Page): Promise<void> {
   const since = new Date().toISOString()
   await page.goto('/comida')
@@ -96,7 +96,7 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
   await setGoal(page, '2.200')
   await expect(card(page)).toContainText('2.200 kcal te faltan')
 
-  // por unidad: 2 bananas son 240 g, y 240 × 89 / 100 = 213,6
+  // per unit: 2 bananas are 240 g, and 240 × 89 / 100 = 213.6
   await choose(page, 'Desayuno', 'Banana')
   await press(page, 'Más')
   await press(page, 'Más')
@@ -104,14 +104,14 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
   await press(page, 'Anotar')
   await expect(meal(page, 'Desayuno')).toContainText('214 kcal')
 
-  // por gramos: 250 × 129 / 100 = 322,5
+  // by grams: 250 × 129 / 100 = 322.5
   await choose(page, 'Almuerzo', 'Arroz blanco')
   await press(page, 'Gramos')
   await amount(page).fill('250')
   await press(page, 'Anotar')
   await expect(meal(page, 'Almuerzo')).toContainText('323 kcal')
 
-  // propio, por porción: 1,5 porciones de 30 g son 45 g; 132 × 1,5 = 198 kcal y 3 × 1,5 = 4,5 g de proteína
+  // custom, per serving: 1.5 servings of 30 g are 45 g; 132 × 1.5 = 198 kcal and 3 × 1.5 = 4.5 g of protein
   await page.getByRole('link', { name: 'Agregar a merienda' }).click()
   await page.getByRole('link', { name: 'No está: cargarlo desde la etiqueta' }).click()
   await page.getByLabel('Nombre').fill('Galletitas de prueba')
@@ -124,12 +124,12 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
   await press(page, 'Anotar')
   await expect(meal(page, 'Merienda')).toContainText('198 kcal')
 
-  // 214 + 323 + 198 = 735; proteínas 2,64 + 6,75 + 4,5 = 13,89
+  // 214 + 323 + 198 = 735; protein 2.64 + 6.75 + 4.5 = 13.89
   await expect(card(page)).toContainText('1.465 kcal te faltan')
   await expect(card(page)).toContainText('Comiste 735 de 2.200')
   await expect(card(page)).toContainText('Proteínas: 14 g')
 
-  // corregir: 200 × 129 / 100 = 258
+  // correcting: 200 × 129 / 100 = 258
   await page.getByRole('link', { name: /^Arroz blanco/ }).click()
   await amount(page).fill('200')
   await press(page, 'Guardar')
@@ -137,7 +137,7 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
 
   await removeEntry(page, 'Banana')
 
-  // 258 + 198 = 456; proteínas 5,4 + 4,5 = 9,9
+  // 258 + 198 = 456; protein 5.4 + 4.5 = 9.9
   await expect(card(page)).toContainText('1.744 kcal te faltan')
   await expect(card(page)).toContainText('Comiste 456 de 2.200')
   await expect(card(page)).toContainText('Proteínas: 10 g')
@@ -146,8 +146,8 @@ test('en el iPhone: objetivo, anotar por unidad, por gramos y algo propio, corre
   expect(await names(page)).toEqual(['Arroz blanco, cocido', 'Galletitas de prueba'])
 })
 
-// Más bajo es lo que queda con el teclado abierto. Cada tamaño abre su navegador: achicar uno con esta pantalla abierta
-// deja a WebKit de Linux alejando la página sin parar (en Safari de iPhone, girarlo o abrir el teclado no lo hace).
+// Lower is what is left with the keyboard open. Each size opens its own browser: shrinking one with this screen open
+// leaves Linux WebKit zooming the page out endlessly (in iPhone Safari, rotating or opening the keyboard does not).
 for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { width: 320, height: 400 }]) {
   test(`al buscar se desplaza la lista y lo demás queda quieto, a ${size.width}x${size.height}`, async ({ browser }) => {
     const { page } = await connected(browser, 'iphone', size)
@@ -164,7 +164,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 390, height: 500 }, { 
     await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect(list.getByRole('link').last()).toBeInViewport({ ratio: 0.9 })
     expect([await search.boundingBox(), await other.boundingBox()]).toEqual(before)
-    // ni la página ni la pantalla se desplazan
+    // neither the page nor the screen scrolls
     expect(await page.evaluate(() => [document.documentElement, document.querySelector('main')!].map((el) => el.scrollHeight - el.clientHeight))).toEqual([0, 0])
   })
 }
@@ -207,7 +207,7 @@ test('lo borrado en uno desaparece en el otro y, del objetivo cambiado en los do
   await expect(iphone.page.getByRole('link', { name: /^Banana/ })).toHaveCount(0)
   expect(await names(iphone.page)).toEqual(['Huevo duro'])
 
-  // el del iPhone es anterior pero sube después: igual gana el de la compu
+  // the iPhone's is earlier but uploads later: the computer's still wins
   await iphone.offline()
   await setGoal(iphone.page, '2.000')
   await setGoal(computer.page, '2.500')
@@ -229,7 +229,7 @@ test('con "atrás" del navegador no se vuelve a la búsqueda ni se anota dos vec
     await sections.getByRole('link', { name: 'Rutina', exact: true }).click()
     await sections.getByRole('link', { name: 'Comida', exact: true }).click()
   }
-  /** "Atrás" tiene que caer en lo que había antes de Comida, no en una pantalla del medio. */
+  /** "Back" has to land on what there was before Food, not on a screen in between. */
   const backLeavesFood = async (entries: number) => {
     await page.goBack()
     await expect(page).toHaveURL(/\/rutina$/)
@@ -241,7 +241,7 @@ test('con "atrás" del navegador no se vuelve a la búsqueda ni se anota dos vec
   await note(page, 'Desayuno', 'Banana')
   await backLeavesFood(1)
 
-  // por el camino largo: alimento nuevo, su cantidad y anotar
+  // the long way: new food, its quantity and log it
   await tabs()
   await page.getByRole('link', { name: 'Agregar a cena' }).click()
   await page.getByRole('link', { name: 'No está: cargarlo desde la etiqueta' }).click()
@@ -253,7 +253,7 @@ test('con "atrás" del navegador no se vuelve a la búsqueda ni se anota dos vec
   await expect(meal(page, 'Cena')).toContainText('Galletitas de prueba')
   await backLeavesFood(2)
 
-  // guardar un cambio y borrar tampoco dejan la pantalla de lo anotado atrás
+  // saving a change and deleting do not leave the screen of the logged entry behind either
   await tabs()
   await page.getByRole('link', { name: /^Banana/ }).click()
   await press(page, 'Más')
@@ -304,7 +304,7 @@ test('el respaldo trae la comida a los dos, y uno de antes de Comida la deja com
   await expect(meal(computer.page, 'Desayuno')).toContainText('Banana')
   expect(await dump(computer.page)).toEqual(await dump(iphone.page))
 
-  // un respaldo de antes de Comida: las mismas claves que hoy, sin las tres de la comida
+  // a backup from before Food: the same keys as today, without the three food ones
   const { foodEntries, customFoods, calorieGoals, ...old } = JSON.parse(backup.toString('utf8')) as Dump
   expect(foodEntries).toHaveLength(2)
   await iphone.page.goto('/comida')

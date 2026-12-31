@@ -18,9 +18,9 @@ import { DOUBLE_TAP_MS } from '../../lib/touch'
 
 const BLOCKED_NOTE_ID = 'session-block'
 
-/** Lo último que pasó, debajo del título. De a uno. */
+/** The last thing that happened, under the title. One at a time. */
 type Message = { used: Routine } | { removed: string } | { error: string }
-/** La rutina que se está por borrar, como se veía al tocar su tachito. */
+/** The routine about to be deleted, as it looked when its trash button was tapped. */
 type Asking = { id: string; name: string; line: string; opener: HTMLButtonElement }
 
 export function Routines() {
@@ -35,7 +35,7 @@ export function Routines() {
   const [message, setMessage] = useState<Message>()
   const [asking, setAsking] = useState<Asking>()
   const title = useRef<HTMLHeadingElement>(null)
-  // cuándo terminó "Usar" o se cerró la hoja; 0 = los toques pasan
+  // when "Usar" finished or the sheet was closed; 0 = taps go through
   const [shieldedAt, setShieldedAt] = useState(0)
 
   useEffect(() => {
@@ -85,7 +85,7 @@ export function Routines() {
       if ((await repo.removeSaved(id)) === 'active') fail('Esa rutina ahora está en uso. Usá otra antes de borrarla.')
       else setMessage({ removed: name })
     } catch (error) {
-      // con una sesión abierta ya está su aviso arriba
+      // with an open session its notice is already at the top
       if (error instanceof OpenSessionError) window.scrollTo(0, 0)
       else fail('No se pudo borrar la rutina. Probá de nuevo.')
     }
@@ -93,7 +93,7 @@ export function Routines() {
     focusTitle()
   }
 
-  // Mientras la sesión abierta todavía carga, las acciones que la podrían romper quedan bloqueadas.
+  // While the open session is still loading, the actions that could break it stay locked.
   const blocked = open !== null
   const list = routines ?? []
   const saved = list.filter((r) => !r.isActive)
@@ -101,7 +101,8 @@ export function Routines() {
   const used = message && 'used' in message && message.used.id === active?.routine.id ? message.used : undefined
   const removed = message && 'removed' in message ? message.removed : undefined
 
-  // Solo lo que pide hacer algo: sin señal o con cambios sin subir se ve en Cuenta, porque se resuelve solo.
+  // Only what asks for something to be done: offline or with changes not uploaded is seen in "Cuenta", as it solves
+  // itself.
   const notices: string[] = []
   if (status?.connected) {
     if (status.problem === 'no_access') notices.push(NO_ACCESS_TEXT)
@@ -120,7 +121,7 @@ export function Routines() {
         )}
       </header>
 
-      {/* siempre está: así el lector de pantalla anuncia el texto cuando aparece */}
+      {/* always there: that way the screen reader announces the text when it appears */}
       <p role="status" className={used ? 'm-0 rounded-xl bg-donebg px-3.5 py-3 text-[15px] font-semibold text-done [overflow-wrap:anywhere]' : 'sr-only'}>
         {used && `Ahora usás ${used.name}.`}
         {removed !== undefined && `Borraste ${removed}`}
@@ -166,7 +167,8 @@ export function Routines() {
       </Link>
 
       {asking && <DeleteSheet routine={asking} onCancel={() => cancel(asking)} onConfirm={() => remove(asking)} />}
-      {/* el segundo toque de un toque doble caería en lo que quedó debajo del dedo: otra rutina o el menú */}
+      {/* the second tap of a double tap would fall on whatever ended up under the finger: another routine or the
+          menu */}
       {shieldedAt > 0 && <div aria-hidden="true" data-testid="touch-shield" className="fixed inset-0 z-40" />}
     </main>
   )
@@ -176,7 +178,7 @@ const AccountLink = () => (
   <Link to="/cuenta" className="flex min-h-11 items-center self-start text-sm font-semibold text-accent underline">Ver Cuenta</Link>
 )
 
-/** Sin rutinas en el teléfono. Antes de la primera sincronización, pueden estar en camino. */
+/** No routines on the phone. Before the first sync, they may be on their way. */
 function NoRoutines({ linked }: { linked: boolean }) {
   const firstSync = useFirstSync()
   if (firstSync === undefined) return <p className="m-0 text-sm text-muted">Cargando…</p>
@@ -199,7 +201,7 @@ function DeleteSheet({ routine, onCancel, onConfirm }: { routine: Asking; onCanc
   const busy = useRef(false)
   const [removing, setRemoving] = useState(false)
   const title = `¿Borrar "${routine.name}"?`
-  // recién abierta o borrando no atiende ningún toque: un toque doble en el tachito la cerraría
+  // just opened or deleting, it takes no tap: a double tap on the trash button would close it
   const ignored = () => busy.current || Date.now() - shownAt < DOUBLE_TAP_MS
   const cancel = () => { if (!ignored()) onCancel() }
 

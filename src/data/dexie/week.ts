@@ -3,9 +3,9 @@ import { routineWeek, type RoutineWeek } from '../../domain/schedule'
 import { readFinished, readTree } from './read'
 
 /**
- * La semana que se muestra para una rutina, leída de la base: la que queda escrita al terminar una sesión. `undefined`
- * si no usa semanas o no existe. Adentro de una transacción tiene que incluir `routines`, `routineDays`, `routineItems`,
- * `sessions` y `setLogs`.
+ * The week shown for a routine, read from the database: the one that gets written when a session is finished.
+ * `undefined` if it does not use weeks or does not exist. Inside a transaction it has to include `routines`,
+ * `routineDays`, `routineItems`, `sessions` and `setLogs`.
  */
 export async function readRoutineWeek(db: GymDb, routineId: string): Promise<RoutineWeek | undefined> {
   const tree = await readTree(db, routineId)

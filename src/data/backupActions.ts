@@ -5,8 +5,8 @@ import { exportBackup, markBackupDone } from './backupService'
 export const BACKUP_DOWNLOADED_TEXT = 'Se descargó el respaldo. Guardalo en un lugar seguro.'
 
 /**
- * Arma el archivo del respaldo completo. Se hace ANTES del toque (ver `useBackupFile`): Safari solo deja abrir
- * la hoja de compartir si `navigator.share` se llama dentro del toque, sin esperas de por medio.
+ * Builds the full backup file. It is done BEFORE the tap (see `useBackupFile`): Safari only lets the share sheet
+ * open if `navigator.share` is called within the tap, with no waits in between.
  */
 export async function prepareBackup(): Promise<File> {
   const now = new Date()
@@ -15,9 +15,9 @@ export async function prepareBackup(): Promise<File> {
 }
 
 /**
- * Ofrece el archivo ya armado con la hoja de compartir (o lo descarga). Se llama directo desde el toque:
- * lo primero que hace es abrir la hoja, sin ningún `await` antes. Solo si el archivo salió ('shared' o
- * 'downloaded') se anota la fecha del último respaldo; si se cancela no cambia nada.
+ * Offers the already built file with the share sheet (or downloads it). Called directly from the tap:
+ * the first thing it does is open the sheet, with no `await` before. Only if the file went out ('shared' or
+ * 'downloaded') is the date of the last backup recorded; if cancelled nothing changes.
  */
 export async function shareBackup(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const outcome = await shareOrDownload(file)

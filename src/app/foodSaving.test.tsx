@@ -9,8 +9,8 @@ import { repos, resetDb } from '../test/renderScreen'
 import { App } from './App'
 
 /*
- * Irse de la pantalla mientras se guarda. Con `BrowserRouter`: `MemoryRouter` recorta los saltos hacia atrás que
- * pasan el principio del historial y no deja ver el problema.
+ * Leaving the screen while it is saving. With `BrowserRouter`: `MemoryRouter` clips backward jumps that go past the
+ * start of the history and does not let the problem show.
  */
 
 const YESTERDAY = '2026-03-09'
@@ -42,7 +42,7 @@ const back = (expected: string) => goTo(expected, () => window.history.back())
 const link = (name: string | RegExp) => screen.findByRole('link', { name })
 const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
-/** El guardado queda esperando hasta que se llama a la función devuelta, con un error o sin él. */
+/** The save stays pending until the returned function is called, with an error or without it. */
 function hold(method: 'addEntry' | 'updateEntry' | 'removeEntry' | 'saveCustomFood' | 'removeCustomFood') {
   let release!: (error?: Error) => void
   const gate = new Promise<void>((done, fail) => {

@@ -1,19 +1,19 @@
 import { endCut, MAX, middleCut, numberAlike } from './optionLabels'
 import type { RoutineItem } from './types'
 
-/** Descansos rápidos del editor, en segundos (20 s, 45 s, 60 s, 90 s, 2 min, 3 min). */
+/** The editor's quick rest times, in seconds (20 s, 45 s, 60 s, 90 s, 2 min, 3 min). */
 export const REST_PRESETS = [20, 45, 60, 90, 120, 180]
 
 /*
- * Reglas para que editar no rompa los grupos: las filas de un mismo grupo tienen que quedar seguidas y en el
- * mismo bloque, porque así se reconocen al importar el CSV y al armar las unidades de la sesión.
- * Todas las posiciones que devuelve este módulo se cuentan sobre el día sin el ejercicio que se mueve,
- * que es lo que espera `RoutineRepo.moveItem`.
+ * Rules so that editing does not break groups: the rows of one group have to stay together and in the same block,
+ * because that is how they are recognized when importing the CSV and when building the session's units.
+ * All the positions this module returns are counted on the day without the exercise being moved,
+ * which is what `RoutineRepo.moveItem` expects.
  */
 
 const byPosition = (items: RoutineItem[]) => [...items].sort((a, b) => a.position - b.position)
 
-/** Índices [primero, último] de la tanda de filas seguidas con el mismo grupo y bloque que `sorted[index]`. */
+/** Indexes [first, last] of the run of consecutive rows with the same group and block as `sorted[index]`. */
 function runAround(sorted: RoutineItem[], index: number): [number, number] {
   const { groupKey, block } = sorted[index]
   if (!groupKey) return [index, index]
@@ -31,9 +31,9 @@ const hasMates = (sorted: RoutineItem[], item: RoutineItem) =>
 export type Move = { toPosition: number; clearGroup: boolean }
 
 /**
- * Subir (-1) o bajar (1) un ejercicio dentro de su bloque. Un ejercicio suelto salta el grupo vecino entero
- * (no se mete en el medio) y uno que sale del borde de su grupo queda suelto (`clearGroup`).
- * `undefined` si no se puede: está en el borde del bloque.
+ * Move an exercise up (-1) or down (1) within its block. A standalone exercise jumps over the whole neighboring group
+ * (it does not go into the middle of it) and one that leaves the edge of its group becomes standalone (`clearGroup`).
+ * `undefined` if it cannot be done: it is at the edge of the block.
  */
 export function moveStep(items: RoutineItem[], itemId: string, direction: -1 | 1): Move | undefined {
   const sorted = byPosition(items)
@@ -56,7 +56,7 @@ export function moveStep(items: RoutineItem[], itemId: string, direction: -1 | 1
 export type GroupChoice = { kind: 'loose' } | { kind: 'new' } | { kind: 'group'; key: string }
 export type Regroup = { groupKey?: string; block: string; toPosition?: number }
 
-/** Primera letra (A–Z) que el día no usa como grupo; si se acaban, A2, B2… */
+/** First letter (A–Z) the day does not use as a group; if they run out, A2, B2… */
 export function nextGroupKey(items: RoutineItem[]): string {
   const used = new Set(items.map((i) => i.groupKey).filter((k): k is string => k !== undefined))
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
@@ -69,8 +69,8 @@ export function nextGroupKey(items: RoutineItem[]): string {
 }
 
 /**
- * Qué cambia en un ejercicio cuando se le asigna otro grupo: su `groupKey`, su bloque (el del grupo al que
- * entra) y, si hace falta, a dónde mover la fila para que los grupos sigan seguidos.
+ * What changes in an exercise when another group is assigned to it: its `groupKey`, its block (the one of the group
+ * it joins) and, if needed, where to move the row so that groups stay together.
  */
 export function regroup(items: RoutineItem[], itemId: string, choice: GroupChoice): Regroup {
   const sorted = byPosition(items)
@@ -78,7 +78,7 @@ export function regroup(items: RoutineItem[], itemId: string, choice: GroupChoic
   const item = sorted[index]
   const others = sorted.filter((i) => i.id !== itemId)
 
-  // Si sale del medio de su grupo actual, pasa al final de esa tanda para no partirla.
+  // If it leaves from the middle of its current group, it moves to the end of that run so as not to split it.
   const leaveOldGroup = (): number | undefined => {
     if (!hasMates(sorted, item)) return undefined
     const [first, last] = runAround(sorted, index)
@@ -105,8 +105,8 @@ const listed = (names: string[]) => (names.length === 1 ? names[0] : `${names.sl
 const length = (text: string) => Array.from(text).length
 
 /**
- * El texto de un grupo dentro del selector: hasta `MAX` caracteres y con la clave primero, que es lo que lo distingue.
- * Por eso los nombres se cortan por el final, que se lee mejor que por el medio.
+ * The text of a group inside the selector: up to `MAX` characters and with the key first, which is what tells it apart.
+ * That is why names are cut at the end, which reads better than cutting in the middle.
  */
 function shortGroup(key: string, mates: string[], label: string): string {
   if (length(label) <= MAX) return label
@@ -121,7 +121,7 @@ function shortGroup(key: string, mates: string[], label: string): string {
     const more = ` y ${mates.length - 1} más`
     return prefix + endCut(first, room - length(more)) + more
   }
-  // dos: mitad y mitad, y lo que le sobra a uno corto lo usa el otro
+  // two: half and half, and whatever a short one does not need is used by the other
   const space = room - length(' y ')
   const half = Math.floor(space / 2)
   const max = (other: string) => (length(other) <= half ? space - length(other) : half)
@@ -129,8 +129,8 @@ function shortGroup(key: string, mates: string[], label: string): string {
 }
 
 /**
- * Opciones del selector "Superserie": suelto, los grupos del día con sus compañeros y un grupo nuevo. `label` es el
- * texto entero y `short`, el que entra en el selector.
+ * Options of the "Superserie" selector: standalone, the day's groups with their members, and a new group. `label` is
+ * the whole text and `short`, the one that fits in the selector.
  */
 export function groupOptions(items: RoutineItem[], itemId: string): Array<{ value: string; label: string; short: string }> {
   const sorted = byPosition(items)

@@ -1,6 +1,6 @@
 /**
- * En WebKit se vio que una anotación de `outbox` queda con su clave y sin valor: se lee `undefined`. El cambio sigue sin
- * subir y la clave dice tabla e id, así que se arma de nuevo desde la fila.
+ * In WebKit an `outbox` record was seen left with its key and no value: it reads as `undefined`. The change is still
+ * not uploaded and the key says table and id, so it is rebuilt from the row.
  */
 import type { DBCore, DBCoreCursor } from 'dexie'
 import { beforeEach, describe, expect, test } from 'vitest'
@@ -18,7 +18,7 @@ let server: ReturnType<typeof createFakeServer>
 let phone: Device
 let other: Device
 
-/** Hace que esas claves de `outbox` se lean sin valor, como en WebKit: por clave, en lista y con cursor. */
+/** Makes those `outbox` keys read without a value, as in WebKit: by key, in a list and with a cursor. */
 function breakOutbox(device: Device) {
   device.db.close()
   device.db.use({
@@ -43,7 +43,7 @@ function breakOutbox(device: Device) {
             if (!cursor || !req.values) return cursor
             return Object.create(cursor, { value: { get: () => (broken.has(cursor.primaryKey as string) ? undefined : cursor.value) } }) as DBCoreCursor
           },
-          // una escritura encima repara la fila
+          // a write on top repairs the row
           mutate: (req) => {
             if (req.type === 'put' || req.type === 'add') for (const value of req.values) broken.delete((value as { key: string }).key)
             return table.mutate(req)
@@ -67,7 +67,7 @@ beforeEach(async () => {
   await phone.db.open()
 })
 
-/** Una sesión terminada sin subir, con su anotación rota. */
+/** A finished session not uploaded, with its record broken. */
 async function brokenSession() {
   const { session } = await startWorkout(phone)
   await phone.sessions.finish(session.id, { notes: 'sin subir' })

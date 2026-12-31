@@ -1,11 +1,11 @@
 import { Component, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 
-/** `fallback`: qué dibujar en lugar del aviso (`null`: nada). */
+/** `fallback`: what to render instead of the notice (`null`: nothing). */
 type Props = { children: ReactNode; resetKey?: string; fallback?: ReactNode }
 type State = { failed: boolean }
 
-/** Si una pantalla falla al dibujarse, muestra un aviso con "Recargar" en lugar de dejar la pantalla negra. */
+/** If a screen fails while rendering, shows a notice with "Recargar" instead of leaving the screen black. */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { failed: false }
 
@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidUpdate(prev: Props) {
-    // Al ir a otra pantalla el aviso se limpia.
+    // On going to another screen the notice is cleared.
     if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false })
   }
 
@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
-/** `ErrorBoundary` que se reinicia al cambiar la ruta. */
+/** `ErrorBoundary` that resets on route change. */
 export function RouteErrorBoundary({ children, fallback }: Omit<Props, 'resetKey'>) {
   const { pathname } = useLocation()
   return <ErrorBoundary resetKey={pathname} fallback={fallback}>{children}</ErrorBoundary>

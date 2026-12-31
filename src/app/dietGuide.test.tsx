@@ -7,8 +7,8 @@ import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 import { clearDietView } from './dietView'
 
-/* Datos inventados. */
-const TODAY = '2026-03-10' // martes
+/* Made-up data. */
+const TODAY = '2026-03-10' // Tuesday
 const BREAD: DietItem = { id: 'pan', name: 'Pan integral', foodId: 'pan-x', grams: 60, kcalPer100: 250, measure: 'g' }
 const FRUIT: DietItem = { id: 'fruta', name: 'Fruta' }
 const OATS: DietItem = { id: 'avena', name: 'Avena' }
@@ -27,7 +27,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Pasa el bloqueo de 600 ms que evita el doble toque. */
+/** Gets past the 600 ms lock that prevents the double tap. */
 const later = () => vi.setSystemTime(Date.now() + 1000)
 const breakfast = () => screen.getByRole('region', { name: 'Desayuno' })
 const guide = () => within(breakfast()).findByRole('button', { name: 'De tu dieta' })
@@ -114,7 +114,7 @@ describe('la guía', () => {
     await app.go('/comida/agregar?dia=2026-03-10&comida=desayuno')
     await app.go('/comida')
     expect(await guide()).toHaveAttribute('aria-expanded', 'true')
-    // otra sección: se vuelve a calcular
+    // another section: it is computed again
     await app.go('/rutina')
     await app.go('/comida')
     expect(await guide()).toHaveAttribute('aria-expanded', 'false')
@@ -139,7 +139,7 @@ describe('la guía', () => {
     const app = await open()
     await app.user.click(await within(breakfast()).findByRole('link', { name: /^Pan integral/ }))
     expect(await screen.findByRole('textbox', { name: 'Cantidad' })).toHaveValue('60')
-    // el alimento no existe: se usa la copia y no se puede editar
+    // the food does not exist: the copy is used and it cannot be edited
     expect(screen.queryByRole('link', { name: 'Editar este alimento' })).toBeNull()
     await app.user.click(screen.getByRole('button', { name: 'Anotar' }))
     await waitFor(() => expect(app.location()).toBe('/comida'))

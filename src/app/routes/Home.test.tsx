@@ -19,9 +19,9 @@ function renderHome() {
   return renderScreen('/', { '/': <Home />, '/dia/:dayId': <div>Pantalla del día</div>, '/rutinas': <div>Pantalla de rutinas</div>, '/rutinas/agregar': <div>Pantalla de agregar</div> })
 }
 
-/** Deja una sesión terminada hace `daysAgo` días (el reloj solo se congela mientras se siembra). */
+/** Leaves a session finished `daysAgo` days ago (the clock is frozen only while seeding). */
 async function finishedSession(routine: Routine, dayId: string, daysAgo: number) {
-  // termina hace `daysAgo` días justos: si se sumara después, entre las 23 y las 24 caería en el día siguiente
+  // it ends exactly `daysAgo` days ago: if added afterwards, between 23:00 and 24:00 it would fall on the next day
   const finishedAt = Date.now() - daysAgo * DAY_MS
   const at = finishedAt - 60 * 60 * 1000
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -93,7 +93,7 @@ describe('Inicio', () => {
 
     expect(await screen.findByText('Te toca')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Martes' })).toBeInTheDocument()
-    expect(screen.getAllByText(/^2 ejercicios/)).toHaveLength(2) // tarjeta (con "el último fue") y fila de la lista
+    expect(screen.getAllByText(/^2 ejercicios/)).toHaveLength(2) // card (with "el último fue") and list row
     expect(screen.getByText(/2 ejercicios · el último fue/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Empezar martes' }))
@@ -107,7 +107,7 @@ describe('Inicio', () => {
   test('sin sesiones sugiere el primer día y no muestra "el último fue"', async () => {
     renderHome()
     expect(await screen.findByRole('button', { name: 'Empezar lunes' })).toBeInTheDocument()
-    expect(screen.getAllByText('3 ejercicios')).toHaveLength(2) // tarjeta y fila de la lista
+    expect(screen.getAllByText('3 ejercicios')).toHaveLength(2) // card and list row
     expect(screen.queryByText(/el último fue/)).not.toBeInTheDocument()
   })
 
@@ -219,20 +219,20 @@ describe('Inicio', () => {
 
 const wait = () => new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
 const stored = async () => (await repos.routines.getTree(routine.id))!.routine
-/** Activada hace `daysAgo` días: de ahí sale la semana que se propone. */
+/** Activated `daysAgo` days ago: the proposed week comes from there. */
 const activatedAgo = (daysAgo: number) => db.routines.update(routine.id, { activatedAt: new Date(Date.now() - daysAgo * DAY_MS).toISOString() })
 
 describe('qué semana te toca', () => {
   const card = () => screen.findByRole('region', { name: 'Qué semana te toca' })
   const noCard = () => expect(screen.queryByRole('region', { name: 'Qué semana te toca' })).not.toBeInTheDocument()
 
-  /** La rutina como la deja la actualización: sin semana elegida y con un entrenamiento sin semana. */
+  /** The routine as the update leaves it: with no week chosen and with a workout without a week. */
   beforeEach(async () => {
     await repos.routines.setDuration(routine.id, 6)
     await activatedAgo(15)
     const old = await finishedSession(routine, tree.days[0].id, 1)
     await db.sessions.update(old.id, { week: undefined })
-    await db.routines.update(routine.id, { currentWeek: undefined }) // "Empezar" la había dejado en 1
+    await db.routines.update(routine.id, { currentWeek: undefined }) // "Empezar" had left it at 1
   })
 
   afterEach(() => vi.restoreAllMocks())
@@ -244,7 +244,7 @@ describe('qué semana te toca', () => {
     expect(within(region).getByRole('group', { name: 'Semana' })).toHaveTextContent('3 de 6')
     expect(region.compareDocumentPosition(screen.getByText('Te toca')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Rutina activa · Semana 3 de 6')).toBeInTheDocument()
-    // sin contestar, el día sugerido es el de siempre
+    // without answering, the suggested day is the usual one
     expect(screen.getByRole('button', { name: 'Empezar martes' })).toBeInTheDocument()
   })
 
@@ -266,7 +266,7 @@ describe('qué semana te toca', () => {
   })
 
   test('tiene prioridad sobre la semana completa', async () => {
-    // los dos días hechos con la semana que se propone
+    // both days done with the proposed week
     await finishedSession(routine, tree.days[0].id, 1)
     await finishedSession(routine, tree.days[1].id, 1)
     renderHome()
@@ -310,7 +310,7 @@ describe('semana completa', () => {
   const card = () => screen.findByRole('region', { name: 'Semana completa' })
   const noCard = () => expect(screen.queryByRole('region', { name: 'Semana completa' })).not.toBeInTheDocument()
 
-  /** Los dos días terminados con la semana elegida. */
+  /** Both days finished with the chosen week. */
   async function finishWeek(week = 1) {
     await repos.routines.setWeek(routine.id, week)
     await finishedSession(routine, tree.days[0].id, 2)
@@ -381,7 +381,7 @@ describe('semana completa', () => {
     await user.click(within(await card()).getByRole('button', { name: 'Seguir en la 1' }))
     await waitFor(noCard)
     expect(await stored()).toMatchObject({ currentWeek: 1, weekCutAt: last.finishedAt })
-    // la de después quedó hecha: toca el otro día
+    // the later one counts as done: the other day is next
     expect(screen.getByRole('button', { name: 'Empezar martes' })).toBeInTheDocument()
     expect(Date.parse(after.finishedAt)).toBeGreaterThan(Date.parse(last.finishedAt))
   })
@@ -424,7 +424,7 @@ describe('semana completa', () => {
   })
 
   test('el toque que contesta una tarjeta no contesta la que aparece en su lugar', async () => {
-    // sin semana elegida y con la propuesta ya completa: contestar destapa la otra tarjeta
+    // with no week chosen and the proposal already complete: answering uncovers the other card
     await finishedSession(routine, tree.days[0].id, 2)
     await finishedSession(routine, tree.days[1].id, 1)
     await db.routines.update(routine.id, { currentWeek: undefined, activatedAt: new Date().toISOString() })
@@ -563,7 +563,7 @@ describe('sesión en curso de una rutina que no es la activa', () => {
     expect(screen.getByText('Sesión en curso')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Martes', level: 2 })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar esta sesión' })).not.toBeInTheDocument()
-    // los días de la rutina activa quedan bloqueados hasta terminar
+    // the days of the active routine are locked until finishing
     expect(within(screen.getByRole('list', { name: 'Días de la rutina' })).getByRole('button', { name: /Vie/ })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Seguir martes' }))
@@ -614,7 +614,7 @@ describe('nube', () => {
 
   test('Inicio avisa solo si está conectado y hay cambios anotados hace más de un día, según queuedAt', async () => {
     await connect()
-    await queue(25) // updatedAt es de recién: lo que cuenta es queuedAt
+    await queue(25) // `updatedAt` is just now: what counts is `queuedAt`
     renderHome()
     expect(await screen.findByText(warning)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/cuenta')

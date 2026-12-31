@@ -1,4 +1,4 @@
-/** Perfil, lesiones al cerrar y los ejercicios con peso corporal en cada pantalla. Todos los datos son inventados. */
+/** Profile, injuries on closing and bodyweight exercises on each screen. All the data is made up. */
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Close } from './routes/Close'
@@ -27,7 +27,7 @@ async function start(...items: ReturnType<typeof item>[]) {
   tree = (await repos.routines.getTree(routine.id))!
   session = await repos.sessions.start(routine.id, tree.days[0].id)
 }
-/** Dominadas marcada, 80 kg y un RM de 30 kg de lastre. */
+/** "Dominadas" marked, 80 kg and a 1RM of 30 kg of added weight. */
 async function pullUps({ countsBody = true, weightKg = 30 } = {}) {
   await repos.profile.setMarked('Dominadas', true)
   await repos.profile.setWeight(localDay(new Date()), 80)
@@ -176,7 +176,7 @@ describe('cierre', () => {
 describe('cierre con un peso que no es de hoy', () => {
   const open = () => renderScreen('/cierre', { '/cierre': <Close />, '/': <div>Inicio</div>, '/dia/:dayId': <div>Día</div> })
 
-  /** Una serie de Dominadas y otra de Sentadilla que proponen subir su RM. */
+  /** One set of "Dominadas" and another of "Sentadilla" that propose raising their 1RM. */
   async function session_(day: string) {
     await repos.profile.setMarked('Dominadas', true)
     await repos.profile.setWeight(day, 80)
@@ -218,7 +218,7 @@ describe('cierre con un peso que no es de hoy', () => {
     await user.click(own.getByRole('button', { name: 'Sigue igual: 80 kg' }))
     expect(await own.findByText('Con tu peso de hoy: 80 kg.')).toBeInTheDocument()
     expect((await repos.profile.weights()).map((w) => [w.day, w.kg])).toEqual([[localDay(new Date()), 80], [day, 80]])
-    // el segundo toque de un toque doble no puede aceptar lo que apareció bajo el dedo
+    // the second tap of a double tap cannot accept what appeared under the finger
     await user.click(own.getByRole('button', { name: 'Actualizar' }))
     expect(await saved()).toHaveLength(1)
     afterDoubleTap()
@@ -240,7 +240,7 @@ describe('cierre con un peso que no es de hoy', () => {
   test('si con el peso de hoy ya no hay nada que proponer, la tarjeta lo dice en vez de irse', async () => {
     const day = daysAgo(40)
     const { user } = await session_(day)
-    // el RM es de cuando pesaba 80: su total no cambia con el peso de hoy
+    // the 1RM is from when they weighed 80: its total does not change with today's weight
     await db.exerciseMaxes.where('exerciseKey').equals('dominadas').modify({ setAt: `${day}T12:00:00.000Z` })
     const own = await card()
     await user.type(own.getByLabelText('Tu peso de hoy (kg)'), '50')
@@ -482,7 +482,7 @@ describe('pantalla del ejercicio y progreso', () => {
   })
 })
 
-/** El día de hace `n` días, en este teléfono. */
+/** The day `n` days ago, on this phone. */
 const daysAgo = (n: number) => {
   const d = new Date()
   return localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n, 12))

@@ -1,6 +1,6 @@
 /*
- * Un informe de laboratorio inventado, con la geometría de `testPages`: los casos de "Para mirar", dos repetidos
- * idénticos, referencias por sexo y relleno hasta `total` resultados. Ningún dato es real.
+ * A made-up lab report, with the geometry of `testPages`: the "Para mirar" cases, two identical
+ * duplicates, references by sex and filler up to `total` results. No data is real.
  */
 import * as t from '../src/domain/labs/pdf/testPages'
 import type { PdfPage, PdfText } from '../src/domain/labs/pdf/types'
@@ -9,7 +9,7 @@ const DAY = '15/12/2026'
 const FIRST = 223
 const BOTTOM = 790
 
-/** Algo que ocupa `height` puntos de alto. */
+/** Something that takes up `height` points of height. */
 type Block = { height: number; at(y: number): PdfText[] }
 
 const sector = (name: string): Block => ({ height: 18, at: (y) => [t.sector(name, y)] })
@@ -23,7 +23,7 @@ const otherDay: Block = {
   at: (y) => [t.text('RESULTADO MODIFICADO "HEMOGRAMA". FECHA MUESTRA: 09/12/2026', 21, y)],
 }
 
-/** Cuántos resultados quedan de lo fijo, sin contar el relleno: el repetido idéntico se junta. */
+/** How many results remain from the fixed part, not counting the filler: the identical duplicate is merged. */
 const FIXED = 14
 
 export function inventedReport(total = 102): PdfPage[] {

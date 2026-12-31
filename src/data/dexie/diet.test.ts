@@ -7,7 +7,7 @@ import { clearDevice, connect, createDevice } from '../sync/testDevices'
 import { DIET_FULL, DIET_GONE, OPTION_GONE } from '../../domain/food/diet'
 import type { DietItem } from '../../domain/types'
 
-/* Datos inventados. */
+/* Made-up data. */
 const { diet, food } = createRepos()
 
 beforeEach(async () => {
@@ -21,7 +21,7 @@ const optionsOf = async (id: string) => (await day(id)).meals.lunch ?? []
 const stamps = async () => Object.fromEntries((await db.dietDays.toArray()).map((d) => [d.id, d.updatedAt]))
 const queued = async () => (await db.outbox.toArray()).map((o) => `${o.key} ${o.op} ${o.token}`).sort()
 
-/** Una dieta con dos renglones en una opción del almuerzo. */
+/** A diet with two lines in one lunch option. */
 async function one(): Promise<{ id: string; option: string }> {
   const id = await diet.addItems('new', 'lunch', 'new', [written('a'), written('b', 'Pan')])
   return { id, option: (await optionsOf(id))[0].id }
@@ -117,7 +117,7 @@ describe('tipos de día', () => {
     const third = await diet.create(id)
     expect((await diet.list()).map((d) => d.name)).toEqual(['Mi dieta', 'Día 2', 'Mi dieta (copia)'])
     expect((await day(third)).meals.lunch![0].items.map((i) => i.name)).toEqual(['Fruta', 'Pan'])
-    // la copia no comparte ids: cada renglón se nombra por el suyo
+    // the copy does not share ids: each line is named by its own
     expect((await day(third)).meals.lunch![0].items.map((i) => i.id)).not.toContain('a')
     await diet.toggleWeekday(second, 1)
     const before = (await stamps())[third]

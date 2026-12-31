@@ -124,7 +124,7 @@ test.each([
   'Hombres y mujeres mayores de 60:', 'Niños y adultos mayores:', 'Adultos e hijos:', 'Mujeres o niñas: 1 - 2', 'Hombres/Mujeres: 1 - 2',
   'Mujeres / niños:', 'Adultos mujeres y niñas:',
 ])('un rótulo compuesto, «%s», deja el texto completo antes de descartar grupos', (label) => {
-  // debajo de "Niños" y del otro sexo, lo que hubiera quedaba descartado
+  // below "Niños" and the other sex, whatever was there got discarded
   for (const lines of [[label, '5 - 9'], ['Niños:', label, 'Adultos: 3 - 4'], ['Mujeres:', label, 'Hombres: 3 - 4']]) {
     expect(resolve(lines)).toEqual(full(lines))
     expect(resolve(lines, 'mujeres')).toEqual(full(lines))

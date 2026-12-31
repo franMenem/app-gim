@@ -1,4 +1,4 @@
-/** Los textos de Análisis que usa más de una pantalla, y los de los controles al cargar. */
+/** The "Análisis" texts used by more than one screen, and those of the checks on entry. */
 import type { CheckCode } from '../../domain/labs/checks'
 import type { LabSample } from '../../domain/labs/types'
 
@@ -11,7 +11,7 @@ export const ALERT_WARNING = 'Llamá ahora al laboratorio o a tu médico, sin es
 export const SAMPLES: Array<[LabSample, string]> = [['sangre', 'Sangre'], ['orina', 'Orina'], ['otra', 'Otra']]
 export const sampleLabel = (sample: LabSample) => SAMPLES.find(([value]) => value === sample)![1]
 
-/** El nombre como se muestra: fuera de la sangre, con la muestra. */
+/** The name as shown: for samples other than blood, with the sample. */
 export const displayName = ({ name, sample }: { name: string; sample: LabSample }) =>
   sample === 'sangre' ? name : `${name} (${sample})`
 

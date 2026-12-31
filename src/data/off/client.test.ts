@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { fetchOffProduct, OFF_TIMEOUT_MS } from './client'
 
-// Respuestas inventadas: ninguna prueba llama a Open Food Facts.
+// Made-up responses: no test calls Open Food Facts.
 const CODE = '7790000000010'
 const found = (nutriments: object = { 'energy-kcal_100g': 450 }) =>
   ({ status: 'success', result: { id: 'product_found' }, product: { product_name: 'Galletitas', nutriments } })
@@ -55,7 +55,7 @@ describe('consulta a Open Food Facts', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  /** Un pedido que no responde nunca: solo se corta por la señal. */
+  /** A request that never responds: only the signal cuts it off. */
   const hang = () => fetchMock.mockImplementation((_, init) => new Promise<Response>((_, reject) => {
     init!.signal!.addEventListener('abort', () => reject(new DOMException('cortado', 'AbortError')))
   }))

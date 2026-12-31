@@ -5,13 +5,13 @@ import type { DietItem } from '../../domain/types'
 export const dietButton = 'flex min-h-11 flex-1 items-center justify-center rounded-xl border border-dashed border-line2 px-3 text-center text-[15px] font-semibold text-fg'
 
 /**
- * "Escribir": varios renglones, cada uno un alimento. No hay "Cancelar": al salir del campo, de la pantalla o al pasar
- * la app a segundo plano se agrega; vacío, al salir del campo se cierra.
+ * "Escribir": several lines, each one a food. There is no "Cancelar": on leaving the field, the screen or when the app
+ * goes to the background it is added; if empty, leaving the field closes it.
  */
 export function WriteBox({ onAdd, onClose }: { onAdd(items: DietItem[]): Promise<boolean>; onClose(): void }) {
   const [text, setText] = useState('')
   const id = useId()
-  // lo que está escrito y todavía no se agregó; vacío también mientras se agrega, así va una sola vez
+  // what is written and not yet added; empty also while it is being added, so it goes only once
   const waiting = useRef('')
   const adding = useRef(false)
   const add = useRef(onAdd)
@@ -19,7 +19,7 @@ export function WriteBox({ onAdd, onClose }: { onAdd(items: DietItem[]): Promise
   const long = tooLong(text)
 
   async function commit() {
-    // otra salida mientras se agregaba: la primera decide si se cierra
+    // another exit while it was being added: the first one decides whether it closes
     if (adding.current) return
     const written = waiting.current
     waiting.current = ''
@@ -34,14 +34,14 @@ export function WriteBox({ onAdd, onClose }: { onAdd(items: DietItem[]): Promise
   const latest = useRef(commit)
   latest.current = commit
 
-  // al salir de la pantalla: un renglón demasiado largo va cortado, para no perder lo escrito
+  // on leaving the screen: a line that is too long is added truncated, so as not to lose what was written
   useEffect(() => () => {
     const items = linesToItems(waiting.current)
     waiting.current = ''
     if (items.length > 0) void add.current(items)
   }, [])
 
-  // la app a segundo plano puede no volver; con un renglón demasiado largo se espera a que lo arreglen
+  // the app in the background may not come back; with a line that is too long we wait for it to be fixed
   useEffect(() => {
     const onHide = () => {
       const written = waiting.current
@@ -70,7 +70,7 @@ export function WriteBox({ onAdd, onClose }: { onAdd(items: DietItem[]): Promise
       <button
         type="button"
         disabled={long}
-        // sin esto el campo pierde el foco antes del toque y se agrega al salir, no con el botón
+        // without this the field loses focus before the tap and it is added on leaving, not with the button
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void commit()}
         className="flex h-11 items-center justify-center rounded-xl bg-accent font-bold text-onaccent disabled:opacity-40"

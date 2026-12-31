@@ -20,7 +20,7 @@ describe('las mediciones de un resultado', () => {
     expect(found.map((m) => m.report.day)).toEqual(['2026-01-10', '2026-08-20', '2026-12-14'])
     expect(found[0].point).toEqual({ value: 90, decimals: 0 })
     expect(found[0].converted).toBeUndefined()
-    // en la unidad del resultado que se abrió, y marcado como calculado
+    // in the unit of the result that was opened, and marked as calculated
     expect(found[2].point!.value).toBeCloseTo(99.08, 2)
     expect(found[2].converted).toMatchObject({ unit: 'mg/dL', decimals: 0 })
   })
@@ -43,7 +43,7 @@ describe('las mediciones de un resultado', () => {
     expect(ofFirst(current).map((m) => !!m.point)).toEqual([true, false])
     const twice = report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' }), row('Glucemia', '110', { unit: 'mg/dL' })])
     expect(ofFirst(twice).map((m) => [!!m.point, m.repeated])).toEqual([[false, true], [false, true]])
-    // dos en otras unidades: tampoco se elige una al azar
+    // two in other units: one is not picked at random either
     const other = report('2026-06-02', [row('Glucosa', '5', { unit: 'mmol/L' }), row('Glucosa', '1', { unit: 'g/L' })])
     const found = ofFirst(report('2026-12-14', [row('Glucosa', '100', { unit: 'mg/dL' })]), other)
     expect(found.map((m) => !!m.point)).toEqual([false, false, true])

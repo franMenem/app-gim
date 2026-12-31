@@ -4,7 +4,7 @@ export function ListCard({ children }: { children: ReactNode }) {
   return <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-2xl bg-surface p-0">{children}</ul>
 }
 
-/** Una fila que se toca. Se llama como `label`: `detail` y `describedBy` la describen. */
+/** A row that can be tapped. It is named by `label`: `detail` and `describedBy` describe it. */
 export function ListRow({ label, detail, onClick, disabled, describedBy, expanded, chevron, danger, children }: {
   label: string
   detail?: string

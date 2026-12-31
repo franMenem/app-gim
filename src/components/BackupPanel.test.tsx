@@ -19,7 +19,7 @@ const KEPT = 'Lo que anotaste en Comida queda como está.'
 const ALL = 'Al restaurarlo se reemplazan los datos, también los avisos y lo tomado, en todos tus dispositivos. No se mezclan.'
 const REST = 'Se reemplazan los demás datos en todos tus dispositivos.'
 
-/** Elige el archivo y espera la confirmación, con lo que hay en el teléfono ya contado. */
+/** Chooses the file and waits for the confirmation, with what is on the phone already counted. */
 async function choose(backup: unknown) {
   const view = renderScreen('/cuenta', {
     '/cuenta': <CloudProvider api={createFakeServer().api()}><BackupPanel blocked={false} /></CloudProvider>,
@@ -34,7 +34,7 @@ describe('BackupPanel y los respaldos de cada época', () => {
   const NO_REMINDERS = 'Los avisos y lo tomado quedan como están.'
   const NOW = 'Hoy tenés en el teléfono 1 rutina, 0 sesiones y 0 series.'
 
-  /** Un teléfono con algo de cada cosa y su respaldo completo. */
+  /** A phone with something of each thing and its full backup. */
   async function everything() {
     await seedRoutine()
     await repos.maxes.add({ exerciseName: 'Remo', weightKg: 40, source: 'manual' })

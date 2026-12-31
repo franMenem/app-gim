@@ -117,7 +117,7 @@ describe('useSessionTree', () => {
 
   test('trae la rutina de la sesión, no la activa, y nunca la de otra sesión mientras carga', async () => {
     const a = await repos.routines.importDraft(sampleDraft(), 'A')
-    const b = await repos.routines.importDraft(sampleDraft(), 'B') // queda activa
+    const b = await repos.routines.importDraft(sampleDraft(), 'B') // stays active
     const seen: Array<{ asked: string | null; got: unknown }> = []
     const { result, rerender } = renderHook(
       ({ id }: { id: string | null }) => {
@@ -162,7 +162,7 @@ describe('useSessionLogs al cambiar de sesión', () => {
   })
 })
 
-// Falla con dexie anterior a 4.4.1.
+// Fails with dexie older than 4.4.1.
 describe('un cambio que llega durante la primera lectura de la pantalla', () => {
   test('el historial no se queda vacío si la sesión llega entre la lectura de las series y la de las sesiones', async () => {
     let read!: () => void
@@ -170,13 +170,13 @@ describe('un cambio que llega durante la primera lectura de la pantalla', () => 
     const reading = new Promise<void>(done => { read = done })
     const gate = new Promise<void>(done => { release = done })
     const orderBy = db.setLogs.orderBy.bind(db.setLogs)
-    // la primera lectura de las series queda detenida con lo que había antes del cambio
+    // the first read of the sets is held with what there was before the change
     const slow = vi.spyOn(db.setLogs, 'orderBy').mockImplementationOnce(index => {
       const collection = orderBy(index)
       const uniqueKeys = collection.uniqueKeys.bind(collection)
       collection.uniqueKeys = (async () => {
         const keys = await uniqueKeys()
-        setTimeout(read, 0) // en otra tarea: el que escribe no puede heredar el contexto de `liveQuery`
+        setTimeout(read, 0) // in another task: the writer cannot inherit the `liveQuery` context
         await Dexie.Promise.resolve(gate)
         return keys
       }) as typeof collection.uniqueKeys
@@ -189,7 +189,7 @@ describe('un cambio que llega durante la primera lectura de la pantalla', () => 
       const stamps = { createdAt: at, updatedAt: at }
       const session: Session = { id: 's1', routineId: 'r1', dayId: 'd1', startedAt: at, finishedAt: at, overrides: { swaps: {}, joins: [] }, ...stamps }
       const log: SetLog = { id: 'l1', sessionId: 's1', exerciseName: 'Plancha', exerciseKey: 'plancha', setNumber: 1, doneAt: at, ...stamps }
-      // como lo aplica la sincronización: todo en una sola transacción
+      // as sync applies it: everything in a single transaction
       await applyRemote(db, [{ table: 'sessions', op: 'put', row: session }, { table: 'setLogs', op: 'put', row: log }], 1)
       release()
       await waitFor(() => expect(result.current?.map(s => s.id)).toEqual(['s1']))

@@ -1,4 +1,4 @@
-/** Lo que Hoy muestra de los avisos. */
+/** What "Hoy" shows about reminders. */
 import { Link } from 'react-router-dom'
 import { useDayReminders, useHasActiveReminders, useLingeringUnsynced, usePhoneReminders, useReminders, useToday } from '../data/hooks'
 import { ListCard } from './ListCard'
@@ -46,7 +46,7 @@ const box = 'flex items-center gap-1 rounded-xl bg-powerbg py-1 pl-3.5 pr-1'
 const text = 'm-0 flex-1 text-[15px] text-powersoft'
 const link = 'font-semibold text-power underline'
 
-/** Debajo del título: hay avisos activos y en este teléfono no van a sonar. */
+/** Under the title: there are active reminders and they will not ring on this phone. */
 export function RemindersNotice() {
   const { status, hasKey, noticeHidden, wasOn, hideNotice, disable } = usePhoneReminders()
   const active = useHasActiveReminders()

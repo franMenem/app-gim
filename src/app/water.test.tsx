@@ -10,7 +10,7 @@ import { Home } from './routes/Home'
 import { Water } from './routes/Water'
 import { WaterSettings } from './routes/WaterSettings'
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const account = { id: 'a1', username: 'ana', isOwner: false }
 const routes = { '/': <Home />, '/agua': <Water />, '/agua/ajustes': <WaterSettings /> }
 const show = (path = '/agua') => renderScreen(path, routes)
@@ -84,7 +84,7 @@ describe('/agua', () => {
     const removed = vi.spyOn(repos.water, 'remove')
     fireEvent.click(remove)
     expect(remove).toHaveTextContent('Tocá otra vez para borrar')
-    fireEvent.click(remove) // el mismo gesto
+    fireEvent.click(remove) // the same gesture
     expect(removed).not.toHaveBeenCalled()
     expect(await db.waterLogs.count()).toBe(1)
     vi.setSystemTime(Date.now() + DOUBLE_TAP_MS)
@@ -129,7 +129,7 @@ describe('/agua', () => {
 
   test('va a los ajustes y la flecha vuelve a Hoy', async () => {
     const { user, currentPath } = show('/')
-    // sin rutina, la pantalla se arma de nuevo al saber que no hay nada que traer
+    // without a routine, the screen is built again on learning that there is nothing to fetch
     await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })
     await user.click(await screen.findByRole('link', { name: 'Ver más' }))
     expect(currentPath()).toBe('/agua')

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { scanCrop } from './scanCrop'
 
-/* El video se ve en un marco 4:3 con `object-cover`: se lee el 80 % x 40 % de lo que queda a la vista. */
+/* The video is seen in a 4:3 frame with `object-cover`: 80% x 40% of what is left in view is read. */
 describe('recorte que se lee', () => {
   test.each([
     ['vertical 1080x1920', 1080, 1920, { x: 108, y: 798, width: 864, height: 324 }],

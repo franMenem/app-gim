@@ -25,7 +25,7 @@ describe('NoRoutine', () => {
   test('mientras no sabe, dice que está trayendo los datos, debajo de lo de arriba', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0)
     show()
-    expect(screen.getByText('Cargando…')).toBeInTheDocument() // todavía lee el teléfono
+    expect(screen.getByText('Cargando…')).toBeInTheDocument() // still reading the phone
     expect(await screen.findByText('Trayendo tus datos…')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByText('Arriba')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: HEADING })).not.toBeInTheDocument()

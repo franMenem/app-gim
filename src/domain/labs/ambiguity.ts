@@ -9,17 +9,17 @@ export interface AmbiguousRow {
 
 export interface RowAmbiguity {
   form: AmbiguityForm
-  /** El número por el que se pregunta, como está escrito. */
+  /** The number being asked about, as written. */
   token: string
-  /** La elección vale para el valor y también para la referencia. */
+  /** The choice applies to the value and also to the reference. */
   both: boolean
-  /** Cuánto vale ese número con cada elección, en el orden de `options`. */
+  /** How much that number is worth with each choice, in the order of `options`. */
   values: number[]
-  /** Cómo queda el renglón con cada elección, primero la mayor. */
+  /** How the row ends up with each choice, the larger one first. */
   options: { choice: AmbiguityChoice; valueText: string; refText?: string }[]
 }
 
-/** Los números por elegir del renglón: el valor y, si la referencia se entiende, sus límites. */
+/** The row's numbers to be chosen: the value and, if the reference is understood, its limits. */
 function pending({ valueText, refText, unit }: AmbiguousRow) {
   const value = parseValue(valueText)
   const tokens = refText ? (scanReference(refText, unit)?.tokens ?? []) : []
@@ -33,8 +33,8 @@ function pending({ valueText, refText, unit }: AmbiguousRow) {
 }
 
 /**
- * Aplica la elección de una vez al valor y a los límites de la misma forma. Si quedara otra forma
- * distinta, `rowAmbiguity` vuelve a preguntar por ella.
+ * Applies the choice at once to the value and to the limits of the same form. If a different form
+ * is left, `rowAmbiguity` asks again, about that one.
  */
 export function resolveAmbiguity<T extends AmbiguousRow>(row: T, choice: AmbiguityChoice): T {
   const { value, limits, form } = pending(row)
@@ -42,7 +42,7 @@ export function resolveAmbiguity<T extends AmbiguousRow>(row: T, choice: Ambigui
   const index = choice === 'larger' ? 0 : 1
   const resolved = { ...row }
   if (value.kind === 'ambiguous' && value.form === form) resolved.valueText = value.readings[index].text
-  // De atrás para adelante, para que las posiciones anteriores sigan valiendo.
+  // From back to front, so that the earlier positions stay valid.
   for (const { start, end, parsed } of [...limits].reverse()) {
     if (parsed.form !== form) continue
     const text = resolved.refText!

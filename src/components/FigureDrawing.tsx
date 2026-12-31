@@ -25,7 +25,7 @@ export function FigureDrawing({ figure, frame }: { figure: Figure; frame: Frame 
   const box = useMemo(() => frameBox(figure), [figure])
   const viewLabel = figure.view === 'sketch' ? figure.viewLabel : undefined
   return (
-    // la etiqueta va dentro del alto del dibujo: no empuja los cuidados
+    // the label goes within the drawing's height: it does not push the cues
     <div className="flex h-[25dvh] w-full flex-none flex-col rounded-[14px] bg-surface">
       {viewLabel && <p className="m-0 flex-none px-3 pt-1 text-xs text-muted">{viewLabel}</p>}
       <svg

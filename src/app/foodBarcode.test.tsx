@@ -8,7 +8,7 @@ import { loadReader, readCode } from '../lib/barcodeReader'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Escanear un producto, con la app entera. La cámara, el lector y Open Food Facts son de mentira; los datos, inventados. */
+/* Scanning a product, with the whole app. The camera, the reader and Open Food Facts are fake; the data, made up. */
 
 const scanner = vi.hoisted(() => ({
   onRead: (_: string) => {},
@@ -44,7 +44,7 @@ const product = (over: object = {}) => ({
 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const answer = vi.fn<() => Promise<Response>>()
-/** Las consultas a Open Food Facts; el resto (la sincronización) falla. */
+/** The requests to Open Food Facts; the rest (the sync) fails. */
 const asked = vi.fn<(url: string) => void>()
 const fetchMock = vi.fn<(input: unknown) => Promise<Response>>()
 
@@ -82,7 +82,7 @@ const entries = () => db.foodEntries.toArray()
 const fileInput = () => document.querySelector('input[type="file"]') as HTMLInputElement
 const photo = () => fireEvent.change(fileInput(), { target: { files: [new File(['x'], 'foto.jpg', { type: 'image/jpeg' })] } })
 
-/** La pantalla de escanear, ya con la cámara prendida, encima del buscador. */
+/** The scanning screen, with the camera already on, on top of the search. */
 async function openScan() {
   const app = renderApp('/rutina')
   await app.go('/comida')
@@ -327,7 +327,7 @@ describe('la foto', () => {
   test('si el lector no llega a cargar con la foto ya sacada, lo dice del lector y no de la foto', async () => {
     const loading = deferred<void>()
     vi.mocked(loadReader).mockReturnValue(loading.promise)
-    // como el de verdad: antes de leer, carga el lector
+    // like the real one: before reading, it loads the reader
     vi.mocked(readCode).mockImplementation(async () => {
       await loadReader()
       return undefined
@@ -418,7 +418,7 @@ describe('cargarlo desde la etiqueta', () => {
     expect(app.location()).toBe(AMOUNT(`ean:${CODE}`))
     expect(await repos.food.customFood(`ean:${CODE}`)).toMatchObject({ name: 'Las mías', kcal: 200, portionGrams: 40 })
 
-    // editarlo desde la cantidad y volver
+    // edit it from the amount screen and come back
     await app.user.click(link('Editar este alimento'))
     expect(app.location()).toBe(`/comida/alimento/ean%3A${CODE}?dia=${TODAY}&comida=cena`)
     expect(await screen.findByRole('textbox', { name: 'Nombre' })).toHaveValue('Las mías')

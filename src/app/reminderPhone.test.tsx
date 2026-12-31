@@ -1,4 +1,4 @@
-/** Lo que `App` hace por los avisos del teléfono. */
+/** What `App` does for the phone's reminders. */
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test } from 'vitest'

@@ -1,4 +1,6 @@
-/** Avisos: este teléfono, la lista y, al llegar desde una notificación (`?aviso=&dia=&hora=`), ese aviso en grande. */
+/**
+ * "Avisos": this phone, the list and, on arriving from a notification (`?aviso=&dia=&hora=`), that reminder in large.
+ */
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ListCard } from '../../components/ListCard'
@@ -58,9 +60,10 @@ export function Reminders() {
 }
 
 /**
- * El aviso de la notificación, con lo tomado de su día. Con `time` que este teléfono todavía no conoce se pide una
- * sincronización y se muestra esa hora sin botón: nunca se ofrece otra mientras tanto. Si después sigue sin estar, o sin
- * `time` y con varias horas, van todas sin elegir ninguna. Si el aviso no existe, `children`.
+ * The notification's reminder, with what was taken on its day. With a `time` that this phone does not know yet, a sync
+ * is requested and that time is shown without a button: another one is never offered meanwhile. If it is still not
+ * there afterwards, or without `time` and with several times, they are all listed without choosing any. If the reminder
+ * does not exist, `children`.
  */
 function Focus({ id, day, time, children }: { id: string; day: string; time: string | null; children: ReactNode }) {
   const [unknownHour, setUnknownHour] = useState(false)
@@ -68,7 +71,7 @@ function Focus({ id, day, time, children }: { id: string; day: string; time: str
   const { view, fresh } = useReminderView(id, synced)
   const today = useToday()
   const items = useDayReminders(day)
-  // por mes y no por `items`: un aviso pausado no está entre los del día
+  // by month and not by `items`: a paused reminder is not among the day's ones
   const logs = useMonthReminderLogs(day.slice(0, 7))
   const unsynced = useLingeringUnsynced()
   const nameId = useId()
@@ -132,7 +135,7 @@ function Overview({ ready }: { ready: boolean }) {
   const { status, busy, error, enable, disable, sendTest } = usePhoneReminders()
   const reminders = useReminderViews()
   const unsynced = useLingeringUnsynced()
-  /** La última acción fue la prueba: su resultado va junto a su botón y no junto al interruptor. */
+  /** The last action was the test: its result goes next to its button and not next to the switch. */
   const [test, setTest] = useState<'sent' | 'tried'>()
 
   const toggle = () => {
@@ -206,7 +209,7 @@ function ReminderList({ reminders, unsynced }: { reminders: ReminderView[]; unsy
       ) : (
         <>
           <ListCard>
-            {/* los que están en pausa, al final */}
+            {/* the paused ones, at the end */}
             {[...reminders].sort((a, b) => Number(b.reminder.isActive) - Number(a.reminder.isActive)).map(({ reminder, times, plan, stock }) => (
               <li key={reminder.id} className={row}>
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -239,7 +242,7 @@ function ReminderList({ reminders, unsynced }: { reminders: ReminderView[]; unsy
           <p className="m-0 text-sm text-muted">Tocá el nombre para cambiarlo o borrarlo.</p>
         </>
       )}
-      {/* también por lo borrado, que ya no tiene fila */}
+      {/* also because of what was deleted, which no longer has a row */}
       {unsynced.size > 0 && <p className="m-0 text-sm text-muted">Lo que falta subir todavía no cambia lo que suena.</p>}
       {problem && <p role="alert" className={errorText}>{problem}</p>}
     </section>

@@ -10,7 +10,7 @@ import type { Routine, RoutineTree } from '../domain/types'
 
 export const repos = createRepos()
 
-/** Base limpia para cada prueba. */
+/** A clean database for each test. */
 export async function resetDb(): Promise<void> {
   await db.delete()
   await db.open()
@@ -22,8 +22,8 @@ function LocationProbe() {
 }
 
 /**
- * Monta pantallas con rutas reales sobre una MemoryRouter. `routes` mapea ruta → elemento; las rutas que
- * no se pasan quedan con un marcador vacío para poder comprobar a dónde se navegó con `currentPath()`.
+ * Mounts screens with real routes on a MemoryRouter. `routes` maps path → element; the routes that
+ * are not passed get an empty marker so as to be able to check where it navigated with `currentPath()`.
  */
 export function renderScreen(initialPath: string, routes: Record<string, ReactElement>) {
   const user = userEvent.setup()
@@ -42,7 +42,7 @@ export function renderScreen(initialPath: string, routes: Record<string, ReactEl
   return { user, currentPath, ...view }
 }
 
-/** Importa la rutina de ejemplo (queda activa) y devuelve su árbol. */
+/** Imports the example routine (it becomes active) and returns its tree. */
 export async function seedRoutine(): Promise<{ routine: Routine; tree: RoutineTree }> {
   const routine = await repos.routines.importDraft(sampleDraft(), 'Rutina 5 días')
   return { routine, tree: (await repos.routines.getTree(routine.id))! }

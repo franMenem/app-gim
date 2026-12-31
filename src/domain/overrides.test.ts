@@ -41,13 +41,13 @@ test('swap y unswap no mutan el original y swap pisa un cambio anterior', () => 
 
 test('joinCandidates excluye el propio y da el motivo de los que no se pueden juntar', () => {
   const base = item('base', { position: 1 })
-  const a2 = item('a2', { position: 2, groupKey: 'A' })           // par A del archivo, el otro miembro
+  const a2 = item('a2', { position: 2, groupKey: 'A' })           // pair A from the file, the other member
   const b1 = item('b1', { position: 3, groupKey: 'B' })
   const b2 = item('b2', { position: 4, groupKey: 'B' })
-  const x = item('x', { position: 5 })                            // ya juntado en la sesión
+  const x = item('x', { position: 5 })                            // already joined in the session
   const x2 = item('x2', { position: 6 })
-  const y = item('y', { position: 7 })                            // ya con series hechas
-  const z = item('z', { position: 8 })                            // libre
+  const y = item('y', { position: 7 })                            // already has sets done
+  const z = item('z', { position: 8 })                            // free
   const a1 = item('a1', { position: 9, groupKey: 'A' })
   const dayItems = [base, a2, b1, b2, x, x2, y, z, a1]
   const result = joinCandidates(base, dayItems, { swaps: {}, joins: [['x', 'x2']] }, [log('y', 1)])
@@ -88,7 +88,7 @@ test('join conserva swaps y agrega el grupo; si un ejercicio ya estaba en un gru
   const fusion = join(o, ['b', 'c'])
   expect(fusion.joins).toEqual([['a', 'b', 'c']])
   expect(fusion.swaps).toEqual({ a: 'Alt' })
-  expect(o.joins).toEqual([['a', 'b']])   // no muta
+  expect(o.joins).toEqual([['a', 'b']])   // does not mutate
 })
 
 test('separate saca un ejercicio y deja el grupo si quedan 2 o más', () => {

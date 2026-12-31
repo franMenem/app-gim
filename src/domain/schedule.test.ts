@@ -6,7 +6,7 @@ function day(id: string, position: number): RoutineDay { return { id, routineId:
 function session(id: string, dayId: string, finishedAt?: string): Session {
   return { id, routineId: 'r1', dayId, startedAt: '2026-10-01T09:00:00.000Z', finishedAt, overrides: { swaps: {}, joins: [] }, ...stamp }
 }
-// Se pasan desordenados a propósito: el orden de la rutina es `position`.
+// Passed out of order on purpose: the routine's order is `position`.
 const days = [day('mie', 3), day('lun', 1), day('mar', 2)]
 
 test('día sugerido: sin sesiones, el primero de la rutina', () => {
@@ -43,7 +43,7 @@ test('lastDoneByDay: dayId → la fecha de fin más reciente', () => {
 function routine(extra: Partial<Routine>): Routine {
   return { id: 'r1', name: 'Rutina', formatVersion: 1, isActive: true, ...stamp, ...extra }
 }
-/** Un árbol con un día por cada lista de cargas; una lista vacía es un día sin ejercicios. */
+/** A tree with one day for each list of loads; an empty list is a day without exercises. */
 function tree(extra: Partial<Routine>, loadsByDay: Array<Array<string | undefined>> = [[undefined]]): RoutineTree {
   return {
     routine: routine(extra),
@@ -58,13 +58,13 @@ function tree(extra: Partial<Routine>, loadsByDay: Array<Array<string | undefine
 }
 
 const today = new Date('2026-10-26T12:00:00.000Z')
-/** Activada hace 14 días: por fecha es la semana 3. */
+/** Activated 14 days ago: by date it is week 3. */
 const activatedAt = '2026-10-12T12:00:00.000Z'
 
 test('routineWeek: sin duración ni cargas por semana con porcentaje, la rutina no usa semanas', () => {
   expect(routineWeek(tree({}), false, today)).toBeUndefined()
   expect(routineWeek(tree({ currentWeek: 3, activatedAt }, [['75%', '60 kg']]), true, today)).toBeUndefined()
-  // sin ningún porcentaje es texto y no cuenta
+  // without any percentage it is text and does not count
   expect(routineWeek(tree({}, [['Sem 1-2: 60 kg · Sem 3-4: 65 kg']]), true, today)).toBeUndefined()
 })
 
@@ -72,7 +72,7 @@ test('lastWeek: la mayor entre la duración y la que nombren las cargas con porc
   expect(lastWeek(undefined, ['75%', undefined, 'Sem 1-4: 60 kg'])).toBe(0)
   expect(lastWeek(undefined, ['Sem 1-2: 70%', 'Sem 1-2: 70% · Sem 3-5: 75%'])).toBe(5)
   expect(lastWeek(8, ['Sem 1-4: 70%'])).toBe(8)
-  // el último tramo cuenta aunque no sea un porcentaje
+  // the last segment counts even if it is not a percentage
   expect(lastWeek(3, ['Sem 1-4: 70% · Sem 5: 70 kg'])).toBe(5)
 })
 
@@ -84,7 +84,7 @@ test('routineWeek: la elegida queda entre 1 y la última y no depende de la fech
 
 test('routineWeek: sin elegir y con sesiones hechas, con duración se propone la semana por fecha y se pregunta', () => {
   expect(routineWeek(tree({ durationWeeks: 6, activatedAt }), true, today)).toEqual({ week: 3, of: 6, chosen: false, ask: true })
-  // con tope en la duración, como la que la app venía mostrando
+  // capped at the duration, like the one the app had been showing
   expect(routineWeek(tree({ durationWeeks: 2, activatedAt }, [['Sem 1-4: 70%']]), true, today)).toMatchObject({ week: 2, of: 4 })
   expect(routineWeek(tree({ durationWeeks: 6 }), true, today)).toMatchObject({ week: 1, ask: true })
   expect(routineWeek(tree({ durationWeeks: 6, activatedAt: '2026-11-30T00:00:00.000Z' }), true, today)).toMatchObject({ week: 1 })
@@ -111,7 +111,7 @@ test('weekCompletedAt: todos los días con ejercicios hechos con esa semana; dev
   expect(weekCompletedAt(tree({}, two), [again, tuesday, monday], 2)).toBe(at(12))
   expect(weekCompletedAt(tree({}, two), [monday], 2)).toBeUndefined()
   expect(weekCompletedAt(tree({}, two), [], 2)).toBeUndefined()
-  // un día sin ejercicios no se pide
+  // a day without exercises is not required
   expect(weekCompletedAt(tree({}, [[undefined], []]), [monday], 2)).toBe(at(11))
 })
 
@@ -124,7 +124,7 @@ test('weekCompletedAt: no cuentan las de otra semana, sin semana, abiertas, de o
   const tuesday = done('s2', 'd2', 2, at(12))
   expect(weekCompletedAt(tree({ weekCutAt: at(11) }, two), [monday, tuesday], 2)).toBeUndefined()
   expect(weekCompletedAt(tree({ weekCutAt: at(10) }, two), [monday, tuesday], 2)).toBe(at(12))
-  // el corte y el final se comparan como fechas, no como texto
+  // the cutoff and the finish time are compared as dates, not as text
   expect(weekCompletedAt(tree({ weekCutAt: '2026-10-11T08:00:00-03:00' }, two), [monday, tuesday], 2)).toBeUndefined()
 })
 
@@ -140,10 +140,10 @@ const next = (sessions: Session[], routine: Partial<Routine> = {}, loads: Array<
 
 test('nextDayId: el siguiente al último hecho esta semana, entre los que faltan, volviendo al primero', () => {
   expect(next([done('s1', 'd1', 2, at(11))])).toBe('d2')
-  // salteó el 2
+  // skipped 2
   expect(next([done('s1', 'd1', 2, at(11)), done('s2', 'd3', 2, at(12))])).toBe('d4')
   expect(next([done('s1', 'd3', 2, at(11)), done('s2', 'd4', 2, at(12))])).toBe('d1')
-  // saltea los ya hechos
+  // skips those already done
   expect(next([done('s1', 'd1', 2, at(11)), done('s2', 'd2', 2, at(12)), done('s3', 'd4', 2, at(13)), done('s4', 'd1', 2, at(14))])).toBe('d3')
 })
 
@@ -161,7 +161,7 @@ test('nextDayId: saltea los días sin ejercicios', () => {
   const loads = [[], [undefined], [], [undefined]]
   expect(next([], {}, loads)).toBe('d2')
   expect(next([done('s1', 'd2', 2, at(11))], {}, loads)).toBe('d4')
-  // el último hecho se vació después
+  // the last one done was emptied afterwards
   expect(next([done('s1', 'd3', 2, at(11))], {}, loads)).toBe('d4')
   expect(next([done('s1', 'd2', 2, at(11)), done('s2', 'd4', 2, at(12))], {}, loads)).toBe('d2')
 })
@@ -171,6 +171,6 @@ test('nextDayId: sin semana elegida, sin semanas o con la última sesión sin se
   expect(next(sessions, {}, four, { ...chosen, chosen: false })).toBe('d4')
   expect(nextDayId(tree({}, four), sessions, undefined)).toBe('d4')
   expect(next([done('s1', 'd1', 2, at(11)), done('s2', 'd3', undefined, at(12))])).toBe('d4')
-  // ningún día con ejercicios
+  // no day with exercises
   expect(next([done('s1', 'd1', 2, at(11))], {}, [[], []])).toBe('d2')
 })

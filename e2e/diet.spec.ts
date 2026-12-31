@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { allSaved, closeDevices, count, Device, enterAs, kill, startApi } from './support'
 
 /*
- * La dieta de punta a punta (datos inventados). Cómo se arma, en `support.ts`. Van en serie porque comparten puertos.
+ * The diet end to end (made-up data). The setup is in `support.ts`. They run serially because they share ports.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -33,7 +33,7 @@ async function connected(browser: Browser, kind: 'iphone' | 'computer', viewport
 const breakfast = (page: Page) => page.getByRole('region', { name: 'Desayuno' })
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 
-/** "Escribir" en el desayuno (en la opción indicada o en la única que hay). */
+/** "Escribir" at breakfast (in the given option or in the only one there is). */
 async function write(page: Page, lines: string, group?: string): Promise<void> {
   const where = group ? breakfast(page).getByRole('group', { name: group }) : breakfast(page)
   await where.getByRole('button', { name: 'Escribir', exact: true }).click()
@@ -84,17 +84,17 @@ test('anotar desde la guía no corre el botón, ni con la tarjeta que se achica 
   await write(page, 'Fruta\nYogur\nPan')
   await page.getByRole('link', { name: 'Volver a Comida' }).click()
 
-  // hoy, arriba de todo y con objetivo: al anotar sin cantidad se va la barra y el botón no se mueve
+  // today, at the very top and with a goal: logging without a quantity removes the bar and the button does not move
   const next = breakfast(page).getByRole('button', { name: 'Anotar Yogur' })
   const before = (await next.boundingBox())!.y
   await breakfast(page).getByRole('button', { name: 'Anotar Fruta' }).click()
   await expect(breakfast(page).getByText('Anotado', { exact: true })).toHaveCount(1)
   await expect.poll(async () => Math.abs((await next.boundingBox())!.y - before)).toBeLessThan(2)
 
-  // un toque dentro de los 600 ms del anterior se ignora (evita el doble toque), también al cambiar de día
+  // a tap within 600 ms of the previous one is ignored (prevents the double tap), also when changing day
   await page.waitForTimeout(700)
 
-  // un día anterior vacío, desplazado: aparece lo anotado debajo y la fila tocada queda donde estaba
+  // an earlier empty day, scrolled: what was logged appears below and the tapped row stays where it was
   await press(page, 'Día anterior')
   const row = breakfast(page).getByRole('button', { name: 'Anotar Pan' })
   await row.scrollIntoViewIfNeeded()

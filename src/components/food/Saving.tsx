@@ -6,13 +6,13 @@ import { primaryButton } from '../Sheet'
 
 const FAILED = 'No se pudo guardar. Probá de nuevo.'
 
-/** Guardar o borrar desde una pantalla de Comida: un toque doble no repite, la falla se dice y borrar pide dos toques. */
+/** Save or delete from a "Comida" screen: a double tap does not repeat, failure is reported, delete takes two taps. */
 export function useSaving() {
   const [failure, setFailure] = useState<string>()
   const [confirming, setConfirming] = useState(false)
-  // sigue puesto si sale bien: un segundo toque no guarda dos veces mientras se sale
+  // it stays set if it goes well: a second tap does not save twice while leaving
   const busy = useRef(false)
-  // guardar tarda: si mientras tanto se salió, no se navega
+  // saving takes a while: if the screen was left meanwhile, no navigation happens
   const shown = useRef(true)
   useEffect(() => {
     shown.current = true
@@ -21,7 +21,7 @@ export function useSaving() {
     }
   }, [])
 
-  /** `action` puede devolver cómo salir de la pantalla. `explain` cambia el aviso de la falla. */
+  /** `action` may return how to leave the screen. `explain` changes the failure notice. */
   async function run(action: () => Promise<void | (() => void)>, explain?: () => Promise<string | undefined>) {
     if (busy.current) return
     busy.current = true
@@ -42,15 +42,15 @@ type Props = {
   saving: ReturnType<typeof useSaving>
   submitLabel: string
   disabled?: boolean
-  /** Con esto aparece "Borrar". */
+  /** With this, "Borrar" appears. */
   onRemove?(): void
   removeText?: string
   confirmText?: string
-  /** Debajo de todo. */
+  /** Below everything. */
   children?: ReactNode
 }
 
-/** El pie de un formulario de Comida: el aviso de falla, el botón que guarda y, si va, el que borra. */
+/** The footer of a "Comida" form: the failure notice, the button that saves and, if any, the one that deletes. */
 export function SaveFooter({ saving, submitLabel, disabled, onRemove, removeText = 'Borrar', confirmText = 'Tocá otra vez para borrar', children }: Props) {
   return (
     <div className="mt-auto flex flex-col gap-2">

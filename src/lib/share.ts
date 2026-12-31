@@ -1,4 +1,4 @@
-/** Segundos que se espera antes de liberar la URL de una descarga: Safari la necesita viva un rato. */
+/** Seconds to wait before releasing a download's URL: Safari needs it alive for a while. */
 const REVOKE_AFTER_MS = 10_000
 
 function download(file: File): void {
@@ -13,8 +13,8 @@ function download(file: File): void {
 }
 
 /**
- * Ofrece el archivo con la hoja de compartir del sistema (iPhone: guardar en Archivos, mail, WhatsApp).
- * Donde no está disponible, o si compartir falla por otro motivo que cancelar, lo descarga.
+ * Offers the file with the system share sheet (iPhone: save to Files, mail, WhatsApp).
+ * Where it is not available, or if sharing fails for a reason other than cancelling, it downloads it.
  */
 export async function shareOrDownload(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
@@ -23,7 +23,7 @@ export async function shareOrDownload(file: File): Promise<'shared' | 'downloade
       return 'shared'
     } catch (error) {
       if ((error as { name?: string } | null)?.name === 'AbortError') return 'cancelled'
-      // cualquier otro error (p. ej. NotAllowedError por perder el gesto del toque): se descarga igual
+      // any other error (e.g. NotAllowedError for losing the tap's gesture): it downloads anyway
     }
   }
   download(file)
@@ -33,8 +33,8 @@ export async function shareOrDownload(file: File): Promise<'shared' | 'downloade
 export const canShareLink = (): boolean => typeof navigator.share === 'function'
 
 /**
- * Abre la hoja de compartir con el link. Va directo desde el toque, sin esperar nada antes: si no, Safari no la abre.
- * Cancelarla no es un error.
+ * Opens the share sheet with the link. It goes straight from the tap, without waiting for anything first: otherwise
+ * Safari does not open it. Cancelling it is not an error.
  */
 export async function shareLink(url: string): Promise<void> {
   try {
@@ -44,7 +44,7 @@ export async function shareLink(url: string): Promise<void> {
   }
 }
 
-/** Lo mismo con un texto. */
+/** The same with a text. */
 export async function shareText(text: string): Promise<void> {
   try {
     await navigator.share({ text })
@@ -53,7 +53,7 @@ export async function shareText(text: string): Promise<void> {
   }
 }
 
-/** Copia al portapapeles; falla si el navegador no deja. También va directo desde el toque. */
+/** Copies to the clipboard; fails if the browser does not allow it. It also goes straight from the tap. */
 export async function copyText(text: string): Promise<void> {
   await navigator.clipboard.writeText(text)
 }

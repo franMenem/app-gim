@@ -1,4 +1,4 @@
-/* Piezas compartidas para armar figuras. */
+/* Shared pieces for building figures. */
 import type { BodyFigure, Gear, Phase, Pose, Shape, SketchFigure } from '../types'
 import { BASE } from './base'
 import { feet, lower, reps } from './common'
@@ -11,7 +11,7 @@ export const base = (name: string) => BASE.find((f) => f.name.startsWith(name))!
 
 export const lateralRaise = previous('Elevaciones laterales')
 
-/** De costado, de pie o sentado: dos poses, ida y vuelta. */
+/** From the side, standing or sitting: two poses, there and back. */
 export function move(name: string, from: Pose, to: Pose, times: [number, number, number], texts: [string, string, string], gear: Gear[], cues: string[], extra: Partial<BodyFigure> = {}): BodyFigure {
   return {
     name,

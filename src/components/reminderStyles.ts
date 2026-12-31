@@ -1,7 +1,7 @@
-/** Las clases y textos que comparten las pantallas de avisos. */
+/** The classes and texts shared by the reminder screens. */
 export const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 export const row = 'flex min-h-16 items-center gap-3 py-2.5 pl-4 pr-3.5'
-/** Un nombre de 80 caracteres sin espacios no puede ensanchar la pantalla. */
+/** An 80-character name without spaces cannot widen the screen. */
 export const reminderName = 'font-semibold [overflow-wrap:anywhere]'
 export const errorText = 'm-0 text-sm font-semibold text-warn'
 export const LIMIT_TEXT = 'Ya tenés 50 avisos activos. Pausá o borrá alguno.'

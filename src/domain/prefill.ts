@@ -4,7 +4,7 @@ import type { SetLog } from './types'
 
 export type Prefill = { weightKg?: number; reps?: number; durationSeconds?: number }
 
-/** Serie del historial que corresponde a la serie `setNumber`: la misma, o la anterior más cercana, o la primera posterior. */
+/** The set from history that corresponds to set `setNumber`: that one, or the closest earlier, or the first later. */
 function referenceLog(setNumber: number, logs: SetLog[]): SetLog | undefined {
   const sorted = [...logs].sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
   const exact = sorted.filter((l) => l.setNumber === setNumber)
@@ -15,9 +15,10 @@ function referenceLog(setNumber: number, logs: SetLog[]): SetLog | undefined {
 }
 
 /**
- * Peso y repeticiones (o duración) con los que se precarga la serie `setNumber`. `lastSessionLogs` son las series de la
- * última sesión con ese ejercicio; `planned`, si viene, es la carga de hoy. Con porcentaje, las repeticiones o la duración
- * salen de la rutina (las de la última sesión solo si `reps` no trae un número) y, si hay RM, el peso sale del RM.
+ * Weight and reps (or duration) that set `setNumber` is prefilled with. `lastSessionLogs` are the sets of the last
+ * session with that exercise; `planned`, if given, is today's load. With a percentage, the reps or the duration come
+ * from the routine (the last session's only if `reps` has no number) and, if there is a 1RM, the weight comes from
+ * it.
  */
 export function prefillFor(reps: string, setNumber: number, lastSessionLogs: SetLog[], planned?: PlannedLoad): Prefill {
   const ref = referenceLog(setNumber, lastSessionLogs)
@@ -33,13 +34,13 @@ export function prefillFor(reps: string, setNumber: number, lastSessionLogs: Set
     if (parsed.kind === 'reps') result.reps = parsed.value
     else if (parsed.kind === 'time') result.durationSeconds = parsed.seconds
   }
-  // sin saber cuánto pesa el cuerpo, los kilos de la última vez pueden ser muchos de más
+  // without knowing how much the body weighs, last time's kilos may be far too many
   if (planned?.state === 'unknown') delete result.weightKg
   if (planned?.state === 'ready') {
     const { stepsKg, lowKg } = planned
-    // con un porcentaje por serie, las que sobran usan el último
+    // with one percentage per set, the extra ones use the last
     const kg = stepsKg ? stepsKg[Math.min(setNumber, stepsKg.length) - 1] : lowKg
-    // bajo 0 haría falta ayuda, que no se anota como kilos: la casilla queda vacía
+    // below 0 assistance would be needed, which is not logged as kilos: the box stays empty
     if (kg < 0) delete result.weightKg
     else result.weightKg = kg
   }

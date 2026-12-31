@@ -8,7 +8,7 @@ import { readFinished } from './read'
 import { readRoutineWeek } from './week'
 
 const now = () => new Date().toISOString()
-/** Pasado este tiempo desde la última serie, se considera que la sesión quedó olvidada abierta. */
+/** Past this time since the last set, the session is considered forgotten and left open. */
 const FORGOTTEN_AFTER_MS = 3 * 60 * 60 * 1000
 
 export function createSessionRepo(db: GymDb): SessionRepo {
@@ -24,11 +24,11 @@ export function createSessionRepo(db: GymDb): SessionRepo {
           id: newId(), routineId, dayId, startedAt: at, createdAt: at, updatedAt: await nextStamp(db),
           overrides: { swaps: {}, joins: [] },
         }
-        // sin sesiones hechas no hay qué preguntar: empezar deja elegida la semana 1, la que se está mostrando
+        // with no sessions done there is nothing to ask: starting leaves week 1 chosen, the one being shown
         const shown = await readRoutineWeek(db, routineId)
         if (shown && !shown.chosen && (await readFinished(db, routineId)).length === 0) {
           const routine = (await db.routines.get(routineId))!
-          // nadie lo eligió a mano: su fecha es apenas posterior a la de la fila, así un cambio hecho en otro dispositivo le gana
+          // nobody chose it by hand: its date is just after the row's, so a change made on another device beats it
           const chosen = { ...routine, currentWeek: shown.week, updatedAt: new Date(Date.parse(routine.updatedAt) + 1).toISOString() }
           await sawStamp(db, chosen.updatedAt)
           await db.routines.put(chosen)
@@ -90,7 +90,7 @@ export function createSessionRepo(db: GymDb): SessionRepo {
 
     async logSet(log) {
       return db.transaction('rw', db.sessions, db.setLogs, db.outbox, db.meta, async () => {
-        // otro dispositivo pudo borrarla con la pantalla a la vista: una serie suelta no se vería nunca
+        // another device may have deleted it with the screen on view: a loose set would never be seen
         if (!(await db.sessions.get(log.sessionId))) throw new Error('La sesión no existe')
         const id = log.itemId === undefined ? newId() : setLogId(log.sessionId, log.itemId, log.setNumber)
         const stored = await db.setLogs.get(id)

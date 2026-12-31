@@ -1,4 +1,4 @@
-/** La cuenta de un suplemento: lo que queda, comprar, corregir y los movimientos. */
+/** The count of a supplement: what is left, buying, correcting and the movements. */
 import { useId, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { ListCard } from '../../components/ListCard'
@@ -21,7 +21,7 @@ export function ReminderStock() {
 }
 
 function Screen({ id }: { id: string }) {
-  // la notificación puede llegar antes que la cuenta: antes de irse se pide una sincronización
+  // the notification may arrive before the count does: before leaving, a sync is requested
   const [missing, setMissing] = useState(false)
   const synced = useSyncOnce(missing)
   const { view, fresh } = useReminderView(id, synced)
@@ -89,7 +89,7 @@ function Account({ view: { reminder, times, plan, stock }, unit }: { view: Remin
           </button>
         </div>
       ) : (
-        // sin saber cuánto hay, una compra no se puede sumar a nada
+        // without knowing how much there is, a purchase cannot be added to anything
         <button type="button" onClick={() => setOpen({ kind: 'count' })} className={primaryButton}>Cargar cuánto tengo</button>
       )}
       {failed && <p role="alert" className={errorText}>{SAVE_FAILED}</p>}

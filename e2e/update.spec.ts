@@ -8,8 +8,8 @@ import {
 } from './support'
 
 /*
- * El cartel para actualizar, con un service worker de verdad. Cada prueba sirve su propia copia de `dist`: cambiarle
- * un byte a `sw.js` es, para el navegador, una versión nueva publicada.
+ * The update notice, with a real service worker. Each test serves its own copy of `dist`: changing
+ * one byte of `sw.js` is, for the browser, a newly deployed version.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -36,12 +36,12 @@ async function inside(browser: Browser): Promise<Page> {
   const { page } = await Device.open(browser, 'iphone', PORT, `http://127.0.0.1:${API_PORT}`, site)
   await enterAs(page, 'ana')
   await importRoutine(page, ROUTINE_CSV)
-  // entrar recarga la página: a esta altura la atiende el service worker
+  // signing in reloads the page: by this point the service worker serves it
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   return page
 }
 
-/** Se publica otra versión y la app, que estaba de fondo, vuelve a verse. */
+/** Another version is deployed and the app, which was in the background, becomes visible again. */
 async function publishAndComeBack(page: Page): Promise<void> {
   await appendFile(join(site, 'sw.js'), '\n// otra versión\n')
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -59,7 +59,7 @@ test('al volver a la app aparece el cartel; al tocarlo se recarga actualizada y 
 
   await publishAndComeBack(page)
   await expect(banner(page)).toBeVisible({ timeout: 30_000 })
-  // no se recargó sola
+  // it did not reload by itself
   await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   await page.waitForTimeout(1_000)
   expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
@@ -79,14 +79,14 @@ test('al volver a la app aparece el cartel; al tocarlo se recarga actualizada y 
 test('con un entrenamiento abierto no aparece; al terminarlo, sí', async ({ browser }) => {
   const page = await inside(browser)
   await startDay(page, 'lunes')
-  await tickNext(page) // sin ninguna serie no hay nada que terminar
+  await tickNext(page) // with no sets there is nothing to finish
   await page.goto('/')
   await expect(page.getByText('Sesión en curso', { exact: true })).toBeVisible()
 
   await publishAndComeBack(page)
   await expect.poll(() => waiting(page), { timeout: 30_000 }).toBe(true)
   await expect(banner(page)).toHaveCount(0)
-  // sin recargar: con una carga nueva el navegador podría activar la versión en espera
+  // without reloading: with a new load the browser could activate the waiting version
   await sections(page).getByRole('link', { name: 'Mis rutinas' }).click()
   await expect(page.getByRole('heading', { name: 'Mis rutinas' })).toBeVisible()
   await expect(banner(page)).toHaveCount(0)

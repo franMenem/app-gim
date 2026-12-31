@@ -11,7 +11,7 @@ export type ParseResult =
 
 const NO_EXERCISES: CsvError = { message: 'El archivo no tiene ejercicios.' }
 
-/** Elige `;` o `,` mirando solo la primera línea (la de encabezados), fuera de comillas. */
+/** Picks `;` or `,` looking only at the first line (the header line), outside quotes. */
 function detectDelimiter(text: string): ',' | ';' {
   let commas = 0
   let semicolons = 0
@@ -37,11 +37,11 @@ function parseAlternatives(value: string): Alternative[] {
   return result
 }
 
-/** Una planilla guarda "0.75" cuando se tipea 75% en una celda. */
+/** A spreadsheet stores "0.75" when 75% is typed into a cell. */
 const BARE_NUMBER = /^\d*[.,]?\d+$/
 const MAX_AS_FRACTION = 1.2
 
-/** Avisos sobre porcentajes mal ubicados o mal escritos: no frenan la importación. */
+/** Warnings about misplaced or badly written percentages: they do not stop the import. */
 function percentWarnings(load: string, reps: string, sets: number): string[] {
   const warnings = stepsNotice(load, sets)
   if (hasUnreadPercent(load)) warnings.push(`No entendí el porcentaje de "${load}". Se muestra como texto.`)
@@ -61,7 +61,7 @@ export function parseRoutineCsv(text: string): ParseResult {
     return { ok: false, errors: [{ message: 'El archivo tiene comillas sin cerrar.' }] }
   }
 
-  // Se conserva el índice original de cada fila para numerar como una planilla (encabezado = fila 1).
+  // Each row's original index is kept in order to number like a spreadsheet (header = row 1).
   const records = parsed.data
     .map((cells, index) => ({ cells: cells.map((c) => (c ?? '').trim()), rowNumber: index + 1 }))
     .filter((r) => r.cells.some((c) => c !== ''))

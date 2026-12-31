@@ -29,16 +29,16 @@ export function FoodAmount() {
   const goToNotedDay = useGoToNotedDay()
   const leaveDiet = useLeaveDiet()
   const customs = useCustomFoods()
-  // fijo al abrir: con el de hoy, a la medianoche se volvería a leer y el formulario arrancaría de cero
+  // fixed on opening: with today's, at midnight it would be read again and the form would start from scratch
   const [openedOn] = useState(today)
   const entries = useRecentEntries(openedOn)
 
   const target = readTarget(pathname, params, today)
   const id = params.get('alimento')
-  // desde la guía de la dieta: arranca con la cantidad planeada de ese renglón
+  // from the diet guide: it starts with the planned amount of that line
   const itemId = target?.kind === 'entry' ? params.get('item') : null
   const planned = useDietDay(itemId === null ? '' : params.get('dieta') ?? '')
-  // un escaneado no se guarda como alimento: sale de la consulta o de lo ya anotado
+  // a scanned one is not saved as a food: it comes from the lookup or from what was already logged
   const code = id === null ? undefined : offCode(id)
   const eaten = useEntriesOf(code === undefined ? [] : [id!])
   if (!target || id === null) return <Navigate to="/comida" replace />
@@ -47,7 +47,7 @@ export function FoodAmount() {
   const fromPlan = itemId !== null
   const options = customs && foodOptions(FOODS, customs)
   const listed = options?.find((o) => o.id === id)
-  // un alimento de la dieta que ya no existe se usa con la copia del renglón
+  // a food in the diet that no longer exists is used with the line's copy
   const consulted = (state as Carried | null)?.producto
   const product = consulted?.option.id === id ? consulted : undefined
   const fromItem = item?.foodId === id ? itemOption(item) : undefined
@@ -61,7 +61,7 @@ export function FoodAmount() {
     />
   )
 
-  // antes de decir que ya no está hay que haber leído lo anotado
+  // before saying it is no longer there, what was logged has to have been read
   if (!options || !entries || (fromPlan && planned === undefined) || (!option && eaten === undefined)) {
     return <FoodPage>{header('Cantidad')}<p aria-busy="true" className="m-0 text-muted">Cargando…</p></FoodPage>
   }
@@ -82,7 +82,7 @@ export function FoodAmount() {
   const last = recentOptions(entries, [option], openedOn)[0]?.last
   const plan = item && itemData(item, options).data
   const note = originNote(option.origin, option.measure)
-  // lo escrito queda en la entrada del historial mientras se edita el alimento
+  // what was typed stays in the history entry while the food is being edited
   const kept = (state as { cantidad?: Amount } | null)?.cantidad
   const keep = (amount: Amount) => navigate(pathname + search, { replace: true, state: { pasos: stepsBack(state), cantidad: amount } })
 
@@ -91,7 +91,7 @@ export function FoodAmount() {
       {header(option.name)}
       <p className="m-0 text-muted">{targetTitle(target, today)}</p>
       <AmountForm
-        // si a un propio le cambian la porción, la cantidad se arma de nuevo
+        // if a custom food's portion is changed, the amount is built again
         key={`${option.id}/${option.unitGrams}`}
         option={option}
         initial={(kept && keptAmount(kept, option)) ?? startAmount(option, plan ?? last)}

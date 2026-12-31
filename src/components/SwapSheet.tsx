@@ -5,12 +5,12 @@ import { cancelButton, primaryButton, Sheet } from './Sheet'
 
 type Props = {
   item: RoutineItem
-  /** Nombre con el que se está haciendo hoy (el original o una alternativa). */
+  /** Name under which it is being done today (the original or an alternative). */
   currentName: string
-  /** `name` es una alternativa del ejercicio o su nombre original (para volver atrás). */
+  /** `name` is an alternative of the exercise or its original name (to go back). */
   onChoose: (name: string) => void
   onClose: () => void
-  /** Para comparar por ejercicio y no por cómo está escrito. */
+  /** To compare by exercise and not by how it is written. */
   names?: ExerciseNames
 }
 
@@ -20,7 +20,7 @@ const radio = (selected: boolean) => (
   </span>
 )
 
-/** Hoja "Cambiar ejercicio": elegir una alternativa para hoy o volver al ejercicio de la rutina. */
+/** "Cambiar ejercicio" sheet: choose an alternative for today or go back to the routine's exercise. */
 export function SwapSheet({ item, currentName, onChoose, onClose, names = NO_NAMES }: Props) {
   const same = (a: string, b: string) => names.keyOf(a) === names.keyOf(b)
   const [selected, setSelected] = useState(currentName)

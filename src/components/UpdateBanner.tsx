@@ -1,4 +1,4 @@
-/** El aviso de que hay una versión nueva, sobre el menú, en las secciones del menú. */
+/** The notice that there is a new version, above the menu, in the menu's sections. */
 import { matchPath, useLocation } from 'react-router-dom'
 import { useOpenSession } from '../data/hooks'
 import { applyUpdate, useUpdateState } from '../lib/pwa'
@@ -13,7 +13,7 @@ const TEXT = {
 
 export function UpdateBanner() {
   return (
-    // si la base falla desaparece el cartel, no la app
+    // if the database fails the banner disappears, not the app
     <RouteErrorBoundary fallback={null}>
       <Banner />
     </RouteErrorBoundary>
@@ -24,18 +24,18 @@ function Banner() {
   const { pathname } = useLocation()
   const open = useOpenSession()
   const state = useUpdateState()
-  // con un entrenamiento abierto (o sin saber si lo hay) espera: actualizar recarga la página
+  // with an open workout (or not knowing whether there is one) it waits: updating reloads the page
   const shown = state !== 'none' && open === null && SECTIONS.some((path) => matchPath(path, pathname)) ? state : undefined
-  // con el texto largo, el botón va abajo
+  // with the long text, the button goes below
   const failed = shown === 'failed'
 
   return (
     <>
-      {/* lugar al final de la página, para que la última fila se pueda leer y tocar */}
+      {/* room at the end of the page, so that the last row can be read and tapped */}
       {shown && (
         <div aria-hidden="true" className={failed ? 'h-[calc(env(safe-area-inset-bottom)+8rem)]' : 'h-[calc(env(safe-area-inset-bottom)+5rem)]'} />
       )}
-      {/* 69 px: el menú (57) y 12 de aire */}
+      {/* 69 px: the menu (57) and 12 of breathing room */}
       <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+69px)] z-10 mx-auto max-w-[456px]">
         <div
           className={
@@ -49,7 +49,7 @@ function Banner() {
               <path d="M21 3v5h-5" />
             </svg>
           )}
-          {/* siempre está: así el lector de pantalla anuncia el texto cuando aparece */}
+          {/* always there: that way the screen reader announces the text when it appears */}
           <p role="status" className={shown ? `m-0 min-w-0 flex-1 text-[15px] font-semibold ${failed ? 'basis-[calc(100%-34px)]' : ''}` : 'sr-only'}>
             {shown && TEXT[shown]}
           </p>

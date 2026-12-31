@@ -240,13 +240,13 @@ test('la comida, la medida y la base son texto, para poder sumar valores', () =>
   })).ok).toBe(true)
 })
 
-// La misma lista la recorre `server/tests/test_validation.py`: el respaldo y el servidor aceptan lo mismo.
+// `server/tests/test_validation.py` goes through the same list: the backup and the server accept the same things.
 describe.each(Object.entries(shared))('lo mismo que el servidor: %s', (_kind, { campos: fieldNames, validos: valid, invalidos: invalid }) => {
   const fields = Object.entries(fieldNames).flatMap(([table, names]) => (names as string[]).map(field => [table, field]))
   test.each(fields)('%s.%s', (table, field) => {
     const withValue = (value: unknown) => mutate(b => {
       b[table][0][field] = value
-      // dos sesiones abiertas harían fallar el respaldo por otra razón
+      // two open sessions would make the backup fail for a different reason
       if (field === 'finishedAt') b.sessions[1].finishedAt = b.sessions[1].startedAt
     })
     for (const value of valid) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, true])

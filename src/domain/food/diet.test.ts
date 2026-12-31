@@ -8,7 +8,7 @@ import {
 import type { FoodOption } from './search'
 import { entry } from './testFixtures'
 
-/** Datos inventados. */
+/** Made-up data. */
 const stamp = '2026-01-01T00:00:00.000Z'
 const MONDAY = '2026-12-28'
 
@@ -164,7 +164,7 @@ it('un día de la semana pertenece a uno solo: marcarlo lo saca del otro', () =>
 
 it('nombres iniciales', () => {
   expect(newDayName([day()])).toBe('Día 2')
-  // borrado un tipo de día, la cuenta por cantidad repetiría uno que ya está
+  // with one day type deleted, numbering by count would repeat one that already exists
   expect(newDayName([day({ name: 'Día 2' })])).toBe('Día 3')
   expect(newDayName([day({ name: 'Día 3' }), day({ name: 'Día 4' })])).toBe('Día 5')
   expect(copyName('Entreno')).toBe('Entreno (copia)')

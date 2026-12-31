@@ -1,4 +1,4 @@
-/* Con la barra anclada en el piso por una punta. */
+/* With the barbell anchored to the floor at one end. */
 import type { Figure } from '../types'
 import type { BodyFigure, Gear, Pose, Pt } from '../types'
 import { base, move, squat } from './builders'
@@ -10,7 +10,7 @@ const bulgarian = base('Bulgarian Split Squat')
 
 const both = (p: Pose): Pose => ({ ...p, farArm: p.arm })
 
-/** El otro extremo de la barra, en el piso y adelante de la persona. */
+/** The other end of the barbell, on the floor in front of the person. */
 const PIVOT: Pt = [226, 173]
 
 const BARBELL_END: Gear[] = [
@@ -26,7 +26,7 @@ const lmBulgarian = variant(bulgarian, {
   cues: ['Empeine de atrás apoyado en el banco.', 'La rodilla de adelante sigue la punta del pie.', 'Bajá controlado.'],
 })
 
-/** Levantadas en tres posiciones: abajo, al hombro (o pecho) y arriba. */
+/** Raises in three positions: bottom, to the shoulder (or chest) and top. */
 function lift(name: string, poses: Pose[], phases: BodyFigure['phases'], still: number, cues: string[]): BodyFigure {
   return { name, aliases: [], view: 'side', scale: 0.9, anchor: 'nearAnkle', fixed: [...feet], poses, phases, still, gear: BARBELL_END, zone: lower, cues }
 }
@@ -53,7 +53,7 @@ const clean = lift('Landmine Clean unilateral', [low, rack], [
   { to: 0, seconds: 0.5, text: 'Espalda neutra' },
 ], 1, ['Espalda neutra al agacharte.', 'La fuerza sale de piernas y cadera, no del brazo.', 'Hacé los dos lados.'])
 
-/* Curl con la punta de la barra: el codo quieto. */
+/* Curl with the end of the barbell: the elbow stays still. */
 const lmCurl = move(
   'Landmine Curl unilateral',
   { ...standing(118), arm: [172, 148], farArm: [186, 180] },
@@ -93,7 +93,7 @@ function rotation(name: string, seconds: number, poses: Pose[], cues: string[], 
   }
 }
 
-/* Rotación: de frente, con la barra anclada en el piso adelante y las manos dibujando un arco. */
+/* Rotation: front view, with the barbell anchored to the floor in front and the hands tracing an arc. */
 const rotationPose = (x: number, y: number, hipY: number, torso: number): Pose => ({
   anchor: [120 + (x - 120) / 6, hipY], torso, leg: { to: [144, 174], bend: -1 }, farLeg: { to: [96, 174], bend: 1 },
   foot: 100, farFoot: 260, arm: { to: [x + 3, y], bend: -1 }, farArm: { to: [x - 3, y], bend: 1 },
@@ -158,7 +158,7 @@ const lmOneLegRdl = variant(hinge, {
   cues: ['Espalda neutra; la cadera no se abre.', 'Rodilla de apoyo apenas flexionada.', 'Hacé los dos lados.'],
 })
 
-/** Con las dos manos en la punta de la barra, contra el pecho. */
+/** With both hands on the end of the barbell, against the chest. */
 const atChest = { arm: { rel: [15, 13] as Pt, bend: 1 as const } }
 
 const lmSquat = variant(squat, {

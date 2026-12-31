@@ -30,14 +30,14 @@ function open(name: string): GymDb {
   return db
 }
 
-/** Abrir la app: la base y los pedidos salen de la cuenta activa. */
+/** Opening the app: the database and the requests come from the active account. */
 function page(from: FakeDevice = device) {
   const account = activeAccount()
   const reload = vi.fn()
   return { ...from.page(account?.id), db: open(dbNameFor(account)), account, reload, openDb: open } satisfies Context
 }
 
-/** La app se cierra: el navegador suelta los turnos de la página. */
+/** The app closes: the browser releases the page's turns. */
 function closeApp() {
   uninstall()
   uninstall = installFakeLocks()
@@ -62,7 +62,7 @@ afterEach(async () => {
   uninstall()
 })
 
-/** Una rutina con una sesión terminada y una serie. */
+/** A routine with a finished session and one set. */
 async function workout(db: GymDb, name: string) {
   const routines = createRoutineRepo(db)
   const sessions = createSessionRepo(db)
@@ -87,7 +87,7 @@ const onServer = (account: Account) => cloud.server(account.id).live('routines')
 const rowsOf = async (db: GymDb) => (await Promise.all(SYNCED_TABLES.map(t => db.table(t).count()))).reduce((a, b) => a + b, 0)
 
 const enterAs = (username: string, c: Context = page()) => enter(c, username, PASSWORD)
-/** Entra desde el espacio sin cuenta vacío y devuelve la página ya en la cuenta. */
+/** Signs in from the empty guest space and returns the page already on the account. */
 async function enteredAs(username: string) {
   expect(await enterAs(username)).toEqual({ kind: 'entered' })
   await settle()
@@ -179,7 +179,7 @@ test('irse sin contestar suelta la pregunta y manda la salida', async () => {
   expect(textOf(await answer(c, ana, true))).toBe('Volvé a entrar con tu contraseña.')
   expect(activeAccount()).toBeUndefined()
   expect(await names(GUEST_DB)).toEqual(['Mía'])
-  // sin pregunta, cancelar no hace nada
+  // with no question, cancelling does nothing
   setPendingLogout('otra')
   await cancelQuestion(c)
   expect(pendingLogout()).toBe('otra')
@@ -221,10 +221,10 @@ test('al arrancar con cuenta activa se vacía un traspaso cortado después de ac
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
-  // la app se cierra apenas guarda la cuenta activa: el origen queda sin vaciar
+  // the app closes as soon as it saves the active account: the source is left unemptied
   let calls = 0
   const crash: Context = { ...c, openDb: name => {
-    // las dos primeras son el destino (copiar y activar); la tercera, el origen
+    // the first two are the destination (copy and activate); the third, the source
     if (++calls <= 2) return open(name)
     throw new Error('cerrada')
   } }
@@ -243,7 +243,7 @@ test('un traspaso a una cuenta recreada, cortado antes de copiar, pasa entero al
   const before = await rowsOf(c.db)
   const next = cloud.recreate(ana.id)
   expect(await reenter(c, PASSWORD)).toEqual({ kind: 'recreated', account: next })
-  // se corta con la reserva hecha y sin copiar
+  // cut with the reserve made and nothing copied
   const crash: Context = { ...c, openDb: () => { closeApp(); throw new Error('cerrada') } }
   await answer(crash, next, true)
   expect(activeAccount()).toEqual(ana)
@@ -267,7 +267,7 @@ test('un traspaso cortado se completa al volver a entrar, sin preguntar, y a otr
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
-  // se cierra con todo copiado y sin activar
+  // closes with everything copied and not activated
   const crash: Context = { ...c, storage: {
     getItem: (key: string) => localStorage.getItem(key),
     setItem: () => { throw new Error('cerrada') },
@@ -288,7 +288,7 @@ test('un traspaso cortado se completa al volver a entrar, sin preguntar, y a otr
   expect(await names(GUEST_DB)).toEqual([])
 })
 
-/** A Ana se le cortó un traspaso con todo copiado y sin activar, y después se cargó algo que no es de nadie. */
+/** Ana had a transfer cut with everything copied and not activated, and then something that is nobody's was entered. */
 async function cutThenMore() {
   const c = page()
   const own = await workout(c.db, 'De Ana')
@@ -323,7 +323,7 @@ const CHANGES: Array<[string, (db: GymDb, own: Own) => Promise<unknown>]> = [
   ['importar otra rutina', db => createRoutineRepo(db).importDraft(sampleDraft(), 'Nueva')],
 ]
 
-/** Las filas de la rutina y la sesión de Ana, con lo que cuelga de ellas. */
+/** The rows of Ana's routine and session, with what hangs from them. */
 async function anaRows(db: GymDb, own: Own) {
   const days = await db.routineDays.where('routineId').equals(own.routine.id).toArray()
   return [
@@ -342,7 +342,7 @@ test.each(CHANGES)('contestar "no" con un traspaso propio a medias lo termina co
   const last = await anaRows(guest.db, own)
   expect(await answer(guest, ana, false)).toEqual({ kind: 'entered' })
   await settle()
-  // en su cuenta es la única rutina y queda activa (arreglo automático, +1 ms): no puede ser una copia anterior
+  // in her account it is the only routine and stays active (automatic fix, +1 ms): it cannot be an earlier copy
   const moved = await anaRows(open(dbNameFor(ana)), own)
   const content = (rows: object[]) => rows.map(row => (row.hasOwnProperty('isActive') ? { ...row, isActive: undefined, updatedAt: undefined } : row))
   expect(content(moved)).toEqual(content(last))
@@ -362,7 +362,7 @@ test.each(CHANGES)('contestar "no" con un traspaso propio a medias lo termina co
   expect(onServer(beto)).toContain('Suelta')
 })
 
-/** Otra pestaña no suelta nunca el turno `cuentas`: se cumple la espera. Devuelve cómo volver atrás. */
+/** Another tab never releases the `cuentas` turn: the wait times out. Returns how to go back. */
 function takeTurn(): () => void {
   const locks = navigator.locks
   const request = locks.request
@@ -632,7 +632,7 @@ test('salir con la respuesta de otra pestaña en camino: la salida la espera y l
   device.afterServer = path => {
     if (path !== '/api/sync') return
     served = true
-    return onTheWay // el servidor ya la atendió; la respuesta, con su cookie, todavía no llegó
+    return onTheWay // the server already handled it; the response, with its cookie, has not arrived yet
   }
   const syncing = syncNow(other.db, other.api)
   await vi.waitFor(() => expect(served).toBe(true))
@@ -730,7 +730,7 @@ test('contestar "sí" pasa los avisos y lo tomado junto con lo demás', async ()
   expect(await c.db.reminderLogs.count()).toBe(0)
 })
 
-/** Los avisos del teléfono de una página, de mentira. */
+/** A page's fake phone reminders. */
 const phoneSpy = (leaving: () => Promise<void> = async () => undefined) => ({ leave: vi.fn(leaving), accessRenewed: vi.fn() })
 
 test('salir apaga los avisos antes de cambiar de cuenta y recargar', async () => {

@@ -17,7 +17,7 @@ beforeEach(async () => {
 afterEach(() => db.close())
 
 const notes = async () => (await db.outbox.toArray()).map(o => [o.key, o.op])
-/** Una copia interna como la que deja un traspaso. */
+/** An internal copy like the one a transfer leaves. */
 async function snapshotWith(...reports: LabReport[]) {
   const json = JSON.stringify({ app: 'app-gimnasio', routines: [], labReports: reports })
   await db.snapshots.put({ id: 'copia', createdAt: '2026-12-01T10:00:00.000Z', json })
@@ -88,7 +88,7 @@ describe('borrar', () => {
     await labs.saveDraft({ source: 'manual', results: [{ id: 'x', name: 'Urea' }] })
     await labs.remove(gone.id)
     expect((await labs.draft())?.draft.results).toEqual([{ id: 'x', name: 'Urea' }])
-    // con la tabla vacía, restaurar esa copia borraría los análisis actuales
+    // with the table empty, restoring that copy would delete the current lab reports
     expect(await snapshotIds()).toBeUndefined()
   })
 

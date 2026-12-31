@@ -45,7 +45,7 @@ beforeEach(async () => {
   tree = (await repos.routines.getTree(routine.id))!
   ;[squat, jump] = tree.days[0].items
   session = await repos.sessions.start(routine.id, tree.days[0].id)
-  // como en quien ya venía anotando esos dos dolores
+  // as for someone who had already been logging those two pains
   const at = session.createdAt
   await db.injuries.bulkAdd([
     { id: 'heel', name: 'Talón', isActive: true, createdAt: at, updatedAt: at },
@@ -263,7 +263,7 @@ describe('sesión sin ninguna serie', () => {
 
 describe('con otra rutina activa', () => {
   test('resume y guarda la sesión con los ejercicios de su propia rutina', async () => {
-    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+    await repos.routines.importDraft(draft(), 'Otra rutina') // remains active
     await logAll(squat)
     const { user, currentPath } = renderClose()
     expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
@@ -284,7 +284,7 @@ describe('propuesta de RM', () => {
 
   beforeEach(async () => {
     await repos.routines.updateItem({ ...squat, targetLoad: '75%' })
-    // cargado antes de las series de hoy, si no la propuesta no las mira
+    // entered before today's sets, otherwise the proposal does not look at them
     await db.exerciseMaxes.add({
       id: 'viejo', exerciseName: 'Back Squat', exerciseKey: 'back squat', weightKg: 61, source: 'manual',
       setAt: '2020-01-01T00:00:00.000Z', createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z',
@@ -322,7 +322,7 @@ describe('propuesta de RM', () => {
     expect(cardNames()).toEqual(['Back Squat', 'Box Jump'])
   })
 
-  // al responder una, las de abajo se corren y el segundo toque de un toque doble les cae encima
+  // on answering one, the ones below shift and the second tap of a double tap falls on them
   test.each(['Actualizar', 'Ahora no'])('un toque doble en "%s" no contesta la tarjeta de otro ejercicio', async (first) => {
     await repos.routines.updateItem({ ...jump, targetLoad: '50%' })
     await lift(jump, 40)

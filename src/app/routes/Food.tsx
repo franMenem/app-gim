@@ -27,17 +27,17 @@ export function Food() {
   const firstSync = useFirstSync()
   const navigate = useNavigate()
 
-  // con algo anotado no hace falta saber cómo va la primera sincronización
+  // with something logged there is no need to know how the first sync is going
   const sync = hasEntries ? 'done' : hasEntries === false ? firstSync : undefined
   const loaded = entries && goals && marks && sync ? { entries, goals, marks, sync } : undefined
-  // sin leer todavía, las cuatro comidas están igual: se puede anotar
+  // not read yet, the four meals look the same: logging is possible
   const groups = loaded ? byMeal(loaded.entries) : MEALS.map(({ id, label }) => ({ meal: id, label, entries: [] }))
   const unknown = (loaded?.marks ?? []).filter((mark) => !MEALS.some(({ id }) => id === mark.meal))
   if (unknown.length > 0 && !groups.some((group) => group.meal === 'other')) groups.push({ meal: 'other', label: 'Otras', entries: [] })
   const hasNotes = Boolean(note?.text.trim())
-  // se elige solo si hay de dónde: dos o más, o ninguno para esta fecha
+  // it is chosen only if there is something to choose from: two or more, or none for this date
   const chooser = guide.hasDiet && guide.days && (guide.days.length >= 2 || !guide.dietDay) ? guide.days : undefined
-  // un objetivo ya guardado acá no se tapa esperando; otro día sin traer diría "No anotaste nada"
+  // a goal already saved here is not hidden while waiting; another day not yet fetched would say "No anotaste nada"
   const card = loaded && (loaded.sync !== 'waiting' || (day === today && goalFor(loaded.goals, day) !== undefined))
   const show = (other: string) => navigate(dayPath(other, today), { replace: true })
 
@@ -49,7 +49,7 @@ export function Food() {
           <ArrowButton label="Día anterior" onClick={() => show(addDays(day, -1))}>
             <path d="M15 5l-7 7 7 7" />
           </ArrowButton>
-          {/* ancho fijo: las flechas no se corren al cambiar de día */}
+          {/* fixed width: the arrows do not shift on changing day */}
           <span aria-live="polite" className="min-w-[76px] whitespace-nowrap text-center text-[15px] font-semibold">{dayTitle(day, today)}</span>
           <ArrowButton label="Día siguiente" disabled={day === today} onClick={() => show(addDays(day, 1))}>
             <path d="M9 5l7 7-7 7" />

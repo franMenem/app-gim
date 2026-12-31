@@ -7,7 +7,7 @@ import { ReposProvider } from '../data/ReposProvider'
 
 const account = { id: 'a1', username: 'ana', isOwner: false }
 
-/** La app entera sobre una MemoryRouter, para probar lo que depende del historial. */
+/** The whole app on a MemoryRouter, to test what depends on history. */
 export function renderApp(path: NonNullable<MemoryRouterProps['initialEntries']>[number], cloud: Omit<Parameters<typeof CloudProvider>[0], 'children'> = {}) {
   const router: { location: string; navigate: NavigateFunction } = { location: '', navigate: () => {} }
   function Probe() {
@@ -32,7 +32,7 @@ export function renderApp(path: NonNullable<MemoryRouterProps['initialEntries']>
     ...view,
     location: () => router.location,
     go: (to: string) => act(() => void router.navigate(to)),
-    /** El gesto de atrás del teléfono. */
+    /** The phone's back gesture. */
     back: () => act(() => void router.navigate(-1)),
     forward: () => act(() => void router.navigate(1)),
   }

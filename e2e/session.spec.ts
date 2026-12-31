@@ -6,9 +6,9 @@ import {
 } from './support'
 
 /*
- * Este recorrido necesita cortar la conexión de verdad. `context.setOffline` en WebKit también bloquea lo que
- * responde el service worker, así que "perder la conexión" es apagar su `vite preview` (ver `support.ts`): lo que abra
- * después sale solo del service worker.
+ * This e2e test needs to really cut the connection. `context.setOffline` in WebKit also blocks what the
+ * service worker answers, so "losing the connection" is shutting down its `vite preview` (see `support.ts`): whatever
+ * opens afterwards comes only from the service worker.
  */
 test.setTimeout(120_000)
 
@@ -30,7 +30,7 @@ test('una sesión completa sobrevive a perder la conexión', async ({ browser })
   const iphone = await Device.open(browser, 'iphone', PORT, `http://127.0.0.1:${API_PORT}`)
   const page = iphone.page
   await enterAs(page, 'ana')
-  await importRoutine(page, ROUTINE_CSV) // la rutina de demostración: 5 días, el primero es el lunes
+  await importRoutine(page, ROUTINE_CSV) // the demo routine: 5 days, the first one is Monday
   await uploaded(page)
 
   await startDay(page, 'lunes')
@@ -46,12 +46,12 @@ test('una sesión completa sobrevive a perder la conexión', async ({ browser })
   await tickNext(page)
   expect(await count(page, 'setLogs')).toBe(4)
 
-  // la sesión terminada también queda guardada sin conexión
+  // the finished session is also saved offline
   await finishSession(page)
   await expect(page.getByRole('heading', { name: 'Martes' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Empezar martes' })).toBeVisible()
 
-  // cualquier ruta abre sin conexión, no solo la que estaba abierta
+  // any route opens offline, not only the one that was open
   await page.goto('/rutinas')
   await expect(page.getByRole('heading', { name: 'Mis rutinas' })).toBeVisible()
 })

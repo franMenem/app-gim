@@ -31,7 +31,7 @@ beforeEach(async () => {
   await resetDb()
   share.mockReset()
   scroll.mockReset()
-  vi.stubGlobal('scrollTo', scroll) // jsdom no lo implementa
+  vi.stubGlobal('scrollTo', scroll) // jsdom does not implement it
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -138,7 +138,7 @@ describe('rutina activa y anteriores', () => {
     const { routine } = await seedRoutine()
     const original = repos.routines.setDuration.bind(repos.routines)
     let release!: () => void
-    // El primer guardado queda en el aire hasta `release`; los siguientes hacen cola detrás, en orden.
+    // The first save stays hanging until `release`; the following ones queue up behind, in order.
     let queue = new Promise<void>((resolve) => { release = resolve })
     const save = vi.spyOn(repos.routines, 'setDuration').mockImplementation((id, weeks) => (queue = queue.then(() => original(id, weeks))))
     const { user } = renderRoutines()
@@ -307,14 +307,14 @@ describe('días y guardadas', () => {
   })
 })
 
-/** Pasa el tiempo en que un segundo toque todavía es el mismo gesto. */
+/** Lets the time pass in which a second tap is still the same gesture. */
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, DOUBLE_TAP_MS + 20)))
 const shield = () => screen.queryByTestId('touch-shield')
 const sheet = () => screen.queryByRole('dialog')
 const title = () => screen.getByRole('heading', { level: 1, name: 'Mis rutinas' })
 const names = async () => (await repos.routines.list()).map((r) => r.name).sort()
 
-/** Una guardada por nombre, en el orden en que se ven, y "Rutina 5 días" en uso. */
+/** One saved routine per name, in the order they are seen, and "Rutina 5 días" in use. */
 async function seedSaved(...saved: string[]) {
   for (const [i, name] of saved.entries()) {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -325,7 +325,7 @@ async function seedSaved(...saved: string[]) {
   return seedRoutine()
 }
 
-/** La hoja abierta y ya atendiendo toques. */
+/** The sheet open and already taking taps. */
 async function askDelete(user: ReturnType<typeof userEvent.setup>, name: string) {
   await screen.findAllByText(/\d días? · /)
   await user.click(screen.getByRole('button', { name: `Borrar ${name}` }))
@@ -484,7 +484,7 @@ describe('borrar una guardada', () => {
     expect(title()).toHaveFocus()
     expect(scroll).toHaveBeenCalledWith(0, 0)
 
-    // abrir la hoja de nuevo quita el mensaje anterior
+    // opening the sheet again removes the previous message
     await settle()
     await user.click(screen.getByRole('button', { name: 'Borrar Vieja' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -496,7 +496,7 @@ describe('borrar una guardada', () => {
     const dialog = await askDelete(user, 'Vieja')
     const old = (await repos.routines.list()).find((r) => r.name === 'Vieja')!
     await act(() => repos.routines.activate(old.id))
-    // la hoja es de la pantalla: sigue aunque la fila se haya ido
+    // the sheet belongs to the screen: it stays even if the row is gone
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar Vieja' })).not.toBeInTheDocument())
     expect(sheet()).toBeInTheDocument()
     expect(within(dialog).getByText('2 días · Todavía sin usar')).toBeInTheDocument()
@@ -609,7 +609,7 @@ describe('después de tocar Usar', () => {
     await settle()
     expect(shield()).not.toBeInTheDocument()
 
-    // el aviso se va si la activa cambia por otro lado
+    // the notice goes away if the active one changes from elsewhere
     const other = (await repos.routines.list()).find((r) => r.name === 'Rutina 5 días')!
     await act(() => repos.routines.activate(other.id))
     await waitFor(() => expect(status).toBeEmptyDOMElement())
@@ -626,7 +626,7 @@ describe('después de tocar Usar', () => {
     expect(scroll).toHaveBeenCalledWith(0, 0)
     expect(shield()).toBeInTheDocument()
 
-    // abrir la hoja quita el error
+    // opening the sheet removes the error
     await settle()
     await user.click(screen.getByRole('button', { name: 'Borrar Vieja' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

@@ -22,27 +22,27 @@ import { App } from './App'
 
 const repos = createRepos()
 
-// La versión nueva se descarga en segundo plano y queda esperando a que se toque Actualizar.
+// The new version is downloaded in the background and waits until "Actualizar" is tapped.
 registerSW({ onRegisteredSW: (_url, registration) => registration && watchUpdates(registration) })
 void requestPersistentStorage()
 const { db, api, accounts, account, reload } = appCloud
 if (account) {
-  // Por si la app se cerró justo al entrar.
+  // In case the app was closed right while signing in.
   void finishPending(db, account).catch(() => undefined)
-  // Lo que el servidor había rechazado se vuelve a intentar con cada versión nueva.
+  // What the server had rejected is retried with each new version.
   void retryAfterUpdate(db, __APP_VERSION__).catch(() => undefined)
   const sync = async (): Promise<SyncOutcome> => {
     const outcome = await syncNow(db, api)
-    // si la contraseña se cambió en otro aparato, este teléfono ya no suena
+    // if the password was changed on another device, this phone no longer rings
     if (outcome === 'no_access') void appCloud.phone.accessDenied()
     return outcome
   }
-  // La sincronización corre por detrás. Antes, la base tiene que estar conectada: puede haberse borrado.
+  // The sync runs behind the scenes. First, the database has to be connected: it may have been deleted.
   void connectIfNeeded(db).catch(() => undefined).then(() => startScheduler(sync, db))
-  // Los avisos de este teléfono, si están prendidos.
+  // The reminders of this phone, if they are on.
   appCloud.phone.start()
 } else {
-  // Sin cuenta nunca se sincroniza.
+  // A guest never syncs.
   void cleanGuest(db).catch(() => undefined)
 }
 watchAccount(account, reload)
@@ -51,7 +51,7 @@ keepRetryingLogout(accounts)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ReposProvider repos={repos}>
-      {/* Sin `startTransition`, que la versión 7 usa por defecto: cada navegación se pinta enseguida. */}
+      {/* Without `startTransition`, which version 7 uses by default: each navigation is painted right away. */}
       <BrowserRouter useTransitions={false}>
         <App />
       </BrowserRouter>

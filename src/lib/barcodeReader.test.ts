@@ -9,7 +9,7 @@ const read = vi.mocked(readBarcodes)
 const found = (...texts: string[]) => texts.map((text) => ({ text }) as ReadResult)
 const photo = new Blob(['foto'])
 
-/** Lo que se le pasó a la librería la vez `call`. */
+/** What was passed to the library on call number `call`. */
 const overridesOf = (call: number) => prepare.mock.calls[call][0]!.overrides as {
   locateFile: (path: string, prefix: string) => string
 }

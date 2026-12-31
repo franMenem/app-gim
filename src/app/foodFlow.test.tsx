@@ -5,9 +5,10 @@ import type { FoodEntry } from '../domain/types'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Buscar, elegir la cantidad y anotar; cambiar o borrar lo anotado. Con la app entera: importa dónde queda "atrás". */
+/* Search, choose the amount and log; change or delete what was logged. With the whole app: where "back" ends up
+   matters. */
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const YESTERDAY = '2026-03-09'
 const FAILED = 'No se pudo guardar. Probá de nuevo.'
 const AMOUNT = (food: string, day = TODAY) => `/comida/cantidad?dia=${day}&comida=cena&alimento=${food}`
@@ -22,7 +23,7 @@ const bread = (data: Partial<FoodEntry> = {}) =>
   add({ day: YESTERDAY, meal: 'dinner', foodId: 'pan-frances', name: 'Pan francés', grams: 120, kcalPer100: 272, units: 2, unitName: 'unidad/unidades', ...data })
 const entries = () => db.foodEntries.toArray()
 
-/** Abre Rutina y después el día: "atrás" tiene a dónde ir, y se ve si queda algo en el medio. */
+/** Opens "Rutina" and then the day: "back" has somewhere to go, and it shows whether anything is left in between. */
 async function openDay(path = '/comida') {
   const app = renderApp('/rutina')
   await app.go(path)
@@ -51,7 +52,7 @@ afterEach(() => {
 describe('buscar', () => {
   test('el campo tiene el foco; sin nada comido pide escribir', async () => {
     renderApp(ADD())
-    expect(screen.queryByText('Escribí qué comiste.')).not.toBeInTheDocument() // leyendo no se sabe
+    expect(screen.queryByText('Escribí qué comiste.')).not.toBeInTheDocument() // while reading it is not known
     expect(await screen.findByText('Escribí qué comiste.')).toBeInTheDocument()
     expect(searchBox()).toHaveFocus()
     expect(screen.getByRole('heading', { level: 1, name: 'Hoy · Cena' })).toBeInTheDocument()
@@ -120,7 +121,7 @@ describe('buscar', () => {
       removeEventListener: () => undefined,
     }
     vi.stubGlobal('visualViewport', viewport)
-    // propia del elemento y borrable: `spyOn` no sabe devolver un getter heredado
+    // an own, deletable property of the element: `spyOn` cannot return an inherited getter
     Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 714 })
     const resize = (height: number, scale = 1) => act(() => { Object.assign(viewport, { height, scale }); listeners.resize() })
     const other = () => screen.queryByRole('link', { name: 'No está: cargarlo desde la etiqueta' })
@@ -142,7 +143,7 @@ describe('buscar', () => {
     expect(other()).not.toBeInTheDocument()
     resize(714)
     expect(other()).toBeInTheDocument()
-    resize(357, 2) // acercar la página con los dedos no es el teclado
+    resize(357, 2) // pinch-zooming the page is not the keyboard
     expect(other()).toBeInTheDocument()
   })
 })
@@ -456,7 +457,7 @@ describe('lo anotado', () => {
   })
 
   test('conserva sus valores aunque la tabla tenga otros, y el peso de su unidad', async () => {
-    await bread({ kcalPer100: 100, grams: 200 }) // en la tabla: 272 kcal y 60 g cada pan
+    await bread({ kcalPer100: 100, grams: 200 }) // in the table: 272 kcal and 60 g per bread
     const { user } = await openEntry(/Pan francés/)
     expect(screen.getByRole('group', { name: 'Calorías y proteínas' })).toHaveTextContent('200kcal')
     expect(screen.getByText('unidades · 200 g')).toBeInTheDocument()

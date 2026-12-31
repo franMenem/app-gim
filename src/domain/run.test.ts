@@ -117,9 +117,9 @@ describe('leer lo escrito', () => {
 
 describe('semana (de lunes a domingo)', () => {
   const runs = [
-    run({ day: '2026-12-28', distanceMeters: 5000 }), // lunes
-    run({ day: '2027-01-03', distanceMeters: 2400 }), // domingo, ya del año siguiente
-    run({ day: '2026-12-27', distanceMeters: 10_000 }), // domingo anterior
+    run({ day: '2026-12-28', distanceMeters: 5000 }), // Monday
+    run({ day: '2027-01-03', distanceMeters: 2400 }), // Sunday, already in the following year
+    run({ day: '2026-12-27', distanceMeters: 10_000 }), // previous Sunday
     run({ day: '2027-01-04', distanceMeters: 1000 }),
   ]
 

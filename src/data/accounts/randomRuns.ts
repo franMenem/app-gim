@@ -1,12 +1,12 @@
 /**
- * La red principal de las cuentas: corridas al azar con semilla fija. Dos dispositivos, dos cuentas y el espacio sin
- * cuenta; se carga, se edita y se borra, se entra, se contesta, se sale, se sincroniza con cortes, y la app se cierra en
- * cualquier paso de un traspaso. Cada fila lleva anotado quién la escribió (también en el nombre). En cada paso ningún
- * servidor tiene filas de otra persona, salvo las que el espacio sin cuenta entregó con un "sí", y ninguna pregunta
- * cuenta una fila que ya está en una cuenta. Al final cada fila no borrada está en un solo lugar: su cuenta o el
- * espacio sin cuenta. Si falla, imprime la semilla y la secuencia.
- * Las semillas se reparten en `random1.test.ts` a `random4.test.ts`, que corren a la vez.
- * Para explorar: `FUZZ_RUNS=2000 FUZZ_SEED=1000 npx vitest run src/data/accounts/random`.
+ * The main safety net for accounts: random runs with a fixed seed. Two devices, two accounts and the guest
+ * space; data is entered, edited and deleted, one signs in, answers, signs out, syncs with cuts, and the app closes at
+ * any step of a transfer. Each row records who wrote it (in the name too). At each step no
+ * server has another person's rows, except those the guest space handed over with a "yes", and no question
+ * counts a row that is already in an account. At the end each undeleted row is in a single place: its account or the
+ * guest space. If it fails, it prints the seed and the sequence.
+ * The seeds are split across `random1.test.ts` to `random4.test.ts`, which run at the same time.
+ * To explore: `FUZZ_RUNS=2000 FUZZ_SEED=1000 npx vitest run src/data/accounts/random`.
  */
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { dietWritten } from '../../domain/food/diet'
@@ -36,11 +36,11 @@ const FIRST_SEED = Number(env.FUZZ_SEED ?? 1)
 const PASSWORD = 'una clave larga'
 const NOBODY = 'nadie'
 /**
- * Corridas que además arrancan por un guion (un traspaso cortado, la otra cuenta en el medio y un "no" con lo propio
- * cambiado), para que esos dos recorridos no dependan de la secuencia al azar. Después siguen al azar.
+ * Runs that also start from a script (a cut transfer, the other account in between and a "no" with one's own data
+ * changed), so that those two paths do not depend on the random sequence. Afterwards they go on at random.
  */
 const DIRECTED = 10
-/** En cuántos archivos se reparten las semillas. */
+/** Across how many files the seeds are split. */
 const SHARDS = 4
 
 function mulberry32(seed: number) {
@@ -54,14 +54,14 @@ function mulberry32(seed: number) {
 }
 
 type Row = { id: string; updatedAt: string } & Record<string, unknown>
-type Rows = Map<string, Row> // por `tabla:id`
+type Rows = Map<string, Row> // by `table:id`
 
-/** De qué fila cuelga cada una. */
+/** Which row each one hangs from. */
 const PARENT: Partial<Record<SyncedTable, [SyncedTable, string]>> = {
   routineDays: ['routines', 'routineId'], routineItems: ['routineDays', 'dayId'], setLogs: ['sessions', 'sessionId'],
   reminderLogs: ['reminders', 'reminderId'],
 }
-/** La fila o alguna de las que la tienen colgando está en `keys`. */
+/** The row or one of those it hangs from is in `keys`. */
 function within(keys: Set<string>, rows: Rows, key: string): boolean {
   if (keys.has(key)) return true
   const [table] = key.split(':') as [SyncedTable]
@@ -70,13 +70,13 @@ function within(keys: Set<string>, rows: Rows, key: string): boolean {
   return up !== undefined && row !== undefined && within(keys, rows, `${up[0]}:${row[up[1]] as string}`)
 }
 
-/** Lo que se edita de cada tabla: con eso se comprueba que no se haya perdido el último cambio. */
+/** What is edited in each table: with that it is checked that the last change was not lost. */
 const EDITED: Partial<Record<SyncedTable, string>> = {
   routines: 'name', routineItems: 'name', setLogs: 'weightKg', reminders: 'name', foodEntries: 'grams', customFoods: 'name',
   calorieGoals: 'kcal', waterLogs: 'ml', waterGoals: 'ml', dietDays: 'name', dietNotes: 'text', foodMarks: 'name',
 }
 
-/** Un dispositivo: su `localStorage`, sus turnos, sus bases y la página abierta. */
+/** A device: its `localStorage`, its turns, its databases and the open page. */
 type Phone = {
   label: string
   storage: Storage
@@ -85,19 +85,19 @@ type Phone = {
   net: FakeDevice
   page: Context
   asked?: Account
-  /** Las filas que ya eran de esa cuenta cuando apareció la pregunta, como estaban. */
+  /** The rows that already belonged to that account when the question appeared, as they were. */
   askedOwn: string
   reloaded: boolean
-  /** Se cierra justo al guardar la cuenta activa: con todo copiado y sin activar. */
+  /** Closes right when saving the active account: with everything copied and not activated. */
   cutActivation?: boolean
-  /** La app se cerró: la página vieja no escribe ni pide nada más. */
+  /** The app closed: the old page no longer writes or requests anything. */
   dead: boolean
-  /** Cuántas escrituras faltan para que se cierre, o para que una sola falle. */
+  /** How many writes are left until it closes, or until just one fails. */
   crashIn?: number
   failIn?: number
 }
 
-/** Antes de cada escritura (una base o `localStorage`): acá se cierra la app, o falla esa sola. */
+/** Before each write (a database or `localStorage`): here the app closes, or just that one fails. */
 function step(phone: Phone): void {
   if (!phone.dead && phone.crashIn !== undefined && --phone.crashIn === 0) phone.dead = true
   if (phone.dead) throw new Error('la app se cerró')
@@ -138,7 +138,7 @@ function openDb(phone: Phone, name: string): GymDb {
     })
     phone.dbs.set(full, db)
   }
-  // las bases se reusan entre corridas: `close` las dejaría cerradas
+  // the databases are reused between runs: `close` would leave them closed
   db.close = () => undefined
   return db
 }
@@ -162,7 +162,7 @@ afterAll(async () => {
   }
 })
 
-/** Un dispositivo nuevo tiene sus propios turnos. */
+/** A new device has its own turns. */
 function newLocks(): LockManager {
   uninstall = installFakeLocks()
   return navigator.locks
@@ -186,7 +186,7 @@ async function run(seed: number, directed = false): Promise<void> {
   const accounts = [cloud.add('ana', PASSWORD), cloud.add('beto', PASSWORD)]
   const authors = new Map<string, string>()
   const alive = new Map<string, { value?: unknown }>()
-  /** Lo que el espacio sin cuenta entregó a cada cuenta con un "sí". */
+  /** What the guest space handed over to each account with a "yes". */
   const delivered = new Map<string, Set<string>>(accounts.map(a => [a.id, new Set<string>()]))
 
   let now = Date.parse('2026-12-26T12:00:00.000Z')
@@ -203,7 +203,7 @@ async function run(seed: number, directed = false): Promise<void> {
   const guestOf = (phone: Phone) => openDb(phone, GUEST_DB)
   const accountDb = (phone: Phone, account: Account) => openDb(phone, dbNameFor(account))
 
-  /** Las filas reservadas de cada cuenta en el espacio sin cuenta, con lo que cuelga de ellas. */
+  /** Each account's reserved rows in the guest space, with what hangs from them. */
   async function reservedIn(phone: Phone): Promise<Map<string, Set<string>>> {
     const guest = guestOf(phone)
     const reserved = new Map<string, Set<string>>()
@@ -217,7 +217,7 @@ async function run(seed: number, directed = false): Promise<void> {
     return reserved
   }
 
-  /** La app se abre (o se recarga): como `main.tsx`. */
+  /** The app opens (or reloads): like `main.tsx`. */
   async function boot(phone: Phone): Promise<void> {
     use(phone)
     Object.assign(phone, { dead: false, crashIn: undefined, failIn: undefined, cutActivation: false, asked: undefined, reloaded: false, locks: newLocks() })
@@ -232,7 +232,7 @@ async function run(seed: number, directed = false): Promise<void> {
     await retryLogout(phone.page.accounts, phone.storage)
   }
 
-  /** Hace una escritura a propósito y anota qué filas cambió. */
+  /** Makes a deliberate write and records which rows it changed. */
   async function write(phone: Phone, action: (db: GymDb) => Promise<unknown>): Promise<void> {
     const db = phone.page.db
     const before = new Map((await db.outbox.toArray()).map(o => [o.key, o.token]))
@@ -275,10 +275,10 @@ async function run(seed: number, directed = false): Promise<void> {
     })
   }
 
-  /** Algo que cuelga de una fila que ya estaba: un ejercicio en una rutina o una serie en una sesión. */
+  /** Something that hangs from a row that was already there: an exercise in a routine or a set in a session. */
   async function hang(phone: Phone): Promise<void> {
     const db = phone.page.db
-    // un RM no cuelga de nada ni se ofrece solo: viaja con lo demás
+    // a 1RM does not hang from anything nor is it offered on its own: it travels with the rest
     if (chance(0.3)) {
       log(phone, `carga un RM (${who(phone)})`)
       return write(phone, () => createMaxRepo(db).add({ exerciseName: `${who(phone)} E${int(5)}`, weightKg: 20 + int(80), source: 'manual' }))
@@ -310,7 +310,7 @@ async function run(seed: number, directed = false): Promise<void> {
       await write(phone, () => repo.update(reminder.id, { name: `${who(phone)} A${int(1000)}`, timeOfDay: '10:00', days: [2] }))
     } else {
       log(phone, `toma ${reminder.id.slice(0, 4)} el ${day}`)
-      // lo tomado queda con el nombre del aviso: la autoría es la de quien lo marca
+      // a taken log keeps the reminder's name: authorship belongs to whoever marks it
       await write(phone, () => repo.markTaken(reminder.id, day))
     }
   }
@@ -344,8 +344,8 @@ async function run(seed: number, directed = false): Promise<void> {
   }
 
   /**
-   * Comida: no cuelga de nada ni se ofrece sola, viaja con lo demás. El `id` de un objetivo es su día: cada cuenta usa
-   * los suyos, y sin cuenta no se repite ninguno, o dos personas compartirían la fila.
+   * Food: it does not hang from anything nor is it offered on its own, it travels with the rest. A goal's `id` is its
+   * day: each account uses its own, and as a guest none is repeated, or two people would share the row.
    */
   let guestDays = 0
   async function eat(phone: Phone): Promise<void> {
@@ -373,8 +373,8 @@ async function run(seed: number, directed = false): Promise<void> {
   }
 
   /**
-   * Agua, como la comida y con su propia secuencia. La fila de los tamaños tiene el mismo `id` en todos lados y el
-   * control de dueños mira `tabla:id`, así que acá la escribe una sola persona.
+   * Water, like food and with its own sequence. The sizes row has the same `id` everywhere and the
+   * owner check looks at `table:id`, so here only one person writes it.
    */
   const waterRandom = mulberry32(seed ^ 0x4147)
   const waterInt = (n: number) => Math.floor(waterRandom() * n)
@@ -401,9 +401,9 @@ async function run(seed: number, directed = false): Promise<void> {
   }
 
   /**
-   * Dieta, pautas y anotados sin cantidad: viajan con lo demás y la pregunta los cuenta. Con su propio azar, para no
-   * correr la secuencia del resto. Las pautas son una sola fila para todos: en cada corrida las escribe solo Ana, o solo
-   * el espacio sin cuenta y una vez, o dos personas compartirían la fila.
+   * Diet, guidelines and entries without a quantity: they travel with the rest and the question counts them. With its
+   * own randomness, so as not to shift the sequence of the rest. The guidelines are a single row for everyone: in
+   * each run only Ana writes them, or only the guest space and once, or two people would share the row.
    */
   const dietRandom = mulberry32(seed ^ 0xd1e7)
   const dietInt = (n: number) => Math.floor(dietRandom() * n)
@@ -441,11 +441,12 @@ async function run(seed: number, directed = false): Promise<void> {
     const outcome = await syncNow(phone.page.db, phone.page.api)
     phone.net.faults = []
     log(phone, `sincroniza → ${outcome}`)
-    // con cortes puede fallar por señal; quedar sin sesión sería haber cerrado la que se acababa de abrir
+    // with cuts it can fail for lack of connection; being left without a session would mean that the one just opened
+    // had been closed
     expect(['ok', 'offline'], `sincronizar ${outcome}`).toContain(outcome)
   }
 
-  /** Un paso de cuentas: a veces con la señal cortada o cerrando la app en el medio. */
+  /** An account step: sometimes with the connection cut or closing the app in the middle. */
   async function accountStep<T>(phone: Phone, faulty: boolean, text: string, action: () => Promise<T>): Promise<T> {
     if (faulty && chance(0.45)) phone[chance(0.7) ? 'crashIn' : 'failIn'] = 1 + int(chance(0.5) ? 4 : 10)
     if (faulty && chance(0.1)) phone.net.faults = [chance(0.5) ? 'before' : 'after'] as Fault[]
@@ -458,13 +459,13 @@ async function run(seed: number, directed = false): Promise<void> {
     return result
   }
 
-  /** La página se entera de la recarga, o la app estaba cerrada y se abre. */
+  /** The page learns of the reload, or the app was closed and is opened. */
   async function settle(phone: Phone): Promise<void> {
     if (phone.dead || phone.reloaded) await boot(phone)
   }
 
   async function enterAs(phone: Phone, account: Account, faulty: boolean): Promise<void> {
-    // con el traspaso de la otra cuenta a medias: acá se ve si algo de lo suyo se ofrece o se entrega
+    // with the other account's transfer half done: here it shows whether anything of theirs is offered or handed over
     const others = [...(await reservedIn(phone)).keys()].some(id => id !== account.id)
     const result: Entered = await accountStep(phone, faulty, `entra ${account.username}`, () => enter(phone.page, account.username, PASSWORD))
     if (result.kind === 'ask' && !phone.dead) {
@@ -477,7 +478,7 @@ async function run(seed: number, directed = false): Promise<void> {
     await settle(phone)
   }
 
-  /** Las filas del espacio sin cuenta reservadas para `account`, con su fecha. */
+  /** The guest-space rows reserved for `account`, with their date. */
   async function ownRows(phone: Phone, account: Account): Promise<string> {
     const own = (await reservedIn(phone)).get(account.id) ?? new Set<string>()
     const rows = await rowsOf(guestOf(phone))
@@ -487,12 +488,12 @@ async function run(seed: number, directed = false): Promise<void> {
   async function reply(phone: Phone, join: boolean, faulty: boolean): Promise<void> {
     const account = phone.asked!
     const before = await rowsOf(guestOf(phone))
-    // "no" con lo propio cambiado mientras se preguntaba: el caso que podía dejar filas libres para otra persona
+    // "no" with one's own data changed while being asked: the case that could leave rows free for another person
     if (!join && phone.askedOwn !== '' && (await ownRows(phone, account)) !== phone.askedOwn) seen.changedOwn++
     const others = new Set([...(await reservedIn(phone))].filter(([id]) => id !== account.id).flatMap(([, keys]) => [...keys]))
     const result = await accountStep(phone, faulty, `contesta ${join ? 'sí' : 'no'} a ${account.username}`, () => answer(phone.page, account, join))
     if (join) {
-      // lo entregado es lo que de verdad se movió: quedó reservado para esta cuenta o ya está en su base
+      // what was handed over is what really moved: it was reserved for this account or is already in its database
       const mine = (await reservedIn(phone)).get(account.id) ?? new Set<string>()
       const inside = await rowsOf(accountDb(phone, account))
       for (const key of before.keys()) {
@@ -502,7 +503,7 @@ async function run(seed: number, directed = false): Promise<void> {
       }
     }
     if (result.kind !== 'failed') phone.asked = undefined
-    else if (!phone.dead) phone.asked = undefined // se soltó la pregunta
+    else if (!phone.dead) phone.asked = undefined // the question was released
     await settle(phone)
   }
 
@@ -530,7 +531,7 @@ async function run(seed: number, directed = false): Promise<void> {
     }
   }
 
-  /** Ningún lugar tiene filas de otra persona. */
+  /** No place has another person's rows. */
   async function checkOwners(): Promise<void> {
     for (const account of accounts) {
       const places: Array<[string, Rows]> = [['el servidor', new Map([...cloud.server(account.id).rows].map(([key, s]) => [key, s.row as Row]))]]
@@ -544,7 +545,7 @@ async function run(seed: number, directed = false): Promise<void> {
     for (const phone of phones) {
       const guest = [...(await rowsOf(guestOf(phone))).keys()]
       expect(guest.filter(key => authors.get(key) !== NOBODY), `${phone.label}, sin cuenta`).toEqual([])
-      // adentro de una cuenta su traspaso ya terminó, aunque la app se haya cerrado al activarla
+      // inside an account its transfer is already finished, even if the app closed while activating it
       const active = phone.page.account
       if (active) expect(await guestOf(phone).meta.get(`${TRANSFER_PREFIX}${active.id}`), `${phone.label}: sin terminar`).toBeUndefined()
     }
@@ -554,8 +555,8 @@ async function run(seed: number, directed = false): Promise<void> {
     use(phone)
     pass()
     if (phone.asked) {
-      // con la pregunta a la vista: contestarla, irse, o cargar y cambiar cosas desde otra pestaña. Solo no se
-      // borra: borrar lo ya copiado es el límite aceptado (vuelve a aparecer en la cuenta)
+      // with the question on screen: answer it, leave, or add and change things from another tab. The one thing not
+      // done is deleting: deleting what was already copied is the accepted limit (it reappears in the account)
       const kind = int(29)
       if (kind >= 26) return useReminders(phone)
       if (kind < 9) return reply(phone, true, true)
@@ -591,14 +592,14 @@ async function run(seed: number, directed = false): Promise<void> {
     }
   }
 
-  /** Casi siempre vuelve quien dejó un traspaso a medias; en la otra mitad de las semillas entra cualquiera. */
+  /** Almost always whoever left a transfer half done comes back; in the other half of the seeds anyone signs in. */
   async function nextToEnter(phone: Phone): Promise<Account> {
     const reserved = await reservedIn(phone)
     const cut = accounts.filter(a => reserved.has(a.id))
     return pick(cut.length && chance(0.8) ? cut : accounts)!
   }
 
-  /** Deja el dispositivo adentro de `account`, sin cortes. */
+  /** Leaves the device inside `account`, without cuts. */
   async function goTo(phone: Phone, account: Account): Promise<void> {
     use(phone)
     pass()
@@ -610,8 +611,8 @@ async function run(seed: number, directed = false): Promise<void> {
   }
 
   /**
-   * A Ana se le corta un traspaso, entra Beto y contesta cualquier cosa, y Ana vuelve, cambia lo suyo con la pregunta
-   * a la vista y contesta "no".
+   * Ana's transfer gets cut, Beto signs in and answers anything, and Ana comes back, changes her own data with the
+   * question on screen and answers "no".
    */
   async function cutAndCross(phone: Phone): Promise<void> {
     const [ana, beto] = accounts
@@ -667,7 +668,7 @@ async function run(seed: number, directed = false): Promise<void> {
       use(phone)
       if (phone.asked) await reply(phone, false, false)
     }
-    // primero vuelve a entrar cada cuenta que dejó un traspaso a medias
+    // first each account that left a transfer half done signs back in
     for (const phone of phones) {
       for (const account of accounts) {
         if (await guestOf(phone).meta.get(`${TRANSFER_PREFIX}${account.id}`)) await goTo(phone, account)
@@ -711,11 +712,11 @@ async function run(seed: number, directed = false): Promise<void> {
 }
 
 /**
- * La parte `part` (de 1 a 4) de las corridas. Cada parte exige su cuota de cada mínimo y la supera estrictamente, así
- * que entre las cuatro se pasa del total.
+ * Part `part` (1 to 4) of the runs. Each part requires its quota of each minimum and strictly exceeds it, so
+ * the four together go over the total.
  */
 export function randomShard(part: 1 | 2 | 3 | 4): void {
-  /** Las semillas de esta parte entre las `total` que empiezan en `FIRST_SEED`. */
+  /** The seeds of this part among the `total` that start at `FIRST_SEED`. */
   const seeds = (total: number) => {
     const at = (k: number) => FIRST_SEED + Math.floor((total * k) / SHARDS)
     return Array.from({ length: at(part) - at(part - 1) }, (_, i) => at(part - 1) + i)
@@ -729,7 +730,7 @@ export function randomShard(part: 1 | 2 | 3 | 4): void {
     for (const seed of directed) await run(seed, true)
     expect(seen.changedOwn, '"no" con lo propio cambiado durante la pregunta').toBeGreaterThanOrEqual(directed.length)
     expect(seen.others, 'ingresos con el traspaso de otra cuenta a medias').toBeGreaterThanOrEqual(directed.length)
-    // que las corridas pasen por lo que importa
+    // that the runs go through what matters
     if (RUNS >= 200) {
       expect(seen.asks, 'preguntas').toBeGreaterThan(share(100))
       expect(seen.crashes, 'cierres en medio de un paso').toBeGreaterThan(share(100))

@@ -7,8 +7,8 @@ import {
 } from './support'
 
 /*
- * Entrar, la puerta de la app (cómo se arma, en `support.ts`). Van en serie porque comparten puertos, propios para poder
- * correr a la par de los demás; cada una arranca con una base vacía.
+ * "Entrar", the app's door (the setup is in `support.ts`). They run serially because they share ports, their own so
+ * they can run alongside the others; each one starts with an empty database.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -33,7 +33,7 @@ test.afterEach(async () => {
 const signInButton = (page: Page) => page.getByRole('button', { name: 'Entrar', exact: true })
 const join = (page: Page) => page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
 
-/** Datos sin cuenta con un entrenamiento del lunes abierto, con dos series. Termina en Entrar. */
+/** Guest data with an open Monday workout, with two sets. Ends on "Entrar". */
 async function seedOpenSession(page: Page): Promise<void> {
   await seedGuest(page, async () => {
     await importRoutine(page, ROUTINE_CSV)
@@ -42,7 +42,7 @@ async function seedOpenSession(page: Page): Promise<void> {
     await tickNext(page)
   })
   await expect(page.getByText('Lunes · 2 series')).toBeVisible()
-  // se puede escribir, pero no entrar
+  // you can type, but not sign in
   await page.getByLabel('Usuario', { exact: true }).fill('ana')
   await page.getByLabel('Contraseña', { exact: true }).fill('cualquiera')
   await expect(signInButton(page)).toBeDisabled()
@@ -56,7 +56,7 @@ test('sin cuenta, cualquier ruta muestra Entrar; entrar lleva a Hoy y salir vuel
     await expect(page, path).toHaveURL(`${origin}/`)
   }
 
-  await enterAs(page, 'ana') // comprueba que se llega a Hoy
+  await enterAs(page, 'ana') // checks that "Hoy" is reached
   await leave(page)
   await expect(page).toHaveURL(`${origin}/`)
 })
@@ -64,7 +64,7 @@ test('sin cuenta, cualquier ruta muestra Entrar; entrar lleva a Hoy y salir vuel
 test('ya adentro, abre en frío sin señal sin mostrar Entrar en ningún momento, y se entrena', async ({ browser }) => {
   const iphone = await open(browser, 'iphone')
   const context = iphone.page.context()
-  // anota si el campo Contraseña llegó a existir, aunque haya sido un instante
+  // records whether the "Contraseña" field ever existed, even for an instant
   await context.addInitScript(() => {
     const seen = window as unknown as { sawPassword: boolean }
     seen.sawPassword = false
@@ -116,7 +116,7 @@ test('un entrenamiento sin cuenta abierto se termina, se entra y se suma', async
 
   await expect(signInButton(page)).toBeEnabled()
   await signInButton(page).click()
-  // la contraseña escrita mientras estaba bloqueado era cualquiera
+  // the password typed while it was locked was an arbitrary one
   await expect(page.getByRole('alert')).toHaveText('Usuario o contraseña incorrectos.')
   await fillSignIn(page, 'ana')
   await join(page)
@@ -130,7 +130,7 @@ test('un entrenamiento sin cuenta abierto se descarta y no llega a la cuenta', a
 
   await page.getByRole('button', { name: 'Descartarlo', exact: true }).click()
   await expect(page.getByText('Se borran 2 series. No se puede deshacer.')).toBeVisible()
-  // la app ignora los toques de los primeros 600 ms, para que un toque doble no confirme
+  // the app ignores taps in the first 600 ms, so that a double tap does not confirm
   await page.waitForTimeout(700)
   await page.getByRole('button', { name: 'Sí, descartarlo' }).click()
   await expect(page.getByText('Quedó un entrenamiento sin terminar')).toBeHidden()
@@ -164,7 +164,7 @@ test('sumar los datos y quedarse sin sincronizar: Hoy deja empezar, y al volver 
   expect((await rows(page, 'meta')).map((m) => m.key)).not.toContain('lastSyncAt')
 
   slow.cut = false
-  await page.goto('/cuenta') // al cargar sincroniza
+  await page.goto('/cuenta') // syncs on load
   await allSaved(page)
   const mine = await dump(page)
   expect(mine.setLogs).toHaveLength(1)
@@ -184,7 +184,7 @@ test('cancelar la pregunta y entrar con otra cuenta sin sumar deja los datos sin
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
   await expect(page.getByLabel('Usuario', { exact: true })).toHaveValue('')
 
-  await fillSignIn(page, 'beto') // sin recargar
+  await fillSignIn(page, 'beto') // without reloading
   await expect(page.getByText('¿Son tuyas?')).toBeVisible()
   await page.getByRole('button', { name: 'No, dejarlas aparte' }).click()
   await entered(page, 'beto')

@@ -24,9 +24,9 @@ describe('días', () => {
   })
 
   it('weekStart es el lunes', () => {
-    expect(weekStart('2026-12-28')).toBe('2026-12-28') // lunes
-    expect(weekStart('2026-12-27')).toBe('2026-12-21') // domingo
-    expect(weekStart('2027-01-01')).toBe('2026-12-28') // viernes del año siguiente
+    expect(weekStart('2026-12-28')).toBe('2026-12-28') // Monday
+    expect(weekStart('2026-12-27')).toBe('2026-12-21') // Sunday
+    expect(weekStart('2027-01-01')).toBe('2026-12-28') // Friday of the following year
   })
 
   it('dayTitle dice Hoy, Ayer o la fecha corta', () => {

@@ -26,7 +26,7 @@ describe('almacenamiento persistente', () => {
 describe('saber si hay versión nueva', () => {
   let stop = () => {}
   afterEach(() => {
-    cleanup() // antes de soltar el registro: que no quede nadie mirando el estado
+    cleanup() // before releasing the registration: so that nobody is left watching the state
     stop()
     vi.useRealTimers()
   })
@@ -273,7 +273,7 @@ describe('saber si hay versión nueva', () => {
   test('aunque el tope no deje buscar, se mira si hay una en espera', async () => {
     const { registration, state } = start()
     await checkForUpdate()
-    // sin eventos: como si el navegador no hubiera avisado
+    // no events: as if the browser had not notified
     registration.waiting = activeWorker()
     await act(() => checkForUpdate())
     expect(registration.update).toHaveBeenCalledTimes(1)

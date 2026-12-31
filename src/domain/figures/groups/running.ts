@@ -1,53 +1,54 @@
-/* Carrera y caminata, de costado. La persona se queda en el lugar y el apoyo se va hacia atrás, como en una cinta. */
+/* Running and walking, from the side. The person stays in place and the planted foot moves backward, as on a
+   treadmill. */
 import { LENGTHS } from '../kinematics'
 import type { BodyFigure, Figure, Gear, Phase, Pose, Pt, Shape, SketchFigure } from '../types'
 import { arrow, FROM_ABOVE, ring, stroke } from './closeUp'
 
-/** Instantes clave de cada zancada. Los apoyos empiezan y terminan justo en uno de ellos. */
+/** Key instants of each stride. Ground contacts start and end exactly on one of them. */
 const KEYS = 20
-/** Alto del tobillo con el pie apoyado. */
+/** Height of the ankle with the foot planted. */
 const ANKLE = 4
 
 type Ground = (x: number) => number
 const flat: Ground = () => 180
 
-/** La cuesta: sube hacia donde mira la persona. */
+/** The slope: it rises toward where the person is facing. */
 const SLOPE = 0.25
 const hill: Ground = (x) => 152 - SLOPE * (x - 120)
 
-/** [avance del vuelo de 0 a 1, x desde la cadera, alto sobre el piso, ángulo del pie]. */
+/** [flight progress from 0 to 1, x from the hip, height above the floor, foot angle]. */
 type SwingKey = [number, number, number, number]
 
 type Gait = {
   ground: Ground
-  /** Inclinación del piso en grados: el pie apoyado la sigue. */
+  /** Floor incline in degrees: the planted foot follows it. */
   tilt: number
   scale: number
-  /** Parte de la zancada con el pie apoyado: más de 0,5 es caminar; menos, hay un momento de vuelo. */
+  /** Share of the stride with the foot planted: more than 0.5 is walking; less, there is a moment of flight. */
   stance: number
-  /** Dónde apoya y dónde despega, medido desde la cadera. */
+  /** Where it lands and where it takes off, measured from the hip. */
   land: number
   off: number
   swing: SwingKey[]
-  /** Alto de la cadera sobre el tobillo apoyado, y cuánto sube y baja (positivo: baja a mitad del apoyo). */
+  /** Height of the hip above the planted ankle, and how much it rises and falls (positive: it drops at mid-stance). */
   hip: number
   bob: number
   torso: number
-  /** Balanceo del brazo y cuánto va doblado el codo. */
+  /** Arm swing and how bent the elbow is. */
   swingArm: number
   elbow: number
-  /** Ángulo del pie al tocar y al despegar. */
+  /** Foot angle on landing and on takeoff. */
   strike: number
   push: number
 }
 
 const HIP_X = 120
-/** Alto del talón al despegar. */
+/** Height of the heel on takeoff. */
 const HEEL_UP = 6
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
-/** Dónde está un tobillo (desde la cadera y sobre el piso) a la altura `t` de la zancada, y cómo va el pie. */
+/** Where an ankle is (from the hip and above the floor) at point `t` of the stride, and how the foot is angled. */
 function step(g: Gait, t: number): { dx: number; up: number; foot: number } {
   if (t <= g.stance + 1e-9) {
     const u = t / g.stance
@@ -63,14 +64,14 @@ function step(g: Gait, t: number): { dx: number; up: number; foot: number } {
   return { dx: mix(a[1], b[1], v), up: mix(a[2], b[2], v), foot: mix(a[3], b[3], v) }
 }
 
-/** La pose en el instante `t` (de 0 a 1): la pierna de acá apoya en 0 y la otra media zancada después. */
+/** The pose at instant `t` (from 0 to 1): the near leg lands at 0 and the other half a stride later. */
 function stride(g: Gait, t: number): Pose {
   const leg = (at: number) => {
     const s = step(g, at % 1)
     const x = HIP_X + s.dx
     return { spec: { to: [x, g.ground(x) - ANKLE - s.up] as Pt, bend: -1 as const }, foot: s.foot - g.tilt }
   }
-  /** El brazo va al revés que la pierna del mismo lado. */
+  /** The arm moves opposite to the leg on the same side. */
   const arm = (at: number): [number, number] => {
     const upper = 180 + g.swingArm * Math.cos(2 * Math.PI * at)
     return [upper, upper - g.elbow]
@@ -91,11 +92,11 @@ function stride(g: Gait, t: number): Pose {
 
 const strideOf = (g: Gait): Pose[] => Array.from({ length: KEYS }, (_, i) => stride(g, i / KEYS))
 
-/** `times` zancadas seguidas con las poses que empiezan en `first`. */
+/** `times` consecutive strides with the poses that start at `first`. */
 const run = (first: number, seconds: number, times: number, text: string): Phase[] =>
   Array.from({ length: KEYS * times }, (_, i) => ({ to: first + ((i + 1) % KEYS), seconds: seconds / KEYS, text, linear: true }))
 
-/* ── los pasos ── */
+/* ── the gaits ── */
 
 const walk: Gait = {
   ground: flat, tilt: 0, scale: 1, stance: 0.6, land: 21, off: -23,
@@ -112,14 +113,14 @@ const jog: Gait = {
   swing: [[0.2, -30, 24, 145], [0.45, -16, 34, 135], [0.65, 8, 26, 100], [0.85, 19, 14, 85]],
   hip: 77.5, bob: 3.5, torso: 8, swingArm: 32, elbow: 90, strike: 92, push: 125,
 }
-/** La carrera rápida: talón a la cola, rodilla arriba y brazada amplia. */
+/** The fast run: heel to the glutes, knee up and a wide arm swing. */
 const sprint: Gait = {
   ...jog, stance: 0.3, land: 14, off: -28,
   swing: [[0.2, -36, 40, 165], [0.42, -12, 50, 140], [0.65, 22, 42, 100], [0.84, 30, 24, 80]],
   torso: 13, swingArm: 55, elbow: 92,
 }
 
-/** El mismo paso en la cuesta, con la persona más chica para que entre. */
+/** The same gait on the slope, with the person smaller so that it fits. */
 function uphill(g: Gait, lean: number): Gait {
   const k = 0.8
   return {
@@ -131,7 +132,7 @@ function uphill(g: Gait, lean: number): Gait {
 
 const HILL: Gear = { kind: 'path', points: [[14, 178], [226, hill(226)], [226, 178]], width: 3, tone: 'floor' }
 
-/** La cinta en subida: la banda con sus rodillos, las patas y, adelante, la consola con la baranda. */
+/** The inclined treadmill: the belt with its rollers, the legs and, in front, the console with the handrail. */
 const TREADMILL: Gear[] = [
   { kind: 'path', points: [[50, hill(50) + 4], [184, hill(184) + 4]], width: 7 },
   { kind: 'disc', at: [50, hill(50) + 4], r: 5, solid: true },
@@ -146,7 +147,7 @@ const TREADMILL: Gear[] = [
 
 type Info = { name: string; cues: string[] }
 
-/** Una sola forma de andar, en bucle. */
+/** A single gait, in a loop. */
 function cycle({ name, cues }: Info, g: Gait, seconds: number, text: string, gear: Gear[] = [], still = 0): BodyFigure {
   return {
     name,
@@ -169,7 +170,7 @@ const easyJog = cycle(
   jog, 0.72, 'Trotá suave, pasos cortos', [], 8,
 )
 
-/* Un tramo trotando y otro caminando. */
+/* One stretch jogging and another walking. */
 const jogWalk: BodyFigure = {
   ...easyJog,
   name: 'Trote con pausas caminando',
@@ -207,11 +208,11 @@ const hillSprint = cycle(
   uphill(sprint, 6), 0.56, 'Subí fuerte, rodilla arriba', [HILL], 8,
 )
 
-/* De menos a más: tres pasos cada vez más largos y rápidos. */
-/** Entre el trote y la carrera rápida. */
+/* Building up: three gaits, each longer and faster. */
+/** Between the jog and the fast run. */
 const tempo: Gait = { ...sprint, land: 13, off: -23, swing: sprint.swing.map(([u, dx, up, foot]) => [u, dx * 0.82, up * 0.75, foot]), swingArm: 43, torso: 10 }
 const gears = [uphill(jog, 4), uphill(tempo, 5), uphill(sprint, 6)]
-/** Tres barras crecientes. */
+/** Three bars of increasing height. */
 const RISING: Gear[] = [[24, 8], [36, 18], [48, 28]].map(([x, h]) => ({ kind: 'path', points: [[x, 62], [x, 62 - h]], width: 6 }))
 
 const accelerations: BodyFigure = {
@@ -231,14 +232,14 @@ const accelerations: BodyFigure = {
   cues: ['De menos a más, sin salir a fondo de entrada.', 'Alargá el paso a medida que acelerás.', 'Volvé caminando.'],
 }
 
-/* ── marcha contra la pared ── */
+/* ── wall march ── */
 
-/** Inclinación del cuerpo: de la punta del pie a la cabeza en una línea. */
+/** Body lean: from the toes to the head in one line. */
 const LEAN = 36
 const WALL = 190
 const wallHip: Pt = [112, 176 - 6 - (LENGTHS.thigh + LENGTHS.shin - 0.3) * Math.cos((LEAN * Math.PI) / 180)]
 const support = { to: [wallHip[0] - (LENGTHS.thigh + LENGTHS.shin - 0.3) * Math.sin((LEAN * Math.PI) / 180), 170] as Pt, bend: -1 as const }
-/** La rodilla a la altura de la cadera y el pie colgando con la punta arriba. */
+/** The knee at hip height and the foot hanging with the toes up. */
 const raised = { to: [wallHip[0] + 30, wallHip[1] + 39] as Pt, bend: -1 as const }
 
 const marching = (near: 'up' | 'down', far: 'up' | 'down'): Pose => ({
@@ -272,9 +273,9 @@ const wallMarch: BodyFigure = {
   cues: ['De la cabeza al pie de apoyo en una línea.', 'La cadera no se hunde ni se va para atrás.', 'El pie que sube, con la punta hacia arriba.'],
 }
 
-/* ── en llano ── */
+/* ── on the flat ── */
 
-/** Dos formas de andar, un tramo de cada una, en bucle. */
+/** Two gaits, one stretch of each, in a loop. */
 function intervals(
   { name, cues }: Info,
   [first, seconds, times, text]: [Gait, number, number, string],
@@ -296,7 +297,7 @@ function intervals(
   }
 }
 
-/** El tramo alegre: zancada claramente más larga que la del trote, sin llegar al pique. */
+/** The lively stretch: a stride clearly longer than the jog's, without reaching a sprint. */
 const lively: Gait = { ...tempo, land: 18, off: -28, swing: sprint.swing.map(([u, dx, up, foot]) => [u, dx, up * 0.85, foot]), swingArm: 50, torso: 12 }
 
 const rhythmChanges = intervals(
@@ -328,9 +329,9 @@ const flatAccelerations: BodyFigure = {
   cues: ['De menos a más, sin salir a fondo de entrada.', 'Alargá el paso a medida que acelerás.', 'Frená de a poco.'],
 }
 
-/* ── piques cortos: salida inclinada que se va enderezando ── */
+/* ── short sprints: a leaning start that gradually straightens up ── */
 
-/** El arranque: cadera baja, tronco echado adelante y el pie empujando bien atrás. */
+/** The start: low hips, torso thrown forward and the foot pushing far behind. */
 const drive: Gait = {
   ...sprint, stance: 0.4, land: 2, off: -46,
   swing: [[0.25, -36, 18, 140], [0.5, -14, 24, 130], [0.7, 8, 30, 100], [0.86, 14, 16, 90]],
@@ -338,7 +339,7 @@ const drive: Gait = {
 }
 const braking: Gait = { ...jog, land: 18, off: -12, torso: 2, hip: 76, swingArm: 24 }
 
-/** Un paso intermedio entre dos formas de andar. */
+/** An intermediate gait between two others. */
 const between = (a: Gait, b: Gait, k: number): Gait => ({
   ...a,
   stance: mix(a.stance, b.stance, k), land: mix(a.land, b.land, k), off: mix(a.off, b.off, k),
@@ -347,7 +348,7 @@ const between = (a: Gait, b: Gait, k: number): Gait => ({
   swingArm: mix(a.swingArm, b.swingArm, k), strike: mix(a.strike, b.strike, k), push: mix(a.push, b.push, k),
 })
 
-/** Listos: un pie adelante, el otro atrás en punta y los brazos al revés. */
+/** Ready: one foot forward, the other back on its toes and the arms the opposite way. */
 const ready: Pose = {
   anchor: [HIP_X, 111], torso: 44, neck: 30,
   leg: { to: [HIP_X + 8, 176], bend: -1 }, foot: 90,
@@ -355,10 +356,10 @@ const ready: Pose = {
   arm: [222, 140], farArm: [140, 62],
 }
 
-/** Dos zancadas de salida: de `drive` a la carrera derecha. */
+/** Two starting strides: from `drive` to upright running. */
 const LAUNCH = 2 * KEYS
 const launch = Array.from({ length: LAUNCH }, (_, i) => stride(between(drive, sprint, Math.max(0, i / LAUNCH - 0.15) / 0.85), (i % KEYS) / KEYS))
-/** Dónde arrancan la salida, la carrera y el frenado en la lista de poses. */
+/** Where the start, the run and the braking begin in the list of poses. */
 const [GO, TOP, BRAKE] = [1, 1 + LAUNCH, 1 + LAUNCH + KEYS]
 
 const shortSprints: BodyFigure = {
@@ -373,15 +374,15 @@ const shortSprints: BodyFigure = {
     ...run(BRAKE, 0.6, 3, 'Frená en 10 a 15 metros'),
     { to: 0, seconds: 0.8, text: 'Volvé caminando a la salida' },
   ],
-  // el primer empujón: pierna de atrás estirada y la otra rodilla yendo adelante
+  // the first push: back leg straight and the other knee driving forward
   still: GO + 7,
   gear: [{ kind: 'path', points: [[70, 178], [70, 170]], width: 4 }],
   cues: ['Salí inclinado y empujá hacia atrás.', 'Enderezate de a poco, no de golpe.', 'Frená en 10 a 15 metros.'],
 }
 
-/* ── pique con cambio de dirección, visto desde arriba ── */
+/* ── sprint with a change of direction, seen from above ── */
 
-/** El recorrido: derecho hasta el punto de giro y de ahí a 45° hacia la derecha. */
+/** The course: straight to the turning point and from there at 45° to the right. */
 const TURN: Pt = [86, 106]
 const STRAIGHT = 80
 const START: Pt = [TURN[0], TURN[1] + STRAIGHT]
@@ -392,11 +393,11 @@ function path(s: number): Spot {
   const d = s - STRAIGHT
   return { at: [TURN[0] + d * DIAGONAL, TURN[1] - d * DIAGONAL], heading: [DIAGONAL, -DIAGONAL] }
 }
-/** Un punto corrido desde `from`: `ahead` hacia donde se mira y `aside` hacia la derecha. */
+/** A point offset from `from`: `ahead` toward the facing direction and `aside` toward the right. */
 const shift = (from: Pt, [hx, hy]: Pt, ahead: number, aside: number): Pt => [from[0] + hx * ahead - hy * aside, from[1] + hy * ahead + hx * aside]
 
 type Print = { s: number; side: 1 | -1 }
-/** Las pisadas: largas, cortas antes del giro, el pie de afuera (izquierdo) planta y sale abierto. */
+/** The footfalls: long, then short before the turn, the outside (left) foot plants and leaves at a wide angle. */
 const PRINTS: Print[] = [
   { s: 0, side: -1 }, { s: 0, side: 1 },
   { s: 24, side: -1 }, { s: 46, side: 1 }, { s: 60, side: -1 }, { s: 70, side: 1 }, { s: 80, side: -1 },
@@ -408,7 +409,7 @@ const printAt = ({ s, side }: Print, plant = false) => {
   return { at: shift(at, heading, 0, side * (plant ? 20 : 11)), heading }
 }
 
-/** La persona al llegar a la pisada `i`: cada pie en su última huella. */
+/** The person on reaching footfall `i`: each foot on its latest print. */
 function runner(i: number): Shape[] {
   const last = (side: 1 | -1) => {
     let k = i
@@ -418,10 +419,10 @@ function runner(i: number): Shape[] {
   const [left, right] = [last(-1), last(1)]
   const s = (left.s + right.s) / 2
   const { at } = path(s)
-  // en el giro, los hombros quedan a mitad de camino
+  // in the turn, the shoulders are halfway round
   const heading: Pt = i === PLANT ? [Math.sin(Math.PI / 8), -Math.cos(Math.PI / 8)] : path(s).heading
   const foot = (p: { at: Pt; heading: Pt }) => [shift(p.at, p.heading, -7, 0), shift(p.at, p.heading, 9, 0)]
-  /** El brazo va al revés que el pie del mismo lado. */
+  /** The arm moves opposite to the foot on the same side. */
   const swing = Math.max(-15, Math.min(15, (right.s - left.s) * 0.7))
   const arm = (side: 1 | -1) => stroke('body', 4, shift(at, heading, 0, side * 16), shift(at, heading, -side * swing, side * 21))
   return [
@@ -433,13 +434,13 @@ function runner(i: number): Shape[] {
     arm(-1),
     arm(1),
     ring('body', 3, at, 9, 'surface'),
-    // la nariz: hacia dónde mira
+    // the nose: where the person is facing
     stroke('body', 3, shift(at, heading, 10, -3), shift(at, heading, 14, 0), shift(at, heading, 10, 3)),
   ]
 }
 
 const court: Shape[] = [
-  // por dónde va, y seguir derecho (para que se vea cuánto se abre)
+  // where the path goes, and straight ahead (to show how wide it turns)
   { ...stroke('gear', 2, START, TURN, shift(TURN, [DIAGONAL, -DIAGONAL], 92, 0)), dash: '4 6' } as Shape,
   { ...stroke('floor', 2, TURN, [TURN[0], 30]), dash: '4 6' } as Shape,
   stroke('care', 2, ...[0, 9, 18, 27, 36, 45].map((a): Pt => [TURN[0] + 40 * Math.sin((a * Math.PI) / 180), TURN[1] - 40 * Math.cos((a * Math.PI) / 180)])),
@@ -450,7 +451,7 @@ const court: Shape[] = [
   arrow(shift(TURN, [DIAGONAL, -DIAGONAL], 92, 0), shift(TURN, [DIAGONAL, -DIAGONAL], 112, 0), 'gear'),
 ]
 
-/** Una pose por pisada, desde la primera zancada. */
+/** One pose per footfall, from the first stride. */
 const steps = PRINTS.slice(1).map((_, i) => [...court, ...runner(i + 1)])
 const stepText = (i: number) => (i < 3 ? 'Corré derecho' : i < PLANT ? 'Bajá la cadera, pasos cortos' : i === PLANT ? 'Plantá el pie de afuera' : 'Salí abierto, a 45°')
 
@@ -474,7 +475,7 @@ const openCut: SketchFigure = {
   cues: ['Bajá la cadera y dá pasos cortos antes de girar.', 'Girá abierto: 45°, no más cerrado.', 'Empujá con el pie de afuera.'],
 }
 
-/* ── marcha en el lugar ── */
+/* ── marching in place ── */
 
 const knees = (near: boolean, far: boolean): Pose => {
   const up: [number, number] = [-6, -92]
@@ -508,7 +509,7 @@ const highKnees: BodyFigure = {
   cues: ['Tronco derecho, sin irte para atrás.', 'Pisá suave con la punta del pie.', 'Brazos a 90°, cruzados con las piernas.'],
 }
 
-/* ── caminar con pendiente ── */
+/* ── walking on an incline ── */
 
 const climbing = cycle(
   { name: 'Caminata rápida en cinta inclinada', cues: ['Paso largo, sin llegar a trotar.', 'Tronco apenas adelante, desde los tobillos.', 'No te cuelgues de la baranda.'] },

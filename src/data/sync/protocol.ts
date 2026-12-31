@@ -1,10 +1,10 @@
 /**
- * El intercambio con `POST /api/sync`. El servidor respeta exactamente esto (ver `server/sync/`).
- * Los campos van en camelCase y los opcionales vacíos se omiten: nunca viajan como `null`.
+ * The exchange with `POST /api/sync`. The server respects exactly this (see `server/sync/`).
+ * The fields are in camelCase and empty optional ones are omitted: they never travel as `null`.
  */
 import type { SyncedTable } from './track'
 
-/** `figures` todavía no existe en este dispositivo: sus novedades se ignoran hasta que se agregue la tabla. */
+/** `figures` does not exist on this device yet: its changes are ignored until the table is added. */
 export type TableName = SyncedTable | 'figures'
 export type Row = { id: string; updatedAt: string }
 export type Change =
@@ -13,19 +13,19 @@ export type Change =
 export type SyncRequest = {
   schema: 1
   cursor: number
-  changes: Change[] // hasta 200 cambios
-  /** El identificador del servidor que este dispositivo conoce; sin él la primera vez. */
+  changes: Change[] // up to 200 changes
+  /** The server identifier this device knows; without it the first time. */
   serverId?: string
 }
 export type SyncResponse = {
   serverId: string
   /**
-   * La base del servidor no es la que el dispositivo conocía (o volvió atrás): no se aplicó nada. Hay que poner el
-   * cursor en 0 y volver a subir todo.
+   * The server database is not the one the device knew (or went back): nothing was applied. The cursor has to be
+   * set to 0 and everything uploaded again.
    */
   reset?: boolean
   cursor: number
-  changes: Change[] // hasta 500 novedades, más las versiones del servidor de lo que llegó viejo
+  changes: Change[] // up to 500 updates, plus the server's versions of what arrived stale
   hasMore: boolean
   rejected: Array<{ table: TableName; id: string; reason: string }>
 }

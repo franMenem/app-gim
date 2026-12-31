@@ -11,10 +11,10 @@ import { openMeals } from './dietView'
 import { SAVE_FAILED } from './useDietAction'
 
 const CHOICE = 'dietaElegida'
-/** Después de anotar desde la guía, los botones no responden este rato: un toque doble no anota otra cosa. */
+/** After logging from the guide, the buttons do not respond for this long: a double tap does not log something else. */
 const LOCK_MS = 600
 
-/** Lo elegido a mano, por fecha. Sin almacenamiento vale mientras la pantalla está abierta. */
+/** What was chosen by hand, by date. Without storage it holds while the screen is open. */
 function storedChoices(): Record<string, DietChoice> {
   try {
     return JSON.parse(localStorage.getItem(CHOICE) ?? '{}') as Record<string, DietChoice>
@@ -23,7 +23,7 @@ function storedChoices(): Record<string, DietChoice> {
   }
 }
 
-/** La dieta como guía del día que se está viendo. */
+/** The diet as a guide for the day being viewed. */
 export function useDietGuide(day: string, entries: FoodEntry[] | undefined, marks: FoodMark[] | undefined) {
   const { food } = useRepos()
   const days = useDietDays()
@@ -31,7 +31,7 @@ export function useDietGuide(day: string, entries: FoodEntry[] | undefined, mark
   const [choices, setChoices] = useState(storedChoices)
   const [, redraw] = useState(0)
   const [failed, setFailed] = useState<{ day: string; meal: Meal }>()
-  // la tarjeta del día conserva el alto que tenía antes del primer toque: si se achica, los botones no suben
+  // the day card keeps the height it had before the first tap: if it shrinks, the buttons do not move up
   const card = useRef<HTMLDivElement>(null)
   const [held, setHeld] = useState<{ day: string; height: number }>()
   const locked = useRef(0)
@@ -45,7 +45,7 @@ export function useDietGuide(day: string, entries: FoodEntry[] | undefined, mark
   }, [entries, marks])
 
   const dietDay = days && dietDayFor(days, day, choices[day])
-  // espera los alimentos propios: no muestra la copia y después el valor nuevo
+  // waits for the custom foods: it does not show the copy and then the new value
   const foods = customs && foodOptions(FOODS, customs)
   const ready = dietDay && foods && entries && marks ? { dietDay, foods, entries, marks } : undefined
   const open = ready && openMeals(`${day}|${ready.dietDay.id}`, () => new Map(MEALS.map(({ id }) => [
@@ -77,7 +77,7 @@ export function useDietGuide(day: string, entries: FoodEntry[] | undefined, mark
       try {
         localStorage.setItem(CHOICE, JSON.stringify(next))
       } catch {
-        // queda en memoria
+        // it stays in memory
       }
       setChoices(next)
     },
@@ -85,7 +85,7 @@ export function useDietGuide(day: string, entries: FoodEntry[] | undefined, mark
     cardHeight: held?.day === day ? held.height : undefined,
     failure: (meal: Meal) => (failed?.day === day && failed.meal === meal ? SAVE_FAILED : undefined),
     anyOpen: ready !== undefined && MEALS.some(({ id }) => open!.get(id) && optionsOf(ready.dietDay, id).length > 0),
-    /** Lo que necesita el bloque de una comida; `undefined` si no tiene nada cargado. */
+    /** What a meal's block needs; `undefined` if it has nothing loaded. */
     meal(meal: Meal) {
       if (!ready) return undefined
       const options = optionsOf(ready.dietDay, meal)

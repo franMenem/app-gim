@@ -1,6 +1,6 @@
 import { BackLink } from './BackLink'
 
-/** Volver y título de las pantallas que se abren desde otra. `pop`, como en `BackLink`. */
+/** Back and title of the screens opened from another one. `pop`, as in `BackLink`. */
 export function ScreenHeader({ title, back, backLabel, pop }: { title: string; back: string; backLabel: string; pop?: boolean }) {
   return (
     <header className="-ml-2.5 flex items-center gap-1">

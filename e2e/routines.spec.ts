@@ -3,8 +3,8 @@ import type { ChildProcess } from 'node:child_process'
 import { closeDevices, Device, enterAs, importRoutine, kill, startApi } from './support'
 
 /*
- * Mis rutinas a tamaño iPhone: usar y borrar una guardada. Los toques dobles van por coordenadas, así caen en lo que
- * quedó debajo del dedo, como en el teléfono. Datos inventados.
+ * "Mis rutinas" at iPhone size: using and deleting a saved one. Double taps go by coordinates, so they land on whatever
+ * ended up under the finger, as on the phone. Made-up data.
  */
 test.setTimeout(120_000)
 
@@ -28,27 +28,27 @@ const routine = (name: string) => ({
   buffer: Buffer.from('dia,bloque,ejercicio,series,reps\nLunes,Fuerza,Sentadilla,3,5\n'),
 })
 
-/** El centro del elemento, en la pantalla. */
+/** The centre of the element, on the screen. */
 async function centre(target: Locator): Promise<{ x: number; y: number }> {
   const box = (await target.boundingBox())!
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-/** Desplaza la página hasta que el centro del elemento quede a la altura `y` de la pantalla. */
+/** Scrolls the page until the centre of the element is at height `y` of the screen. */
 const placeAt = (target: Locator, y: number) =>
   target.evaluate((element, to) => {
     const box = element.getBoundingClientRect()
     window.scrollBy(0, box.top + box.height / 2 - to)
   }, y)
 
-/** Dos toques seguidos en el mismo punto, con lo del primero ya dibujado cuando llega el segundo. */
+/** Two taps in a row at the same point, with the effect of the first already drawn when the second arrives. */
 async function doubleTap(page: Page, point: { x: number; y: number }) {
   await page.touchscreen.tap(point.x, point.y)
   await page.waitForTimeout(150)
   await page.touchscreen.tap(point.x, point.y)
 }
 
-/** Más que `DOUBLE_TAP_MS`. */
+/** More than `DOUBLE_TAP_MS`. */
 const pause = (page: Page) => page.waitForTimeout(800)
 
 const card = (page: Page) => page.getByRole('region', { name: 'Rutina en uso' }).getByRole('heading', { level: 2 })
@@ -62,8 +62,8 @@ test('usar desde abajo de la lista, borrar una guardada y ningún toque doble to
   await expect(card(page)).toHaveText('Inventada 9')
   await expect(saved(page)).toHaveCount(8)
 
-  // usar desde abajo de la lista: sube, avisa, y el segundo toque no toca lo que quedó debajo. El "Usar" se deja
-  // donde va a quedar "Más opciones" de la tarjeta, que el aviso baja unos 69 px
+  // use from the bottom of the list: it moves up, shows a notice, and the second tap does not touch what ended up
+  // underneath. The "Usar" is left where the card's "Más opciones" will be, which the notice pushes down about 69 px
   const more = page.getByRole('button', { name: 'Más opciones' })
   const spot = (await centre(more)).y + 69
   const use = page.getByRole('button', { name: 'Usar Inventada 3' })
@@ -78,11 +78,11 @@ test('usar desde abajo de la lista, borrar una guardada y ningún toque doble to
   await expect(page).toHaveURL(/\/rutinas$/)
   await expect(card(page)).toHaveText('Inventada 3')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  // el segundo toque cayó de verdad sobre "Más opciones", y no la abrió
+  // the second tap really landed on "Más opciones", and did not open it
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.ariaLabel, point)).toBe('Más opciones')
   await expect(more).toHaveAttribute('aria-expanded', 'false')
 
-  // toque doble en el tachito, puesto arriba: el segundo cae en el fondo de la hoja y no la cierra
+  // double tap on the trash button, placed at the top: the second lands on the sheet's backdrop and does not close it
   const trash = page.getByRole('button', { name: 'Borrar Inventada 5' })
   await placeAt(trash, 120)
   await doubleTap(page, await centre(trash))
@@ -92,14 +92,14 @@ test('usar desde abajo de la lista, borrar una guardada y ningún toque doble to
   await pause(page)
   await expect(dialog).toBeVisible()
 
-  // toque doble en "Cancelar": el segundo caería en el menú de abajo
+  // double tap on "Cancelar": the second would land on the bottom menu
   await doubleTap(page, await centre(dialog.getByRole('button', { name: 'Cancelar' })))
   await expect(dialog).toHaveCount(0)
   await pause(page)
   await expect(page).toHaveURL(/\/rutinas$/)
   await expect(saved(page)).toHaveCount(8)
 
-  // toque doble en "Sí, borrar", con el "Usar" de otra guardada justo debajo
+  // double tap on "Sí, borrar", with the "Usar" of another saved one right underneath
   await trash.click()
   await expect(dialog).toBeVisible()
   await pause(page)

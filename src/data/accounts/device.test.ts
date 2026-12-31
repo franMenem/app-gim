@@ -5,7 +5,7 @@ import {
 
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 
-/** Un `localStorage` que tira en todo, como puede hacer Safari. */
+/** A `localStorage` that throws on everything, as Safari can. */
 const broken = new Proxy({} as Storage, { get: () => () => { throw new DOMException('no', 'SecurityError') } })
 
 afterEach(() => {

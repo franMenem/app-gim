@@ -6,7 +6,7 @@ import { renderScreen, repos, resetDb } from '../../test/renderScreen'
 
 const render = () => renderScreen('/avisos/historial', { '/avisos/historial': <ReminderHistory /> })
 
-/** Marca `name` en `day` a las `hour`:`minute`. */
+/** Marks `name` on `day` at `hour`:`minute`. */
 async function taken(id: string, day: string, hour = 9, minute = 4) {
   const [y, m, d] = day.split('-').map(Number)
   vi.setSystemTime(new Date(y, m - 1, d, hour, minute))
@@ -58,7 +58,7 @@ test('el calendario empieza en lunes', async () => {
   render()
   await month('Diciembre')
   const grid = (await screen.findByRole('img', { name: '1: sin tomar' })).parentElement!
-  // 7 encabezados y, como el 1 de diciembre de 2026 es martes, un hueco
+  // 7 headers and, since 1 December 2026 is a Tuesday, one gap
   expect([...grid.children].slice(0, 7).map(c => c.textContent)).toEqual(['L', 'M', 'M', 'J', 'V', 'S', 'D'])
   expect(grid.children[7]).toBeEmptyDOMElement()
   expect(grid.children[8]).toBe(cell('1: sin tomar'))
@@ -95,7 +95,7 @@ test('sin elegir nada, al cambiar de mes queda el que se estaba viendo', async (
   await month('Diciembre')
   await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
   await month('Noviembre')
-  expect(await screen.findByRole('button', { name: 'Creatina' })).toBeInTheDocument() // borrado, con lo tomado
+  expect(await screen.findByRole('button', { name: 'Creatina' })).toBeInTheDocument() // deleted, with what was taken
   expect(screen.getByRole('button', { name: 'Omega 3' })).toHaveAttribute('aria-pressed', 'true')
 })
 

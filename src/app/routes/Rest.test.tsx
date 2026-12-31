@@ -28,7 +28,7 @@ let session: Session
 let squat: RoutineItem, jump: RoutineItem, press: RoutineItem, plank: RoutineItem
 let vibrate: ReturnType<typeof vi.fn>
 
-/** El reloj y los intervalos se controlan a mano; los timeouts siguen reales para no frenar la base de datos. */
+/** The clock and intervals are controlled by hand; timeouts stay real so as not to stall the database. */
 const useClock = () => vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
 const advance = (ms: number) => act(async () => { vi.advanceTimersByTime(ms) })
 
@@ -37,7 +37,7 @@ async function startRest(seconds: number, total = seconds) {
   await repos.meta.set('restFor', String(total))
 }
 
-/** Cada serie se hace un segundo después de la anterior: la última registrada es la que acaba de hacerse. */
+/** Each set is done one second after the previous one: the last one logged is the one just done. */
 let clock = 0
 async function logSet(item: RoutineItem, setNumber: number, values: object = {}, name = item.name) {
   const doneAt = new Date(Date.UTC(2026, 9, 21, 10, 0, 0) + clock++ * 1000).toISOString()
@@ -77,7 +77,7 @@ describe('cuenta regresiva', () => {
     expect(await screen.findByText('1:47')).toBeInTheDocument()
     expect(screen.getByText('de 3:00')).toBeInTheDocument()
 
-    // el reloj salta de golpe (app en segundo plano): el tiempo sale de la hora de fin, no de contar ticks
+    // the clock jumps all at once (app in the background): the time comes from the end time, not from counting ticks
     await advance(60_000)
     expect(screen.getByText('0:47')).toBeInTheDocument()
     await advance(46_000)
@@ -93,7 +93,7 @@ describe('cuenta regresiva', () => {
   test('al volver a abrir la app con restEndAt guardado muestra el tiempo que queda', async () => {
     useClock()
     await startRest(107, 180)
-    await advance(30_000) // la app estuvo cerrada medio minuto
+    await advance(30_000) // the app was closed for half a minute
     renderRest()
     expect(await screen.findByText('1:17')).toBeInTheDocument()
     expect(screen.getByText('de 3:00')).toBeInTheDocument()
@@ -120,7 +120,7 @@ describe('cuenta regresiva', () => {
       const { currentPath } = renderRest()
       await waitFor(() => expect(readMeta).toHaveBeenCalledWith('restEndAt'))
       await act(() => Promise.all(readMeta.mock.results.map((r) => r.value)))
-      await act(() => new Promise((resolve) => setTimeout(resolve, 600))) // más de dos ticks, ya con el fin leído
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600))) // more than two ticks, with the end already read
       expect(currentPath()).toBe('/descanso')
       expect(await repos.meta.get('restEndAt')).toBeDefined()
 
@@ -172,7 +172,7 @@ describe('cuenta regresiva', () => {
     await user.click(screen.getByRole('button', { name: '−15 s' }))
     expect(await screen.findByText('1:47')).toBeInTheDocument()
 
-    await advance(100_000) // quedan 7 s
+    await advance(100_000) // 7 s left
     expect(screen.getByText('0:07')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '−15 s' }))
     expect(await screen.findByText('0:00')).toBeInTheDocument()
@@ -280,7 +280,7 @@ describe('contexto y lo que sigue', () => {
     expect(screen.getByText('Lunes · Gym A · 0 min')).toBeInTheDocument()
     const next = screen.getByRole('region', { name: 'Lo que sigue' })
     expect(within(next).getByText('A1 Back Squat · serie 4')).toBeInTheDocument()
-    expect(await within(next).findByText('72,5 kg × 5')).toBeInTheDocument() // la serie 4 toma la última de la sesión anterior
+    expect(await within(next).findByText('72,5 kg × 5')).toBeInTheDocument() // set 4 takes the last one of the previous session
     expect(await within(next).findByText('Excéntrico 3 seg.')).toBeInTheDocument()
   })
 
@@ -306,7 +306,7 @@ describe('contexto y lo que sigue', () => {
     expect(await screen.findByText('Par A · vuelta 1 de 4')).toBeInTheDocument()
     const next = screen.getByRole('region', { name: 'Lo que sigue' })
     expect(within(next).getByText('A2 Box Jump · serie 1')).toBeInTheDocument()
-    expect(await within(next).findByText('× 3')).toBeInTheDocument() // repeticiones de "reps" sin historial, sin peso
+    expect(await within(next).findByText('× 3')).toBeInTheDocument() // reps from "reps" without history, without weight
   })
 
   test('un ejercicio suelto dice qué serie hizo, y un ejercicio con tiempo muestra segundos', async () => {
@@ -344,7 +344,7 @@ describe('contexto y lo que sigue', () => {
 
     const next = await screen.findByRole('region', { name: 'Lo que sigue' })
     expect(await within(next).findByText('Plancha · serie 1')).toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, 50)) // la precarga se resuelve de forma asíncrona
+    await new Promise((resolve) => setTimeout(resolve, 50)) // the prefill resolves asynchronously
     expect(next.textContent).toBe('Lo que siguePlancha · serie 1')
   })
 
@@ -360,7 +360,7 @@ describe('contexto y lo que sigue', () => {
 
 describe('con otra rutina activa', () => {
   test('el descanso muestra el día y lo que sigue de la rutina de la sesión', async () => {
-    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+    await repos.routines.importDraft(draft(), 'Otra rutina') // remains active
     await logSet(squat, 1)
     await startRest(20)
     renderRest()
@@ -370,7 +370,7 @@ describe('con otra rutina activa', () => {
 })
 
 describe('carga por porcentaje del RM', () => {
-  /** La última vez se hizo 60 kg × 8. */
+  /** The last time, 60 kg × 8 was done. */
   async function lastTime() {
     const earlier: Session = { ...session, id: crypto.randomUUID(), startedAt: '2026-10-06T10:00:00.000Z', finishedAt: '2026-10-06T11:00:00.000Z', overrides: { swaps: {}, joins: [] } }
     await db.sessions.add(earlier)
@@ -390,7 +390,7 @@ describe('carga por porcentaje del RM', () => {
   test('con un porcentaje por serie, "Lo que sigue" muestra el peso de esa serie', async () => {
     await db.routineItems.update(squat.id, { targetLoad: '70/75/80%' })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
-    // el par alterna: después de la vuelta 1 sigue la serie 2 de la sentadilla
+    // the pair alternates: after round 1 comes set 2 of the squat
     await logSet(squat, 1, { weightKg: 42.5 })
     await logSet(jump, 1)
     await startRest(60)

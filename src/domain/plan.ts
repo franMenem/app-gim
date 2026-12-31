@@ -5,7 +5,9 @@ export type PlannedSet = { itemId: string; setNumber: number }
 
 type Draft = Unit & { firstPosition: number }
 
-/** Ids de `overrides.joins` que existen en el día, sin repetir entre grupos; descarta los grupos que quedan con menos de 2. */
+/**
+ * Ids of `overrides.joins` that exist in the day, not repeated across groups; drops the groups left with fewer than 2.
+ */
 function usableJoins(joins: string[][], byId: Map<string, RoutineItem>): string[][] {
   const claimed = new Set<string>()
   const groups: string[][] = []
@@ -26,7 +28,7 @@ export function buildUnits(items: RoutineItem[], overrides: SessionOverrides): U
 
   const drafts: Draft[] = []
 
-  // Unidades del archivo: ejercicios sueltos y filas consecutivas del mismo bloque con el mismo groupKey.
+  // Units from the file: standalone exercises and consecutive rows of the same block with the same groupKey.
   let open: { groupKey: string; draft: Draft } | undefined
   for (const item of sorted) {
     if (joined.has(item.id)) { open = undefined; continue }
@@ -40,7 +42,7 @@ export function buildUnits(items: RoutineItem[], overrides: SessionOverrides): U
     open = item.groupKey ? { groupKey: item.groupKey, draft } : undefined
   }
 
-  // Grupos armados en la sesión: ocupan el lugar del primero de sus ejercicios según position.
+  // Groups made in the session: they take the place of the first of their exercises by position.
   for (const ids of groups) {
     const first = ids.map((id) => byId.get(id)!).reduce((a, b) => (b.position < a.position ? b : a))
     drafts.push({ kind: 'sessionGroup', block: first.block, itemIds: [...ids], firstPosition: first.position })
@@ -54,7 +56,7 @@ export function buildUnits(items: RoutineItem[], overrides: SessionOverrides): U
     .map(({ kind, block, itemIds }) => ({ kind, block, itemIds }))
 }
 
-/** Serie 1 de cada ejercicio, luego la 2 de cada uno, etc.; los que ya no tienen esa serie se saltean. */
+/** Set 1 of each exercise, then set 2 of each, and so on; those that no longer have that set are skipped. */
 export function unitSetOrder(unit: Unit, itemsById: Map<string, RoutineItem>): PlannedSet[] {
   const members = unit.itemIds.flatMap((id) => { const item = itemsById.get(id); return item ? [item] : [] })
   const rounds = Math.max(0, ...members.map((m) => m.sets))
@@ -74,13 +76,13 @@ export function nextSet(units: Unit[], itemsById: Map<string, RoutineItem>, logs
   return null
 }
 
-/** Segundos de descanso que corresponden después de tildar `done`; undefined = sin cronómetro. */
+/** Seconds of rest that apply after ticking off `done`; undefined = no timer. */
 export function restAfter(done: PlannedSet, unit: Unit, itemsById: Map<string, RoutineItem>): number | undefined {
   const doneItem = itemsById.get(done.itemId)
   if (!doneItem) return undefined
   if (unit.kind !== 'sessionGroup') return doneItem.restSeconds
 
-  // Superserie armada en la sesión: solo se descansa al cerrar la vuelta, con el mayor descanso de esa vuelta.
+  // Superset made in the session: you only rest on closing the round, with the longest rest of that round.
   const inRound = unit.itemIds.flatMap((id) => {
     const item = itemsById.get(id)
     return item && item.sets >= done.setNumber ? [item] : []

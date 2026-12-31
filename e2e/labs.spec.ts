@@ -5,9 +5,9 @@ import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import { closeDevices, count, Device, enterAs, kill, noSideScroll, rows, sized, startApi, uploaded } from './support'
 
 /*
- * Un análisis de punta a punta: 40 renglones cargados a mano, la app cerrada a la mitad, guardado sin señal, comparado
- * con el anterior y borrado hasta que la base no conserva ningún valor. Todos los datos son inventados.
- * Puertos propios (cómo se arma, en `support.ts`).
+ * A lab report end to end: 40 rows entered by hand, the app closed halfway, saved offline, compared
+ * with the previous one and deleted until the database keeps no value at all. All data is made up.
+ * Its own ports (the setup is in `support.ts`).
  */
 test.setTimeout(180_000)
 
@@ -24,7 +24,7 @@ test.afterEach(async () => {
   await kill(api)
 })
 
-/** Lo que guarda la base del servidor de cada análisis, borrado o no. */
+/** What the server database stores for each lab report, deleted or not. */
 function serverRows(url: string): Array<Record<string, unknown>> {
   const query = `
 import json, sys, psycopg
@@ -35,7 +35,7 @@ with psycopg.connect(sys.argv[1], row_factory=dict_row) as conn:
   return JSON.parse(execFileSync('uv', ['run', 'python', '-c', query, url], { encoding: 'utf8' }))
 }
 
-/** Recién cerrada una hoja, se ignora el toque que llega como parte del mismo gesto. */
+/** Right after a bottom sheet closes, the tap that arrives as part of the same gesture is ignored. */
 const afterSheet = (page: Page) => page.waitForTimeout(DOUBLE_TAP_MS)
 
 async function fillRow(page: Page, fields: Record<string, string>): Promise<void> {
@@ -77,7 +77,7 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   await start(iphone.page, '2026-12-14')
   await fillRow(iphone.page, glucose('112'))
   for (let i = 2; i <= 20; i++) await fillRow(iphone.page, { Nombre: name(i), Valor: String(i), [REFERENCE]: 'hasta 50' })
-  // el renglón 21 queda a medio escribir y la app se cierra
+  // row 21 is left half written and the app is closed
   await iphone.page.getByRole('button', { name: 'Agregar resultado' }).click()
   await iphone.page.getByLabel('Nombre', { exact: true }).pressSequentially('Anali')
   await expect.poll(async () => JSON.parse(String((await rows(iphone.page, 'meta')).find((m) => m.key === 'labDraft')?.value ?? '{}')).results?.[20]?.name).toBe('Anali')
@@ -96,7 +96,7 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   await iphone.page.getByRole('button', { name: 'Guardar', exact: true }).click()
   for (let i = 22; i < ROWS; i++) await fillRow(iphone.page, { Nombre: name(i), Valor: String(i), [REFERENCE]: 'hasta 50' })
   await iphone.page.getByRole('button', { name: 'Agregar resultado' }).click()
-  // con 39 renglones atrás, cada tecla redibuja y guarda el borrador: tiene que seguir fluido
+  // with 39 rows behind, every keystroke redraws and saves the draft: it has to stay smooth
   const began = Date.now()
   await iphone.page.getByLabel('Nombre', { exact: true }).pressSequentially(name(ROWS))
   const perKey = (Date.now() - began) / name(ROWS).length
@@ -136,17 +136,17 @@ test('40 renglones, cerrar a la mitad, guardar sin señal, comparar y borrar sin
   await uploaded(iphone.page)
   await expect.poll(() => serverRows(url)[1].deleted_at).not.toBeNull()
   expect(serverRows(url)[1]).toMatchObject({ day: null, lab: null, note: null, source: null, results: null })
-  // el otro queda entero
+  // the other one stays whole
   expect(serverRows(url)[0].results).toHaveLength(1)
   expect(await rows(iphone.page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
 
-  // en otro dispositivo el borrado llega sin valores
+  // on another device the deletion arrives without values
   const computer = await Device.open(browser, 'computer', 4411, API)
   await enterAs(computer.page, 'duenia')
   expect((await rows(computer.page, 'labReports')).map((r) => r.day)).toEqual(['2026-06-02'])
 })
 
-/** Un análisis entero cargado a mano, desde Cuenta. */
+/** A whole lab report entered by hand, from "Cuenta". */
 async function loadReport(page: Page, day: string, lab: string, results: Array<Record<string, string>>): Promise<void> {
   await openList(page)
   await start(page, day, lab)
@@ -161,7 +161,7 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   api = await startApi(API_PORT, { URL_FILE: urlFile })
   const url = readFileSync(urlFile, 'utf8')
   const iphone = await Device.open(browser, 'iphone', 4410, API, undefined, sized(390, 664))
-  // el portapapeles de este WebKit sin pantalla no se puede leer: se anota lo que la app manda
+  // the clipboard of this headless WebKit cannot be read: what the app sends is recorded
   await iphone.page.context().addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void localStorage.setItem('copiado', text) } })
   })
@@ -183,7 +183,7 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
 
   await iphone.page.getByRole('link', { name: 'Volver al análisis' }).click()
   await iphone.page.getByRole('button', { name: 'Para la consulta' }).click()
-  // el botón está abajo de todo: la pantalla tiene que abrir desde arriba
+  // the button is at the very bottom: the screen has to open from the top
   await expect(iphone.page.getByRole('heading', { name: 'Para la consulta' })).toBeInViewport()
   await iphone.page.getByRole('checkbox', { name: /Hace falta repetir/ }).uncheck()
   await iphone.page.getByLabel('Tu pregunta').fill('¿Puedo entrenar igual?')
@@ -196,13 +196,14 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   ].join('\n'))
   await noSideScroll(iphone.page, 'consulta')
 
-  // la pregunta propia es la nota del análisis, y llega al servidor
+  // the user's own question is the lab report's note, and it reaches the server
   await iphone.page.goto('/cuenta')
   await iphone.page.getByRole('button', { name: 'Sincronizar ahora' }).click()
   await uploaded(iphone.page)
   await expect.poll(() => serverRows(url)[1]?.note).toBe('¿Puedo entrenar igual?')
 
-  // la pregunta se cambia en otra pestaña mientras se escribe en esta: ni el gesto de atrás sale sin preguntar
+  // the question is changed in another tab while it is being typed in this one: not even the back gesture leaves
+  // without asking
   await openList(iphone.page)
   await iphone.page.getByRole('link', { name: /14\/12\/2026/ }).click()
   await iphone.page.getByRole('button', { name: 'Para la consulta' }).click()
@@ -221,11 +222,11 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   await asked.getByRole('button', { name: 'Guardar la mía y salir' }).click()
   await expect(iphone.page).toHaveURL(/\/analisis\/[^/]+$/)
   await expect(iphone.page.getByText('La mía')).toBeVisible()
-  // sin entradas de más: un solo paso atrás lleva a la lista
+  // no extra entries: a single step back leads to the list
   await iphone.page.goBack()
   await expect(iphone.page).toHaveURL(/\/analisis$/)
 
-  // marcas de eje largas, con las letras de verdad: nada queda fuera del dibujo ni un valor encima del eje
+  // long axis ticks, with the real fonts: nothing ends up outside the drawing nor a value on top of the axis
   const platelets = (value: string) => ({ Nombre: 'Plaquetas', Valor: value, Unidad: '/mm³', [REFERENCE]: '150000 a 400000' })
   await loadReport(iphone.page, '2026-03-02', LAB, [platelets('250000')])
   await loadReport(iphone.page, '2026-12-20', LAB, [platelets('1250000')])
@@ -234,7 +235,7 @@ test('dos laboratorios con unidades distintas se ven juntos, y las preguntas se 
   expect(await outsideChart(iphone.page)).toEqual([])
 })
 
-/** Lo que en el gráfico queda fuera del SVG, o un valor que pisa las marcas del eje. */
+/** What in the chart ends up outside the SVG, or a value that covers the axis ticks. */
 function outsideChart(page: Page): Promise<string[]> {
   return page.getByRole('img', { name: /^Gráfico de/ }).evaluate(async (svg: Element) => {
     await document.fonts.ready

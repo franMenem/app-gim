@@ -8,7 +8,7 @@ import type { WaterGoal, WaterLog } from '../../domain/types'
 const now = () => new Date().toISOString()
 
 export function createWaterRepo(db: GymDb): WaterRepo {
-  /** Reemplaza la fila de `waterGoals` de ese `id`; va dentro de la transacción. */
+  /** Replaces the `waterGoals` row of that `id`; runs inside the transaction. */
   async function putGoal(id: string, fields: Pick<WaterGoal, 'ml' | 'glassMl' | 'bottleMl'>): Promise<void> {
     const stored = await db.waterGoals.get(id)
     const row: WaterGoal = { id, day: id, ...fields, createdAt: stored?.createdAt ?? now(), updatedAt: await nextStamp(db) }

@@ -1,4 +1,4 @@
-/** El agua del día: sumar, deshacer, objetivo, tamaños y los últimos días. Sin base ni pantallas. */
+/** The day's water: add, undo, goal, sizes and the last few days. No database and no screens. */
 import { addDays } from './food/days'
 import { currentGoal } from './food/goal'
 import { formatInt, parseAmount } from './food/numbers'
@@ -13,8 +13,8 @@ export const GOAL_ERROR = `Escribí un número entre ${formatInt(GOAL_MIN)} y ${
 export const SIZE_ERROR = `Escribí un número entre ${formatInt(SIZE_MIN)} y ${formatInt(SIZE_MAX)}.`
 
 /**
- * La fila de los objetivos que guarda el vaso y la botella. Es el día más viejo posible y no lleva `ml`, así que
- * nunca le gana a un objetivo; aparte de las filas de cada día, cambiar un tamaño no reescribe el objetivo.
+ * The row among the goals that stores the glass and the bottle. It is the oldest possible day and carries no `ml`, so
+ * it never beats a goal; being separate from each day's rows, changing a size does not rewrite the goal.
  */
 export const SIZES_ID = '0001-01-01'
 export type Sizes = { glassMl: number; bottleMl: number }
@@ -29,7 +29,7 @@ export const waterGoalFor = (goals: readonly WaterGoal[], day: string): number |
 
 export const totalMl = (logs: readonly WaterLog[]): number => logs.reduce((sum, log) => sum + log.ml, 0)
 
-/** Del más viejo al más nuevo; con la misma hora, por `id`. */
+/** From oldest to newest; with the same time, by `id`. */
 export const byTime = (a: WaterLog, b: WaterLog): number =>
   a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
@@ -43,7 +43,7 @@ function parseWithin(text: string, min: number, max: number): number | undefined
 export const parseWaterGoal = (text: string): number | undefined => parseWithin(text, GOAL_MIN, GOAL_MAX)
 export const parseSize = (text: string): number | undefined => parseWithin(text, SIZE_MIN, SIZE_MAX)
 
-/** El texto que dejan − y + desde lo escrito; `undefined` si el botón va apagado. */
+/** The text that − and + leave starting from what is typed; `undefined` if the button is disabled. */
 export function stepWaterGoal(text: string, direction: 1 | -1): string | undefined {
   const value = parseAmount(text)
   if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
@@ -57,7 +57,7 @@ const AVERAGE_DAYS = 7
 export type WaterDay = { day: string; ml: number | undefined; goal: number | undefined }
 export type WaterHistory = { days: WaterDay[]; average?: { ml: number; logged: number } }
 
-/** Los días anteriores a `today`, de ayer para atrás. El promedio es de los anotados de la última semana. */
+/** The days before `today`, from yesterday backward. The average is over the logged ones of the last week. */
 export function waterHistory(logs: readonly WaterLog[], goals: readonly WaterGoal[], today: string): WaterHistory {
   const totals = new Map<string, number>()
   for (const { day, ml } of logs) totals.set(day, (totals.get(day) ?? 0) + ml)

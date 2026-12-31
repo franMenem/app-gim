@@ -11,7 +11,7 @@ import { CURSOR_KEY } from '../sync/track'
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 const beto = { id: 'b2', username: 'beto', isOwner: false }
 
-/** Solo `logout`, que es lo único que usa el arranque. */
+/** Only `logout`, which is the only thing startup uses. */
 function accountsWith(logout: (id: string) => Promise<void>) {
   const spy = vi.fn(logout)
   return { spy, accounts: { logout: spy } as unknown as AccountsApi }
@@ -82,7 +82,7 @@ describe('watchAccount', () => {
 
 describe('la salida pendiente', () => {
   test('se borra con 204 o 401 y queda si no hay señal', async () => {
-    // el cliente ya da por buenos 204 y 401: acá llega como que terminó bien
+    // the client already treats 204 and 401 as success: here that arrives as a normal completion
     let online = false
     const { spy, accounts } = accountsWith(async () => {
       if (!online) throw new AccountError('offline', '')
@@ -100,7 +100,7 @@ describe('la salida pendiente', () => {
 
   test('si el turno de sincronización de esa cuenta no llega, la salida sigue anotada', async () => {
     uninstall = installFakeLocks()
-    // otra pestaña congelada se quedó con el turno: la espera se corta sola (el `navigator.locks` de prueba no lo hace)
+    // another frozen tab kept the turn: the wait cuts itself off (the test `navigator.locks` does not do that)
     const request = navigator.locks.request.bind(navigator.locks) as (...args: unknown[]) => Promise<unknown>
     const stuck = vi.fn((...args: unknown[]) => args[0] !== 'sync:app-gimnasio:a1'
       ? request(...args)

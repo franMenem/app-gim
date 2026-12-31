@@ -17,7 +17,7 @@ export function AddRoutine() {
     <main className="mx-auto flex max-w-[480px] flex-col gap-7 px-5 pb-10 pt-6">
       <ScreenHeader title="Agregar rutina" back="/rutinas" backLabel="Volver a Mis rutinas" />
       {open && <OpenSessionNote dayId={open.dayId} id={BLOCKED_NOTE_ID} />}
-      {/* mientras la sesión abierta carga (`undefined`), tampoco se puede */}
+      {/* while the open session is loading (`undefined`), it is not possible either */}
       <ImportPanel blocked={open !== null} blockedNoteId={open ? BLOCKED_NOTE_ID : undefined} />
       <FormatHelp />
     </main>
@@ -29,7 +29,8 @@ const EXAMPLE_FILE_NAME = 'ejemplo-rutina.csv'
 function FormatHelp() {
   const [shown, setShown] = useState(false)
   const [exampleStatus, setExampleStatus] = useState<string>()
-  // El ejemplo ya viene dentro de la app (sin pedirlo por red) y el archivo se arma antes del toque.
+  // The example already comes inside the app (without requesting it over the network) and the file is built before the
+  // tap.
   const exampleFile = useMemo(() => new File([exampleCsv], EXAMPLE_FILE_NAME, { type: 'text/csv' }), [])
 
   function downloadExample() {

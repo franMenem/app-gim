@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { useDraft } from './useDraft'
 
-/** Un guardado que se resuelve a mano. */
+/** A save that is resolved by hand. */
 function slow() {
   const calls: Array<{ text: string; ok(): void; fail(): void }> = []
   const save = (text: string) => new Promise<void>((ok, fail) => void calls.push({ text, ok: () => ok(), fail: () => fail(new Error('x')) }))

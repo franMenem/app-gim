@@ -1,27 +1,27 @@
-/** El lector de códigos (zxing-wasm). Su `.wasm` viaja con la app: por defecto la librería lo baja de un CDN. */
+/** The barcode reader (zxing-wasm). Its `.wasm` ships with the app: by default the library downloads it from a CDN. */
 import { prepareZXingModule, purgeZXingModule, readBarcodes, type ReaderOptions } from 'zxing-wasm/reader'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 import { readBarcode } from '../domain/food/barcode'
 
-// Siempre el mismo objeto: así la librería reconoce lo ya cargado.
+// Always the same object: that way the library recognizes what is already loaded.
 const overrides = {
   locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? wasmUrl : prefix + path),
 }
 
 const OPTIONS: ReaderOptions = { formats: ['EAN13', 'EAN8', 'UPCA'], textMode: 'Plain', maxNumberOfSymbols: 1 }
 
-/** Rechaza si no carga, y la vez siguiente vuelve a probar. */
+/** Rejects if it does not load, and tries again the next time. */
 export async function loadReader(): Promise<void> {
   try {
     await prepareZXingModule({ overrides, fireImmediately: true })
   } catch (error) {
-    // `purgeZXingModule` borra también los `overrides`: por eso se pasan en cada intento
+    // `purgeZXingModule` also erases the `overrides`: that is why they are passed on every attempt
     purgeZXingModule()
     throw error
   }
 }
 
-/** El primer código válido (también los del comercio) de una foto o de un cuadro del video. */
+/** The first valid code (including the store's own ones) from a photo or a video frame. */
 export async function readCode(source: Blob | ImageData): Promise<string | undefined> {
   await loadReader()
   const results = await readBarcodes(source, OPTIONS)

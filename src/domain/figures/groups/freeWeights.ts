@@ -1,4 +1,4 @@
-/* Barra, mancuernas y discos. */
+/* Barbell, dumbbells and plates. */
 import type { Figure } from '../types'
 import type { BodyFigure, Pose, Pt, Shape, SketchFigure } from '../types'
 import { barCurl, lateralRaise, move, sketch } from './builders'
@@ -6,7 +6,7 @@ import { feet, front, lower, pulley, reps, standing, variant } from './common'
 import { previous } from './previous'
 import { arrow, FROM_ABOVE, ring, stroke } from './closeUp'
 
-/** Boca arriba en el banco, visto desde arriba: `open` de 0 (mancuernas juntas sobre el pecho) a 1 (abiertas). */
+/** Face up on the bench, seen from above: `open` from 0 (dumbbells together over the chest) to 1 (spread apart). */
 function fly(open: number): Shape[] {
   const arm = (side: 1 | -1) => {
     const hand: Pt = [120 + side * (8 + 82 * open), 84]
@@ -39,7 +39,7 @@ const flies: SketchFigure = {
   cues: ['Codos apenas flexionados todo el recorrido.', 'Abrí hasta la altura del pecho, sin dolor en el hombro.', 'Escápulas juntas contra el banco.'],
 }
 
-/* De costado se ve el tronco inclinado; de frente, los codos que se abren hacia los costados. */
+/* From the side you see the leaning torso; from the front, the elbows opening out to the sides. */
 function barFly(open: number): Shape[] {
   const at = (from: Pt, to: Pt): Pt => [from[0] + (to[0] - from[0]) * open, from[1] + (to[1] - from[1]) * open]
   const hand = at([86, 128], [88, 92])
@@ -78,7 +78,7 @@ const bentFly: SketchFigure = {
   cues: ['Codos abiertos hacia los costados.', 'Peso muy liviano.', 'Espalda neutra y tronco quieto.'],
 }
 
-/* Caminata de maleta: caminar derecho con la mancuerna de un solo lado. */
+/* Suitcase carry: walking upright with the dumbbell on one side only. */
 const walk = previous('Caminata suave')
 
 const carry = variant(walk, {
@@ -144,7 +144,7 @@ const inclineBoth = variant(alternate, {
   cues: ['Espalda y cabeza apoyadas en el banco.', 'Codos quietos, apuntando al piso.', 'Estirá del todo abajo, sin balanceo.'],
 })
 
-/* Clean & press a un brazo: del piso al hombro y arriba. */
+/* Single-arm clean & press: from the floor to the shoulder and up. */
 const cleanFloor: Pose = { anchor: [104, 176], torso: 58, leg: [22, -66], arm: { rel: [6, 52], bend: 1 }, farArm: [182, 176] }
 
 const cleanRack: Pose = { anchor: [104, 176], torso: 0, neck: -10, leg: [2, -4], arm: { rel: [13, -5], bend: 1 }, farArm: [184, 178] }
@@ -216,7 +216,7 @@ const kickback = move(
   { fixed: [...feet, 'nearElbow'], zone: { joint: 'nearElbow' } },
 )
 
-/* De costado se ve el tronco inclinado; de frente, cómo abren los brazos. */
+/* From the side you see the leaning torso; from the front, how the arms open. */
 function birdsPose(open: number): Shape[] {
   const at = (from: Pt, to: Pt): Pt => [from[0] + (to[0] - from[0]) * open, from[1] + (to[1] - from[1]) * open]
   const elbow = at([89, 118], [85, 95])
@@ -324,7 +324,7 @@ const uprightBar = variant(uprightRow, {
 
 const WRIST_CLOSEUP = 'Primer plano de la muñeca'
 
-/* Muñeca: el antebrazo apoyado y solo la mano se mueve. */
+/* Wrist: the forearm rests and only the hand moves. */
 function wrist(angle: number): Shape[] {
   const rad = (angle * Math.PI) / 180
   const tip: Pt = [128 + 40 * Math.cos(rad), 100 - 40 * Math.sin(rad)]

@@ -5,7 +5,7 @@ import { setLogId, type OutboxRow } from '../sync/track'
 import type { RoutineDraft } from '../../domain/types'
 import { RunGoneError } from './runs'
 
-/* Datos inventados. */
+/* Made-up data. */
 const { routines, sessions, runs } = createRepos()
 
 const item = (name: string, sets: number, reps: string) => ({ block: 'Principal', name, sets, reps, alternatives: [] })

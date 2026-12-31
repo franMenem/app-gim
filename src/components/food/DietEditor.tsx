@@ -13,19 +13,19 @@ import type { DietDay, DietItem, DietOption } from '../../domain/types'
 import { plannedLine } from './planned'
 import { dietButton, WriteBox } from './WriteBox'
 
-/** Toma la pantalla mientras hay un campo abierto; devuelve cómo soltarla. */
+/** Takes over the screen while there is an open field; returns how to release it. */
 export type Hold = () => () => void
 
-/** Las cuatro comidas de un tipo de día. Sin `day` todavía no hay ninguno: se crea con el primer alimento. */
+/** The four meals of a day type. Without `day` there is none yet: it is created with the first food. */
 export function DietEditor({ day, onWriting }: { day?: DietDay; onWriting?: Hold }) {
   const customs = useCustomFoods()
   const options = customs ? foodOptions(FOODS, customs) : []
   return <>{MEALS.map(({ id, label }) => <MealEditor key={id} meal={id} label={label} day={day} options={options} onWriting={onWriting} />)}</>
 }
 
-/** Dónde se está escribiendo: queda fijo al tocar "Escribir", así un cambio que llega de afuera no lo mueve. */
+/** Where one is writing: it gets fixed on tapping "Escribir", so a change arriving from outside does not move it. */
 type Writing = { dietId: string; number: number }
-/** Una opción en pantalla. Sin `option`: la que todavía no existe, o la que borraron mientras se escribía. */
+/** An option on screen. Without `option`: the one that does not exist yet, or the one deleted while typing. */
 type Block = { key: string; number: number; option?: DietOption }
 
 type MealProps = { meal: Meal; label: string; day?: DietDay; options: FoodOption[]; onWriting?: Hold }
@@ -34,9 +34,9 @@ function MealEditor({ meal, label, day, options, onWriting }: MealProps) {
   const titleId = useId()
   const { diet } = useRepos()
   const list = day ? optionsOf(day, meal) : []
-  // por opción (`'new'` la que todavía no existe): el bloque de cada campo abierto se dibuja hasta que se cierra
+  // by option (`'new'` the one that does not exist yet): each open field's block is rendered until it is closed
   const [writing, setWriting] = useState<Record<string, Writing>>({})
-  // cuántas opciones había al tocar "Otra opción": la nueva nace recién con su primer alimento
+  // how many options there were on tapping "Otra opción": the new one is only born with its first food
   const [addingFrom, setAddingFrom] = useState<number>()
   const adding = list.length > 0 && addingFrom === list.length
   const { failure, run } = useDietAction()
@@ -57,7 +57,7 @@ function MealEditor({ meal, label, day, options, onWriting }: MealProps) {
       {blocks.map(({ key, number, option }) => {
         const group = option !== undefined || titled
         return (
-          // un solo tipo de elemento por bloque: si cambiara, el campo abierto se volvería a armar
+          // a single element type per block: if it changed, the open field would be rebuilt
           <div key={key} role={group ? 'group' : undefined} aria-label={group ? `Opción ${number}` : undefined} className={`flex flex-col gap-2 ${titled && number > 1 ? 'border-t border-line pt-2.5' : ''}`}>
             {titled && <h3 className="m-0 text-base font-bold">{`Opción ${number}`}</h3>}
             {titled && option && <OptionName day={day!} option={option} />}
@@ -91,7 +91,7 @@ function MealEditor({ meal, label, day, options, onWriting }: MealProps) {
 
 type AddersProps = { meal: Meal; dietId: string; optionId: string; writing: boolean; gone: boolean; onWrite(): void; onClose(): void }
 
-/** "Escribir" y "Buscar alimento" sobre una opción, o sobre una nueva. */
+/** "Escribir" and "Buscar alimento" over an option, or over a new one. */
 function Adders({ meal, dietId, optionId, writing, gone, onWrite, onClose }: AddersProps) {
   const { diet } = useRepos()
   const { failure, run } = useDietAction()
@@ -149,7 +149,7 @@ function ItemRow({ dietId, item, options }: { dietId: string; item: DietItem; op
   )
 }
 
-/** Un botón que borra: pide un segundo toque. */
+/** A button that deletes: it asks for a second tap. */
 export function Confirm({ label, confirm, onConfirm }: { label: string; confirm: string; onConfirm(): void }) {
   const [asking, setAsking] = useState(false)
   return (

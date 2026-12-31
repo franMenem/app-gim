@@ -19,7 +19,7 @@ const set = (weightKg: number | undefined, reps: number, doneAt = '2026-12-20T15
   ...(weightKg === undefined ? {} : { weightKg }), reps, doneAt, ...stamp,
 })
 const NOW = new Date(2026, 11, 29, 12)
-/** El cuerpo de un ejercicio marcado, con estos pesos. */
+/** The body data of a flagged exercise, with these weights. */
 const bodyOf = (...weights: BodyWeight[]): Body => bodyResolver(weights, [mark('Dominadas')], NO_NAMES, NOW)('Dominadas').body as Body
 const at80 = bodyOf(weight('2026-11-01', 80))
 
@@ -58,7 +58,7 @@ describe('qué ejercicios cuentan el cuerpo', () => {
     expect(resolve('Pull up').marked).toBe(true)
     expect(resolve('Dominadas').marked).toBe(true)
     expect(bodyResolver([], [mark('Pull up')], names, NOW)('Dominadas').marked).toBe(true)
-    // separado, cada uno queda con las marcas de sus claves
+    // apart, each one keeps the flags of its own keys
     expect(bodyResolver([], [mark('Dominadas')], NO_NAMES, NOW)('Pull up').marked).toBe(false)
   })
 })
@@ -168,10 +168,10 @@ describe('estimar y proponer con peso corporal', () => {
   test('no propone si el total no sube, si da negativo, si el número es el mismo o con un RM viejo', () => {
     expect(proposalFor([set(0, 5)], max(30), NOW, at80)).toBeUndefined()
     expect(proposalFor([set(0, 1)], undefined, NOW, bodyOf(weight('2026-12-01', 80), weight('2026-12-25', 100)))).toBeUndefined()
-    // total 110,2 > 110 pero el lastre redondeado sigue siendo 30
+    // total 110.2 > 110 but the rounded added weight is still 30
     expect(proposalFor([set(30.2, 1)], max(30), NOW, at80)).toBeUndefined()
     expect(proposalFor([set(40, 5)], max(30, { countsBody: undefined }), NOW, at80)).toBeUndefined()
-    // sin RM alcanza con que no sea negativo
+    // without a 1RM it is enough that it is not negative
     expect(proposalFor([set(0, 1)], undefined, NOW, at80)!.kg).toBe(0)
   })
 

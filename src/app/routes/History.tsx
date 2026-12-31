@@ -20,7 +20,7 @@ const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase track
 const amountOf = (l: SetLog): string | undefined =>
   l.durationSeconds !== undefined ? `${l.durationSeconds} s` : l.reps !== undefined ? String(l.reps) : undefined
 
-/** "75 kg · 5 5 5 5"; si cambió el peso entre series: "72,5 kg · 5 5; 70 kg · 6". */
+/** "75 kg · 5 5 5 5"; if the weight changed between sets: "72,5 kg · 5 5; 70 kg · 6". */
 function describeSets(sets: SetLog[]): string {
   if (haveNoValues(sets)) return DONE_WITHOUT_VALUES
   const segments: Array<{ weight?: number; amounts: string[] }> = []
@@ -35,7 +35,7 @@ function describeSets(sets: SetLog[]): string {
     .join('; ')
 }
 
-/** El vigente, de dónde salió y, si las series dan para más, la propuesta. */
+/** The current one, where it came from and, if the sets support a higher one, the proposal. */
 function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
   rm: Rm; info: BodyInfo; needsWeight: boolean; proposal?: Estimate; onOpen: (estimate?: Estimate, review?: boolean) => void
 }) {
@@ -78,7 +78,8 @@ function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
           )}
           {needsWeight && <span className="text-sm text-soft">Cargá tu peso para contar tu cuerpo.</span>}
         </div>
-        {/* sin RM, "Cargar RM" trae el estimado; "Cambiar" trae el vigente y "Revisar", el que era solo de lastre */}
+        {/* without a 1RM, "Cargar RM" brings the estimate; "Cambiar" brings the current one and "Revisar", the one
+            that counted added weight only */}
         <button type="button" onClick={() => onOpen(current ? undefined : proposal, rm.old)} className={outline}>
           {!current ? 'Cargar RM' : rm.old ? 'Revisar' : 'Cambiar'}
         </button>
@@ -98,7 +99,7 @@ function MaxCard({ rm, info, needsWeight, proposal, onOpen }: {
   )
 }
 
-/** Marcar el ejercicio como de peso corporal. */
+/** Mark the exercise as a bodyweight one. */
 function BodyweightSwitch({ name, marked }: { name: string; marked: boolean }) {
   const { profile } = useRepos()
   const [failed, setFailed] = useState(false)
@@ -126,8 +127,8 @@ function BodyweightSwitch({ name, marked }: { name: string; marked: boolean }) {
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function History() {
-  const { exerciseKey: key = '' } = useParams() // el router ya decodifica el segmento de la ruta
-  // con `key` cada ejercicio arranca de cero: no se ven los datos del anterior mientras carga el nuevo
+  const { exerciseKey: key = '' } = useParams() // the router already decodes the route segment
+  // with `key` each exercise starts from scratch: the previous one's data is not seen while the new one loads
   return <HistoryOf key={key} exerciseKey={key} />
 }
 
@@ -150,7 +151,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const name = names?.displayName(key) ?? recorded
   const instead = useDoneInstead(logs === undefined || maxes === undefined || !names ? undefined : name)
 
-  // con la rutina sin leer no se sabe si el ejercicio lleva RM
+  // with the routine not read it is unknown whether the exercise has a 1RM
   if (logs === undefined || maxes === undefined || names === undefined || bodyData === undefined || tree === undefined) {
     return (
       <main className="mx-auto max-w-[480px] px-4 pb-24 pt-6">
@@ -170,7 +171,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
   const estimates = estimatePoints(logs, info.body)
   const showEstimates = chart === 'max' && estimates.length > 0
   const targetLoads = (tree?.days ?? []).flatMap((d) => d.items).filter((i) => names.keyOf(i.name) === names.keyOf(key)).map((i) => i.targetLoad)
-  // lo que no se pudo leer se sigue avisando en la tarjeta
+  // what could not be read is still reported on the card
   const showMax = info.body === 'unknown' || offersMax({ hasMax: current !== undefined, marked: info.marked, targetLoads, logs })
   const tab = (value: 'weight' | 'max', text: string) => {
     const active = (value === 'max') === showEstimates
@@ -200,7 +201,7 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
       </header>
 
       <main className="flex flex-1 flex-col gap-3.5 px-4 py-4">
-        {/* sin poder leer los RM no se sabe si hay uno: no se dice ni se ofrece nada */}
+        {/* without being able to read the 1RMs it is unknown whether there is one: nothing is said or offered */}
         {info.body !== 'unknown' && <BodyweightSwitch name={name} marked={info.marked} />}
         {maxes && showMax && (
           <MaxCard
@@ -235,7 +236,8 @@ function HistoryOf({ exerciseKey: key }: { exerciseKey: string }) {
               <HistoryChart
                 points={showEstimates ? estimates : summary.points}
                 title={showEstimates ? 'RM estimado por sesión' : info.marked && summary.points[0].unit === 'kg' ? 'Lastre por sesión' : undefined}
-                // con un RM solo de lastre los puntos cuentan el cuerpo y la línea no: no se comparan
+                // with a 1RM of added weight only, the points count the body and the line does not: they are not
+                // compared
                 reference={showEstimates && rm.max && !rm.old ? { value: rm.addedKg!, label: `Tu RM ${formatWeight(rm.addedKg!)}` } : undefined}
                 header={estimates.length > 0 ? <div className="grid grid-cols-2 gap-2">{tab('weight', 'Peso')}{tab('max', 'RM estimado')}</div> : undefined}
               >

@@ -1,4 +1,4 @@
-/** Lo que muestran las pantallas cuando un ejercicio cambió de nombre. */
+/** What the screens show when an exercise has been renamed. */
 import { beforeEach, describe, expect, test } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { Close } from './routes/Close'
@@ -26,13 +26,13 @@ beforeEach(async () => {
 const stamp = '2026-10-01T10:00:00.000Z'
 const alias = (id: string, fromName: string, toName: string): ExerciseAlias =>
   ({ id, fromName, toName, renamedAt: stamp, createdAt: stamp, updatedAt: stamp })
-/** El renombre tal como queda guardado: la equivalencia y el ejercicio con el nombre nuevo. */
+/** The rename as it is stored: the alias and the exercise with the new name. */
 async function renamedSquat() {
   await db.exerciseAliases.add(alias('back squat', 'Back Squat', 'Sentadilla trasera'))
   await repos.routines.updateItem({ ...squat, name: 'Sentadilla trasera', targetLoad: '70%' })
 }
 
-/** Una sesión terminada con el nombre viejo, y un RM cargado con ese nombre. */
+/** A finished session with the old name, and a 1RM entered with that name. */
 async function oldData(name = 'Back Squat') {
   const session = await repos.sessions.start(tree.routine.id, tree.days[0].id)
   await repos.sessions.logSet({ sessionId: session.id, itemId: squat.id, exerciseName: name, setNumber: 1, weightKg: 70, reps: 5, doneAt: stamp })
@@ -152,7 +152,7 @@ describe('el dibujo', () => {
   })
 })
 
-/** Un CSV reimportado: la equivalencia ya está y el ejercicio de la rutina sigue con el nombre viejo. */
+/** A re-imported CSV: the alias already exists and the routine's exercise still has the old name. */
 describe('un ejercicio que quedó con el nombre viejo', () => {
   const day = () => renderScreen(`/dia/${tree.days[0].id}`, { '/dia/:dayId': <Day /> })
   const card = (name = 'Back Squat') => screen.findByRole('article', { name })
@@ -216,7 +216,7 @@ describe('un ejercicio que quedó con el nombre viejo', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Tu RM de Goblet Squat' })
     await user.clear(within(sheet).getByLabelText('RM (kg)'))
     await user.type(within(sheet).getByLabelText('RM (kg)'), '100')
-    // el ítem que sigue como "Frontal" es el mismo ejercicio: su 60% también cambia
+    // the item still named "Frontal" is the same exercise: its 60% changes too
     expect(within(sheet).getByText(/60 kg/)).toBeInTheDocument()
     await db.exerciseAliases.add(alias('goblet squat', 'Goblet Squat', 'Copa'))
     expect(await card('Copa')).toBeInTheDocument()

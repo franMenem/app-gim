@@ -1,21 +1,23 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 
 type Props = {
-  /** Nombre accesible del diálogo. */
+  /** Accessible name of the dialog. */
   label: string
   title: string
   description?: string
   children: ReactNode
-  /** Botones de abajo: quedan fijos mientras la lista se desplaza. */
+  /** Bottom buttons: they stay fixed while the list scrolls. */
   footer: ReactNode
   onClose: () => void
-  /** Para nombres largos: parten donde sea y el título se desplaza con el cuerpo, así queda lugar para leer. */
+  /** For long names: they break anywhere and the title scrolls with the body, so there is room to read. */
   longNames?: boolean
-  /** Lo que se ve sin el teclado (`useVisibleArea`): en hojas con campos, así no tapa los botones. */
+  /**
+   * What is visible without the keyboard (`useVisibleArea`): in sheets with fields, so it does not cover the buttons.
+   */
   area?: CSSProperties
 }
 
-/** Hoja inferior con fondo atenuado. Se cierra con Escape o tocando afuera. */
+/** Bottom sheet with a dimmed backdrop. It closes with Escape or by tapping outside. */
 export function Sheet({ label, title, description, children, footer, onClose, longNames, area }: Props) {
   const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => dialog.current?.focus(), [])
@@ -51,7 +53,7 @@ export function Sheet({ label, title, description, children, footer, onClose, lo
   )
 }
 
-// crece con el texto: un nombre largo de ejercicio ocupa varias líneas en pantallas angostas
+// grows with the text: a long exercise name takes several lines on narrow screens
 export const primaryButton = 'flex min-h-14 flex-none items-center justify-center rounded-xl bg-accent px-3 py-2 text-center text-[17px] font-bold leading-tight text-onaccent disabled:opacity-40'
 export const secondButton = 'flex min-h-14 flex-none items-center justify-center rounded-xl border border-line2 px-3 py-2 text-center text-[17px] font-semibold leading-tight'
 export const cancelButton = 'flex h-12 items-center justify-center font-semibold text-soft'

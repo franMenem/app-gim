@@ -6,7 +6,7 @@ import { renderScreen, repos, resetDb } from '../../test/renderScreen'
 import { localDay } from '../../domain/reminders'
 import { formatShortDate, parseDay } from '../../lib/format'
 
-/* Datos inventados. */
+/* Made-up data. */
 const render = () => renderScreen('/correr', { '/correr': <Runs />, '/correr/nueva': <div>Nueva</div>, '/correr/:id': <div>Editar</div> })
 const shown = (day: string) => formatShortDate(parseDay(day))
 const daysAgo = (n: number) => {

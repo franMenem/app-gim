@@ -7,7 +7,7 @@ import { clearDevice, connect, createDevice } from './sync/testDevices'
 import { CURSOR_KEY, SYNCED_TABLES } from './sync/track'
 
 const NAME = 'actualizacion'
-/** Los esquemas que ya están instalados en los teléfonos: no tocar. */
+/** The schemas already installed on the phones: do not touch. */
 const V1 = {
   routines: 'id, isActive', routineDays: 'id, routineId', routineItems: 'id, dayId',
   sessions: 'id, finishedAt, dayId', setLogs: 'id, sessionId, [exerciseKey+doneAt]', meta: 'key',
@@ -18,7 +18,7 @@ const V4 = { reminders: 'id', reminderLogs: 'id, day' }
 const V5 = { foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' }
 const V6 = { exerciseAliases: 'id' }
 const V10 = { dietDays: 'id', dietNotes: 'id', foodMarks: 'id, day' }
-/** Donde guardaba su cursor cada versión. */
+/** Where each version kept its cursor. */
 const CURSORS = {
   1: 'syncCursor',
   2: 'syncCursor',
@@ -41,7 +41,7 @@ const FOOD = { id: 'f1', ...stamp, day: '2026-10-01', meal: 'lunch', foodId: 'ar
 const ALIAS = { id: 'sentadila', ...stamp, fromName: 'Sentadila', toName: 'Sentadilla', renamedAt: stamp.createdAt }
 const COPY = { id: 'copia', createdAt: stamp.createdAt, json: '{}' }
 
-/** Las filas de cada tabla, con la versión que la sumó. */
+/** The rows of each table, with the version that added it. */
 const ROWS: Array<[table: string, since: Version, row: { id: string; updatedAt: string }]> = [
   ['routines', 1, ROUTINE], ['sessions', 1, SESSION], ['setLogs', 1, SET],
   ['exerciseMaxes', 3, MAX], ['reminders', 4, REMINDER], ['reminderLogs', 4, TAKEN], ['foodEntries', 5, FOOD], ['exerciseAliases', 6, ALIAS],
@@ -50,14 +50,14 @@ const rowsAt = (version: Version) => ROWS.filter(([, since]) => since <= version
 
 const note = (table: string, id: string, op: 'put' | 'delete', extra: object = {}) =>
   ({ key: `${table}:${id}`, table, id, op, updatedAt: stamp.updatedAt, queuedAt: stamp.updatedAt, token: `t-${table}-${id}`, ...extra })
-/** Todo sin subir, más un borrado en cada tabla y uno que el servidor rechazó. */
+/** Everything not uploaded, plus one deletion in each table and one that the server rejected. */
 const notesAt = (version: Version) => [
   ...rowsAt(version).flatMap(([table, , { id }]) => [note(table, id, 'put'), note(table, 'borrada', 'delete')]),
   note('routineItems', 'i9', 'put', { blocked: 'dato inválido' }),
 ]
 const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : 1)
 
-/** Un teléfono que quedó en esa versión, con datos y (desde la 2) cambios sin subir. */
+/** A phone left on that version, with data and (from 2 on) changes not uploaded. */
 async function install(version: Version): Promise<void> {
   const old = new Dexie(NAME)
   old.version(1).stores(V1)
@@ -81,7 +81,7 @@ async function install(version: Version): Promise<void> {
 
 const MARK = { id: 'k1', ...stamp, day: '2026-10-01', meal: 'lunch', name: 'Fruta', itemId: 'x' }
 
-/** La versión publicada antes de las carreras. Devuelve la conexión, ya cerrada. */
+/** The version released before runs. Returns the connection, already closed. */
 async function installTen(): Promise<Dexie> {
   await install(6)
   const old = new Dexie(NAME)
@@ -111,17 +111,17 @@ describe('actualización a la versión 12', () => {
       expect(db.verno).toBe(12)
       const there = new Map(rowsAt(version).map(([table, , row]) => [table, [row]]))
       for (const table of SYNCED_TABLES) expect(await db.table(table).toArray(), table).toEqual(there.get(table) ?? [])
-      // la 1 no anotaba: al pasar por la 2 se anota lo que había. Las demás conservan lo suyo tal cual
+      // version 1 did not record changes: going through 2 records what was there. The others keep theirs as is
       const notes = (await db.outbox.toArray()).sort(byKey)
       if (version === 1) expect(notes.map(o => [o.key, o.op])).toEqual([['routines:r1', 'put'], ['sessions:s1', 'put'], ['setLogs:s1:i1:1', 'put']])
       else expect(notes).toEqual(notesAt(version).sort(byKey))
       expect(await db.snapshots.toArray()).toEqual(version === 1 ? [] : [COPY])
-      // el cursor de una versión con menos tablas salteó filas: no se usa
+      // the cursor of a version with fewer tables skipped rows: it is not used
       expect(await db.meta.get(CURSOR_KEY)).toBeUndefined()
       expect((await db.meta.get('serverId'))?.value).toBe('srv')
       expect((await db.meta.get('cloudConnectedAt'))?.value).toBe(stamp.createdAt)
       if (version > 1) expect((await db.meta.get('lastStamp'))?.value).toBe(LAST)
-      // los índices nuevos andan
+      // the new indexes work
       expect(await db.exerciseMaxes.where('exerciseKey').equals('remo').count()).toBe(version > 2 ? 1 : 0)
       expect(await db.reminderLogs.where('day').equals('2026-10-01').count()).toBe(version > 3 ? 1 : 0)
       expect(await db.foodEntries.where('day').equals('2026-10-01').count()).toBe(version > 4 ? 1 : 0)
@@ -161,7 +161,7 @@ describe('actualización a la versión 12', () => {
       expect(await mine.db.exerciseMaxes.get(max.id)).toEqual(max)
       expect(await mine.db.reminders.get(reminder.id)).toEqual(reminder)
       expect(await mine.db.foodEntries.get(entry.id)).toEqual(entry)
-      // queda solo lo que el servidor había rechazado
+      // only what the server had rejected remains
       expect((await mine.db.outbox.toArray()).map(o => o.key)).toEqual(['routineItems:i9'])
     } finally {
       mine.db.close()

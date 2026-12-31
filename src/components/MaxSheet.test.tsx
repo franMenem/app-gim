@@ -10,7 +10,7 @@ import { repos, resetDb } from '../test/renderScreen'
 const estimate: Estimate = { kg: 64, weightKg: 55, reps: 5, doneAt: '2026-12-27T12:00:00.000Z', rough: false }
 const ROUGH = 'Con más de 10 repeticiones el cálculo es menos preciso.'
 
-/** Como si la hoja llevara abierta lo suficiente para responder. */
+/** As if the sheet had been open long enough to answer. */
 function afterDoubleTap() {
   const now = Date.now.bind(Date)
   vi.spyOn(Date, 'now').mockImplementation(() => now() + DOUBLE_TAP_MS)

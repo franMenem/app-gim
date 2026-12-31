@@ -9,7 +9,7 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
   const logsForKey = (key: string): Promise<SetLog[]> =>
     db.setLogs.where('[exerciseKey+doneAt]').between([key, Dexie.minKey], [key, Dexie.maxKey]).toArray()
 
-  /** Las de todos los nombres que tuvo el ejercicio, en orden de hora. */
+  /** Those of all the names the exercise had, in time order. */
   async function logsForExercise(key: string): Promise<SetLog[]> {
     const keys = (await readNames(db)).keysOf(key)
     if (keys.length === 1) return logsForKey(keys[0])
@@ -17,11 +17,11 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
     return logs.sort((a, b) => (a.doneAt < b.doneAt ? -1 : a.doneAt > b.doneAt ? 1 : 0))
   }
 
-  /** Las de la sesión más reciente entre las series de ese ejercicio que cumplen `counts`, en orden de serie. */
+  /** Those of the most recent session among the sets of that exercise that satisfy `counts`, in set order. */
   async function lastSession(key: string, excludeSessionId: string | undefined, counts: (log: SetLog) => boolean): Promise<SetLog[]> {
     const logs = (await logsForExercise(key)).filter(l => l.sessionId !== excludeSessionId && counts(l))
     if (logs.length === 0) return []
-    // vienen ordenadas por hora: la última serie hecha pertenece a la sesión más reciente
+    // they come sorted by time: the last set done belongs to the most recent session
     const lastSessionId = logs[logs.length - 1].sessionId
     return logs.filter(l => l.sessionId === lastSessionId).sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
   }
@@ -29,7 +29,7 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
   return {
     logsForExercise,
 
-    // por el mismo índice que `logsForExercise`: la última vez de cada ejercicio sale igual en las dos pantallas
+    // through the same index as `logsForExercise`: each exercise's last time comes out the same on both screens
     async allLogs() {
       const names = await readNames(db)
       const logs = await db.setLogs.orderBy('[exerciseKey+doneAt]').toArray()
@@ -40,7 +40,7 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
         renamed = true
         return { ...log, exerciseKey: key }
       })
-      // con nombres juntados el índice ya no agrupa: se vuelve a ordenar por clave y hora
+      // with merged names the index no longer groups: they are sorted again by key and time
       return renamed
         ? resolved.sort((a, b) => a.exerciseKey.localeCompare(b.exerciseKey) || a.doneAt.localeCompare(b.doneAt))
         : resolved
@@ -53,7 +53,7 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
     async doneInstead(itemName) {
       const names = await readNames(db)
       const wanted = names.keyOf(itemName)
-      // una sesión sin series no llegó a hacer nada (puede ser un duplicado que cerró la sincronización)
+      // a session without sets did not get to do anything (it may be a duplicate that sync closed)
       const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
       const sessions = (await db.sessions.toArray()).filter(s => withSets.has(s.id))
       const itemIds = [...new Set(sessions.flatMap(s => Object.keys(s.overrides.swaps)))]
@@ -65,7 +65,7 @@ export function createHistoryRepo(db: GymDb): HistoryRepo {
         for (const [itemId, alternative] of Object.entries(session.overrides.swaps)) {
           if (!matching.has(itemId)) continue
           const key = names.keyOf(alternative)
-          // tras juntar dos ejercicios, la alternativa puede ser el propio
+          // after merging two exercises, the alternative can be the exercise itself
           if (key === wanted) continue
           const entry = counts.get(key)
           if (entry) entry.count += 1

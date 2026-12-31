@@ -1,4 +1,4 @@
-/** Perfil: las lesiones, el peso corporal y los ejercicios que lo cuentan. */
+/** "Perfil": the injuries, the body weight and the exercises that count it. */
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { InjurySheet } from '../../components/InjurySheet'
@@ -22,7 +22,7 @@ const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase track
 const inputClass = 'h-12 min-w-0 rounded-xl border border-line bg-ground px-3 text-base font-semibold text-fg'
 const FAILED = 'No se pudo guardar. Probá de nuevo.'
 
-/** El mediodía de ese día, para que el huso no lo corra al anterior. */
+/** Noon of that day, so that the time zone does not shift it to the previous one. */
 const dayLabel = (day: string) => formatShortDate(`${day}T12:00:00`)
 
 export function Profile() {
@@ -45,7 +45,7 @@ export function Profile() {
 }
 
 function Injuries({ injuries }: { injuries: InjuryEntry[] }) {
-  /** La que se está editando; `null`, una nueva. */
+  /** The one being edited; `null`, a new one. */
   const [editing, setEditing] = useState<InjuryEntry | null>()
   const active = injuries.filter((i) => i.isActive)
   const stopped = injuries.filter((i) => !i.isActive)
@@ -76,10 +76,10 @@ function Weights() {
   const day = chosen ?? today
   const [error, setError] = useState<string>()
   const [showOlder, setShowOlder] = useState(false)
-  /** El día que se está por borrar, o todos. */
+  /** The day about to be deleted, or all of them. */
   const [asking, setAsking] = useState<string>()
   const askedAt = useRef(0)
-  /** El peso escrito difiere mucho del más cercano: se pregunta antes de guardarlo. */
+  /** The typed weight differs a lot from the closest one: it is asked about before saving. */
   const [doubt, setDoubt] = useState<{ day: string; kg: number; near: BodyWeight }>()
   const doubtedAt = useRef(0)
 
@@ -109,7 +109,7 @@ function Weights() {
     setDoubt({ day, kg, near })
   }
 
-  /** La pregunta aparece bajo el dedo: un toque doble no la contesta. */
+  /** The question appears under the finger: a double tap does not answer it. */
   const confirmWeight = () => {
     if (doubt && Date.now() - doubtedAt.current >= DOUBLE_TAP_MS) void store(doubt.day, doubt.kg)
   }
@@ -180,7 +180,7 @@ function Weights() {
   )
 }
 
-/** Un renglón por ejercicio, con su nombre actual. */
+/** One row per exercise, with its current name. */
 function Marked() {
   const { profile } = useRepos()
   const names = useExerciseNames()

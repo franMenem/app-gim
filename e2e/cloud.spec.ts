@@ -7,8 +7,8 @@ import {
 } from './support'
 
 /*
- * La nube de punta a punta, con la cuenta dueña de prueba en dos dispositivos (cómo se arma, en `support.ts`). Las
- * pruebas del mismo archivo comparten puertos, por eso van en serie, y cada una arranca con una base vacía.
+ * The cloud end to end, with the test owner account on two devices (the setup is in `support.ts`). The
+ * tests in the same file share ports, so they run serially, and each starts with an empty database.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -32,7 +32,7 @@ test.afterEach(async () => {
 
 const activeRoutine = async (page: Page) => (await rows(page, 'routines')).filter((r) => r.isActive).map((r) => r.name)
 
-/** Entra con la cuenta. Con `join`, el dispositivo tiene datos sin cuenta y se suman a ella. */
+/** Signs in to the account. With `join`, the device has guest data and it is added to the account. */
 async function connect(page: Page, { join = false } = {}): Promise<void> {
   await signIn(page, USER)
   if (join) await page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
@@ -51,7 +51,7 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
   await startDay(iphone.page, 'lunes')
   for (let i = 0; i < 3; i++) await tickNext(iphone.page)
 
-  // mantener apretada la serie hecha abre el editor
+  // pressing and holding the done set opens the editor
   const card = iphone.page.getByRole('article', { name: 'Clamshell con banda' })
   await card.getByRole('button', { name: /Serie 1 hecha/ }).click({ delay: 700 })
   const editor = iphone.page.getByRole('dialog', { name: 'Serie 1 · Clamshell con banda' })
@@ -65,11 +65,11 @@ test('una sesión sin señal en el iPhone aparece completa en la compu', async (
   await iphone.page.getByRole('button', { name: 'Guardar y terminar' }).click()
   await expect(iphone.page.getByRole('heading', { name: 'Martes' })).toBeVisible()
 
-  // abre sin señal, avisa que no subió y la compu todavía no sabe nada
+  // opens offline, warns that it did not upload, and the computer does not know anything yet
   await iphone.page.goto('/cuenta')
   await expect(iphone.page.getByText('Sin conexión. Se sube solo cuando vuelva.')).toBeVisible()
   await expect(iphone.page.getByText(/cambios? sin subir/)).toBeVisible()
-  // se cuenta recién con la respuesta de esta carga aplicada: el "Guardado" de antes ya está en pantalla
+  // counted only once this load's response is applied: the earlier "Guardado" is already on screen
   const since = new Date().toISOString()
   const answered = computer.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/sync')
   await computer.page.reload()
@@ -112,7 +112,7 @@ test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguale
   await iphone.page.getByRole('button', { name: 'Hacer respaldo' }).click()
   const backup = await readFile(await (await download).path())
 
-  // después del respaldo hay una sesión más y otra rutina: restaurar tiene que sacarlas de los dos
+  // after the backup there is one more session and another routine: restoring has to remove them from both
   await startDay(iphone.page, 'martes')
   await tickNext(iphone.page)
   await finishSession(iphone.page)
@@ -135,7 +135,7 @@ test('restaurar en la compu un respaldo hecho en el iPhone deja a los dos iguale
   const restored = await dump(computer.page)
   expect(await dump(iphone.page)).toEqual(restored)
 
-  // y es el respaldo: lo único que cambia es la fecha de cambio
+  // and it is the backup: the only thing that changes is the modification date
   const file = JSON.parse(backup.toString('utf8')) as Dump
   const withoutStamp = (list: Array<Record<string, unknown>>) =>
     list.map(({ updatedAt: _, ...row }) => row).sort((a, b) => String(a.id).localeCompare(String(b.id)))
@@ -147,12 +147,12 @@ test('activar otra rutina en la compu no corta la sesión en curso del iPhone', 
   const computer = await open(browser, 'computer')
   await seedGuest(iphone.page, async () => {
     await importRoutine(iphone.page, routineB)
-    await importRoutine(iphone.page, ROUTINE_CSV) // la última importada queda activa
+    await importRoutine(iphone.page, ROUTINE_CSV) // the last one imported stays active
   })
   await connect(iphone.page, { join: true })
   await connect(computer.page)
 
-  // sin señal: la compu no se entera de que hay una sesión, así que deja activar la otra
+  // offline: the computer does not learn that there is a session, so it lets the other one be activated
   await iphone.offline()
   await startDay(iphone.page, 'lunes')
   await tickNext(iphone.page)

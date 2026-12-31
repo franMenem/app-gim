@@ -11,18 +11,18 @@ type Props = {
   option: FoodOption
   initial: Amount
   submitLabel: string
-  /** Los dos dejan la pantalla si salen bien; si fallan, lanzan. */
+  /** Both leave the screen if they succeed; if they fail, they throw. */
   onSubmit(data: EntryData): Promise<void | (() => void)>
   onRemove?(): Promise<void | (() => void)>
   removeText?: string
   confirmText?: string
-  /** Debajo de las calorías; recibe la cantidad solo si la persona la cambió. */
+  /** Below the calories; receives the amount only if the person changed it. */
   children?: ReactNode | ((typed: Amount | undefined) => ReactNode)
 }
 
 const card = 'rounded-2xl border border-line bg-surface'
 
-/** Unidades o gramos, − y +, lo que suma esa cantidad y el botón que la guarda. */
+/** Units or grams, − and +, what that amount adds up to and the button that saves it. */
 export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, removeText, confirmText, children }: Props) {
   const [amount, setAmount] = useState(initial)
   const [typed, setTyped] = useState(false)
@@ -33,7 +33,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, r
   const error = amountError(amount, measure)
   const data = entryData(option, amount)
   const totals = data && dayTotals([data])
-  // "unidades · 200 g": la palabra de `unitsText`, sin el número; sin cantidad que sirva, en plural
+  // "unidades · 200 g": the word from `unitsText`, without the number; with no usable amount, in the plural
   const unitWord = unitsText(data?.units ?? 2, option.unitName ?? '/').replace(/^\S+ /, '')
   const errorId = useId()
 
@@ -67,7 +67,7 @@ export function AmountForm({ option, initial, submitLabel, onSubmit, onRemove, r
             autoComplete="off"
             value={amount.text}
             onChange={(e) => change(setAmountText(amount, e.target.value))}
-            // lo escrito reemplaza al número que había
+            // what is typed replaces the number that was there
             onFocus={(e) => e.target.select()}
             aria-invalid={error !== undefined}
             aria-describedby={error ? errorId : undefined}

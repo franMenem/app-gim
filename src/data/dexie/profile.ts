@@ -1,4 +1,4 @@
-/** Lo propio de cada persona: lesiones, peso corporal y qué ejercicios cuentan el peso corporal. */
+/** Each person's own stuff: injuries, bodyweight and which exercises count bodyweight. */
 import type { GymDb } from '../db'
 import { newId } from '../../lib/id'
 import type { ProfileRepo } from '../repositories'
@@ -11,7 +11,7 @@ import { readNames } from './aliases'
 export function createProfileRepo(db: GymDb): ProfileRepo {
   const injuries = async (): Promise<InjuryEntry[]> => injuryList(await db.injuries.toArray(), await db.sessions.toArray())
 
-  /** La fecha de cambio y la de alta de una fila que puede existir. */
+  /** The modification date and the creation date of a row that may exist. */
   const stamps = async (stored: { createdAt: string } | undefined) =>
     ({ createdAt: stored?.createdAt ?? new Date().toISOString(), updatedAt: await nextStamp(db) })
 

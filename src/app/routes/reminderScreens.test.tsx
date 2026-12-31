@@ -1,4 +1,4 @@
-/** Varias horas y la cuenta de un suplemento en las pantallas, incluido abrir desde una notificación. */
+/** Several times and a supplement's count on the screens, including opening from a notification. */
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { EditReminder } from './EditReminder'

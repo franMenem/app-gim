@@ -1,4 +1,4 @@
-/* Abdomen y zona media. */
+/* Abs and core. */
 import type { Figure } from '../types'
 import type { BodyFigure, Gear, Pose, Pt, Shape, SketchFigure } from '../types'
 import { move, sketch } from './builders'
@@ -7,7 +7,7 @@ import { pallof } from './core'
 import { previous } from './previous'
 import { FROM_ABOVE, ring, stroke } from './closeUp'
 
-/* Bicicleta acostado: codo hacia la rodilla contraria. */
+/* Bicycle crunch lying down: elbow toward the opposite knee. */
 type NeckArm = [number, number, number, number]
 
 function cycleCrunch(near: [number, number], far: [number, number], arm: NeckArm, farArm: NeckArm): Pose {
@@ -193,7 +193,10 @@ const chairTwist: BodyFigure = {
   cues: ['Antebrazos apoyados y hombros abajo.', 'Rodillas a un costado subiendo la pelvis.', 'Sin balanceo.'],
 }
 
-/** Banco declinado: de costado, las rodillas suben al hombro y la pelvis se despega; desde arriba, a un costado. `out` de -1 a 1. */
+/**
+ * Decline bench: from the side, the knees come up to the shoulder and the pelvis lifts off; from above, to one side.
+ * `out` from -1 to 1.
+ */
 function sideKnees(out: number): Shape[] {
   const up = Math.abs(out)
   const at = (from: Pt, to: Pt, t = up): Pt => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
@@ -227,7 +230,7 @@ const declineSide = sketch('Elevación de rodillas hacia un costado acostado en 
   { to: 0, seconds: 1.8, text: 'Bajá lento' },
 ], ['Agarrate fuerte de arriba del banco.', 'Subí la pelvis, no solo las rodillas.', 'Sin balanceo.'], 'De costado y desde arriba')
 
-/** Piernas estiradas hacia un costado, vistas de frente. */
+/** Legs stretched out to one side, seen from the front. */
 function sideLegs(sign: 1 | -1): Pose {
   const side = (hipX: number, drop: number) =>
     legThrough([hipX, 96.9], [hipX + sign * 27, 92 + drop], [hipX + sign * 55, 87 + drop], 0.78)
@@ -337,11 +340,12 @@ const plankReach: BodyFigure = {
   cues: ['Pies separados para no rotar.', 'La cadera quieta, mirando al piso.', 'Glúteo y abdomen apretados.'],
 }
 
-/* Sentado en el piso, visto desde arriba: los hombros giran y el disco va de un costado al otro. `turn` de -1 a 1. */
+/* Sitting on the floor, seen from above: the shoulders turn and the plate goes from one side to the other. `turn` from
+   -1 to 1. */
 function twist(turn: number): Shape[] {
   const angle = (turn * 42 * Math.PI) / 180
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-  /** Un punto del tronco girado alrededor del centro del pecho. `ahead` es hacia los pies (arriba). */
+  /** A point of the torso rotated around the center of the chest. `ahead` is toward the feet (up). */
   const at = (side: number, ahead: number): Pt => [120 + side * cos + ahead * sin, 128 + side * sin - ahead * cos]
   return [
     stroke('floor', 6, [111, 148], [129, 148]),

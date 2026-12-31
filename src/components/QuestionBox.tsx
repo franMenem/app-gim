@@ -3,7 +3,7 @@ import { plural } from '../lib/format'
 import { box, link, outline } from './accountStyles'
 import type { Actions, Question } from './useAccountActions'
 
-/** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Las series solo se nombran si no hay otra cosa. */
+/** "En este teléfono hay 1 rutina y 42 sesiones sin cuenta." Sets are only named if there is nothing else. */
 function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0, profile, labs = 0 }: Extract<Question, { kind: 'ask' }>['counts']): string {
   const parts = [
     ...(routines > 0 ? [plural(routines, 'rutina', 'rutinas')] : []),
@@ -19,14 +19,14 @@ function countsText({ routines, sessions, sets, diet, marks = 0, runs = 0, profi
   return `En este teléfono hay ${parts.length ? `${parts.join(', ')} y ${last}` : last} sin cuenta.`
 }
 
-/** Sin opción elegida de antemano: las dos respuestas son iguales y el foco queda en la pregunta. */
+/** No option preselected: the two answers are equal and the focus stays on the question. */
 export function QuestionBox({ question, actions: { cloud, doing, run }, onCancel }: {
   question: Question; actions: Actions; onCancel?(): void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
   const ask = question.kind === 'ask'
-  // con algo de la dieta o un análisis la pregunta va en singular: ya no son solo "ellas"
+  // with something from the diet or a lab report the question goes in the singular: it is no longer just "ellas"
   const diet = question.kind === 'ask' && Boolean(question.counts.diet || question.counts.marks || question.counts.labs)
   const answer = (join: boolean) => void run('answer', () => cloud.answer(question.account, join))
 

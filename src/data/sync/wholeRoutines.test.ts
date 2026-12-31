@@ -1,6 +1,6 @@
 /**
- * Una rutina viva nunca queda sin sus días (FUN-34). Borrarla en un dispositivo y editarla después en otro la deja
- * viva con los días borrados: el servidor los recupera en el mismo pedido. Datos inventados.
+ * A live routine is never left without its days. Deleting it on one device and editing it later on another
+ * leaves it live with the days deleted: the server recovers them in the same request. Made-up data.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { validateBackup } from '../../domain/backup'
@@ -46,7 +46,7 @@ async function settle() {
   expect(await snapshot(a)).toEqual(await snapshot(b))
 }
 
-/** Los dos conectados y con la misma rutina. */
+/** Both connected and with the same routine. */
 async function shared() {
   await connect(a)
   await connect(b)
@@ -57,7 +57,7 @@ async function shared() {
   return { routine, full: counts() }
 }
 
-/** `b` borra la rutina y `a`, sin saberlo, le cambia la semana después. */
+/** `b` deletes the routine and `a`, not knowing, changes its week afterwards. */
 async function deleteVersusEdit() {
   const { routine, full } = await shared()
   later()
@@ -87,7 +87,7 @@ test('borrar una rutina que nadie editó la sigue borrando', async () => {
 
 test('restaurar sin conectar un respaldo anterior no la deja sin días', async () => {
   later()
-  const empty = await exportBackup(a.db) // de antes de tener la rutina
+  const empty = await exportBackup(a.db) // from before having the routine
   expect(validateBackup(JSON.parse(JSON.stringify(empty))).ok).toBe(true)
   const { full } = await deleteVersusEdit()
   await disconnect(a)
@@ -210,7 +210,7 @@ test('borrar la rutina activa e importar otra en el otro: la borrada vuelve inac
   await noEmptyRoutine()
 })
 
-/** Otra vía, sin borrar la rutina: `a` restaura conectado, como `BackupPanel`, un respaldo sin la rutina. */
+/** Another way, without deleting the routine: `a` restores while connected, like `BackupPanel`, a backup without it. */
 test.each([
   ['cambia la semana', (id: string) => b.routines.setWeek(id, 2)],
   ['cambia la duración', (id: string) => b.routines.setDuration(id, 8)],
@@ -233,10 +233,10 @@ test.each([
   await importBackup(backup, a.db)
   await sync(a)
   later()
-  await edit(routine.id) // `b` todavía no sincronizó
+  await edit(routine.id) // `b` has not synced yet
 
   later()
-  expect(await syncNow(b.db, b.api)).toBe('ok') // una sola corrida: lo recuperado no llega a subir desde `b`
+  expect(await syncNow(b.db, b.api)).toBe('ok') // a single run: what was recovered never gets uploaded from `b`
   expect(server.live('routines').map(r => r.id)).toContain(routine.id)
   expect(daysOf(routine.id)).toBe(2)
   await sync(a)
@@ -244,7 +244,7 @@ test.each([
   expect(await a.db.routineDays.where('routineId').equals(routine.id).count()).toBe(2)
 })
 
-/** El paso que pide el README al restaurar la base: cambiar `server_identity.id` antes de que vuelvan a entrar. */
+/** The step the README asks for on restoring the database: change `server_identity.id` before they sign in again. */
 test('base restaurada con otro identificador: sincroniza primero el atrasado, después el que estaba al día, y no falta nada', async () => {
   const { routine } = await shared()
   later()
@@ -255,7 +255,8 @@ test('base restaurada con otro identificador: sincroniza primero el atrasado, de
   await sync(a)
   const point = server.checkpoint()
 
-  // `b` queda atrasado y carga cosas sin subir; `a` sigue al día y suma un entrenamiento, que la base va a perder
+  // `b` is left behind and enters things without uploading; `a` stays up to date and adds a workout the database
+  // will lose
   later()
   const tree = (await a.routines.getTree(routine.id))!
   const session = await a.sessions.start(routine.id, tree.days[0].id)
@@ -282,7 +283,7 @@ test('base restaurada con otro identificador: sincroniza primero el atrasado, de
   await noEmptyRoutine()
 })
 
-/** `b` borra desde Mis rutinas una guardada que los dos tienen, con un entrenamiento hecho. */
+/** `b` deletes from "Mis rutinas" a saved one that both have, with a workout done. */
 async function savedAndTrained() {
   await connect(a)
   await connect(b)

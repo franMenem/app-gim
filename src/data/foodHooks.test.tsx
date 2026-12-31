@@ -16,7 +16,7 @@ beforeEach(async () => {
   await db.open()
 })
 
-/** Anota en cada dibujo lo pedido y lo que devolvió el hook. */
+/** Records on each render what was requested and what the hook returned. */
 function watch<T>(useHook: (key: string) => T, initial: string) {
   const seen: Array<{ asked: string; got: T }> = []
   const view = renderHook(

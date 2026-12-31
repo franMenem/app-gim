@@ -18,7 +18,7 @@ const INSTALL_TEXT = 'Instalá la app: Compartir → Agregar a inicio. La primer
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 
-/** "ayer", "el viernes" (dentro de la última semana) o "el vie 3 oct". */
+/** "ayer", "el viernes" (within the last week) or "el vie 3 oct". */
 function lastWorkoutText(finishedAt: string, now: Date): string {
   const days = daysSince(finishedAt, now)
   if (days === 0) return 'hoy'
@@ -31,7 +31,7 @@ export function Home() {
   const navigate = useNavigate()
   const tree = useActiveTree()
   const open = useOpenSession()
-  // la sesión en curso se sigue en su propia rutina, aunque ya no sea la activa
+  // the session in progress is continued in its own routine, even if it is no longer the active one
   const openTree = useSessionTree(open)
   const finished = useRoutineSessions(tree?.routine.id)
   const week = useRoutineWeek(tree)
@@ -74,12 +74,13 @@ export function Home() {
   const lastDone = lastDoneByDay(finished)
   const lastFinishedAt = finished.reduce<string | undefined>((max, s) => (s.finishedAt && (!max || s.finishedAt > max) ? s.finishedAt : max), undefined)
   const suggestedId = nextDayId(tree, finished, week ?? undefined)
-  // sobre la semana hay una sola tarjeta: primero saber cuál es, después si ya se completó
+  // there is a single card about the week: first find out which one it is, then whether it was already completed
   const completedAt = week && !week.ask && !open ? weekCompletedAt(tree, finished, week.week) : undefined
   const featured = open ? openDay : days.find((d) => d.id === suggestedId)
 
   async function startDay(dayId: string) {
-    // al contestar sobre la semana la tarjeta se va y esto sube a su lugar: un segundo toque del mismo gesto no cuenta
+    // on answering about the week the card goes away and this moves up to its place: a second tap of the same gesture
+    // does not count
     if (starting.current || Date.now() - weekAnsweredAt.current < DOUBLE_TAP_MS) return
     starting.current = true
     setStartError(false)
@@ -87,7 +88,7 @@ export function Home() {
       const session = await sessions.start(routine.id, dayId)
       navigate(`/dia/${session.dayId}`)
     } catch {
-      // otra pestaña o un toque doble pudo abrir la sesión primero: se retoma esa
+      // another tab or a double tap may have opened the session first: that one is resumed
       const existing = await sessions.getOpen()
       if (existing) navigate(`/dia/${existing.dayId}`)
       else setStartError(true)
@@ -188,7 +189,7 @@ export function Home() {
   )
 }
 
-/** Hay cambios que llevan más de un día sin subir. */
+/** There are changes that have gone more than a day without uploading. */
 function StaleNotice() {
   return (
     <section aria-label="Cambios sin subir" className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">
@@ -202,8 +203,8 @@ const weekCard = 'flex flex-col gap-2.5 rounded-2xl border border-accent bg-surf
 const weekPrimary = 'flex min-h-14 items-center justify-center rounded-xl bg-accent px-3 text-center text-[17px] font-bold text-onaccent'
 
 /**
- * Guardar lo que contesta una tarjeta de la semana. `answeredAt` es el momento de la última respuesta: el segundo toque
- * de un toque doble no contesta la tarjeta que aparece en su lugar ni empieza el día que sube.
+ * Saving the answer to a week card. `answeredAt` is the moment of the last answer: the second tap of a double tap
+ * neither answers the card that appears in its place nor starts the day that moves up.
  */
 function useWeekAnswer(answeredAt: MutableRefObject<number>) {
   const saving = useRef(false)
@@ -218,7 +219,7 @@ function useWeekAnswer(answeredAt: MutableRefObject<number>) {
       await save()
       answeredAt.current = Date.now()
     } catch {
-      answeredAt.current = 0 // no cambió nada en la pantalla: se puede reintentar enseguida
+      answeredAt.current = 0 // nothing changed on screen: it can be retried right away
       setFailed(true)
     } finally {
       saving.current = false
@@ -229,7 +230,7 @@ function useWeekAnswer(answeredAt: MutableRefObject<number>) {
   return { answer, problem }
 }
 
-/** La rutina ya se entrenó y todavía no tiene la semana elegida. */
+/** The routine has already been trained and does not have a week chosen yet. */
 function WeekQuestion({ routineId, shown, answeredAt }: { routineId: string; shown: RoutineWeek; answeredAt: MutableRefObject<number> }) {
   const { routines } = useRepos()
   const [week, setWeek] = useState(shown.week)
@@ -247,11 +248,11 @@ function WeekQuestion({ routineId, shown, answeredAt }: { routineId: string; sho
   )
 }
 
-/** Se terminaron todos los días: la semana solo cambia si se contesta. */
+/** All the days were finished: the week only changes if it is answered. */
 function WeekDone({ routineId, shown: { week, of }, completedAt, days, answeredAt }: {
   routineId: string
   shown: RoutineWeek
-  /** Cuándo terminó la sesión que completó la semana. */
+  /** When the session that completed the week finished. */
   completedAt: string
   days: number
   answeredAt: MutableRefObject<number>
@@ -259,11 +260,11 @@ function WeekDone({ routineId, shown: { week, of }, completedAt, days, answeredA
   const { routines } = useRepos()
   const { answer, problem } = useWeekAnswer(answeredAt)
   const last = week >= of
-  // los días de esta semana dejan de contar; lo entrenado después de completarla queda para la repetición
+  // the days of this week stop counting; what was trained after completing it stays for the repeat
   const repeat = () => routines.setWeek(routineId, week, completedAt)
-  // el número va escrito, no se suma sobre lo guardado: dos toques no pueden pasar dos semanas
+  // the number is written, not added onto the stored one: two taps cannot move two weeks
   const advance = () => (last
-    ? routines.setWeek(routineId, 1, new Date().toISOString()) // nada de este ciclo cuenta en el siguiente
+    ? routines.setWeek(routineId, 1, new Date().toISOString()) // nothing from this cycle counts in the next one
     : routines.setWeek(routineId, week + 1))
 
   return (
@@ -271,7 +272,7 @@ function WeekDone({ routineId, shown: { week, of }, completedAt, days, answeredA
       <p className="m-0 text-lg font-bold">
         {days === 1 ? 'Completaste el día' : `Completaste los ${days} días`} de la semana {week}.
       </p>
-      {/* en una rutina de una sola semana seguir y volver son lo mismo */}
+      {/* in a single-week routine continuing and going back are the same */}
       {of === 1 ? (
         <button type="button" onClick={() => void answer(repeat)} className={weekPrimary}>Empezar otra vez</button>
       ) : (
@@ -289,7 +290,7 @@ function WeekDone({ routineId, shown: { week, of }, completedAt, days, answeredA
   )
 }
 
-/** El día destacado: el que toca, o el de la sesión en curso. */
+/** The featured day: the one that is next, or that of the session in progress. */
 function FeaturedDay({ day, label, detail, action, onClick, error }: {
   day: RoutineTree['days'][number]
   label: string
@@ -318,7 +319,10 @@ function FeaturedDay({ day, label, detail, action, onClick, error }: {
   )
 }
 
-/** La sesión abierta apunta a un día que ya no está en la rutina: no hay a dónde "Seguir", así que se ofrece cerrarla. */
+/**
+ * The open session points to a day that is no longer in the routine: there is nowhere to "Seguir", so closing it is
+ * offered.
+ */
 function StrandedSession({ sessionId }: { sessionId: string }) {
   const { sessions, meta } = useRepos()
   const [failed, setFailed] = useState(false)

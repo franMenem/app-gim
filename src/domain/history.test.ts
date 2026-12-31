@@ -65,7 +65,7 @@ test('hace un mes: una sesión de exactamente 15 días ya cuenta, y si es la ún
 })
 
 test('hace un mes: la fecha de la sesión es la serie más temprana', () => {
-  // La sesión 'x' empezó hace 29 días y su última serie fue hace 28,9; la 'y' es de hace 40.
+  // Session 'x' started 29 days ago and its last set was 28.9 days ago; 'y' is from 40 days ago.
   const logs = [log('x', 2, ago(29, 2)), log('x', 1, ago(29)), log('y', 1, ago(40))]
   expect(summarizeHistory(logs, now).monthAgo?.sessionId).toBe('x')
 })
@@ -112,7 +112,7 @@ describe('axisTicks', () => {
       expect(ticks[3] - ticks[2]).toBeCloseTo(step, 9)
       expect(ticks[0]).toBeLessThanOrEqual(Math.min(...values))
       expect(ticks[3]).toBeGreaterThanOrEqual(Math.max(...values))
-      expect(ticks[0] / step).toBeCloseTo(Math.round(ticks[0] / step), 9) // la primera marca es múltiplo del paso
+      expect(ticks[0] / step).toBeCloseTo(Math.round(ticks[0] / step), 9) // the first tick is a multiple of the step
     }
   })
 

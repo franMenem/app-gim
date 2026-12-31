@@ -8,7 +8,7 @@ vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   },
 }))
 
-/** El navegador arranca el worker y este avisa que está listo, o falla la bajada. */
+/** The browser starts the worker and it reports that it is ready, or the download fails. */
 let boot: 'ready' | 'error' | 'silent'
 let workers: FakeWorker[]
 class FakeWorker extends EventTarget {
@@ -26,7 +26,7 @@ class FakeWorker extends EventTarget {
 
 const item = (str: string, x = 28, y = 100) => ({ str, transform: [8, 0, 0, 8, x, y], width: 12 })
 
-/** Un documento simulado: cada página es la lista de sus textos. */
+/** A simulated document: each page is the list of its texts. */
 function document(pages: ReturnType<typeof item>[][], promise?: Promise<unknown>) {
   const task = {
     destroy: vi.fn(() => Promise.resolve()),

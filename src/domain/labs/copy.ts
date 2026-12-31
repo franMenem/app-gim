@@ -2,14 +2,14 @@ import { newId } from '../../lib/id'
 import { textKey, unitKey } from './keys'
 import type { LabReport, LabResult } from './types'
 
-/** Lo que se copió del rango de cada renglón, para vaciarlo si cambia el laboratorio. */
+/** What was copied from each row's range, to clear it if the lab changes. */
 export type CopiedRanges = Record<string, { unit?: string; refText?: string }>
 
 const sameLab = (a: string | undefined, b: string | undefined) => textKey(a) !== '' && textKey(a) === textKey(b)
 
 /**
- * "Usar los mismos renglones": nombres y muestras, nunca valores ni marcas. Unidades y referencias
- * solo si el laboratorio es el mismo.
+ * "Usar los mismos renglones": names and samples, never values or lab marks. Units and references
+ * only if the lab is the same.
  */
 export function copyRows(
   source: LabReport,
@@ -28,9 +28,9 @@ export function copyRows(
 }
 
 /**
- * Los que todavía no están en la lista con el mismo nombre, muestra y unidad copiada. Cada renglón que ya está cubre uno
- * solo: un informe puede traer el mismo nombre en % y en /mm³. Sin unidad, copiada o en la lista (se vació al cambiar de
- * laboratorio), cubre cualquiera, después de las que coinciden justo.
+ * Those not yet in the list with the same name, sample and copied unit. Each row already there covers only
+ * one: a report may carry the same name in % and in /mm³. With no unit, copied or in the list (it was cleared on
+ * changing lab), it covers any, after those that match exactly.
  */
 export function notListed(copies: LabResult[], listed: Array<Partial<LabResult>>): LabResult[] {
   const free = [...listed]
@@ -47,14 +47,14 @@ export function notListed(copies: LabResult[], listed: Array<Partial<LabResult>>
   return [...missing]
 }
 
-/** Si un renglón copiado sigue como se copió: sin valor, sin marca y sin nada cambiado por la persona. */
+/** Whether a copied row is still as copied: no value, no lab mark and nothing changed by the person. */
 export function isAsCopied(row: Partial<LabResult>, original: LabResult): boolean {
   const same = (key: 'name' | 'unit' | 'refText') => (row[key] ?? '') === (original[key] ?? '')
   return !row.valueText?.trim() && !row.labMark?.trim() && (row.sample ?? 'sangre') === original.sample &&
     same('name') && same('unit') && same('refText')
 }
 
-/** Al cambiar el laboratorio. Lo que se corrigió a mano queda; `changed` sirve para avisar. */
+/** On changing the lab. What was corrected by hand stays; `changed` is used to warn. */
 export function clearCopiedRanges(
   rows: LabResult[],
   copied: CopiedRanges,
@@ -72,7 +72,7 @@ export function clearCopiedRanges(
   return { results, changed }
 }
 
-/** De dónde copiar: nada hasta que esté el laboratorio; primero los de ese, del más nuevo al más viejo. */
+/** Where to copy from: nothing until the lab is set; first that lab's, newest to oldest. */
 export function reportsToCopyFrom(reports: LabReport[], lab: string | undefined, excludeId?: string): LabReport[] {
   if (!textKey(lab)) return []
   const rank = (report: LabReport) => `${sameLab(report.lab, lab) ? 1 : 0}|${report.day}|${report.createdAt}`
@@ -80,8 +80,8 @@ export function reportsToCopyFrom(reports: LabReport[], lab: string | undefined,
 }
 
 /**
- * Los renglones como se guardan: sin los que no tienen valor y sin campos vacíos. `emptyCount`
- * cuenta los que tenían nombre y quedaron sin valor.
+ * The rows as they are saved: without those that have no value and without empty fields. `emptyCount`
+ * counts those that had a name and were left without a value.
  */
 export function prepareResults(rows: LabResult[]): { results: LabResult[]; emptyCount: number } {
   const results: LabResult[] = []

@@ -1,4 +1,4 @@
-/* Máquinas, poleas, bici y remo. */
+/* Machines, cables, bike and rowing. */
 import type { Figure } from '../types'
 import type { BodyFigure, Gear, Phase, Pose, Pt, Shape, SketchFigure } from '../types'
 import { barCurl, lateralRaise, move } from './builders'
@@ -7,14 +7,14 @@ import { STRENGTH } from './strength'
 import { previous } from './previous'
 import { FROM_ABOVE, ring, stroke } from './closeUp'
 
-/** Sentado de frente en la máquina: las rodillas van de `knee` a los costados del centro. */
+/** Sitting facing front on the machine: the knees go `knee` to either side of the center. */
 function hipSit(knee: number, ankle: number): Pose {
   const side = (sign: 1 | -1) => legThrough([120 + sign * 7, 122], [120 + sign * knee, 133], [120 + sign * ankle, 173])
   const [near, far] = [side(1), side(-1)]
   return { anchor: [120, 122], torso: 0, leg: near.spec, legShort: near.short, farLeg: far.spec, farLegShort: far.short, foot: 100, farFoot: 260, arm: [162, 176], farArm: [198, 184] }
 }
 
-/** `inside` = los apoyos van del lado de adentro de las rodillas (se cierra) o de afuera (se abre). */
+/** `inside` = the pads are on the inner side of the knees (closing) or on the outer side (opening). */
 function hipMachine(name: string, from: number, to: number, inside: boolean, texts: [string, string, string], cues: string[]): BodyFigure {
   const off = inside ? -7 : 7
   const pad = (knee: 'nearKnee' | 'farKnee', dx: number): Gear => ({ kind: 'path', points: [{ at: knee, dx, dy: -8 }, { at: knee, dx, dy: 8 }], width: 7, front: true })
@@ -48,7 +48,7 @@ const strength = (name: string) => STRENGTH.find((f) => f.name === name) as Body
 
 const bike = strength('Sprints en bici Assault / spinning')
 
-/** `turns` vueltas de pedal, cada una de cuatro posiciones. */
+/** `turns` pedal revolutions, each one with four positions. */
 const pedalling = (turns: number, seconds: number, text: string): Phase[] =>
   Array.from({ length: turns }, () => [1, 2, 3, 0].map((to) => ({ to, seconds, text, linear: true }))).flat()
 
@@ -65,7 +65,7 @@ const bikeRhythm = variant(bike, {
   cues: ['Alegre no es a fondo: tenés que poder terminar parejo.', 'La cadera quieta en el asiento.', 'En el tramo suave no dejes de pedalear.'],
 })
 
-/** Una polea baja delante, con el cable hasta la mano. */
+/** A low pulley in front, with the cable to the hand. */
 const lowCable = (to: Parameters<typeof pulley>[1] = 'nearHand') => pulley([186, 168], to, 200)
 
 const ropeCurl = variant(barCurl, {
@@ -118,7 +118,7 @@ const rope: Gear[] = [{ kind: 'path', points: ['nearHand', { at: 'nearHand', dx:
 
 const ropePushdown = pushdown('Extensión tríceps polea alta (cuerda)', [...highPulley, ...rope], pushdownCues, ['Extensión tríceps polea (cuerda)'])
 
-/* Fondos con las rodillas sobre la plataforma que ayuda a subir. */
+/* Dips with the knees on the platform that helps you up. */
 const dips = previous('Fondos en paralelas (tronco vertical)')
 
 const assistedDip = variant(dips, {
@@ -186,7 +186,7 @@ const seatedRow = move(
   { aliases: ['Remo polea sentado'], anchor: 'hip', fixed: ['hip', ...feet] },
 )
 
-/** Sentado con el pecho contra el apoyo, visto desde arriba: los brazos se abren hacia atrás. */
+/** Sitting with the chest against the pad, seen from above: the arms open backward. */
 function reverseFly(open: number): Shape[] {
   const arm = (side: 1 | -1) => {
     const hand: Pt = [120 + side * (8 + 84 * open), 46 + 76 * open]

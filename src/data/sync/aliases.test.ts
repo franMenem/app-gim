@@ -1,4 +1,4 @@
-/** Renombrar un ejercicio con dos dispositivos, sin señal y en cualquier orden de llegada. */
+/** Renaming an exercise with two devices, offline and in any order of arrival. */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { exerciseNames } from '../../domain/aliases'
 import type { RoutineItem } from '../../domain/types'
@@ -33,7 +33,7 @@ const settle = async () => {
   expect(await snapshot(computer)).toEqual(await snapshot(iphone))
 }
 
-/** Los dos conectados con la misma rutina y una sesión abierta. */
+/** Both connected with the same routine and an open session. */
 async function both() {
   const workout = await startWorkout(iphone)
   await connect(iphone)
@@ -158,7 +158,7 @@ describe('dos dispositivos', () => {
     await iphone.aliases.separate((await names(iphone)).formerNames('Sentadilla')[0].id)
     await settle()
     later()
-    // el ejercicio vuelve a su nombre solo en él (ya no son el mismo) y se renombra otra vez
+    // the exercise goes back to its name on that one only (they are no longer the same) and is renamed again
     await computer.routines.updateItem({ ...(await computer.db.routineItems.get(item.id))!, name: item.name })
     await rename(computer, item.id, 'Sentadilla')
     await settle()

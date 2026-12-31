@@ -8,8 +8,8 @@ import {
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
 
 /*
- * Las cuentas de punta a punta: `duenia`, `ana` y `beto` son las de prueba (cómo se arma, en `support.ts`). Van en serie
- * porque comparten puertos, propios para poder correr a la par de `cloud.spec.ts`; cada una arranca con una base vacía.
+ * Accounts end to end: `duenia`, `ana` and `beto` are the test ones (the setup is in `support.ts`). They run serially
+ * because they share ports, their own so they can run alongside `cloud.spec.ts`; each starts with an empty database.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -32,8 +32,8 @@ test.afterEach(async () => {
 })
 
 /**
- * En qué orden, en cualquier pestaña, el navegador da por cortada una sincronización (esa respuesta ya no le llega) y
- * pide la salida.
+ * The order in which, in any tab, the browser considers a sync cut off (that response no longer reaches it) and
+ * requests the logout.
  */
 function cutsAndLogouts(page: Page): string[] {
   const seen: string[] = []
@@ -43,14 +43,14 @@ function cutsAndLogouts(page: Page): string[] {
   return seen
 }
 
-/** Recarga la página, que al arrancar sincroniza, y deja esa respuesta en camino. */
+/** Reloads the page, which syncs on startup, and leaves that response in flight. */
 async function hangSync(slow: Awaited<ReturnType<typeof slowSync>>, page: Page) {
   slow.held.length = 0
   slow.hold = true
   await page.reload()
   await expect.poll(() => slow.held.length).toBe(1)
   slow.hold = false
-  expect(slow.held[0].cookie).toMatch(/^gym=[^;]+;/) // la respuesta retenida repondría la cookie
+  expect(slow.held[0].cookie).toMatch(/^gym=[^;]+;/) // the held response would put the cookie back
   return slow.held[0]
 }
 
@@ -67,7 +67,7 @@ const EMPTY: Dump = {
   labReports: [],
 }
 
-/** Un aviso ya marcado como tomado, para que las dos tablas de avisos tengan filas. */
+/** A reminder already marked as taken, so that both reminder tables have rows. */
 async function addTakenReminder(page: Page): Promise<void> {
   await page.goto('/avisos/nuevo')
   await page.getByRole('button', { name: 'Creatina' }).click()
@@ -77,7 +77,7 @@ async function addTakenReminder(page: Page): Promise<void> {
   await expect.poll(() => count(page, 'reminderLogs')).toBe(1)
 }
 
-/** El link que muestra Personas, sin el origen: cada dispositivo lo abre en el suyo. */
+/** The link that "Personas" shows, without the origin: each device opens it on its own. */
 async function shownLink(page: Page, title: string): Promise<string> {
   const box = page.getByRole('group', { name: title })
   await expect(box).toBeVisible()
@@ -94,7 +94,7 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
   await computer.page.getByRole('button', { name: 'Invitar a alguien' }).click()
   const invitePath = await shownLink(computer.page, 'Invitación')
 
-  // la persona invitada ya venía usando la app sin cuenta
+  // the invited person was already using the app as a guest
   const iphone = await open(browser, 'iphone')
   const page = iphone.page
   await seedGuest(page, async () => {
@@ -104,7 +104,7 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
     await tickNext(page)
     await finishSession(page)
   })
-  // recién ahora: la siembra usa una cuenta, que sí intenta sincronizar
+  // only now: the seeding uses an account, which does try to sync
   const syncs: string[] = []
   page.context().on('request', (r) => { if (new URL(r.url()).pathname === '/api/sync') syncs.push(r.method()) })
   await page.evaluate(() => {
@@ -112,7 +112,7 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
     document.dispatchEvent(new Event('visibilitychange'))
   })
 
-  // el token se va de la dirección; otro link con la página abierta (sin recargar) toma el nuevo
+  // the token leaves the address; another link with the page open (without reloading) picks up the new one
   await page.goto(resetPath)
   await expect(page.getByRole('heading', { name: 'Elegí una contraseña nueva' })).toBeVisible()
   await expect(page).toHaveURL(`${iphone.origin}/cuenta/link`)
@@ -126,7 +126,7 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByRole('heading', { name: 'Tu cuenta está lista' })).toBeVisible()
-  expect(await sessionCookie(page)).toBeUndefined() // crear la cuenta no entra
+  expect(await sessionCookie(page)).toBeUndefined() // creating the account does not sign in
 
   await page.getByRole('link', { name: 'Entrar acá' }).click()
   await page.getByLabel('Usuario').fill('carla')
@@ -140,7 +140,7 @@ test('invitar, crear la cuenta, entrar, sumar lo cargado y verlo igual en otro n
 
   await page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
   await entered(page, 'carla')
-  expect(syncs.length).toBeGreaterThan(0) // lo que miraba los pedidos sí ve los de la cuenta
+  expect(syncs.length).toBeGreaterThan(0) // whatever was watching the requests does see the account's ones
   expect(await dump(page)).toEqual(before)
   expect(await dump(page, GUEST)).toEqual(EMPTY)
 
@@ -153,7 +153,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   const iphone = await open(browser, 'iphone')
   const page = iphone.page
 
-  /** Sin señal: entrena, sale con cambios sin subir, y la otra persona no ve nada ni puede entrar. */
+  /** Offline: trains, signs out with changes not uploaded, and the other person sees nothing and cannot sign in. */
   async function trainAndLeaveOffline(day: 'lunes' | 'viernes', other: string): Promise<void> {
     await iphone.offline()
     await startDay(page, day)
@@ -166,7 +166,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
     await page.getByRole('button', { name: 'Salir', exact: true }).click()
     await expect(page.getByText(`Hay ${pending} cambios sin subir.`)).toBeVisible()
     await confirmLeave(page)
-    // afuera no se ve ninguna rutina y en el espacio sin cuenta no quedó nada
+    // outside no routine is visible and nothing was left in the guest space
     await expect(page.getByText(/Rutina (demo|b)/)).toHaveCount(0)
     expect(await dump(page, GUEST)).toEqual(EMPTY)
     await signIn(page, other)
@@ -180,7 +180,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   await uploaded(page)
   await trainAndLeaveOffline('lunes', 'beto')
 
-  await enterAs(page, 'beto') // entra sin preguntas: en el espacio sin cuenta no hay nada
+  await enterAs(page, 'beto') // signs in without questions: there is nothing in the guest space
   await page.goto('/rutinas')
   await expect(page.getByText(NO_ROUTINES)).toBeVisible()
   await importRoutine(page, routineB)
@@ -189,7 +189,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   expect(await count(page, 'sessions')).toBe(0)
   await trainAndLeaveOffline('viernes', 'ana')
 
-  await enterAs(page, 'ana') // sube lo que había quedado
+  await enterAs(page, 'ana') // uploads what had been left
   expect(await routineNames(page)).toEqual(['Rutina demo'])
   expect(await count(page, 'setLogs')).toBe(2)
   const ofAna = await dump(page)
@@ -201,7 +201,7 @@ test('dos personas en el mismo navegador: cada una ve solo lo suyo, también sin
   expect(idsOf(ofBeto).filter((id) => idsOf(ofAna).includes(id))).toEqual([])
   expect(await dump(page, GUEST)).toEqual(EMPTY)
 
-  // y en el servidor quedó cada cosa en su cuenta
+  // and on the server each thing ended up in its own account
   const computer = await open(browser, 'computer')
   await enterAs(computer.page, 'ana')
   expect(await dump(computer.page)).toEqual(ofAna)
@@ -220,14 +220,15 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
     await page.goto('/historial/back%20squat')
     await page.getByRole('button', { name: 'Cargar RM' }).click()
     await page.getByLabel('RM (kg)').fill('100')
-    await page.waitForTimeout(DOUBLE_TAP_MS) // recién abierta la hoja ignora "Guardar RM"
+    await page.waitForTimeout(DOUBLE_TAP_MS) // the sheet, just opened, ignores "Guardar RM"
     await page.getByRole('button', { name: 'Guardar RM' }).click()
     await expect.poll(() => count(page, 'exerciseMaxes')).toBe(1)
     await addTakenReminder(page)
   })
   const ofAna = await dump(page, GUEST)
 
-  // el traspaso de ana se corta justo antes de activar su cuenta: ya copió, y el espacio sin cuenta anotó sus filas
+  // ana's transfer is cut off right before activating her account: it already copied, and the guest
+  // space noted its rows
   await page.getByLabel('Usuario').fill('ana')
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.evaluate(() => {
@@ -241,7 +242,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   await page.getByRole('button', { name: 'Sí, sumarlas a mi cuenta' }).click()
   await expect(page.getByRole('alert')).toHaveText('No se pudo entrar. Probá de nuevo.')
 
-  // la rutina reservada cambia después del corte, como cuando se importaba otra sin cuenta
+  // the reserved routine changes after the cut, as when another one was imported as a guest
   await page.evaluate(
     (name) =>
       new Promise<void>((done, reject) => {
@@ -261,7 +262,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
       }),
     GUEST,
   )
-  await seedGuest(page, () => importRoutine(page, routineB)) // empieza recargando: `localStorage` vuelve a andar
+  await seedGuest(page, () => importRoutine(page, routineB)) // starts by reloading: `localStorage` works again
   await signIn(page, 'beto')
   await expect(page.getByText('En este teléfono hay 1 rutina sin cuenta.')).toBeVisible()
   const guest = await dump(page, GUEST)
@@ -271,9 +272,9 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   expect(await count(page, 'sessions')).toBe(0)
   const ofBeto = await dump(page)
   const left = await dump(page, GUEST)
-  // sin cuenta no hay Comida: sus tablas están vacías
+  // guests have no Food: its tables are empty
   for (const table of ['routines', 'routineDays', 'routineItems', 'sessions', 'setLogs'] as const) {
-    // cuáles son de ana sale de lo que había antes de todo traspaso, no de lo que hizo el de beto
+    // which ones are ana's comes from what there was before any transfer, not from what beto's did
     const anas = new Set(ofAna[table].map((r) => r.id))
     expect(anas.size, table).toBeGreaterThan(0)
     expect(ofBeto[table].filter((r) => anas.has(r.id)), `${table}: beto se llevó filas de ana`).toEqual([])
@@ -283,7 +284,7 @@ test('un traspaso cortado retiene sus filas: otra cuenta suma lo suyo sin tocarl
   const betoDb = await activeDb(page)
 
   await leave(page)
-  await enterAs(page, 'ana') // sin preguntar: ya había dicho que sí
+  await enterAs(page, 'ana') // without asking: she had already said yes
   expect(await routineNames(page)).toEqual(['Rutina demo'])
   const moved = await dump(page)
   for (const table of TABLES.filter((t) => t !== 'routines')) expect(moved[table], table).toEqual(ofAna[table])
@@ -296,7 +297,7 @@ test('salir con una sincronización en camino no repone la cookie', async ({ bro
   const { page } = await open(browser, 'iphone', slow.url)
   await enterAs(page, 'ana')
 
-  // la medida sirve: si la página sigue esperando, la respuesta retenida pone la cookie de nuevo
+  // the measurement is meaningful: if the page keeps waiting, the held response sets the cookie again
   const waited = await hangSync(slow, page)
   await page.context().clearCookies()
   await waited.send()
@@ -307,8 +308,8 @@ test('salir con una sincronización en camino no repone la cookie', async ({ bro
   const seen = cutsAndLogouts(page)
   await page.getByRole('button', { name: 'Salir', exact: true }).click()
   await confirmLeave(page)
-  await expect.poll(() => pendingLogout(page)).toBeNull() // el servidor ya contestó la salida
-  // primero la recarga corta el pedido y recién después sale la salida
+  await expect.poll(() => pendingLogout(page)).toBeNull() // the server already answered the logout
+  // first the reload cuts the request and only then does the logout go out
   await expect.poll(() => seen).toEqual(['corte', 'salida'])
   await inFlight.send()
   await page.reload()
@@ -322,23 +323,23 @@ test('con dos pestañas abiertas, salir en una vacía la otra', async ({ browser
   await enterAs(page, 'ana')
   await importRoutine(page, ROUTINE_CSV)
   await uploaded(page)
-  // hasta Cuenta sin recargar: la primera no vuelve a sincronizar
+  // to "Cuenta" without reloading: the first one does not sync again
   await page.getByRole('link', { name: 'Ver mis rutinas' }).click()
   await page.getByRole('link', { name: 'Tu cuenta' }).click()
   const second = await page.context().newPage()
-  // la segunda sincroniza al abrir: sin esperar esa respuesta, `hangSync` puede retenerla justo antes de recargar
-  // y después no queda ningún pedido en camino
+  // the second one syncs on open: without waiting for that response, `hangSync` can hold it right before reloading
+  // and then no request is left in flight
   const opened = second.waitForEvent('requestfinished', (r) => new URL(r.url()).pathname === '/api/sync')
   await second.goto('/rutinas')
   await opened
   await expect(second.getByText('Rutina demo')).toBeVisible()
-  // la primera no está sincronizando, así la que queda en camino es la de la segunda
+  // the first one is not syncing, so the one left in flight is the second one's
   await expect(page.getByRole('button', { name: 'Sincronizar ahora' })).toBeEnabled()
 
   const inFlight = await hangSync(slow, second)
   const seen = cutsAndLogouts(page)
   await leave(page)
-  await signedOut(second) // se recargó sola
+  await signedOut(second) // it reloaded by itself
   await expect(second.getByText('Rutina demo')).toHaveCount(0)
   await expect.poll(() => pendingLogout(page)).toBeNull()
   await expect.poll(() => seen).toEqual(['corte', 'salida'])
@@ -386,7 +387,7 @@ test('cambiar la contraseña deja afuera al otro dispositivo, que sigue entrenan
   await expect(expired).toBeHidden()
   await allSaved(page)
 
-  await computer.page.reload() // el que la cambió sigue adentro: le llega el entrenamiento
+  await computer.page.reload() // the one who changed it stays signed in: the workout reaches them
   await expect.poll(() => count(computer.page, 'setLogs'), { timeout: 20_000 }).toBe(2)
   const synced = await dump(computer.page)
   expect(synced).toEqual(await dump(page))

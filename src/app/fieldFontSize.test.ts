@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
-/** iOS Safari hace zoom al enfocar un campo con menos de 16 px de fuente: todos tienen que declarar 16 px o más. */
+/** iOS Safari zooms in on focusing a field with a font under 16 px: they all have to declare 16 px or more. */
 const BIG_ENOUGH = /(?:^|[\s"'`{])text-(?:base|lg|xl|2xl|3xl|4xl|\[(?:1[6-9]|[2-9]\d)px\])(?=[\s"'`}]|$)/
 
 function sourceFiles(dir: string): string[] {
@@ -13,7 +13,7 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-/** Texto de cada etiqueta `<input …>`, `<select …>` o `<textarea …>` (respeta las llaves de JSX). */
+/** Text of each `<input …>`, `<select …>` or `<textarea …>` tag (respects JSX braces). */
 function fieldTags(source: string): string[] {
   const tags: string[] = []
   for (const match of source.matchAll(/<(input|select|textarea)\b/g)) {

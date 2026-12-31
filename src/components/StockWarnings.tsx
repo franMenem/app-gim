@@ -1,4 +1,4 @@
-/** "Te queda Creatina para 3 días. Comprá más.", uno por suplemento activo con poco. */
+/** "Te queda Creatina para 3 días. Comprá más.", one for each active supplement running low. */
 import { Link } from 'react-router-dom'
 import { useReminderViews } from '../data/hooks'
 import { stockWarning } from '../lib/format'

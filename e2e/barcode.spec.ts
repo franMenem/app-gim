@@ -3,8 +3,8 @@ import type { ChildProcess } from 'node:child_process'
 import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi } from './support'
 
 /*
- * El código de barras de punta a punta, con datos inventados. Open Food Facts es de mentira: `page.route` no sirve con
- * un service worker activo (ver `support.ts`), así que se envuelve `fetch`. Van en serie porque comparten puertos.
+ * The barcode end to end, with made-up data. Open Food Facts is fake: `page.route` does not work with
+ * an active service worker (see `support.ts`), so `fetch` is wrapped. They run serially because they share ports.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -74,13 +74,13 @@ test('número a mano a 320 px', async ({ browser }) => {
   expect((await rows(page, 'foodEntries')).map((e) => e.foodId)).toEqual(['off:7790000000010'])
   expect(await asked(page)).toBe(1)
 
-  // ya comido: el mismo número no vuelve a consultar
+  // already eaten: the same number is not looked up again
   await openScan(page)
   await searchNumber(page, '7790000000010')
   expect(await asked(page)).toBe(1)
 })
 
-/** El PNG de un EAN-13, dibujado en la página: barras y el blanco de los costados. */
+/** The PNG of an EAN-13, drawn in the page: bars and the white on the sides. */
 async function barcodePng(page: Page, code: string): Promise<Buffer> {
   const url = await page.evaluate((digits) => {
     const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']
@@ -122,7 +122,7 @@ test('foto sin servidor, con el lector real', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: NAME })).toBeVisible({ timeout: 20_000 })
   await expect(page).toHaveURL(/alimento=off%3A7790000000027/)
   expect(await asked(page)).toBe(1)
-  // ni el lector ni su `.wasm` salen de otro lado: sin servidor, los dio el service worker
+  // neither the reader nor its `.wasm` comes from elsewhere: with no server, the service worker served them
   expect(outside).toEqual([])
   const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name))
   expect(loaded.filter((url) => url.startsWith('http') && !url.startsWith(`${device.origin}/`))).toEqual([])

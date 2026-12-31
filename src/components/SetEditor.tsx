@@ -14,7 +14,7 @@ type Props = {
 }
 
 /**
- * Hoja para escribir el peso y las repeticiones (o la duración) de una serie. El peso acepta coma o punto. */
+ * Sheet to type the weight and reps (or the duration) of a set. Weight accepts a comma or a point. */
 export function SetEditor({ title, timed, initial, done, onSave, onRemove, onClose }: Props) {
   const [weight, setWeight] = useState(initial.weightKg === undefined ? '' : formatWeight(initial.weightKg))
   const [amount, setAmount] = useState(String(timed ? (initial.durationSeconds ?? '') : (initial.reps ?? '')))
@@ -44,7 +44,7 @@ export function SetEditor({ title, timed, initial, done, onSave, onRemove, onClo
   const inputClass = 'h-14 rounded-xl border border-line bg-ground px-3 text-xl font-semibold text-fg'
 
   return (
-    // Anclada arriba; con el fondo tocado solo se cierra si no se escribió nada (así un toque al azar no pierde lo escrito).
+    // Anchored at the top; tapping the backdrop closes it only if nothing was typed (a stray tap loses no typing).
     <div
       className="fixed inset-x-0 top-0 z-30 flex h-dvh items-start bg-black/60"
       style={area}

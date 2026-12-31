@@ -1,6 +1,7 @@
 /**
- * Las lesiones y sus puntajes. Talón y Rodilla son anteriores a la lista propia: conservan sus columnas en la sesión
- * (`heelPain`, `kneePain`) con un id reservado, y las demás van en `pains`. Solo acá se conoce la diferencia.
+ * The injuries and their scores. "Talón" and "Rodilla" predate the user's own list: they keep their columns in the
+ * session (`heelPain`, `kneePain`) with a reserved id, and the others go in `pains`. Only here is the difference
+ * known.
  */
 import { exerciseKey } from './text'
 import type { Injury, Session } from './types'
@@ -19,7 +20,7 @@ export function painsOf(session: Session): Record<string, number> {
   return { ...Object.fromEntries(fixed), ...session.pains }
 }
 
-/** La sesión con estas respuestas, cada una en su lugar. */
+/** The session with these answers, each one in its place. */
 export function sessionWithPains(session: Session, answers: Record<string, number>): Session {
   const result = { ...session }
   const rest = { ...result.pains }
@@ -32,7 +33,7 @@ export function sessionWithPains(session: Session, answers: Record<string, numbe
   return result
 }
 
-/** La sesión sin la respuesta de esa lesión; `undefined` si no la tenía. */
+/** The session without the answer for that injury; `undefined` if it did not have it. */
 export function sessionWithoutPain(session: Session, id: string): Session | undefined {
   if (painsOf(session)[id] === undefined) return undefined
   const result = { ...session }
@@ -46,7 +47,7 @@ export function sessionWithoutPain(session: Session, id: string): Session | unde
   return result
 }
 
-/** Las guardadas, más Talón o Rodilla si no tienen fila y alguna sesión los respondió. */
+/** The saved ones, plus "Talón" or "Rodilla" if they have no row and some session answered them. */
 export function injuryList(rows: Injury[], sessions: Session[]): InjuryEntry[] {
   const virtual = FIXED.filter(({ id, column }) => !rows.some((r) => r.id === id) && sessions.some((s) => s[column] !== undefined))
     .map(({ id, name }) => ({ id, name, isActive: true }))
@@ -54,7 +55,7 @@ export function injuryList(rows: Injury[], sessions: Session[]): InjuryEntry[] {
   return [...virtual, ...rows].sort(byName)
 }
 
-/** Sin distinguir mayúsculas ni tildes, entre las activas. */
+/** Ignoring case and accents, among the active ones. */
 export function nameTaken(list: InjuryEntry[], name: string, exceptId?: string): boolean {
   return list.some((i) => i.isActive && i.id !== exceptId && exerciseKey(i.name) === exerciseKey(name))
 }

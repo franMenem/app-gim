@@ -49,7 +49,8 @@ describe('los análisis entre dos teléfonos', () => {
     expect(JSON.parse((await computer.db.snapshots.get('copia'))!.json).labReports).toEqual([other])
   })
 
-  // si la edición propia sube bien, el servidor contesta con ella y el borrado ni llega; rechazada, llega y pierde
+  // if one's own edit uploads fine, the server answers with it and the deletion never arrives; rejected, it arrives
+  // and loses
   test('un borrado que pierde contra una edición propia más nueva no limpia nada', async () => {
     const saved = await iphone.labs.save(labData())
     await sync(iphone, computer)
@@ -66,7 +67,7 @@ describe('los análisis entre dos teléfonos', () => {
     expect(await computer.labs.blockedIds()).toEqual([saved.id])
   })
 
-  // la corrida deja una sola versión por fila, así que estos dos lotes se le pasan directo a `applyRemote`
+  // the run leaves a single version per row, so these two batches are passed directly to `applyRemote`
   describe('un mismo lote con el borrado y otra versión del análisis', () => {
     async function setup() {
       const saved = await computer.labs.save(labData())

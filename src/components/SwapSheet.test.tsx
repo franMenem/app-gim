@@ -54,7 +54,7 @@ describe('SwapSheet', () => {
     expect(screen.getByRole('heading', { name: 'Cambiar Sprint en bici 6 seg' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Sprint en bici 6 seg/, pressed: true })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Volver a Box Jump al cajón' }))
-    const buttons = screen.getAllByRole('button', { name: 'Volver a Box Jump al cajón' }) // la opción y el botón principal
+    const buttons = screen.getAllByRole('button', { name: 'Volver a Box Jump al cajón' }) // the option and the main button
     expect(buttons).toHaveLength(2)
     await user.click(buttons[buttons.length - 1])
     expect(onChoose).toHaveBeenCalledWith('Box Jump al cajón')
@@ -145,7 +145,7 @@ describe('cambiar desde el día', () => {
 
   test('un ejercicio sin alternativas avisa que se pueden agregar en el editor', async () => {
     const { user } = renderDay()
-    await user.click(await screen.findByRole('button', { name: /Plancha/ })) // tarjeta compacta: se abre al tocarla
+    await user.click(await screen.findByRole('button', { name: /Plancha/ })) // compact card: it opens on tapping it
     await user.click(within(await card('Plancha')).getByRole('button', { name: 'Cambiar' }))
     expect(await screen.findByText('Este ejercicio no tiene alternativas. Podés agregarlas en el editor.')).toBeInTheDocument()
   })

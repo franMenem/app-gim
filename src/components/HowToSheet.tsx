@@ -7,24 +7,27 @@ import { FigureDrawing } from './FigureDrawing'
 import { primaryButton, Sheet } from './Sheet'
 
 type Props = {
-  /** Nombre con el que se está haciendo hoy: un ejercicio cambiado muestra el dibujo de la alternativa. */
+  /** Name under which it is being done today: a swapped exercise shows the alternative's figure. */
   name: string
-  /** Nota del ejercicio en la rutina. */
+  /** The exercise's note in the routine. */
   note?: string
-  /** Si hoy se cambió por una alternativa, el ejercicio de la rutina al que pertenece la nota. */
+  /** If it was swapped for an alternative today, the routine exercise the note belongs to. */
   noteFor?: string
-  /** Para heredar el dibujo de un nombre anterior. */
+  /** To inherit the figure of a former name. */
   names?: ExerciseNames
   onClose: () => void
 }
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
-/** El croquis en bucle. Con movimiento reducido arranca quieto en la pose final; no avanza con la página oculta. */
+/**
+ * The figure in a loop. With reduced motion it starts still in the final pose; it does not advance with the page
+ * hidden.
+ */
 function Animation({ figure }: { figure: Figure }) {
   const animated = figure.poses.length > 1
   const [playing, setPlaying] = useState(() => animated && !prefersReducedMotion())
-  /** `null` mientras no se haya reproducido nunca. */
+  /** `null` while it has never been played. */
   const [seconds, setSeconds] = useState<number | null>(() => (playing ? 0 : null))
   const elapsed = useRef(0)
 
@@ -75,7 +78,7 @@ function Animation({ figure }: { figure: Figure }) {
   )
 }
 
-/** Hoja "Cómo se hace": croquis animado, cuidados y la nota de la rutina. */
+/** "Cómo se hace" sheet: animated figure, cues and the routine's note. */
 export default function HowToSheet({ name, note, noteFor, names, onClose }: Props) {
   const figure = findFigure(name, names)
 

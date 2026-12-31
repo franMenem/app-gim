@@ -1,4 +1,4 @@
-/* Coordenadas en un viewBox de 240×200 con el piso en y=180; de costado, la persona mira a la derecha. */
+/* Coordinates in a 240×200 viewBox with the floor at y=180; from the side, the person faces right. */
 import { LENGTHS, solve } from '../kinematics'
 import { mixPose } from '../timeline'
 import type { BodyFigure, Gear, Phase, Pose, Pt, Spot } from '../types'
@@ -7,10 +7,10 @@ export const lower = { joint: 'hip', toward: 'shoulder', at: 0.35 } as const
 export const feet: ['nearAnkle', 'farAnkle'] = ['nearAnkle', 'farAnkle']
 export const hands: ['nearHand', 'farHand'] = ['nearHand', 'farHand']
 
-/** De pie, casi derecho: el arranque de sentadillas y bisagras. */
+/** Standing, almost upright: the start of squats and hinges. */
 export const standing = (x: number): Pose => ({ anchor: [x, 176], torso: 2, leg: [2, -3], arm: { rel: [0, 53.9], bend: 1 } })
 
-/** Ida y vuelta: baja (o va) en `down`, frena `hold` y vuelve en `up`. */
+/** There and back: goes down (or out) over `down`, pauses `hold` and returns over `up`. */
 export const reps = (down: number, hold: number, up: number, texts: [string, string, string]): Phase[] => [
   { to: 1, seconds: down, text: texts[0] },
   { to: 1, seconds: hold, text: texts[1] },
@@ -18,32 +18,32 @@ export const reps = (down: number, hold: number, up: number, texts: [string, str
   { to: 0, seconds: 0.6, text: texts[2] },
 ]
 
-/** Una sola pose sostenida. */
+/** A single held pose. */
 export const hold = (seconds: number, text: string): Phase[] => [{ to: 0, seconds, text }]
 
-/** La misma figura con otro implemento o apoyo, para las alternativas de la rutina. */
+/** The same figure with different equipment or support, for the routine's alternatives. */
 export function variant<T extends BodyFigure>(base: T, changes: Partial<Omit<BodyFigure, 'view'>> & { name: string; cues: string[] }): T {
   return { ...base, aliases: [], ...changes }
 }
 
-/** Dónde pasa la pierna (cadera→rodilla→tobillo) a la altura `y`. */
+/** Where the leg (hip→knee→ankle) passes at height `y`. */
 function legAt(y: number, hip: Pt, knee: Pt, ankle: Pt): number {
   const [a, b] = y < knee[1] ? [hip, knee] : [knee, ankle]
   return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])
 }
 
-/** La pose con el brazo estirado y la barra a `gap` por delante de la pierna. */
+/** The pose with the arm straight and the barbell `gap` in front of the leg. */
 function barOnLeg(pose: Pose, gap: number): Pose {
   const probe: BodyFigure = { name: '', aliases: [], view: 'side', anchor: 'nearAnkle', fixed: [], poses: [pose], phases: [], still: 0, gear: [], zone: { joint: 'hip' }, cues: [] }
   const s = solve(probe, pose)
   const reach = LENGTHS.upperArm + LENGTHS.forearm
-  /** Cuánto queda la mano por delante de la pierna con el brazo a `angle` grados. */
+  /** How far in front of the leg the hand ends up with the arm at `angle` degrees. */
   const ahead = (angle: number) => {
     const r = (angle * Math.PI) / 180
     const hand: Pt = [s.shoulder[0] + Math.sin(r) * reach, s.shoulder[1] - Math.cos(r) * reach]
     return hand[0] - legAt(hand[1], s.nearHip, s.nearKnee, s.nearAnkle)
   }
-  // a mayor ángulo, la mano queda más atrás: se busca el punto por bisección
+  // the larger the angle, the further back the hand ends up: the point is found by bisection
   let [low, high] = [120, 240]
   for (let i = 0; i < 30; i++) {
     const middle = (low + high) / 2
@@ -53,12 +53,12 @@ function barOnLeg(pose: Pose, gap: number): Pose {
   return { ...pose, arm: [low, low], farArm: [low, low] }
 }
 
-/** Bisagra con la barra pegada a la pierna: posiciones intermedias para que no se separe en el camino. */
+/** Hinge with the barbell close to the leg: intermediate positions so that it does not drift away on the way. */
 export function barPath(top: Pose, bottom: Pose, times: [number, number, number], texts: [string, string, string]): { poses: Pose[]; phases: Phase[]; still: number } {
   const steps = 6
   const [down, pause, up] = times
   const poses = Array.from({ length: steps + 1 }, (_, i) => barOnLeg(mixPose({ ...top, arm: [180, 180] }, { ...bottom, arm: [180, 180] }, i / steps), 4.5))
-  // cada tramo dura lo que corresponde para arrancar y frenar suave
+  // each segment lasts as long as needed to start and stop smoothly
   const share = (i: number) => (Math.acos(1 - (2 * (i + 1)) / steps) - Math.acos(1 - (2 * i) / steps)) / Math.PI
   const leg = (to: number, total: number, index: number, text: string): Phase => ({ to, seconds: total * share(index), text, linear: true })
   return {
@@ -73,22 +73,22 @@ export function barPath(top: Pose, bottom: Pose, times: [number, number, number]
   }
 }
 
-/** El mismo ángulo en el otro lado, para las vistas de frente. */
+/** The same angle on the other side, for front views. */
 export const mirrored = ([a, b]: [number, number]): [number, number] => [360 - a, 360 - b]
 
-/** De pie visto de frente, con la cadera en (120, 90). `arm` y los cambios valen para los dos lados. */
+/** Standing seen from the front, with the hips at (120, 90). `arm` and the changes apply to both sides. */
 export function front(arm: [number, number] = [176, 178], changes: Partial<Pose> = {}): Pose {
   return { anchor: [120, 90], torso: 0, leg: [-4, -4], farLeg: [4, 4], foot: 100, farFoot: 260, arm, farArm: mirrored(arm), ...changes }
 }
 
-/** Una mancuerna parada (agarre neutro visto de costado, o sostenida contra el pecho). */
+/** An upright dumbbell (neutral grip seen from the side, or held against the chest). */
 export const upright = (at: 'nearHand' | 'farHand' = 'nearHand'): Gear[] => [
   { kind: 'path', points: [{ at, dy: -8 }, { at, dy: 8 }], front: true },
   { kind: 'path', points: [{ at, dx: -5, dy: -8 }, { at, dx: 5, dy: -8 }], width: 5, front: true },
   { kind: 'path', points: [{ at, dx: -5, dy: 8 }, { at, dx: 5, dy: 8 }], width: 5, front: true },
 ]
 
-/** Un poste con su polea en `at`, y el cable hasta la articulación. */
+/** A post with its pulley at `at`, and the cable to the joint. */
 export const pulley = (at: Pt, to: Spot, post: number): Gear[] => [
   { kind: 'path', points: [[post, Math.min(at[1], 100) - 8], [post, 178]], width: 4 },
   { kind: 'path', points: [[post, at[1]], at] },
@@ -96,15 +96,15 @@ export const pulley = (at: Pt, to: Spot, post: number): Gear[] => [
   { kind: 'path', points: [at, to], width: 2, front: true },
 ]
 
-/** Un poste sin polea: el ancla de una banda. */
+/** A post without a pulley: the anchor of a band. */
 export const anchoredBand = (at: Pt, to: Spot, post: number): Gear[] => [
   { kind: 'path', points: [[post, Math.min(at[1], 100) - 8], [post, 178]], width: 6 },
   { kind: 'path', points: [[post, at[1]], at, to], width: 3, front: true },
 ]
 
 /**
- * Una pierna dada por dónde quedan cadera, rodilla y tobillo: saca los ángulos y el escorzo
- * (lo que se ve más corto es porque la rodilla apunta hacia quien mira).
+ * A leg given by where the hip, knee and ankle end up: it derives the angles and the foreshortening
+ * (what looks shorter does so because the knee points toward the viewer).
  */
 export function legThrough(hip: Pt, knee: Pt, ankle: Pt, scale = 1): { spec: [number, number]; short: [number, number] } {
   const angle = (from: Pt, to: Pt) => (Math.atan2(to[0] - from[0], from[1] - to[1]) * 180) / Math.PI
