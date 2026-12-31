@@ -87,7 +87,8 @@ describe('el cartel de versión nueva', () => {
     sw = fakeServiceWorker()
     at('/rutinas')
     await settle()
-    const status = screen.getAllByRole('status').find((element) => element.textContent === '')!
+    // el del cartel está fuera de la pantalla: Mis rutinas tiene el suyo
+    const status = screen.getAllByRole('status').find((element) => !element.closest('main') && element.textContent === '')!
     expect(status).toBeDefined()
     act(() => void sw.registration.newVersion())
     await waitFor(() => expect(status).toHaveTextContent(TEXT))
