@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import type { ChildProcess } from 'node:child_process'
-import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi } from './apoyo'
+import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi } from './support'
 
 /*
  * La foto de la etiqueta, con datos inventados. La lectura es de mentira (ninguna prueba llama al modelo): como
