@@ -15,6 +15,7 @@ from server.accounts import routes as account_routes
 from server.accounts.store import Account
 from server.db import request_db
 from server.errors import ApiError
+from server.quiet import QuietErrors
 from server.reminders import queue
 from server.reminders import routes as reminder_routes
 from server.reminders import service as reminders
@@ -45,6 +46,8 @@ def check_env() -> None:
 check_env()
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+# Every uncaught error of every route ends here. Starlette's `Exception` handler raises it again: do not use it.
+app.add_middleware(QuietErrors)
 
 
 INVALID_REQUEST = "El pedido no tiene la forma esperada."
@@ -75,11 +78,6 @@ def http_error(_: Request, exc: HTTPException):
     if exc.status_code == 405:
         return error(405, "method_not_allowed", "Esa ruta no acepta ese método.")
     return error(exc.status_code, "invalid_request", INVALID_REQUEST)
-
-
-@app.exception_handler(Exception)
-def server_error(_: Request, __: Exception):
-    return error(500, "server_error", "Algo falló en el servidor. Probá de nuevo.")
 
 
 app.include_router(account_routes.router)
