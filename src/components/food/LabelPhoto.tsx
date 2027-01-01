@@ -1,4 +1,4 @@
-/** Fills in a food's form from a photo of the label. It saves nothing: that is up to the person using it. */
+/** Fills in a food's form from a photo of the label. It saves nothing: that is the caller's job. */
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { AccountError } from '../../data/accounts/client'
 import { useAccount } from '../../data/CloudProvider'
