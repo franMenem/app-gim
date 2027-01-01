@@ -19,7 +19,7 @@ from server.quiet import QuietErrors
 from server.reminders import queue
 from server.reminders import routes as reminder_routes
 from server.reminders import service as reminders
-from server.sync import private, service
+from server.sync import service
 from server.sync.models import SyncRequest
 
 REQUIRED_ENV = ("DATABASE_URL", "COOKIE_SECRET")
@@ -107,9 +107,9 @@ def sync(
         request = SyncRequest.model_validate(body)
     except ValidationError:
         raise ApiError(422, "invalid_request", INVALID_REQUEST) from None
-    result = private.run_quietly(request.changes, lambda: service.sync(
+    result = service.sync(
         conn, account.id, request.cursor, request.changes, request.server_id, account.session_version
-    ))
+    )
     with queue.request_headers(incoming.headers):
         reminders.enqueue(conn, account.id, reminders.utcnow())  # queues whatever had been left unqueued; never raises
     auth.set_session_cookie(response, account)

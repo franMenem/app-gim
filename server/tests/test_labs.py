@@ -158,3 +158,10 @@ def test_non_database_error_does_not_echo_the_values_either(boss, caplog, monkey
     assert post(boss, changes=[put("labReports", full_report())]).status_code == 500
     assert "KeyError" in caplog.text
     assert not [secret for secret in SECRETS if secret in caplog.text]
+
+
+def test_a_request_with_a_lab_report_logs_the_same_safe_line(boss, pg, caplog):
+    _break_table(pg, "lab_reports")
+    assert post(boss, changes=[put("labReports", full_report())]).status_code == 500
+    assert "table=lab_reports" in caplog.text and "constraint=always_fails" in caplog.text
+    assert not [secret for secret in SECRETS if secret in caplog.text]
