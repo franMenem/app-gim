@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -37,12 +38,13 @@ class Gates:
         self.results = {}  # endpoint -> result
         self.queue_error = None
         self.queue_delay = 0.0
+        self.wait = time.sleep
         self.timeouts = []
         self.on_send = None
 
     def publish(self, owner_id, moment, now, *, timeout):
         self.timeouts.append(timeout)
-        time.sleep(self.queue_delay)
+        self.wait(self.queue_delay)
         if self.queue_error:
             raise self.queue_error
         self.published.append((owner_id, moment))
@@ -292,17 +294,23 @@ def test_queue_that_is_down_stops_at_the_first_failure_and_does_not_raise(world,
     assert len(gates.published) == 2
 
 
-def test_slow_queue_is_cut_off_past_the_total_budget(world, gates):
+def fake_time(monkeypatch, gates):
+    """Only the fake queue takes time, so a slow machine cannot use up the budget."""
+    clock = Clock()
+    monkeypatch.setattr(service, "time", SimpleNamespace(monotonic=clock))  # only what the service reads
+    gates.wait = clock.advance
+
+
+def test_slow_queue_is_cut_off_past_the_total_budget(world, gates, monkeypatch):
     world.device()
     for hour in range(9, 14):
         world.reminder(f"a{hour}", f"{hour:02d}:00")
     world.plan()
     gates.queue_delay = 0.2
-    started = time.monotonic()
+    fake_time(monkeypatch, gates)
     world.enqueue(budget=0.3)
-    assert time.monotonic() - started < 1
     assert len(gates.published) == 2
-    assert 0 < gates.timeouts[1] < gates.timeouts[0] <= 0.3
+    assert gates.timeouts == pytest.approx([0.3, 0.1])
 
 
 # --- send ----------------------------------------------------------------------------------------
@@ -504,6 +512,9 @@ class Clock:
     def __call__(self):
         return self.seconds
 
+    def advance(self, seconds):
+        self.seconds += seconds
+
 
 def test_after_40_seconds_it_leaves_the_rest_pending(world, gates):
     world.device()
@@ -599,9 +610,10 @@ def test_the_queue_budget_in_the_run_is_shared_by_all_accounts(world, gates, mak
         world.device(f"otro{number}", owner=other.id)
         world.reminder(owner=other.id)
     gates.queue_delay = 0.2
+    fake_time(monkeypatch, gates)
     world.run_all(at("08:00"))
     assert len(gates.published) == 2
-    assert gates.timeouts[1] < gates.timeouts[0] <= 0.3
+    assert gates.timeouts == pytest.approx([0.3, 0.1])
 
 
 def test_in_the_run_planning_time_is_deducted_from_sending_time(ready, gates, monkeypatch):
@@ -666,6 +678,7 @@ def test_non_reminder_changes_do_not_plan_but_still_queue_what_is_missing(phone,
 def test_slow_queue_does_not_stop_the_sync(phone, gates, monkeypatch):
     monkeypatch.setattr(service, "REQUEST_BUDGET", 0.1)
     gates.queue_delay = 0.2
+    fake_time(monkeypatch, gates)
     phone.sync(put("reminders", reminder()), put("reminders", reminder("a2", timeOfDay="10:00")))
     assert [r[4] for r in phone.rows()] == [True, False]
     gates.queue_delay = 0
