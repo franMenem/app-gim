@@ -7,7 +7,7 @@ export type { Shape, Tone }
 export const VIEWBOX = { width: 240, height: 200 }
 export const FLOOR_Y = 180
 
-/* Colores por función (`Tone`): persona, lado lejano, implemento, zona a cuidar y piso. */
+/* Colors by role (`Tone`): person, far side, equipment, area to protect and floor. */
 const line = (tone: Tone, width: number, ...points: Pt[]): Shape => ({ type: 'line', points, tone, width })
 const circle = (tone: Tone, width: number, center: Pt, r: number, extra: { dash?: string; fill?: 'surface' | 'tone' } = {}): Shape =>
   ({ type: 'circle', center, r, tone, width, ...extra })
@@ -19,12 +19,12 @@ const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + 
 function spot(where: Spot, body: Skeleton): Pt {
   if (Array.isArray(where)) return where
   if (typeof where === 'string') return body[where]
-  // con `toward`, un punto intermedio del miembro (a la fracción `along` del camino)
+  // with `toward`, an intermediate point of the limb (at fraction `along` of the way)
   const base = where.toward ? lerp(body[where.at], body[where.toward], where.along ?? 0.5) : body[where.at]
   return move(base, where.dx ?? 0, where.dy ?? 0)
 }
 
-/** Las piezas libres (`path` y `disc`), delante o detrás de la persona. */
+/** The free pieces (`path` and `disc`), in front of or behind the person. */
 function free(gear: Gear, body: Skeleton, front: boolean): Shape[] {
   if ((gear.kind !== 'path' && gear.kind !== 'disc') || Boolean(gear.front) !== front) return []
   const tone = gear.tone ?? 'gear'
@@ -32,7 +32,7 @@ function free(gear: Gear, body: Skeleton, front: boolean): Shape[] {
   return [circle(tone, gear.width ?? 3, spot(gear.at, body), gear.r, { dash: gear.dash, fill: gear.solid ? 'tone' : undefined })]
 }
 
-/** Lo que va detrás de la persona: el entorno. */
+/** What goes behind the person: the surroundings. */
 function scenery(gear: Gear, body: Skeleton): Shape[] {
   switch (gear.kind) {
     case 'path':
@@ -62,7 +62,7 @@ function scenery(gear: Gear, body: Skeleton): Shape[] {
     case 'rail':
       return [line('gear', 5, gear.from, gear.to), line('gear', 3, gear.to, [gear.to[0], FLOOR_Y - 2])]
     case 'band': {
-      // poste alto y banda que lo une con la parte de atrás de la articulación
+      // tall post and band joining it to the back of the joint
       const back = move(body[gear.to], -5, 0)
       return [
         line('gear', 6, [gear.from[0], gear.from[1] - 50], [gear.from[0], FLOOR_Y - 2]),
@@ -79,7 +79,7 @@ function scenery(gear: Gear, body: Skeleton): Shape[] {
     }
     case 'diamond': {
       const [x, y] = gear.at
-      // dos manos vistas desde arriba: índices y pulgares se tocan y dejan un rombo en el medio
+      // two hands seen from above: index fingers and thumbs touch and leave a diamond in the middle
       const hand = (side: 1 | -1): Shape => {
         const p = (dx: number, dy: number): Pt => [x + side * dx, y + dy]
         return line('body', 2.5, p(5, 24), p(8, 15), p(1, 10), p(10, -1), p(1, -13), p(5, -19), p(13, -15), p(19, -5), p(20, 8), p(15, 16), p(15, 24))
@@ -91,7 +91,7 @@ function scenery(gear: Gear, body: Skeleton): Shape[] {
   }
 }
 
-/** Lo que la persona carga: se dibuja encima. */
+/** What the person holds: it is drawn on top. */
 function held(gear: Gear, body: Skeleton, ball: Pt | undefined, scale: number): Shape[] {
   switch (gear.kind) {
     case 'path':
@@ -113,7 +113,7 @@ function held(gear: Gear, body: Skeleton, ball: Pt | undefined, scale: number): 
       ])
     }
     case 'kettlebell': {
-      // la pesa cuelga en la dirección del antebrazo
+      // the weight hangs in the direction of the forearm
       const dx = body.nearHand[0] - body.nearElbow[0]
       const dy = body.nearHand[1] - body.nearElbow[1]
       const d = Math.hypot(dx, dy) || 1
@@ -134,7 +134,7 @@ function held(gear: Gear, body: Skeleton, ball: Pt | undefined, scale: number): 
   }
 }
 
-/** El balón suelto viaja entre sus posiciones; en las manos sigue a la mano. */
+/** The loose ball travels between its positions; in the hands it follows the hand. */
 function ballPosition(figure: BodyFigure, frame: Frame): Pt | undefined {
   const gear = figure.gear.find((g) => g.kind === 'ball')
   if (gear?.kind !== 'ball') return undefined
@@ -146,7 +146,7 @@ function ballPosition(figure: BodyFigure, frame: Frame): Pt | undefined {
   return lerp(at(frame.from), at(frame.to), frame.t)
 }
 
-/** El primer plano: cada punto viaja de una pose a la otra. */
+/** The close-up: each point travels from one pose to the other. */
 function sketch(figure: SketchFigure, frame: Frame): Shape[] {
   return figure.poses[frame.from].map((a, i): Shape => {
     const b = figure.poses[frame.to][i]
@@ -156,7 +156,7 @@ function sketch(figure: SketchFigure, frame: Frame): Shape[] {
   })
 }
 
-/** Cadera→hombro, con el arqueo del tronco si lo hay. */
+/** Hip→shoulder, with the arch of the torso if there is one. */
 function spine(body: Skeleton, curve: number): Pt[] {
   if (!curve) return [body.hip, body.shoulder]
   const dx = body.shoulder[0] - body.hip[0]
@@ -165,7 +165,7 @@ function spine(body: Skeleton, curve: number): Pt[] {
   return [0, 0.25, 0.5, 0.75, 1].map((u) => move(lerp(body.hip, body.shoulder, u), (-dy / d) * curve * 4 * u * (1 - u), (dx / d) * curve * 4 * u * (1 - u)))
 }
 
-/** Todo lo que se dibuja en un cuadro, de atrás hacia adelante. */
+/** Everything drawn in one frame, from back to front. */
 export function scene(figure: Figure, frame: Frame): Shape[] {
   if (figure.view === 'sketch') return sketch(figure, frame)
   const pose = frame.pose!
@@ -197,7 +197,7 @@ export function scene(figure: Figure, frame: Frame): Shape[] {
 export type Box = { x: number; y: number; width: number; height: number }
 const MIN_BOX = { width: 130, height: 110 }
 
-/** El encuadre de una figura: lo que ocupa en todo su movimiento, así no cambia mientras se anima. */
+/** The framing of a figure: what it occupies over its whole movement, so it does not change while animating. */
 export function frameBox(figure: Figure): Box {
   const total = cycleSeconds(figure)
   const frames = [
@@ -208,7 +208,7 @@ export function frameBox(figure: Figure): Box {
   for (const shape of frames.flatMap((f) => scene(figure, f))) {
     const margin = (shape.type === 'circle' ? shape.r : 0) + shape.width / 2
     for (const [x, y] of shape.type === 'line' ? shape.points : [shape.center]) {
-      // el piso cruza todo el dibujo: cuenta para el alto, no para el ancho
+      // the floor crosses the whole drawing: it counts for the height, not for the width
       if (shape.tone !== 'floor' || shape.type === 'circle') {
         left = Math.min(left, x - margin)
         right = Math.max(right, x + margin)

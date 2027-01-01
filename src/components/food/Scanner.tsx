@@ -1,4 +1,4 @@
-/** La cámara buscando un código. Montado es cámara prendida: para cortarla, se desmonta. */
+/** The camera looking for a code. Mounted means camera on: to cut it off, it is unmounted. */
 import { useEffect, useRef } from 'react'
 import { readCode } from '../../lib/barcodeReader'
 import { scanCrop } from '../../lib/scanCrop'
@@ -17,7 +17,7 @@ const failureOf = (error: unknown): CameraFailure => {
   return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable'
 }
 
-/** El recuadro del cuadro actual; `undefined` si todavía no hay imagen. */
+/** The framed region of the current video frame; `undefined` if there is no image yet. */
 function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): ImageData | undefined {
   const crop = scanCrop(video.videoWidth, video.videoHeight)
   if (!crop) return undefined
@@ -38,7 +38,7 @@ export function Scanner(props: { onRead(text: string): void; onFailure(failure: 
   useEffect(() => {
     const video = videoRef.current!
     const canvas = document.createElement('canvas')
-    let request = 0 // cada pedido de cámara lleva un número: solo vale el último
+    let request = 0 // each camera request carries a number: only the last one counts
     let stream: MediaStream | undefined
     let timer: number | undefined
     let done = false
@@ -57,7 +57,7 @@ export function Scanner(props: { onRead(text: string): void; onFailure(failure: 
       callbacks.current.onFailure(failure)
     }
 
-    /** `last` es la última lectura: el código vale cuando se repite. Un cuadro sin lectura no la borra. */
+    /** `last` is the last reading: the code counts when it repeats. A frame without a reading does not erase it. */
     function scan(mine: number, last?: string) {
       timer = window.setTimeout(async () => {
         let text: string | undefined
@@ -65,7 +65,7 @@ export function Scanner(props: { onRead(text: string): void; onFailure(failure: 
           const frame = grab(video, canvas)
           text = frame && (await readCode(frame))
         } catch {
-          // un cuadro que no se puede leer no importa: se prueba con el siguiente
+          // a frame that cannot be read does not matter: the next one is tried
         }
         if (mine !== request) return
         if (text !== undefined && text === last) {
@@ -84,7 +84,7 @@ export function Scanner(props: { onRead(text: string): void; onFailure(failure: 
       if (!navigator.mediaDevices?.getUserMedia) return fail('unavailable')
       try {
         const asked = await navigator.mediaDevices.getUserMedia(CAMERA)
-        // el permiso puede llegar cuando la pantalla ya se fue o la app quedó atrás
+        // the permission may arrive when the screen is already gone or the app was left behind
         if (mine !== request) return asked.getTracks().forEach((track) => track.stop())
         stream = asked
         asked.getTracks().forEach((track) =>
@@ -106,11 +106,11 @@ export function Scanner(props: { onRead(text: string): void; onFailure(failure: 
     }
   }, [])
 
-  // el alto sale del ancho y no de la imagen: parado, el iPhone manda el video vertical
+  // the height comes from the width and not from the image: held upright, the iPhone sends vertical video
   return (
     <div className="relative aspect-[4/3] w-full flex-none overflow-hidden rounded-2xl bg-black">
       <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
-      {/* las mismas proporciones que `BOX` */}
+      {/* the same proportions as `BOX` */}
       <div aria-hidden className="absolute left-[10%] top-[30%] h-[40%] w-[80%] rounded-lg border-2 border-white" />
     </div>
   )

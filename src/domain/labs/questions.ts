@@ -1,4 +1,4 @@
-/** Las preguntas para la consulta: plantillas fijas a partir de lo marcado. Ninguna dice qué tan importante es algo. */
+/** The questions for the appointment: fixed templates based on what is flagged. None says how important anything is. */
 import { compareResult } from './compare'
 import { shownValue } from './format'
 import { evaluate, groupOf, sortResults } from './status'
@@ -33,7 +33,7 @@ export function questions(report: LabReport, reports: LabReport[]): string[] {
   ])]
 }
 
-/** El texto que se copia o se comparte. */
+/** The text that is copied or shared. */
 export function questionsText(chosen: string[], own: string): string {
   return [...chosen, ...(own.trim() ? [own.trim()] : [])].map((question) => `- ${question}`).join('\n')
 }

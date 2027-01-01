@@ -4,12 +4,12 @@ import { appendFile, cp, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DOUBLE_TAP_MS } from '../src/lib/touch'
-import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi, uploaded } from './apoyo'
-import { inventedReport } from './informeInventado'
-import { pdfFrom } from './pdfInventado'
+import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi, uploaded } from './support'
+import { inventedReport } from './fakeReport'
+import { pdfFrom } from './fakePdf'
 
 /*
- * Un análisis desde un PDF inventado, con el lector de verdad. Puertos propios; en serie porque los comparten.
+ * A lab report from a made-up PDF, with the real reader. Its own ports; serial because they share them.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -46,14 +46,14 @@ async function openList(page: Page) {
   await expect(page.getByRole('button', { name: 'Cargar desde un PDF' })).toBeVisible()
 }
 
-/** Toca el botón y elige el archivo en el selector que abre ese toque. */
+/** Taps the button and picks the file in the chooser that this tap opens. */
 async function pick(page: Page, buffer: Buffer, button = 'Cargar desde un PDF') {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: button }).click()
   await (await chooser).setFiles({ name: 'inventado.pdf', mimeType: 'application/pdf', buffer })
 }
 
-/** Los botones a la vista que miden menos de 44 px de alto. */
+/** The visible buttons that are less than 44 px tall. */
 const smallButtons = (page: Page) =>
   page.evaluate(() => Array.from(document.querySelectorAll('button, a')).filter((element) => {
     const { height } = element.getBoundingClientRect()
@@ -63,18 +63,18 @@ const smallButtons = (page: Page) =>
 async function fits(page: Page, where: string) {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 664 })
-    await noSideScroll(page, `${where} a ${width}`)
+    await noSideScroll(page, `${where} at ${width}`)
   }
   expect(await smallButtons(page), where).toEqual([])
 }
 
-test('desde elegir el PDF hasta guardarlo y verlo', async ({ browser }, info) => {
+test('from picking the PDF to saving it and viewing it', async ({ browser }, info) => {
   const iphone = await atList(browser)
   const { page } = iphone
   await pick(page, pdfFrom(inventedReport(102)))
 
   await expect(page.getByText('¿Con cuáles comparo?')).toBeVisible({ timeout: 40_000 })
-  await fits(page, 'sexo')
+  await fits(page, 'sex')
   await page.getByRole('button', { name: 'Hombres' }).click()
   await expect(page.getByText('Leí 102 resultados. Compará con el PDF antes de guardar.')).toBeFocused()
   const card = page.getByRole('group', { name: 'Lectura del PDF' })
@@ -85,24 +85,24 @@ test('desde elegir el PDF hasta guardarlo y verlo', async ({ browser }, info) =>
   await expect(card.getByText('Junté 1 renglón repetido e idéntico: Hierro.')).toBeVisible()
   await expect(page.getByLabel('Fecha de extracción')).toHaveValue('2026-12-15')
   await expect(page.getByRole('button', { name: /GPT \(ALT\).*hasta 57 · Hombres/ })).toBeVisible()
-  await fits(page, 'carga')
+  await fits(page, 'upload')
 
   await card.getByRole('button', { name: /Triglicéridos/ }).click()
   await page.getByRole('group', { name: '¿Con qué rango comparo?' }).getByRole('button', { name: 'Matinal: Hasta 163' }).click()
   await expect(page.getByLabel(REFERENCE)).toHaveValue('Hasta 163')
-  await fits(page, 'hoja')
+  await fits(page, 'sheet')
   const began = Date.now()
   const typed = ' de ejemplo'
   await page.getByLabel('Nombre', { exact: true }).press('End')
   await page.getByLabel('Nombre', { exact: true }).pressSequentially(typed)
   const perKey = (Date.now() - began) / typed.length
-  info.annotations.push({ type: 'ms por tecla con 102 renglones', description: perKey.toFixed(0) })
-  console.log(`ms por tecla con 102 renglones: ${perKey.toFixed(0)}`)
+  info.annotations.push({ type: 'ms per keystroke with 102 lines', description: perKey.toFixed(0) })
+  console.log(`ms per keystroke with 102 lines: ${perKey.toFixed(0)}`)
   expect(perKey).toBeLessThan(150)
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await page.waitForTimeout(DOUBLE_TAP_MS)
 
-  // cerrada a la mitad, la tarjeta vuelve igual
+  // closed halfway, the card comes back the same
   const context = page.context()
   await page.close()
   iphone.page = await context.newPage()
@@ -130,35 +130,35 @@ test('desde elegir el PDF hasta guardarlo y verlo', async ({ browser }, info) =>
   expect(await rows(iphone.page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
 })
 
-test('un PDF con otro formato no carga nada', async ({ browser }) => {
+test('a PDF with another format loads nothing', async ({ browser }) => {
   const { page } = await atList(browser)
   await pick(page, pdfFrom([[{ str: 'Un documento cualquiera', x: 40, y: 100, size: 10, width: 120 }]]))
   await expect(page.getByRole('alert')).toHaveText(
     'No reconozco este informe, así que no cargué nada. Podés cargarlo a mano.', { timeout: 40_000 })
   await expect(page.getByRole('alert')).toBeFocused()
-  await fits(page, 'no reconocido')
+  await fits(page, 'not recognized')
   expect(await rows(page, 'meta')).not.toContainEqual(expect.objectContaining({ key: 'labDraft' }))
   await page.getByRole('button', { name: 'Cargar a mano' }).click()
   await expect(page.getByRole('button', { name: 'Agregar resultado' })).toBeVisible()
 })
 
-test('si no se baja el lector, al volver la señal se puede reintentar', async ({ browser }) => {
+test('if the reader is not downloaded, it can be retried once back online', async ({ browser }) => {
   const iphone = await atList(browser)
   const { page } = iphone
   const pdf = pdfFrom(inventedReport(14))
   await iphone.offline()
   await pick(page, pdf)
   await expect(page.getByRole('alert')).toHaveText('No se pudo bajar el lector. Probá de nuevo.', { timeout: 40_000 })
-  await fits(page, 'sin lector')
+  await fits(page, 'no reader')
 
   await iphone.online()
   await pick(page, pdf, 'Elegir otro')
   const question = page.getByText('¿Con cuáles comparo?')
   const reload = page.getByRole('button', { name: 'Recargar la app' })
   await expect(question.or(reload)).toBeVisible({ timeout: 40_000 })
-  // hay navegadores que recuerdan la bajada fallida: ahí se sale recargando
+  // some browsers remember the failed download: there the way out is reloading
   if (await reload.isVisible()) {
-    console.log('el reintento necesitó recargar la app')
+    console.log('the retry needed to reload the app')
     await reload.click()
     await pick(page, pdf, 'Elegir el PDF')
   }
@@ -166,15 +166,15 @@ test('si no se baja el lector, al volver la señal se puede reintentar', async (
   await expect(page.getByText(/^Leí 14 resultados/)).toBeVisible()
 })
 
-test('con una versión nueva publicada, pide actualizar y después lee', async ({ browser }) => {
+test('with a new version deployed, it asks to update and then reads', async ({ browser }) => {
   site = await mkdtemp(join(tmpdir(), 'app-gimnasio-pdf-'))
   await cp(resolve('dist'), site, { recursive: true })
   const iphone = await atList(browser, site)
   const { page } = iphone
-  // entrar recarga la página: a esta altura la atiende el service worker
+  // signing in reloads the page: by this point the service worker serves it
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
 
-  // como al publicar: otra versión, y los archivos del lector de la anterior ya no están
+  // as on deploy: another version, and the reader files of the previous one are gone
   await appendFile(join(site, 'sw.js'), '\n// otra versión\n')
   const reader = (await readdir(join(site, 'assets'))).filter((name) => name.startsWith('pdf'))
   expect(reader).toHaveLength(2)
@@ -182,11 +182,11 @@ test('con una versión nueva publicada, pide actualizar y después lee', async (
 
   await pick(page, pdfFrom(inventedReport(14)))
   await expect(page.getByRole('alert')).toHaveText('Hay una versión nueva. Actualizá la app para leer el PDF.', { timeout: 40_000 })
-  await fits(page, 'versión nueva')
+  await fits(page, 'new version')
   await cp(resolve('dist', 'assets'), join(site, 'assets'), { recursive: true })
-  await page.evaluate(() => Object.assign(window, { sinRecargar: true }))
+  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   await page.getByRole('button', { name: 'Actualizar' }).click()
-  await page.waitForFunction(() => !('sinRecargar' in window), undefined, { timeout: 30_000 })
+  await page.waitForFunction(() => !('notReloaded' in window), undefined, { timeout: 30_000 })
   await pick(page, pdfFrom(inventedReport(14)), 'Elegir el PDF')
   await expect(page.getByText('¿Con cuáles comparo?')).toBeVisible({ timeout: 40_000 })
 })

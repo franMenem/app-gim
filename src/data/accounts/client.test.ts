@@ -23,21 +23,21 @@ const sentTo = (call: Call) => ({
 const account = { id: 'a1', username: 'ana', isOwner: false }
 const link = { token: 't', expiresAt: '2027-01-04T00:00:00.000Z' }
 
-describe('pedidos y respuestas', () => {
-  test('entrar devuelve la cuenta', async () => {
+describe('requests and responses', () => {
+  test('signing in returns the account', async () => {
     const { calls, api } = fake(200, { account })
     expect(await api.login('ana', 'una contraseña')).toEqual(account)
     expect(sentTo(calls[0])).toMatchObject({ url: '/api/login', method: 'POST', body: { username: 'ana', password: 'una contraseña' } })
     expect(calls[0].init.credentials).toBe('same-origin')
   })
 
-  test('sin cuenta activa no va X-Account', async () => {
+  test('without an active account no X-Account is sent', async () => {
     const { calls, api } = fake(200, { account }, '')
     await api.login('ana', 'x')
     expect(sentTo(calls[0]).account).toBeUndefined()
   })
 
-  test('todos los pedidos privados llevan X-Account; el de logout lleva el de la cuenta que sale', async () => {
+  test('every private request carries X-Account; the logout one carries that of the account signing out', async () => {
     const empty = fake(204)
     await empty.api.changePassword('vieja', 'nueva')
     await empty.api.cancelInvites()
@@ -64,7 +64,7 @@ describe('pedidos y respuestas', () => {
     ])
   })
 
-  test('mirar y usar un link', async () => {
+  test('checking and using a link', async () => {
     const invite = fake(200, { kind: 'invite' })
     expect(await invite.api.checkLink('t')).toEqual({ kind: 'invite' })
     expect(sentTo(invite.calls[0])).toMatchObject({ url: '/api/links/check', body: { token: 't' } })
@@ -74,18 +74,18 @@ describe('pedidos y respuestas', () => {
     expect(sentTo(used.calls[0])).toMatchObject({ url: '/api/links/use', body: { token: 't', username: 'ana', password: 'p' } })
   })
 
-  test('salir termina bien con 204 y con 401', async () => {
+  test('signing out succeeds on 204 and on 401', async () => {
     await expect(fake(204).api.logout('a1')).resolves.toBeUndefined()
     await expect(fake(401, { code: 'no_access', message: 'x' }).api.logout('a1')).resolves.toBeUndefined()
     await expect(fake(200, '<html>').api.logout('a1')).rejects.toMatchObject({ code: 'server_error' })
   })
 })
 
-describe('errores', () => {
+describe('errors', () => {
   const offline = 'Sin conexión. Entrá cuando tengas señal.'
   const down = 'El servidor no respondió. Probá de nuevo.'
 
-  test('los errores muestran el texto del servidor; sin señal y 5xx, el de la app', async () => {
+  test("errors show the server's text; offline and 5xx show the app's", async () => {
     const refused = fake(429, { code: 'too_many', message: 'Demasiados intentos.' }).api.login('a', 'b')
     await expect(refused).rejects.toBeInstanceOf(AccountError)
     await expect(refused).rejects.toMatchObject({ code: 'too_many', text: 'Demasiados intentos.' })
@@ -98,7 +98,7 @@ describe('errores', () => {
     await expect(cut.logout('a1')).rejects.toMatchObject({ code: 'offline', text: offline })
   })
 
-  test('a los 30 s sin respuesta cuenta como sin señal', async () => {
+  test('after 30 s without a response it counts as offline', async () => {
     vi.useFakeTimers()
     const hangs: typeof fetch = (_url, init) =>
       new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new DOMException('abort', 'AbortError'))))
@@ -110,14 +110,14 @@ describe('errores', () => {
 
   test.each([
     ['login', 200, '<html>', (api: ReturnType<typeof createAccountsApi>) => api.login('a', 'b')],
-    ['login sin id', 200, { account: { username: 'ana', isOwner: false } }, api => api.login('a', 'b')],
+    ['login without id', 200, { account: { username: 'ana', isOwner: false } }, api => api.login('a', 'b')],
     ['checkLink', 200, { kind: 'otro' }, api => api.checkLink('t')],
     ['people', 200, { people: [account], pendingInvites: 0 }, api => api.people()],
     ['invite', 200, { token: 't' }, api => api.invite()],
     ['useLink', 200, '<html>', api => api.useLink('t', { password: 'p' })],
     ['changePassword', 200, {}, api => api.changePassword('a', 'b')],
   ] as Array<[string, number, unknown, (api: ReturnType<typeof createAccountsApi>) => Promise<unknown>]>)(
-    'una respuesta 200 con otra forma da server_error (%s)',
+    'a 200 response with another shape gives server_error (%s)',
     async (_name, status, body, call) => {
       await expect(call(fake(status, body).api)).rejects.toMatchObject({ code: 'server_error', text: down })
     },

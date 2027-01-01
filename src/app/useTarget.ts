@@ -5,16 +5,16 @@ import { DIET_PATH, dayPath, stepsBack, type Target } from './foodPaths'
 
 export const mealLabel = (meal: string): string => MEALS.find(({ id }) => id === meal)?.label ?? 'Otras'
 
-/** "Hoy · Almuerzo" o "Tu dieta · Almuerzo". */
+/** "Hoy · Almuerzo" or "Tu dieta · Almuerzo". */
 export const targetTitle = (target: Target, today: string): string =>
   `${target.kind === 'entry' ? dayTitle(target.day, today) : 'Tu dieta'} · ${mealLabel(target.meal)}`
 
-/** A dónde vuelve la búsqueda. */
+/** Where the search goes back to. */
 export const targetBack = (target: Target, today: string): { to: string; label: string } => (target.kind === 'entry'
   ? { to: dayPath(target.day, today), label: 'Volver a Comida' }
   : { to: DIET_PATH, label: 'Volver a tu dieta' })
 
-/** Dentro de la dieta, `pasos` cuenta desde el editor: agregar o guardar vuelve a él. */
+/** Inside the diet, `pasos` counts from the editor: adding or saving returns to it. */
 export function useLeaveDiet(): () => void {
   const navigate = useNavigate()
   const { state } = useLocation()

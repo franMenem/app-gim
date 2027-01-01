@@ -1,4 +1,4 @@
-"""Lo que solo puede hacer la cuenta dueña: ver personas, invitar, dar links de contraseña y suspender."""
+"""What only the owner account can do: see people, invite, give out password links and suspend."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -27,7 +27,7 @@ SYNCED = [
     "injuries", "body_weights", "bodyweight_exercises",
     "diet_days", "diet_notes", "food_marks",
     "runs",
-    "lab_reports",  # solo la guarda la cuenta dueña: no está en `ALL_ROWS`
+    "lab_reports",  # only the owner account stores it: it is not in `ALL_ROWS`
 ]
 ALL_ROWS = [
     put("routines", routine()),
@@ -90,7 +90,7 @@ def set_access(client, account_id, enabled):
 
 
 @pytest.mark.parametrize("method, path", OWNER_ROUTES)
-def test_quien_no_es_duenio_recibe_403_y_sin_cookie_401(api, make_account, pg, method, path):
+def test_non_owner_gets_403_and_without_cookie_401(api, make_account, pg, method, path):
     from server.accounts import links
     from server.db import connect
 
@@ -107,7 +107,7 @@ def test_quien_no_es_duenio_recibe_403_y_sin_cookie_401(api, make_account, pg, m
 
 
 @pytest.mark.parametrize("method, path", [("POST", "/api/password"), *OWNER_ROUTES])
-def test_X_Account_de_otra_cuenta_401_y_no_cambia_nada(boss, make_account, pg, monkeypatch, method, path):
+def test_X_Account_of_another_account_gets_401_and_changes_nothing(boss, make_account, pg, monkeypatch, method, path):
     from server import db
     from server.accounts import links
 
@@ -123,7 +123,7 @@ def test_X_Account_de_otra_cuenta_401_y_no_cambia_nada(boss, make_account, pg, m
     assert snapshot(pg) == before
 
 
-def test_invitar_da_un_link_que_crea_una_cuenta_comun(boss):
+def test_inviting_gives_a_link_that_creates_a_regular_account(boss):
     response = boss.post("/api/people/invite")
     assert response.status_code == 200
     body = response.json()
@@ -136,12 +136,12 @@ def test_invitar_da_un_link_que_crea_una_cuenta_comun(boss):
     assert [(p["username"], p["isOwner"]) for p in people] == [("duena", True), ("beto", False)]
 
 
-def test_las_invitaciones_pendientes_se_cuentan_y_se_anulan(boss, make_account, pg):
+def test_pending_invites_are_counted_and_cancelled(boss, make_account, pg):
     tokens = [boss.post("/api/people/invite").json()["token"] for _ in range(3)]
     with psycopg.connect(pg, autocommit=True) as conn:
         one = "(select min(token_hash) from account_links)"
         conn.execute(f"update account_links set expires_at = now() where token_hash = {one}")
-    assert boss.get("/api/people").json()["pendingInvites"] == 2  # la vencida no cuenta
+    assert boss.get("/api/people").json()["pendingInvites"] == 2  # the expired one does not count
     reset = boss.post(f"/api/people/{make_account('beto').id}/reset").json()["token"]
     assert boss.post("/api/people/cancel-invites").status_code == 204
     assert boss.get("/api/people").json()["pendingInvites"] == 0
@@ -150,7 +150,7 @@ def test_las_invitaciones_pendientes_se_cuentan_y_se_anulan(boss, make_account, 
     assert boss.post("/api/links/check", json={"token": reset}).status_code == 200
 
 
-def test_el_link_de_contrasenia_es_de_esa_persona(boss, make_account):
+def test_the_password_link_belongs_to_that_person(boss, make_account):
     beto = make_account("beto")
     response = boss.post(f"/api/people/{beto.id}/reset")
     assert response.status_code == 200
@@ -158,24 +158,24 @@ def test_el_link_de_contrasenia_es_de_esa_persona(boss, make_account):
     assert boss.post("/api/links/check", json={"token": token}).json() == {"kind": "reset", "username": "beto"}
 
 
-def test_la_duenia_no_se_pide_un_link_de_contrasenia(boss, pg):
-    """Con su sesión abierta, alguien cambiaría la contraseña sin saber la actual."""
+def test_the_owner_cannot_request_a_password_link_for_herself(boss, pg):
+    """With the owner's session open, someone could change the password without knowing the current one."""
     before = snapshot(pg)
     response = boss.post(f"/api/people/{boss.account.id}/reset")
     assert (response.status_code, response.json()["code"]) == (422, "is_owner")
-    assert "recuperar" in response.json()["message"]
+    assert "reset-link" in response.json()["message"]
     assert snapshot(pg) == before
 
 
 @pytest.mark.parametrize("path", ["/api/people/no-existe/reset", "/api/people/no-existe/access"])
-def test_una_cuenta_que_no_existe_404(boss, pg, path):
+def test_unknown_account_404(boss, pg, path):
     before = snapshot(pg)
     response = boss.post(path, json={"enabled": False})
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
     assert snapshot(pg) == before
 
 
-def test_suspender_y_reactivar_conserva_los_datos(boss, api_for, pg):
+def test_suspending_and_reactivating_keeps_the_data(boss, api_for, pg):
     beto = api_for("beto")
     assert beto.post("/api/sync", json={**SYNC, "changes": ALL_ROWS}).status_code == 200
     rows = owners_of_rows(pg)
@@ -190,13 +190,13 @@ def test_suspender_y_reactivar_conserva_los_datos(boss, api_for, pg):
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_el_duenio_no_se_puede_suspender(boss, enabled):
+def test_the_owner_cannot_be_suspended(boss, enabled):
     response = set_access(boss, boss.account.id, enabled)
     assert (response.status_code, response.json()["code"]) == (422, "is_owner")
     assert boss.get("/api/people").status_code == 200
 
 
-def test_people_no_devuelve_huellas_ni_entrenamientos(boss, api_for):
+def test_people_returns_no_hashes_or_workouts(boss, api_for):
     beto = api_for("beto")
     beto.post("/api/sync", json={**SYNC, "changes": ALL_ROWS})
     body = boss.get("/api/people").json()
@@ -205,14 +205,14 @@ def test_people_no_devuelve_huellas_ni_entrenamientos(boss, api_for):
     assert body["people"][1] == {"id": beto.account.id, "username": "beto", "isOwner": False, "disabled": False}
 
 
-def test_borrar_quita_la_cuenta_y_sus_filas_y_no_las_de_otra(api, api_for, pg):
+def test_delete_removes_the_account_and_its_rows_and_not_another_accounts(api, api_for, pg):
     from server.accounts import links, store
     from server.db import connect
 
     beto = api_for("beto")
-    for who in [api, beto]:  # los mismos identificadores de fila en las dos
+    for who in [api, beto]:  # the same row identifiers in both
         assert who.post("/api/sync", json={**SYNC, "changes": ALL_ROWS}).status_code == 200
-    with psycopg.connect(pg) as conn:  # ninguna de las dos es la dueña: los análisis se cargan directo
+    with psycopg.connect(pg) as conn:  # neither of the two is the owner: lab reports are inserted directly
         for who in [api, beto]:
             conn.execute(
                 "insert into lab_reports (owner_id, id, created_at, updated_at, rev) values (%s, 'lab1', now(), now(), 1)",
@@ -227,7 +227,7 @@ def test_borrar_quita_la_cuenta_y_sus_filas_y_no_las_de_otra(api, api_for, pg):
     assert owners_of_rows(pg) == {table: [api.account.id] for table in SYNCED}
 
 
-def test_borrar_quita_sus_dispositivos_y_envios_y_no_los_de_otra(api, api_for, pg):
+def test_delete_removes_its_devices_and_sends_and_not_another_accounts(api, api_for, pg):
     from server.accounts import store
     from server.db import connect
 
@@ -259,7 +259,7 @@ def test_borrar_quita_sus_dispositivos_y_envios_y_no_los_de_otra(api, api_for, p
         assert conn.execute("select owner_id from stock_notices").fetchall() == [(api.account.id,)]
 
 
-def test_borrar_espera_a_la_sincronizacion_en_curso(api, pg):
+def test_delete_waits_for_the_sync_in_progress(api, pg):
     from server.accounts import store
     from server.db import connect
 
@@ -277,6 +277,6 @@ def test_borrar_espera_a_la_sincronizacion_en_curso(api, pg):
 
 @pytest.mark.parametrize("path", ["/api/people/{id}/reset", "/api/people/{id}/access"])
 @pytest.mark.parametrize("account_id", ["%00", "abc%00def"])
-def test_un_id_con_un_caracter_nulo_404(boss, path, account_id):
+def test_id_with_a_null_character_404(boss, path, account_id):
     response = send(boss, "POST", path, account_id)
     assert (response.status_code, response.json()) == (404, {"code": "not_found", "message": "Esa cuenta no existe."})

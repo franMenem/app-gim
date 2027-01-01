@@ -11,10 +11,10 @@ import { MAX, middleCut } from '../../domain/optionLabels'
 import type { Alternative, RoutineDay, RoutineItem } from '../../domain/types'
 
 const MAX_SETS = 99
-/** Valor de `:itemId` cuando el editor se abre para agregar un ejercicio; no se guarda nada hasta "Guardar cambios". */
+/** Value of `:itemId` when the editor is opened to add an exercise; nothing is saved until "Guardar cambios". */
 const NEW_ITEM = 'nuevo'
 
-/** "20 s", "90 s", "2 min": los botones rápidos usan segundos hasta 90 y minutos desde 2. */
+/** "20 s", "90 s", "2 min": the quick buttons use seconds up to 90 and minutes from 2. */
 const presetLabel = (seconds: number) => (seconds < 120 ? `${seconds} s` : `${seconds / 60} min`)
 
 const labelClass = 'text-sm font-semibold text-soft'
@@ -76,7 +76,10 @@ export function EditItem() {
   return <EditForm key={item.id} item={item} day={day} />
 }
 
-/** Ejercicio en blanco para el modo "nuevo": va al final del día, en el último bloque. Todavía no existe en la base. */
+/**
+ * Blank exercise for "new" mode: it goes at the end of the day, in the last block. It does not exist in the database
+ * yet.
+ */
 function blankItem(day: RoutineDay & { items: RoutineItem[] }): RoutineItem {
   const last = day.items.reduce<RoutineItem | undefined>((max, i) => (!max || i.position > max.position ? i : max), undefined)
   const stamp = new Date().toISOString()
@@ -91,7 +94,7 @@ function initialRest(restSeconds: number | undefined): { mode: RestMode; text: s
   return REST_PRESETS.includes(restSeconds) ? { mode: restSeconds, text: '' } : { mode: 'other', text: String(restSeconds) }
 }
 
-/** Texto de ayuda sobre qué significa el descanso de este ejercicio dentro de su grupo. */
+/** Help text about what this exercise's rest means within its group. */
 function restHelp(item: RoutineItem, dayItems: RoutineItem[]): string | undefined {
   if (!item.groupKey) return undefined
   const sorted = [...dayItems].sort((a, b) => a.position - b.position)
@@ -108,9 +111,9 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
   const { routines } = useRepos()
   const navigate = useNavigate()
   const saving = useRef(false)
-  /** Con lo que se abrió el editor: lo que no se toque queda como esté guardado al momento de guardar. */
+  /** What the editor was opened with: whatever is not touched stays as it is stored at the moment of saving. */
   const [openedWith] = useState(() => ({ name: item.name, alternatives: item.alternatives }))
-  /** La pregunta del cambio de nombre, con lo que se iba a guardar. */
+  /** The rename question, with what was going to be saved. */
   const [renaming, setRenaming] = useState<{ question: RenameQuestion; pending: Pending }>()
 
   const [name, setName] = useState(item.name)
@@ -127,16 +130,16 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
   const [saveFailed, setSaveFailed] = useState(false)
   const [confirmingRemoval, setConfirmingRemoval] = useState(false)
 
-  // en modo nuevo el ejercicio todavía no está entre los del día: se lo suma al final para razonar sobre los grupos
+  // in new mode the exercise is not yet among those of the day: it is added at the end to reason about the groups
   const dayItems = isNew ? [...day.items, item] : day.items
   const options = groupOptions(dayItems, item.id)
-  // un grupo que el ejercicio ya tiene pero que dejó de existir en el día no puede quedar sin opción
+  // a group that the exercise already has but that no longer exists in the day cannot be left without an option
   if (!options.some((o) => o.value === group)) {
     const label = `Grupo ${group.slice('group:'.length)}`
     options.unshift({ value: group, label, short: middleCut(label, MAX) })
   }
   const chosen = options.find((o) => o.value === group)!
-  // a 320 px no entra ni uno de `MAX` caracteres: el texto de un grupo va siempre entero abajo
+  // at 320 px not even a `MAX`-character one fits: a group's text always goes in full below
   const showsFull = group.startsWith('group:')
 
   function clearError(field: keyof Errors) {
@@ -218,11 +221,11 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
     }
   }
 
-  /** Guarda un ejercicio que ya existe, o abre la pregunta si cambió de nombre. */
+  /** Saves an exercise that already exists, or opens the question if it was renamed. */
   async function write(pending: Pending, same?: NonNullable<NonNullable<ItemEdit['name']>['answer']>): Promise<void> {
     const { fields, edit, toPosition } = pending
     const result = await routines.updateItem(fields, same && edit.name ? { ...edit, name: { ...edit.name, answer: same } } : edit)
-    // lo que se contestó ya no vale: se vuelve a mirar qué hay que preguntar
+    // what was answered is no longer valid: what has to be asked is checked again
     if (result.status === 'changed') return write(pending)
     if (result.status === 'question') return setRenaming({ question: result.question, pending })
     setRenaming(undefined)
@@ -275,17 +278,17 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
 
       <div className="flex flex-1 flex-col gap-4 p-4 pb-8">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ed-nombre" className={labelClass}>Nombre</label>
+          <label htmlFor="ed-name" className={labelClass}>Nombre</label>
           <input
-            id="ed-nombre"
+            id="ed-name"
             value={name}
             placeholder={isNew ? 'Nombre del ejercicio' : undefined}
             onChange={(e) => { setName(e.target.value); clearError('name') }}
             aria-invalid={errors.name !== undefined}
-            aria-describedby={errors.name ? 'ed-nombre-error' : undefined}
+            aria-describedby={errors.name ? 'ed-name-error' : undefined}
             className={inputClass}
           />
-          {errors.name && <p id="ed-nombre-error" className={errorClass}>{errors.name}</p>}
+          {errors.name && <p id="ed-name-error" className={errorClass}>{errors.name}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -332,41 +335,42 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor="ed-grupo" className={labelClass}>Superserie</label>
+          <label htmlFor="ed-group" className={labelClass}>Superserie</label>
           <div className="relative">
-            {/* en WebKit un texto largo se sale del selector y ensancha la página; recortarse a sí mismo no toca el anillo de foco */}
+            {/* in WebKit a long text sticks out of the select and widens the page; clipping the select itself does not
+                affect the focus ring */}
             <select
-              id="ed-grupo"
+              id="ed-group"
               value={group}
               onChange={(e) => setGroup(e.target.value)}
-              aria-describedby={showsFull ? 'ed-grupo-entero' : undefined}
+              aria-describedby={showsFull ? 'ed-group-full' : undefined}
               className={`${inputClass} appearance-none overflow-hidden pr-11`}
             >
               {options.map((o) => <option key={o.value} value={o.value}>{o.short}</option>)}
             </select>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg>
           </div>
-          {showsFull && <p id="ed-grupo-entero" className="m-0 text-sm [overflow-wrap:anywhere]">{chosen.label}</p>}
+          {showsFull && <p id="ed-group-full" className="m-0 text-sm [overflow-wrap:anywhere]">{chosen.label}</p>}
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ed-carga" className={labelClass}>Carga objetivo</label>
+          <label htmlFor="ed-load" className={labelClass}>Carga objetivo</label>
           <input
-            id="ed-carga"
+            id="ed-load"
             value={targetLoad}
             onChange={(e) => setTargetLoad(e.target.value)}
-            aria-describedby={loadNotices.length ? 'ed-carga-ayuda ed-carga-avisos' : 'ed-carga-ayuda'}
+            aria-describedby={loadNotices.length ? 'ed-load-help ed-load-warnings' : 'ed-load-help'}
             className={inputClass}
           />
-          <span id="ed-carga-ayuda" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
-          {/* siempre montado para que se anuncien los avisos; vacío, el margen le saca su lugar */}
-          <div id="ed-carga-avisos" aria-live="polite" className="flex flex-col gap-1 empty:-mt-1.5">
+          <span id="ed-load-help" className="text-[13px] text-muted">Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.</span>
+          {/* always mounted so that notices get announced; when empty, the margin takes away its space */}
+          <div id="ed-load-warnings" aria-live="polite" className="flex flex-col gap-1 empty:-mt-1.5">
             {loadNotices.map((notice) => <p key={notice} className="m-0 text-[13px] font-semibold text-warn">{notice}</p>)}
           </div>
         </div>
 
-        <div role="group" aria-labelledby="ed-descanso" className="flex flex-col gap-2">
-          <span id="ed-descanso" className={labelClass}>Descanso después de este ejercicio</span>
+        <div role="group" aria-labelledby="ed-rest" className="flex flex-col gap-2">
+          <span id="ed-rest" className={labelClass}>Descanso después de este ejercicio</span>
           <div className="flex flex-wrap gap-2">
             {[...REST_PRESETS, 'other' as const].map((mode) => {
               const pressed = rest.mode === mode
@@ -399,9 +403,9 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ed-nota" className={labelClass}>Nota técnica</label>
+          <label htmlFor="ed-note" className={labelClass}>Nota técnica</label>
           <textarea
-            id="ed-nota"
+            id="ed-note"
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -409,8 +413,8 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
           />
         </div>
 
-        <section aria-labelledby="ed-alternativas" className="flex flex-col gap-2">
-          <h2 id="ed-alternativas" className={`m-0 ${labelClass}`}>Alternativas</h2>
+        <section aria-labelledby="ed-alternatives" className="flex flex-col gap-2">
+          <h2 id="ed-alternatives" className={`m-0 ${labelClass}`}>Alternativas</h2>
           <ul className="m-0 flex list-none flex-col rounded-xl border border-line bg-surface p-0">
             {alternatives.map((alt, index) => (
               <li key={`${alt.name}-${index}`} className="flex min-h-[52px] items-center gap-2 border-b border-line py-1.5 pl-3.5 pr-1">
@@ -486,7 +490,7 @@ function EditForm({ item, day, isNew = false }: { item: RoutineItem; day: Routin
       </div>
       {renaming && (
         <RenameSheet
-          // una pregunta nueva empieza de cero: el toque que contestó la anterior no contesta esta
+          // a new question starts from scratch: the tap that answered the previous one does not answer this one
           key={renaming.question.kind}
           question={renaming.question}
           routineId={day.routineId}

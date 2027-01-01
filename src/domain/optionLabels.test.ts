@@ -1,28 +1,28 @@
 import { describe, expect, test } from 'vitest'
 import { endCut, optionLabels } from './optionLabels'
 
-/* Datos inventados. */
+/* Made-up data. */
 const item = (name: string, block = 'Principal') => ({ name, block })
 const shorts = (...items: ReturnType<typeof item>[]) => optionLabels(items).map((l) => l.short)
 
 describe('optionLabels', () => {
-  test('un nombre corto queda igual', () => {
+  test('a short name stays as it is', () => {
     expect(optionLabels([item('Ronda lunar')])).toEqual([{ full: 'Ronda lunar', short: 'Ronda lunar' }])
   })
 
-  test('uno largo se corta por el medio y conserva el entero', () => {
+  test('a long one is cut in the middle and keeps the full one', () => {
     const name = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
     expect(optionLabels([item(name)])).toEqual([{ full: name, short: 'Ronda lunar con…el barrio norte' }])
   })
 
-  test('dos distintos que cortados quedan iguales se numeran', () => {
+  test('two different ones that look the same once cut are numbered', () => {
     expect(shorts(
       item('Ronda lunar con cambios de ritmo A en la pista del barrio norte'),
       item('Ronda lunar con cambios de ritmo B en la pista del barrio norte'),
     )).toEqual(['1. Ronda lunar con…el barrio norte', '2. Ronda lunar con…el barrio norte'])
   })
 
-  test('el repetido muestra el bloque, aunque el nombre sea largo', () => {
+  test('a repeated one shows the block, even if the name is long', () => {
     const name = 'Ronda lunar con cambios de ritmo en la pista del barrio norte'
     const labels = shorts(item(name, 'Entrada en calor'), item(name))
     expect(labels).toEqual(['Ronda…norte (Entrada en calor)', 'Ronda luna…rio norte (Principal)'])
@@ -31,15 +31,15 @@ describe('optionLabels', () => {
 })
 
 describe('endCut', () => {
-  test('si entra justo, queda igual', () => {
+  test('if it fits exactly, it stays the same', () => {
     expect(endCut('Ronda lunar', 11)).toBe('Ronda lunar')
   })
 
-  test('si no entra, se corta por el final', () => {
+  test('if it does not fit, it is cut at the end', () => {
     expect(endCut('Ronda lunar', 10)).toBe('Ronda lun…')
   })
 
-  test('si el corte cae en un espacio, no queda antes de los puntos', () => {
+  test('if the cut falls on a space, the space is not left before the ellipsis', () => {
     expect(endCut('Ronda lunar', 7)).toBe('Ronda…')
   })
 })

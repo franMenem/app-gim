@@ -1,4 +1,4 @@
-"""Entrada de Vercel: la app vive en server/."""
+"""Vercel entry point: the app lives in server/."""
 
 from server.app import app
 

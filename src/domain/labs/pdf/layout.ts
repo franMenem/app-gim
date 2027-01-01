@@ -1,6 +1,6 @@
 /**
- * El formato: de los textos de cada página a los renglones, como están impresos. Cada texto tiene que quedar en un
- * renglón, en un título o en una exclusión conocida; si sobra uno, se rechaza todo.
+ * The format: from the texts of each page to the rows, as they are printed. Every text has to end up in a
+ * row, in a heading or in a known exclusion; if one is left over, the whole thing is rejected.
  */
 import { isCalendarDay } from '../../reminders'
 import { normalizeText } from '../numbers'
@@ -31,11 +31,11 @@ export interface PrintedRow {
 export interface Printed {
   day: string
   rows: PrintedRow[]
-  /** Las fechas de muestra que el laboratorio indica para un estudio. */
+  /** The sample dates the lab states for a study. */
   sampleDays: Map<PrintedStudy, string>
 }
 
-/** Dónde empieza un texto de cada columna. */
+/** Where a text of each column starts. */
 const COLUMNS = {
   modified: [20, 22], sector: [23, 26], name: [27, 31], note: [32, 34], result: [245, 257], unit: [330, 335],
   ref: [366, Infinity],
@@ -43,7 +43,7 @@ const COLUMNS = {
 type Column = keyof typeof COLUMNS
 
 const within = (item: PdfText, column: Column) => item.x >= COLUMNS[column][0] && item.x <= COLUMNS[column][1]
-/** A la misma altura, con la tolerancia que se pida. */
+/** At the same height, with whatever tolerance is requested. */
 const level = (a: { y: number }, b: { y: number }, tolerance = 2) => Math.abs(a.y - b.y) <= tolerance
 const isTitleSize = (item: PdfText) => Math.abs(item.size - 9) <= 0.4
 const isRowSize = (item: PdfText) => Math.abs(item.size - 8) <= 0.5
@@ -53,7 +53,7 @@ const PRINTED_AT = /^Fecha de Impresion:/
 const PAGE_NUMBER = /^Página Page (\d+) de (\d+)$/
 const STAMP = /(\d{2})\/(\d{2})\/(\d{4})( \d{2}:\d{2}(?::\d{2})?)?/
 
-/** "DD/MM/AAAA" a "AAAA-MM-DD", o nada si no es una fecha que exista. */
+/** "DD/MM/AAAA" to "AAAA-MM-DD", or nothing if it is not a date that exists. */
 function dayOf(match: RegExpExecArray | null): string | undefined {
   const day = match && `${match[3]}-${match[2]}-${match[1]}`
   return day && isCalendarDay(day) ? day : undefined
@@ -61,11 +61,11 @@ function dayOf(match: RegExpExecArray | null): string | undefined {
 
 interface Frame {
   body: PdfText[]
-  /** El texto que acompaña a `FECHA/HORA`, entero. */
+  /** The whole text that goes with `FECHA/HORA`. */
   stamp: string
 }
 
-/** Los títulos de columna, el pie y la fecha; devuelve lo que queda entre los títulos y el pie. */
+/** The column headings, the footer and the date; returns what is left between the headings and the footer. */
 function frame(items: PdfText[], index: number, total: number): Frame {
   const page = index + 1
   const titles = TITLES.map(([title, x]) => {
@@ -92,19 +92,19 @@ function frame(items: PdfText[], index: number, total: number): Frame {
   const body: PdfText[] = []
   for (const item of items) {
     if (item.y < top - 2 || titles.includes(item) || item === printedAt[0] || item === numbers[0]) continue
-    // entre los títulos de columna, a la altura del pie o más abajo no va nada más
+    // nothing else belongs among the column headings, or at the footer's height or lower
     if (item.y <= bottom + 2 || item.y >= foot - 2) throw new Rejection('stray-text', page)
     body.push(item)
   }
   return { body: body.sort((a, b) => a.y - b.y || a.x - b.x), stamp: STAMP.exec(stamps[0].str)![0] }
 }
 
-/** Lo único con números que puede traer la firma: la matrícula, al final ("… MN: 1234"). */
+/** The only thing with numbers the signature may carry: the license number, at the end ("… MN: 1234"). */
 const LICENSE = /^[\p{L} .]+ (?:\p{Lu}\.?){1,3} ?: ?\d{3,7}$/u
 
 /**
- * La firma de la última página: abajo de todo y sin nada de un renglón a su altura. Lo que puede ser la muestra de
- * otra fecha o un resultado con números no es firma.
+ * The signature of the last page: at the very bottom and with nothing from a row at its height. What may be the sample
+ * from another date or a result with numbers is not a signature.
  */
 function withoutSignature(body: PdfText[]): PdfText[] {
   return body.filter((item) => item.y < 800 || within(item, 'modified')
@@ -112,7 +112,7 @@ function withoutSignature(body: PdfText[]): PdfText[] {
     || body.some((other) => level(item, other) && (within(other, 'name') || within(other, 'unit') || within(other, 'ref'))))
 }
 
-/** Saca el método, el diferencial y las notas. */
+/** Removes the method, the differential and the notes. */
 function withoutExclusions(body: PdfText[]): { rest: PdfText[]; notes: PdfText[] } {
   const skip = new Set<PdfText>()
   for (const label of body) {
@@ -137,10 +137,10 @@ function withoutExclusions(body: PdfText[]): { rest: PdfText[]; notes: PdfText[]
 
 const MODIFIED = /^RESULTADO MODIFICADO ".*"\. FECHA MUESTRA: .*?(\d{2})\/(\d{2})\/(\d{4})/
 
-/** El nombre de un estudio o de un renglón, sin los ":" y "*" del final. */
+/** The name of a study or of a row, without the ":" and "*" at the end. */
 export const bare = (text: string) => text.replace(/[\s:*]+$/, '')
 
-/** Los renglones de una página. `state` sigue de una página a la otra. */
+/** The rows of one page. `state` carries over from one page to the next. */
 function readBody(
   body: PdfText[], page: number, printed: Printed,
   state: { sector?: string; study?: PrintedStudy; studyRows: number },
@@ -148,7 +148,7 @@ function readBody(
   const fail = (reason: PdfRejectReason) => new Rejection(reason, page)
   const { rest, notes } = withoutExclusions(body)
 
-  /** Lo que corta un renglón: la referencia y la segunda línea no lo cruzan. */
+  /** What cuts off a row: the reference and the second line do not cross it. */
   const barriers: number[] = notes.map((item) => item.y)
   const names: { item: PdfText; study?: PrintedStudy }[] = []
   const results: PdfText[] = []
@@ -184,7 +184,7 @@ function readBody(
         state.studyRows++
       }
     } else if (within(item, 'result') || within(item, 'unit')) {
-      // lo que llega hasta la referencia trae dos columnas en un texto, y no se corta por espacios
+      // what reaches the reference column holds two columns in one text, and it is not split on spaces
       if (item.x + item.width > COLUMNS.ref[0]) throw fail('glued')
       ;(within(item, 'result') ? results : units).push(item)
     } else if (within(item, 'ref')) refs.push(item)
@@ -202,13 +202,13 @@ function readBody(
     const result = take(results, item)
     if (!result || !study) throw fail('row')
     const unit = take(units, item)?.str
-    // sin unidad aparte, un resultado que llega a esa columna puede traerla pegada
+    // with no separate unit, a result that reaches that column may carry it attached
     if (unit === undefined && result.x + result.width >= COLUMNS.unit[0]) throw fail('glued')
     return { name: item.str, value: result.str, ...(unit === undefined ? {} : { unit }), refLines: [], study, page, y: item.y }
   })
   if (units.some((item) => !used.has(item))) throw fail('row')
 
-  /** El último renglón que está a esa altura o más arriba, sin nada que corte en el medio. */
+  /** The last row that is at that height or higher, with nothing cutting in between. */
   const rowAbove = (y: number, tolerance: number) => {
     const row = [...rows].reverse().find((candidate) => candidate.y <= y + tolerance)
     if (!row || barriers.some((barrier) => barrier > row.y && barrier <= y + 1)) throw fail('row')

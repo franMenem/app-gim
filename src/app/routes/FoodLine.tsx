@@ -14,7 +14,7 @@ import { mealLabel } from '../useTarget'
 import { dayTitle } from '../../domain/food/days'
 import type { Meal } from '../../domain/food/totals'
 
-/** Un renglón sin cantidad, desde la guía: se puede dejar lo que se comió. No cambia la dieta. */
+/** A line without an amount, from the guide: what was eaten can be recorded. It does not change the diet. */
 export function FoodLine() {
   const today = useToday()
   const [params] = useSearchParams()

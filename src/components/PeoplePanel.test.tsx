@@ -39,7 +39,10 @@ afterEach(async () => {
 const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 30)))
 const paths = () => device.requests.map(r => r.path)
 
-/** Cuenta, con `account` adentro y la cookie puesta. `userEvent` trae su portapapeles: `clipboard` se pone después. */
+/**
+ * "Cuenta", with `account` signed in and the cookie set. `userEvent` brings its own clipboard: `clipboard` is set
+ * afterwards.
+ */
 async function renderAccount(account = owner, { problem }: { problem?: string } = {}) {
   await device.page().accounts.login(account.username, PASSWORD)
   setActiveAccount(account)
@@ -64,27 +67,27 @@ async function openPeople(account = owner) {
   return view
 }
 
-/** Hay más listas en la pantalla: esta es la de las cuentas. */
+/** There are more lists on the screen: this is the accounts one. */
 const people = () => screen.findByRole('list', { name: 'Personas' })
 const row = (name: string) => screen.getByText(name, { selector: 'li span' }).closest('li')!
 const linkField = () => screen.findByRole('textbox', { name: 'Link' })
 const setShare = (share: unknown) => Object.defineProperty(nav, 'share', { configurable: true, value: share })
 const setClipboard = (writeText: unknown) => Object.defineProperty(nav, 'clipboard', { configurable: true, value: { writeText } })
 
-test('solo aparece en la cuenta dueña', async () => {
+test('appears only on the owner account', async () => {
   await renderAccount(beto)
   await screen.findByRole('button', { name: 'Salir' })
   await settle()
   expect(screen.queryByRole('button', { name: 'Personas' })).not.toBeInTheDocument()
 })
 
-test('con el acceso vencido no aparece', async () => {
+test('with expired access it does not appear', async () => {
   await renderAccount(owner, { problem: 'no_access' })
   await screen.findByLabelText('Contraseña')
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Personas' })).not.toBeInTheDocument())
 })
 
-test('arranca cerrada y se pide al abrir; no se guarda en el dispositivo', async () => {
+test('starts closed and is requested on opening; it is not saved on the device', async () => {
   const { user } = await renderAccount()
   const toggle = await screen.findByRole('button', { name: 'Personas' })
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -97,16 +100,16 @@ test('arranca cerrada y se pide al abrir; no se guarda en el dispositivo', async
   expect(JSON.stringify([{ ...localStorage }, await db.meta.toArray()])).not.toContain('beto')
 })
 
-test.each(['al abrirla', 'en una acción'])('si el servidor ya no la reconoce (%s), Cuenta pide la contraseña', async when => {
-  const { user } = when === 'al abrirla' ? await renderAccount() : await openPeople()
+test.each(['on opening it', 'on an action'])('if the server no longer recognizes it (%s), Account asks for the password', async when => {
+  const { user } = when === 'on opening it' ? await renderAccount() : await openPeople()
   await screen.findByRole('button', { name: 'Personas' })
   await settle()
   device.cookie = undefined
-  await user.click(screen.getByRole('button', { name: when === 'al abrirla' ? 'Personas' : 'Invitar a alguien' }))
+  await user.click(screen.getByRole('button', { name: when === 'on opening it' ? 'Personas' : 'Invitar a alguien' }))
   expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument()
 })
 
-test('sin señal lo dice y deja reintentar', async () => {
+test('offline it says so and lets you retry', async () => {
   const { user } = await renderAccount()
   device.online = false
   await user.click(await screen.findByRole('button', { name: 'Personas' }))
@@ -120,7 +123,7 @@ test('sin señal lo dice y deja reintentar', async () => {
 describe('links', () => {
   const url = (token: string) => `${location.origin}/cuenta/link#${token}`
 
-  test('Invitar crea el link y lo muestra con Compartir y Copiar; Compartir abre la hoja en el mismo toque', async () => {
+  test('"Invitar" creates the link and shows it with "Compartir" and "Copiar"; "Compartir" opens the share sheet within the same tap', async () => {
     const share = vi.fn(async () => {})
     setShare(share)
     const { user } = await openPeople()
@@ -132,7 +135,8 @@ describe('links', () => {
     expect(paths()).toEqual(['/api/people', '/api/people/invite', '/api/people'])
     expect(screen.getByRole('button', { name: 'Copiar' })).toBeEnabled()
 
-    // `fireEvent` corre el toque entero antes de volver: si algo se esperara antes, todavía no se habría llamado
+    // `fireEvent` runs the whole tap before returning: if something were awaited first, it would not have been called
+    // yet
     fireEvent.click(screen.getByRole('button', { name: 'Compartir' }))
     expect(share).toHaveBeenCalledWith({ url: url('token-invite-1') })
     await settle()
@@ -142,7 +146,7 @@ describe('links', () => {
   test.each([
     ['AbortError', false],
     ['NotAllowedError', true],
-  ])('compartir con %s: avisa: %s', async (name, warns) => {
+  ])('sharing with %s: warns: %s', async (name, warns) => {
     setShare(vi.fn(async () => Promise.reject(Object.assign(new Error(), { name }))))
     const { user } = await openPeople()
     await user.click(screen.getByRole('button', { name: 'Invitar a alguien' }))
@@ -153,7 +157,7 @@ describe('links', () => {
     if (warns) expect(screen.getByRole('alert')).toHaveTextContent('No se pudo compartir. Copiá el link.')
   })
 
-  test('Copiar copia el link y lo dice', async () => {
+  test('"Copiar" copies the link and says so', async () => {
     const { user } = await openPeople()
     const writeText = vi.fn(async () => {})
     setClipboard(writeText)
@@ -164,7 +168,7 @@ describe('links', () => {
     expect(await screen.findByText('Copiado.')).toHaveAttribute('role', 'status')
   })
 
-  test('sin navigator.share queda solo Copiar; si copiar falla, el link se puede seleccionar', async () => {
+  test('without navigator.share only "Copiar" is left; if copying fails, the link can be selected', async () => {
     const { user } = await openPeople()
     setClipboard(vi.fn(async () => Promise.reject(new Error('no'))))
     await user.click(screen.getByRole('button', { name: 'Invitar a alguien' }))
@@ -176,7 +180,7 @@ describe('links', () => {
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length])
   })
 
-  test('Link de contraseña dice para quién es y cuánto dura', async () => {
+  test('"Link de contraseña" says who it is for and how long it lasts', async () => {
     const { user } = await openPeople()
     await user.click(screen.getByRole('button', { name: 'Link de contraseña para beto' }))
     expect(await linkField()).toHaveValue(url('token-reset-1'))
@@ -184,7 +188,7 @@ describe('links', () => {
     expect(screen.getByText('Sirve una sola vez y dura 24 horas.')).toBeInTheDocument()
   })
 
-  test('al cerrar la sección el link se va de la pantalla', async () => {
+  test('on closing the section the link leaves the screen', async () => {
     const { user } = await openPeople()
     await user.click(screen.getByRole('button', { name: 'Invitar a alguien' }))
     await linkField()
@@ -196,8 +200,8 @@ describe('links', () => {
   })
 })
 
-describe('acciones', () => {
-  test('Suspender pide confirmación; Suspendida muestra Reactivar; el dueño no tiene botones', async () => {
+describe('actions', () => {
+  test('"Suspender" asks to confirm; "Suspendida" shows "Reactivar"; the owner has no buttons', async () => {
     const { user } = await openPeople()
     expect(within(row('ana')).getByText('Dueño')).toBeInTheDocument()
     expect(within(row('ana')).queryByRole('button')).not.toBeInTheDocument()
@@ -223,7 +227,7 @@ describe('acciones', () => {
     expect(paths()).toEqual(['/api/people', access, '/api/people', access, '/api/people'])
   })
 
-  test('al cancelar o confirmar "Suspender" el foco vuelve a un botón de esa persona', async () => {
+  test('on cancelling or confirming "Suspender" the focus returns to a button of that person', async () => {
     const { user } = await openPeople()
     await user.click(screen.getByRole('button', { name: 'Suspender a beto' }))
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
@@ -234,7 +238,7 @@ describe('acciones', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Reactivar a beto' })).toHaveFocus())
   })
 
-  test('invitaciones pendientes con Anular todas', async () => {
+  test('pending invitations with "Anular todas"', async () => {
     cloud.link('invite')
     const { user } = await openPeople()
     expect(screen.getByText('1 invitación pendiente')).toBeInTheDocument()
@@ -244,21 +248,21 @@ describe('acciones', () => {
     await user.click(screen.getByRole('button', { name: 'Anular todas' }))
     await waitFor(() => expect(screen.queryByText(/pendiente/)).not.toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Anular todas' })).not.toBeInTheDocument()
-    // el que estaba a la vista tampoco sirve más
+    // the one that was on screen is no longer valid either
     expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
   })
 
-  test('un error del servidor se muestra sin perder la lista, que se vuelve a pedir', async () => {
+  test('a server error is shown without losing the list, which is requested again', async () => {
     const { user } = await openPeople()
     const other = cloud.add('carla', PASSWORD)
-    cloud.account(beto.id).account.isOwner = true // el servidor no deja suspender a la dueña
+    cloud.account(beto.id).account.isOwner = true // the server does not let the owner be suspended
     await user.click(screen.getByRole('button', { name: 'Suspender a beto' }))
     await user.click(screen.getByRole('button', { name: 'Sí, suspender' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La cuenta dueña no se puede suspender.')
     expect(await screen.findByText(other.username)).toBeInTheDocument()
   })
 
-  test('sin señal en una acción: avisa y la lista queda', async () => {
+  test('without signal on an action: it warns and the list stays', async () => {
     const { user } = await openPeople()
     device.online = false
     await user.click(screen.getByRole('button', { name: 'Invitar a alguien' }))
@@ -271,7 +275,7 @@ describe('acciones', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  test('dos toques en Invitar hacen un solo link', async () => {
+  test('two taps on "Invitar" make a single link', async () => {
     await openPeople()
     const button = screen.getByRole('button', { name: 'Invitar a alguien' })
     act(() => {

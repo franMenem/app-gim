@@ -1,17 +1,17 @@
 /**
- * Turnos entre pestañas (Web Locks), con una espera máxima: una pestaña congelada no deja a las demás colgadas. Sin
- * Web Locks, hacen cola dentro de esta página.
+ * Turns across tabs (Web Locks), with a maximum wait: a frozen tab does not leave the others hanging. Without
+ * Web Locks, they queue within this page.
  */
 const WAIT_MS = 45_000
 
 const queues = new Map<string, Promise<unknown>>()
 
-/** El turno de sincronización de una base: lo toman la corrida, lo que la espera y la salida de su cuenta. */
+/** A database's sync turn: taken by the run, by what waits for it and by its account's logout. */
 export const syncTurn = (dbName: string) => `sync:${dbName}`
 
 export const locksOf = (): LockManager | undefined => (globalThis.navigator as Navigator | undefined)?.locks
 
-/** El turno `name`: corre `run` cuando le toca, de a uno. */
+/** The turn `name`: runs `run` when its turn comes, one at a time. */
 export function inLine<T>(name: string, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
   const locks = locksOf()
   if (locks) return withLock(locks, name, run, gaveUp)
@@ -21,7 +21,8 @@ export function inLine<T>(name: string, run: () => Promise<T>, gaveUp: () => T):
 }
 
 /**
- * El límite es solo para la espera: lo ya empezado no se corta. Si el turno no llega, devuelve lo que diga `gaveUp`.
+ * The limit is only for the wait: what has already started is not cut. If the turn does not come, it returns
+ * whatever `gaveUp` says.
  */
 async function withLock<T>(locks: LockManager, name: string, run: () => Promise<T>, gaveUp: () => T): Promise<T> {
   const controller = new AbortController()

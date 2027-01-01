@@ -8,20 +8,20 @@ export type ProgressRow = {
   key: string
   name: string
   last?: SessionSummary
-  /** Peso de la última sesión contra la de hace un mes, y la fecha de esa. */
+  /** Weight of the last session against the one from a month ago, and that one's date. */
   change?: { diffKg: number; since: string }
   maxKg?: number
-  /** Ver `offersMax`: sin esto no se muestra nada de RM. */
+  /** See `offersMax`: without this nothing about the 1RM is shown. */
   offersMax: boolean
 }
 export type ProgressGroups = { inRoutine: ProgressRow[]; others: ProgressRow[]; withoutWeights: ProgressRow[] }
 
-/** Kilos escritos en la carga: "40 kg", "5-7kg", "10 kilos c/mano". "RPE 7", "12RM" o "Banda media" no. */
+/** Kilos written in the load: "40 kg", "5-7kg", "10 kilos c/mano". Not "RPE 7", "12RM" or "Banda media". */
 const KILOS = /\d\s*(?:kg|kilo)s?(?!\p{L})/iu
 
 /**
- * Si un ejercicio muestra algo de RM: hay uno cargado, cuenta el peso corporal, alguna de sus apariciones en la rutina
- * pide un porcentaje o unos kilos, o tiene series con peso. La bici, la movilidad y los estiramientos no cumplen nada.
+ * Whether an exercise shows anything about the 1RM: one is logged, it counts bodyweight, some occurrence of it in the
+ * routine asks for a percentage or some kilos, or it has sets with weight. Bike, mobility and stretching meet none.
  */
 export function offersMax({ hasMax, marked, targetLoads = [], logs = [] }: {
   hasMax?: boolean; marked?: boolean; targetLoads?: Array<string | undefined>; logs?: SetLog[]
@@ -31,12 +31,12 @@ export function offersMax({ hasMax, marked, targetLoads = [], logs = [] }: {
     || logs.some((l) => l.weightKg !== undefined)
 }
 
-/** Los tres grupos de Progreso. Sin rutina en uso (`tree` nulo) va todo a `others`. */
+/** The three groups of Progress. With no routine in use (null `tree`) everything goes to `others`. */
 export function progressGroups(
   tree: RoutineTree | null, logs: SetLog[], maxes: Map<string, ExerciseMax>, now: Date, names: ExerciseNames = NO_NAMES,
   bodyOf?: BodyResolver,
 ): ProgressGroups {
-  // una sola pasada: hay miles de series
+  // a single pass: there are thousands of sets
   const byKey = new Map<string, SetLog[]>()
   for (const log of logs) {
     const group = byKey.get(log.exerciseKey)
@@ -56,9 +56,9 @@ export function progressGroups(
 
   const rowOf = (key: string, name: string): ProgressRow => {
     const { last, monthAgo } = summarizeHistory(byKey.get(key) ?? [], now)
-    // el lastre de hoy
+    // today's added weight
     const info = bodyOf?.(name)
-    const maxKg = rmOf(maxes.get(key), info?.body).lastreKg
+    const maxKg = rmOf(maxes.get(key), info?.body).addedKg
     const comparable = last && monthAgo && monthAgo.sessionId !== last.sessionId
       && last.topWeightKg !== undefined && monthAgo.topWeightKg !== undefined
     return {
@@ -78,7 +78,7 @@ export function progressGroups(
 
   const latestName = (key: string) =>
     byKey.get(key)?.reduce((a, b) => (b.doneAt >= a.doneAt ? b : a)).exerciseName ?? maxes.get(key)!.exerciseName
-  // sin sesiones, el más reciente es el RM
+  // with no sessions, the most recent is the 1RM
   const recency = (row: ProgressRow) => Date.parse(row.last?.date ?? maxes.get(row.key)!.setAt)
   const others = [...new Set([...byKey.keys(), ...maxes.keys()])]
     .filter((key) => !routine.has(key) && hasData(key))

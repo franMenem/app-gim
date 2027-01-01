@@ -7,29 +7,29 @@ import { evaluate, groupOf } from './status'
 import type { LabReport, LabResult } from './types'
 
 export type CheckCode =
-  // Avisan y dejan seguir.
-  | 'valor-lejos-del-rango'
-  | 'cambio-grande'
-  | 'falta-unidad'
-  | 'marca-revisar'
-  | 'renglon-repetido'
-  // Bloquean.
-  | 'numero-ambiguo'
-  | 'falta-alerta'
-  | 'limites-invertidos'
-  | 'sin-nombre'
-  | 'fecha-futura'
-  | 'falta-fecha'
+  // They warn and let you continue.
+  | 'far-from-range'
+  | 'big-change'
+  | 'missing-unit'
+  | 'review-lab-mark'
+  | 'duplicate-row'
+  // They block.
+  | 'ambiguous-number'
+  | 'missing-alert'
+  | 'inverted-limits'
+  | 'missing-name'
+  | 'future-date'
+  | 'missing-date'
 
 export interface LabIssue {
   code: CheckCode
   level: 'warn' | 'block'
-  /** Sin renglón cuando es del análisis entero. */
+  /** No row when it concerns the whole report. */
   rowId?: string
 }
 
 const BLOCKING: CheckCode[] = [
-  'numero-ambiguo', 'falta-alerta', 'limites-invertidos', 'sin-nombre', 'fecha-futura', 'falta-fecha',
+  'ambiguous-number', 'missing-alert', 'inverted-limits', 'missing-name', 'future-date', 'missing-date',
 ]
 
 const issue = (code: CheckCode, rowId?: string): LabIssue => ({
@@ -40,7 +40,7 @@ const issue = (code: CheckCode, rowId?: string): LabIssue => ({
 
 export const hasBlocking = (issues: LabIssue[]) => issues.some((i) => i.level === 'block')
 
-/** Con un margen mínimo, para que la coma flotante no esconda un "10 veces" justo. */
+/** With a minimum margin, so floating point does not hide an exact "10 times". */
 const tenTimes = (big: number, small: number) => big >= small * 10 * (1 - 1e-9)
 
 function farFromRange(row: LabResult): boolean {
@@ -69,15 +69,15 @@ function bigChange(row: LabResult, previous: LabResult, compare: CompareOptions 
   return tenTimes(now.value, earlier) || tenTimes(earlier, now.value)
 }
 
-/** Los controles al cargar. Un renglón sin valor no se guarda, así que no se controla. */
+/** The checks on data entry. A row without a value is not saved, so it is not checked. */
 export function checkReport(
   draft: ReportPosition,
   context: { today: string; reports: LabReport[]; compare?: CompareOptions },
 ): LabIssue[] {
   const { today, reports, compare } = context
   const issues: LabIssue[] = []
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.day)) issues.push(issue('falta-fecha'))
-  else if (draft.day > today) issues.push(issue('fecha-futura'))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.day)) issues.push(issue('missing-date'))
+  else if (draft.day > today) issues.push(issue('future-date'))
 
   const rows = draft.results.filter((row) => row.valueText.trim() !== '')
   const seen = new Set<string>()
@@ -85,29 +85,29 @@ export function checkReport(
     const add = (code: CheckCode) => issues.push(issue(code, row.id))
     const reference = parseReference(row.refText, row.unit)
 
-    if (rowAmbiguity(row)) add('numero-ambiguo')
+    if (rowAmbiguity(row)) add('ambiguous-number')
     if (row.labMark?.trim()) {
-      if (row.labAlert === undefined) add('falta-alerta')
+      if (row.labAlert === undefined) add('missing-alert')
       const status = evaluate(row)
-      if (status === 'no-ref' || groupOf(status) === 'within') add('marca-revisar')
+      if (status === 'no-ref' || groupOf(status) === 'within') add('review-lab-mark')
     }
     if (reference.kind === 'range' && reference.min && reference.max && reference.min.value > reference.max.value) {
-      add('limites-invertidos')
+      add('inverted-limits')
     }
     if (!textKey(row.name)) {
-      add('sin-nombre')
+      add('missing-name')
       continue
     }
 
     const key = `${textKey(compare?.nameKey?.(row.name, row.sample) ?? row.name)}|${row.sample}|${unitKey(row.unit)}`
-    if (seen.has(key)) add('renglon-repetido')
+    if (seen.has(key)) add('duplicate-row')
     seen.add(key)
 
-    if (farFromRange(row)) add('valor-lejos-del-rango')
+    if (farFromRange(row)) add('far-from-range')
     const previous = findPrevious(draft, row, rows, reports, compare)
-    if (previous && bigChange(row, previous.result, compare)) add('cambio-grande')
+    if (previous && bigChange(row, previous.result, compare)) add('big-change')
     if (!unitKey(row.unit) && nearestMatches(draft, row, reports, compare)?.matches.some((m) => unitKey(m.unit))) {
-      add('falta-unidad')
+      add('missing-unit')
     }
   }
   return issues

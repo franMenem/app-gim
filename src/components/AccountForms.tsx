@@ -1,4 +1,4 @@
-/** Los formularios de la sección Cuenta: entrar (o volver a poner la contraseña) y cambiarla. */
+/** The forms of the "Cuenta" section: sign in (or enter the password again) and change it. */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Account } from '../data/accounts/device'
 import { box, labelText, outline, primary } from './accountStyles'
@@ -6,13 +6,13 @@ import type { Actions } from './useAccountActions'
 
 const inputClass = 'border text-base font-normal text-fg disabled:opacity-40'
 const smallInput = 'h-11 rounded-[10px] border-line bg-ground px-3'
-const largeInput = 'h-[52px] rounded-xl border-line2 bg-surface px-4' // el de Entrar
+const largeInput = 'h-[52px] rounded-xl border-line2 bg-surface px-4' // the one in "Entrar"
 const largeButton = 'mt-2 h-[52px] rounded-xl bg-accent text-base font-bold text-onaccent disabled:opacity-40'
 
-/** Sin `account`, pide usuario y contraseña; con `account` (acceso vencido), solo la contraseña. */
+/** Without `account`, it asks for username and password; with `account` (expired access), only the password. */
 export function LoginForm({ account, actions: { cloud, doing, run }, blocked, describedBy, large, onEdit }: {
   account?: Account; actions: Actions; blocked?: boolean; describedBy?: string; large?: boolean
-  /** Se escribió algo. */
+  /** Something was typed. */
   onEdit?(): void
 }) {
   const [username, setUsername] = useState('')
@@ -90,7 +90,7 @@ export function PasswordForm({ account, actions: { cloud, doing, run, clearError
 
   return (
     <form onSubmit={submit} className={box}>
-      {/* para que el teléfono sepa de qué cuenta es la contraseña que guarda */}
+      {/* so that the phone knows which account the password it saves belongs to */}
       <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden className="text-base" />
       <label className={labelText}>
         Contraseña actual

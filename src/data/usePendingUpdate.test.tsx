@@ -21,7 +21,7 @@ const newVersion = () => {
 }
 
 describe('usePendingUpdate', () => {
-  test('aplica la que ya esperaba apenas se sabe que se puede', () => {
+  test('applies the one already waiting as soon as it is known that it can', () => {
     sw = fakeServiceWorker()
     const worker = newVersion()
     const view = render(undefined)
@@ -30,7 +30,7 @@ describe('usePendingUpdate', () => {
     expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  test('nunca la aplica si no se puede', () => {
+  test('never applies it if it cannot', () => {
     sw = fakeServiceWorker()
     const view = render(false)
     const worker = newVersion()
@@ -39,7 +39,7 @@ describe('usePendingUpdate', () => {
     expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  test('si falla no insiste', () => {
+  test('if it fails it does not insist', () => {
     vi.useFakeTimers()
     sw = fakeServiceWorker()
     const worker = newVersion()
@@ -50,7 +50,7 @@ describe('usePendingUpdate', () => {
     expect(worker.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  test('espera a que la página esté a la vista', () => {
+  test('waits for the page to be visible', () => {
     sw = fakeServiceWorker()
     const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     const worker = newVersion()

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 export const INSTALL_NOTICE_KEY = 'installNoticeDismissed'
 
-/** `navigator.standalone` solo existe en Safari de iPhone: `false` = abierto en Safari, sin instalar. */
+/** `navigator.standalone` only exists in Safari on iPhone: `false` = opened in Safari, not installed. */
 export function isSafariNotInstalled(): boolean {
   return (navigator as Navigator & { standalone?: boolean }).standalone === false
 }
@@ -16,8 +16,8 @@ function wasDismissed(): boolean {
 }
 
 /**
- * Invita a instalar la app desde Safari de iPhone; el texto lo pone cada pantalla. Se puede cerrar y el cierre se
- * recuerda. No aparece en computadoras ni en Android.
+ * Invites installing the app from Safari on iPhone; each screen provides the text. It can be closed and closing it is
+ * remembered. It does not appear on computers or on Android.
  */
 export function InstallNotice({ children }: { children: ReactNode }) {
   const [dismissed, setDismissed] = useState(wasDismissed)
@@ -28,7 +28,7 @@ export function InstallNotice({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(INSTALL_NOTICE_KEY, '1')
     } catch {
-      // sin almacenamiento el aviso vuelve la próxima vez; no es grave
+      // without storage the notice comes back next time; not serious
     }
   }
 

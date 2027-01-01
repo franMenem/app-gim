@@ -5,7 +5,7 @@ function finishedOnly(sessions: Session[]): Array<Session & { finishedAt: string
   return sessions.flatMap((s) => (s.finishedAt ? [{ ...s, finishedAt: s.finishedAt }] : []))
 }
 
-/** El siguiente día al de la última sesión terminada, en el orden de la rutina; sin sesiones, el primero. */
+/** The day following the one of the last finished session, in the routine's order; with no sessions, the first. */
 export function suggestedDayId(days: RoutineDay[], finished: Session[]): string | undefined {
   const ordered = [...days].sort((a, b) => a.position - b.position)
   if (ordered.length === 0) return undefined
@@ -20,7 +20,7 @@ export function suggestedDayId(days: RoutineDay[], finished: Session[]): string 
   return ordered[(index + 1) % ordered.length].id
 }
 
-/** dayId → fecha (ISO) de la última vez que se terminó ese día. */
+/** dayId → date (ISO) of the last time that day was finished. */
 export function lastDoneByDay(finished: Session[]): Record<string, string> {
   const result: Record<string, string> = {}
   for (const s of finishedOnly(finished)) {
@@ -33,8 +33,8 @@ export function lastDoneByDay(finished: Session[]): Record<string, string> {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
- * Cuántas semanas tiene la rutina: la mayor entre la duración y la que nombren las cargas por semana que traen un
- * porcentaje. 0 si no usa semanas.
+ * How many weeks the routine has: the larger of the duration and the weeks named by the weekly loads that carry a
+ * percentage. 0 if it does not use weeks.
  */
 export function lastWeek(durationWeeks: number | undefined, targetLoads: Array<string | undefined>): number {
   const inLoads = targetLoads.flatMap((targetLoad) => {
@@ -45,23 +45,23 @@ export function lastWeek(durationWeeks: number | undefined, targetLoads: Array<s
 }
 
 export type RoutineWeek = {
-  /** La que se muestra: la elegida o, sin elegir, la propuesta. */
+  /** The one shown: the chosen one or, without a choice, the suggested one. */
   week: number
   of: number
   chosen: boolean
-  /** Hay que preguntar cuál le toca. */
+  /** It has to be asked which one is due. */
   ask: boolean
 }
 
-/** Los días desde la activación ÷ 7, con tope en la duración. */
+/** Days since activation ÷ 7, capped at the duration. */
 function weekByDate(durationWeeks: number, activatedAt: string, today: Date): number {
   const week = Math.floor((today.getTime() - Date.parse(activatedAt)) / DAY_MS / 7) + 1
   return Math.min(Math.max(week, 1), durationWeeks)
 }
 
 /**
- * La semana en la que está la rutina, o undefined si no usa semanas. Sin elegir vale una propuesta: la semana por fecha
- * si la rutina tiene duración y ya se entrenó (`trained`: alguna sesión suya terminada con series); si no, la 1.
+ * The week the routine is on, or undefined if it does not use weeks. Without a choice a suggestion applies: the week by
+ * date if the routine has a duration and has been trained (`trained`: some finished session of it with sets); else 1.
  */
 export function routineWeek({ routine, days }: RoutineTree, trained: boolean, today: Date): RoutineWeek | undefined {
   const of = lastWeek(routine.durationWeeks, days.flatMap((d) => d.items.map((item) => item.targetLoad)))
@@ -73,7 +73,7 @@ export function routineWeek({ routine, days }: RoutineTree, trained: boolean, to
   return { week, of, chosen: false, ask }
 }
 
-/** Las sesiones terminadas que cuentan para la semana `week` de la rutina, en el orden en que terminaron. */
+/** The finished sessions that count for week `week` of the routine, in the order they finished. */
 function doneInWeek(routine: Routine, finished: Session[], week: number) {
   const cut = routine.weekCutAt === undefined ? -Infinity : Date.parse(routine.weekCutAt)
   return finishedOnly(finished)
@@ -82,8 +82,8 @@ function doneInWeek(routine: Routine, finished: Session[], week: number) {
 }
 
 /**
- * Si están hechos todos los días con ejercicios (y hay al menos uno), cuándo terminó la sesión que completó la semana;
- * si no, undefined.
+ * If all the days with exercises are done (and there is at least one), when the session that completed the week
+ * finished; otherwise, undefined.
  */
 export function weekCompletedAt({ routine, days }: RoutineTree, finished: Session[], week: number): string | undefined {
   const missing = new Set(days.filter((d) => d.items.length > 0).map((d) => d.id))
@@ -94,9 +94,9 @@ export function weekCompletedAt({ routine, days }: RoutineTree, finished: Sessio
 }
 
 /**
- * El día sugerido. En una rutina que usa semanas y ya la tiene elegida: el siguiente al último hecho esta semana, entre
- * los que faltan; sin ninguno hecho, el primero; sin ninguno por hacer, el siguiente al último hecho. En los demás casos,
- * y si la última sesión de la rutina no tiene semana guardada, el siguiente al último terminado.
+ * The suggested day. In a routine that uses weeks and already has one chosen: the one following the last done this
+ * week, among those left; with none done, the first; with none left to do, the one following the last done. In the
+ * other cases, and if the routine's last session has no week saved, the one following the last finished.
  */
 export function nextDayId({ routine, days }: RoutineTree, finished: Session[], shown: RoutineWeek | undefined): string | undefined {
   const ordered = [...days].sort((a, b) => a.position - b.position)

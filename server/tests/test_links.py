@@ -1,4 +1,4 @@
-"""Links de un solo uso: cuenta dueña, invitaciones y contraseña nueva. Y el cambio de contraseña desde la app."""
+"""Single-use links: owner account, invites and new password. And the password change from the app."""
 
 import hashlib
 import threading
@@ -16,7 +16,7 @@ GONE = {"code": "link_gone", "message": "Este link ya no sirve. Pedí uno nuevo.
 
 @pytest.fixture
 def db(env, pg):
-    """Una conexión a la base de la prueba, que también es la del servidor."""
+    """A connection to the test database, which is also the server's one."""
     from server.db import connect
 
     env.setenv("DATABASE_URL", pg)
@@ -63,27 +63,27 @@ def assert_gone(response):
 
 
 @pytest.mark.parametrize("kind, lifetime", [("invite", timedelta(days=7)), ("owner", timedelta(hours=24))])
-def test_cada_link_dura_lo_suyo(db, kind, lifetime):
+def test_each_link_lasts_its_own_time(db, kind, lifetime):
     from server.accounts import links
 
     _, expires = links.create_link(db, kind)
     assert abs(expires - datetime.now(UTC) - lifetime) < timedelta(minutes=1)
 
 
-def test_un_link_de_clave_dura_24_horas(db, make_account):
+def test_password_link_lasts_24_hours(db, make_account):
     from server.accounts import links
 
     _, expires = links.create_link(db, "reset", make_account().id)
     assert abs(expires - datetime.now(UTC) - timedelta(hours=24)) < timedelta(minutes=1)
 
 
-def test_check_dice_que_link_es_y_de_quien(client, link, make_account):
+def test_check_tells_the_link_kind_and_whose_it_is(client, link, make_account):
     ana = make_account()
     assert check(client, link("invite")).json() == {"kind": "invite"}
     assert check(client, link("reset", ana.id)).json() == {"kind": "reset", "username": "ana"}
 
 
-def test_invitacion_crea_la_cuenta_una_sola_vez_y_no_inicia_sesion(client, link, db):
+def test_invite_creates_the_account_only_once_and_does_not_sign_in(client, link, db):
     token = link("invite")
     response = use(client, token)
     assert response.status_code == 204
@@ -95,10 +95,10 @@ def test_invitacion_crea_la_cuenta_una_sola_vez_y_no_inicia_sesion(client, link,
     assert login(client, "beto").status_code == 200
 
 
-def test_dos_usos_a_la_vez_del_mismo_link_crean_una_sola_cuenta(client, link, db, monkeypatch):
+def test_two_simultaneous_uses_of_a_link_create_only_one_account(client, link, db, monkeypatch):
     from server import passwords
 
-    # los dos ya comprobaron que el link sirve antes de que ninguno lo gaste
+    # both have already checked that the link works before either spends it
     original, barrier = passwords.hash_password, threading.Barrier(2, timeout=10)
 
     def hash_together(password):
@@ -114,7 +114,7 @@ def test_dos_usos_a_la_vez_del_mismo_link_crean_una_sola_cuenta(client, link, db
     assert len(usernames(db)) == 1
 
 
-def test_usuario_repetido_409_y_el_link_sigue_sirviendo(client, link, db, make_account):
+def test_repeated_username_gets_409_and_the_link_keeps_working(client, link, db, make_account):
     make_account("ana")
     token = link("invite")
     response = use(client, token, " ANA ")
@@ -133,7 +133,7 @@ def test_usuario_repetido_409_y_el_link_sigue_sirviendo(client, link, db, make_a
         (None, PASSWORD, "El usuario tiene que tener de 3 a 30 caracteres"),
     ],
 )
-def test_clave_debil_422_con_mensaje_y_el_link_sigue_sirviendo(client, link, db, username, password, message):
+def test_weak_credentials_get_422_with_message_and_link_keeps_working(client, link, db, username, password, message):
     token = link("invite")
     response = use(client, token, username, password)
     assert (response.status_code, response.json()["code"]) == (422, "weak")
@@ -142,7 +142,7 @@ def test_clave_debil_422_con_mensaje_y_el_link_sigue_sirviendo(client, link, db,
     assert use(client, token).status_code == 204
 
 
-def test_link_vencido_usado_anulado_o_inventado_responden_igual(client, link, db):
+def test_expired_used_cancelled_or_made_up_links_answer_the_same(client, link, db):
     from server.accounts import links
 
     expired = link("invite")
@@ -157,15 +157,15 @@ def test_link_vencido_usado_anulado_o_inventado_responden_igual(client, link, db
     assert usernames(db) == ["carla"]
 
 
-def test_la_base_no_guarda_el_token(db, link):
+def test_the_database_does_not_store_the_token(db, link):
     token = link("invite")
     (row,) = db.execute("select * from account_links").fetchall()
     assert token not in str(row)
     assert row[0] == hashlib.sha256(token.encode()).hexdigest()
-    assert len(token) >= 43  # 32 bytes al azar
+    assert len(token) >= 43  # 32 random bytes
 
 
-def test_reset_cambia_la_clave_cierra_todas_las_sesiones_y_borra_los_fallos(api, link, db):
+def test_reset_changes_the_password_closes_all_sessions_and_clears_failures(api, link, db):
     token = link("reset", api.account.id)
     for _ in range(10):
         login(api, password=WRONG)
@@ -179,7 +179,7 @@ def test_reset_cambia_la_clave_cierra_todas_las_sesiones_y_borra_los_fallos(api,
     assert login(api, password=NEW).status_code == 200
 
 
-def test_el_reset_no_cambia_el_usuario_y_valida_contra_el_suyo(client, link, db, make_account):
+def test_reset_does_not_change_the_username_and_validates_against_the_accounts_own(client, link, db, make_account):
     ana = make_account("ana-maria-lopez")
     token = link("reset", ana.id)
     response = use(client, token, "otro", "ANA-MARIA-LOPEZ")
@@ -188,16 +188,16 @@ def test_el_reset_no_cambia_el_usuario_y_valida_contra_el_suyo(client, link, db,
     assert usernames(db) == ["ana-maria-lopez"]
 
 
-def test_un_reset_nuevo_anula_el_anterior(client, link, make_account):
+def test_new_reset_cancels_the_previous_one(client, link, make_account):
     ana, beto = make_account("ana"), make_account("beto")
     first, of_beto = link("reset", ana.id), link("reset", beto.id)
     second = link("reset", ana.id)
     assert_gone(use(client, first, None, NEW))
-    assert check(client, of_beto).status_code == 200  # el de otra cuenta sigue
+    assert check(client, of_beto).status_code == 200  # the other account's link stays
     assert use(client, second, None, NEW).status_code == 204
 
 
-def test_reset_de_una_suspendida_no_la_reactiva(client, link, db, make_account):
+def test_reset_of_a_suspended_account_does_not_reactivate_it(client, link, db, make_account):
     ana = make_account()
     db.execute("update accounts set disabled_at = now()")
     assert use(client, link("reset", ana.id), None, NEW).status_code == 204
@@ -205,7 +205,7 @@ def test_reset_de_una_suspendida_no_la_reactiva(client, link, db, make_account):
     assert (response.status_code, response.json()["code"]) == (403, "disabled")
 
 
-def test_owner_crea_la_cuenta_duenia_y_da_410_si_ya_hay_una(client, link, db):
+def test_owner_link_creates_the_owner_account_and_gets_410_if_there_is_one(client, link, db):
     assert use(client, link("owner"), "duena").status_code == 204
     assert db.execute("select username, is_owner from accounts").fetchall() == [("duena", True)]
     late = link("owner")
@@ -214,7 +214,7 @@ def test_owner_crea_la_cuenta_duenia_y_da_410_si_ya_hay_una(client, link, db):
     assert usernames(db) == ["duena"]
 
 
-def test_si_la_duenia_aparece_mientras_se_usa_el_link_410(client, link, db, make_account, monkeypatch):
+def test_if_the_owner_appears_while_the_link_is_used_410(client, link, db, make_account, monkeypatch):
     from server import passwords
 
     original, created = passwords.hash_password, []
@@ -231,7 +231,7 @@ def test_si_la_duenia_aparece_mientras_se_usa_el_link_410(client, link, db, make
     assert usernames(db) == ["duena"]
 
 
-def test_un_link_owner_nuevo_anula_el_anterior(client, link):
+def test_new_owner_link_cancels_the_previous_one(client, link):
     first, invite = link("owner"), link("invite")
     second = link("owner")
     assert_gone(use(client, first, "duena"))
@@ -239,7 +239,7 @@ def test_un_link_owner_nuevo_anula_el_anterior(client, link):
     assert use(client, second, "duena").status_code == 204
 
 
-def test_cambiar_clave_deja_adentro_a_este_dispositivo_y_afuera_a_los_demas(api, db):
+def test_changing_the_password_keeps_this_device_signed_in_and_signs_out_the_others(api, db):
     from fastapi.testclient import TestClient
 
     with TestClient(api.app) as other:
@@ -254,24 +254,24 @@ def test_cambiar_clave_deja_adentro_a_este_dispositivo_y_afuera_a_los_demas(api,
     assert login(api, password=NEW).status_code == 200
 
 
-def test_cambiar_clave_por_una_debil_422_y_no_cambia_nada(api):
+def test_changing_to_a_weak_password_gets_422_and_changes_nothing(api):
     response = change(api, next="corta")
     assert (response.status_code, response.json()["code"]) == (422, "weak")
     assert "set-cookie" not in response.headers
     assert login(api).status_code == 200
 
 
-def test_cambiar_clave_con_la_actual_mal_cuenta_para_el_limite(api):
+def test_password_change_with_a_wrong_current_one_counts_toward_the_limit(api):
     for _ in range(10):
         response = change(api, current=WRONG)
         assert (response.status_code, response.json()["code"]) == (401, "bad_credentials")
         assert "set-cookie" not in response.headers
     blocked = change(api)
     assert (blocked.status_code, blocked.json()["code"]) == (429, "too_many")
-    assert login(api).status_code == 429  # es el mismo límite que el del ingreso
+    assert login(api).status_code == 429  # it is the same limit as the sign-in one
 
 
-def test_un_cambio_de_clave_que_esperaba_con_la_sesion_ya_cerrada_no_cambia_nada(api, db, pg):
+def test_password_change_that_waited_with_the_session_already_closed_changes_nothing(api, db, pg):
     before = db.execute("select password_hash from accounts").fetchone()
     response = while_queued(
         pg,
@@ -284,8 +284,8 @@ def test_un_cambio_de_clave_que_esperaba_con_la_sesion_ya_cerrada_no_cambia_nada
     assert db.execute("select password_hash from accounts").fetchone() == before
 
 
-def test_un_reset_espera_el_candado_y_anula_el_que_aparecio_mientras(db, make_account, pg):
-    """Dos pedidos a la vez no dejan dos links vivos."""
+def test_reset_waits_for_the_lock_and_cancels_the_link_that_appeared_meanwhile(db, make_account, pg):
+    """Two requests at once do not leave two live links."""
     from server.accounts import links
 
     ana = make_account()
@@ -301,7 +301,7 @@ def test_un_reset_espera_el_candado_y_anula_el_que_aparecio_mientras(db, make_ac
     assert db.execute("select token_hash from account_links").fetchall() == [(hashlib.sha256(token.encode()).hexdigest(),)]
 
 
-def test_un_reset_de_una_cuenta_que_se_borro_mientras_esperaba_404(api, db, pg, make_account):
+def test_reset_of_an_account_deleted_while_waiting_gets_404(api, db, pg, make_account):
     from server.accounts import links
     from server.errors import ApiError
 
@@ -317,7 +317,7 @@ def test_un_reset_de_una_cuenta_que_se_borro_mientras_esperaba_404(api, db, pg, 
     assert db.execute("select count(*) from account_links").fetchone() == (0,)
 
 
-def test_cambiar_clave_desde_la_app_anula_los_links_de_clave_sin_usar(api, link, db, make_account):
+def test_changing_the_password_in_the_app_cancels_unused_password_links(api, link, db, make_account):
     beto = make_account("beto")
     mine, of_beto = link("reset", api.account.id), link("reset", beto.id)
     invite = link("invite")

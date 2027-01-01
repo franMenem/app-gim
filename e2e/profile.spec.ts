@@ -1,0 +1,119 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { ChildProcess } from 'node:child_process'
+import { DOUBLE_TAP_MS } from '../src/lib/touch'
+import { allSaved, closeDevices, count, Device, dump, enterAs, importRoutine, kill, noSideScroll, sized, startApi, startDay, tickNext, uploaded } from './support'
+
+/*
+ * The profile end to end: an injury that is answered on finishing, bodyweight, a marked exercise, an added-weight-only
+ * 1RM that gets reviewed and the same kilos on the second device. All data is made up.
+ * Its own ports (the setup is in `support.ts`).
+ */
+test.setTimeout(120_000)
+test.describe.configure({ mode: 'default' })
+
+const API_PORT = 8380
+/** A long name without spaces, which must not widen any screen. */
+const INJURY = 'Muñecaizquierdaconnombrelarguisimoyxxxxx'
+const API = `http://127.0.0.1:${API_PORT}`
+const EXERCISE = 'Fondosenparalelasconlastreypausaextralarguisima'
+
+const routineFile = {
+  name: 'dominadas.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(`dia,bloque,ejercicio,series,reps,carga\nLunes,Fuerza,Dominadas,3,5,85%\nLunes,Fuerza,${EXERCISE},3,8,70%\n`),
+}
+
+let api: ChildProcess | undefined
+
+test.beforeEach(async () => {
+  api = await startApi(API_PORT)
+})
+
+test.afterEach(async () => {
+  await closeDevices()
+  await kill(api)
+})
+
+const card = (page: Page) => page.getByRole('article', { name: 'Dominadas' })
+
+/** Saves the 1RM sheet; just opened it ignores the button. */
+async function saveMax(page: Page): Promise<void> {
+  await page.waitForTimeout(DOUBLE_TAP_MS)
+  await page.getByRole('button', { name: 'Guardar RM' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+/** Screenshot, with no horizontal scroll. */
+async function shoot(page: Page, name: string): Promise<void> {
+  await noSideScroll(page, name)
+  await test.info().attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+}
+
+for (const width of [390, 320]) {
+  test(`injury, bodyweight, marked exercise and reviewed 1RM, the same on the second device, at ${width} px`, async ({ browser }) => {
+    const { page } = await Device.open(browser, 'iphone', 4380, API, undefined, sized(width, 664))
+    await enterAs(page, 'ana')
+    await importRoutine(page, routineFile)
+
+    // a 1RM entered before marking the exercise remains as added weight only
+    await startDay(page, 'lunes')
+    await card(page).getByRole('button', { name: 'Cargar RM' }).click()
+    await page.getByLabel('RM (kg)').fill('30')
+    await saveMax(page)
+
+    await page.goto('/cuenta')
+    await page.getByRole('button', { name: 'Perfil' }).click()
+    await page.getByRole('button', { name: '+ Agregar lesión' }).click()
+    await page.getByLabel('Nombre').fill(INJURY)
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+    await page.getByRole('button', { name: INJURY }).click()
+    await shoot(page, 'injury-sheet')
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+    await page.getByLabel('Peso (kg)').fill('80')
+    await page.getByRole('button', { name: 'Guardar peso' }).click()
+    await expect.poll(() => count(page, 'bodyWeights')).toBe(1)
+
+    await page.goto('/historial/dominadas')
+    await page.getByRole('switch', { name: 'Con peso corporal' }).click()
+    await expect.poll(() => count(page, 'bodyweightExercises')).toBe(1)
+    await expect(page.getByText('Este RM es solo del lastre: no cuenta tu peso.')).toBeVisible()
+    await shoot(page, 'exercise-unreviewed')
+    await page.getByRole('region', { name: 'Tu RM' }).getByRole('button', { name: 'Revisar' }).click()
+    await shoot(page, 'review-sheet')
+    await saveMax(page)
+    await expect(page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+    await shoot(page, 'exercise')
+
+    await page.goto('/')
+    await page.getByRole('button', { name: /^Seguir/ }).click()
+    await expect(card(page).getByText('85% de tu RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+    await expect(card(page).getByRole('button', { name: /la que sigue: 12,5 kg/ })).toBeVisible()
+    await shoot(page, 'day')
+    await tickNext(page)
+    for (const [route, ready] of [['/rutina', EXERCISE], ['/progreso', 'Progreso'], [`/historial/${EXERCISE.toLowerCase()}`, 'Con peso corporal']]) {
+      await page.goto(route)
+      await expect(page.getByText(ready).first()).toBeVisible()
+      await shoot(page, `long-name${route}`)
+    }
+    await page.goto('/')
+    await page.getByRole('button', { name: /^Seguir/ }).click()
+
+    await page.getByRole('link', { name: 'Terminar sesión' }).click()
+    await page.getByRole('button', { name: `Subir dolor de ${INJURY.toLowerCase()}` }).click()
+    await shoot(page, 'close')
+    await page.getByRole('button', { name: 'Guardar y terminar' }).click()
+
+    await page.goto('/perfil')
+    await shoot(page, 'profile')
+    await page.goto('/cuenta')
+    await allSaved(page)
+    await uploaded(page)
+
+    const computer = await Device.open(browser, 'computer', 4381, API)
+    await enterAs(computer.page, 'ana')
+    expect(await dump(computer.page)).toEqual(await dump(page))
+    await computer.page.goto('/historial/dominadas')
+    await expect(computer.page.getByText('30 kg de lastre')).toBeVisible()
+    await expect(computer.page.getByText('RM: 110 kg en total. Hoy pesás 80 kg.')).toBeVisible()
+  })
+}

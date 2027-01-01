@@ -1,4 +1,4 @@
-"""`api/cola.py` como la llama Vercel: un pedido con los encabezados `ce-*`. La cola es un servidor local."""
+"""`api/cola.py` as Vercel calls it: a request with the `ce-*` headers. The queue is a local server."""
 
 import asyncio
 import json
@@ -19,7 +19,7 @@ GROUP = "api_Scola_Dpy"
 
 
 @pytest.fixture
-def cola(env):
+def queue_client(env):
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
 
@@ -55,7 +55,7 @@ def delays(broker) -> list:
 
 @pytest.fixture
 def seen(monkeypatch):
-    """Lo que llega a nuestro código, sin base."""
+    """What reaches our code, without a database."""
     calls = []
 
     class Fake:
@@ -92,43 +92,43 @@ def message(moment="2026-12-21T12:00:00.000Z", owner="cuenta"):
     return {"owner": owner, "at": moment}
 
 
-def test_un_mensaje_llega_a_mandar_fuera_del_bucle_y_se_da_por_atendido(cola, broker, seen, database):
-    assert deliver_message(cola, message()).status_code == 200
+def test_message_reaches_delivery_outside_the_loop_and_is_acknowledged(queue_client, broker, seen, database):
+    assert deliver_message(queue_client, message()).status_code == 200
     assert seen.calls == [("deliver", "cuenta", datetime(2026, 12, 21, 12, 0, tzinfo=UTC), True)]
     assert acked(broker) and delays(broker) == []
 
 
-def test_un_mensaje_del_horario_hace_la_corrida(cola, broker, seen, database):
-    assert deliver_message(cola, {"scheduleId": "avisos-plan"}).status_code == 200
+def test_scheduled_message_runs_the_full_run(queue_client, broker, seen, database):
+    assert deliver_message(queue_client, {"scheduleId": "avisos-plan"}).status_code == 200
     assert seen.calls == [("run_all", True)]
     assert acked(broker)
 
 
-def test_si_falta_algo_pide_que_se_lo_entreguen_de_nuevo(cola, broker, seen, database):
+def test_if_something_is_left_it_asks_for_redelivery(queue_client, broker, seen, database):
     seen.result = 600
-    assert deliver_message(cola, message()).status_code == 200
+    assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [600] and not acked(broker)
 
 
-def test_la_demora_pedida_no_pasa_de_lo_que_admite_la_cola(cola, broker, seen, database):
+def test_the_requested_delay_does_not_exceed_what_the_queue_allows(queue_client, broker, seen, database):
     seen.result = 7200
-    assert deliver_message(cola, message()).status_code == 200
+    assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [3600] and not acked(broker)
 
 
-def test_una_falla_inesperada_vuelve_a_entregarse(cola, broker, seen, database, caplog):
-    seen.error = RuntimeError("detalle privado")
-    assert deliver_message(cola, message()).status_code == 200
+def test_unexpected_failure_is_redelivered(queue_client, broker, seen, database, caplog):
+    seen.error = RuntimeError("private detail")
+    assert deliver_message(queue_client, message()).status_code == 200
     assert delays(broker) == [60] and not acked(broker)
-    assert "RuntimeError" in caplog.text and "detalle privado" not in caplog.text
+    assert "RuntimeError" in caplog.text and "private detail" not in caplog.text
 
 
-def test_con_la_base_caida_el_mensaje_vuelve_a_entregarse(cola, broker, caplog):
+def test_with_the_database_down_the_message_is_redelivered(queue_client, broker, caplog):
     for body in [message(), {"scheduleId": "avisos-plan"}]:
         broker.requests.clear()
         with pytest.MonkeyPatch.context() as patch:
             patch.setenv("VAPID_PRIVATE_KEY", "x")
-            assert deliver_message(cola, body).status_code == 200
+            assert deliver_message(queue_client, body).status_code == 200
         assert delays(broker) == [60] and not acked(broker)
 
 
@@ -147,35 +147,35 @@ def test_con_la_base_caida_el_mensaje_vuelve_a_entregarse(cola, broker, caplog):
         {"owner": "secreto", "at": "2026-12-21T12:00:00"},
     ],
 )
-def test_un_mensaje_mal_formado_se_registra_sin_su_contenido_y_se_descarta(cola, broker, seen, caplog, body):
+def test_malformed_message_is_logged_without_its_content_and_dropped(queue_client, broker, seen, caplog, body):
     caplog.set_level(logging.INFO, logger="server")
-    assert deliver_message(cola, body).status_code == 200
+    assert deliver_message(queue_client, body).status_code == 200
     assert seen.calls == [] and acked(broker)
     assert "mal formado" in caplog.text
     assert "secreto" not in caplog.text and "creto" not in caplog.text
 
 
-def test_con_otro_grupo_se_rechaza(cola, broker, seen):
-    assert deliver_message(cola, message(), group="server_Dreminders_Dworker_Dhandle").status_code == 500
+def test_with_another_group_it_is_rejected(queue_client, broker, seen):
+    assert deliver_message(queue_client, message(), group="server_Dreminders_Dworker_Dhandle").status_code == 500
     assert seen.calls == [] and not acked(broker)
 
 
-def test_la_reserva_del_mensaje_se_renueva_por_mas_que_la_corrida(cola, broker, seen, database, monkeypatch):
+def test_the_message_lease_is_renewed_for_longer_than_the_run(queue_client, broker, seen, database, monkeypatch):
     def slow(conn, owner_id, moment):
         time.sleep(1)
 
     monkeypatch.setattr(service, "deliver", slow)
-    assert deliver_message(cola, message(), deadline=timedelta(seconds=5)).status_code == 200
+    assert deliver_message(queue_client, message(), deadline=timedelta(seconds=5)).status_code == 200
     assert delays(broker) and min(delays(broker)) >= 300
     assert acked(broker)
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/", "/api/cola"])
-def test_no_expone_nada_mas(cola, path):
-    assert cola.get(path).status_code in (404, 405)
+def test_exposes_nothing_else(queue_client, path):
+    assert queue_client.get(path).status_code in (404, 405)
 
 
-def test_la_corrida_entera_encola_con_el_token_que_trae_el_pedido(cola, broker, env, pg, make_account):
+def test_the_full_run_queues_with_the_token_the_request_brings(queue_client, broker, env, pg, make_account):
     env.delenv("VERCEL_QUEUE_TOKEN")
     env.setenv("VAPID_PRIVATE_KEY", "clave de mentira: acá no se firma nada")
     env.setattr(service, "utcnow", lambda: at("08:00"))
@@ -184,7 +184,7 @@ def test_la_corrida_entera_encola_con_el_token_que_trae_el_pedido(cola, broker, 
     world.device()
     world.reminder(time_of_day="13:00")
     token = oidc_token("corrida")
-    response = deliver_message(cola, {"scheduleId": "avisos-plan"}, headers={"x-vercel-oidc-token": token})
+    response = deliver_message(queue_client, {"scheduleId": "avisos-plan"}, headers={"x-vercel-oidc-token": token})
     assert response.status_code == 200
     [(_, headers, body, _)] = broker.calls("POST")
     assert body == {"owner": world.owner, "at": "2026-12-21T16:00:00.000Z"}

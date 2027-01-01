@@ -8,10 +8,10 @@ function item(id: string, extra: Partial<RoutineItem> = {}): RoutineItem {
   }
 }
 
-/** Arma un día con las posiciones 0..n-1 en el orden recibido. */
+/** Builds a day with positions 0..n-1 in the order received. */
 const day = (...items: RoutineItem[]) => items.map((it, position) => ({ ...it, position }))
 
-/** Aplica un movimiento como lo hace el repositorio (`moveItem`) y devuelve los ids resultantes con su grupo. */
+/** Applies a move the way the repository does (`moveItem`) and returns the resulting ids with their group. */
 function applyMove(items: RoutineItem[], id: string, direction: -1 | 1): string[] | undefined {
   const move = moveStep(items, id, direction)
   if (!move) return undefined
@@ -22,44 +22,44 @@ function applyMove(items: RoutineItem[], id: string, direction: -1 | 1): string[
 }
 
 describe('moveStep', () => {
-  test('mueve un ejercicio suelto una posición dentro de su bloque', () => {
+  test('moves a standalone exercise one position within its block', () => {
     const items = day(item('a'), item('b'), item('c'))
     expect(applyMove(items, 'b', -1)).toEqual(['b', 'a', 'c'])
     expect(applyMove(items, 'b', 1)).toEqual(['a', 'c', 'b'])
   })
 
-  test('no se mueve más allá del borde del día ni del bloque', () => {
+  test('does not move past the edge of the day or of the block', () => {
     const items = day(item('a'), item('b', { block: 'Accesorios' }), item('c', { block: 'Accesorios' }))
     expect(moveStep(items, 'a', -1)).toBeUndefined()
-    expect(moveStep(items, 'a', 1)).toBeUndefined() // el vecino es de otro bloque
+    expect(moveStep(items, 'a', 1)).toBeUndefined() // the neighbor belongs to another block
     expect(moveStep(items, 'b', -1)).toBeUndefined()
     expect(moveStep(items, 'c', 1)).toBeUndefined()
     expect(applyMove(items, 'c', -1)).toEqual(['a', 'c', 'b'])
   })
 
-  test('dentro de un mismo grupo es un intercambio simple y el grupo se conserva', () => {
+  test('within the same group it is a simple swap and the group is kept', () => {
     const items = day(item('a1', { groupKey: 'A' }), item('a2', { groupKey: 'A' }), item('x'))
     expect(moveStep(items, 'a2', -1)).toEqual({ toPosition: 0, clearGroup: false })
   })
 
-  test('un ejercicio suelto salta el grupo completo en lugar de quedar en el medio', () => {
+  test('a standalone exercise jumps over the whole group instead of landing in the middle', () => {
     const items = day(item('x'), item('a1', { groupKey: 'A' }), item('a2', { groupKey: 'A' }), item('y'))
     expect(applyMove(items, 'x', 1)).toEqual(['a1', 'a2', 'x', 'y'])
     expect(applyMove(items, 'y', -1)).toEqual(['x', 'y', 'a1', 'a2'])
   })
 
-  test('un ejercicio que sale del borde de su grupo queda suelto y el grupo no se parte', () => {
+  test('an exercise that leaves the edge of its group becomes standalone and the group is not split', () => {
     const items = day(item('x'), item('a1', { groupKey: 'A' }), item('a2', { groupKey: 'A' }), item('y'))
     expect(applyMove(items, 'a2', 1)).toEqual(['x', 'a1', 'y', 'a2(suelto)'])
     expect(applyMove(items, 'a1', -1)).toEqual(['a1(suelto)', 'x', 'a2', 'y'])
   })
 
-  test('un ejercicio de un grupo sin compañeros no queda suelto al moverse', () => {
+  test('an exercise with no groupmates does not become standalone when moved', () => {
     const items = day(item('x'), item('a1', { groupKey: 'A' }))
     expect(moveStep(items, 'a1', -1)).toEqual({ toPosition: 0, clearGroup: false })
   })
 
-  test('pasar de un grupo a otro salta el grupo vecino y deja el propio', () => {
+  test('going from one group to another jumps over the neighboring group and leaves its own', () => {
     const items = day(item('a1', { groupKey: 'A' }), item('a2', { groupKey: 'A' }), item('b1', { groupKey: 'B' }), item('b2', { groupKey: 'B' }))
     expect(applyMove(items, 'a2', 1)).toEqual(['a1', 'b1', 'b2', 'a2(suelto)'])
   })
@@ -77,49 +77,49 @@ describe('regroup', () => {
   )
   const choose = (id: string, choice: GroupChoice) => regroup(items, id, choice)
 
-  test('pasar a un grupo existente toma su bloque y se coloca pegado al último del grupo', () => {
+  test('moving to an existing group takes its block and places it right after the last one in the group', () => {
     expect(choose('x', { kind: 'group', key: 'A' })).toEqual({ groupKey: 'A', block: 'Fuerza', toPosition: 3 })
     expect(choose('x', { kind: 'group', key: 'B' })).toEqual({ groupKey: 'B', block: 'Accesorios', toPosition: 6 })
   })
 
-  test('elegir el grupo que ya tiene no cambia nada', () => {
+  test('choosing the group it already has changes nothing', () => {
     expect(choose('a2', { kind: 'group', key: 'A' })).toEqual({ groupKey: 'A', block: 'Fuerza' })
   })
 
-  test('pasar a suelto: en el borde se queda donde está, en el medio sale del grupo', () => {
+  test('becoming standalone: at the edge it stays where it is, in the middle it leaves the group', () => {
     expect(choose('a1', { kind: 'loose' })).toEqual({ block: 'Fuerza' })
     expect(choose('a3', { kind: 'loose' })).toEqual({ block: 'Fuerza' })
     expect(choose('a2', { kind: 'loose' })).toEqual({ block: 'Fuerza', toPosition: 3 })
   })
 
-  test('un grupo nuevo usa la primera letra libre y, si venía del medio de un grupo, sale de él', () => {
+  test('a new group uses the first free letter and, if it came from the middle of a group, leaves it', () => {
     expect(choose('x', { kind: 'new' })).toEqual({ groupKey: 'C', block: 'Fuerza' })
     expect(choose('a2', { kind: 'new' })).toEqual({ groupKey: 'C', block: 'Fuerza', toPosition: 3 })
   })
 
-  test('pasar de un grupo a otro mueve el ejercicio junto al nuevo y no parte el anterior', () => {
+  test('going from one group to another moves the exercise next to the new one and does not split the previous one', () => {
     expect(choose('a2', { kind: 'group', key: 'B' })).toEqual({ groupKey: 'B', block: 'Accesorios', toPosition: 6 })
   })
 
-  test('un grupo con una sola clave y sin otros ejercicios se trata como grupo nuevo', () => {
+  test('a group with only a key and no other exercises is treated as a new group', () => {
     expect(regroup(day(item('x'), item('y')), 'x', { kind: 'group', key: 'Z' })).toEqual({ groupKey: 'Z', block: 'Fuerza' })
   })
 })
 
 describe('nextGroupKey', () => {
-  test('devuelve la primera letra que el día no usa', () => {
+  test('returns the first letter the day does not use', () => {
     expect(nextGroupKey(day(item('x')))).toBe('A')
     expect(nextGroupKey(day(item('a', { groupKey: 'A' }), item('c', { groupKey: 'C' })))).toBe('B')
   })
 
-  test('cuando se acaban las letras sigue con A2, B2…', () => {
+  test('when the letters run out it continues with A2, B2…', () => {
     const all = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((k) => item(`i${k}`, { groupKey: k }))
     expect(nextGroupKey(day(...all))).toBe('A2')
   })
 })
 
 describe('groupOptions', () => {
-  test('ofrece suelto, los grupos del día con sus compañeros (par si quedan dos, superserie si son más) y un grupo nuevo', () => {
+  test("offers standalone, the day's groups with their members (pair if it ends up with two, superset if more) and a new group", () => {
     const items = day(
       item('a1', { name: 'Back Squat', groupKey: 'A' }),
       item('a2', { name: 'Box Jump', groupKey: 'A' }),
@@ -136,13 +136,13 @@ describe('groupOptions', () => {
     ])
   })
 
-  test('para un ejercicio de un par nombra solo a los otros; sin compañeros dice que está solo', () => {
+  test('for an exercise in a pair names only the others; with no groupmates says it is alone', () => {
     const items = day(item('a1', { name: 'Back Squat', groupKey: 'A' }), item('a2', { name: 'Box Jump', groupKey: 'A' }), item('s', { name: 'Solo', groupKey: 'S' }))
     expect(groupOptions(items, 'a1').map((o) => o.label)).toEqual(['Suelto', 'Par A (con Box Jump)', 'Par S (con Solo)', 'Nuevo grupo'])
     expect(groupOptions(items, 's').map((o) => o.label)).toEqual(['Suelto', 'Superserie A (con Back Squat y Box Jump)', 'Grupo S (sin otros ejercicios)', 'Nuevo grupo'])
   })
 
-  /** El texto corto del primer grupo, visto desde un ejercicio suelto que está al final. */
+  /** The short text of the first group, seen from a standalone exercise that is at the end. */
   const shortOf = (key: string, ...names: string[]) =>
     groupOptions(day(...names.map((name, i) => item(`m${i}`, { name, groupKey: key })), item('x')), 'x')[1].short
 
@@ -150,11 +150,11 @@ describe('groupOptions', () => {
   const squat = 'Sentadilla búlgara con mancuernas'
   const bench = 'Press inclinado con agarre cerrado'
 
-  test('el corto es el texto entero si entra en 32 caracteres', () => {
+  test('the short text is the whole text if it fits in 32 characters', () => {
     expect(shortOf('A', 'Remo alto')).toBe('Par A (con Remo alto)')
   })
 
-  test('el corto de un grupo largo pone la clave primero y corta los nombres para llegar a 32', () => {
+  test('the short text of a long group puts the key first and cuts the names to fit 32', () => {
     expect(shortOf('C', lunge)).toBe('Grupo C: Ronda lunar con cambio…')
     expect(shortOf('A', squat, bench)).toBe('Grupo A: Sentadill… y Press inc…')
     expect(shortOf('A', 'Remo', bench)).toBe('Grupo A: Remo y Press inclinado…')
@@ -162,7 +162,7 @@ describe('groupOptions', () => {
     expect(shortOf('A', squat, 'Remo', 'Curl')).toBe('Grupo A: Sentadilla búl… y 2 más')
   })
 
-  test('sin otros ejercicios y con una clave larga, la clave se corta', () => {
+  test('with no other exercises and a long key, the key is cut', () => {
     const items = day(item('s', { groupKey: 'Circuito de movilidad' }))
     expect(groupOptions(items, 's')[1]).toEqual({
       value: 'group:Circuito de movilidad',
@@ -171,7 +171,7 @@ describe('groupOptions', () => {
     })
   })
 
-  test('dos claves largas que cortadas quedan iguales llevan un número', () => {
+  test('two long keys that look the same once cut get a number', () => {
     const items = day(
       item('a', { name: 'Remo alto', groupKey: 'Circuito de movilidad' }),
       item('b', { name: 'Remo alto', groupKey: 'Circuito de velocidad' }),
@@ -183,6 +183,6 @@ describe('groupOptions', () => {
   })
 })
 
-test('los descansos rápidos son los de la pantalla aprobada', () => {
+test('the quick rest times are the ones from the approved screen', () => {
   expect(REST_PRESETS).toEqual([20, 45, 60, 90, 120, 180])
 })

@@ -1,4 +1,4 @@
-/** Cargar o editar un análisis: fecha, laboratorio y renglones, con borrador mientras se escribe. */
+/** Enter or edit a lab report: date, lab and rows, with a draft while typing. */
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { box, outline, primary, warnBox } from '../../components/accountStyles'
@@ -41,7 +41,7 @@ export function LabEdit() {
 
 type ScreenProps = { id?: string; fromDetail?: boolean; gone?: boolean; children?: ReactNode }
 
-/** El marco de la pantalla. Si lo que se editaba se borró, ya no hay análisis al que volver. */
+/** The screen frame. If what was being edited was deleted, there is no report to go back to anymore. */
 function Screen({ id, fromDetail, gone, children }: ScreenProps) {
   const back = id && !gone ? `/analisis/${id}` : '/analisis'
   return (
@@ -57,7 +57,10 @@ function Screen({ id, fromDetail, gone, children }: ScreenProps) {
   )
 }
 
-/** Lee el borrador una sola vez. Si es de otra carga, se elige antes: hay uno solo y escribir lo pisaría. */
+/**
+ * Reads the draft only once. If it belongs to another entry, you choose first: there is only one and typing would
+ * overwrite it.
+ */
 function Loader({ id }: { id?: string }) {
   const { labs } = useRepos()
   const navigate = useNavigate()
@@ -111,7 +114,7 @@ function Stored({ id, initial }: { id?: string; initial?: LabDraft }) {
 }
 
 const Row = memo(function Row({ row, onOpen }: { row: LabDraftRow; onOpen(id: string): void }) {
-  // sin esto, un "6.500" por aclarar se lee igual que un 6500
+  // without this, a "6.500" pending clarification reads the same as a 6500
   const unclear = !!row.valueText?.trim() && !!rowAmbiguity(asResult(row))
   const detail = [sampleLabel(row.sample ?? 'sangre'), ...(row.refText ? [`Ref. ${row.refText}`] : []), ...(row.refFrom ? [row.refFrom] : [])].join(' · ')
   return (
@@ -142,27 +145,27 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
   const fromDetail = !!(useLocation().state as State)?.fromDetail
   const today = useToday()
   const [form, setForm] = useState<LabDraft>(() => initial ?? (report ? draftFrom(report) : { source: 'manual', results: [] }))
-  // lo último escrito, para lo que corre fuera del dibujo
+  // the last thing typed, for what runs outside the render
   const latest = useRef(form)
   const dirty = useRef(initial !== undefined)
   const [sheet, setSheet] = useState<{ id: string; original?: LabDraftRow; before: LabDraft; wasDirty: boolean }>()
-  /** Si se tocó algo en la hoja abierta. */
+  /** Whether something was touched in the open sheet. */
   const touched = useRef(false)
   const sheetClosedAt = useRef(0)
   const [blocking, setBlocking] = useState<LabIssue[]>([])
   const [review, setReview] = useState<{ warnings: LabIssue[]; empty: number }>()
   const reviewedAt = useRef(0)
   const [notice, setNotice] = useState<string>()
-  /** Se vaciaron rangos y todavía no se frenó ningún guardado para que se vea. */
+  /** Ranges were cleared and no save has been stopped yet so that it gets seen. */
   const unseen = useRef(false)
   const noticeBox = useRef<HTMLParagraphElement>(null)
   const [stops, setStops] = useState(0)
   useEffect(() => noticeBox.current?.scrollIntoView?.({ block: 'center' }), [stops])
   const [error, setError] = useState<string>()
-  /** Mientras se guarda o ya se salió: nada vuelve a escribir el borrador. */
+  /** While saving or once we have left: nothing writes the draft again. */
   const closed = useRef(false)
   const [saving, setSaving] = useState(false)
-  // cambió desde que empezó la edición
+  // it changed since the edit began
   const conflict = !!report && !saving && dirty.current && form.baseUpdatedAt !== report.updatedAt
 
   function change(next: LabDraft) {
@@ -179,14 +182,14 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     })
   }
 
-  // sin nada propio, se muestra lo que llegó de otro dispositivo
+  // with nothing of our own, what arrived from another device is shown
   useEffect(() => {
     if (!report || dirty.current || report.updatedAt === latest.current.baseUpdatedAt) return
     latest.current = draftFrom(report)
     setForm(latest.current)
   }, [report])
 
-  /** Los rangos copiados de un laboratorio no sirven para otro. Devuelve si hubo que vaciar alguno. */
+  /** Ranges copied from one lab are no good for another. Returns whether any had to be cleared. */
   function settleLab(): boolean {
     const { copied, copiedLab, lab, results } = latest.current
     if (!copied || textKey(copiedLab) === textKey(lab)) return false
@@ -194,7 +197,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
     const { copiedFrom } = latest.current
     change({
       ...latest.current, results: cleared.results, copied: undefined, copiedLab: undefined,
-      // lo vaciado por la app no es algo que haya escrito la persona
+      // what the app cleared is not something the person typed
       ...(copiedFrom ? { copiedFrom: { ...copiedFrom, rows: clearCopiedRanges(copiedFrom.rows, copied).results } } : {}),
     })
     if (!cleared.changed) return false
@@ -222,7 +225,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
       change({ ...latest.current, results: removeRow(latest.current.results, rowId) })
     }
   }
-  /** Deshace solo lo hecho en la hoja; lo que haya llegado de otro teléfono mientras tanto queda. */
+  /** Undoes only what was done in the sheet; what arrived from another phone meanwhile stays. */
   function cancelSheet() {
     const { id: rowId, original, before, wasDirty } = sheet!
     if (!touched.current) return
@@ -243,7 +246,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
 
   const editing = sheet && (form.results.find((row) => row.id === sheet.id) ?? { id: sheet.id })
   const nameKey = ({ name = '', sample = 'sangre' }: LabDraftRow) => textKey(canonicalName(name, sample))
-  // solo los de ese nombre o sus equivalentes: con 150 renglones, controlar todos en cada tecla se nota
+  // only those with that name or its equivalents: with 150 rows, checking them all on every keystroke is noticeable
   const sheetIssues = editing
     ? checkReport(
         position([...form.results.filter((r) => r.id !== editing.id && nameKey(r) === nameKey(editing)), editing]),
@@ -266,16 +269,16 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
       closed.current = false
       setSaving(false)
       if (failure instanceof LabGoneError) onGone()
-      // si cambió, el aviso sale solo cuando llega el análisis nuevo
+      // if it changed, the notice appears only when the new report arrives
       else if (!(failure instanceof LabChangedError)) setError(FAILED)
     }
   }
 
   function save() {
-    // el segundo toque de un toque doble en "Guardar" de la hoja cae acá
+    // the second tap of a double tap on the sheet's "Guardar" lands here
     if (closed.current || Date.now() - sheetClosedAt.current < DOUBLE_TAP_MS) return
     setError(undefined)
-    // el aviso puede haber salido al dejar el campo, con este mismo toque
+    // the notice may have appeared on leaving the field, with this same tap
     if (settleLab() || unseen.current) {
       unseen.current = false
       return setStops((n) => n + 1)
@@ -295,8 +298,8 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
   const issueText = ({ code, rowId }: LabIssue) => [rowId && rowName(rowId), ISSUE_TEXT[code]].filter(Boolean).join(': ')
   const full = form.results.length >= LAB_LIMITS.results
 
-  // de dónde se copiaron, o el que se ofrece
-  // con lo leído de un PDF, copiar renglones los dejaría vacíos o repetidos
+  // the report they were copied from, or the one being offered
+  // with what was read from a PDF, copying rows would leave them empty or duplicated
   const offer = id || form.pdf ? undefined : form.copiedFrom
     ? reports.find((r) => r.id === form.copiedFrom!.id)
     : reportsToCopyFrom(reports, form.lab)[0]
@@ -304,13 +307,13 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
 
   function copy(on: boolean) {
     setNotice(undefined)
-    // tocar la casilla no siempre saca el foco del laboratorio: lo de otro se vacía antes
+    // tapping the checkbox does not always take focus off the lab: what belongs to another is cleared first
     settleLab()
     const current = latest.current
     if (!on) {
       const added = new Map(current.copiedFrom?.rows.map((row) => [row.id, row]))
       const results = current.results.filter((row) => !added.has(row.id) || !isAsCopied(row, added.get(row.id)!))
-      // los que quedan siguen teniendo rangos de ese laboratorio: se recuerda cuáles
+      // the remaining ones still have ranges from that lab: which ones is remembered
       const kept = Object.entries(current.copied ?? {}).filter(([rowId]) => results.some((row) => row.id === rowId))
       return change({
         ...current, results, copiedFrom: undefined,
@@ -319,7 +322,7 @@ function Editor({ id, report, reports, initial, onGone }: EditorProps) {
       })
     }
     const { results: all, copied } = copyRows(offer!, current.lab)
-    // al volver a tildar, lo completado antes ya está
+    // on ticking again, what was filled in before is already there
     const results = notListed(all, current.results)
     if (current.results.length + results.length > LAB_LIMITS.results) {
       return setNotice(`No entran: un análisis tiene hasta ${LAB_LIMITS.results} resultados.`)

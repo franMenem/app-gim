@@ -1,6 +1,6 @@
 import { exerciseKey, formatWeight, parseReps, parseWeight } from './text'
 
-test('exerciseKey normaliza mayúsculas, tildes y espacios', () => {
+test('exerciseKey normalizes case, accents and spaces', () => {
   expect(exerciseKey('  Press  Inclinado con Mancuernas ')).toBe('press inclinado con mancuernas')
   expect(exerciseKey('Extensión de Tríceps')).toBe(exerciseKey('extension de triceps'))
 })
@@ -14,15 +14,15 @@ test.each([
   ['8 series', { kind: 'reps', value: 8 }], ['10 sets', { kind: 'reps', value: 10 }], ['8-10', { kind: 'reps', value: 8 }],
   ['12 mini bandas', { kind: 'reps', value: 12 }],
 ])('parseReps(%s)', (input, expected) => expect(parseReps(input)).toEqual(expected))
-test('parseWeight acepta coma y punto', () => {
+test('parseWeight accepts a comma and a dot', () => {
   expect(parseWeight('72,5')).toBe(72.5); expect(parseWeight('72.5')).toBe(72.5)
   expect(parseWeight(' 80 ')).toBe(80); expect(parseWeight('')).toBeUndefined(); expect(parseWeight('abc')).toBe('invalid')
   expect(parseWeight('-5')).toBe('invalid')
 })
-test('parseWeight tolera la coma o el punto sin decimales ("72," vale 72)', () => {
+test('parseWeight tolerates a comma or a dot without decimals ("72," is 72)', () => {
   expect(parseWeight('72,')).toBe(72); expect(parseWeight('72.')).toBe(72); expect(parseWeight(' 72, ')).toBe(72)
   expect(parseWeight(',5')).toBe('invalid'); expect(parseWeight(',')).toBe('invalid'); expect(parseWeight('7,2,1')).toBe('invalid')
 })
-test('formatWeight usa coma y no muestra ,0', () => {
+test('formatWeight uses a comma and does not show ,0', () => {
   expect(formatWeight(72.5)).toBe('72,5'); expect(formatWeight(80)).toBe('80')
 })

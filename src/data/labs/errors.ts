@@ -1,6 +1,6 @@
 import type { SyncOutcome } from '../sync/protocol'
 
-/** El análisis que se editaba ya no está: se borró, quizás en otro dispositivo. No se revive. */
+/** The lab report being edited is gone: it was deleted, maybe on another device. It is not brought back. */
 export class LabGoneError extends Error {
   constructor() {
     super('El análisis ya no está')
@@ -8,7 +8,7 @@ export class LabGoneError extends Error {
   }
 }
 
-/** Cambió desde que empezó la edición: guardar pisaría ese cambio. */
+/** It changed since the edit began: saving would overwrite that change. */
 export class LabChangedError extends Error {
   constructor() {
     super('El análisis cambió mientras se editaba')
@@ -16,7 +16,7 @@ export class LabChangedError extends Error {
   }
 }
 
-/** "Borrar todos" necesita sincronizar antes, y no salió. */
+/** "Borrar todos" needs to sync first, and it did not work. */
 export class LabRemoveAllError extends Error {
   constructor(readonly outcome: Exclude<SyncOutcome, 'ok' | 'not_connected'>) {
     super(

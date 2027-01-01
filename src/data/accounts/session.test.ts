@@ -30,14 +30,14 @@ function open(name: string): GymDb {
   return db
 }
 
-/** Abrir la app: la base y los pedidos salen de la cuenta activa. */
+/** Opening the app: the database and the requests come from the active account. */
 function page(from: FakeDevice = device) {
   const account = activeAccount()
   const reload = vi.fn()
   return { ...from.page(account?.id), db: open(dbNameFor(account)), account, reload, openDb: open } satisfies Context
 }
 
-/** La app se cierra: el navegador suelta los turnos de la página. */
+/** The app closes: the browser releases the page's turns. */
 function closeApp() {
   uninstall()
   uninstall = installFakeLocks()
@@ -62,7 +62,7 @@ afterEach(async () => {
   uninstall()
 })
 
-/** Una rutina con una sesión terminada y una serie. */
+/** A routine with a finished session and one set. */
 async function workout(db: GymDb, name: string) {
   const routines = createRoutineRepo(db)
   const sessions = createSessionRepo(db)
@@ -87,7 +87,7 @@ const onServer = (account: Account) => cloud.server(account.id).live('routines')
 const rowsOf = async (db: GymDb) => (await Promise.all(SYNCED_TABLES.map(t => db.table(t).count()))).reduce((a, b) => a + b, 0)
 
 const enterAs = (username: string, c: Context = page()) => enter(c, username, PASSWORD)
-/** Entra desde el espacio sin cuenta vacío y devuelve la página ya en la cuenta. */
+/** Signs in from the empty guest space and returns the page already on the account. */
 async function enteredAs(username: string) {
   expect(await enterAs(username)).toEqual({ kind: 'entered' })
   await settle()
@@ -95,7 +95,7 @@ async function enteredAs(username: string) {
 }
 const textOf = (result: Entered | { kind: 'left' }) => (result.kind === 'failed' ? result.text : result.kind)
 
-test('entrar sin datos previos activa, conecta y recarga', async () => {
+test('signing in with no previous data activates, connects and reloads', async () => {
   const c = page()
   expect(await enter(c, 'Ana', PASSWORD)).toEqual({ kind: 'entered' })
   expect(c.reload).toHaveBeenCalledTimes(1)
@@ -109,7 +109,7 @@ test('entrar sin datos previos activa, conecta y recarga', async () => {
   expect(await syncNow(inside.db, inside.api)).toBe('ok')
 })
 
-test('entrar con la contraseña mal no anota nada y muestra lo que dice el servidor', async () => {
+test('signing in with a wrong password records nothing and shows what the server says', async () => {
   const c = page()
   expect(await enter(c, 'ana', 'otra cosa')).toEqual({ kind: 'failed', text: 'Usuario o contraseña incorrectos.' })
   expect([activeAccount(), pendingLogout(), device.cookie]).toEqual([undefined, undefined, undefined])
@@ -118,7 +118,7 @@ test('entrar con la contraseña mal no anota nada y muestra lo que dice el servi
   expect(c.reload).not.toHaveBeenCalled()
 })
 
-test('con una sesión abierta no se puede entrar ni salir, y no sale ningún pedido', async () => {
+test('with a session open one can neither sign in nor out, and no request is sent', async () => {
   const c = page()
   await startSession(c.db)
   expect(textOf(await enterAs('ana', c))).toBe(OPEN_ENTER)
@@ -131,7 +131,7 @@ test('con una sesión abierta no se puede entrar ni salir, y no sale ningún ped
   expect(pendingLogout()).toBeUndefined()
 })
 
-test.each([true, false])('con datos pregunta; sí los pasa, no los deja; en los dos casos entra (%s)', async join => {
+test.each([true, false])('with data it asks; yes moves it, no leaves it; either way it signs in (%s)', async join => {
   const c = page()
   await workout(c.db, 'Mía')
   const asked = await enterAs('ana', c)
@@ -152,7 +152,7 @@ test.each([true, false])('con datos pregunta; sí los pasa, no los deja; en los 
   expect(onServer(ana)).toEqual(join ? ['Mía'] : [])
 })
 
-test('cerrar la app en la pregunta no cambia nada y deja la salida pendiente', async () => {
+test('closing the app at the question changes nothing and leaves the sign-out pending', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   const before = await rowsOf(c.db)
@@ -167,7 +167,7 @@ test('cerrar la app en la pregunta no cambia nada y deja la salida pendiente', a
   expect(device.cookie).toBeUndefined()
 })
 
-test('irse sin contestar suelta la pregunta y manda la salida', async () => {
+test('leaving without answering releases the question and sends the sign-out', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
@@ -179,13 +179,13 @@ test('irse sin contestar suelta la pregunta y manda la salida', async () => {
   expect(textOf(await answer(c, ana, true))).toBe('Volvé a entrar con tu contraseña.')
   expect(activeAccount()).toBeUndefined()
   expect(await names(GUEST_DB)).toEqual(['Mía'])
-  // sin pregunta, cancelar no hace nada
+  // with no question, cancelling does nothing
   setPendingLogout('otra')
   await cancelQuestion(c)
   expect(pendingLogout()).toBe('otra')
 })
 
-test('con la pregunta abierta, `online` y volver a verse no cierran la sesión; contestar "sí" entra y sincroniza', async () => {
+test('with the question open, `online` and becoming visible do not end the session; answering "yes" signs in and syncs', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   const stop = keepRetryingLogout(c.accounts)
@@ -203,7 +203,7 @@ test('con la pregunta abierta, `online` y volver a verse no cierran la sesión; 
   expect(onServer(ana)).toEqual(['Mía'])
 })
 
-test('con la pregunta abierta en otra pestaña, entrar falla enseguida, no pide nada al servidor y la respuesta de la primera funciona', async () => {
+test("with the question open in another tab, signing in fails right away, asks the server nothing and the first one's answer works", async () => {
   const first = page()
   await workout(first.db, 'Mía')
   await enterAs('ana', first)
@@ -217,16 +217,16 @@ test('con la pregunta abierta en otra pestaña, entrar falla enseguida, no pide 
   expect(activeAccount()).toEqual(ana)
 })
 
-test('al arrancar con cuenta activa se vacía un traspaso cortado después de activar', async () => {
+test('starting with an active account empties a transfer cut after activating', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
-  // la app se cierra apenas guarda la cuenta activa: el origen queda sin vaciar
+  // the app closes as soon as it saves the active account: the source is left unemptied
   let calls = 0
   const crash: Context = { ...c, openDb: name => {
-    // las dos primeras son el destino (copiar y activar); la tercera, el origen
+    // the first two are the destination (copy and activate); the third, the source
     if (++calls <= 2) return open(name)
-    throw new Error('cerrada')
+    throw new Error('closed')
   } }
   await answer(crash, ana, true)
   closeApp()
@@ -237,14 +237,14 @@ test('al arrancar con cuenta activa se vacía un traspaso cortado después de ac
   expect(await names(dbNameFor(ana))).toEqual(['Mía'])
 })
 
-test('un traspaso a una cuenta recreada, cortado antes de copiar, pasa entero al repetirlo', async () => {
+test('a transfer to a recreated account, cut before copying, goes through whole when repeated', async () => {
   let c = await enteredAs('ana')
   await workout(c.db, 'Vieja')
   const before = await rowsOf(c.db)
   const next = cloud.recreate(ana.id)
   expect(await reenter(c, PASSWORD)).toEqual({ kind: 'recreated', account: next })
-  // se corta con la reserva hecha y sin copiar
-  const crash: Context = { ...c, openDb: () => { closeApp(); throw new Error('cerrada') } }
+  // cut with the reserve made and nothing copied
+  const crash: Context = { ...c, openDb: () => { closeApp(); throw new Error('closed') } }
   await answer(crash, next, true)
   expect(activeAccount()).toEqual(ana)
   c = page()
@@ -255,7 +255,7 @@ test('un traspaso a una cuenta recreada, cortado antes de copiar, pasa entero al
   expect(await rowsOf(open(dbNameFor(ana)))).toBe(0)
 })
 
-test('si la respuesta de login se pierde, reintentar entra igual', async () => {
+test('if the login response is lost, retrying signs in anyway', async () => {
   device.faults = ['after']
   expect(textOf(await enterAs('ana'))).toBe('Sin conexión. Entrá cuando tengas señal.')
   expect([activeAccount(), pendingLogout()]).toEqual([undefined, undefined])
@@ -263,14 +263,14 @@ test('si la respuesta de login se pierde, reintentar entra igual', async () => {
   expect(activeAccount()).toEqual(ana)
 })
 
-test('un traspaso cortado se completa al volver a entrar, sin preguntar, y a otra cuenta no se le ofrece', async () => {
+test('an interrupted transfer completes on signing in again, without asking, and is not offered to another account', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
-  // se cierra con todo copiado y sin activar
+  // closes with everything copied and not activated
   const crash: Context = { ...c, storage: {
     getItem: (key: string) => localStorage.getItem(key),
-    setItem: () => { throw new Error('cerrada') },
+    setItem: () => { throw new Error('closed') },
   } as unknown as Storage }
   await answer(crash, ana, true)
   closeApp()
@@ -288,14 +288,14 @@ test('un traspaso cortado se completa al volver a entrar, sin preguntar, y a otr
   expect(await names(GUEST_DB)).toEqual([])
 })
 
-/** A Ana se le cortó un traspaso con todo copiado y sin activar, y después se cargó algo que no es de nadie. */
+/** Ana had a transfer cut with everything copied and not activated, and then something that is nobody's was entered. */
 async function cutThenMore() {
   const c = page()
   const own = await workout(c.db, 'De Ana')
   await enterAs('ana', c)
   const crash: Context = { ...c, storage: {
     getItem: (key: string) => localStorage.getItem(key),
-    setItem: () => { throw new Error('cerrada') },
+    setItem: () => { throw new Error('closed') },
   } as unknown as Storage }
   await answer(crash, ana, true)
   closeApp()
@@ -309,21 +309,21 @@ async function cutThenMore() {
 
 type Own = Awaited<ReturnType<typeof workout>>
 const CHANGES: Array<[string, (db: GymDb, own: Own) => Promise<unknown>]> = [
-  ['editar una serie', async (db, own) => {
+  ['editing a set', async (db, own) => {
     const [set] = await createSessionRepo(db).logsForSession(own.session.id)
     await createSessionRepo(db).updateSet({ ...set, weightKg: 77 })
   }],
-  ['agregar una serie a una sesión suya', (db, own) => createSessionRepo(db).logSet({
+  ['adding a set to one of their sessions', (db, own) => createSessionRepo(db).logSet({
     sessionId: own.session.id, exerciseName: 'Otro', setNumber: 1, reps: 3, doneAt: new Date().toISOString(),
   })],
-  ['tocar "Activar" en otra rutina', async (db, own) => {
+  ['tapping "Activar" on another routine', async (db, own) => {
     const other = (await createRoutineRepo(db).list()).find(r => r.id !== own.routine.id)!
     await createRoutineRepo(db).activate(other.id)
   }],
-  ['importar otra rutina', db => createRoutineRepo(db).importDraft(sampleDraft(), 'Nueva')],
+  ['importing another routine', db => createRoutineRepo(db).importDraft(sampleDraft(), 'Nueva')],
 ]
 
-/** Las filas de la rutina y la sesión de Ana, con lo que cuelga de ellas. */
+/** The rows of Ana's routine and session, with what hangs from them. */
 async function anaRows(db: GymDb, own: Own) {
   const days = await db.routineDays.where('routineId').equals(own.routine.id).toArray()
   return [
@@ -335,14 +335,14 @@ async function anaRows(db: GymDb, own: Own) {
   ].sort((a, b) => (a.id < b.id ? -1 : 1))
 }
 
-test.each(CHANGES)('contestar "no" con un traspaso propio a medias lo termina con el último cambio (%s)', async (_name, change) => {
+test.each(CHANGES)('answering "no" with one\'s own transfer half done finishes it with the latest change (%s)', async (_name, change) => {
   const { guest, own } = await cutThenMore()
   expect((await enterAs('ana', guest)).kind).toBe('ask')
   await change(guest.db, own)
   const last = await anaRows(guest.db, own)
   expect(await answer(guest, ana, false)).toEqual({ kind: 'entered' })
   await settle()
-  // en su cuenta es la única rutina y queda activa (arreglo automático, +1 ms): no puede ser una copia anterior
+  // in her account it is the only routine and stays active (automatic fix, +1 ms): it cannot be an earlier copy
   const moved = await anaRows(open(dbNameFor(ana)), own)
   const content = (rows: object[]) => rows.map(row => (row.hasOwnProperty('isActive') ? { ...row, isActive: undefined, updatedAt: undefined } : row))
   expect(content(moved)).toEqual(content(last))
@@ -362,7 +362,7 @@ test.each(CHANGES)('contestar "no" con un traspaso propio a medias lo termina co
   expect(onServer(beto)).toContain('Suelta')
 })
 
-/** Otra pestaña no suelta nunca el turno `cuentas`: se cumple la espera. Devuelve cómo volver atrás. */
+/** Another tab never releases the `cuentas` turn: the wait times out. Returns how to go back. */
 function takeTurn(): () => void {
   const locks = navigator.locks
   const request = locks.request
@@ -383,7 +383,7 @@ async function waitingOut<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-test('contestar sin conseguir el turno deja la pregunta abierta y lo avisa', async () => {
+test('answering without getting the lock leaves the question open and says so', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
@@ -396,7 +396,7 @@ test('contestar sin conseguir el turno deja la pregunta abierta y lo avisa', asy
   expect(await answer(c, ana, true)).toEqual({ kind: 'entered' })
 })
 
-test('irse sin contestar y sin conseguir el turno suelta la pregunta igual; la salida va después', async () => {
+test('leaving without answering or getting the lock still releases the question; the sign-out goes later', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
@@ -410,13 +410,13 @@ test('irse sin contestar y sin conseguir el turno suelta la pregunta igual; la s
   expect([pendingLogout(), device.cookie]).toEqual([undefined, undefined])
 })
 
-test('si copiar falla no se activa nada, la reserva vuelve atrás y se puede reintentar', async () => {
+test('if copying fails nothing is activated, the reserve is rolled back and it can be retried', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
   const broken: Context = { ...c, openDb: name => {
     const db = open(name)
-    db.snapshots.add = () => { throw new Error('sin lugar') }
+    db.snapshots.add = () => { throw new Error('no space') }
     return db
   } }
   expect(await answer(broken, ana, true)).toEqual({ kind: 'failed', text: 'No se pudieron sumar tus datos. No se cambió nada.' })
@@ -430,7 +430,7 @@ test('si copiar falla no se activa nada, la reserva vuelve atrás y se puede rei
   expect((await enterAs('ana', again)).kind).toBe('ask')
 })
 
-test('salir sin señal: cuenta desactivada, pendientes guardados, y la salida sale después con el id correcto', async () => {
+test('signing out offline: account deactivated, pending changes kept, and the sign-out goes later with the right id', async () => {
   const c = await enteredAs('ana')
   await workout(c.db, 'Mía')
   const pending = await c.db.outbox.count()
@@ -451,7 +451,7 @@ test('salir sin señal: cuenta desactivada, pendientes guardados, y la salida sa
   expect(device.cookie).toBeUndefined()
 })
 
-test('una salida vieja en camino termina antes de entrar', async () => {
+test('an old sign-out on the way finishes before signing in', async () => {
   await leave(await enteredAs('ana'))
   let release!: () => void
   device.afterServer = path => (path === '/api/logout' ? new Promise<void>(resolve => { release = resolve }) : undefined)
@@ -468,7 +468,7 @@ test('una salida vieja en camino termina antes de entrar', async () => {
   expect(pendingLogout()).toBeUndefined()
 })
 
-test('A sale con pendientes, entra B y sincroniza, vuelve A: cada servidor tiene solo lo suyo', async () => {
+test('A signs out with pending changes, B signs in and syncs, A comes back: each server has only its own data', async () => {
   let c = await enteredAs('ana')
   await workout(c.db, 'De Ana')
   await leave(c)
@@ -483,7 +483,7 @@ test('A sale con pendientes, entra B y sincroniza, vuelve A: cada servidor tiene
   expect(await names(dbNameFor(ana))).toEqual(['De Ana'])
 })
 
-test('reenter con la misma cuenta no recarga y conserva el cursor, también con sesión abierta', async () => {
+test('reenter with the same account does not reload and keeps the cursor, also with a session open', async () => {
   const c = await enteredAs('ana')
   await workout(c.db, 'Mía')
   expect(await syncNow(c.db, c.api)).toBe('ok')
@@ -505,7 +505,7 @@ test('reenter con la misma cuenta no recarga y conserva el cursor, también con 
   expect(await c.db.meta.get('syncProblem')).toBeUndefined()
 })
 
-test('después de reenter, `online` y volver a verse no mandan ninguna salida', async () => {
+test('after reenter, `online` and becoming visible send no sign-out', async () => {
   const c = await enteredAs('ana')
   const stop = keepRetryingLogout(c.accounts)
   cloud.account(ana.id).version++
@@ -520,7 +520,7 @@ test('después de reenter, `online` y volver a verse no mandan ninguna salida', 
   stop()
 })
 
-test('si mientras tanto se abrió una sesión, contestar "¿Son tuyas?" avisa y no activa nada', async () => {
+test('if a session was opened in the meantime, answering "¿Son tuyas?" warns and activates nothing', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   await enterAs('ana', c)
@@ -534,7 +534,7 @@ test('si mientras tanto se abrió una sesión, contestar "¿Son tuyas?" avisa y 
   expect(await answer(c, ana, true)).toEqual({ kind: 'entered' })
 })
 
-test('reenter con una cuenta recreada: sí pasa el historial a la nueva', async () => {
+test('reenter with a recreated account: yes moves the history to the new one', async () => {
   const c = await enteredAs('ana')
   await workout(c.db, 'Vieja')
   const before = await rowsOf(c.db)
@@ -553,7 +553,7 @@ test('reenter con una cuenta recreada: sí pasa el historial a la nueva', async 
   expect(onServer(next)).toEqual(['Vieja'])
 })
 
-test('reenter con una cuenta recreada: no, no cambia nada y sale de la nueva', async () => {
+test('reenter with a recreated account: no changes nothing and signs out of the new one', async () => {
   const c = await enteredAs('ana')
   await workout(c.db, 'Vieja')
   const before = await rowsOf(c.db)
@@ -570,7 +570,7 @@ test('reenter con una cuenta recreada: no, no cambia nada y sale de la nueva', a
   expect(c.reload).not.toHaveBeenCalled()
 })
 
-test('reenter con una cuenta recreada y una sesión abierta: "sí" avisa y no toca nada', async () => {
+test('reenter with a recreated account and a session open: "yes" warns and touches nothing', async () => {
   const c = await enteredAs('ana')
   await workout(c.db, 'Vieja')
   const next = cloud.recreate(ana.id)
@@ -584,7 +584,7 @@ test('reenter con una cuenta recreada y una sesión abierta: "sí" avisa y no to
   expect(await rowsOf(open(dbNameFor(next)))).toBe(0)
 })
 
-test('una pestaña que quedó en otra cuenta no cambia nada: se recarga', async () => {
+test('a tab left on another account changes nothing: it reloads', async () => {
   const stale = await enteredAs('ana')
   await leave(stale)
   await enteredAs('beto')
@@ -596,8 +596,8 @@ test('una pestaña que quedó en otra cuenta no cambia nada: se recarga', async 
   expect(activeAccount()).toEqual(beto)
 })
 
-test.each(['con', 'sin'])('cambiar la contraseña espera a la sincronización en curso (%s Web Locks)', async locks => {
-  if (locks === 'sin') uninstall()
+test.each(['with', 'without'])('changing the password waits for the sync in progress (%s Web Locks)', async locks => {
+  if (locks === 'without') uninstall()
   const c = await enteredAs('ana')
   let release!: () => void
   device.afterServer = path => (path === '/api/sync' ? new Promise<void>(resolve => { release = resolve }) : undefined)
@@ -614,7 +614,7 @@ test.each(['con', 'sin'])('cambiar la contraseña espera a la sincronización en
   expect(await syncNow(c.db, c.api)).toBe('ok')
 })
 
-test('cambiar la contraseña: el error del servidor se muestra, y sin respuesta se avisa que se pruebe la nueva', async () => {
+test("changing the password: the server's error is shown, and with no response it says to try the new one", async () => {
   const c = await enteredAs('ana')
   expect(await changePassword(c, 'no es', 'otra clave larga')).toEqual({ kind: 'failed', text: 'La contraseña actual no es correcta.' })
   device.faults = ['after']
@@ -623,7 +623,7 @@ test('cambiar la contraseña: el error del servidor se muestra, y sin respuesta 
   })
 })
 
-test('salir con la respuesta de otra pestaña en camino: la salida la espera y la cookie no vuelve', async () => {
+test("signing out with another tab's response on the way: the sign-out waits for it and the cookie does not come back", async () => {
   await enteredAs('ana')
   const other = page()
   let deliver!: () => void
@@ -632,7 +632,7 @@ test('salir con la respuesta de otra pestaña en camino: la salida la espera y l
   device.afterServer = path => {
     if (path !== '/api/sync') return
     served = true
-    return onTheWay // el servidor ya la atendió; la respuesta, con su cookie, todavía no llegó
+    return onTheWay // the server already handled it; the response, with its cookie, has not arrived yet
   }
   const syncing = syncNow(other.db, other.api)
   await vi.waitFor(() => expect(served).toBe(true))
@@ -648,7 +648,7 @@ test('salir con la respuesta de otra pestaña en camino: la salida la espera y l
   expect(pendingLogout()).toBeUndefined()
 })
 
-test('cambiar la contraseña sin acceso sincroniza, así Cuenta pide la contraseña enseguida', async () => {
+test('changing the password without access syncs, so Account asks for the password right away', async () => {
   const c = await enteredAs('ana')
   device.cookie = undefined
   expect(await changePassword(c, PASSWORD, 'otra clave larga')).toEqual({
@@ -657,7 +657,7 @@ test('cambiar la contraseña sin acceso sincroniza, así Cuenta pide la contrase
   await vi.waitFor(async () => expect((await c.db.meta.get('syncProblem'))?.value).toBe('no_access'))
 })
 
-test('el navegador borró la base y dejó la cuenta activa: al arrancar se conecta, baja lo del servidor y sube lo local', async () => {
+test("the browser deleted the database and left the account active: on startup it connects, pulls the server's data and uploads the local", async () => {
   let c = await enteredAs('ana')
   await workout(c.db, 'Del servidor')
   expect(await syncNow(c.db, c.api)).toBe('ok')
@@ -673,7 +673,7 @@ test('el navegador borró la base y dejó la cuenta activa: al arrancar se conec
   expect(onServer(ana)).toEqual(['Del servidor', 'Local'])
 })
 
-test('conectar al arrancar no toca una base que ya lo estaba', async () => {
+test('connecting on startup does not touch a database that was already connected', async () => {
   const c = await enteredAs('ana')
   await c.db.meta.put({ key: 'syncProblem', value: 'no_access' })
   const before = await c.db.meta.toArray()
@@ -681,7 +681,7 @@ test('conectar al arrancar no toca una base que ya lo estaba', async () => {
   expect(await c.db.meta.toArray()).toEqual(before)
 })
 
-test('cambiar de cuenta en el mismo teléfono y volver: cada una ve solo sus avisos y lo que marcó', async () => {
+test('switching accounts on the same phone and back: each one sees only their reminders and what they marked', async () => {
   const day = '2026-12-28'
   const addTaken = async (db: GymDb, name: string) => {
     const repo = createReminderRepo(db)
@@ -714,7 +714,7 @@ test('cambiar de cuenta en el mismo teléfono y volver: cada una ve solo sus avi
   }
 })
 
-test('contestar "sí" pasa los avisos y lo tomado junto con lo demás', async () => {
+test('answering "yes" moves the reminders and the taken log along with the rest', async () => {
   const c = page()
   await workout(c.db, 'Mía')
   const repo = createReminderRepo(c.db)
@@ -730,10 +730,10 @@ test('contestar "sí" pasa los avisos y lo tomado junto con lo demás', async ()
   expect(await c.db.reminderLogs.count()).toBe(0)
 })
 
-/** Los avisos del teléfono de una página, de mentira. */
+/** A page's fake phone reminders. */
 const phoneSpy = (leaving: () => Promise<void> = async () => undefined) => ({ leave: vi.fn(leaving), accessRenewed: vi.fn() })
 
-test('salir apaga los avisos antes de cambiar de cuenta y recargar', async () => {
+test('signing out turns reminders off before switching accounts and reloading', async () => {
   const c = await enteredAs('ana')
   const seen: unknown[] = []
   const phone = phoneSpy(async () => void seen.push(activeAccount()?.id, c.reload.mock.calls.length))
@@ -742,10 +742,10 @@ test('salir apaga los avisos antes de cambiar de cuenta y recargar', async () =>
   expect(c.reload).toHaveBeenCalledTimes(1)
 })
 
-test('que fallen los avisos no impide salir, y si no se puede salir siguen prendidos', async () => {
+test('a failure in reminders does not prevent signing out, and if signing out is not possible they stay on', async () => {
   const c = await enteredAs('ana')
   await startSession(c.db)
-  const phone = phoneSpy(() => Promise.reject(new Error('roto')))
+  const phone = phoneSpy(() => Promise.reject(new Error('broken')))
   expect((await leave({ ...c, phone })).kind).toBe('failed')
   expect(phone.leave).not.toHaveBeenCalled()
   await c.db.sessions.clear()
@@ -753,7 +753,7 @@ test('que fallen los avisos no impide salir, y si no se puede salir siguen prend
   expect(activeAccount()).toBeUndefined()
 })
 
-test('cambiar la contraseña y volver a ponerla vuelven a mandar el teléfono', async () => {
+test('changing the password and entering it again send the phone again', async () => {
   const c = await enteredAs('ana')
   const phone = phoneSpy()
   expect((await changePassword({ ...c, phone }, 'no es esta', 'otra clave larga')).kind).toBe('failed')

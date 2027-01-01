@@ -13,14 +13,14 @@ const MESSAGES = {
 }
 const action = 'min-h-12 flex-none rounded-xl border border-line px-3 font-semibold'
 
-/** Agregar una lesión o, con `injury`, renombrarla, dejar de preguntarla o borrarla. */
+/** Add an injury or, with `injury`, rename it, stop asking about it or delete it. */
 export function InjurySheet({ injury, onClose }: { injury?: InjuryEntry; onClose(): void }) {
   const { profile } = useRepos()
   const [name, setName] = useState(injury?.name ?? '')
   const [problem, setProblem] = useState<keyof typeof MESSAGES>()
-  /** Cuántas respuestas se van a borrar; con un número, se está confirmando. */
+  /** How many answers are going to be deleted; with a number, it is being confirmed. */
   const [answers, setAnswers] = useState<number>()
-  // la confirmación aparece bajo el dedo: el segundo toque de un toque doble no puede borrar
+  // the confirmation appears under the finger: the second tap of a double tap cannot delete
   const askedAt = useRef(0)
   const busy = useRef(false)
 

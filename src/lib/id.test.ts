@@ -6,17 +6,17 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 afterEach(() => vi.unstubAllGlobals())
 
 describe('newId', () => {
-  test('usa crypto.randomUUID cuando existe', () => {
+  test('uses crypto.randomUUID when it exists', () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'fijo', getRandomValues: crypto.getRandomValues.bind(crypto) })
     expect(newId()).toBe('fijo')
   })
 
-  test('arma un UUID v4 con getRandomValues si no existe randomUUID', () => {
+  test('builds a UUID v4 with getRandomValues if there is no randomUUID', () => {
     vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => { for (let i = 0; i < a.length; i++) a[i] = (i * 37 + 11) & 255; return a } })
     expect(newId()).toMatch(UUID_V4)
   })
 
-  test('sin randomUUID, dos ids seguidos son distintos y válidos', () => {
+  test('without randomUUID, two ids in a row are different and valid', () => {
     const real = globalThis.crypto
     vi.stubGlobal('crypto', { getRandomValues: real.getRandomValues.bind(real) })
     const a = newId()

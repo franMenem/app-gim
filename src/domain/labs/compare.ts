@@ -7,23 +7,23 @@ import type { LabReport, LabResult, LabSample } from './types'
 export const MAY_DIFFER_NOTE = 'Pueden medir distinto'
 export const VARIATION_NOTE = 'Una diferencia chica puede ser variación normal o de la medición.'
 
-/** Puntos de extensión de la entrega 2. Sin ellos, el nombre es el que figura y no se convierte. */
+/** Optional extension points. Without them, the name is the one that appears and nothing is converted. */
 export interface CompareOptions {
-  /** Nombre canónico, para que los equivalentes den la misma clave. */
+  /** Canonical name, so that equivalent names give the same key. */
   nameKey?: (name: string, sample: LabSample) => string
-  /** Pasa un valor anterior a la unidad actual; `null` si no hay conversión. */
+  /** Converts an earlier value to the current unit; `null` if there is no conversion. */
   convert?: (input: {
     name: string
     sample: LabSample
     value: number
-    /** Con cuántos decimales figura el valor. */
+    /** With how many decimals the value appears. */
     decimals?: number
     from: string
     to: string
   }) => { value: number; decimals: number } | null
 }
 
-/** Dónde cae un análisis en el tiempo. Una carga sin guardar todavía no tiene `createdAt`. */
+/** Where a lab report falls in time. An unsaved entry does not have `createdAt` yet. */
 export interface ReportPosition {
   id?: string
   day: string
@@ -39,12 +39,12 @@ export interface Comparison {
   result: LabResult
   status: LabStatus
   sameLab: boolean
-  /** Laboratorio distinto o sin nombre: cada valor va con su rango. */
+  /** Different or unnamed lab: each value goes with its own range. */
   mayDiffer: boolean
   difference?: { value: number; decimals: number; text: string }
-  /** El anterior pasado a la unidad actual; se rotula como calculado. */
+  /** The previous one converted to the current unit; labeled as calculated. */
   converted?: { value: number; decimals: number; unit: string }
-  /** Solo con el mismo laboratorio y si cambió de grupo. */
+  /** Only with the same lab and if it changed group. */
   previousGroup?: LabGroup
 }
 
@@ -53,7 +53,7 @@ const resultKey = (result: LabResult, options: CompareOptions) =>
 
 const order = (day: string, createdAt: string) => `${day}|${createdAt}`
 
-/** El análisis más cercano hacia atrás que tiene ese resultado, con todos los que coinciden. */
+/** The closest earlier lab report that has that result, with all the ones that match. */
 export function nearestMatches(
   current: Omit<ReportPosition, 'results'>,
   result: LabResult,
@@ -73,7 +73,7 @@ export function nearestMatches(
   return null
 }
 
-/** El resultado anterior. Con repetidos, el de la misma unidad; si no hay uno solo, ninguno. */
+/** The previous result. With duplicates, the one with the same unit; if there is not exactly one, none. */
 export function findPrevious(
   current: Omit<ReportPosition, 'results'>,
   result: LabResult,
@@ -129,14 +129,14 @@ export function compareResult(
 
   if (!sameLab) return comparison
   if (now.kind === 'number' && base) {
-    // con un anterior convertido, los decimales más gruesos: los otros serían del redondeo
+    // with a converted previous value, the coarser decimals: the others would come from rounding
     const pick = comparison.converted ? Math.min : Math.max
     const decimals = Math.min(pick(now.decimals, base.decimals), 15)
     const value = Number((now.value - base.value).toFixed(decimals)) || 0
     comparison.difference = { value, decimals, text: formatDifference(value, decimals) }
   }
-  // entre unidades que no se convierten (% y /mm³) son dos medidas: no hubo cambio de grupo
-  // con signo o texto no hay número que pasar: se prueba si las unidades se convierten
+  // across units that do not convert (% and /mm³) these are two measures: there was no change of group
+  // with a sign or text there is no number to convert: it checks whether the units convert
   const convertible = before.kind !== 'number' && !!previous.unit && !!result.unit && !!options.convert?.({
     name: result.name, sample: result.sample, value: 1, from: previous.unit, to: result.unit,
   })

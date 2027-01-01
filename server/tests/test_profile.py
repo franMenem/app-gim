@@ -1,4 +1,4 @@
-"""Lesiones, peso corporal y ejercicios con peso corporal. Todos los datos son inventados."""
+"""Injuries, bodyweight and bodyweight exercises. All data is made up."""
 
 from pathlib import Path
 
@@ -16,8 +16,8 @@ def fetch(url: str, query: str):
         return conn.execute(query).fetchall()
 
 
-def test_el_perfil_va_y_vuelve(api):
-    iphone, compu = Device(api), Device(api)
+def test_the_profile_round_trips(api):
+    iphone, computer = Device(api), Device(api)
     changes = [
         put("injuries", injury()),
         put("bodyWeights", body_weight()),
@@ -26,18 +26,18 @@ def test_el_perfil_va_y_vuelve(api):
         put("sessions", session(pains={"x1": 4, "x2": 0})),
     ]
     iphone.sync(changes)
-    compu.sync()
-    assert compu.rows == everything(api) == iphone.rows
-    assert compu.rows[("sessions", "s1")]["pains"] == {"x1": 4, "x2": 0}
-    assert compu.rows[("exerciseMaxes", "m1")]["countsBody"] is True
+    computer.sync()
+    assert computer.rows == everything(api) == iphone.rows
+    assert computer.rows[("sessions", "s1")]["pains"] == {"x1": 4, "x2": 0}
+    assert computer.rows[("exerciseMaxes", "m1")]["countsBody"] is True
 
 
-def test_una_lesion_con_nombre_largo_o_repetido_no_se_rechaza(api):
+def test_injury_with_a_long_or_repeated_name_is_not_rejected(api):
     body = sync(api, 0, [put("injuries", injury(name="a" * 500)), put("injuries", injury("x2", name="a" * 500))])
     assert body["rejected"] == []
 
 
-def test_borrar_vacia_el_contenido_en_la_base_y_un_alta_mas_nueva_lo_recupera(api, pg):
+def test_delete_empties_the_content_in_the_database_and_a_newer_put_restores_it(api, pg):
     sync(api, 0, [put("injuries", injury()), put("bodyWeights", body_weight())])
     sync(api, 0, [delete("injuries", "x1", stamp(2)), delete("bodyWeights", "2026-12-21", stamp(2))])
     assert fetch(pg, "select name, deleted_at is not null from injuries") == [("", True)]
@@ -48,7 +48,7 @@ def test_borrar_vacia_el_contenido_en_la_base_y_un_alta_mas_nueva_lo_recupera(ap
     assert fetch(pg, "select kg from body_weights") == [(80,)]
 
 
-def test_borrar_una_sesion_vacia_sus_puntajes_y_si_revive_vuelve_sin_ellos(api, pg):
+def test_deleting_a_session_empties_its_scores_and_if_revived_it_returns_without_them(api, pg):
     sync(api, 0, [put("sessions", session(heelPain=3, kneePain=1, pains={"x1": 4}))])
     sync(api, 0, [delete("sessions", "s1", stamp(2))])
     assert fetch(pg, "select heel_pain, knee_pain, pains from sessions") == [(None, None, None)]
@@ -57,7 +57,7 @@ def test_borrar_una_sesion_vacia_sus_puntajes_y_si_revive_vuelve_sin_ellos(api, 
     assert not {"heelPain", "kneePain", "pains"} & revived.keys()
 
 
-def test_la_migracion_vacia_las_sesiones_ya_borradas_y_no_toca_las_vivas(empty_pg, monkeypatch, tmp_path):
+def test_the_migration_empties_deleted_sessions_and_leaves_live_ones(empty_pg, monkeypatch, tmp_path):
     before = [name for name in MIGRATIONS if name < "011"]
     for name in before:
         (tmp_path / name).write_text((ROOT / "db" / "migrations" / name).read_text(encoding="utf-8"), encoding="utf-8")
@@ -76,6 +76,6 @@ def test_la_migracion_vacia_las_sesiones_ya_borradas_y_no_toca_las_vivas(empty_p
     assert fetch(empty_pg, "select id, heel_pain, knee_pain from sessions order by id") == [("borrada", None, None), ("viva", 2, 3)]
 
 
-def test_un_puntaje_que_no_es_un_entero_se_rechaza(api):
+def test_non_integer_score_is_rejected(api):
     body = sync(api, 0, [put("sessions", session(pains={"x1": 1.5}))])
     assert [r["reason"] for r in body["rejected"]] == ["campo inválido: pains"]

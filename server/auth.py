@@ -1,4 +1,4 @@
-"""La sesión: se entra con usuario y contraseña y queda una cookie firmada."""
+"""The session: you sign in with username and password and get a signed cookie."""
 
 import os
 
@@ -13,7 +13,7 @@ from server.errors import ApiError
 
 COOKIE_NAME = "gym"
 COOKIE_PATH = "/api"
-MAX_AGE = 400 * 24 * 60 * 60  # el máximo que aceptan los navegadores
+MAX_AGE = 400 * 24 * 60 * 60  # the maximum browsers accept
 
 
 def _signer() -> TimestampSigner:
@@ -21,7 +21,7 @@ def _signer() -> TimestampSigner:
 
 
 def _cookie_flags() -> dict:
-    # Safari no acepta cookies Secure en http://localhost: COOKIE_SECURE=0 solo en local.
+    # Safari does not accept Secure cookies on http://localhost: COOKIE_SECURE=0 only locally.
     return {"path": COOKIE_PATH, "httponly": True, "samesite": "strict", "secure": os.environ.get("COOKIE_SECURE") != "0"}
 
 
@@ -39,7 +39,7 @@ def no_access() -> ApiError:
 
 
 def _read_cookie(cookie: str | None) -> tuple[str, str]:
-    """La cuenta y la versión de sesión que firmó el servidor, o vacías."""
+    """The account and session version the server signed, or empty strings."""
     if not cookie:
         return "", ""
     try:
@@ -51,7 +51,8 @@ def _read_cookie(cookie: str | None) -> tuple[str, str]:
 
 
 def _claim(request: Request) -> tuple[str, str]:
-    """Lo que se puede rechazar sin mirar la base: la cookie y para qué cuenta dice la página que es el pedido."""
+    """What can be rejected without reading the database: the cookie and which account the page says the request is for.
+    """
     account_id, version = _read_cookie(request.cookies.get(COOKIE_NAME))
     if not account_id or request.headers.get("x-account") != account_id:
         raise no_access()
@@ -59,9 +60,9 @@ def _claim(request: Request) -> tuple[str, str]:
 
 
 def current_account(conn: psycopg.Connection, account_id: str, version: int | str | None) -> Account:
-    """La cuenta, si su sesión sigue vigente: existe, no está suspendida y la versión es la misma. Si no, 401.
+    """The account, if its session is still valid: it exists, is not suspended and the version matches. Otherwise, 401.
 
-    Con `version` en `None` no hay sesión con la que comparar.
+    With `version` as `None` there is no session to compare with.
     """
     account = store.by_id(conn, account_id)
     if account and not account.disabled and (version is None or str(version) == str(account.session_version)):
@@ -70,12 +71,13 @@ def current_account(conn: psycopg.Connection, account_id: str, version: int | st
 
 
 def require_account(
-    claim: tuple[str, str] = Depends(_claim),  # antes que la conexión: así un pedido sin sesión no abre ninguna
+    claim: tuple[str, str] = Depends(_claim),  # before the connection: that way a request without a session opens none
     conn: psycopg.Connection = Depends(request_db),
 ) -> Account:
-    """Dependencia de las rutas privadas. No toca la cookie: la renueva la sincronización y el cambio de contraseña.
+    """Dependency of the private routes. It does not touch the cookie: sync and the password change renew it.
 
-    La página dice en `X-Account` para qué cuenta es el pedido; si no es la de la cookie, no se lee ni se escribe.
+    The page says in `X-Account` which account the request is for; if it is not the cookie's, nothing is read
+    or written.
     """
     return current_account(conn, *claim)
 

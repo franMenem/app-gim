@@ -1,0 +1,84 @@
+# The protection on `main` requires these jobs by name: App, Server and Browser. If one is renamed, the ruleset
+# has to be changed too.
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    name: App
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      # In UTC the bug of misreading a date-only value does not show.
+      - run: npm test
+        env: { TZ: America/Argentina/Buenos_Aires }
+
+  server:
+    name: Server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: 0.11.11, python-version: "3.14" }
+      - name: Postgres 18, the same as the deployed database
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - run: uv sync --locked
+      - run: uv run --locked pytest
+
+  browser:
+    name: Browser
+    # Manual only, from Actions. On a PR it is skipped, and GitHub counts a skipped job as passed.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: 0.11.11, python-version: "3.14" }
+      - name: Postgres preinstalled on the runner
+        run: |
+          test -x /usr/lib/postgresql/16/bin/initdb
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: uv sync --locked
+      - name: Playwright version, for the cache key
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      # Caches the WebKit download. The system packages it needs are not included: `--with-deps` installs them anyway.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: webkit-ubuntu-24.04-playwright-${{ steps.playwright.outputs.version }}
+      - run: npx playwright install --with-deps webkit
+      - run: npm run build
+      # by default it would use half of the 4 cores
+      - run: npm run e2e -- --forbid-only --retries=1 --trace=retain-on-failure --workers=3
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with: { name: e2e-results, path: test-results, retention-days: 7, if-no-files-found: ignore }

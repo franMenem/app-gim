@@ -11,10 +11,10 @@ import { annotateExisting, type OutboxRow, type SnapshotRow } from './sync/track
 export type MetaRow = { key: string; value: string }
 
 /**
- * Base local de la app. Esquema de la sección 7 del spec.
- * Nota: IndexedDB no admite booleanos ni `undefined` como claves de índice, así que los registros con
- * `isActive` o con `finishedAt` vacío no entran en esos índices; las consultas por "activa" o "abierta"
- * se resuelven filtrando (hay pocas filas).
+ * The app's local database.
+ * Note: IndexedDB does not allow booleans or `undefined` as index keys, so records with
+ * `isActive` or with an empty `finishedAt` do not go into those indexes; queries for "active" or "open"
+ * are solved by filtering (there are few rows).
  */
 export class GymDb extends Dexie {
   routines!: Table<Routine, string>
@@ -55,9 +55,9 @@ export class GymDb extends Dexie {
       setLogs: 'id, sessionId, [exerciseKey+doneAt]',
       meta: 'key',
     })
-    // cambios por subir y copias de seguridad; lo que ya había queda anotado para subirse
+    // changes to upload and safety copies; what was already there is recorded to be uploaded
     this.version(2).stores({ outbox: 'key', snapshots: 'id' }).upgrade(annotateExisting)
-    // no hay que tocar el cursor: su clave cambia con las tablas que se sincronizan (ver `CURSOR_KEY`)
+    // no need to touch the cursor: its key changes with the synced tables (see `CURSOR_KEY`)
     this.version(3).stores({ exerciseMaxes: 'id, exerciseKey' })
     this.version(4).stores({ reminders: 'id', reminderLogs: 'id, day' })
     this.version(5).stores({ foodEntries: 'id, day', customFoods: 'id', calorieGoals: 'id' })
@@ -71,12 +71,12 @@ export class GymDb extends Dexie {
   }
 }
 
-/** La sesión sin terminar, si hay (nunca más de una). `finishedAt` vacío no entra en el índice: se filtra. */
+/** The unfinished session, if any (never more than one). An empty `finishedAt` is not indexed: it is filtered. */
 export const findOpenSession = (db: GymDb) => db.sessions.filter(s => !s.finishedAt).first()
 
 /**
- * La base se elige al cargar: cambiar de cuenta recarga la página. Los pedidos llevan esta misma cuenta, leída una
- * sola vez para que no puedan quedar distintas.
+ * The database is chosen on load: switching accounts reloads the page. The requests carry this same account, read just
+ * once so that they cannot end up different.
  */
 export const dbAccount = activeAccount()
 export const db = new GymDb(dbNameFor(dbAccount))

@@ -9,7 +9,7 @@ import type { FoodEntry, FoodMark } from '../../domain/types'
 const amountText = ({ units, unitName, grams, measure }: FoodEntry): string =>
   units !== undefined && unitName ? unitsText(units, unitName) : `${formatAmount(grams)} ${measure}`
 
-/** Una comida del día: su total, lo anotado y "+". En "Otras" no se agrega. */
+/** A meal of the day: its total, what was logged and "+". "Otras" cannot be added to. */
 export function MealCard({ group: { meal, label, entries }, day, marks = [], children }: { group: MealGroup; day: string; marks?: FoodMark[]; children?: ReactNode }) {
   const titleId = useId()
   const noted = [...entries, ...marks].sort((a, b) => a.createdAt.localeCompare(b.createdAt))

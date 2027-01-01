@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-/* La versión nueva: se mira el registro del navegador, que es el dato real de si hay una en espera y no queda viejo. */
+/* The new version: we look at the browser's registration, which is the real record of whether one is waiting and never
+   goes stale. */
 
 export type UpdateState = 'none' | 'waiting' | 'applying' | 'failed'
 
@@ -18,17 +19,17 @@ function setState(next: UpdateState): void {
 
 let watcher: { check(): Promise<void>; find(ms: number): Promise<void>; apply(): void; stop(): void } | undefined
 
-/** Sigue las versiones del service worker registrado. Devuelve cómo dejar de hacerlo. */
+/** Follows the versions of the registered service worker. Returns how to stop doing so. */
 export function watchUpdates(registration: ServiceWorkerRegistration, reload = () => location.reload()): () => void {
   watcher?.stop()
   const container = navigator.serviceWorker
-  // sin service worker es la página de la primera instalación: nada de lo que la sirve queda viejo
+  // without a service worker it is the page of the first install: nothing that serves it goes stale
   const controlled = Boolean(container.controller)
   let firstActive = registration.active
-  let offered: ServiceWorker | null = null // la que se está ofreciendo o aplicando
-  let target: ServiceWorker | undefined // la que se mandó a activar
+  let offered: ServiceWorker | null = null // the one being offered or applied
+  let target: ServiceWorker | undefined // the one told to activate
   let lastCheck: number | undefined
-  let checking: Promise<void> | undefined // la búsqueda en curso
+  let checking: Promise<void> | undefined // the check in progress
   let failedDownloads = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let reloaded = false
@@ -42,21 +43,21 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     reload()
   }
 
-  /** La página no tiene service worker y el navegador ya activó otra versión sin esperarla. */
+  /** The page has no service worker and the browser already activated another version without waiting for it. */
   const swapped = () => !controlled && firstActive !== null && registration.active !== null && registration.active !== firstActive
 
   function look() {
     if (stopped) return
     firstActive ??= registration.active
     if (state === 'applying') return
-    // sin `active` es la primera instalación, no una actualización
+    // without `active` it is the first install, not an update
     const pending = registration.active ? (registration.waiting ?? (swapped() ? registration.active : null)) : null
     if (!pending) setState('none')
     else if (state === 'none' || (state === 'failed' && pending !== offered)) setState('waiting')
     offered = pending
   }
 
-  /** Descartado sin haber llegado a esperar: la descarga falló, así que no gasta el tope. */
+  /** Discarded without ever getting to wait: the download failed, so it does not use up the limit. */
   function noteDownload(worker: ServiceWorker) {
     if (worker.state === 'installing' || !downloading.delete(worker) || worker.state !== 'redundant') return
     failedDownloads++
@@ -80,7 +81,7 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     track(registration.installing)
     look()
   }
-  // los archivos de la versión vieja ya no están guardados, haya tocado Actualizar esta ventana u otra
+  // the old version's files are no longer stored, whether this window or another one tapped "Actualizar"
   const onControllerChange = () => {
     if (controlled) reloadOnce()
   }
@@ -93,7 +94,7 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   async function check() {
     look()
     if (lastCheck !== undefined && Date.now() - lastCheck < CHECK_EVERY_MS) return
-    // volver a la app y recuperar la señal suelen llegar juntos
+    // returning to the app and regaining signal usually arrive together
     checking ??= search().finally(() => {
       checking = undefined
     })
@@ -105,13 +106,13 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
     try {
       await registration.update()
     } catch {
-      return // sin señal: no gasta el tope
+      return // no signal: does not use up the limit
     }
     if (failedDownloads === failedBefore) lastCheck = Date.now()
     look()
   }
 
-  /** Busca sin esperar el minuto y, si hay una bajándose, la espera. */
+  /** Checks without waiting out the minute and, if one is downloading, waits for it. */
   async function find(ms: number) {
     let limit: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<void>((done) => (limit = setTimeout(done, ms)))
@@ -163,7 +164,7 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   watcher = { check, find, apply, stop }
   registration.addEventListener('updatefound', onUpdateFound)
   container.addEventListener('controllerchange', onControllerChange)
-  // con la app abierta de fondo el navegador no busca: hay que hacerlo al volver
+  // with the app open in the background the browser does not check: it has to be done on return
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('online', onOnline)
   track(registration.installing)
@@ -172,18 +173,21 @@ export function watchUpdates(registration: ServiceWorkerRegistration, reload = (
   return stop
 }
 
-/** Busca una versión nueva. Sin registro no hace nada y sin señal falla en silencio. */
+/** Checks for a new version. Without a registration it does nothing and without signal it fails silently. */
 export async function checkForUpdate(): Promise<void> {
   await watcher?.check()
 }
 
-/** Busca ya una versión nueva y espera, con tope, a que quede instalada. Dice si hay una para aplicar. */
+/**
+ * Checks for a new version right now and waits, with a time limit, until it is installed. Says whether there is one to
+ * apply.
+ */
 export async function findUpdate(ms = 10_000): Promise<boolean> {
   await watcher?.find(ms)
   return state !== 'none'
 }
 
-/** Activa la versión en espera y recarga la página. */
+/** Activates the waiting version and reloads the page. */
 export function applyUpdate(): void {
   watcher?.apply()
 }
@@ -195,7 +199,7 @@ function subscribe(listener: () => void) {
 
 export const useUpdateState = (): UpdateState => useSyncExternalStore(subscribe, () => state)
 
-/** Le pide al navegador que no borre los datos de la app por falta de espacio. Nunca falla. */
+/** Asks the browser not to delete the app's data for lack of space. Never fails. */
 export async function requestPersistentStorage(): Promise<boolean> {
   try {
     return (await navigator.storage?.persist?.()) ?? false

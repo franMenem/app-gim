@@ -53,15 +53,15 @@ const openSession = async () => {
   return repos.sessions.start(routine.id, tree.days[0].id)
 }
 
-describe('el cartel de versión nueva', () => {
-  test.each(['/', '/rutina', '/comida', '/progreso', '/rutinas', '/rutinas/'])('aparece en %s', async (path) => {
+describe('the new version banner', () => {
+  test.each(['/', '/rutina', '/comida', '/progreso', '/rutinas', '/rutinas/'])('shows on %s', async (path) => {
     withNewVersion()
     at(path)
     expect(await screen.findByText(TEXT)).toBeInTheDocument()
     expect(button()).toBeInTheDocument()
   })
 
-  test.each(['/cuenta', '/cuenta/link', '/rutinas/agregar', '/historial/press', '/no-existe'])('no aparece en %s', async (path) => {
+  test.each(['/cuenta', '/cuenta/link', '/rutinas/agregar', '/historial/press', '/no-existe'])('does not show on %s', async (path) => {
     withNewVersion()
     at(path)
     await settle()
@@ -69,8 +69,8 @@ describe('el cartel de versión nueva', () => {
     expect(button()).not.toBeInTheDocument()
   })
 
-  // en Entrar la versión se aplica sola: un cartel ahí diría "Actualizando…"
-  test.each(['/', '/cuenta/link'])('sin cuenta no hay cartel en %s', async (path) => {
+  // on "Entrar" the version is applied by itself: a banner there would say "Actualizando…"
+  test.each(['/', '/cuenta/link'])('without an account there is no banner on %s', async (path) => {
     withNewVersion()
     render(
       <ReposProvider repos={repos}>
@@ -83,11 +83,11 @@ describe('el cartel de versión nueva', () => {
     for (const text of ALL_TEXTS) expect(screen.queryByText(text)).not.toBeInTheDocument()
   })
 
-  test('el lugar donde se anuncia está antes de que haya algo que decir, y no roba el foco', async () => {
+  test('the place where it is announced is there before there is anything to say, and does not steal focus', async () => {
     sw = fakeServiceWorker()
     at('/rutinas')
     await settle()
-    // el del cartel está fuera de la pantalla: Mis rutinas tiene el suyo
+    // the banner's one is outside the screen's `main`: "Mis rutinas" has its own
     const status = screen.getAllByRole('status').find((element) => !element.closest('main') && element.textContent === '')!
     expect(status).toBeDefined()
     act(() => void sw.registration.newVersion())
@@ -95,7 +95,7 @@ describe('el cartel de versión nueva', () => {
     expect(document.body).toHaveFocus()
   })
 
-  test('mientras no se sabe si hay una sesión abierta no aparece', async () => {
+  test('while it is unknown whether there is an open session it does not show', async () => {
     withNewVersion()
     vi.spyOn(repos.sessions, 'getOpen').mockReturnValue(new Promise(() => {}))
     at('/rutinas')
@@ -103,7 +103,7 @@ describe('el cartel de versión nueva', () => {
     expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
   })
 
-  test('con un entrenamiento abierto espera, y aparece al terminarlo', async () => {
+  test('with an open workout it waits, and shows on finishing it', async () => {
     withNewVersion()
     const session = await openSession()
     at('/')
@@ -114,7 +114,7 @@ describe('el cartel de versión nueva', () => {
     expect(await screen.findByText(TEXT)).toBeInTheDocument()
   })
 
-  test('tocar Actualizar muestra "Actualizando…" sin botón y manda a activar', async () => {
+  test('tapping "Actualizar" shows "Actualizando…" without a button and sends the activation', async () => {
     withNewVersion()
     const user = userEvent.setup()
     at('/rutinas')
@@ -124,7 +124,7 @@ describe('el cartel de versión nueva', () => {
     expect(sw.registration.waiting!.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   })
 
-  test('si no se activa lo dice y deja probar de nuevo', async () => {
+  test('if it does not activate it says so and lets you try again', async () => {
     withNewVersion()
     at('/rutinas')
     const update = await screen.findByRole('button', { name: 'Actualizar' })
@@ -137,12 +137,12 @@ describe('el cartel de versión nueva', () => {
     expect(sw.registration.waiting!.postMessage).toHaveBeenCalledTimes(2)
   })
 
-  test('con la base rota no dibuja nada, ni un aviso de error; al cambiar de sección vuelve a probar', async () => {
+  test('with a broken database it draws nothing, not even an error message; on changing section it tries again', async () => {
     withNewVersion()
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = vi.spyOn(repos.sessions, 'getOpen').mockRejectedValue(new Error('rota'))
+    const broken = vi.spyOn(repos.sessions, 'getOpen').mockRejectedValue(new Error('broken'))
     const user = userEvent.setup()
-    // solo el cartel: si no, la pantalla de la sección también se cae y tapa lo que hace el suyo
+    // only the banner: otherwise the section's screen also crashes and hides what the banner's does
     alone()
     await settle()
     expect(logged).toHaveBeenCalled()
@@ -154,7 +154,7 @@ describe('el cartel de versión nueva', () => {
     expect(await screen.findByText(TEXT)).toBeInTheDocument()
   })
 
-  test('deja lugar al final de la página solo cuando hay cartel', async () => {
+  test('leaves room at the end of the page only when there is a banner', async () => {
     sw = fakeServiceWorker()
     const { container } = alone()
     const space = () => container.querySelector('div[aria-hidden="true"]')

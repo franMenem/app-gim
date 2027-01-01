@@ -15,15 +15,15 @@ afterEach(() => vi.useRealTimers())
 
 const ops = async () => (await db.outbox.toArray()).map(o => [o.key, o.op]).sort()
 
-describe('repositorio de avisos', () => {
-  test('crear: queda activo, con el nombre sin espacios en las puntas y los días ordenados', async () => {
+describe('reminders repository', () => {
+  test('create: it is active, with the name trimmed and the days sorted', async () => {
     const created = await reminders.create({ name: '  Magnesio ', timeOfDay: '22:00', days: [5, 1, 5] })
     expect(created).toMatchObject({ name: 'Magnesio', timeOfDay: '22:00', days: [1, 5], isActive: true })
     expect(await reminders.get(created.id)).toEqual(created)
     expect(await ops()).toEqual([[`reminders:${created.id}`, 'put']])
   })
 
-  test('lo inválido no se guarda', async () => {
+  test('invalid input is not saved', async () => {
     for (const bad of [{ name: '   ' }, { name: 'a'.repeat(81) }, { timeOfDay: '24:00' }, { days: [] }, { days: [8] }]) {
       await expect(reminders.create({ ...draft(), ...bad })).rejects.toThrow('Aviso inválido')
     }
@@ -32,7 +32,7 @@ describe('repositorio de avisos', () => {
     expect(await db.reminders.toArray()).toEqual([created])
   })
 
-  test('listar: por hora y después nombre, con los pausados', async () => {
+  test('list: by time and then name, including paused ones', async () => {
     await reminders.create(draft('Zinc'))
     await reminders.create({ ...draft('Magnesio'), timeOfDay: '22:00' })
     const paused = await reminders.create(draft('Creatina'))
@@ -40,7 +40,7 @@ describe('repositorio de avisos', () => {
     expect((await reminders.list()).map(r => [r.name, r.isActive])).toEqual([['Creatina', false], ['Zinc', true], ['Magnesio', true]])
   })
 
-  test('cambiar, pausar y activar', async () => {
+  test('change, pause and resume', async () => {
     const created = await reminders.create(draft())
     await reminders.update(created.id, { name: 'Zinc', timeOfDay: '10:30', days: [2] })
     await reminders.setActive(created.id, false)
@@ -53,7 +53,7 @@ describe('repositorio de avisos', () => {
     await expect(reminders.setActive('no-existe', true)).rejects.toThrow('El aviso no existe')
   })
 
-  test('marcar dos veces deja uno, conserva la primera hora y el nombre que tenía', async () => {
+  test('marking twice leaves one, keeps the first time and the name it had', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-28T09:01:00.000Z'))
     const created = await reminders.create(draft())
@@ -69,7 +69,7 @@ describe('repositorio de avisos', () => {
     await expect(reminders.markTaken(created.id, '2026-02-30')).rejects.toThrow('Día inválido')
   })
 
-  test('deshacer borra lo tomado y lo anota; sin nada que deshacer no anota', async () => {
+  test('undo deletes the taken log and records it; with nothing to undo it records nothing', async () => {
     const created = await reminders.create(draft())
     await reminders.markTaken(created.id, DAY)
     await db.outbox.clear()
@@ -81,7 +81,7 @@ describe('repositorio de avisos', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  test('borrar el aviso no borra lo tomado', async () => {
+  test('deleting the reminder does not delete the taken log', async () => {
     const created = await reminders.create(draft())
     const log = await reminders.markTaken(created.id, DAY)
     await db.outbox.clear()
@@ -92,14 +92,14 @@ describe('repositorio de avisos', () => {
     expect(await ops()).toEqual([[`reminders:${created.id}`, 'delete']])
   })
 
-  test('lo tomado de un día y de un mes', async () => {
+  test('the taken log of a day and of a month', async () => {
     const created = await reminders.create(draft())
     for (const day of ['2026-11-30', '2026-12-01', '2026-12-28', '2026-12-31', '2027-01-01']) await reminders.markTaken(created.id, day)
     expect((await reminders.logsForDay(DAY)).map(l => l.day)).toEqual([DAY])
     expect((await reminders.logsForMonth('2026-12')).map(l => l.day)).toEqual(['2026-12-01', '2026-12-28', '2026-12-31'])
   })
 
-  test('qué avisos tienen algo sin subir: propio o de lo tomado, también borrado', async () => {
+  test('which reminders have something not uploaded: their own or in the taken log, deletions too', async () => {
     const [a, b, c] = [await reminders.create(draft('a')), await reminders.create(draft('b')), await reminders.create(draft('c'))]
     await db.outbox.clear()
     expect(await reminders.unsyncedIds()).toEqual([])
@@ -111,14 +111,14 @@ describe('repositorio de avisos', () => {
   })
 })
 
-describe('no más de 50 activos', () => {
+describe('no more than 50 active', () => {
   async function fill(count: number): Promise<string[]> {
     const ids: string[] = []
     for (let i = 0; i < count; i++) ids.push((await reminders.create(draft(`a${i}`))).id)
     return ids
   }
 
-  test('crear o activar el 51 falla; pausado sí, y pausar libera lugar', async () => {
+  test('creating or activating the 51st fails; a paused one does not, and pausing frees a slot', async () => {
     const ids = await fill(50)
     await expect(reminders.create(draft('de más'))).rejects.toBeInstanceOf(ReminderLimitError)
     expect(await db.reminders.count()).toBe(50)
@@ -132,7 +132,7 @@ describe('no más de 50 activos', () => {
     expect((await reminders.get(paused.id))!.isActive).toBe(true)
   })
 
-  test('si la sincronización dejó más de 50, cambiar uno activo falla y pausarlo no', async () => {
+  test('if sync left more than 50, changing an active one fails and pausing it does not', async () => {
     const ids = await fill(50)
     const extra = { ...(await reminders.get(ids[0]))!, id: 'de-otro-telefono' }
     await db.reminders.add(extra)

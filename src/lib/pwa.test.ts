@@ -7,15 +7,15 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'storage')
 })
 
-describe('almacenamiento persistente', () => {
-  test('pide persistencia y devuelve lo que responde el navegador', async () => {
+describe('persistent storage', () => {
+  test('asks for persistence and returns what the browser answers', async () => {
     const persist = vi.fn().mockResolvedValue(true)
     Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist } })
     expect(await requestPersistentStorage()).toBe(true)
     expect(persist).toHaveBeenCalledTimes(1)
   })
 
-  test('sin soporte, o si el navegador falla, devuelve false', async () => {
+  test('without support, or if the browser fails, returns false', async () => {
     Object.defineProperty(navigator, 'storage', { configurable: true, value: undefined })
     expect(await requestPersistentStorage()).toBe(false)
     Object.defineProperty(navigator, 'storage', { configurable: true, value: { persist: () => Promise.reject(new Error('no')) } })
@@ -23,10 +23,10 @@ describe('almacenamiento persistente', () => {
   })
 })
 
-describe('saber si hay versión nueva', () => {
+describe('detecting a new version', () => {
   let stop = () => {}
   afterEach(() => {
-    cleanup() // antes de soltar el registro: que no quede nadie mirando el estado
+    cleanup() // before releasing the registration: so that nobody is left watching the state
     stop()
     vi.useRealTimers()
   })
@@ -38,30 +38,30 @@ describe('saber si hay versión nueva', () => {
     return { ...sw, state: () => result.current }
   }
 
-  test('sin nada en espera no hay versión nueva', () => {
+  test('with nothing waiting there is no new version', () => {
     const { state } = start()
     expect(state()).toBe('none')
   })
 
-  test('ya había una en espera al registrar', () => {
+  test('one was already waiting at registration', () => {
     const { state } = start({ setup: (r) => void r.newVersion() })
     expect(state()).toBe('waiting')
   })
 
-  test('ya se estaba instalando al registrar', () => {
+  test('one was already installing at registration', () => {
     const { registration, state } = start({ setup: (r) => void r.install() })
     expect(state()).toBe('none')
     act(() => registration.installed())
     expect(state()).toBe('waiting')
   })
 
-  test('aparece después', () => {
+  test('shows up later', () => {
     const { registration, state } = start()
     act(() => void registration.newVersion())
     expect(state()).toBe('waiting')
   })
 
-  test('la primera instalación no cuenta como actualización', () => {
+  test('the first install does not count as an update', () => {
     const { registration, state } = start({ controlled: false, setup: (r) => void r.install() })
     act(() => registration.installed())
     expect(state()).toBe('none')
@@ -69,7 +69,7 @@ describe('saber si hay versión nueva', () => {
     expect(state()).toBe('none')
   })
 
-  test('una descarga fallida no se cuenta, y la siguiente buena sí', () => {
+  test('a failed download is not counted, and the next good one is', () => {
     const { registration, state } = start()
     act(() => {
       registration.install()
@@ -80,14 +80,14 @@ describe('saber si hay versión nueva', () => {
     expect(state()).toBe('waiting')
   })
 
-  test('si la que esperaba deja de estar, no queda nada que actualizar', async () => {
+  test('if the waiting one is gone, there is nothing left to update', async () => {
     const { registration, state } = start({ setup: (r) => void r.newVersion() })
     registration.waiting = null
     await act(() => checkForUpdate())
     expect(state()).toBe('none')
   })
 
-  test('Actualizar le avisa a la que espera y recarga cuando queda activada', () => {
+  test('"Actualizar" tells the waiting one and reloads once it is activated', () => {
     const { registration, reload, state } = start()
     let worker!: ReturnType<typeof registration.newVersion>
     act(() => void (worker = registration.newVersion()))
@@ -99,7 +99,7 @@ describe('saber si hay versión nueva', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('aplicando, ni otro toque ni otra mirada cambian nada', async () => {
+  test('while applying, neither another tap nor another check changes anything', async () => {
     const { registration, state } = start({ setup: (r) => void r.newVersion() })
     const worker = registration.waiting!
     act(() => applyUpdate())
@@ -110,7 +110,7 @@ describe('saber si hay versión nueva', () => {
     expect(state()).toBe('applying')
   })
 
-  test('findUpdate busca aunque haya mirado recién, y espera a que termine de instalarse', async () => {
+  test('findUpdate checks even if it just looked, and waits for the install to finish', async () => {
     const { registration, state } = start()
     await act(() => checkForUpdate())
     registration.update.mockImplementation(async () => void registration.install())
@@ -124,14 +124,14 @@ describe('saber si hay versión nueva', () => {
     expect(registration.update).toHaveBeenCalledTimes(2)
   })
 
-  test('findUpdate sin versión nueva o sin señal dice que no', async () => {
+  test('findUpdate with no new version or offline says no', async () => {
     const { registration } = start()
     expect(await findUpdate()).toBe(false)
-    registration.update.mockRejectedValue(new Error('sin señal'))
+    registration.update.mockRejectedValue(new Error('offline'))
     expect(await findUpdate()).toBe(false)
   })
 
-  test('findUpdate no espera más de 10 segundos', async () => {
+  test('findUpdate waits no more than 10 seconds', async () => {
     vi.useFakeTimers()
     const { registration } = start()
     registration.update.mockImplementation(async () => void registration.install())
@@ -155,24 +155,24 @@ describe('saber si hay versión nueva', () => {
     return { ...sw, worker }
   }
 
-  test('a los 15 segundos sin activarse falla', () => {
+  test('fails after 15 seconds without activating', () => {
     failedApply()
   })
 
-  test('fallida, al mirar sigue la misma: sigue fallida', async () => {
+  test('failed, on checking the same one is still there: stays failed', async () => {
     const { state } = failedApply()
     await act(() => checkForUpdate())
     expect(state()).toBe('failed')
   })
 
-  test('fallida, probar de nuevo con una en espera vuelve a aplicar', () => {
+  test('failed, retrying with one waiting applies again', () => {
     const { worker, state } = failedApply()
     act(() => applyUpdate())
     expect(state()).toBe('applying')
     expect(worker.postMessage).toHaveBeenCalledTimes(2)
   })
 
-  test('fallida, probar de nuevo sin ninguna en espera la saca y busca', () => {
+  test('failed, retrying with none waiting clears it and checks', () => {
     const { registration, state, reload } = failedApply()
     registration.waiting = null
     act(() => applyUpdate())
@@ -181,26 +181,26 @@ describe('saber si hay versión nueva', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  test('fallida, al mirar ya no hay ninguna: se saca', async () => {
+  test('failed, on checking there is none left: it is cleared', async () => {
     const { registration, state } = failedApply()
     registration.waiting = null
     await act(() => checkForUpdate())
     expect(state()).toBe('none')
   })
 
-  test('fallida, aparece otra versión: se vuelve a ofrecer', () => {
+  test('failed, another version shows up: it is offered again', () => {
     const { registration, state } = failedApply()
     act(() => void registration.newVersion())
     expect(state()).toBe('waiting')
   })
 
-  test('fallida, si se activa tarde recarga igual', () => {
+  test('failed, if it activates late it reloads anyway', () => {
     const { registration, reload } = failedApply()
     act(() => registration.activate())
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('hay un tope de una búsqueda por minuto', async () => {
+  test('there is a limit of one check per minute', async () => {
     vi.useFakeTimers()
     const { registration } = start()
     await checkForUpdate()
@@ -212,16 +212,16 @@ describe('saber si hay versión nueva', () => {
     expect(registration.update).toHaveBeenCalledTimes(2)
   })
 
-  test('una búsqueda fallida no gasta el tope, ni se nota', async () => {
+  test('a failed check does not use up the limit, and goes unnoticed', async () => {
     const { registration, state } = start()
-    registration.update.mockRejectedValueOnce(new TypeError('sin señal'))
+    registration.update.mockRejectedValueOnce(new TypeError('offline'))
     await expect(checkForUpdate()).resolves.toBeUndefined()
     await checkForUpdate()
     expect(registration.update).toHaveBeenCalledTimes(2)
     expect(state()).toBe('none')
   })
 
-  test('una descarga que falla a mitad de camino tampoco gasta el tope', async () => {
+  test('a download that fails halfway does not use up the limit either', async () => {
     const { registration } = start()
     await checkForUpdate()
     act(() => {
@@ -232,7 +232,7 @@ describe('saber si hay versión nueva', () => {
     expect(registration.update).toHaveBeenCalledTimes(2)
   })
 
-  test('ni si falla antes de que termine la búsqueda', async () => {
+  test('nor if it fails before the check finishes', async () => {
     const { registration } = start()
     registration.update.mockImplementationOnce(async () => {
       registration.install()
@@ -243,7 +243,7 @@ describe('saber si hay versión nueva', () => {
     expect(registration.update).toHaveBeenCalledTimes(2)
   })
 
-  test('que una versión en espera sea reemplazada por otra no es una falla: el tope sigue', async () => {
+  test('a waiting version being replaced by another is not a failure: the limit stays', async () => {
     const { registration } = start({ setup: (r) => void r.newVersion() })
     await checkForUpdate()
     act(() => void registration.newVersion())
@@ -251,7 +251,7 @@ describe('saber si hay versión nueva', () => {
     expect(registration.update).toHaveBeenCalledTimes(1)
   })
 
-  test('dos búsquedas a la vez hacen un solo pedido', async () => {
+  test('two checks at once make a single request', async () => {
     const { registration } = start()
     let finish!: () => void
     registration.update.mockReturnValueOnce(new Promise<undefined>((resolve) => void (finish = () => resolve(undefined))))
@@ -261,32 +261,32 @@ describe('saber si hay versión nueva', () => {
     await Promise.all(both)
   })
 
-  test('si ese pedido falla, la siguiente búsqueda hace otro', async () => {
+  test('if that request fails, the next check makes another', async () => {
     const { registration } = start()
-    registration.update.mockRejectedValueOnce(new TypeError('sin señal'))
+    registration.update.mockRejectedValueOnce(new TypeError('offline'))
     await Promise.all([checkForUpdate(), checkForUpdate()])
     expect(registration.update).toHaveBeenCalledTimes(1)
     await checkForUpdate()
     expect(registration.update).toHaveBeenCalledTimes(2)
   })
 
-  test('aunque el tope no deje buscar, se mira si hay una en espera', async () => {
+  test('even if the limit does not allow checking, it looks for one waiting', async () => {
     const { registration, state } = start()
     await checkForUpdate()
-    // sin eventos: como si el navegador no hubiera avisado
+    // no events: as if the browser had not notified
     registration.waiting = activeWorker()
     await act(() => checkForUpdate())
     expect(registration.update).toHaveBeenCalledTimes(1)
     expect(state()).toBe('waiting')
   })
 
-  test('sin registro no hace nada', async () => {
+  test('without a registration it does nothing', async () => {
     await expect(checkForUpdate()).resolves.toBeUndefined()
     expect(() => applyUpdate()).not.toThrow()
     expect(renderHook(() => useUpdateState()).result.current).toBe('none')
   })
 
-  test('busca al volver a verse la app y al recuperar la señal, no al esconderse', async () => {
+  test('checks when the app becomes visible again, not when hidden', async () => {
     const { registration } = start()
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     document.dispatchEvent(new Event('visibilitychange'))
@@ -297,25 +297,25 @@ describe('saber si hay versión nueva', () => {
     visibility.mockRestore()
   })
 
-  test('al recuperar la señal busca', () => {
+  test('checks when back online', () => {
     const { registration } = start()
     window.dispatchEvent(new Event('online'))
     expect(registration.update).toHaveBeenCalledTimes(1)
   })
 
-  test('cuando cambia el service worker de una página que ya tenía uno, recarga', () => {
+  test('when the service worker of a page that already had one changes, it reloads', () => {
     const { container, reload } = start()
     container.dispatchEvent(new Event('controllerchange'))
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('en la primera instalación, que aparezca un service worker no recarga', () => {
+  test('on the first install, a service worker appearing does not reload', () => {
     const { container, reload } = start({ controlled: false })
     container.dispatchEvent(new Event('controllerchange'))
     expect(reload).not.toHaveBeenCalled()
   })
 
-  test('con los dos avisos juntos recarga una sola vez', () => {
+  test('with both signals together it reloads only once', () => {
     const { registration, container, reload } = start({ setup: (r) => void r.newVersion() })
     act(() => applyUpdate())
     act(() => {
@@ -325,7 +325,7 @@ describe('saber si hay versión nueva', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('página sin service worker: si la nueva se activa sola, Actualizar recarga directo', () => {
+  test('page without a service worker: if the new one activates by itself, "Actualizar" reloads right away', () => {
     const { registration, reload, state } = start({ controlled: false, setup: (r) => void r.install() })
     act(() => {
       registration.installed()
@@ -341,7 +341,7 @@ describe('saber si hay versión nueva', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('página sin service worker con una en espera: Actualizar recarga cuando se activa', () => {
+  test('page without a service worker with one waiting: "Actualizar" reloads when it activates', () => {
     const { registration, reload } = start({ controlled: false, setup: (r) => void r.install() })
     act(() => {
       registration.installed()

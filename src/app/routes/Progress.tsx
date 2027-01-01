@@ -11,7 +11,7 @@ import { formatDayMonth, formatShortDate, plural } from '../../lib/format'
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 const listClass = 'm-0 flex list-none flex-col divide-y divide-line rounded-2xl border border-line bg-surface p-0'
 const EMPTY = 'Cuando anotes pesos en tus series, acá vas a ver cómo progresa cada ejercicio.'
-const HIDDEN_ID = 'sin-pesos'
+const HIDDEN_ID = 'no-weights'
 
 function changeText({ diffKg, since }: NonNullable<ProgressRow['change']>): string {
   const date = formatDayMonth(since)
@@ -19,7 +19,7 @@ function changeText({ diffKg, since }: NonNullable<ProgressRow['change']>): stri
   return `${diffKg > 0 ? '+' : '−'}${formatWeight(Math.abs(diffKg))} kg desde el ${date}`
 }
 
-/** `unread`: sin poder leer el perfil no se ofrece cargar un RM. */
+/** `unread`: without being able to read the profile, entering a 1RM is not offered. */
 function Row({ row, unread }: { row: ProgressRow; unread: boolean }) {
   return (
     <li>
@@ -47,7 +47,7 @@ function Row({ row, unread }: { row: ProgressRow; unread: boolean }) {
   )
 }
 
-/** Con alguna carrera anotada: la semana, y la entrada a Carrera. */
+/** With some run logged: the week, and the way into "Carrera". */
 function RunsCard() {
   const runs = useRuns()
   const today = useToday()
@@ -84,7 +84,7 @@ export function Progress() {
   )
 
   const empty = groups !== undefined && !groups.inRoutine.length && !groups.others.length
-  // con la cuenta recién entrada, vacío puede ser que todavía no bajó nada
+  // with the account just signed in, empty may mean that nothing has been downloaded yet
   const waiting = empty && (firstSync === undefined || firstSync === 'waiting')
   const hidden = groups?.withoutWeights ?? []
   const unread = body?.of('').body === 'unknown'
@@ -102,8 +102,8 @@ export function Progress() {
         ) : (
           <>
             {empty && <p className="m-0 rounded-2xl border border-line bg-surface p-4 text-muted">{EMPTY}</p>}
-            <Group id="progreso-rutina" title="En tu rutina" rows={groups.inRoutine} unread={unread} />
-            <Group id="progreso-otros" title={tree ? 'Otros que hiciste' : 'Tus ejercicios'} rows={groups.others} unread={unread} />
+            <Group id="progress-routine" title="En tu rutina" rows={groups.inRoutine} unread={unread} />
+            <Group id="progress-others" title={tree ? 'Otros que hiciste' : 'Tus ejercicios'} rows={groups.others} unread={unread} />
           </>
         )}
 

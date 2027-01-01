@@ -10,7 +10,7 @@ import { repos, resetDb } from '../test/renderScreen'
 const estimate: Estimate = { kg: 64, weightKg: 55, reps: 5, doneAt: '2026-12-27T12:00:00.000Z', rough: false }
 const ROUGH = 'Con más de 10 repeticiones el cálculo es menos preciso.'
 
-/** Como si la hoja llevara abierta lo suficiente para responder. */
+/** As if the sheet had been open long enough to answer. */
 function afterDoubleTap() {
   const now = Date.now.bind(Date)
   vi.spyOn(Date, 'now').mockImplementation(() => now() + DOUBLE_TAP_MS)
@@ -35,8 +35,8 @@ const save = () => screen.getByRole('button', { name: 'Guardar RM' })
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
 
-describe('hoja del RM', () => {
-  test('tiene título, explicación, foco en el campo y es un diálogo modal', () => {
+describe('1RM bottom sheet', () => {
+  test('has a title, explanation, focus on the field and is a modal dialog', () => {
     const { dialog, input } = setup()
     expect(dialog).toHaveAccessibleName('Tu RM de Back Squat')
     expect(dialog).toHaveAttribute('aria-modal', 'true')
@@ -46,25 +46,25 @@ describe('hoja del RM', () => {
     expect(screen.queryByText(/Estimado con/)).not.toBeInTheDocument()
   })
 
-  test('con propuesta trae el estimado, aunque ya haya un RM', () => {
+  test('with a suggestion it brings the estimate, even if there is already a 1RM', () => {
     const { input } = setup({ estimate, currentKg: 61 })
     expect(input).toHaveValue('64')
     expect(screen.getByText('Estimado con 55 kg × 5')).toBeInTheDocument()
     expect(screen.queryByText(ROUGH)).not.toBeInTheDocument()
   })
 
-  test('una estimación con muchas repeticiones avisa que es menos precisa', () => {
+  test('an estimate with many reps warns it is less precise', () => {
     setup({ estimate: { ...estimate, reps: 12, rough: true } })
     expect(screen.getByText('Estimado con 55 kg × 12')).toBeInTheDocument()
     expect(screen.getByText(ROUGH)).toBeInTheDocument()
   })
 
-  test('sin estimación trae el RM vigente con coma', () => {
+  test('without an estimate it brings the current 1RM with a decimal comma', () => {
     const { input } = setup({ currentKg: 72.5 })
     expect(input).toHaveValue('72,5')
   })
 
-  test.each(['', 'abc', '0', '1001'])('%j no se guarda', async (text) => {
+  test.each(['', 'abc', '0', '1001'])('%j is not saved', async (text) => {
     const { user, input, onClose } = setup()
     if (text) await user.type(input, text)
     await user.click(save())
@@ -73,14 +73,14 @@ describe('hoja del RM', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  test('guardar el estimado sin tocarlo lo marca como estimado y cierra', async () => {
+  test('saving the estimate untouched marks it as estimated and closes', async () => {
     const { user, onClose } = setup({ estimate })
     await user.click(save())
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(await saved()).toMatchObject([{ exerciseName: 'Back Squat', weightKg: 64, source: 'estimated' }])
   })
 
-  test('cambiar el número lo marca como a mano', async () => {
+  test('changing the number marks it as entered by hand', async () => {
     const { user, input, onClose } = setup({ estimate })
     await user.clear(input)
     await user.type(input, '66,5')
@@ -89,7 +89,7 @@ describe('hoja del RM', () => {
     expect(await saved()).toMatchObject([{ weightKg: 66.5, source: 'manual' }])
   })
 
-  test('acepta 1000', async () => {
+  test('accepts 1000', async () => {
     const { user, input, onClose } = setup()
     await user.type(input, '1000')
     await user.click(save())
@@ -97,7 +97,7 @@ describe('hoja del RM', () => {
     expect((await saved())[0].weightKg).toBe(1000)
   })
 
-  test('un toque doble guarda una sola fila', async () => {
+  test('a double tap saves a single row', async () => {
     const { user, onClose } = setup({ estimate })
     await user.dblClick(save())
     await waitFor(() => expect(onClose).toHaveBeenCalled())
@@ -106,7 +106,7 @@ describe('hoja del RM', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('recién abierta ignora guardar y el toque afuera: es el segundo toque del gesto que la abrió', async () => {
+  test('just opened it ignores saving and tapping outside: it is the second tap of the gesture that opened it', async () => {
     const { user, onClose, backdrop } = setup({ estimate }, { justOpened: true })
     await user.click(save())
     await user.click(backdrop)
@@ -119,7 +119,7 @@ describe('hoja del RM', () => {
     expect(await saved()).toHaveLength(1)
   })
 
-  test.each(['61', '61,0'])('guardar el RM vigente sin cambiarlo (%s) solo cierra: no crea otra fila', async (typed) => {
+  test.each(['61', '61,0'])('saving the current 1RM unchanged (%s) only closes: it does not create another row', async (typed) => {
     const { user, input, onClose } = setup({ currentKg: 61 })
     await user.clear(input)
     await user.type(input, typed)
@@ -128,8 +128,8 @@ describe('hoja del RM', () => {
     expect(await saved()).toEqual([])
   })
 
-  test('si no se puede guardar avisa, no se cierra y deja reintentar', async () => {
-    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('sin espacio'))
+  test('if it cannot be saved it warns, does not close and lets you retry', async () => {
+    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('no space'))
     const { user, onClose } = setup({ estimate })
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el RM. Probá de nuevo.')
@@ -139,7 +139,7 @@ describe('hoja del RM', () => {
     expect(add).toHaveBeenCalledTimes(2)
   })
 
-  test('muestra el efecto en la carga y lo actualiza mientras se escribe', async () => {
+  test('shows the effect on the load and updates it while typing', async () => {
     const { user, input } = setup({ estimate, currentKg: 61, targetLoads: ['Sem 1-2: 75%'], week: 1 })
     expect(screen.getByText('Tu carga de esta semana (75%) pasa de 45 a 47,5 kg.')).toBeInTheDocument()
     await user.clear(input)
@@ -151,7 +151,7 @@ describe('hoja del RM', () => {
     expect(screen.queryByText(/Tu carga/)).not.toBeInTheDocument()
   })
 
-  test('al cerrarse devuelve el foco al botón que la abrió, si sigue en pantalla', async () => {
+  test('on closing it returns focus to the button that opened it, if still on screen', async () => {
     const opener = document.body.appendChild(document.createElement('button'))
     const gone = document.body.appendChild(document.createElement('button'))
     const sheet = (
@@ -170,7 +170,7 @@ describe('hoja del RM', () => {
     opener.remove()
   })
 
-  test('se cierra con Escape, con Cancelar y tocando afuera si no se escribió nada', async () => {
+  test('closes with Escape, with "Cancelar" and by tapping outside if nothing was typed', async () => {
     const { user, input, backdrop, onClose } = setup({ estimate })
     await user.click(backdrop)
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))

@@ -1,4 +1,4 @@
-/** Con qué base y contra qué servidor trabaja la cuenta. Sin `CloudProvider`, los de la app. */
+/** Which database and which server the account works with. Without `CloudProvider`, the app's. */
 import { createContext, useContext } from 'react'
 import { createAccountsApi, type AccountsApi } from './accounts/client'
 import type { Account } from './accounts/device'
@@ -18,7 +18,7 @@ const api = createSyncApi(post)
 const phone = createPhoneReminders({
   accountId: dbAccount?.id,
   api: createRemindersApi(post),
-  // sincronizar lo anota y Cuenta pide la contraseña
+  // syncing records it and "Cuenta" asks for the password
   onNoAccess: () => void syncNow(db, api).catch(() => undefined),
 })
 

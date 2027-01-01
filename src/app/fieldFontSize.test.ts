@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
-/** iOS Safari hace zoom al enfocar un campo con menos de 16 px de fuente: todos tienen que declarar 16 px o más. */
+/** iOS Safari zooms in on focusing a field with a font under 16 px: they all have to declare 16 px or more. */
 const BIG_ENOUGH = /(?:^|[\s"'`{])text-(?:base|lg|xl|2xl|3xl|4xl|\[(?:1[6-9]|[2-9]\d)px\])(?=[\s"'`}]|$)/
 
 function sourceFiles(dir: string): string[] {
@@ -13,7 +13,7 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-/** Texto de cada etiqueta `<input …>`, `<select …>` o `<textarea …>` (respeta las llaves de JSX). */
+/** Text of each `<input …>`, `<select …>` or `<textarea …>` tag (respects JSX braces). */
 function fieldTags(source: string): string[] {
   const tags: string[] = []
   for (const match of source.matchAll(/<(input|select|textarea)\b/g)) {
@@ -30,7 +30,7 @@ function fieldTags(source: string): string[] {
   return tags
 }
 
-test('todo campo de la app tiene al menos 16 px de fuente', () => {
+test('every field in the app has a font of at least 16 px', () => {
   const offenders: string[] = []
   let checked = 0
   for (const file of sourceFiles('src')) {
@@ -48,7 +48,7 @@ test('todo campo de la app tiene al menos 16 px de fuente', () => {
   expect(offenders).toEqual([])
 })
 
-test('la hoja de estilos fija 16 px en los campos como red de seguridad', () => {
+test('the stylesheet sets 16 px on fields as a safety net', () => {
   const css = readFileSync('src/index.css', 'utf8')
   expect(css).toMatch(/input,\s*select,\s*textarea\s*\{[^}]*font-size:\s*16px/)
 })

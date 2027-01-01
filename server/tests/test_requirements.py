@@ -1,4 +1,4 @@
-"""Producción instala `api/requirements.txt`; las pruebas, `uv.lock`. Tienen que ser las mismas versiones."""
+"""Production installs `api/requirements.txt`; the tests, `uv.lock`. They have to be the same versions."""
 
 import subprocess
 from pathlib import Path
@@ -12,10 +12,10 @@ def packages(text: str) -> set[str]:
     return {line for line in lines if line and not line.startswith("#")}
 
 
-def test_produccion_instala_las_versiones_probadas():
+def test_production_installs_the_tested_versions():
     locked = subprocess.run(EXPORT.split(), cwd=ROOT, capture_output=True, text=True)
     assert locked.returncode == 0, locked.stderr
     installed = packages((ROOT / "api/requirements.txt").read_text())
     assert installed == packages(locked.stdout), (
-        f"api/requirements.txt no coincide con uv.lock. Se arregla con:\n{EXPORT} --output-file api/requirements.txt"
+        f"api/requirements.txt does not match uv.lock. Fix it with:\n{EXPORT} --output-file api/requirements.txt"
     )

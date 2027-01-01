@@ -1,6 +1,6 @@
 /**
- * Un registro de service worker de mentira (jsdom no trae): las versiones pasan por los mismos estados que en el
- * navegador y avisan con los mismos eventos. `install` baja una, `installed` la deja en espera y `activate` la activa.
+ * A fake service worker registration (jsdom has none): versions go through the same states as in the browser and
+ * notify with the same events. `install` downloads one, `installed` leaves it waiting and `activate` activates it.
  */
 import { vi } from 'vitest'
 import { watchUpdates } from '../lib/pwa'
@@ -37,7 +37,7 @@ export class FakeRegistration extends EventTarget {
     worker.become('installed')
   }
 
-  /** La descarga se cortó: esa versión se descarta. */
+  /** The download was cut off: that version is discarded. */
   failInstall() {
     const worker = this.installing!
     this.installing = null
@@ -54,7 +54,7 @@ export class FakeRegistration extends EventTarget {
     worker.become('activated')
   }
 
-  /** Una versión nueva lista y en espera. */
+  /** A new version ready and waiting. */
   newVersion(): FakeWorker {
     const worker = this.install()
     this.installed()
@@ -65,8 +65,8 @@ export class FakeRegistration extends EventTarget {
 export const activeWorker = () => Object.assign(new FakeWorker(), { state: 'activated' as const })
 
 /**
- * `controlled`: la página ya tenía service worker (no es la de la primera instalación). `setup` prepara el registro
- * antes de que la app lo mire.
+ * `controlled`: the page already had a service worker (it is not the one from the first install). `setup` prepares the
+ * registration before the app looks at it.
  */
 export function fakeServiceWorker({ controlled = true, setup }: {
   controlled?: boolean; setup?: (registration: FakeRegistration) => void

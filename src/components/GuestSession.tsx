@@ -1,6 +1,6 @@
 /**
- * El entrenamiento que quedó abierto sin cuenta. La pantalla del día ya no se ve sin entrar, así que desde Entrar se
- * lo termina o se lo descarta.
+ * The workout that was left open without an account. The day screen can no longer be seen without signing in, so from
+ * "Entrar" it is finished or discarded.
  */
 import { useEffect, useRef, useState } from 'react'
 import type { GuestSpace } from '../data/hooks'
@@ -10,14 +10,14 @@ import { DOUBLE_TAP_MS } from '../lib/touch'
 import { box, outline, primary, warnBox } from './accountStyles'
 import { FAILED } from './cloudTexts'
 
-/** `id`: el del texto que explica por qué no se puede entrar. */
+/** `id`: the one of the text that explains why one cannot sign in. */
 export function GuestSession({ session, id }: { session: NonNullable<GuestSpace['open']>; id: string }) {
   const { sessions, meta } = useRepos()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const working = useRef(false) // dos toques seguidos llegan antes de que la pantalla se redibuje
-  // al cancelar la confirmación el botón tocado desaparece: el foco vuelve a "Descartarlo"
+  const working = useRef(false) // two quick taps arrive before the screen re-renders
+  // on cancelling the confirmation the tapped button disappears: the focus goes back to "Descartarlo"
   const discardButton = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
   useEffect(() => {
@@ -51,7 +51,7 @@ export function GuestSession({ session, id }: { session: NonNullable<GuestSpace[
         <p className="m-0 text-sm text-powersoft">Terminá o descartá el entrenamiento antes de entrar.</p>
       </div>
       {session.sets === 0 ? (
-        // sin `withSets`: si mientras tanto se anotó una serie, no se borra
+        // without `withSets`: if a set was logged meanwhile, it is not deleted
         <button type="button" disabled={busy} onClick={() => void close(() => sessions.discard(session.id))} className={outline}>
           Descartarlo
         </button>
@@ -83,15 +83,15 @@ function ConfirmDiscard({ text, busy, onCancel, onConfirm }: {
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
-  // aparece donde estaba "Descartarlo": el segundo toque de un toque doble no puede confirmar
+  // it appears where "Descartarlo" was: the second tap of a double tap cannot confirm
   const shownAt = useRef(Date.now())
   const confirm = () => {
     if (Date.now() - shownAt.current >= DOUBLE_TAP_MS) onConfirm()
   }
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="descartar-sin-cuenta" className={box}>
-      <p id="descartar-sin-cuenta" className="m-0 text-sm font-semibold">{text}</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="discard-guest" className={box}>
+      <p id="discard-guest" className="m-0 text-sm font-semibold">{text}</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={busy} onClick={onCancel} className={outline}>Cancelar</button>
         <button type="button" disabled={busy} onClick={confirm} className={primary}>Sí, descartarlo</button>

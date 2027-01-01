@@ -19,9 +19,9 @@ function renderHome() {
   return renderScreen('/', { '/': <Home />, '/dia/:dayId': <div>Pantalla del día</div>, '/rutinas': <div>Pantalla de rutinas</div>, '/rutinas/agregar': <div>Pantalla de agregar</div> })
 }
 
-/** Deja una sesión terminada hace `daysAgo` días (el reloj solo se congela mientras se siembra). */
+/** Leaves a session finished `daysAgo` days ago (the clock is frozen only while seeding). */
 async function finishedSession(routine: Routine, dayId: string, daysAgo: number) {
-  // termina hace `daysAgo` días justos: si se sumara después, entre las 23 y las 24 caería en el día siguiente
+  // it ends exactly `daysAgo` days ago: if added afterwards, between 23:00 and 24:00 it would fall on the next day
   const finishedAt = Date.now() - daysAgo * DAY_MS
   const at = finishedAt - 60 * 60 * 1000
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -46,7 +46,7 @@ beforeEach(async () => {
   ;({ routine, tree } = await seedRoutine())
 })
 
-describe('sesión abierta sin su día', () => {
+describe('open session without its day', () => {
   async function openSessionWithDeletedDay() {
     const session = await repos.sessions.start(routine.id, tree.days[0].id)
     await db.routineItems.where('dayId').equals(tree.days[0].id).delete()
@@ -54,7 +54,7 @@ describe('sesión abierta sin su día', () => {
     return session
   }
 
-  test('avisa que la sesión ya no tiene su día y ofrece cerrarla, sin ofrecer Seguir', async () => {
+  test('warns that the session no longer has its day and offers to close it, without offering "Seguir"', async () => {
     await openSessionWithDeletedDay()
     renderHome()
     expect(await screen.findByText('La sesión abierta ya no tiene su día en la rutina')).toBeInTheDocument()
@@ -63,7 +63,7 @@ describe('sesión abierta sin su día', () => {
     expect(screen.queryByRole('link', { name: /Seguir/ })).not.toBeInTheDocument()
   })
 
-  test('Cerrar esta sesión la termina sin dolor ni nota y Inicio vuelve a la normalidad', async () => {
+  test('"Cerrar esta sesión" finishes it without pain or note and Home goes back to normal', async () => {
     const session = await openSessionWithDeletedDay()
     const { user } = renderHome()
     await user.click(await screen.findByRole('button', { name: 'Cerrar esta sesión' }))
@@ -76,9 +76,9 @@ describe('sesión abierta sin su día', () => {
     expect(closed && 'notes' in closed).toBe(false)
   })
 
-  test('si no se puede cerrar, lo avisa', async () => {
+  test('if it cannot be closed, it warns', async () => {
     await openSessionWithDeletedDay()
-    vi.spyOn(repos.sessions, 'finish').mockRejectedValue(new Error('falla'))
+    vi.spyOn(repos.sessions, 'finish').mockRejectedValue(new Error('failure'))
     const { user } = renderHome()
     await user.click(await screen.findByRole('button', { name: 'Cerrar esta sesión' }))
     expect(await screen.findByText('No se pudo cerrar la sesión. Probá de nuevo.')).toBeInTheDocument()
@@ -86,14 +86,14 @@ describe('sesión abierta sin su día', () => {
   })
 })
 
-describe('Inicio', () => {
-  test('sugiere el día siguiente al último terminado y Empezar abre la sesión de ese día', async () => {
+describe('Home', () => {
+  test('suggests the day after the last finished one, and "Empezar" opens the session of that day', async () => {
     await finishedSession(routine, tree.days[0].id, 2)
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     expect(await screen.findByText('Te toca')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Martes' })).toBeInTheDocument()
-    expect(screen.getAllByText(/^2 ejercicios/)).toHaveLength(2) // tarjeta (con "el último fue") y fila de la lista
+    expect(screen.getAllByText(/^2 ejercicios/)).toHaveLength(2) // card (with "el último fue") and list row
     expect(screen.getByText(/2 ejercicios · el último fue/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Empezar martes' }))
@@ -101,17 +101,17 @@ describe('Inicio', () => {
     await screen.findByText('Pantalla del día')
     const open = await repos.sessions.getOpen()
     expect(open?.dayId).toBe(tree.days[1].id)
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
   })
 
-  test('sin sesiones sugiere el primer día y no muestra "el último fue"', async () => {
+  test('without sessions it suggests the first day and does not show "el último fue"', async () => {
     renderHome()
     expect(await screen.findByRole('button', { name: 'Empezar lunes' })).toBeInTheDocument()
-    expect(screen.getAllByText('3 ejercicios')).toHaveLength(2) // tarjeta y fila de la lista
+    expect(screen.getAllByText('3 ejercicios')).toHaveLength(2) // card and list row
     expect(screen.queryByText(/el último fue/)).not.toBeInTheDocument()
   })
 
-  test('dice cuándo fue el último entrenamiento: ayer, el día de la semana o la fecha', async () => {
+  test('says when the last workout was: yesterday, the weekday or the date', async () => {
     const s = await finishedSession(routine, tree.days[0].id, 1)
     const view = renderHome()
     expect(await screen.findByText(/el último fue ayer/)).toBeInTheDocument()
@@ -129,19 +129,19 @@ describe('Inicio', () => {
     expect(await screen.findByText(new RegExp(`el último fue el ${formatShortDate(long)}`))).toBeInTheDocument()
   })
 
-  test('la lista de días muestra la fecha de la última vez, "Sugerido" y "Sin hacer"', async () => {
-    const lunes = await finishedSession(routine, tree.days[0].id, 3)
+  test('the day list shows the date of the last time, "Sugerido" and "Sin hacer"', async () => {
+    const monday = await finishedSession(routine, tree.days[0].id, 3)
     renderHome()
     const list = await screen.findByRole('list', { name: 'Días de la rutina' })
     const rows = within(list).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(within(rows[0]).getByText('Lun')).toBeInTheDocument()
-    expect(within(rows[0]).getByText(formatShortDate(lunes.finishedAt))).toBeInTheDocument()
+    expect(within(rows[0]).getByText(formatShortDate(monday.finishedAt))).toBeInTheDocument()
     expect(within(rows[1]).getByText('Mar')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sugerido')).toBeInTheDocument()
   })
 
-  test('un día que nunca se hizo y no es el sugerido dice "Sin hacer"', async () => {
+  test('a day never done that is not the suggested one says "Sin hacer"', async () => {
     renderHome()
     const list = await screen.findByRole('list', { name: 'Días de la rutina' })
     const rows = within(list).getAllByRole('listitem')
@@ -149,30 +149,30 @@ describe('Inicio', () => {
     expect(within(rows[1]).getByText('Sin hacer')).toBeInTheDocument()
   })
 
-  test('elegir otro día de la lista abre la sesión de ese día', async () => {
-    const { user, ubicacion } = renderHome()
+  test('choosing another day from the list opens the session of that day', async () => {
+    const { user, currentPath } = renderHome()
     const list = await screen.findByRole('list', { name: 'Días de la rutina' })
     await user.click(within(list).getByRole('button', { name: /Mar/ }))
     await screen.findByText('Pantalla del día')
     expect((await repos.sessions.getOpen())?.dayId).toBe(tree.days[1].id)
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
   })
 
-  test('con sesión abierta muestra Seguir y no crea otra', async () => {
+  test('with an open session it shows "Seguir" and does not create another', async () => {
     const open = await repos.sessions.start(routine.id, tree.days[1].id)
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     expect(await screen.findByText('Sesión en curso')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Empezar/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Seguir martes' }))
 
     await screen.findByText('Pantalla del día')
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
     expect(await db.sessions.count()).toBe(1)
     expect((await repos.sessions.getOpen())?.id).toBe(open.id)
   })
 
-  test('con sesión abierta los otros días de la lista no abren otra sesión', async () => {
+  test('with an open session the other days in the list do not open another session', async () => {
     await repos.sessions.start(routine.id, tree.days[1].id)
     renderHome()
     const list = await screen.findByRole('list', { name: 'Días de la rutina' })
@@ -181,16 +181,16 @@ describe('Inicio', () => {
     expect(screen.getByText('Terminá la sesión en curso para elegir otro día.')).toBeInTheDocument()
   })
 
-  test('sin rutina activa invita a agregar una', async () => {
+  test('without an active routine it invites you to add one', async () => {
     await resetDb()
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
     expect(await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Agregar una rutina' }))
     expect(await screen.findByText('Pantalla de agregar')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/rutinas/agregar')
+    expect(currentPath()).toBe('/rutinas/agregar')
   })
 
-  test('mientras carga no parpadea el mensaje de "sin rutina"', async () => {
+  test('while loading, the "no routine" message does not flash', async () => {
     renderHome()
     expect(screen.queryByText('Todavía no tenés una rutina')).not.toBeInTheDocument()
     expect(screen.getByText('Cargando…')).toBeInTheDocument()
@@ -198,7 +198,7 @@ describe('Inicio', () => {
     expect(screen.queryByText('Todavía no tenés una rutina')).not.toBeInTheDocument()
   })
 
-  test('muestra la semana solo si la rutina usa semanas', async () => {
+  test('shows the week only if the routine uses weeks', async () => {
     const first = renderHome()
     expect(await screen.findByText('Rutina activa')).toBeInTheDocument()
     expect(screen.queryByText(/Semana/)).not.toBeInTheDocument()
@@ -210,45 +210,45 @@ describe('Inicio', () => {
     expect(screen.getByRole('heading', { name: 'Rutina 5 días' })).toBeInTheDocument()
   })
 
-  test('el botón de la cabecera lleva a Mis rutinas', async () => {
-    const { user, ubicacion } = renderHome()
+  test('the header button leads to "Mis rutinas"', async () => {
+    const { user, currentPath } = renderHome()
     await user.click(await screen.findByRole('link', { name: 'Cambiar de rutina' }))
-    expect(ubicacion()).toBe('/rutinas')
+    expect(currentPath()).toBe('/rutinas')
   })
 })
 
 const wait = () => new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
 const stored = async () => (await repos.routines.getTree(routine.id))!.routine
-/** Activada hace `daysAgo` días: de ahí sale la semana que se propone. */
+/** Activated `daysAgo` days ago: the proposed week comes from there. */
 const activatedAgo = (daysAgo: number) => db.routines.update(routine.id, { activatedAt: new Date(Date.now() - daysAgo * DAY_MS).toISOString() })
 
-describe('qué semana te toca', () => {
+describe('which week you are on', () => {
   const card = () => screen.findByRole('region', { name: 'Qué semana te toca' })
   const noCard = () => expect(screen.queryByRole('region', { name: 'Qué semana te toca' })).not.toBeInTheDocument()
 
-  /** La rutina como la deja la actualización: sin semana elegida y con un entrenamiento sin semana. */
+  /** The routine as the update leaves it: with no week chosen and with a workout without a week. */
   beforeEach(async () => {
     await repos.routines.setDuration(routine.id, 6)
     await activatedAgo(15)
     const old = await finishedSession(routine, tree.days[0].id, 1)
     await db.sessions.update(old.id, { week: undefined })
-    await db.routines.update(routine.id, { currentWeek: undefined }) // "Empezar" la había dejado en 1
+    await db.routines.update(routine.id, { currentWeek: undefined }) // "Empezar" had left it at 1
   })
 
   afterEach(() => vi.restoreAllMocks())
 
-  test('sin semana elegida y con sesiones hechas la pregunta, partiendo de la semana por fecha, arriba del día destacado', async () => {
+  test('without a chosen week and with sessions done it asks, starting from the week by date, above the featured day', async () => {
     renderHome()
     const region = await card()
     expect(region).toHaveTextContent('¿Qué semana de la rutina te toca?')
     expect(within(region).getByRole('group', { name: 'Semana' })).toHaveTextContent('3 de 6')
     expect(region.compareDocumentPosition(screen.getByText('Te toca')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Rutina activa · Semana 3 de 6')).toBeInTheDocument()
-    // sin contestar, el día sugerido es el de siempre
+    // without answering, the suggested day is the usual one
     expect(screen.getByRole('button', { name: 'Empezar martes' })).toBeInTheDocument()
   })
 
-  test('− y + no guardan nada hasta "Listo"', async () => {
+  test('− and + save nothing until "Listo"', async () => {
     const { user } = renderHome()
     const region = await card()
     await user.click(within(region).getByRole('button', { name: 'Una semana menos' }))
@@ -265,8 +265,8 @@ describe('qué semana te toca', () => {
     expect('weekCutAt' in (await stored())).toBe(false)
   })
 
-  test('tiene prioridad sobre la semana completa', async () => {
-    // los dos días hechos con la semana que se propone
+  test('takes priority over the completed week', async () => {
+    // both days done with the proposed week
     await finishedSession(routine, tree.days[0].id, 1)
     await finishedSession(routine, tree.days[1].id, 1)
     renderHome()
@@ -274,21 +274,21 @@ describe('qué semana te toca', () => {
     expect(screen.queryByRole('region', { name: 'Semana completa' })).not.toBeInTheDocument()
   })
 
-  test('con una sesión abierta no pregunta', async () => {
+  test('with an open session it does not ask', async () => {
     await repos.sessions.start(routine.id, tree.days[0].id)
     renderHome()
     await screen.findByText('Sesión en curso')
     noCard()
   })
 
-  test('con una sola semana no pregunta', async () => {
+  test('with a single week it does not ask', async () => {
     await repos.routines.setDuration(routine.id, 1)
     renderHome()
     await screen.findByText('Rutina activa · Semana 1 de 1')
     noCard()
   })
 
-  test('el segundo toque de un toque doble en "Listo" no empieza el día que sube a su lugar', async () => {
+  test('the second tap of a double tap on "Listo" does not start the day that moves up into its place', async () => {
     renderHome()
     fireEvent.click(within(await card()).getByRole('button', { name: 'Listo' }))
     await waitFor(noCard)
@@ -296,8 +296,8 @@ describe('qué semana te toca', () => {
     expect(await repos.sessions.getOpen()).toBeUndefined()
   })
 
-  test('si no se puede guardar, avisa y deja contestar de nuevo enseguida', async () => {
-    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+  test('if it cannot be saved, it warns and lets you answer again right away', async () => {
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderHome()
     await user.click(within(await card()).getByRole('button', { name: 'Listo' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
@@ -306,11 +306,11 @@ describe('qué semana te toca', () => {
   })
 })
 
-describe('semana completa', () => {
+describe('completed week', () => {
   const card = () => screen.findByRole('region', { name: 'Semana completa' })
   const noCard = () => expect(screen.queryByRole('region', { name: 'Semana completa' })).not.toBeInTheDocument()
 
-  /** Los dos días terminados con la semana elegida. */
+  /** Both days finished with the chosen week. */
   async function finishWeek(week = 1) {
     await repos.routines.setWeek(routine.id, week)
     await finishedSession(routine, tree.days[0].id, 2)
@@ -323,7 +323,7 @@ describe('semana completa', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
-  test('con todos los días terminados pregunta si pasa a la siguiente, arriba del día destacado', async () => {
+  test('with all days finished it asks whether to move to the next one, above the featured day', async () => {
     await finishWeek(2)
     renderHome()
     const region = await card()
@@ -334,7 +334,7 @@ describe('semana completa', () => {
     expect(screen.getByText('Rutina activa · Semana 2 de 5')).toBeInTheDocument()
   })
 
-  test('con un solo día lo dice en singular', async () => {
+  test('with a single day it says it in the singular', async () => {
     await db.routineItems.where('dayId').equals(tree.days[1].id).delete()
     await repos.routines.setWeek(routine.id, 1)
     await finishedSession(routine, tree.days[0].id, 1)
@@ -342,7 +342,7 @@ describe('semana completa', () => {
     expect(await card()).toHaveTextContent('Completaste el día de la semana 1.')
   })
 
-  test('si falta un día, o la rutina no usa semanas, o hay una sesión abierta, no pregunta', async () => {
+  test('if a day is missing, or the routine does not use weeks, or there is an open session, it does not ask', async () => {
     await repos.routines.setWeek(routine.id, 1)
     await finishedSession(routine, tree.days[0].id, 2)
     const first = renderHome()
@@ -364,7 +364,7 @@ describe('semana completa', () => {
     noCard()
   })
 
-  test('"Pasar a la semana 2" solo cambia el número y la tarjeta se va', async () => {
+  test('"Pasar a la semana 2" only changes the number and the card goes away', async () => {
     await finishWeek()
     const { user } = renderHome()
     await user.click(within(await card()).getByRole('button', { name: 'Pasar a la semana 2' }))
@@ -374,19 +374,19 @@ describe('semana completa', () => {
     expect('weekCutAt' in (await stored())).toBe(false)
   })
 
-  test('"Seguir en la 1" corta en el final de la sesión que la completó: lo de después ya cuenta', async () => {
+  test('"Seguir en la 1" cuts at the end of the session that completed it: what came after it counts', async () => {
     const last = await finishWeek()
     const after = await finishedSession(routine, tree.days[0].id, 0)
     const { user } = renderHome()
     await user.click(within(await card()).getByRole('button', { name: 'Seguir en la 1' }))
     await waitFor(noCard)
     expect(await stored()).toMatchObject({ currentWeek: 1, weekCutAt: last.finishedAt })
-    // la de después quedó hecha: toca el otro día
+    // the later one counts as done: the other day is next
     expect(screen.getByRole('button', { name: 'Empezar martes' })).toBeInTheDocument()
     expect(Date.parse(after.finishedAt)).toBeGreaterThan(Date.parse(last.finishedAt))
   })
 
-  test('en la última semana ofrece volver a la 1, con el corte en ahora', async () => {
+  test('on the last week it offers to go back to 1, with the cut at now', async () => {
     await finishWeek(5)
     await finishedSession(routine, tree.days[0].id, 0)
     const { user } = renderHome()
@@ -400,7 +400,7 @@ describe('semana completa', () => {
     expect(Date.parse((await stored()).weekCutAt!)).toBeGreaterThanOrEqual(before)
   })
 
-  test('en una rutina de una sola semana hay un solo botón, que corta en la sesión que la completó', async () => {
+  test('in a single-week routine there is only one button, which cuts at the session that completed it', async () => {
     await repos.routines.setDuration(routine.id, 1)
     const last = await finishWeek()
     const { user } = renderHome()
@@ -411,7 +411,7 @@ describe('semana completa', () => {
     expect(await stored()).toMatchObject({ currentWeek: 1, weekCutAt: last.finishedAt })
   })
 
-  test('un toque doble no avanza dos semanas ni empieza el día que queda debajo', async () => {
+  test('a double tap does not advance two weeks or start the day left underneath', async () => {
     await finishWeek()
     renderHome()
     const button = within(await card()).getByRole('button', { name: 'Pasar a la semana 2' })
@@ -423,8 +423,8 @@ describe('semana completa', () => {
     expect(await repos.sessions.getOpen()).toBeUndefined()
   })
 
-  test('el toque que contesta una tarjeta no contesta la que aparece en su lugar', async () => {
-    // sin semana elegida y con la propuesta ya completa: contestar destapa la otra tarjeta
+  test('the tap that answers one card does not answer the one that appears in its place', async () => {
+    // with no week chosen and the proposal already complete: answering uncovers the other card
     await finishedSession(routine, tree.days[0].id, 2)
     await finishedSession(routine, tree.days[1].id, 1)
     await db.routines.update(routine.id, { currentWeek: undefined, activatedAt: new Date().toISOString() })
@@ -439,9 +439,9 @@ describe('semana completa', () => {
     await waitFor(async () => expect((await stored()).currentWeek).toBe(2))
   })
 
-  test('si no se puede guardar, avisa y deja contestar de nuevo', async () => {
+  test('if it cannot be saved, it warns and lets you answer again', async () => {
     await finishWeek()
-    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderHome()
     await user.click(within(await card()).getByRole('button', { name: 'Pasar a la semana 2' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
@@ -450,10 +450,10 @@ describe('semana completa', () => {
   })
 })
 
-describe('aviso de instalación', () => {
+describe('install notice', () => {
   afterEach(() => { Reflect.deleteProperty(navigator, 'standalone'); localStorage.clear() })
 
-  test('en Safari de iPhone sin instalar aparece en Inicio, con o sin rutina', async () => {
+  test('in Safari on an iPhone without the app installed it shows on Home, with or without a routine', async () => {
     Object.assign(navigator, { standalone: false })
     const first = renderHome()
     expect(await screen.findByText(INSTALL_TEXT)).toBeInTheDocument()
@@ -465,15 +465,15 @@ describe('aviso de instalación', () => {
     expect(screen.getByText(INSTALL_TEXT)).toBeInTheDocument()
   })
 
-  test('en la app instalada o fuera de iPhone no aparece', async () => {
+  test('in the installed app or off iPhone it does not show', async () => {
     renderHome()
     await screen.findByText('Te toca')
     expect(screen.queryByText(INSTALL_TEXT)).not.toBeInTheDocument()
   })
 })
 
-describe('recordatorio de respaldo', () => {
-  test('con sesiones nuevas y un respaldo de hace 9 días avisa y Hacer respaldo lo resuelve', async () => {
+describe('backup reminder', () => {
+  test('with new sessions and a 9-day-old backup it warns, and "Hacer respaldo" resolves it', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
     await repos.meta.set('lastBackupAt', new Date(Date.now() - 9 * DAY_MS).toISOString())
     share.mockResolvedValue('shared')
@@ -487,7 +487,7 @@ describe('recordatorio de respaldo', () => {
     expect(await repos.meta.get('lastBackupAt')).toBeDefined()
   })
 
-  test('el aviso comparte el respaldo dentro del toque, sin esperar nada', async () => {
+  test('the notice shares the backup within the tap, without waiting for anything', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
     share.mockResolvedValue('cancelled')
     renderHome()
@@ -495,7 +495,7 @@ describe('recordatorio de respaldo', () => {
     expect(share).toHaveBeenCalledTimes(1)
   })
 
-  test('si el respaldo solo se pudo descargar, el aviso se reemplaza por qué hacer con el archivo', async () => {
+  test('if the backup could only be downloaded, the notice is replaced by what to do with the file', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
     share.mockResolvedValue('downloaded')
     const { user } = renderHome()
@@ -504,13 +504,13 @@ describe('recordatorio de respaldo', () => {
     expect(screen.queryByText('Todavía no hiciste ningún respaldo')).not.toBeInTheDocument()
   })
 
-  test('si nunca hubo respaldo y ya hay sesiones lo dice', async () => {
+  test('if there was never a backup and there are sessions, it says so', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
     renderHome()
     expect(await screen.findByText('Todavía no hiciste ningún respaldo')).toBeInTheDocument()
   })
 
-  test('si el respaldo se cancela el aviso sigue', async () => {
+  test('if the backup is cancelled the notice stays', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
     share.mockResolvedValue('cancelled')
     const { user } = renderHome()
@@ -519,7 +519,7 @@ describe('recordatorio de respaldo', () => {
     expect(screen.getByText('Todavía no hiciste ningún respaldo')).toBeInTheDocument()
   })
 
-  test('no avisa si el respaldo es reciente ni si todavía no hubo sesiones', async () => {
+  test('does not warn if the backup is recent or if there have been no sessions yet', async () => {
     const first = renderHome()
     await screen.findByText('Te toca')
     expect(screen.queryByRole('button', { name: 'Hacer respaldo' })).not.toBeInTheDocument()
@@ -533,8 +533,8 @@ describe('recordatorio de respaldo', () => {
   })
 })
 
-describe('versión nueva de la app', () => {
-  test('Inicio no la aplica sola, aunque no haya nada en curso', async () => {
+describe('new app version', () => {
+  test('Home does not apply it on its own, even with nothing in progress', async () => {
     const sw = fakeServiceWorker({ setup: (r) => void r.newVersion() })
     renderHome()
     await screen.findByText('Te toca')
@@ -545,7 +545,7 @@ describe('versión nueva de la app', () => {
   })
 })
 
-describe('sesión en curso de una rutina que no es la activa', () => {
+describe('open session of a routine that is not the active one', () => {
   async function openSessionThenActivateOther() {
     const session = await repos.sessions.start(routine.id, tree.days[1].id)
     const other = await repos.routines.importDraft(
@@ -555,22 +555,22 @@ describe('sesión en curso de una rutina que no es la activa', () => {
     return { session, other }
   }
 
-  test('Inicio ofrece "Seguir <día>" con el nombre del día de la sesión, aunque su rutina no sea la activa', async () => {
+  test('Home offers "Seguir <día>" with the day name of the session, even if its routine is not the active one', async () => {
     await openSessionThenActivateOther()
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     expect(await screen.findByRole('heading', { name: 'Rutina nueva', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('Sesión en curso')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Martes', level: 2 })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar esta sesión' })).not.toBeInTheDocument()
-    // los días de la rutina activa quedan bloqueados hasta terminar
+    // the days of the active routine are locked until finishing
     expect(within(screen.getByRole('list', { name: 'Días de la rutina' })).getByRole('button', { name: /Vie/ })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Seguir martes' }))
-    expect(ubicacion()).toBe(`/dia/${tree.days[1].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[1].id}`)
   })
 
-  test('sin ninguna rutina activa también ofrece seguir', async () => {
+  test('without any active routine it also offers to continue', async () => {
     await repos.sessions.start(routine.id, tree.days[0].id)
     await db.routines.update(routine.id, { isActive: false })
     renderHome()
@@ -578,7 +578,7 @@ describe('sesión en curso de una rutina que no es la activa', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar esta sesión' })).not.toBeInTheDocument()
   })
 
-  test('si la rutina de la sesión ya no existe, Inicio ofrece "Cerrar esta sesión"', async () => {
+  test('if the routine of the session no longer exists, Home offers "Cerrar esta sesión"', async () => {
     await openSessionThenActivateOther()
     await repos.routines.remove(routine.id)
     renderHome()
@@ -586,7 +586,7 @@ describe('sesión en curso de una rutina que no es la activa', () => {
     expect(screen.queryByRole('button', { name: /^Seguir/ })).not.toBeInTheDocument()
   })
 
-  test('mientras carga la rutina de la sesión no ofrece cerrarla', async () => {
+  test('while the routine of the session loads it does not offer to close it', async () => {
     await openSessionThenActivateOther()
     const getTree = repos.routines.getTree
     let release!: () => void
@@ -604,7 +604,7 @@ describe('sesión en curso de una rutina que no es la activa', () => {
   })
 })
 
-describe('nube', () => {
+describe('cloud', () => {
   const queue = (hoursAgo: number) => {
     const at = new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString()
     return db.outbox.toCollection().modify({ queuedAt: at })
@@ -612,22 +612,22 @@ describe('nube', () => {
   const connect = () => repos.meta.set('cloudConnectedAt', new Date().toISOString())
   const warning = 'Hay cambios sin subir hace más de un día.'
 
-  test('Inicio avisa solo si está conectado y hay cambios anotados hace más de un día, según queuedAt', async () => {
+  test('Home warns only if connected and there are changes queued more than a day ago, going by queuedAt', async () => {
     await connect()
-    await queue(25) // updatedAt es de recién: lo que cuenta es queuedAt
+    await queue(25) // `updatedAt` is just now: what counts is `queuedAt`
     renderHome()
     expect(await screen.findByText(warning)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver Cuenta' })).toHaveAttribute('href', '/cuenta')
   })
 
-  test('sin conectar no avisa, por viejos que sean los cambios', async () => {
+  test('without connecting it does not warn, however old the changes are', async () => {
     await queue(48)
     renderHome()
     await screen.findByText('Te toca')
     expect(screen.queryByText(warning)).not.toBeInTheDocument()
   })
 
-  test('con cambios de hace menos de un día no avisa', async () => {
+  test('with changes less than a day old it does not warn', async () => {
     await connect()
     await queue(23)
     renderHome()
@@ -635,7 +635,7 @@ describe('nube', () => {
     expect(screen.queryByText(warning)).not.toBeInTheDocument()
   })
 
-  test('conectado y sincronizado en los últimos 7 días, no se pide el respaldo semanal; si no, sí', async () => {
+  test('connected and synced in the last 7 days, the weekly backup is not requested; otherwise it is', async () => {
     await finishedSession(routine, tree.days[0].id, 1)
     await connect()
     await repos.meta.set('lastSyncAt', new Date(Date.now() - 6 * DAY_MS).toISOString())
@@ -655,17 +655,17 @@ describe('nube', () => {
   })
 })
 
-describe('anotar carrera', () => {
-  test('con rutina', async () => {
+describe('logging a run', () => {
+  test('with a routine', async () => {
     await seedRoutine()
     renderHome()
     expect(await screen.findByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
   })
 
   test.each([
-    ['con su día a la vista', false, 'Sesión en curso'],
-    ['sin su día', true, 'La sesión abierta ya no tiene su día en la rutina'],
-  ])('también sin rutina activa y con una sesión abierta %s', async (_case, stranded, shown) => {
+    ['with its day in view', false, 'Sesión en curso'],
+    ['without its day', true, 'La sesión abierta ya no tiene su día en la rutina'],
+  ])('also without an active routine and with an open session %s', async (_case, stranded, shown) => {
     const { routine, tree } = await seedRoutine()
     await repos.sessions.start(routine.id, tree.days[0].id)
     await db.routines.toCollection().modify({ isActive: false })
@@ -675,7 +675,7 @@ describe('anotar carrera', () => {
     expect(screen.getByRole('link', { name: 'Anotar carrera' })).toHaveAttribute('href', '/correr/nueva')
   })
 
-  test('también sin rutina', async () => {
+  test('also without a routine', async () => {
     await db.routines.clear()
     await db.routineDays.clear()
     await db.routineItems.clear()

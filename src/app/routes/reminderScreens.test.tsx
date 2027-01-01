@@ -1,4 +1,4 @@
-/** Varias horas y la cuenta de un suplemento en las pantallas, incluido abrir desde una notificación. */
+/** Several times and a supplement's count on the screens, including opening from a notification. */
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { EditReminder } from './EditReminder'
@@ -47,8 +47,8 @@ beforeEach(async () => {
 })
 afterEach(() => void vi.useRealTimers())
 
-describe('Hoy', () => {
-  test('una fila por aviso y hora, con la dosis, y lo que queda solo si es poco', async () => {
+describe('Today', () => {
+  test('one row per reminder and time, with the dose, and what is left only if it is little', async () => {
     await threeTimes()
     await tracked(15, { timeOfDay: '10:00' })
     const { user } = render('/hoy')
@@ -64,7 +64,7 @@ describe('Hoy', () => {
     expect(within(rows[0]).getByRole('button', { name: 'Tomado' })).toBeInTheDocument()
   })
 
-  test('pausado no muestra el cartel', async () => {
+  test('paused, it does not show the banner', async () => {
     const { id } = await tracked(5)
     await repos.reminders.setActive(id, false)
     render('/hoy')
@@ -73,22 +73,22 @@ describe('Hoy', () => {
   })
 })
 
-describe('Mis avisos', () => {
-  test('muestra las horas juntas y lo que queda, que lleva a la cuenta', async () => {
+describe('"Mis avisos"', () => {
+  test('shows the times together and what is left, which leads to the stock', async () => {
     await repos.reminders.create({
       ...base, name: 'Magnesio', times: [{ time: '09:00' }, { time: '15:00' }, { time: '21:00' }],
       stock: { unit: 'comprimidos', dose: 1, warnDays: 3, count: 60 },
     })
-    const { user, ubicacion } = render('/avisos')
+    const { user, currentPath } = render('/avisos')
     expect(await screen.findByText('9:00, 15:00 y 21:00 · todos los días')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Quedan 60 comprimidos · 20 días' }))
-    expect(ubicacion()).toMatch(/\/stock$/)
+    expect(currentPath()).toMatch(/\/stock$/)
   })
 })
 
-describe('agregar y cambiar', () => {
-  test('tres horas y la cuenta', async () => {
-    const { user, ubicacion } = render('/avisos/nuevo')
+describe('adding and changing', () => {
+  test('three times and the stock', async () => {
+    const { user, currentPath } = render('/avisos/nuevo')
     await user.type(screen.getByLabelText('Qué te recuerdo'), 'Magnesio')
     await user.click(screen.getByRole('button', { name: '+ Agregar otra hora' }))
     await user.click(screen.getByRole('button', { name: '+ Agregar otra hora' }))
@@ -98,7 +98,7 @@ describe('agregar y cambiar', () => {
     await user.type(screen.getByLabelText('Cuánto tengo ahora'), '60')
     expect(screen.getByText('Si ya tomaste la de hoy, marcala antes.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     const [view] = await repos.reminders.views()
     expect(view.times).toHaveLength(3)
     expect(view.plan).toMatchObject({ unit: 'comprimidos', dose: 1, warnDays: 3 })
@@ -110,7 +110,7 @@ describe('agregar y cambiar', () => {
     ['1,005', '10', 'Usá hasta 2 decimales.'],
     ['5', '', 'Escribí cuánto tenés.'],
     ['5', '1,005', 'Usá hasta 2 decimales.'],
-  ])('con dosis "%s" y cantidad "%s" no guarda y explica', async (dose, count, message) => {
+  ])('with dose "%s" and amount "%s" it does not save and explains why', async (dose, count, message) => {
     const { user } = render('/avisos/nuevo')
     await user.type(screen.getByLabelText('Qué te recuerdo'), 'Creatina')
     await user.click(screen.getByRole('switch', { name: 'Llevar la cuenta' }))
@@ -121,12 +121,12 @@ describe('agregar y cambiar', () => {
     expect(await db.reminders.count()).toBe(0)
   })
 
-  test('dos horas iguales no se guardan; al cambiar, cada hora conserva su identificador y no pide cuánto hay', async () => {
+  test('two equal times are not saved; on changing, each time keeps its identifier and it does not ask how much there is', async () => {
     const { id } = await repos.reminders.create({
       ...base, times: [{ time: '09:00' }, { time: '21:00' }], stock: { unit: 'g', dose: 5, warnDays: 3, count: 30 },
     })
     const before = (await repos.reminders.view(id))!.times
-    const { user, ubicacion } = render(`/avisos/${id}`)
+    const { user, currentPath } = render(`/avisos/${id}`)
     expect(await screen.findByLabelText('Hora 2')).toHaveValue('21:00')
     expect(screen.queryByLabelText('Cuánto tengo ahora')).not.toBeInTheDocument()
     await user.clear(screen.getByLabelText('Hora 2'))
@@ -135,14 +135,14 @@ describe('agregar y cambiar', () => {
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Quitar la hora 1' }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect((await repos.reminders.view(id))!.times).toEqual([{ slot: before[1].slot, time: '09:00' }])
     expect(await db.stockEvents.count()).toBe(1)
   })
 })
 
-describe('la cuenta', () => {
-  test('lo que queda, comprar, corregir y borrar un movimiento', async () => {
+describe('the stock', () => {
+  test('what is left, buying, correcting and deleting a movement', async () => {
     const { id } = await tracked(15)
     const { user } = render(`/avisos/${id}/stock`)
     expect(await screen.findByText('Alcanza para 3 días de toma')).toBeInTheDocument()
@@ -172,7 +172,7 @@ describe('la cuenta', () => {
     expect(await screen.findByText('315 g')).toBeInTheDocument()
   })
 
-  test('sin ninguna cantidad cargada pide primero eso y no ofrece anotar una compra', async () => {
+  test('without any amount entered it asks for that first and does not offer to log a purchase', async () => {
     const { id } = await tracked(15)
     await db.stockEvents.clear()
     const { user } = render(`/avisos/${id}/stock`)
@@ -185,7 +185,7 @@ describe('la cuenta', () => {
     expect(await screen.findByRole('button', { name: 'Compré más' })).toBeInTheDocument()
   })
 
-  test.each([['llega', true], ['falla', false]])('sin datos pide sincronizar antes de volver a Avisos (%s)', async (_name, works) => {
+  test.each([['arrives', true], ['fails', false]])('without data it asks to sync before going back to Reminders (%s)', async (_name, works) => {
     const other = createDevice('otro', server)
     await clearDevice(other)
     await connect(other)
@@ -197,18 +197,18 @@ describe('la cuenta', () => {
     const held = new Promise<void>(resolve => { release = resolve })
     api.beforeServer = () => held
     if (!works) api.faults = ['before']
-    const { ubicacion } = render(`/avisos/${id}/stock`, api)
+    const { currentPath } = render(`/avisos/${id}/stock`, api)
     expect(await screen.findByText('actualizando…')).toBeInTheDocument()
     release()
     if (works) expect(await screen.findByText('40 g')).toBeInTheDocument()
-    else await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    else await waitFor(() => expect(currentPath()).toBe('/avisos'))
   })
 })
 
-describe('abrir desde la notificación', () => {
+describe('opening from the notification', () => {
   const big = () => screen.findByRole('heading', { name: 'Magnesio', level: 2 })
 
-  test('una hora conocida va en grande y las otras quedan en lo demás', async () => {
+  test('a known time goes large and the others stay in the rest', async () => {
     const { id } = await threeTimes()
     const { user } = render(`/avisos?aviso=${id}&dia=${MONDAY}&hora=15:00`)
     await big()
@@ -220,7 +220,7 @@ describe('abrir desde la notificación', () => {
     await waitFor(async () => expect((await db.reminderLogs.toArray()).map(l => l.id)).toEqual([`${id}:${MONDAY}:${slot}`]))
   })
 
-  test('una hora desconocida: actualizando sin botones y, al bajar, en grande', async () => {
+  test('an unknown time: updating without buttons and, once downloaded, large', async () => {
     const other = createDevice('otro', server)
     await clearDevice(other)
     await connect(other)
@@ -246,8 +246,8 @@ describe('abrir desde la notificación', () => {
     expect(screen.getByText('Hoy a las 22:00')).toBeInTheDocument()
   })
 
-  test.each([['sin señal', ['before'] as const], ['sigue sin existir', [] as const]])(
-    '%s: la lista de horas, ninguna en grande', async (_name, faults) => {
+  test.each([['offline', ['before'] as const], ['still does not exist', [] as const]])(
+    '%s: the list of times, none large', async (_name, faults) => {
       const { id } = await threeTimes()
       await markConnected(db)
       const api = server.api()
@@ -258,20 +258,20 @@ describe('abrir desde la notificación', () => {
       expect(screen.queryByText('actualizando…')).not.toBeInTheDocument()
     })
 
-  test('sin hora y con varias, la lista; con una, en grande', async () => {
+  test('without a time and with several, the list; with one, large', async () => {
     const { id } = await threeTimes()
     render(`/avisos?aviso=${id}&dia=${MONDAY}`)
     expect(await screen.findByRole('list', { name: 'Horas de Magnesio' })).toBeInTheDocument()
   })
 
-  test('un aviso que no existe: la lista normal', async () => {
+  test('a reminder that does not exist: the normal list', async () => {
     render(`/avisos?aviso=nada&dia=${MONDAY}&hora=09:00`)
     expect(await screen.findByText('Mis avisos')).toBeInTheDocument()
   })
 })
 
-describe('historial', () => {
-  test('dice 2/3 el día que faltó una y usa el nombre actual', async () => {
+describe('history', () => {
+  test('says 2/3 on the day one was missed and uses the current name', async () => {
     const { id } = await threeTimes()
     const [first, second] = (await repos.reminders.view(id))!.times
     await repos.reminders.markTaken(id, MONDAY, first.slot)
@@ -284,7 +284,7 @@ describe('historial', () => {
   })
 })
 
-test('restaurar con cuentas de suplementos pide revisar las cantidades', async () => {
+test('restoring with supplement stocks asks to check the amounts', async () => {
   await tracked()
   const backup = await exportBackup()
   const { user } = render('/cuenta')

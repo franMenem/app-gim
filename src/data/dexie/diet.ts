@@ -10,7 +10,7 @@ import type { DietDay, DietNote, DietOption } from '../../domain/types'
 
 const now = () => new Date().toISOString()
 
-/** El mismo contenido, sin importar el orden en que se armaron las claves. */
+/** The same content, regardless of the order in which the keys were built. */
 const sorted = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sorted)
   if (typeof value !== 'object' || value === null) return value
@@ -18,12 +18,12 @@ const sorted = (value: unknown): unknown => {
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 
-/** La comida cuyas opciones incluyen esa. */
+/** The meal whose options include that one. */
 function mealOfOption(day: DietDay, optionId: string) {
   return (Object.keys(day.meals) as Array<keyof DietDay['meals']>).find((meal) => day.meals[meal]!.some((o) => o.id === optionId))
 }
 
-/** Sin las opciones que quedaron sin alimentos ni las comidas que quedaron sin opciones. */
+/** Without the options left with no foods or the meals left with no options. */
 function pruned(meals: DietDay['meals']): DietDay['meals'] {
   return Object.fromEntries(Object.entries(meals)
     .map(([meal, options]) => [meal, options!.filter((o) => o.items.length > 0)] as const)
@@ -46,11 +46,11 @@ export function createDietRepo(db: GymDb): DietRepo {
     return row.id
   }
 
-  /** Lee y escribe el tipo de día en la misma transacción. Si queda igual, no se escribe nada. */
+  /** Reads and writes the day type in the same transaction. If it stays the same, nothing is written. */
   function change(id: string, apply: (day: DietDay) => Partial<DietDay>): Promise<void> {
     return write(async () => {
       const stored = await db.dietDays.get(id)
-      // borrado desde otro dispositivo: no se revive
+      // deleted from another device: it is not brought back
       if (!stored) throw new DietError(DIET_GONE)
       const next = { ...stored, ...apply(stored) }
       if (same(stored, next)) return
@@ -59,7 +59,10 @@ export function createDietRepo(db: GymDb): DietRepo {
     })
   }
 
-  /** Con `'new'` se crea solo si no hay ninguna fila; si hay (bajó de otro teléfono), va a la primera. */
+  /**
+   * With `'new'` it is created only if there is no row; if there is (it came from another phone), it goes to the
+   * first.
+   */
   async function target(dietId: string | 'new'): Promise<DietDay | undefined> {
     if (dietId === 'new') return (await list())[0]
     const stored = await db.dietDays.get(dietId)
@@ -104,7 +107,7 @@ export function createDietRepo(db: GymDb): DietRepo {
         const days = await list()
         const source = copyOf === undefined ? undefined : days.find((d) => d.id === copyOf)
         if (copyOf !== undefined && !source) throw new DietError(DIET_GONE)
-        // la copia lleva ids propios: cada renglón y cada opción se nombran por el suyo
+        // the copy has its own ids: each line and each option are named by their own
         const meals = Object.fromEntries(Object.entries(source?.meals ?? {}).map(([meal, options]) =>
           [meal, options!.map((o) => ({ ...o, id: newId(), items: o.items.map((i) => ({ ...i, id: newId() })) }))]))
         const position = days.reduce((max, d) => Math.max(max, d.position + 1), 0)

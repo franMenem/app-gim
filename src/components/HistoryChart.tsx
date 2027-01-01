@@ -6,11 +6,11 @@ import { formatClock, formatDayMonth, formatDayMonthNumeric, formatShortDate } f
 type Point = HistorySummary['points'][number]
 
 const HEIGHT = 176
-// deja lugar para la etiqueta del último punto cuando es el más alto
+// leaves room for the last point's label when it is the highest
 const TOP = 26
 const BOTTOM = 150
 const PAD_X = 28
-/** Ancho mínimo de cada punto: es también el área táctil. */
+/** Minimum width of each point: it is also the touch area. */
 const TOUCH = 44
 const MIN_WIDTH = 290
 const AXIS_WIDTH = 32
@@ -19,7 +19,7 @@ const captions = { kg: 'Peso de trabajo por sesión', reps: 'Repeticiones por se
 
 export function formatValue(value: number, unit: Point['unit']): string {
   if (unit === 'kg') return `${formatWeight(value)} kg`
-  // segundos por kilómetro: "5:50"
+  // seconds per kilometer: "5:50"
   if (unit === 'pace') return formatClock(value)
   return unit === 'reps' ? `${value} reps` : `${value} s`
 }
@@ -27,26 +27,25 @@ export function formatValue(value: number, unit: Point['unit']): string {
 type Props = {
   points: Point[]
   title?: string
-  /** Línea punteada a comparar, con su etiqueta. */
+  /** Dotted line to compare against, with its label. */
   reference?: { value: number; label: string }
-  /** Va arriba del título, dentro de la tarjeta. */
+  /** Goes above the title, inside the card. */
   header?: ReactNode
-  /** Va debajo del gráfico. */
+  /** Goes below the chart. */
   children?: ReactNode
 }
 
 /**
- * Gráfico de línea de una sola serie: un valor por sesión, con 4 marcas en el eje Y, el último punto
- * etiquetado y el resto al tocarlos. Con muchas sesiones se desplaza hacia los costados para que cada
- * punto conserve su área táctil de 44 px.
+ * Single-series line chart: one value per session, with 4 ticks on the Y axis, the last point labeled and the rest on
+ * tapping them. With many sessions it scrolls sideways so that each point keeps its 44 px touch area.
  */
 export function HistoryChart({ points, title, reference, header, children }: Props) {
-  // el punto elegido vale solo para la serie en la que se tocó: al cambiar de gráfico se olvida
+  // the selected point holds only for the series in which it was tapped: on changing chart it is forgotten
   const [selection, setSelection] = useState<{ title?: string; index: number } | null>(null)
   const selected = selection && selection.title === title && selection.index < points.length ? selection.index : null
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    // arranca mostrando lo más reciente
+    // starts by showing the most recent
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [points.length, title])
 
@@ -67,7 +66,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
 
   const lastY = yOf(points[lastIndex].value)
   const referenceY = reference ? yOf(reference.value) : 0
-  // la etiqueta va arriba de la línea, salvo que ahí se pise con la del último punto o se salga del gráfico
+  // the label goes above the line, unless there it would overlap the last point's one or leave the chart
   const referenceBelow = Math.abs(referenceY - lastY) < 20 || referenceY < 18
 
   const tooltip = selected === null ? null : (() => {
@@ -91,13 +90,13 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
         <svg width={AXIS_WIDTH} height={HEIGHT} viewBox={`0 0 ${AXIS_WIDTH} ${HEIGHT}`} aria-hidden="true" className="flex-none">
           <g fontFamily="Barlow, sans-serif" fontSize="12" className="fill-muted">
             {ticks.map((t) => (
-              <text key={t} data-testid="marca-y" x="0" y={yOf(t) + 4}>{unit === 'pace' ? formatClock(Math.round(t)) : formatWeight(t)}</text>
+              <text key={t} data-testid="y-tick" x="0" y={yOf(t) + 4}>{unit === 'pace' ? formatClock(Math.round(t)) : formatWeight(t)}</text>
             ))}
           </g>
         </svg>
         <div className="relative min-w-0 flex-1">
           {reference && (
-            // aparte del gráfico que se desplaza, para que la etiqueta se vea siempre
+            // apart from the scrolling chart, so that the label is always seen
             <svg width="100%" height={HEIGHT} aria-hidden="true" className="pointer-events-none absolute left-0 top-0">
               <text x="4" y={referenceBelow ? referenceY + 15 : referenceY - 6} fontFamily="Barlow, sans-serif" fontSize="12" fontWeight="700" className="fill-muted">
                 {reference.label}
@@ -106,12 +105,12 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
           )}
           <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
             <svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={label} className="block">
-              <rect data-testid="fondo-grafico" x="0" y="0" width={width} height={HEIGHT} fill="transparent" onClick={() => setSelection(null)} />
+              <rect data-testid="chart-background" x="0" y="0" width={width} height={HEIGHT} fill="transparent" onClick={() => setSelection(null)} />
               <g stroke="#243140" strokeWidth="1">
                 {ticks.map((t) => <line key={t} x1="0" y1={yOf(t)} x2={width} y2={yOf(t)} />)}
               </g>
               {reference && (
-                <line data-testid="linea-referencia" x1="0" y1={referenceY} x2={width} y2={referenceY} strokeWidth="2" strokeDasharray="6 5" className="stroke-muted" />
+                <line data-testid="reference-line" x1="0" y1={referenceY} x2={width} y2={referenceY} strokeWidth="2" strokeDasharray="6 5" className="stroke-muted" />
               )}
               {points.length > 1 && (
                 <polyline
@@ -126,7 +125,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
               </g>
               {selected !== lastIndex && (
                 <text
-                  className="etiqueta-ultimo fill-fg" x={Math.min(xOf(lastIndex), width - 24)} y={lastY - 14}
+                  className="last-value-label fill-fg" x={Math.min(xOf(lastIndex), width - 24)} y={lastY - 14}
                   textAnchor="middle" fontFamily="Barlow, sans-serif" fontSize="13" fontWeight="700"
                 >
                   {formatValue(points[lastIndex].value, unit)}
@@ -138,7 +137,7 @@ export function HistoryChart({ points, title, reference, header, children }: Pro
               {points.map((p, i) => (
                 <rect
                   key={`${p.date}#${i}`}
-                  data-testid="punto-tactil"
+                  data-testid="touch-point"
                   x={xOf(i) - TOUCH / 2}
                   y="0"
                   width={TOUCH}

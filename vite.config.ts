@@ -4,20 +4,20 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { NAVIGATE_FALLBACK_DENYLIST } from './pwa-fallback'
 
 const BACKGROUND = '#0E141A'
-// El servidor de la API en local. Las pruebas del navegador y `npm run probar-nube` levantan el suyo en otro puerto.
+// The local API server. The browser tests and `npm run local-cloud` start their own on another port.
 const API_TARGET = process.env.API_TARGET ?? 'http://localhost:8000'
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(new Date().toISOString()) },
-  // En local, /api va al servidor en Python (`npm run api`). `vite preview` hereda este proxy.
+  // Locally, /api goes to the Python server (`npm run api`). `vite preview` inherits this proxy.
   server: {
     proxy: { '/api': API_TARGET },
-    watch: { ignored: ['**/.venv/**', '**/__pycache__/**', '**/.pytest_cache/**', '**/.nube-local/**'] },
+    watch: { ignored: ['**/.venv/**', '**/__pycache__/**', '**/.pytest_cache/**', '**/.nube-local/**', '**/.local-cloud/**'] },
   },
   plugins: [
     react(),
     VitePWA({
-      // La versión nueva espera: la app no se recarga sola con un entrenamiento de por medio (ver `lib/pwa.ts`).
+      // The new version waits: the app does not reload itself in the middle of a workout (see `lib/pwa.ts`).
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icono.svg'],
       manifest: {
@@ -40,15 +40,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Todo se guarda al instalar: la app y las fuentes (solo woff2, que es lo que usa Safari); el CSV de ejemplo viaja dentro del código. El wasm es el lector de códigos de barras.
+        // Everything is cached on install: the app and the fonts (woff2 only, which is what Safari uses); the example
+        // CSV travels inside the code. The wasm is the barcode reader.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest,wasm}'],
-        // Menos el lector de PDF (pdf.js y su worker): pesa mucho y se baja recién al usarlo, con señal.
+        // Except the PDF reader (pdf.js and its worker): it is heavy and is downloaded only when first used, while
+        // online.
         globIgnores: ['**/node_modules/**/*', '**/assets/pdf-*.js', '**/assets/pdf.worker*'],
-        // Cualquier ruta de la app abre sin conexión (también las que llevan un punto, como un ejercicio "press 30.5"); solo los archivos estáticos no caen en index.html.
+        // Any app route opens offline (also those with a dot, such as an exercise "press 30.5"); only static files do
+        // not fall back to index.html.
         navigateFallback: 'index.html',
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         cleanupOutdatedCaches: true,
-        // Los avisos: mostrar la notificación y abrir la app al tocarla.
+        // Reminders: show the notification and open the app when it is tapped.
         importScripts: ['avisos-sw.js'],
       },
     }),

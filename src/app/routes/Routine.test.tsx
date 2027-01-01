@@ -21,7 +21,7 @@ beforeEach(async () => {
   await resetDb()
   ;({ tree } = await seedRoutine())
   scrolled.length = 0
-  // jsdom no hace scroll: se anota a qué elemento se le pidió
+  // jsdom does not scroll: we record which element was asked to
   Element.prototype.scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this.id) })
 })
 
@@ -29,8 +29,8 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 })
 
-describe('rutina completa', () => {
-  test('lista todos los días con sus ejercicios y el acceso rápido lleva a cada día', async () => {
+describe('full routine', () => {
+  test('lists all days with their exercises, and the quick access leads to each day', async () => {
     const { user } = renderRoutine()
     expect(await screen.findByRole('heading', { name: 'Rutina completa' })).toBeInTheDocument()
     expect(screen.getByText('2 días · 5 ejercicios')).toBeInTheDocument()
@@ -40,21 +40,21 @@ describe('rutina completa', () => {
     expect(within(monday).getByRole('heading', { name: 'Accesorios' })).toBeInTheDocument()
     expect(within(monday).getByText('Back Squat')).toBeInTheDocument()
     expect(within(monday).getByText('4 × 5')).toBeInTheDocument()
-    expect(within(monday).getByText('75 kg')).toBeInTheDocument() // la carga objetivo
+    expect(within(monday).getByText('75 kg')).toBeInTheDocument() // the target load
     expect(within(monday).getByText('3 × 8-10')).toBeInTheDocument()
     const tuesday = screen.getByRole('region', { name: 'Martes' })
     expect(within(tuesday).getByText('Press Banca')).toBeInTheDocument()
     expect(within(tuesday).getByText('3 × 30 seg')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'MAR' }))
-    expect(scrolled).toEqual([`dia-${tree.days[1].id}`])
+    expect(scrolled).toEqual([`day-${tree.days[1].id}`])
     await user.click(screen.getByRole('button', { name: 'LUN' }))
-    expect(scrolled).toEqual([`dia-${tree.days[1].id}`, `dia-${tree.days[0].id}`])
+    expect(scrolled).toEqual([`day-${tree.days[1].id}`, `day-${tree.days[0].id}`])
     expect(screen.getByRole('button', { name: 'LUN' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: 'MAR' })).not.toHaveAttribute('aria-current')
   })
 
-  test('el segundo ejercicio de cada par se muestra sangrado como transferencia', async () => {
+  test('the second exercise of each pair shows indented as a transfer', async () => {
     renderRoutine()
     const monday = await screen.findByRole('region', { name: 'Lunes · Gym A' })
     const first = within(monday).getByText('Back Squat').closest('li')!
@@ -71,14 +71,14 @@ describe('rutina completa', () => {
     expect(loose).not.toHaveClass('pl-4')
   })
 
-  test('sin rutina activa muestra el mismo mensaje que Inicio', async () => {
+  test('without an active routine it shows the same message as Home', async () => {
     await resetDb()
     renderRoutine()
     expect(await screen.findByRole('heading', { name: 'Todavía no tenés una rutina' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Agregar una rutina' })).toHaveAttribute('href', '/rutinas/agregar')
   })
 
-  test('mientras carga no muestra ni la rutina ni el mensaje de vacío', () => {
+  test('while loading it shows neither the routine nor the empty message', () => {
     renderRoutine()
     expect(screen.getByText('Cargando…')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Todavía no tenés una rutina' })).not.toBeInTheDocument()
@@ -87,8 +87,8 @@ describe('rutina completa', () => {
 
 const orderOf = async (dayIndex: number) => (await repos.routines.getTree(tree.routine.id))!.days[dayIndex].items.map((i) => i.name)
 
-describe('modo edición', () => {
-  test('Editar agrega a cada fila subir, bajar y editar, y a cada día "Agregar ejercicio"; Listo vuelve a la lectura', async () => {
+describe('edit mode', () => {
+  test('"Editar" adds move up, move down and edit to each row, and "Agregar ejercicio" to each day; "Listo" goes back to reading', async () => {
     const { user } = renderRoutine()
     const monday = await screen.findByRole('region', { name: 'Lunes · Gym A' })
     expect(within(monday).queryByRole('button', { name: 'Subir Box Jump' })).not.toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('modo edición', () => {
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
 
-  test('subir y bajar reordena dentro del día', async () => {
+  test('moving up and down reorders within the day', async () => {
     const { user } = renderRoutine()
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     const monday = screen.getByRole('region', { name: 'Lunes · Gym A' })
@@ -116,20 +116,20 @@ describe('modo edición', () => {
 
     await user.click(within(monday).getByRole('button', { name: 'Bajar Box Jump' }))
     await waitFor(async () => expect(await orderOf(0)).toEqual(['Back Squat', 'Box Jump', 'Press Militar']))
-    expect(await orderOf(1)).toEqual(['Press Banca', 'Plancha']) // el otro día no cambia
+    expect(await orderOf(1)).toEqual(['Press Banca', 'Plancha']) // the other day does not change
   })
 
-  test('en el borde de un bloque subir o bajar está deshabilitado', async () => {
+  test('at the edge of a block, moving up or down is disabled', async () => {
     const { user } = renderRoutine()
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     const monday = screen.getByRole('region', { name: 'Lunes · Gym A' })
     expect(within(monday).getByRole('button', { name: 'Subir Back Squat' })).toBeDisabled()
-    expect(within(monday).getByRole('button', { name: 'Bajar Box Jump' })).toBeDisabled() // el siguiente es de otro bloque
+    expect(within(monday).getByRole('button', { name: 'Bajar Box Jump' })).toBeDisabled() // the next one is from another block
     expect(within(monday).getByRole('button', { name: 'Subir Press Militar' })).toBeDisabled()
     expect(within(monday).getByRole('button', { name: 'Bajar Press Militar' })).toBeDisabled()
   })
 
-  test('un ejercicio suelto que baja junto a un par salta el par entero', async () => {
+  test('a standalone exercise moving down next to a pair jumps over the whole pair', async () => {
     const [monday] = tree.days
     const loose = await repos.routines.addItem(monday.id, { block: 'Fuerza', name: 'Remo', sets: 3, reps: '8', alternatives: [] }, 0)
     const { user } = renderRoutine()
@@ -139,17 +139,17 @@ describe('modo edición', () => {
     expect((await repos.routines.getItem(loose.id))?.groupKey).toBeUndefined()
   })
 
-  test('"Agregar ejercicio" abre el editor en modo nuevo del día y no guarda nada todavía', async () => {
-    const { user, ubicacion } = renderRoutine()
+  test('"Agregar ejercicio" opens the editor in new mode for the day and saves nothing yet', async () => {
+    const { user, currentPath } = renderRoutine()
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
 
-    await waitFor(() => expect(ubicacion()).toBe('/editar/nuevo'))
+    await waitFor(() => expect(currentPath()).toBe('/editar/nuevo'))
     const items = (await repos.routines.getTree(tree.routine.id))!.days.map((d) => d.items.map((i) => i.name))
     expect(items).toEqual([['Back Squat', 'Box Jump', 'Press Militar'], ['Press Banca', 'Plancha']])
   })
 
-  test('con una sesión abierta no se puede entrar al modo edición y lo dice', async () => {
+  test('with an open session you cannot enter edit mode, and it says so', async () => {
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
     const { user } = renderRoutine()
     expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
@@ -162,7 +162,7 @@ describe('modo edición', () => {
     expect(screen.queryByRole('button', { name: 'Agregar ejercicio' })).not.toBeInTheDocument()
   })
 
-  test('si se abre una sesión con el modo edición activo, los controles desaparecen', async () => {
+  test('if a session is opened with edit mode on, the controls disappear', async () => {
     const { user } = renderRoutine()
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     expect(screen.getByRole('button', { name: 'Subir Box Jump' })).toBeInTheDocument()
@@ -173,14 +173,14 @@ describe('modo edición', () => {
   })
 })
 
-describe('carga por porcentaje', () => {
+describe('load as a percentage', () => {
   const setLoad = async (targetLoad: string) => {
     await repos.routines.updateItem({ ...tree.days[0].items[0], targetLoad })
   }
   const squatRow = async () => within((await screen.findByText('Back Squat')).closest('li')!)
   const addMax = () => repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
 
-  test('fija con RM: "Con tu RM"', async () => {
+  test('fixed with 1RM: "Con tu RM"', async () => {
     await setLoad('75%')
     await addMax()
     renderRoutine()
@@ -189,7 +189,7 @@ describe('carga por porcentaje', () => {
     expect(await row.findByText('Con tu RM: 45 kg')).toBeInTheDocument()
   })
 
-  test('por semanas con RM: "Esta semana"', async () => {
+  test('by weeks with 1RM: "Esta semana"', async () => {
     await repos.routines.setDuration(tree.routine.id, 6)
     await setLoad('Sem 1-2: 70-75% · Sem 3-4: 80%')
     await addMax()
@@ -197,14 +197,14 @@ describe('carga por porcentaje', () => {
     expect(await (await squatRow()).findByText('Esta semana: 42,5 a 45 kg')).toBeInTheDocument()
   })
 
-  test('un porcentaje por serie muestra los kilos de cada una', async () => {
+  test('a percentage per set shows the kilos of each one', async () => {
     await setLoad('70/75/80%')
     await addMax()
     renderRoutine()
     expect(await (await squatRow()).findByText('Con tu RM: 42,5 · 45 · 50 kg')).toBeInTheDocument()
   })
 
-  test('sin RM avisa dónde cargarlo, y lo que no es porcentaje queda como está', async () => {
+  test('without a 1RM it says where to enter it, and what is not a percentage stays as it is', async () => {
     await setLoad('75%')
     renderRoutine()
     expect(await (await squatRow()).findByText('Falta tu RM: cargalo en Progreso')).toBeInTheDocument()
@@ -212,7 +212,7 @@ describe('carga por porcentaje', () => {
   })
 })
 
-describe('semana', () => {
+describe('week', () => {
   const START = '2026-10-01T10:00:00.000Z'
   const stored = async () => (await repos.routines.getTree(tree.routine.id))!.routine
   const control = async () => within(await screen.findByRole('group', { name: 'Semana' }))
@@ -228,21 +228,21 @@ describe('semana', () => {
     await db.routines.update(tree.routine.id, { activatedAt: START })
   })
 
-  /** Un entrenamiento terminado, con una serie. */
+  /** A finished workout, with one set. */
   async function train(dayId: string) {
     const session = await repos.sessions.start(tree.routine.id, dayId)
     await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     await repos.sessions.finish(session.id, {})
   }
 
-  test('sin duración ni cargas por semana no hay control', async () => {
+  test('without duration or loads by week there is no control', async () => {
     await repos.routines.setDuration(tree.routine.id, undefined)
     renderRoutine()
     await screen.findByText('2 días · 5 ejercicios')
     expect(screen.queryByRole('group', { name: 'Semana' })).not.toBeInTheDocument()
   })
 
-  test('muestra la semana "de N", fuera del subtítulo, y no deja salir de 1 a N', async () => {
+  test('shows the week "of N", outside the subtitle, and does not let you go outside 1 to N', async () => {
     const { user } = renderRoutine()
     await shows('1 de 5')
     expect(screen.getByText('2 días · 5 ejercicios')).toBeInTheDocument()
@@ -256,7 +256,7 @@ describe('semana', () => {
     expect(await less()).toBeEnabled()
   })
 
-  test('dos toques seguidos suman dos', async () => {
+  test('two taps in a row add two', async () => {
     renderRoutine()
     const button = await more()
     fireEvent.click(button)
@@ -265,7 +265,7 @@ describe('semana', () => {
     expect((await stored()).currentWeek).toBe(3)
   })
 
-  test('+ guarda solo la semana y los kilos cambian, sin entrar en edición', async () => {
+  test('+ saves only the week and the kilos change, without entering edit mode', async () => {
     await repos.routines.updateItem({ ...tree.days[0].items[0], targetLoad: 'Sem 1: 50% · Sem 2: 80%' })
     await repos.maxes.add({ exerciseName: 'Back Squat', weightKg: 100, source: 'manual' })
     const { user } = renderRoutine()
@@ -276,7 +276,7 @@ describe('semana', () => {
     expect('weekCutAt' in (await stored())).toBe(false)
   })
 
-  test('sin semana elegida, muestra la propuesta y + la contesta partiendo de ella', async () => {
+  test('without a chosen week, shows the suggested one and + answers it starting from there', async () => {
     await db.routines.update(tree.routine.id, { activatedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString() })
     await train(tree.days[0].id)
     await db.routines.update(tree.routine.id, { currentWeek: undefined })
@@ -291,7 +291,7 @@ describe('semana', () => {
   const confirmation = () => screen.queryByRole('group', { name: 'Los días hechos dejan de contar.' })
   const wait = () => new Promise((done) => setTimeout(done, DOUBLE_TAP_MS))
 
-  test('"Volver a la semana 1" aparece solo en la última, pide confirmar y pone la 1 y el corte', async () => {
+  test('"Volver a la semana 1" appears only on the last one, asks to confirm and sets 1 and the cut', async () => {
     await repos.routines.setWeek(tree.routine.id, 4)
     const { user } = renderRoutine()
     await shows('4 de 5')
@@ -314,7 +314,7 @@ describe('semana', () => {
     expect(Date.parse((await stored()).weekCutAt!)).toBeGreaterThanOrEqual(before)
   })
 
-  test('el segundo toque de un toque doble no confirma', async () => {
+  test('the second tap of a double tap does not confirm', async () => {
     await repos.routines.setWeek(tree.routine.id, 5)
     renderRoutine()
     await shows('5 de 5')
@@ -324,7 +324,7 @@ describe('semana', () => {
     expect((await stored()).currentWeek).toBe(5)
   })
 
-  test('si se baja de la última, la confirmación se va y no vuelve sola', async () => {
+  test('if you go down from the last one, the confirmation goes away and does not come back on its own', async () => {
     await repos.routines.setWeek(tree.routine.id, 5)
     const { user } = renderRoutine()
     await shows('5 de 5')
@@ -337,22 +337,22 @@ describe('semana', () => {
     expect(confirmation()).not.toBeInTheDocument()
   })
 
-  test('con una sola semana no ofrece volver', async () => {
+  test('with a single week it does not offer to go back', async () => {
     await repos.routines.setDuration(tree.routine.id, 1)
     renderRoutine()
     await shows('1 de 1')
     expect(back()).not.toBeInTheDocument()
   })
 
-  test('con una sesión abierta también se puede cambiar', async () => {
+  test('it can be changed with an open session too', async () => {
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
     const { user } = renderRoutine()
     await user.click(await more())
     await shows('2 de 5')
   })
 
-  test('si no se puede guardar, lo avisa', async () => {
-    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('falla'))
+  test('if it cannot be saved, it warns', async () => {
+    vi.spyOn(repos.routines, 'setWeek').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderRoutine()
     await user.click(await more())
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el cambio. Probá de nuevo.')

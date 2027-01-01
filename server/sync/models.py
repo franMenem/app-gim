@@ -1,4 +1,4 @@
-"""Modelos de cada tabla. En el cable los campos van en camelCase, como en `src/domain/types.ts`."""
+"""Models of each table. On the wire the fields go in camelCase, as in `src/domain/types.ts`."""
 
 import re
 from datetime import UTC, date, datetime
@@ -9,7 +9,7 @@ from pydantic.alias_generators import to_camel
 
 
 def parse_stamp(value: Any) -> datetime:
-    """Fecha ISO 8601 con huso, llevada a UTC con milisegundos."""
+    """ISO 8601 date with timezone offset, converted to UTC with milliseconds."""
     if not isinstance(value, str):
         raise ValueError("la fecha tiene que ser texto")
     parsed = datetime.fromisoformat(value)
@@ -22,14 +22,14 @@ def parse_stamp(value: Any) -> datetime:
     return parsed.replace(microsecond=parsed.microsecond // 1000 * 1000)
 
 
-# Fecha y hora completa, con segundos y huso; la misma forma que exige el respaldo (`src/domain/backup.ts`).
+# Full date and time, with seconds and offset; the same form the backup requires (`src/domain/backup.ts`).
 STAMP_FORM = re.compile(
     r"[1-9]\d{3}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII
 )
 
 
 def wire_stamp(value: Any) -> datetime:
-    """Una fecha recibida de un dispositivo."""
+    """A date received from a device."""
     if isinstance(value, str) and not STAMP_FORM.fullmatch(value):
         raise ValueError("la fecha tiene que ser ISO 8601 completa")
     return parse_stamp(value)
@@ -45,7 +45,7 @@ def _not_blank(value: str) -> str:
     return value
 
 
-# `[0-9]` y no `\d`, que también acepta dígitos de otros alfabetos.
+# `[0-9]` and not `\d`, which also accepts digits from other alphabets.
 TIME_FORM = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 DAY_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -59,7 +59,7 @@ def _time_of_day(value: str) -> str:
 def _calendar_day(value: str) -> str:
     if not DAY_FORM.fullmatch(value):
         raise ValueError("el día tiene que ser AAAA-MM-DD")
-    date.fromisoformat(value)  # rechaza las fechas que no existen
+    date.fromisoformat(value)  # rejects dates that do not exist
     return value
 
 
@@ -70,7 +70,7 @@ def _no_repeats(value: list[int]) -> list[int]:
 
 
 def _storable(value: Any) -> bool:
-    """Postgres no guarda el carácter nulo ni mitades sueltas de un carácter."""
+    """Postgres does not store the null character or lone halves of a character."""
     if isinstance(value, str):
         return "\x00" not in value and not any("\ud800" <= char <= "\udfff" for char in value)
     if isinstance(value, dict):
@@ -81,7 +81,7 @@ def _storable(value: Any) -> bool:
 
 
 Stamp = Annotated[datetime, BeforeValidator(wire_stamp), PlainSerializer(format_stamp, when_used="json")]
-# Los topes evitan que un dato disparatado haga fallar la escritura de todo el lote.
+# The caps keep an absurd value from making the whole batch write fail.
 Id = Annotated[str, Field(min_length=1, max_length=500)]
 Ref = Annotated[str, Field(max_length=500)]
 Text = Annotated[str, Field(max_length=10_000)]
@@ -90,14 +90,14 @@ Float = Annotated[float, Field(allow_inf_nan=False)]
 ReminderName = Annotated[str, Field(min_length=1, max_length=80), AfterValidator(_not_blank)]
 TimeOfDay = Annotated[str, AfterValidator(_time_of_day)]
 CalendarDay = Annotated[str, AfterValidator(_calendar_day)]
-# 1 es lunes y 7 es domingo.
+# 1 is Monday and 7 is Sunday.
 Weekdays = Annotated[list[Annotated[int, Field(ge=1, le=7)]], Field(min_length=1), AfterValidator(_no_repeats)]
 Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 NotNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 def _dose(value: float) -> float:
-    """De 0,01 o más y con 2 decimales como máximo (como `isDose` en la app): nunca se divide por cero."""
+    """0.01 or more and with 2 decimals at most (like `isDose` in the app): so there is never a division by zero."""
     if value < 0.01 or abs(value * 100 - round(value * 100)) >= 1e-7:
         raise ValueError("la dosis va de 0,01 en adelante, con 2 decimales como máximo")
     return value
@@ -107,14 +107,14 @@ Dose = Annotated[float, Field(allow_inf_nan=False), AfterValidator(_dose)]
 
 
 class Wire(BaseModel):
-    """Estricto con los tipos; los campos de más se ignoran."""
+    """Strict with types; extra fields are ignored."""
 
     model_config = ConfigDict(strict=True, alias_generator=to_camel)
 
     @field_validator("*", mode="before")
     @classmethod
     def present_and_storable(cls, value: Any) -> Any:
-        # un campo opcional vacío se omite, nunca viaja como null
+        # an empty optional field is omitted, it never travels as null
         if value is None:
             raise ValueError("no puede ser null")
         if not _storable(value):
@@ -200,7 +200,7 @@ class ExerciseMax(Row):
     exercise_name: Text
     exercise_key: Ref
     weight_kg: Float
-    source: Text  # texto libre, para poder sumar valores sin actualizar el servidor
+    source: Text  # free text, so values can be added without updating the server
     set_at: Stamp
     counts_body: bool | None = None
 
@@ -230,7 +230,7 @@ class ReminderPlan(Row):
     main_slot: Ref
     main_time: TimeOfDay
     more_times: list[ExtraTime]
-    removed_times: list[TimeOfDay] | None = None  # horas principales ya borradas
+    removed_times: list[TimeOfDay] | None = None  # main times already removed
     unit: Text | None = None
     dose: Dose | None = None
     warn_days: Int | None = None
@@ -238,7 +238,7 @@ class ReminderPlan(Row):
 
 class StockEvent(Row):
     reminder_id: Ref
-    kind: Text  # `kind` y `unit` son texto libre, para poder sumar valores sin actualizar el servidor
+    kind: Text  # `kind` and `unit` are free text, so values can be added without updating the server
     amount: NotNegative
     unit: Text
     day: CalendarDay
@@ -247,7 +247,7 @@ class StockEvent(Row):
 
 class FoodEntry(Row):
     day: CalendarDay
-    meal: Text  # `meal`, `measure` y `basis` son texto libre, para poder sumar valores sin actualizar el servidor
+    meal: Text  # `meal`, `measure` and `basis` are free text, so values can be added without updating the server
     food_id: Ref
     name: Text
     grams: Positive
@@ -291,7 +291,7 @@ class WaterGoal(Row):
 
 
 class Injury(Row):
-    # sin los topes de la pantalla (40 caracteres, sin repetidos): ninguna lesión queda sin subir
+    # without the screen's limits (40 characters, no repeats): so no injury fails to upload
     name: Text
     is_active: bool
 
@@ -305,7 +305,7 @@ class BodyweightExercise(Row):
     exercise_name: Text
 
 
-# A diferencia de `Weekdays` (avisos), puede estar vacía: un tipo de día sin días marcados.
+# Unlike `Weekdays` (reminders), it can be empty: a day type with no days marked.
 DietWeekdays = Annotated[list[Annotated[int, Field(ge=1, le=7)]], AfterValidator(_no_repeats)]
 
 
@@ -322,7 +322,7 @@ class DietItem(Wire):
 
     @model_validator(mode="after")
     def all_or_nothing(self):
-        """Con cantidad van el alimento, los gramos, las kcal y la medida; sin cantidad, nada."""
+        """With an amount come the food, grams, kcal and measure; without an amount, none."""
         needed = (self.food_id, self.grams, self.kcal_per100, self.measure)
         extras = (self.protein_per100, self.units, self.unit_name)
         if any(v is None for v in needed) and any(v is not None for v in needed + extras):
@@ -340,7 +340,7 @@ class DietDay(Row):
     name: Text
     position: Int
     weekdays: DietWeekdays
-    meals: dict[str, list[DietOption]]  # la clave es la comida; una que no se conoce se guarda igual
+    meals: dict[str, list[DietOption]]  # the key is the meal; an unknown one is stored anyway
 
 
 class DietNote(Row):
@@ -369,7 +369,7 @@ class Run(Row):
     notes: Text | None = None
 
 
-# Los topes de los análisis: los de `LAB_LIMITS` (`src/domain/labs/types.ts`), que la pantalla usa como `maxLength`.
+# The lab report caps: those of `LAB_LIMITS` (`src/domain/labs/types.ts`), which the screen uses as `maxLength`.
 LabName = Annotated[str, Field(min_length=1, max_length=120)]
 LabValue = Annotated[str, Field(min_length=1, max_length=60)]
 LabMark = Annotated[str, Field(min_length=1, max_length=80)]
@@ -387,7 +387,8 @@ class LabResult(Wire):
 
     @model_validator(mode="after")
     def alert_goes_with_mark(self):
-        """Si el laboratorio marcó el valor hay que decir si es un aviso de alerta, y sin marca no hay qué decir."""
+        """If the lab marked the value, it has to be stated whether that is an alert; without a mark, there is nothing
+        to state."""
         if (self.lab_mark is None) != (self.lab_alert is None):
             raise ValueError("labAlert va si y solo si hay labMark")
         return self
@@ -414,8 +415,8 @@ class Delete(Wire):
 
 class SyncRequest(Wire):
     cursor: Annotated[int, Field(ge=0, le=2**63 - 1)]
-    server_id: Ref | None = None  # el del servidor que conoce el dispositivo
-    # cada cambio se valida por separado: uno malo no frena a los demás
+    server_id: Ref | None = None  # the ID of the server the device knows
+    # each change is validated separately: a bad one does not stop the others
     changes: Annotated[list[Any], Field(max_length=200)]
 
     @field_validator("*", mode="before")

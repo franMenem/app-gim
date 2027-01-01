@@ -1,20 +1,20 @@
 /**
- * Los nombres de un ejercicio a lo largo del tiempo. Un renombre no toca ninguna fila: guarda que un nombre es ahora
- * otro, y esto lo resuelve al leer.
+ * The names of an exercise over time. A rename does not touch any row: it records that one name is now another,
+ * and this resolves it on read.
  */
 import { exerciseKey } from './text'
 import type { ExerciseAlias } from './types'
 
 export type ExerciseNames = {
-  /** La clave final del grupo. */
+  /** The final key of the group. */
   keyOf(name: string): string
-  /** Todas las claves del grupo, la final primero. */
+  /** All the keys of the group, the final one first. */
   keysOf(name: string): string[]
-  /** El nombre actual, si hubo cambios. */
+  /** The current name, if there were changes. */
   displayName(name: string): string | undefined
-  /** `displayName(name) ?? name`: lo que se muestra para un nombre salido de una serie, un RM o un cambio de hoy. */
+  /** `displayName(name) ?? name`: what is shown for a name that comes from a set, a 1RM or a swap made today. */
   show(name: string): string
-  /** Las equivalencias del grupo que valen, la más nueva primero. */
+  /** The equivalences of the group that apply, newest first. */
   formerNames(name: string): ExerciseAlias[]
 }
 
@@ -28,7 +28,7 @@ export function exerciseNames(aliases: ExerciseAlias[]): ExerciseNames {
     for (let step = next.get(current); step !== undefined; step = next.get(current)) current = step
     return current
   }
-  // de la más nueva a la más vieja, salteando la que cerraría un círculo: todos los dispositivos llegan a lo mismo
+  // from newest to oldest, skipping the one that would close a cycle: every device arrives at the same result
   const accepted = [...aliases].sort(newestRename).filter((alias) => {
     const target = exerciseKey(alias.toName)
     if (next.has(alias.id) || root(target) === alias.id) return false
@@ -60,8 +60,8 @@ export function exerciseNames(aliases: ExerciseAlias[]): ExerciseNames {
 export const NO_NAMES: ExerciseNames = exerciseNames([])
 
 /**
- * Las equivalencias a borrar para separar el nombre de clave `key`: la suya y, si la raíz tiene una que se ignoraba
- * por cerrar un círculo y ahora lo volvería a unir, también esa.
+ * The equivalences to delete in order to split off the name with key `key`: its own and, if the root has one that
+ * was being ignored because it closed a cycle and would now join it again, that one too.
  */
 export function separationIds(aliases: ExerciseAlias[], key: string): string[] {
   const end = exerciseNames(aliases).keyOf(key)

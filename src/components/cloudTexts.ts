@@ -12,7 +12,7 @@ const OFFLINE_TEXT = 'Sin conexión. Probá de nuevo cuando tengas señal.'
 export const rejectedText = (count: number): string =>
   `${count === 1 ? '1 cambio no se pudo subir.' : `${count} cambios no se pudieron subir.`} Hacé un respaldo y avisá.`
 
-/** Qué decir cuando falla un pedido de un link o de Personas: lo que escribió el servidor, salvo sin señal. */
+/** What to say when a link or "Personas" request fails: what the server wrote, except when offline. */
 export function problemText(error: unknown): string {
   if (!(error instanceof AccountError)) return FAILED
   return error.code === 'offline' ? OFFLINE_TEXT : error.text

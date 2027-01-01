@@ -1,4 +1,4 @@
-/** Lo que se hace al arrancar la app, y mientras está abierta, por las cuentas. */
+/** What is done on app startup, and while it is open, for accounts. */
 import { GymDb } from '../db'
 import { markConnected } from '../sync/cloud'
 import { inLine, syncTurn } from '../sync/lock'
@@ -17,8 +17,8 @@ function onVisible(run: () => void): () => void {
 }
 
 /**
- * La página abrió la base de `current`: si otra pestaña entra o sale, se recarga. Al volver a verse se mira de nuevo,
- * porque una pestaña dormida puede perderse el aviso. Devuelve cómo dejar de mirar.
+ * The page opened the database of `current`: if another tab signs in or out, it reloads. On becoming visible again it
+ * checks again, because a sleeping tab can miss the message. Returns how to stop watching.
  */
 export function watchAccount(current: Account | undefined, reload: () => void): () => void {
   const check = () => {
@@ -33,8 +33,8 @@ export function watchAccount(current: Account | undefined, reload: () => void): 
 }
 
 /**
- * La salida espera el turno de sincronización de esa cuenta: una respuesta en camino en otra pestaña, que todavía no
- * se recargó, repondría la cookie recién borrada. Devuelve `false` si el turno no llegó.
+ * The logout waits for that account's sync turn: a response in flight in another tab, not yet
+ * reloaded, would put back the cookie just deleted. Returns `false` if the turn did not come.
  */
 function logoutInTurn(accounts: AccountsApi, accountId: string): Promise<boolean> {
   const run = async () => {
@@ -45,23 +45,25 @@ function logoutInTurn(accounts: AccountsApi, accountId: string): Promise<boolean
 }
 
 /**
- * Manda la salida anotada, si hay, y la borra cuando el servidor la recibe. No pide el turno `cuentas` ni mira las
- * preguntas: quien llama ya está en ese turno. El de sincronización va siempre adentro de ese, nunca al revés.
+ * Sends the recorded logout, if any, and deletes it once the server receives it. It does not ask for the `cuentas` turn
+ * or look at the questions: the caller is already in that turn. The sync one always goes inside that one, never the
+ * other way round.
  */
 export async function sendPendingLogout(accounts: AccountsApi, storage?: Storage): Promise<void> {
   const accountId = pendingLogout(storage)
   if (accountId === undefined) return
   try {
-    // la de la cuenta activa solo queda si la app se cerró justo al activarla: mandarla cerraría la sesión nueva
+    // the one for the active account only remains if the app closed right while activating it: sending it would
+    // close the new session
     if (accountId !== activeAccount(storage)?.id && !(await logoutInTurn(accounts, accountId))) return
-    // mientras se mandaba se pudo anotar otra: esa todavía falta
+    // while it was being sent another one may have been recorded: that one is still missing
     if (pendingLogout(storage) === accountId) setPendingLogout(undefined, storage)
   } catch {
-    // sin señal o con el servidor caído: queda para la próxima
+    // offline or with the server down: left for next time
   }
 }
 
-/** Manda la salida que haya quedado pendiente. Con una pregunta abierta espera: esa sesión todavía se puede usar. */
+/** Sends any logout left pending. With an open question it waits: that session can still be used. */
 export async function retryLogout(accounts: AccountsApi, storage?: Storage): Promise<void> {
   if (pendingLogout(storage) === undefined) return
   await inTurn(async () => {
@@ -70,19 +72,19 @@ export async function retryLogout(accounts: AccountsApi, storage?: Storage): Pro
 }
 
 /**
- * El navegador puede borrar IndexedDB y conservar `localStorage`: queda una cuenta activa con una base sin conectar,
- * que no sincronizaría nunca ni avisaría. Va al arrancar con cuenta, antes de empezar a sincronizar.
+ * The browser can delete IndexedDB and keep `localStorage`: that leaves an active account with an unconnected database,
+ * which would never sync or warn. Runs on startup with an account, before starting to sync.
  */
 export async function connectIfNeeded(db: GymDb): Promise<void> {
   if (!(await db.meta.get('cloudConnectedAt'))) await markConnected(db)
 }
 
-/** Si la app se cerró entre activar la cuenta y vaciar el origen del traspaso, se termina ahora. */
+/** If the app closed between activating the account and emptying the transfer's source, it is finished now. */
 export function finishPending(db: GymDb, account: Account): Promise<void> {
   return inTurn(() => finishTransfer(db, account.id, name => new GymDb(name)), () => undefined)
 }
 
-/** `retryLogout` ahora, cuando vuelve la señal y al volver a verse la página. Devuelve cómo dejar de insistir. */
+/** `retryLogout` now, when the connection comes back and when the page becomes visible again. Returns how to stop. */
 export function keepRetryingLogout(accounts: AccountsApi): () => void {
   const retry = () => void retryLogout(accounts).catch(() => undefined)
   retry()
@@ -95,11 +97,11 @@ export function keepRetryingLogout(accounts: AccountsApi): () => void {
 }
 
 /**
- * El espacio sin cuenta nunca sincroniza: se van las marcas de conexiones de antes. `lastStamp` se queda, porque las
- * fechas siguientes tienen que seguir por encima.
+ * The guest space never syncs: the marks of earlier connections are removed. `lastStamp` stays, because the
+ * following dates have to stay above it.
  */
 export async function cleanGuest(db: GymDb): Promise<void> {
-  // `logoutPending` era la salida pendiente de las conexiones por código
+  // `logoutPending` was the pending logout of the code-based connections
   const marks = await db.meta.where('key').startsWith(CURSOR_PREFIX).or('key').startsWith(SERVER_PREFIX).primaryKeys()
   await db.meta.bulkDelete([...CLOUD_META_KEYS.filter(key => key !== 'lastStamp'), ...marks, 'logoutPending'])
 }

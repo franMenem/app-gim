@@ -1,6 +1,6 @@
 type Props = { label: string; more?: boolean; disabled?: boolean; onClick(): void }
 
-/** Los − y + de Comida. */
+/** The − and + of "Comida". */
 export function StepButton({ label, more, disabled, onClick }: Props) {
   return (
     <button

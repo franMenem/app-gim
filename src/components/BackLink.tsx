@@ -1,11 +1,11 @@
 import { Link, useNavigate, type LinkProps } from 'react-router-dom'
 
 type Props = Omit<LinkProps, 'replace' | 'onClick'> & {
-  /** `to` es la entrada anterior del historial: se vuelve a ella en vez de sumar otra. Con `false`, se reemplaza. */
+  /** `to` is the previous history entry: we go back to it instead of adding another. With `false`, it is replaced. */
   pop?: boolean
 }
 
-/** Un enlace que vuelve: no deja en el historial la pantalla de la que se sale. */
+/** A link that goes back: it does not leave the screen being left in the history. */
 export function BackLink({ pop, ...props }: Props) {
   const navigate = useNavigate()
   return (

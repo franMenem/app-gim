@@ -5,11 +5,11 @@ import { formatInt } from '../../domain/food/numbers'
 import { dayTotals } from '../../domain/food/totals'
 import type { CalorieGoal, FoodEntry } from '../../domain/types'
 
-/** El resumen del día; toda la tarjeta lleva a Objetivo. */
+/** The day's summary; the whole card leads to "Objetivo". */
 export function DayCard({ entries, goals, day, today, marks }: { entries: FoodEntry[]; goals: CalorieGoal[]; day: string; today: string; marks: number }) {
   const { headline, bar, detail, link } = daySummary(entries, goals, day, today, marks)
   const { protein } = dayTotals(entries, marks)
-  // el número de calorías va grande, con su "Al menos"; "No anotaste nada" y "2 anotados sin calorías" no
+  // the calorie number goes large, with its "Al menos"; "No anotaste nada" and "2 anotados sin calorías" do not
   const [, lead, number, rest] = /^(Al menos )?([\d.]+) (kcal.*|sobre tu objetivo|te faltan)$/.exec(headline) ?? []
 
   return (
@@ -37,7 +37,7 @@ export function DayCard({ entries, goals, day, today, marks }: { entries: FoodEn
       {(detail || protein) && (
         <p className="m-0 flex flex-wrap justify-between gap-x-3 text-sm text-muted">
           {detail && <span>{detail}</span>}
-          {/* sin `ml-auto`: si baja de renglón queda a la izquierda */}
+          {/* without `ml-auto`: if it wraps to the next line it stays on the left */}
           {protein && <span>{`Proteínas: ${protein.atLeast ? 'al menos ' : ''}${formatInt(protein.grams)} g`}</span>}
         </p>
       )}

@@ -5,7 +5,7 @@ import type { FoodOption } from '../../domain/food/search'
 import { dayTotals } from '../../domain/food/totals'
 import type { DietItem } from '../../domain/types'
 
-/** Lo que muestra un renglón de la dieta: sin cantidad, solo el nombre. */
+/** What a diet line shows: without an amount, only the name. */
 export function plannedLine(item: DietItem, options: readonly FoodOption[]): { name: string; amount?: string; kcal?: string } {
   const { name, data } = itemData(item, options)
   if (!data) return { name }

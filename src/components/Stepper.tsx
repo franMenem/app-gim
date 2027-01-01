@@ -12,9 +12,9 @@ export function painLabel(value: number): string {
 const labelColor = (value: number) => (value <= 2 ? 'text-done' : value <= 6 ? 'text-power' : 'text-warn')
 
 type Props = {
-  /** El nombre de la lesión. */
+  /** The injury's name. */
   label: string
-  /** `undefined` = todavía sin responder. */
+  /** `undefined` = not answered yet. */
   value: number | undefined
   onChange: (value: number) => void
 }
@@ -22,7 +22,7 @@ type Props = {
 const stepButton =
   'flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-ground disabled:opacity-40'
 
-/** Dolor de 0 a 10 con botones − / +. Empieza vacío: el primer "+" da 1 y el primer "−" da 0. */
+/** Pain from 0 to 10 with − / + buttons. It starts empty: the first "+" gives 1 and the first "−" gives 0. */
 export function Stepper({ label, value, onChange }: Props) {
   const lower = label.toLowerCase()
   return (

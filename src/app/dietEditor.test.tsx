@@ -6,7 +6,7 @@ import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 import { clearDietView } from './dietView'
 
-/* Datos inventados. */
+/* Made-up data. */
 const synced = async () => {
   await db.meta.put({ key: 'lastSyncAt', value: new Date(2026, 2, 10, 8).toISOString() })
   await db.meta.put({ key: CURSOR_KEY, value: '1' })
@@ -36,14 +36,14 @@ async function open(path = '/comida/dieta') {
   return app
 }
 
-/** Abre "+ Escribir" del almuerzo y devuelve el campo. */
+/** Opens "+ Escribir" for lunch and returns the field. */
 async function write(app: ReturnType<typeof renderApp>) {
   await app.user.click(within(await screen.findByRole('region', { name: 'Almuerzo' })).getByRole('button', { name: 'Escribir' }))
   return screen.getByRole('textbox', { name: /Un alimento por renglón/ })
 }
 
-describe('cargar la dieta', () => {
-  test('vacía explica qué hace, sin crear nada', async () => {
+describe('loading the diet', () => {
+  test('when empty it explains what it does, without creating anything', async () => {
     const app = await open()
     expect(await screen.findByText(/La app no arma dietas/)).toBeInTheDocument()
     await app.user.click(await button('Escribir tu dieta'))
@@ -53,7 +53,7 @@ describe('cargar la dieta', () => {
     expect(await db.dietDays.count()).toBe(0)
   })
 
-  test('pegar varios renglones los agrega una sola vez y crea "Mi dieta"', async () => {
+  test('pasting several lines adds them only once and creates "Mi dieta"', async () => {
     const app = await open()
     await app.user.click(await button('Escribir tu dieta'))
     const field = await write(app)
@@ -65,7 +65,7 @@ describe('cargar la dieta', () => {
     expect(screen.queryByRole('textbox', { name: /Un alimento/ })).toBeNull()
   })
 
-  test('al salir del campo vacío se cierra; con texto se agrega', async () => {
+  test('leaving the empty field closes it; with text, the text is added', async () => {
     await seed('Fruta')
     const app = await open()
     let field = await write(app)
@@ -77,7 +77,7 @@ describe('cargar la dieta', () => {
     await waitFor(async () => expect(await lines()).toEqual([[['Fruta', 'Pan']]]))
   })
 
-  test('un renglón demasiado largo no se agrega y lo dice; si se sale de la pantalla, va cortado', async () => {
+  test('a line that is too long is not added and a message says so; on leaving the screen, it is saved truncated', async () => {
     await seed('Fruta')
     const app = await open()
     const field = await write(app)
@@ -90,7 +90,7 @@ describe('cargar la dieta', () => {
     await waitFor(async () => expect((await lines())[0][0][1]).toHaveLength(120))
   })
 
-  test('otra opción nace con su primer renglón, y al sacar el último se va', async () => {
+  test('another option is born with its first line, and goes away when the last one is removed', async () => {
     await seed('Fruta')
     const app = await open()
     await app.user.click(within(await screen.findByRole('region', { name: 'Almuerzo' })).getByRole('button', { name: 'Otra opción' }))
@@ -109,7 +109,7 @@ describe('cargar la dieta', () => {
     expect(await lines()).toEqual([[['Fruta']]])
   })
 
-  test('el nombre de la opción se guarda al salir del campo, y abrir sin cambiar no escribe', async () => {
+  test('the option name is saved on leaving the field, and opening it without changes writes nothing', async () => {
     await seed('Fruta')
     const id = (await repos.diet.list())[0].id
     await repos.diet.addItems(id, 'lunch', 'new', [{ id: 'b', name: 'Pan' }])
@@ -124,7 +124,7 @@ describe('cargar la dieta', () => {
     await waitFor(async () => expect((await repos.diet.list())[0].meals.lunch![0].name).toBe('Bol'))
   })
 
-  test('cambiar el texto de un renglón escrito', async () => {
+  test('changing the text of a written line', async () => {
     await seed('Fruta')
     const app = await open()
     await app.user.click(await screen.findByRole('link', { name: /Fruta/ }))
@@ -136,7 +136,7 @@ describe('cargar la dieta', () => {
     expect(await lines()).toEqual([[['Fruta de estación']]])
   })
 
-  test('buscar un alimento lo suma a la dieta sin anotar nada, y vuelve al editor', async () => {
+  test('searching for a food adds it to the diet without logging anything, and returns to the editor', async () => {
     const app = await open()
     await app.user.click(await button('Escribir tu dieta'))
     await app.user.click(within(screen.getByRole('region', { name: 'Almuerzo' })).getByRole('link', { name: 'Buscar alimento' }))
@@ -149,13 +149,13 @@ describe('cargar la dieta', () => {
     expect(day.meals.lunch![0].items[0]).toMatchObject({ kcalPer100: expect.any(Number), grams: expect.any(Number) })
     expect(await db.foodEntries.count()).toBe(0)
 
-    // y su renglón abre la cantidad planeada
+    // and its line opens the planned amount
     await app.user.click(within(await screen.findByRole('region', { name: 'Almuerzo' })).getByRole('link', { name: /Arroz/ }))
     expect(await screen.findByRole('textbox', { name: 'Cantidad' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sacar de la dieta' })).toBeInTheDocument()
   })
 
-  test('sacar todo y volver a cargar no crea otra dieta', async () => {
+  test('removing everything and loading again does not create another diet', async () => {
     const id = await seed('Fruta')
     await repos.diet.removeItem(id, 'r0')
     const app = await open()
@@ -166,7 +166,7 @@ describe('cargar la dieta', () => {
     expect((await repos.diet.list())[0].id).toBe(id)
   })
 
-  test('usar lo que anoté: cada comida del día elegido queda como una opción', async () => {
+  test('using what was logged: each meal of the chosen day becomes an option', async () => {
     await repos.food.addEntry({ day: '2026-03-09', meal: 'lunch', foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' })
     await repos.food.addNoted([{ day: '2026-03-09', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
     const app = await open()
@@ -177,8 +177,8 @@ describe('cargar la dieta', () => {
   })
 })
 
-describe('otra dieta para ciertos días', () => {
-  test('pasa a ser una lista; cada día de la semana queda en una sola', async () => {
+describe('a different diet for certain days', () => {
+  test('it becomes a list; each weekday belongs to only one', async () => {
     await seed('Fruta')
     const app = await open()
     await app.user.click(await button('Agregar otra dieta para ciertos días'))
@@ -193,7 +193,7 @@ describe('otra dieta para ciertos días', () => {
     await waitFor(async () => expect((await repos.diet.list()).map((d) => d.weekdays)).toEqual([[1], [3]]))
   })
 
-  test('copiar y borrar, que pide dos toques', async () => {
+  test('copying and deleting, which takes two taps', async () => {
     const id = await seed('Fruta')
     await repos.diet.create()
     const app = await open(`/comida/dieta/${id}`)
@@ -206,8 +206,8 @@ describe('otra dieta para ciertos días', () => {
   })
 })
 
-describe('pautas', () => {
-  test('se escriben, se ven con sus saltos de línea y se guardan al salir', async () => {
+describe('guidelines', () => {
+  test('they are written, shown with their line breaks and saved on leaving', async () => {
     const app = await open('/comida/dieta/pautas')
     expect(await screen.findByText('Escribí o pegá las pautas de tu dieta.')).toBeInTheDocument()
     await app.user.click(screen.getByRole('button', { name: 'Editar' }))
@@ -216,7 +216,7 @@ describe('pautas', () => {
     await waitFor(async () => expect((await repos.diet.note())?.text).toBe('De base: verduras.\nCada tanto: gaseosa.'))
   })
 
-  test('al pasar la app a segundo plano también se guardan', async () => {
+  test('they are also saved when the app goes to the background', async () => {
     const app = await open('/comida/dieta/pautas')
     await app.user.click(await button('Editar'))
     await app.user.type(screen.getByRole('textbox', { name: 'Pautas' }), 'Agua')
@@ -226,7 +226,7 @@ describe('pautas', () => {
     hidden.mockRestore()
   })
 
-  test('abrir y cerrar sin cambiar no escribe', async () => {
+  test('opening and closing without changes writes nothing', async () => {
     await repos.diet.setNote('Agua')
     const before = (await repos.diet.note())!.updatedAt
     const app = await open('/comida/dieta/pautas')
@@ -237,8 +237,8 @@ describe('pautas', () => {
   })
 })
 
-describe('recién actualizado, sin haber bajado todavía las tablas nuevas', () => {
-  test('ni las pautas ni el editor tienen botones para editar', async () => {
+describe('just updated, before the new tables have been downloaded', () => {
+  test('neither the guidelines nor the editor have buttons for editing', async () => {
     await db.meta.delete(CURSOR_KEY)
     vi.spyOn(performance, 'now').mockReturnValue(0)
     const app = await open('/comida/dieta/pautas')
@@ -255,13 +255,13 @@ const hide = async () => {
   await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
   hidden.mockRestore()
 }
-/** Lo que tarda la pantalla en enterarse de un cambio hecho por fuera, como el de una sincronización. */
+/** How long the screen takes to notice a change made from outside, such as one from a sync. */
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 80)))
 const field = () => screen.queryByRole('textbox', { name: /Un alimento por renglón/ })
 const add = () => screen.getByRole('button', { name: 'Agregar' })
 
-describe('llega una sincronización mientras se escribe', () => {
-  test('en una comida vacía que recibe una opción: el campo sigue y no se guarda a medias', async () => {
+describe('a sync arrives while typing', () => {
+  test('in an empty meal that receives an option: the field stays and nothing is saved half-written', async () => {
     const app = await open()
     await app.user.click(await button('Escribir tu dieta'))
     await app.user.type(await write(app), 'Pa')
@@ -274,7 +274,7 @@ describe('llega una sincronización mientras se escribe', () => {
     await waitFor(async () => expect(await lines()).toEqual([[['Fruta'], ['Pan']]]))
   })
 
-  test('en "Otra opción", cuando llega otra: el campo sigue', async () => {
+  test('in "Otra opción", when another one arrives: the field stays', async () => {
     const id = await seed('Fruta')
     const app = await open()
     await app.user.click(within(await screen.findByRole('region', { name: 'Almuerzo' })).getByRole('button', { name: 'Otra opción' }))
@@ -287,7 +287,7 @@ describe('llega una sincronización mientras se escribe', () => {
     await waitFor(async () => expect(await lines()).toEqual([[['Fruta'], ['Pan'], ['Avena']]]))
   })
 
-  test('si borraron la opción en la que se escribía, lo dice y conserva el texto', async () => {
+  test('if the option being typed in was deleted, a message says so and the text is kept', async () => {
     const id = await seed('Fruta')
     await repos.diet.addItems(id, 'lunch', 'new', [{ id: 'b', name: 'Pan' }])
     const option = (await repos.diet.list())[0].meals.lunch![1].id
@@ -304,7 +304,7 @@ describe('llega una sincronización mientras se escribe', () => {
     expect(await lines()).toEqual([[['Fruta']]])
   })
 
-  test('si llega otra dieta, se sigue escribiendo y la lista aparece al cerrar', async () => {
+  test('if another diet arrives, typing goes on and the list appears on closing', async () => {
     await seed('Fruta')
     const app = await open()
     await app.user.type(await write(app), 'Pan')
@@ -317,8 +317,8 @@ describe('llega una sincronización mientras se escribe', () => {
   })
 })
 
-describe('al pasar la app a segundo plano', () => {
-  test('lo escrito en "Escribir" se agrega, y al volver no se duplica', async () => {
+describe('when the app goes to the background', () => {
+  test('text typed in "Escribir" is added, and is not duplicated on coming back', async () => {
     await seed('Fruta')
     const app = await open()
     await app.user.type(await write(app), 'Pan')
@@ -332,7 +332,7 @@ describe('al pasar la app a segundo plano', () => {
     expect(await lines()).toEqual([[['Fruta', 'Pan']]])
   })
 
-  test('el campo vacío queda como estaba', async () => {
+  test('an empty field stays as it was', async () => {
     await seed('Fruta')
     const app = await open()
     await write(app)
@@ -341,14 +341,14 @@ describe('al pasar la app a segundo plano', () => {
   })
 })
 
-describe('doble toque', () => {
+describe('double tap', () => {
   const days = () => db.dietDays.count()
   const twice = (element: HTMLElement) => {
     fireEvent.click(element)
     fireEvent.click(element)
   }
 
-  test('"Agregar otra dieta para ciertos días" crea una sola', async () => {
+  test('"Agregar otra dieta para ciertos días" creates only one', async () => {
     await seed('Fruta')
     await open()
     twice(await button('Agregar otra dieta para ciertos días'))
@@ -356,7 +356,7 @@ describe('doble toque', () => {
     expect(await days()).toBe(2)
   })
 
-  test('"Agregar otra" crea una sola', async () => {
+  test('"Agregar otra" creates only one', async () => {
     await seed('Fruta')
     await repos.diet.create()
     await open()
@@ -365,7 +365,7 @@ describe('doble toque', () => {
     expect(await days()).toBe(3)
   })
 
-  test('"Usar lo que anoté" agrega la opción una sola vez', async () => {
+  test('"Usar lo que anoté" adds the option only once', async () => {
     await repos.food.addNoted([{ day: '2026-03-09', meal: 'lunch', name: 'Fruta', itemId: 'x' }])
     const app = await open()
     await app.user.click(await button('Usar lo que anoté'))
@@ -375,7 +375,7 @@ describe('doble toque', () => {
   })
 })
 
-test('después de borrar la dieta se ve la pantalla vacía', async () => {
+test('after deleting the diet the empty screen shows', async () => {
   await seed('Fruta')
   const app = await open()
   await app.user.click(await button('Borrar la dieta'))

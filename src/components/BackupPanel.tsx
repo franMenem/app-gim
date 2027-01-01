@@ -13,7 +13,10 @@ import { OPEN_SESSION_TEXT } from './OpenSessionNote'
 type Pending = { backup: BackupV1; counts: { routines: number; sessions: number; sets: number } }
 type Message = { kind: 'ok' | 'error'; text: string }
 
-/** "1 rutina, 2 sesiones y 3 series"; con `maxes`, `entries`, `runs`, `health` y `labs`, también los RM, las comidas, las carreras, las lesiones y los pesos, y los análisis. */
+/**
+ * "1 rutina, 2 sesiones y 3 series"; with `maxes`, `entries`, `runs`, `health` and `labs`, also the 1RMs, the meals,
+ * the runs, the injuries and weights, and the lab reports.
+ */
 function countsText(
   { routines, sessions, sets }: Pending['counts'], maxes?: number, entries?: number, runs?: number, health?: { injuries: number; weights: number },
   labs?: number,
@@ -28,7 +31,7 @@ function countsText(
   return `${parts.join(', ')} y ${last}`
 }
 
-/** Por qué no se puede restaurar si la sincronización previa no salió. */
+/** Why it cannot be restored if the prior sync did not go through. */
 const RESTORE_BLOCKED = {
   offline: 'Para restaurar con tu cuenta hace falta señal',
   no_access: NO_ACCESS_TEXT,
@@ -36,12 +39,12 @@ const RESTORE_BLOCKED = {
   server_error: 'El servidor no respondió. No se cambió nada. Probá de nuevo.',
 }
 
-/** Lo que además se reemplaza: un archivo anterior a los avisos no los trae y no los toca. */
+/** What is also replaced: a file from before reminders does not carry them and does not touch them. */
 function remindersIn({ reminders, reminderLogs }: BackupV1): string[] {
   return [reminders && 'los avisos', reminderLogs && 'lo tomado'].flatMap((name) => (name ? [name] : []))
 }
 
-/** ", también los avisos, lo tomado y el agua,"; sin nada que sumar, vacío. */
+/** ", también los avisos, lo tomado y el agua,"; with nothing to add, empty. */
 function alsoText(names: string[]): string {
   if (names.length === 0) return ''
   const last = names[names.length - 1]
@@ -64,7 +67,9 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const [message, setMessage] = useState<Message>()
   const [busy, setBusy] = useState(false)
 
-  /** Va directo desde el toque: el archivo ya está armado y `shareBackup` abre la hoja de compartir sin esperar nada. */
+  /**
+   * It goes straight from the tap: the file is already built and `shareBackup` opens the share sheet without waiting.
+   */
   function doBackup() {
     if (busy || !backupFile) return
     setBusy(true)
@@ -99,7 +104,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     setBusy(true)
     setMessage(undefined)
     try {
-      // con cuenta primero se baja todo: lo que este dispositivo no tiene reaparecería después
+      // with an account everything is downloaded first: what this device does not have would reappear later
       const before = await cloud.syncNow()
       if (before !== 'ok' && before !== 'not_connected') return setMessage({ kind: 'error', text: RESTORE_BLOCKED[before] })
       const { draftDiscarded, labsSkipped } = await importBackup(backup, undefined, { isOwner })
@@ -110,7 +115,7 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
         ...(labsSkipped > 0 ? ['Los análisis del archivo no se restauraron: solo los guarda la cuenta dueña.'] : []),
       ]
       setMessage({ kind: 'ok', text: notes.join(' ') })
-      // y después se sube lo restaurado; si no sale ahora, queda pendiente
+      // and afterwards what was restored is uploaded; if it does not go through now, it stays pending
       if (before === 'ok') void cloud.syncNow().catch(() => undefined)
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof OpenSessionError ? OPEN_SESSION_TEXT : 'No se pudo restaurar el respaldo. No se cambió nada.' })
@@ -119,33 +124,34 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
     }
   }
 
-  // un respaldo de antes de Comida no la trae, y entonces no se toca; sin comida en ningún lado no hace falta nombrarla
+  // a backup from before "Comida" does not carry it, and then it is not touched; with no food anywhere there is no need
+  // to name it
   const brought = pending?.backup.foodEntries
   const keepsFood = pending !== undefined && brought === undefined
   const countsFood = brought !== undefined && (brought.length > 0 || (current?.entries ?? 0) > 0)
-  // lo mismo con los avisos, si acá hay alguno
+  // the same with the reminders, if there are any here
   const keepsReminders = pending !== undefined && remindersIn(pending.backup).length === 0 && (current?.reminders ?? 0) > 0
-  // y con el agua: se la nombra solo si hay en el archivo o acá, sea anotada, objetivo o tamaños
+  // and with water: it is named only if there is some in the file or here, whether logged entries, goal or sizes
   const water = pending?.backup.waterLogs
   const keepsWater = pending !== undefined && water === undefined && (current?.water ?? 0) > 0
   const inFile = (water?.length ?? 0) + (pending?.backup.waterGoals?.length ?? 0)
   const bringsWater = water !== undefined && (inFile > 0 || (current?.water ?? 0) > 0)
-  // y con la dieta: si el archivo la trae y acá hay algo, se nombra entre lo que se reemplaza
+  // and with the diet: if the file carries it and there is something here, it is named among what gets replaced
   const hasDiet = (current?.diet ?? 0) > 0
   const keepsDiet = pending !== undefined && hasDiet && !bringsDiet(pending.backup)
-  // y con las carreras
+  // and with the runs
   const broughtRuns = pending?.backup.runs
   const hereRuns = current?.runs ?? 0
   const countsRuns = broughtRuns !== undefined && (broughtRuns.length > 0 || hereRuns > 0)
   const keepsRuns = pending !== undefined && broughtRuns === undefined && hereRuns > 0
   const dietNames = hasDiet && pending && bringsDiet(pending.backup) ? ['tu dieta', 'lo anotado sin calorías'] : []
   const also = pending ? alsoText([...remindersIn(pending.backup), ...(bringsWater ? ['el agua'] : []), ...dietNames]) : ''
-  // lo mismo con las lesiones y el peso corporal
+  // the same with the injuries and the body weight
   const hereHealth = (current?.injuries ?? 0) + (current?.weights ?? 0) > 0
   const health = pending?.backup.injuries && { injuries: pending.backup.injuries.length, weights: pending.backup.bodyWeights?.length ?? 0 }
   const countsHealth = !!health && (health.injuries + health.weights > 0 || hereHealth)
   const keepsHealth = pending !== undefined && health === undefined && hereHealth
-  // y con los análisis, que solo restaura la cuenta dueña
+  // and with the lab reports, which only the owner account restores
   const broughtLabs = pending?.backup.labReports
   const hereLabs = current?.labs ?? 0
   const countsLabs = isOwner && broughtLabs !== undefined && (broughtLabs.length > 0 || hereLabs > 0)
@@ -162,13 +168,14 @@ export function BackupPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
           ? 'Nunca hiciste uno'
           : `Último: ${formatDaysAgo(daysSince(lastBackupAt, new Date()))}`
 
-  // si el respaldo no trae la tabla, restaurar no la toca; si la trae vacía y acá hay RM, se van: hay que decirlo
+  // if the backup does not carry the table, restoring does not touch it; if it carries it empty and there are 1RMs
+  // here, they are gone: it has to be said
   const restoredMaxes = pending?.backup.exerciseMaxes?.length
   const countedMaxes = restoredMaxes !== undefined && (restoredMaxes > 0 || hasMaxes) ? restoredMaxes : undefined
 
   return (
-    <section aria-labelledby="respaldo-titulo" className="flex flex-col gap-2.5">
-      <h2 id="respaldo-titulo" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Respaldo</h2>
+    <section aria-labelledby="backup-title" className="flex flex-col gap-2.5">
+      <h2 id="backup-title" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">Respaldo</h2>
       <ListCard>
         <ListRow label="Hacer respaldo" detail={detail} chevron disabled={busy || !backupFile} onClick={doBackup} />
         <ListRow

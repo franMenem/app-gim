@@ -27,7 +27,7 @@ afterEach(() => {
 const wait = (ms = 50) => act(() => new Promise<void>(resolve => setTimeout(resolve, ms)))
 
 describe('useDayCounts', () => {
-  test('da los días de cada rutina', async () => {
+  test('gives the days of each routine', async () => {
     const routine = await repos.routines.importDraft(sampleDraft(), 'A')
     const { result } = renderHook(() => useDayCounts(), {
       wrapper: ({ children }) => <ReposProvider repos={repos}>{children}</ReposProvider>,
@@ -47,26 +47,26 @@ describe('useGuestSpace', () => {
     return { session: await repos.sessions.start(routine.id, tree.days[0].id), tree }
   }
 
-  test('sin nada cargado no tiene datos ni entrenamiento', async () => {
+  test('with nothing loaded it has no data or workout', async () => {
     const { result } = render()
     expect(result.current).toBeUndefined()
     await waitFor(() => expect(result.current).toEqual({ hasData: false }))
   })
 
-  test('con una rutina tiene datos', async () => {
+  test('with a routine it has data', async () => {
     await repos.routines.importDraft(sampleDraft(), 'A')
     const { result } = render()
     await waitFor(() => expect(result.current).toEqual({ hasData: true }))
   })
 
-  test('con un entrenamiento abierto da su día y sus series', async () => {
+  test('with an open workout it gives its day and its sets', async () => {
     const { session } = await start()
     await repos.sessions.logSet({ sessionId: session.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     const { result } = render()
     await waitFor(() => expect(result.current).toEqual({ hasData: true, open: { id: session.id, dayName: 'Lunes', sets: 1 } }))
   })
 
-  test('si el día ya no existe no lo nombra, y sigue contando como datos', async () => {
+  test('if the day no longer exists it does not name it, and it still counts as data', async () => {
     const { session } = await start()
     await Promise.all([db.routines.clear(), db.routineDays.clear(), db.routineItems.clear()])
     const { result } = render()
@@ -74,7 +74,7 @@ describe('useGuestSpace', () => {
     expect(result.current!.open).not.toHaveProperty('dayName')
   })
 
-  test('si la base no se puede leer, da undefined y la pantalla sigue en pie', async () => {
+  test('if the database cannot be read, it gives undefined and the screen stays up', async () => {
     const broken = new GymDb('rota')
     broken.close({ disableAutoOpen: true })
     const { result } = render(broken)
@@ -85,7 +85,7 @@ describe('useGuestSpace', () => {
 })
 
 describe('useFirstSync', () => {
-  test('con un problema viejo, mientras baja lo que falta todavía espera', async () => {
+  test('with an old problem, while the rest is downloading it still waits', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(60_000)
     await markConnected(db)
     await db.meta.put({ key: 'lastSyncAt', value: '2026-12-01T00:00:00.000Z' })
@@ -113,16 +113,16 @@ describe('useFirstSync', () => {
       ),
     })
   const meta = (key: string, value: string) => db.meta.put({ key, value })
-  /** Lo que lleva cargada la página. */
+  /** How long the page has been loaded. */
   const pageAge = (ms: number) => vi.spyOn(performance, 'now').mockReturnValue(ms)
 
-  test('mientras lee no sabe', async () => {
+  test('while reading it does not know', async () => {
     const { result } = render()
     expect(result.current).toBeUndefined()
     await wait()
   })
 
-  test('sin cuenta, o ya sincronizada alguna vez, está hecho', async () => {
+  test('as a guest, or already synced at some point, it is done', async () => {
     pageAge(60_000)
     const guest = render(false)
     await waitFor(() => expect(guest.result.current).toBe('done'))
@@ -134,14 +134,14 @@ describe('useFirstSync', () => {
     await waitFor(() => expect(result.current).toBe('done'))
   })
 
-  test('recién cargada espera, y pasados los 10 segundos sin nada corriendo falló', async () => {
+  test('freshly loaded it waits, and after 10 seconds with nothing running it has failed', async () => {
     pageAge(9_800)
     const { result } = render()
     await waitFor(() => expect(result.current).toBe('waiting'))
     await waitFor(() => expect(result.current).toBe('failed'), { timeout: 2000 })
   })
 
-  test('pasados los 10 segundos sigue esperando mientras sincroniza, y un reintento después de un fallo no vuelve a esperar', async () => {
+  test('after 10 seconds it keeps waiting while syncing, and a retry after a failure does not wait again', async () => {
     pageAge(60_000)
     await markConnected(db)
     let fail!: () => void
@@ -157,7 +157,7 @@ describe('useFirstSync', () => {
     await act(async () => void (await run))
     await waitFor(() => expect(result.current).toBe('failed'))
 
-    // el reintento
+    // the retry
     act(() => void (run = syncNow(db, api)))
     await wait()
     expect(result.current).toBe('failed')

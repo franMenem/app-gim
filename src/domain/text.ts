@@ -12,7 +12,7 @@ export type ParsedReps =
   | { kind: 'time'; seconds: number }
   | { kind: 'none' }
 
-/** Tiempo: "30 seg", "30 segundos", "20-25 seg c/lado" (cuenta el primer número), "2 min", "2 minutos". */
+/** Time: "30 seg", "30 segundos", "20-25 seg c/lado" (the first number counts), "2 min", "2 minutos". */
 const TIME = /^(\d+)(?:\s*-\s*\d+)?\s*(seg(?:undo)?s?|s|min(?:uto)?s?)(?![\p{L}\d])/iu
 const LEADING_NUMBER = /^(\d+)/
 

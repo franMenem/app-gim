@@ -1,6 +1,6 @@
-"""La puerta al envío: el mensaje cifrado al servicio de notificaciones del teléfono.
+"""The gateway to sending: the encrypted message to the phone's notification service.
 
-Nada de acá escribe en el registro la dirección, las claves ni el nombre del aviso.
+Nothing here writes the address, the keys or the reminder's name to the logs.
 """
 
 import base64
@@ -10,18 +10,18 @@ import os
 from enum import Enum
 from urllib.parse import quote
 
-TIMEOUT = 10.0  # segundos por envío
+TIMEOUT = 10.0  # seconds per send
 BODY = "Tocá para marcarlo como tomado."
-TEST_TTL = 300  # la prueba se mira en el momento
+TEST_TTL = 300  # the test is looked at right away
 
 log = logging.getLogger(__name__)
 
 
 class Result(Enum):
     SENT = "sent"
-    GONE = "gone"  # la suscripción ya no existe
-    RETRY = "retry"  # seguro que no llegó
-    NO_RESPONSE = "no_response"  # salió, pero no se sabe qué pasó
+    GONE = "gone"  # the subscription no longer exists
+    RETRY = "retry"  # it certainly did not arrive
+    NO_RESPONSE = "no_response"  # it went out, but what happened is unknown
     REJECTED = "rejected"
 
 
@@ -30,7 +30,7 @@ def enabled() -> bool:
 
 
 def public_key() -> str | None:
-    """La clave pública con la que el teléfono se suscribe, o `None` si no hay una privada que sirva."""
+    """The public key the phone subscribes with, or `None` if there is no usable private one."""
     private = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
     if not private:
         return None
@@ -41,7 +41,7 @@ def public_key() -> str | None:
         point = Vapid.from_string(private).public_key.public_bytes(
             serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
         )
-    except Exception:  # el detalle del error podría repetir la clave
+    except Exception:  # the error detail could repeat the key
         log.error("VAPID_PRIVATE_KEY está mal formada")
         return None
     return base64.urlsafe_b64encode(point).rstrip(b"=").decode()
@@ -51,7 +51,7 @@ SINGULAR = {"cápsulas": "cápsula", "comprimidos": "comprimido", "scoops": "sco
 
 
 def format_dose(amount: float, unit: str) -> str:
-    """Como en la app: coma decimal, punto de miles y singular para 1."""
+    """As in the app: decimal comma, thousands dot and singular for 1."""
     number = f"{amount:,.2f}".rstrip("0").rstrip(".")
     number = number.translate(str.maketrans(",.", ".,"))
     return f"{number} {SINGULAR.get(unit, unit) if amount == 1 else unit}"
@@ -70,7 +70,7 @@ def send(
     ttl: int,
     dose: str | None = None,
 ) -> Result:
-    """Manda un aviso. No lanza: todo lo que puede pasar es un `Result`."""
+    """Sends a reminder. Does not raise: everything that can happen is a `Result`."""
     navigate = f"{origin}/avisos?aviso={quote(reminder_id, safe='')}&dia={day}&hora={time_of_day}"
     body = f"{dose}. {BODY}" if dose else BODY
     return _push(endpoint, p256dh, auth, origin, title=name, body=body, navigate=navigate, ttl=ttl)
@@ -88,7 +88,7 @@ def send_stock(
     empty: bool,
     ttl: int,
 ) -> Result:
-    """El aviso de compra. No lanza."""
+    """The stock notice. Does not raise."""
     if empty:
         body = "No queda nada, según la cuenta."
     else:
@@ -114,12 +114,12 @@ def send_test(endpoint: str, p256dh: str, auth: str, origin: str) -> Result:
 def _push(
     endpoint: str, p256dh: str, auth: str, origin: str, *, title: str, body: str, navigate: str, ttl: int
 ) -> Result:
-    # se importan recién acá: la sincronización no paga su arranque
+    # imported only here: sync does not pay their startup cost
     from pywebpush import WebPushException, webpush
     from py_vapid import Vapid
     from urllib3 import Timeout
 
-    # Formato declarativo: el sistema muestra la notificación sin pasar por el service worker.
+    # Declarative format: the system shows the notification without going through the service worker.
     message = {"web_push": 8030, "notification": {"title": title, "body": body, "navigate": navigate}}
     session = None
     try:
@@ -136,11 +136,11 @@ def _push(
         )
     except WebPushException as error:
         result = _by_status(error.status_code)
-        if result is Result.REJECTED:  # solo el código: el texto de la respuesta podría repetir la dirección
+        if result is Result.REJECTED:  # only the code: the response text could repeat the address
             log.error("El servicio de notificaciones rechazó el envío: %s", error.status_code)
         return result
     except Exception as error:
-        # `requests` llama `ConnectionError` también a un corte posterior al envío: decide si se llegó a conectar.
+        # `requests` also raises `ConnectionError` for a drop after sending: what decides is whether it got to connect.
         if session is not None and session.connected:
             return Result.NO_RESPONSE
         from requests import RequestException
@@ -168,7 +168,7 @@ def _by_status(status: int | None) -> Result:
 
 
 def _session():
-    """Una sesión de `requests` que no sigue redirecciones y anota si llegó a conectarse."""
+    """A `requests` session that does not follow redirects and records whether it got to connect."""
     import requests
     from requests.adapters import HTTPAdapter
 
@@ -179,12 +179,12 @@ def _session():
             return super().post(url, allow_redirects=False, **kwargs)
 
     session = Session()
-    session.trust_env = False  # sin proxies ni `.netrc` de la máquina
+    session.trust_env = False  # ignores the machine's proxies and `.netrc`
 
     def watched(pool):
         class Connection(pool.ConnectionCls):
             def connect(self):
-                super().connect()  # con `https`, incluye el saludo TLS
+                super().connect()  # with `https`, it includes the TLS handshake
                 session.connected = True
 
         return type(pool.__name__, (pool,), {"ConnectionCls": Connection})

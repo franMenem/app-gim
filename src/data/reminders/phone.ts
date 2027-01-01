@@ -1,6 +1,6 @@
 /**
- * Los avisos en este teléfono: prender, mantener, apagar y el estado que muestran las pantallas. Que acá están
- * prendidos se anota en `localStorage`, por cuenta (no en `meta`: restaurar un respaldo lo borraría).
+ * Reminders on this phone: turn on, keep alive, turn off and the state the screens show. That they are on here
+ * is recorded in `localStorage`, per account (not in `meta`: restoring a backup would erase it).
  */
 import {
   askPermission, currentSubscription, permission, pushSupport, sameKey, subscribe, subscriptionKeys, timezone,
@@ -9,43 +9,49 @@ import { RemindersError, type RemindersApi } from './client'
 
 export type PhoneStatus =
   | 'loading' | 'install' | 'unsupported' | 'off' | 'on' | 'blocked'
-  | 'stopped' // dejó de recibir: se arregla con `enable`, desde un toque
-  | 'expired' // venció el acceso: se arregla poniendo la contraseña
-  | 'unavailable' // el servidor no tiene la clave
-/** De la última acción. `wait`: la prueba se puede mandar cada unos segundos. */
+  | 'stopped' // stopped receiving: fixed with `enable`, from a tap
+  | 'expired' // access expired: fixed by entering the password
+  | 'unavailable' // the server does not have the key
+/** From the last action. `wait`: the test notification can be sent every few seconds. */
 export type PhoneError = 'offline' | 'failed' | 'wait'
 
 export type PhoneState = {
   status: PhoneStatus
   error?: PhoneError
   busy: boolean
-  /** El servidor contestó su clave: hasta entonces Hoy no dice que los avisos están apagados. */
+  /** The server answered with its key: until then "Hoy" does not say that reminders are off. */
   hasKey: boolean
-  /** En Hoy se cerró el cartel de avisos apagados. */
+  /** The reminders-off notice was closed on "Hoy". */
   noticeHidden: boolean
-  /** Acá se prendieron y no se apagaron, aunque ya no lleguen: sin esto, estar bloqueado es lo que se eligió. */
+  /**
+   * They were turned on here and not turned off, even if they no longer arrive. Without this, a blocked state means
+   * the person chose it.
+   */
   wasOn: boolean
 }
 
 export interface PhoneReminders {
   subscribe(listener: () => void): () => void
   getState(): PhoneState
-  /** Trae la clave pública: hay que tenerla antes del toque que prende. Al abrir Avisos, o la app con avisos activos. */
+  /**
+   * Fetches the public key: it has to be there before the tap that turns on. On opening "Avisos", or the app with
+   * active reminders.
+   */
   loadKey(): Promise<void>
-  /** Comprueba ahora y cada vez que se vuelve a la app. Devuelve cómo dejar de hacerlo. */
+  /** Checks now and every time the app is returned to. Returns how to stop doing it. */
   start(): () => void
   check(): Promise<void>
-  /** Llamar directo desde el toque. */
+  /** Call directly from the tap. */
   enable(): Promise<void>
   disable(): Promise<void>
-  /** `true` si salió. */
+  /** `true` if it went out. */
   sendTest(): Promise<boolean>
   hideNotice(): void
-  /** Apaga antes de salir de la cuenta. No falla y no tarda más de `LEAVE_MS`. */
+  /** Turns off before signing out of the account. Does not fail and takes no more than `LEAVE_MS`. */
   leave(): Promise<void>
-  /** Se cambió o se volvió a poner la contraseña: el teléfono se manda de nuevo. */
+  /** The password was changed or entered again: the phone is sent again. */
   accessRenewed(): void
-  /** La sincronización dio 401: se comprueba ya, sin esperar la hora. */
+  /** Sync gave 401: checked right away, without waiting for the interval. */
   accessDenied(): Promise<void>
 }
 
@@ -64,7 +70,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
   const storageKey = accountId ? `avisos:${accountId}` : undefined
   const listeners = new Set<() => void>()
 
-  // `localStorage` puede tirar: entonces vale lo de esta página
+  // `localStorage` can throw: then this page's value counts
   let memory: Saved = {}
   let unsaved = false
 
@@ -73,17 +79,17 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
   let keyProblem: string | undefined
   let keyRequest: Promise<void> | undefined
   let unavailable = false
-  /** Lo que se vio del teléfono con los avisos prendidos. */
+  /** What was seen of the phone with reminders on. */
   let seen: 'loading' | 'on' | 'stopped' = 'loading'
   let error: PhoneError | undefined
   let busy = false
   let enabling = false
-  /** Prender, apagar y salir dejan sin efecto lo que esté en curso. */
+  /** Turning on, turning off and signing out void whatever is in progress. */
   let epoch = 0
   let renewals = 0
   let running: Promise<void> | undefined
   let again = false
-  /** La baja local en curso: prender la espera, o se quedaría con la suscripción que se está yendo. */
+  /** The local removal in progress: turning on waits for it, or it would keep the subscription that is going away. */
   let dropping: Promise<unknown> = Promise.resolve()
   let state: PhoneState | undefined
 
@@ -93,13 +99,13 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
       memory = typeof saved === 'object' && saved !== null ? saved : {}
     } catch {
-      // queda lo último que se supo
+      // the last known state stays
     }
     return memory
   }
 
   function write(next: Saved): void {
-    memory = JSON.parse(JSON.stringify(next)) as Saved // sin los campos en `undefined`
+    memory = JSON.parse(JSON.stringify(next)) as Saved // without the fields set to `undefined`
     if (!storageKey) return
     try {
       if (Object.keys(memory).length === 0) localStorage.removeItem(storageKey)
@@ -139,7 +145,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     listeners.forEach(listener => listener())
   }
 
-  /** El servidor no deja seguir: lo que quede anotado hace que el próximo intento no espere. */
+  /** The server does not let it go on: what gets recorded makes the next attempt not wait. */
   function refused(code: string): void {
     if (code === 'no_access') {
       change({ expired: true, sent: undefined })
@@ -162,7 +168,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       (failure: unknown) => {
         const code = codeOf(failure)
         keyProblem = code
-        // apagado no hay nada que avisar: se dice recién al querer prender
+        // turned off there is nothing to report: it is said only on wanting to turn on
         if (code === 'reminders_off' || (code === 'no_access' && read().on)) refused(code)
       },
     ).finally(() => {
@@ -176,11 +182,11 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     try {
       await subscription.unsubscribe()
     } catch {
-      // el próximo envío del servidor la da de baja
+      // the server's next send removes it
     }
   }
 
-  /** Anota el envío solo si mientras salía nadie apagó ni cambió la contraseña. */
+  /** Records the send only if nobody turned off or changed the password while it was going out. */
   async function register(subscription: PushSubscription, mine: number): Promise<void> {
     const device = { ...subscriptionKeys(subscription), timezone: timezone() }
     const before = renewals
@@ -190,7 +196,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     change({ on: true, sent, expired: undefined })
   }
 
-  /** Sin un toque, iOS puede no dejar: entonces no devuelve nada. */
+  /** Without a tap, iOS may not allow it: then it returns nothing. */
   async function resubscribe(old: PushSubscription | null, mine: number): Promise<PushSubscription | undefined> {
     if (!publicKey) return undefined
     try {
@@ -198,7 +204,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       if (mine !== epoch) return undefined
       const subscription = await subscribe(publicKey)
       if (mine !== epoch) {
-        // si se está prendiendo, es la misma que va a usar
+        // if it is being turned on, it is the same one it is going to use
         if (!enabling) await drop(subscription)
         return undefined
       }
@@ -215,7 +221,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       const same = sent.endpoint === subscription.endpoint && sent.timezone === timezone()
       const age = Date.now() - sent.at
       if (same && !expired && age >= 0 && age < EVERY_MS) return
-      // cambió algo: el tope no vuelve hasta que un envío salga bien
+      // something changed: the time limit does not apply again until a send succeeds
       if (!same) change({ sent: undefined })
     }
     try {
@@ -235,7 +241,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     }
   }
 
-  /** La tabla "Mantenerlo vivo" del diseño. */
+  /** Keeping the reminders alive on this phone, according to what it has. */
   async function keepAlive(): Promise<void> {
     if (!accountId) return
     if (keyWanted && !publicKey) await loadKey()
@@ -243,7 +249,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     if (enabling || !read().on || pushSupport() !== 'ok') return
     const granted = permission()
     if (granted !== 'granted') {
-      seen = 'stopped' // con el permiso denegado `status` dice que está bloqueado
+      seen = 'stopped' // with permission denied `status` says it is blocked
       return
     }
     if (!publicKey) await loadKey()
@@ -277,7 +283,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
         try {
           await keepAlive()
         } catch {
-          // queda para la próxima vez que se abra
+          // left for the next time it is opened
         }
         publish()
       } while (again)
@@ -286,7 +292,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     return running
   }
 
-  /** Una corrida que empiece después de ahora, aunque haya una en curso. */
+  /** A run that starts after now, even if one is in progress. */
   function recheck(): Promise<void> {
     if (running) again = true
     return check()
@@ -341,7 +347,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       if (keyProblem === 'no_access') refused(keyProblem)
       else error = errorFor(keyProblem ?? 'offline')
       publish()
-      void loadKey() // para el toque que sigue
+      void loadKey() // for the next tap
       return Promise.resolve()
     }
     const asked = askPermission()
@@ -350,18 +356,18 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     return turnOn(asked, publicKey)
   }
 
-  /** Devuelve la dirección que tenía. No falla. */
+  /** Returns the address it had. Does not fail. */
   async function dropCurrent(): Promise<string | undefined> {
     try {
       const subscription = pushSupport() === 'ok' ? await currentSubscription() : null
       if (subscription) await drop(subscription)
       return subscription?.endpoint
     } catch {
-      return undefined // sin service worker queda el aviso al servidor
+      return undefined // without a service worker the server is still told
     }
   }
 
-  /** La baja local y la del servidor. No falla: sin señal alcanza con la local, el próximo envío da 410. */
+  /** The local removal and the server's. Does not fail: offline the local one is enough, the next send gives 410. */
   async function turnOff(known: string | undefined): Promise<void> {
     const dropped = dropCurrent()
     dropping = dropped
@@ -369,7 +375,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
     try {
       if (endpoint) await api.forget(endpoint)
     } catch {
-      // sin señal
+      // offline
     }
   }
 
@@ -425,7 +431,7 @@ export function createPhoneReminders({ accountId, api, onNoAccess = () => undefi
       return false
     } finally {
       busy = false
-      // si dejó de recibir o venció el acceso, alcanza con el estado
+      // if it stopped receiving or access expired, the status is enough
       if (status() !== 'on') error = undefined
       publish()
     }

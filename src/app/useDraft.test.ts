@@ -2,15 +2,15 @@ import { act, renderHook } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { useDraft } from './useDraft'
 
-/** Un guardado que se resuelve a mano. */
+/** A save that is resolved by hand. */
 function slow() {
   const calls: Array<{ text: string; ok(): void; fail(): void }> = []
   const save = (text: string) => new Promise<void>((ok, fail) => void calls.push({ text, ok: () => ok(), fail: () => fail(new Error('x')) }))
   return { calls, ...renderHook(() => useDraft('', save)) }
 }
 
-describe('useDraft con un guardado lento', () => {
-  test('si falla, no repone el texto viejo sobre lo escrito durante el intento', async () => {
+describe('useDraft with a slow save', () => {
+  test('if it fails, does not restore the old text over what was typed during the attempt', async () => {
     const { result, calls } = slow()
     act(() => result.current.change('a'))
     let first!: Promise<boolean>
@@ -25,7 +25,7 @@ describe('useDraft con un guardado lento', () => {
     expect(calls[1].text).toBe('ab')
   })
 
-  test('una segunda salida no dice "guardado" antes de saberlo', async () => {
+  test('a second exit does not say "saved" before knowing it', async () => {
     const { result, calls } = slow()
     act(() => result.current.change('a'))
     let saved: boolean | undefined
@@ -38,7 +38,7 @@ describe('useDraft con un guardado lento', () => {
     expect(calls).toHaveLength(1)
   })
 
-  test('si mientras guardaba se siguió escribiendo, todavía queda algo sin guardar', async () => {
+  test('if typing went on while saving, something is still unsaved', async () => {
     const { result, calls } = slow()
     act(() => result.current.change('a'))
     let first!: Promise<boolean>

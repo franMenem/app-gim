@@ -11,7 +11,7 @@ import { CURSOR_KEY } from '../sync/track'
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 const beto = { id: 'b2', username: 'beto', isOwner: false }
 
-/** Solo `logout`, que es lo único que usa el arranque. */
+/** Only `logout`, which is the only thing startup uses. */
 function accountsWith(logout: (id: string) => Promise<void>) {
   const spy = vi.fn(logout)
   return { spy, accounts: { logout: spy } as unknown as AccountsApi }
@@ -35,7 +35,7 @@ afterEach(() => {
 })
 
 describe('watchAccount', () => {
-  test('otra pestaña cambia la cuenta → recarga; la misma cuenta otra vez → no', () => {
+  test('another tab changes the account → reloads; the same account again → does not', () => {
     setActiveAccount(ana)
     const reload = vi.fn()
     stop = watchAccount(ana, reload)
@@ -47,7 +47,7 @@ describe('watchAccount', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('entrar desde el espacio sin cuenta, o salir, también recarga', () => {
+  test('signing in from the guest space, or signing out, also reloads', () => {
     const reload = vi.fn()
     stop = watchAccount(undefined, reload)
     window.dispatchEvent(new StorageEvent('storage'))
@@ -57,7 +57,7 @@ describe('watchAccount', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('al volver a verse la página con otra cuenta activa → recarga', () => {
+  test('when the page becomes visible again with another active account → reloads', () => {
     setActiveAccount(ana)
     const reload = vi.fn()
     stop = watchAccount(ana, reload)
@@ -70,7 +70,7 @@ describe('watchAccount', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('al soltarlo deja de mirar', () => {
+  test('stops watching once released', () => {
     const reload = vi.fn()
     watchAccount(undefined, reload)()
     setActiveAccount(ana)
@@ -80,9 +80,9 @@ describe('watchAccount', () => {
   })
 })
 
-describe('la salida pendiente', () => {
-  test('se borra con 204 o 401 y queda si no hay señal', async () => {
-    // el cliente ya da por buenos 204 y 401: acá llega como que terminó bien
+describe('the pending sign-out', () => {
+  test('is cleared on 204 or 401 and stays if there is no connection', async () => {
+    // the client already treats 204 and 401 as success: here that arrives as a normal completion
     let online = false
     const { spy, accounts } = accountsWith(async () => {
       if (!online) throw new AccountError('offline', '')
@@ -98,9 +98,9 @@ describe('la salida pendiente', () => {
     expect(spy).toHaveBeenCalledTimes(2)
   })
 
-  test('si el turno de sincronización de esa cuenta no llega, la salida sigue anotada', async () => {
+  test("if that account's sync lock never arrives, the sign-out stays recorded", async () => {
     uninstall = installFakeLocks()
-    // otra pestaña congelada se quedó con el turno: la espera se corta sola (el `navigator.locks` de prueba no lo hace)
+    // another frozen tab kept the turn: the wait cuts itself off (the test `navigator.locks` does not do that)
     const request = navigator.locks.request.bind(navigator.locks) as (...args: unknown[]) => Promise<unknown>
     const stuck = vi.fn((...args: unknown[]) => args[0] !== 'sync:app-gimnasio:a1'
       ? request(...args)
@@ -120,14 +120,14 @@ describe('la salida pendiente', () => {
     }
   })
 
-  test('si mientras se mandaba se anotó otra, esa queda', async () => {
+  test('if another one was recorded while it was being sent, that one stays', async () => {
     setPendingLogout('a1')
     const { accounts } = accountsWith(async () => setPendingLogout('b2'))
     await retryLogout(accounts)
     expect(pendingLogout()).toBe('b2')
   })
 
-  test('en la página de una cuenta activa, la de otra cuenta se manda igual', async () => {
+  test("on an active account's page, another account's is still sent", async () => {
     setActiveAccount(beto)
     setPendingLogout('a1')
     const { spy, accounts } = accountsWith(async () => undefined)
@@ -136,7 +136,7 @@ describe('la salida pendiente', () => {
     expect(pendingLogout()).toBeUndefined()
   })
 
-  test('al arrancar, la salida pendiente de la cuenta activa se descarta sin mandarla', async () => {
+  test("on startup, the active account's pending sign-out is discarded without sending it", async () => {
     setActiveAccount(ana)
     setPendingLogout('a1')
     const { spy, accounts } = accountsWith(async () => undefined)
@@ -145,7 +145,7 @@ describe('la salida pendiente', () => {
     expect(pendingLogout()).toBeUndefined()
   })
 
-  test('con una pregunta abierta en otra pestaña, ni `online` ni volver a verse mandan la salida; al cerrarse, sí', async () => {
+  test('with a question open in another tab, neither `online` nor becoming visible sends the sign-out; once it closes, they do', async () => {
     uninstall = installFakeLocks()
     let close!: () => void
     const other = navigator.locks.request('cuentas:pregunta', { mode: 'shared' }, () => new Promise<void>(resolve => { close = resolve }))
@@ -166,7 +166,7 @@ describe('la salida pendiente', () => {
     expect(pendingLogout()).toBeUndefined()
   })
 
-  test('se manda al arrancar, con `online` y al volver a verse; no escondida ni después de soltarlo', async () => {
+  test('is sent on startup, on `online` and on becoming visible again; not while hidden nor after releasing it', async () => {
     const { spy, accounts } = accountsWith(async () => { throw new AccountError('offline', '') })
     setPendingLogout('a1')
     stop = keepRetryingLogout(accounts)
@@ -186,7 +186,7 @@ describe('la salida pendiente', () => {
   })
 })
 
-test('finishPending espera el turno `cuentas`', async () => {
+test('finishPending waits for the `cuentas` lock', async () => {
   uninstall = installFakeLocks()
   let close!: () => void
   const other = navigator.locks.request('cuentas', () => new Promise<void>(resolve => { close = resolve }))
@@ -202,7 +202,7 @@ test('finishPending espera el turno `cuentas`', async () => {
   db.close()
 })
 
-test('cleanGuest saca las marcas de conexión y no toca datos, lastStamp ni las anotaciones de traspaso', async () => {
+test('cleanGuest removes the connection markers and leaves data, lastStamp and the transfer records alone', async () => {
   const db = new GymDb('arranque-sin-cuenta')
   await createRoutineRepo(db).importDraft(sampleDraft(), 'Mía')
   const marks = ['cloudConnectedAt', CURSOR_KEY, 'syncCursor', 'syncCursor:routines', 'lastSyncAt', 'syncProblem', 'serverId', 'serverId:routines', 'logoutPending']

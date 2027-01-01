@@ -1,10 +1,10 @@
-// Avisos: se suma al service worker generado (`importScripts` en vite.config.ts). Solo escucha `push` y
-// `notificationclick`: nada de `install`, `activate` ni `message`, así el cartel de actualizar queda igual.
-// Desde iOS 18.4 la notificación la muestra y la abre el sistema, sin pasar por acá.
+// Reminders: this is added to the generated service worker (`importScripts` in vite.config.ts). It only listens to
+// `push` and `notificationclick`: no `install`, `activate` or `message`, so the update prompt stays the same.
+// Since iOS 18.4 the system shows and opens the notification itself, without going through here.
 ;(() => {
   const home = () => `${self.location.origin}/avisos`
 
-  /** Solo direcciones de la app. */
+  /** Only the app's own addresses. */
   function ownUrl(value) {
     if (typeof value !== 'string') return home()
     try {
@@ -22,7 +22,7 @@
     try {
       notice = event.data.json().notification
     } catch {
-      // igual hay que mostrar algo: Safari da de baja al que recibe y no muestra
+      // something still has to be shown: Safari unsubscribes a client that receives a push and shows nothing
     }
     event.waitUntil(self.registration.showNotification(text(notice?.title, 'Gimnasio'), {
       body: text(notice?.body, 'Tenés un aviso.'),
@@ -40,9 +40,9 @@
       try {
         await open.focus()
       } catch {
-        // igual se le avisa
+        // the app is told anyway
       }
-      // la app navega sola, sin recargar
+      // the app navigates by itself, without reloading
       open.postMessage({ type: 'AVISOS_NAVEGAR', url })
     })())
   })

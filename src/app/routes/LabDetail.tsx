@@ -1,4 +1,4 @@
-/** Un análisis: los avisos, los resultados por grupo con su anterior, y editar o borrar. */
+/** A lab report: the warnings, the results by group with their previous one, and editing or deleting. */
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { outline, warnBox } from '../../components/accountStyles'
@@ -30,7 +30,7 @@ const GROUPS: Array<[LabGroup, string]> = [
 
 const PREVIOUS: Partial<Record<LabGroup, string>> = { within: 'Antes estaba dentro del rango', outside: 'Antes estaba fuera del rango' }
 
-/** La línea del resultado anterior. Con otro laboratorio va con su rango y sin diferencia. */
+/** The line of the previous result. With another lab it goes with its range and without a difference. */
 function previousLine(result: LabResult, previous: Comparison): string {
   const { unit, refText } = previous.result
   const valueText = shownValue(previous.result.valueText)
@@ -49,7 +49,7 @@ function previousLine(result: LabResult, previous: Comparison): string {
   ].join(' · ')
 }
 
-/** Un esquema sin escala: de qué lado del rango quedó. */
+/** A diagram without a scale: which side of the range it landed on. */
 function Bar({ result, status }: { result: LabResult; status: LabStatus }) {
   const reference = parseReference(result.refText, result.unit)
   if ((status !== 'above' && status !== 'below') || reference.kind !== 'range') return null
@@ -70,10 +70,10 @@ function Bar({ result, status }: { result: LabResult; status: LabStatus }) {
   )
 }
 
-/** `to`: la evolución de este resultado, que se abre al tocarlo. */
+/** `to`: the trend of this result, which opens on tapping it. */
 type ItemProps = { result: LabResult; previous: Comparison | null; to: string }
 
-/** Una fila entera que se toca. */
+/** A whole row that can be tapped. */
 function Open({ to, className, children }: { to: string; className: string; children: ReactNode }) {
   return (
     <li>
@@ -99,7 +99,7 @@ function Extras({ result, previous }: Omit<ItemProps, 'to'>) {
   )
 }
 
-/** Lo que pide atención: valor grande, referencia completa y estado en palabras. */
+/** What calls for attention: large value, full reference and status in words. */
 function Detailed({ result, previous, to }: ItemProps) {
   const status = evaluate(result)
   const outside = groupOf(status) === 'outside'
@@ -142,7 +142,7 @@ function Compact({ result, previous, to }: ItemProps) {
           <span>{displayName(result)}</span>
           {result.refText && <span className="text-sm text-muted">{`Ref. ${result.refText}`}</span>}
           {status === 'match' && <span className="text-sm text-muted">{STATUS_LABEL[status]}</span>}
-          {/* a la vista lo dice el título del grupo; leído de a uno, cada resultado */}
+          {/* on screen the group title says it; when read one by one, each result does */}
           {status === 'within' && <span className="sr-only">{STATUS_LABEL[status]}</span>}
         </span>
         <span className="min-w-0 max-w-[55%] text-right font-semibold tabular-nums">{[shownValue(result.valueText), result.unit].filter(Boolean).join(' ')}</span>
@@ -156,7 +156,7 @@ export function LabDetail() {
   const { id } = useParams()
   const report = useLabReport(id)
   const reports = useLabReports()
-  // al borrar desde acá, el análisis desaparece antes de salir: no es "se borró"
+  // on deleting from here, the report disappears before we leave: it is not "it was deleted"
   const removing = useRef(false)
 
   if (report && reports) return <Report key={report.id} report={report} reports={reports} removing={removing} />
@@ -175,7 +175,7 @@ function Report({ report, reports, removing }: ReportProps) {
   const { results } = report
   const sorted = sortResults(results)
   const alerts = sorted.filter((r) => r.labAlert)
-  // con aviso va primero aunque esté dentro del rango; si todos están fuera, ya lo están
+  // with a warning it goes first even if within the range; if all are outside, they already are
   const apart = alerts.some((r) => groupOf(evaluate(r)) !== 'outside')
   const { outside, compare, noRef } = summarize(results)
   const kind = warningKind(results)

@@ -7,7 +7,7 @@ const UNIT_STEP = 0.5
 const GRAMS_STEP = 10
 
 export type AmountMode = 'units' | 'grams'
-/** `text` es lo que muestra el campo; `grams`, la cantidad exacta que representa (falta si no es un número). */
+/** `text` is what the field shows; `grams`, the exact amount it represents (missing if it is not a number). */
 export type Amount = { mode: AmountMode; text: string; grams?: number; unitGrams?: number }
 
 const factor = (amount: Amount): number => (amount.mode === 'units' ? amount.unitGrams! : 1)
@@ -17,7 +17,7 @@ function build(mode: AmountMode, grams: number, unitGrams: number | undefined): 
   return { ...amount, text: formatAmount(grams / factor(amount)) }
 }
 
-/** La última usada; si no hay, 1 unidad o 100 g. */
+/** The last one used; if there is none, 1 unit or 100 g. */
 export function startAmount(option: FoodOption, last?: LastAmount): Amount {
   const { unitGrams } = option
   if (unitGrams !== undefined && (!last || last.units !== undefined))
@@ -30,7 +30,7 @@ export function setAmountText(amount: Amount, text: string): Amount {
   return { ...amount, text, grams: typeof value === 'number' ? value * factor(amount) : undefined }
 }
 
-/** La cantidad escrita, contada con la unidad de ahora; `undefined` si era por unidades y ya no se puede. */
+/** The amount typed, counted with the unit as it is now; `undefined` if it was in units and no longer can be. */
 export function keptAmount(kept: Amount, option: FoodOption): Amount | undefined {
   const { unitGrams } = option
   if (kept.mode === 'grams') return { ...kept, unitGrams }
@@ -38,13 +38,13 @@ export function keptAmount(kept: Amount, option: FoodOption): Amount | undefined
   return { ...kept, unitGrams, grams: kept.grams === undefined ? undefined : (kept.grams / kept.unitGrams!) * unitGrams }
 }
 
-/** Convierte lo que se ve y deja los gramos exactos como estaban. `'units'` solo si hay unidad. */
+/** Converts what is seen and leaves the exact grams as they were. `'units'` only if there is a unit. */
 export function switchMode(amount: Amount, mode: AmountMode): Amount {
   if (amount.grams === undefined) return setAmountText({ ...amount, mode }, amount.text)
   return build(mode, amount.grams, amount.unitGrams)
 }
 
-/** − y +: media unidad o 10 g sobre el número que se ve, sin pasar de 0. */
+/** − and +: half a unit or 10 g on the number shown, without going below 0. */
 export function stepAmount(amount: Amount, direction: 1 | -1): Amount {
   const value = parseAmount(amount.text)
   const step = amount.mode === 'units' ? UNIT_STEP : GRAMS_STEP
@@ -52,7 +52,7 @@ export function stepAmount(amount: Amount, direction: 1 | -1): Amount {
   return setAmountText(amount, formatAmount(next))
 }
 
-/** Por qué no se puede anotar, o `undefined` si se puede. */
+/** Why it cannot be logged, or `undefined` if it can. */
 export function amountError(amount: Amount, measure: FoodOption['measure']): string | undefined {
   if (amount.text.trim() === '') return 'Escribí una cantidad.'
   if (amount.grams === undefined) return 'Escribí un número.'
@@ -61,7 +61,7 @@ export function amountError(amount: Amount, measure: FoodOption['measure']): str
   return undefined
 }
 
-/** De dónde salen los valores de un alimento de la tabla; los propios no dicen nada. */
+/** Where the values of a food from the table come from; custom foods say nothing. */
 export function originNote(origin: FoodOption['origin'], measure: FoodOption['measure']): string | undefined {
   if (!origin) return undefined
   const how = measure === 'ml' ? 'Si sabés cuánto es, usá mililitros.' : 'Si sabés el peso, usá gramos.'
@@ -73,7 +73,7 @@ export function originNote(origin: FoodOption['origin'], measure: FoodOption['me
   return `Es un valor promedio: cambia según la receta y el tamaño. ${how}${more}`
 }
 
-/** "0,5 unidad", "2 unidades". `unitName` trae el par `singular/plural`. */
+/** "0,5 unidad", "2 unidades". `unitName` carries the `singular/plural` pair. */
 export function unitsText(units: number, unitName: string): string {
   const [one, many] = unitName.split('/')
   const shown = Math.round(units * 100) / 100
@@ -82,7 +82,7 @@ export function unitsText(units: number, unitName: string): string {
 
 export type EntryData = Pick<FoodEntry, 'foodId' | 'name' | 'grams' | 'kcalPer100' | 'proteinPer100' | 'units' | 'unitName' | 'measure'>
 
-/** La copia que se guarda en la anotación; `undefined` si la cantidad no sirve. */
+/** The copy saved in the entry; `undefined` if the amount is not usable. */
 export function entryData(option: FoodOption, amount: Amount): EntryData | undefined {
   if (amountError(amount, option.measure)) return undefined
   const grams = amount.grams!
@@ -97,7 +97,7 @@ export function entryData(option: FoodOption, amount: Amount): EntryData | undef
   }
 }
 
-/** Lo anotado como alimento, con los valores guardados; el peso de la unidad sale de `grams / units`. */
+/** A logged entry as a food, with the saved values; the unit's weight comes from `grams / units`. */
 export function entryOption(entry: EntryData): FoodOption {
   return {
     id: entry.foodId,
@@ -109,7 +109,7 @@ export function entryOption(entry: EntryData): FoodOption {
   }
 }
 
-/** La cantidad anotada, con sus gramos exactos. */
+/** The logged amount, with its exact grams. */
 export function entryAmount(entry: EntryData): Amount {
   return build(entry.units === undefined ? 'grams' : 'units', entry.grams, entryOption(entry).unitGrams)
 }

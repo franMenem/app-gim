@@ -4,21 +4,21 @@ import { DOUBLE_TAP_MS } from '../src/lib/touch'
 import {
   activeDb, allSaved, closeDevices, count, Device, dump, enterAs, finishSession, importRoutine, kill, sections, sized, startApi,
   startDay, tickNext, uploaded,
-} from './apoyo'
+} from './support'
 
 /*
- * El RM de punta a punta: la rutina pide porcentajes, se carga el RM, se entrena más pesado, el cierre propone subirlo
- * y el segundo dispositivo de la cuenta muestra los mismos kilos. También la semana de la rutina, que mueve esos
- * porcentajes. Puertos propios (cómo se arma, en `apoyo.ts`).
+ * The 1RM end to end: the routine asks for percentages, the 1RM is entered, training is heavier, the closing screen
+ * offers to raise it and the account's second device shows the same kilos. Also the routine's week, which moves those
+ * percentages. Its own ports (the setup is in `support.ts`).
  */
 test.setTimeout(120_000)
-// comparten los puertos: de a uno
+// they share the ports: one at a time
 test.describe.configure({ mode: 'default' })
 
 const API_PORT = 8310
 const API = `http://127.0.0.1:${API_PORT}`
 
-const rutina = {
+const routineFile = {
   name: 'porcentajes.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from(
@@ -45,13 +45,13 @@ async function loadMax(page: Page, exercise: string, kg: string): Promise<void> 
   await card(page, exercise).getByRole('button', { name: 'Cargar RM' }).click()
   const sheet = page.getByRole('dialog', { name: `Tu RM de ${exercise}` })
   await sheet.getByLabel('RM (kg)').fill(kg)
-  // recién abierta la hoja ignora "Guardar RM": sería el segundo toque de un toque doble
+  // the sheet, just opened, ignores "Guardar RM": it would be the second tap of a double tap
   await page.waitForTimeout(DOUBLE_TAP_MS)
   await sheet.getByRole('button', { name: 'Guardar RM' }).click()
   await expect(sheet).toHaveCount(0)
 }
 
-/** Registra la serie que sigue con otro peso: mantenerla presionada abre el editor. */
+/** Logs the next set with another weight: pressing and holding it opens the editor. */
 async function liftNext(page: Page, kg: string): Promise<void> {
   const before = await count(page, 'setLogs')
   await page.getByRole('button', { name: /la que sigue/ }).click({ delay: 700 })
@@ -60,10 +60,10 @@ async function liftNext(page: Page, kg: string): Promise<void> {
   await expect.poll(() => count(page, 'setLogs')).toBe(before + 1)
 }
 
-test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser }) => {
+test('a double tap on "Cargar RM" does not save the estimate', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API)
   await enterAs(page, 'ana')
-  await importRoutine(page, rutina)
+  await importRoutine(page, routineFile)
   await startDay(page, 'lunes')
   await liftNext(page, '55')
 
@@ -74,11 +74,11 @@ test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser 
     const box = (await locator.boundingBox())!
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
-  // dónde queda "Guardar RM", para poner "Cargar RM" justo ahí
+  // where "Guardar RM" ends up, to put "Cargar RM" right there
   await button.tap()
   const target = await center(save)
   await sheet.getByRole('button', { name: 'Cancelar' }).click()
-  // con lugar de sobra para desplazar la página en cualquier sentido
+  // with plenty of room to scroll the page in any direction
   await page.evaluate(() => { document.querySelector('main')!.style.paddingBlock = '100vh' })
   const from = await center(button)
   await page.evaluate((dy) => window.scrollBy(0, dy), from.y - target.y)
@@ -97,7 +97,7 @@ test('un toque doble sobre "Cargar RM" no guarda el estimado', async ({ browser 
   expect(await count(page, 'exerciseMaxes')).toBe(0)
 })
 
-test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo en los dos dispositivos', async ({ browser }) => {
+test("from the routine's percentage to kilos, and from the workout to the new 1RM on both devices", async ({ browser }) => {
   const iphone = await Device.open(browser, 'iphone', 4311, API)
   const page = iphone.page
   await enterAs(page, 'ana')
@@ -105,7 +105,7 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
   await page.goto('/rutinas/agregar')
   const input = page.getByLabel('Archivo CSV de la rutina')
   await expect(input).toBeEnabled()
-  await input.setInputFiles(rutina)
+  await input.setInputFiles(routineFile)
   await page.getByLabel('Duración en semanas (opcional)').fill('4')
   await page.getByRole('button', { name: 'Guardar rutina' }).click()
   await expect(page.getByText('Rutina guardada. Ya está en uso.')).toBeVisible()
@@ -116,7 +116,7 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
   await loadMax(page, 'Sentadilla', '61')
   await expect(squat.getByText('75% de tu RM de 61 kg')).toBeVisible()
   await expect(squat.getByRole('button', { name: 'Serie 1, la que sigue: 45 kg por 5' })).toBeVisible()
-  // por semanas: la primera pide 70%. El que no sigue está plegado
+  // by weeks: the first asks for 70%. The one that is not up next is collapsed
   await page.getByRole('button', { name: /Press banca/ }).click()
   await loadMax(page, 'Press banca', '40')
   await expect(card(page, 'Press banca').getByText('70% de tu RM de 40 kg')).toBeVisible()
@@ -141,7 +141,7 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
 
   await startDay(page, 'lunes')
   await expect(squat.getByText('75% de tu RM de 64 kg')).toBeVisible()
-  // los kilos salen del RM, no de los 55 de la sesión anterior
+  // the kilos come from the 1RM, not from the 55 of the previous session
   await expect(squat.getByRole('button', { name: 'Serie 1, la que sigue: 47,5 kg por 5' })).toBeVisible()
   await page.getByRole('button', { name: 'Descartar sesión' }).click()
 
@@ -160,18 +160,18 @@ test('del porcentaje de la rutina a los kilos, y del entrenamiento al RM nuevo e
   await allSaved(page)
   await uploaded(page)
 
-  const compu = await Device.open(browser, 'compu', 4312, API)
-  await enterAs(compu.page, 'ana')
-  expect((await dump(compu.page)).exerciseMaxes).toEqual((await dump(page)).exerciseMaxes)
-  expect((await dump(compu.page)).exerciseMaxes).toHaveLength(3)
-  await startDay(compu.page, 'lunes')
-  await expect(card(compu.page, 'Sentadilla').getByText('75% de tu RM de 64 kg')).toBeVisible()
-  await expect(card(compu.page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 47,5 kg por 5' })).toBeVisible()
-  await compu.page.getByRole('button', { name: /Press banca/ }).click()
-  await expect(card(compu.page, 'Press banca').getByText('70% de tu RM de 40 kg')).toBeVisible()
+  const computer = await Device.open(browser, 'computer', 4312, API)
+  await enterAs(computer.page, 'ana')
+  expect((await dump(computer.page)).exerciseMaxes).toEqual((await dump(page)).exerciseMaxes)
+  expect((await dump(computer.page)).exerciseMaxes).toHaveLength(3)
+  await startDay(computer.page, 'lunes')
+  await expect(card(computer.page, 'Sentadilla').getByText('75% de tu RM de 64 kg')).toBeVisible()
+  await expect(card(computer.page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 47,5 kg por 5' })).toBeVisible()
+  await computer.page.getByRole('button', { name: /Press banca/ }).click()
+  await expect(card(computer.page, 'Press banca').getByText('70% de tu RM de 40 kg')).toBeVisible()
 })
 
-const porSemanas = {
+const byWeeks = {
   name: 'semanas.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from(
@@ -181,12 +181,12 @@ const porSemanas = {
   ),
 }
 
-/** Ni la página ni `box` se desbordan de costado, y nada adentro de `box` queda cortado. */
+/** Neither the page nor `box` overflows sideways, and nothing inside `box` is cut off. */
 async function fits(page: Page, box: Locator): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   const cut = await box.evaluate((root) => {
     const edge = root.getBoundingClientRect()
-    // un `<wbr>` no tiene caja: sus medidas son todas 0 y parecería que se sale
+    // a `<wbr>` has no box: its measurements are all 0 and it would look like it sticks out
     return [root, ...Array.from(root.querySelectorAll('*:not(wbr)'))]
       .filter((el) => {
         const { left, right } = el.getBoundingClientRect()
@@ -197,7 +197,7 @@ async function fits(page: Page, box: Locator): Promise<void> {
   expect(cut).toEqual([])
 }
 
-/** Deja la rutina como la deja la actualización: sin semana elegida. La app no lo nota hasta recargar. */
+/** Leaves the routine as the update leaves it: with no week chosen. The app does not notice until reloading. */
 async function forgetWeek(page: Page): Promise<void> {
   await page.evaluate(
     (dbName) =>
@@ -220,7 +220,7 @@ async function forgetWeek(page: Page): Promise<void> {
   await page.reload()
 }
 
-/** Los botones de `box` miden al menos 44 px de lado. */
+/** The buttons in `box` are at least 44 px on each side. */
 async function tappable(box: Locator): Promise<void> {
   for (const button of await box.getByRole('button').all()) {
     const { width, height } = (await button.boundingBox())!
@@ -228,12 +228,12 @@ async function tappable(box: Locator): Promise<void> {
   }
 }
 
-test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pasa a la siguiente', async ({ browser }) => {
-  // todo el recorrido a 320 px desde el principio
+test('the week is chosen in Routine, and on completing the days Today asks whether to move on to the next one', async ({ browser }) => {
+  // the whole e2e test at 320 px from the beginning
   const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   expect(await page.evaluate(() => window.innerWidth)).toBe(320)
   await enterAs(page, 'ana')
-  await importRoutine(page, porSemanas)
+  await importRoutine(page, byWeeks)
   await startDay(page, 'lunes')
   await loadMax(page, 'Sentadilla', '100')
   await expect(card(page, 'Sentadilla').getByText('70% de tu RM de 100 kg')).toBeVisible()
@@ -270,7 +270,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(question).toContainText('Completaste los 2 días de la semana 1.')
   await fits(page, question)
   await tappable(question)
-  // sigue ahí aunque se cierre la app
+  // still there even if the app is closed
   await page.reload()
   await question.getByRole('button', { name: 'Pasar a la semana 2' }).tap()
   await expect(question).toHaveCount(0)
@@ -281,11 +281,11 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(card(page, 'Sentadilla').getByRole('button', { name: 'Serie 1, la que sigue: 75 kg por 5' })).toBeVisible()
   await tickNext(page)
   await finishSession(page)
-  // cada entrenamiento quedó con la semana con la que se hizo
+  // each workout kept the week it was done with
   const weeks = async (on: Page) => (await dump(on)).sessions.map((s) => s.week).sort()
   expect(await weeks(page)).toEqual([1, 1, 2])
 
-  // sin semana elegida, como al actualizar: la pregunta
+  // with no week chosen, as on update: the question
   await forgetWeek(page)
   const which = page.getByRole('region', { name: 'Qué semana te toca' })
   await expect(which).toContainText('1 de 3')
@@ -296,7 +296,7 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await which.getByRole('button', { name: 'Listo' }).tap()
   await expect(page.getByText('Rutina activa · Semana 3 de 3')).toBeVisible()
 
-  // en la última, repetir el ciclo pide confirmar
+  // on the last one, repeating the cycle asks for confirmation
   await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
   const back = page.getByRole('button', { name: 'Volver a la semana 1' })
   const confirmation = page.getByRole('group', { name: 'Los días hechos dejan de contar.' })
@@ -310,19 +310,19 @@ test('la semana se elige en Rutina, y al completar los días Hoy pregunta si pas
   await expect(week).toContainText('1 de 3')
   await expect(back).toHaveCount(0)
 
-  // el otro dispositivo de la cuenta recibe la semana, el corte y la de cada entrenamiento
+  // the account's other device receives the week, the cut and each workout's week
   await page.goto('/cuenta')
   await allSaved(page)
-  const compu = await Device.open(browser, 'compu', 4312, API)
-  await enterAs(compu.page, 'ana')
-  const [routine] = (await dump(compu.page)).routines
+  const computer = await Device.open(browser, 'computer', 4312, API)
+  await enterAs(computer.page, 'ana')
+  const [routine] = (await dump(computer.page)).routines
   expect(routine).toEqual((await dump(page)).routines[0])
   expect(routine).toMatchObject({ currentWeek: 1 })
   expect(routine.weekCutAt).toEqual(expect.any(String))
-  expect(await weeks(compu.page)).toEqual([1, 1, 2])
+  expect(await weeks(computer.page)).toEqual([1, 1, 2])
 })
 
-test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ browser }) => {
+test('the menu holds five tabs at 320 px without cutting any off', async ({ browser }) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API)
   await enterAs(page, 'ana')
   await page.setViewportSize({ width: 320, height: 640 })
@@ -342,8 +342,8 @@ test('el menú aguanta cinco pestañas a 320 px sin cortar ninguna', async ({ br
 })
 
 /**
- * Ningún renglón de texto dentro de `box` se sale de `box` ni de la pantalla. Se mide el texto y no las cajas: una
- * palabra larga se sale de su caja sin agrandarla.
+ * No line of text inside `box` sticks out of `box` or of the screen. The text is measured, not the boxes: a
+ * long word sticks out of its box without enlarging it.
  */
 async function textFits(box: Locator): Promise<void> {
   const cut = await box.evaluate((root) => {
@@ -360,26 +360,26 @@ async function textFits(box: Locator): Promise<void> {
     }
     return out
   })
-  // `soft`: si se corta en más de un lugar, que se vean todos
+  // `soft`: if it is cut in more than one place, let them all show
   expect.soft(cut).toEqual([])
 }
 
-const LARGA = '40/50/60/65/70/72,5/75/77,5/80/82,5/85/87,5%'
+const LONG = '40/50/60/65/70/72,5/75/77,5/80/82,5/85/87,5%'
 
-const porSerie = {
+const bySet = {
   name: 'por-serie.csv',
   mimeType: 'text/csv',
   buffer: Buffer.from(
     'dia,bloque,ejercicio,series,reps,carga\n' +
     'Lunes,Fuerza,Sentadilla,3,5,70/75/80%\n' +
-    `Lunes,Fuerza,Press banca,12,5,"${LARGA}"\n`,
+    `Lunes,Fuerza,Press banca,12,5,"${LONG}"\n`,
   ),
 }
 
-test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async ({ browser }, testInfo) => {
+test('one percentage per set: each with its own kilos, also at 320 px', async ({ browser }, testInfo) => {
   const { page } = await Device.open(browser, 'iphone', 4311, API, undefined, sized(320, 640))
   await enterAs(page, 'ana')
-  await importRoutine(page, porSerie)
+  await importRoutine(page, bySet)
   await startDay(page, 'lunes')
   await loadMax(page, 'Sentadilla', '61')
 
@@ -390,30 +390,30 @@ test('un porcentaje por serie: cada una con sus kilos, también a 320 px', async
   await expect.poll(async () => (await dump(page)).setLogs.map((l) => l.weightKg).sort()).toEqual([42.5, 45, 50])
 
   const bench = card(page, 'Press banca')
-  // sin RM se muestra el texto escrito
-  await expect(bench.getByText(`Objetivo ${LARGA}`)).toBeVisible()
+  // with no 1RM the written text is shown
+  await expect(bench.getByText(`Objetivo ${LONG}`)).toBeVisible()
   await textFits(bench)
   await bench.getByRole('button', { name: 'Cargar RM' }).click()
   const sheet = page.getByRole('dialog', { name: 'Tu RM de Press banca' })
   await sheet.getByLabel('RM (kg)').fill('100')
-  await expect(sheet.getByText(`Tu carga (${LARGA}) va a ser de`, { exact: false })).toBeVisible()
+  await expect(sheet.getByText(`Tu carga (${LONG}) va a ser de`, { exact: false })).toBeVisible()
   await textFits(sheet)
-  await testInfo.attach('hoja-320', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('sheet-320', { body: await page.screenshot(), contentType: 'image/png' })
   await page.waitForTimeout(DOUBLE_TAP_MS)
   await sheet.getByRole('button', { name: 'Guardar RM' }).click()
   await expect(sheet).toHaveCount(0)
 
-  await expect(bench.getByText(`${LARGA} de tu RM de 100 kg`)).toBeVisible()
+  await expect(bench.getByText(`${LONG} de tu RM de 100 kg`)).toBeVisible()
   await fits(page, bench)
   await textFits(bench)
-  await testInfo.attach('dia-320', { body: await bench.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('day-320', { body: await bench.screenshot(), contentType: 'image/png' })
 
   await page.getByRole('link', { name: 'Volver al inicio' }).click()
   await sections(page).getByRole('link', { name: 'Rutina', exact: true }).click()
   const row = page.getByRole('listitem').filter({ hasText: 'Press banca' })
-  await expect(row.getByText(LARGA, { exact: true })).toBeVisible()
+  await expect(row.getByText(LONG, { exact: true })).toBeVisible()
   await expect(row.getByText('Con tu RM: 40 · 50 · 60', { exact: false })).toBeVisible()
   await fits(page, row)
   await textFits(row)
-  await testInfo.attach('rutina-320', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  await testInfo.attach('routine-320', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

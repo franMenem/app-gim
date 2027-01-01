@@ -1,4 +1,4 @@
-/** Las pantallas de Análisis. Todos los datos son inventados. */
+/** The "Análisis" screens. All the data is made up. */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { fireEvent } from '@testing-library/dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -16,7 +16,7 @@ const guest = { id: 'a2', username: 'ana', isOwner: false }
 
 const realNow = Date.now.bind(Date)
 let skew = 0
-/** Deja pasar el tiempo de un toque doble. */
+/** Lets the time of a double tap pass. */
 const pause = () => { skew += DOUBLE_TAP_MS }
 
 beforeEach(async () => {
@@ -50,21 +50,21 @@ async function addRow(user: User, values: Record<string, string>) {
 const REFERENCE = 'Referencia del laboratorio (copiala tal cual)'
 const MARK = 'Marca o aviso del laboratorio (copialo tal cual)'
 
-describe('solo la cuenta dueña', () => {
-  test('la fila de Cuenta, con la fecha del último', async () => {
+describe('only the owner account', () => {
+  test('the "Cuenta" row, with the date of the latest one', async () => {
     await saveOne([glucose('90')])
     const app = open('/cuenta')
     await app.user.click(await findButton('Análisis'))
     expect(app.location()).toBe('/analisis')
   })
 
-  test('otra cuenta no ve la fila', async () => {
+  test('another account does not see the row', async () => {
     open('/cuenta', guest)
     await findButton('Perfil')
     expect(screen.queryByRole('button', { name: 'Análisis' })).not.toBeInTheDocument()
   })
 
-  test.each(['/analisis', '/analisis/nuevo', '/analisis/x/editar', '/analisis/x', '/analisis/x/consulta', '/analisis/x/evolucion/Glucosa'])('otra cuenta en %s no ve nada de análisis', async (path) => {
+  test.each(['/analisis', '/analisis/nuevo', '/analisis/x/editar', '/analisis/x', '/analisis/x/consulta', '/analisis/x/evolucion/Glucosa'])('another account on %s sees nothing about lab reports', async (path) => {
     const report = await saveOne([glucose('90')])
     const app = open(path.replace('x', report.id), guest)
     await waitFor(() => expect(app.location()).toBe('/cuenta'))
@@ -72,8 +72,8 @@ describe('solo la cuenta dueña', () => {
   })
 })
 
-describe('la lista', () => {
-  test('vacía explica la privacidad, sin menú inferior', async () => {
+describe('the list', () => {
+  test('when empty it explains privacy, without the bottom menu', async () => {
     open('/analisis')
     expect(await screen.findByText('Todavía no cargaste ningún análisis.')).toBeInTheDocument()
     expect(screen.getByText(/quien administra la app puede verlos/)).toBeInTheDocument()
@@ -81,7 +81,7 @@ describe('la lista', () => {
     expect(screen.queryByRole('button', { name: 'Borrar todos mis análisis' })).not.toBeInTheDocument()
   })
 
-  test('cuenta lo de fuera, lo de comparar, lo que no tiene referencia y el aviso', async () => {
+  test("counts what is out of range, what to compare, what has no reference, and the lab's warning", async () => {
     await saveOne([glucose('200', { labMark: 'Alerta', labAlert: true }), row('LDL', '120', { refText: 'según riesgo' }), row('Otro', '1')])
     open('/analisis')
     const link = await screen.findByRole('link', { name: /14\/12\/2026 · Ejemplo Norte/ })
@@ -89,7 +89,7 @@ describe('la lista', () => {
     expect(link).toHaveTextContent('Aviso del laboratorio')
   })
 
-  test('el que rechazó el servidor lo dice', async () => {
+  test('one rejected by the server says so', async () => {
     const report = await saveOne([glucose('90')])
     await db.outbox.toCollection().modify({ blocked: 'invalid' })
     const app = open('/analisis')
@@ -98,7 +98,7 @@ describe('la lista', () => {
     expect(await screen.findByText(/No se pudo subir/)).toBeInTheDocument()
   })
 
-  test('seguir o descartar la carga sin terminar, con confirmación', async () => {
+  test('resuming or discarding the unfinished report, with confirmation', async () => {
     await repos.labs.saveDraft({ source: 'manual', day: '2026-12-01', results: [{ id: 'r', name: 'Urea' }] })
     const app = open('/analisis')
     await app.user.click(await findButton('Descartar'))
@@ -108,7 +108,7 @@ describe('la lista', () => {
     expect(await repos.labs.draft()).toBeUndefined()
   })
 
-  test('empezar otra carga con una pendiente pide elegir primero', async () => {
+  test('starting another report with one pending asks you to choose first', async () => {
     await repos.labs.saveDraft({ source: 'manual', results: [{ id: 'r', name: 'Urea' }] })
     const app = open('/analisis')
     await app.user.click(await findButton('Cargar a mano'))
@@ -118,7 +118,7 @@ describe('la lista', () => {
     expect(await screen.findByRole('button', { name: /Urea/ })).toBeInTheDocument()
   })
 
-  test('editar con una carga de otro análisis pendiente pide elegir', async () => {
+  test("editing with another report's draft pending asks you to choose", async () => {
     const report = await saveOne([glucose('90')])
     await repos.labs.saveDraft({ source: 'manual', results: [{ id: 'r', name: 'Urea' }] })
     const app = open(`/analisis/${report.id}/editar`)
@@ -128,7 +128,7 @@ describe('la lista', () => {
     expect(await screen.findByRole('button', { name: /Glucosa/ })).toBeInTheDocument()
   })
 
-  test('borrar todos: confirma, sincroniza y deja la lista vacía', async () => {
+  test('deleting all: confirms, syncs and leaves the list empty', async () => {
     await saveOne([glucose('90')])
     await saveOne([glucose('95')])
     const app = open('/analisis')
@@ -141,7 +141,7 @@ describe('la lista', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('sin señal no se ofrece borrar todos, y dice por qué', async () => {
+  test('offline deleting all is not offered, and it says why', async () => {
     await saveOne([glucose('90')])
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     open('/analisis')
@@ -150,8 +150,8 @@ describe('la lista', () => {
   })
 })
 
-describe('cargar', () => {
-  test('cada tecla queda en el borrador, también el renglón a medio escribir', async () => {
+describe('entering a report', () => {
+  test('every keystroke is kept in the draft, the half-typed row too', async () => {
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Agregar resultado'))
     await app.user.type(field('Nombre'), 'Ferri')
@@ -161,7 +161,7 @@ describe('cargar', () => {
     expect(await screen.findByText('Tenés una carga sin terminar')).toBeInTheDocument()
   })
 
-  test('salir sin escribir nada no deja borrador, y cancelar un renglón tampoco', async () => {
+  test('leaving without typing anything leaves no draft, and neither does cancelling a row', async () => {
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Agregar resultado'))
     await app.user.type(field('Nombre'), 'Urea')
@@ -169,7 +169,7 @@ describe('cargar', () => {
     await waitFor(async () => expect(await repos.labs.draft()).toBeUndefined())
   })
 
-  test('muestra lo entendido y pregunta una sola vez qué número es', async () => {
+  test('shows what was understood and asks only once which number it is', async () => {
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Agregar resultado'))
     await app.user.type(field('Nombre'), 'Leucocitos')
@@ -185,7 +185,7 @@ describe('cargar', () => {
     expect(screen.queryByRole('group', { name: /Qué número/ })).not.toBeInTheDocument()
   })
 
-  test('una marca sin decir si es alerta bloquea; con alerta se guarda', async () => {
+  test('a mark without saying whether it is an alert blocks; with an alert it saves', async () => {
     const app = open('/analisis/nuevo')
     await setDay('2026-12-14')
     await addRow(app.user, { Nombre: 'Potasio', Valor: '6,4', [MARK]: 'Valor de alerta' })
@@ -199,14 +199,14 @@ describe('cargar', () => {
     await app.user.click(button('Guardar'))
     pause()
     await app.user.click(button('Revisar y guardar'))
-    // sin referencia y con marca: avisa y deja seguir
+    // without a reference and flagged by the lab: it warns and lets you continue
     expect(screen.getByRole('dialog')).toHaveTextContent('El laboratorio marcó este valor')
     pause()
     await app.user.click(button('Guardar igual'))
     await waitFor(async () => expect((await stored())[0]?.results[0]).toMatchObject({ labMark: 'Valor de alerta', labAlert: true }))
   })
 
-  test('sin fecha, con fecha futura o sin nombre no guarda', async () => {
+  test('without a date, with a future date or without a name it does not save', async () => {
     const app = open('/analisis/nuevo')
     await addRow(app.user, { Valor: '5' })
     await app.user.click(button('Revisar y guardar'))
@@ -218,7 +218,7 @@ describe('cargar', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('al guardar dice cuántos renglones quedaron vacíos, y dos toques no guardan dos', async () => {
+  test('on saving it says how many rows were left empty, and two taps do not save two', async () => {
     const app = open('/analisis/nuevo')
     await setDay('2026-12-14')
     await addRow(app.user, { Nombre: 'Urea', Valor: '30' })
@@ -234,7 +234,7 @@ describe('cargar', () => {
     expect(app.location()).toBe(`/analisis/${(await stored())[0].id}`)
   })
 
-  test('doble toque en "Revisar y guardar" sin avisos guarda una sola vez', async () => {
+  test('double tap on "Revisar y guardar" without warnings saves only once', async () => {
     const app = open('/analisis/nuevo')
     await setDay('2026-12-14')
     await addRow(app.user, { Nombre: 'Urea', Valor: '30' })
@@ -247,7 +247,7 @@ describe('cargar', () => {
     expect(await stored()).toHaveLength(1)
   })
 
-  test('el segundo toque de "Guardar" en la hoja no guarda el análisis', async () => {
+  test('the second tap of "Guardar" in the bottom sheet does not save the report', async () => {
     const app = open('/analisis/nuevo')
     await setDay('2026-12-14')
     await app.user.click(button('Agregar resultado'))
@@ -258,7 +258,7 @@ describe('cargar', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('usar los mismos renglones, y cambiar de laboratorio vacía lo copiado', async () => {
+  test('using the same rows, and changing lab empties what was copied', async () => {
     await saveOne([glucose('90')], { day: '2026-06-02' })
     const app = open('/analisis/nuevo')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -274,14 +274,14 @@ describe('cargar', () => {
     await waitFor(async () => expect((await draftRows())[0].refText).toBeUndefined())
   })
 
-  test('con 150 renglones no deja agregar más', async () => {
+  test('with 150 rows it does not let you add more', async () => {
     await repos.labs.saveDraft({ source: 'manual', results: Array.from({ length: 150 }, (_, i) => ({ id: `r${i}`, name: `R${i}` })) })
     open('/analisis/nuevo')
     expect(await findButton('Agregar resultado')).toBeDisabled()
     expect(screen.getByText('Llegaste al tope de 150 resultados por análisis.')).toBeInTheDocument()
   })
 
-  test('los campos tienen los topes de largo', async () => {
+  test('the fields have length limits', async () => {
     const app = open('/analisis/nuevo')
     expect(await screen.findByLabelText('Laboratorio')).toHaveAttribute('maxlength', '80')
     expect(field('Nota o pregunta propia (opcional)')).toHaveAttribute('maxlength', '1000')
@@ -291,8 +291,8 @@ describe('cargar', () => {
   })
 })
 
-describe('editar', () => {
-  test('guarda el cambio y vuelve al detalle', async () => {
+describe('editing', () => {
+  test('saves the change and goes back to the detail', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}`)
     await app.user.click(await findButton('Editar'))
@@ -306,7 +306,7 @@ describe('editar', () => {
     expect((await stored())[0].results[0].valueText).toBe('95')
   })
 
-  test('borrado desde otro teléfono con la edición abierta: avisa y no lo recrea', async () => {
+  test('deleted from another phone while editing: it warns and does not recreate it', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/editar`)
     await app.user.type(await screen.findByLabelText('Laboratorio'), ' 2')
@@ -318,11 +318,11 @@ describe('editar', () => {
     expect(await repos.labs.draft()).toBeUndefined()
   })
 
-  /** Como llega de la sincronización: cambia la fila sin tocar el borrador. */
+  /** As it arrives from a sync: the row changes without touching the draft. */
   const remoteChange = (id: string) =>
     act(() => db.labReports.update(id, { note: 'del otro', updatedAt: '2999-01-01T00:00:00.000Z' }))
 
-  test('cambiado en otro teléfono: guardar lo mío', async () => {
+  test('changed on another phone: saving mine', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/editar`)
     await app.user.type(await screen.findByLabelText('Laboratorio'), ' 2')
@@ -334,7 +334,7 @@ describe('editar', () => {
     expect((await stored())[0].note).toBeUndefined()
   })
 
-  test('cambiado en otro teléfono: descartar el borrador', async () => {
+  test('changed on another phone: discarding the draft', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/editar`)
     await app.user.type(await screen.findByLabelText('Laboratorio'), ' 2')
@@ -347,7 +347,7 @@ describe('editar', () => {
     expect(await repos.labs.draft()).toBeUndefined()
   })
 
-  test('sin haber tocado nada, muestra lo que llegó', async () => {
+  test('without having touched anything, it shows what arrived', async () => {
     const report = await saveOne([glucose('90')])
     open(`/analisis/${report.id}/editar`)
     await screen.findByLabelText('Laboratorio')
@@ -357,8 +357,8 @@ describe('editar', () => {
   })
 })
 
-describe('detalle', () => {
-  test('grupos en orden, avisos, valores completos y comparación con el anterior', async () => {
+describe('detail', () => {
+  test('groups in order, warnings, full values and comparison with the previous one', async () => {
     await saveOne([glucose('90'), row('Vitamina D', '70', { unit: 'nmol/L', refText: '75 a 250' })], { day: '2026-06-02' })
     await repos.labs.save(labData({ day: '2026-08-20', lab: 'Ejemplo Sur', results: [row('Ferritina', '41', { unit: 'ng/mL', refText: '30 a 400' })] }))
     const report = await saveOne([
@@ -385,7 +385,7 @@ describe('detalle', () => {
     expect(screen.getByText('Una diferencia chica puede ser variación normal o de la medición.')).toBeInTheDocument()
   })
 
-  test('unidades y nombres equivalentes: convierte el anterior, y con otro laboratorio no resta', async () => {
+  test('equivalent units and names: converts the previous one, and with another lab does not subtract', async () => {
     await saveOne([glucose('100'), row('25-OH vitamina D', '70', { unit: 'nmol/L', refText: '75 a 250' })], { day: '2026-06-02' })
     await repos.labs.save(labData({ day: '2026-08-20', lab: 'Ejemplo Sur', results: [row('Uremia', '6,66', { unit: 'mmol/L' })] }))
     const report = await saveOne([
@@ -395,13 +395,13 @@ describe('detalle', () => {
     ])
     open(`/analisis/${report.id}`)
     expect(await screen.findByText('Antes: 100 mg/dL = 5,6 mmol/L, calculado por la app (02/06/2026) · +0,5')).toBeInTheDocument()
-    // mismo laboratorio: 25 − 28,04
+    // same lab: 25 − 28.04
     expect(screen.getByText('Antes: 70 nmol/L = 28 ng/mL, calculado por la app (02/06/2026) · −3')).toBeInTheDocument()
     expect(screen.getByText('Antes: 6,66 mmol/L (20/08/2026, Ejemplo Sur) · Pueden medir distinto')).toBeInTheDocument()
     expect(screen.getByText('= 40,0 mg/dL, calculado por la app')).toBeInTheDocument()
   })
 
-  test('con un aviso dentro del rango, va primero y reemplaza al aviso general', async () => {
+  test('with a lab warning within the range, it goes first and replaces the general notice', async () => {
     const report = await saveOne([glucose('200'), row('Potasio', '4', { refText: '3 a 5', labMark: 'Llamar', labAlert: true })])
     open(`/analisis/${report.id}`)
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu laboratorio marcó Potasio: «Llamar»')
@@ -410,7 +410,7 @@ describe('detalle', () => {
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Con aviso del laboratorio')
   })
 
-  test('con dos avisos los lista, cada uno con su nombre', async () => {
+  test('with two warnings it lists them, each with its name', async () => {
     const alert = (labMark: string) => ({ labMark, labAlert: true })
     const report = await saveOne([row('Potasio', '7', alert('Alto')), row('Sodio', '120', { ...alert('Bajo'), sample: 'orina' })])
     open(`/analisis/${report.id}`)
@@ -418,14 +418,14 @@ describe('detalle', () => {
     expect(items.map((item) => item.textContent)).toEqual(['Potasio: «Alto»', 'Sodio (orina): «Bajo»'])
   })
 
-  test('cada resultado dentro del rango lo dice también para lectores de pantalla', async () => {
+  test('each result within range says so for screen readers too', async () => {
     const report = await saveOne([glucose('90'), row('Urea', '30', { refText: '10 a 50' })])
     open(`/analisis/${report.id}`)
     const section = await screen.findByRole('region', { name: 'Dentro del rango del laboratorio' })
     for (const item of within(section).getAllByRole('listitem')) expect(item).toHaveTextContent('Dentro del rango')
   })
 
-  test('borrar con confirmación, sin que dos toques borren', async () => {
+  test('deleting with confirmation, without two quick taps deleting', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}`)
     await app.user.click(await findButton('Borrar'))
@@ -440,7 +440,7 @@ describe('detalle', () => {
     expect(await stored()).toEqual([])
   })
 
-  test('borrado en otro teléfono mientras se mira', async () => {
+  test('deleted on another phone while being viewed', async () => {
     const report = await saveOne([glucose('90')])
     open(`/analisis/${report.id}`)
     await screen.findByRole('button', { name: 'Editar' })
@@ -449,12 +449,12 @@ describe('detalle', () => {
   })
 })
 
-describe('evolución', () => {
+describe('trend', () => {
   const vitamin = (valueText: string, unit = 'ng/mL', refText = '30 a 100') => row('25-OH vitamina D', valueText, { unit, refText })
   const chart = () => screen.findByRole('img', { name: /^Gráfico de/ })
   const measurementItems = () => within(screen.getByRole('region', { name: 'Mediciones' })).getAllByRole('listitem')
 
-  test('se abre tocando el resultado, con la dirección sin nombres ni valores, y vuelve al detalle', async () => {
+  test('opens by tapping the result, with no names or values in the address, and goes back to the detail', async () => {
     const report = await saveOne([vitamin('25')])
     const app = open(`/analisis/${report.id}`)
     await app.user.click(await screen.findByRole('link', { name: /25-OH vitamina D/ }))
@@ -463,7 +463,7 @@ describe('evolución', () => {
     expect(app.location()).toBe(`/analisis/${report.id}`)
   })
 
-  test('dos laboratorios con unidades distintas: se ven juntos, sin unir puntos ni restar', async () => {
+  test('two labs with different units: shown together, without joining points or subtracting', async () => {
     await saveOne([vitamin('33')], { day: '2025-11-10' })
     await repos.labs.save(labData({ day: '2026-08-20', lab: 'Ejemplo Sur', results: [vitamin('70', 'nmol/L', '75 a 250')] }))
     const report = await saveOne([vitamin('25')])
@@ -471,12 +471,12 @@ describe('evolución', () => {
     expect(await chart()).toHaveAccessibleName(
       'Gráfico de 25-OH vitamina D en ng/mL. 10/11/2025: 33, Ejemplo Norte. 20/08/2026: 28, Ejemplo Sur, por debajo del rango. 14/12/2026: 25, Ejemplo Norte, por debajo del rango.',
     )
-    expect(screen.getAllByTestId('punto')).toHaveLength(3)
-    expect(screen.queryByTestId('union')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('point')).toHaveLength(3)
+    expect(screen.queryByTestId('link')).not.toBeInTheDocument()
     expect(screen.getByText('Son laboratorios distintos: pueden medir distinto. Por eso no se muestra la diferencia.')).toBeInTheDocument()
     const [newest, middle] = measurementItems()
     expect(newest).toHaveTextContent('14/12/2026')
-    // el rango se evalúa en la unidad original, y lo convertido va aparte
+    // the range is evaluated in the original unit, and what is converted goes separately
     expect(middle).toHaveTextContent('70 nmol/L')
     expect(middle).toHaveTextContent('Ejemplo Sur')
     expect(middle).toHaveTextContent('Ref. 75 a 250')
@@ -485,28 +485,28 @@ describe('evolución', () => {
     expect(document.body.textContent).not.toMatch(/[+−]\d/)
   })
 
-  test('une los seguidos del mismo laboratorio; signo y texto quedan sin punto', async () => {
+  test('joins consecutive ones from the same lab; a value with a sign or text gets no point', async () => {
     await saveOne([vitamin('<8')], { day: '2026-01-01' })
     await saveOne([vitamin('31')], { day: '2026-03-01' })
     await saveOne([vitamin('pendiente')], { day: '2026-05-01' })
     const report = await saveOne([vitamin('35')])
     open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
     await chart()
-    expect(screen.getAllByTestId('punto')).toHaveLength(2)
-    expect(screen.getAllByTestId('union')).toHaveLength(1)
+    expect(screen.getAllByTestId('point')).toHaveLength(2)
+    expect(screen.getAllByTestId('link')).toHaveLength(1)
     expect(measurementItems()).toHaveLength(4)
     expect(screen.queryByText(/pueden medir distinto/i)).not.toBeInTheDocument()
   })
 
-  test('con una sola medición, y sin laboratorio', async () => {
+  test('with a single measurement, and no lab', async () => {
     const report = await saveOne([vitamin('25')], { lab: undefined })
     open(`/analisis/${report.id}/evolucion/25-OH%20vitamina%20D`)
     expect(await chart()).toHaveAccessibleName(/Sin laboratorio/)
-    expect(screen.getAllByTestId('punto')).toHaveLength(1)
+    expect(screen.getAllByTestId('point')).toHaveLength(1)
     expect(document.body.innerHTML).not.toContain('NaN')
   })
 
-  test('sin ningún número no hay gráfico', async () => {
+  test('without any number there is no chart', async () => {
     const report = await saveOne([row('Proteínas', 'No detectable', { sample: 'orina', refText: 'No detectable' })])
     open(`/analisis/${report.id}/evolucion/Prote%C3%ADnas`)
     expect(await screen.findByRole('heading', { name: 'Proteínas (orina)' })).toBeInTheDocument()
@@ -515,7 +515,7 @@ describe('evolución', () => {
     expect(measurementItems()).toHaveLength(1)
   })
 
-  test('un resultado que no está, y un análisis borrado', async () => {
+  test('a result that is not there, and a deleted report', async () => {
     const report = await saveOne([vitamin('25')])
     const app = open(`/analisis/${report.id}/evolucion/otro`)
     expect(await screen.findByText('Ese resultado ya no está en este análisis.')).toBeInTheDocument()
@@ -527,7 +527,7 @@ describe('evolución', () => {
   })
 })
 
-describe('para la consulta', () => {
+describe('"Para la consulta"', () => {
   const ALWAYS = ['¿Hace falta repetir algo? ¿Cuándo?', '¿Algo que tomo o que hice antes de la extracción pudo influir?']
   const HIGH = '¿Qué significa en mi caso que Glucosa esté por encima del rango de este laboratorio?'
   const own = () => screen.findByLabelText('Tu pregunta')
@@ -544,7 +544,7 @@ describe('para la consulta', () => {
     Reflect.deleteProperty(navigator, 'clipboard')
   })
 
-  test('se abre desde el detalle; destildar no copia esa, y la propia queda como nota', async () => {
+  test('opens from the detail; unchecked questions are not copied, and your own is kept as a note', async () => {
     const report = await saveOne([glucose('200')])
     const app = open(`/analisis/${report.id}`)
     await app.user.click(await findButton('Para la consulta'))
@@ -559,14 +559,14 @@ describe('para la consulta', () => {
     await waitFor(async () => expect(await note()).toBe('¿Puedo entrenar igual?'))
     expect((await stored())[0].results).toHaveLength(1)
     expect(document.body.textContent).not.toMatch(/crítico|grave|normal|mejoró|empeoró/i)
-    // las casillas no se guardan
+    // the checkboxes are not saved
     app.unmount()
     open(`/analisis/${report.id}/consulta`)
     expect(await screen.findByRole('checkbox', { name: ALWAYS[0] })).toBeChecked()
     expect(await own()).toHaveValue('¿Puedo entrenar igual?')
   })
 
-  test('comparte el texto si el teléfono puede; si no, solo copia', async () => {
+  test('shares the text if the phone can; if not, only copies', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/consulta`)
     await findButton('Copiar')
@@ -579,7 +579,7 @@ describe('para la consulta', () => {
     expect(share).toHaveBeenCalledWith({ text: ALWAYS.map((q) => `- ${q}`).join('\n') })
   })
 
-  test('si no se puede copiar, deja el texto a la vista', async () => {
+  test('if it cannot be copied, it leaves the text in view', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/consulta`)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('no') } } })
@@ -587,7 +587,7 @@ describe('para la consulta', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo copiar.')
   })
 
-  test('escrita y salir enseguida también la guarda', async () => {
+  test('typing it and leaving right away saves it too', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/consulta`)
     await app.user.type(await own(), 'Mía')
@@ -595,7 +595,7 @@ describe('para la consulta', () => {
     await waitFor(async () => expect(await note()).toBe('Mía'))
   })
 
-  test('con una edición sin terminar de este análisis no la pisa', async () => {
+  test('with an unfinished edit of this report it does not overwrite it', async () => {
     const report = await saveOne([glucose('90')], { note: 'guardada' })
     const draft = { reportId: report.id, baseUpdatedAt: report.updatedAt, source: 'manual' as const, day: report.day, results: report.results, note: 'en el borrador' }
     await repos.labs.saveDraft(draft)
@@ -607,7 +607,7 @@ describe('para la consulta', () => {
     expect(await note()).toBe('guardada')
   })
 
-  test('sin haber escrito, muestra la que llegó de otro teléfono', async () => {
+  test('without having typed, it shows the one that arrived from another phone', async () => {
     const report = await saveOne([glucose('90')])
     open(`/analisis/${report.id}/consulta`)
     await own()
@@ -616,7 +616,7 @@ describe('para la consulta', () => {
     expect(screen.queryByText('Este análisis cambió en otro teléfono')).not.toBeInTheDocument()
   })
 
-  test.each([['Dejar esa', 'del otro'], ['Guardar la mía', 'mía']])('cambió en otro teléfono mientras se escribía: %s', async (choice, expected) => {
+  test.each([['Dejar esa', 'del otro'], ['Guardar la mía', 'mía']])('it changed on another phone while typing: %s', async (choice, expected) => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/consulta`)
     await app.user.type(await own(), 'mía')
@@ -627,7 +627,7 @@ describe('para la consulta', () => {
     expect(await own()).toHaveValue(expected)
   })
 
-  test('guardar la mía no muestra un instante la del otro si la lista tarda en enterarse', async () => {
+  test('saving mine does not flash the other one if the list is slow to find out', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/consulta`)
     await app.user.type(await own(), 'mía')
@@ -635,7 +635,7 @@ describe('para la consulta', () => {
     await screen.findByText('Este análisis cambió en otro teléfono')
     const get = db.labReports.get.bind(db.labReports)
     vi.spyOn(db.labReports, 'get').mockImplementation(((id: string) => {
-      // adentro de una transacción (al guardar) no se puede esperar
+      // inside a transaction (on saving) one cannot wait
       if (Dexie.currentTransaction?.mode === 'readwrite') return get(id)
       return Dexie.waitFor(get(id).then((found) => new Promise((resolve) => setTimeout(() => resolve(found), 150))))
     }) as never)
@@ -645,7 +645,7 @@ describe('para la consulta', () => {
     expect(await own()).toHaveValue('mía')
   })
 
-  test('borrado mientras se escribe: avisa y no lo recrea', async () => {
+  test('deleted while typing: it warns and does not recreate it', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/consulta`)
     await app.user.type(await own(), 'mía')
@@ -656,11 +656,11 @@ describe('para la consulta', () => {
   })
 })
 
-describe('correcciones de la revisión', () => {
+describe('review fixes', () => {
   const REF = REFERENCE
   const chartOf = async () => screen.findByRole('img', { name: /^Gráfico de/ })
 
-  test('las marcas largas del eje entran, y los valores no lo pisan ni se salen', async () => {
+  test('the long axis labels fit, and the values neither overlap them nor overflow', async () => {
     const platelets = (valueText: string) => row('Plaquetas', valueText, { unit: '/mm³' })
     await saveOne([platelets('250000')], { day: '2026-01-01' })
     const report = await saveOne([platelets('1250000')])
@@ -681,7 +681,7 @@ describe('correcciones de la revisión', () => {
     }
   })
 
-  test('cambiar el texto de la marca vuelve a preguntar si es alerta', async () => {
+  test('changing the mark text asks again whether it is an alert', async () => {
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Agregar resultado'))
     await app.user.type(field(MARK), 'H')
@@ -691,7 +691,7 @@ describe('correcciones de la revisión', () => {
     await waitFor(async () => expect((await draftRows())[0]).not.toHaveProperty('labAlert'))
   })
 
-  test('destildar "Usar los mismos renglones" conserva lo que tenga algo escrito', async () => {
+  test('unchecking "Usar los mismos renglones" keeps whatever has something typed', async () => {
     await saveOne([
       glucose('90'), row('Urea', '30', { refText: '10 a 50' }), row('Sodio', '140', { unit: 'mmol/L' }),
       row('Potasio', '4'), row('Cloro', '100'), row('Calcio', '9', { unit: 'mg/dL' }),
@@ -714,7 +714,7 @@ describe('correcciones de la revisión', () => {
     await waitFor(async () => expect((await draftRows()).map((r) => r.name)).toEqual(['Urea', 'Sodio', 'Potasio sérico', 'Cloro', 'Calcio']))
   })
 
-  test('lo vaciado por cambiar de laboratorio no cuenta como escrito', async () => {
+  test('what was emptied by changing lab does not count as typed', async () => {
     await saveOne([glucose('90')], { day: '2026-06-02' })
     const app = open('/analisis/nuevo')
     await app.user.type(await screen.findByLabelText('Laboratorio'), 'Ejemplo Norte')
@@ -726,7 +726,7 @@ describe('correcciones de la revisión', () => {
     expect(screen.queryByRole('button', { name: /^Glucosa/ })).not.toBeInTheDocument()
   })
 
-  test('cancelar la hoja sin cambios no deja borrador; con cambios vuelve a como estaba', async () => {
+  test('cancelling the bottom sheet without changes leaves no draft; with changes it goes back to how it was', async () => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/editar`)
     await app.user.click(await findButton(/^Glucosa/))
@@ -739,7 +739,7 @@ describe('correcciones de la revisión', () => {
     await waitFor(async () => expect(await repos.labs.draft()).toBeUndefined())
   })
 
-  test.each([['sin tocar nada', ''], ['después de escribir', '1']])('cancelar %s no revierte lo que llegó de otro teléfono', async (_, typed) => {
+  test.each([['without touching anything', ''], ['after typing', '1']])('cancelling %s does not revert what arrived from another phone', async (_, typed) => {
     const report = await saveOne([glucose('90')])
     const app = open(`/analisis/${report.id}/editar`)
     await app.user.click(await findButton(/^Glucosa/))
@@ -752,7 +752,7 @@ describe('correcciones de la revisión', () => {
     expect((await stored())[0].results[0].valueText).toBe('99')
   })
 
-  test('si al salir del campo del laboratorio se vació algo, el primer "Revisar y guardar" se detiene', async () => {
+  test('if leaving the lab field emptied something, the first "Revisar y guardar" stops', async () => {
     await saveOne([glucose('90')], { day: '2026-06-02' })
     const app = open('/analisis/nuevo')
     await setDay('2026-12-14')
@@ -769,7 +769,7 @@ describe('correcciones de la revisión', () => {
     expect(await stored()).toHaveLength(1)
     pause()
     await app.user.click(button('Revisar y guardar'))
-    // la segunda vez sigue: quedan los controles de siempre
+    // the second time it continues: the usual controls remain
     expect(screen.getByRole('dialog')).toHaveTextContent('Falta la unidad')
     pause()
     await app.user.click(button('Guardar igual'))
@@ -787,9 +787,9 @@ describe('correcciones de la revisión', () => {
   }
   const leaving = () => screen.findByRole('dialog', { name: 'Antes de salir' })
 
-  test.each(['el enlace de volver', 'el gesto de atrás'])('con la nota en conflicto, %s pide elegir antes de salir', async (how) => {
+  test.each(['the back link', 'the back gesture'])('with the note in conflict, %s asks you to choose before leaving', async (how) => {
     const { app, path, detail } = await conflict()
-    const leave = () => (how === 'el gesto de atrás' ? app.back() : app.user.click(screen.getByRole('link', { name: 'Volver al análisis' })))
+    const leave = () => (how === 'the back gesture' ? app.back() : app.user.click(screen.getByRole('link', { name: 'Volver al análisis' })))
     await leave()
     const sheet = await leaving()
     expect(app.location()).toBe(path)
@@ -801,7 +801,7 @@ describe('correcciones de la revisión', () => {
     await waitFor(async () => expect((await stored())[0].note).toBe('mía'))
   })
 
-  test('salir dejando la del otro, y resolver en la pantalla no deja un paso de más', async () => {
+  test('leaving and keeping the other one, and resolving on the screen leaves no extra history step', async () => {
     const first = await conflict()
     await first.app.back()
     await first.app.user.click(within(await leaving()).getByRole('button', { name: 'Dejar la otra y salir' }))
@@ -817,7 +817,7 @@ describe('correcciones de la revisión', () => {
   })
 })
 
-describe('última pasada de la revisión', () => {
+describe('last pass of the review', () => {
   const clash = async (before?: string) => {
     const report = await saveOne([glucose('90')], before ? { note: before } : {})
     const app = open(`/analisis/${report.id}/consulta`)
@@ -828,7 +828,7 @@ describe('última pasada de la revisión', () => {
     return { app, box }
   }
 
-  test.each([['vaciar el campo', undefined], ['volver al texto de antes', 'base']])('con la nota en conflicto, %s no adopta sola la del otro', async (_, before) => {
+  test.each([['clearing the field', undefined], ['going back to the previous text', 'base']])('with the note in conflict, %s does not adopt the other one on its own', async (_, before) => {
     const { app, box } = await clash(before)
     await app.user.clear(await box())
     if (before) await app.user.type(await box(), before)
@@ -845,7 +845,7 @@ describe('última pasada de la revisión', () => {
   const percent = (valueText: string) => row('Neutrófilos', valueText, { unit: '%' })
   const absolute = (valueText: string) => row('Neutrófilos', valueText, { unit: '/mm³' })
 
-  test.each(['Ejemplo Norte', 'Ejemplo Sur'])('tildar, completar, destildar y volver a tildar no duplica (%s)', async (lab) => {
+  test.each(['Ejemplo Norte', 'Ejemplo Sur'])('checking, filling in, unchecking and checking again does not duplicate (%s)', async (lab) => {
     await saveOne([percent('55'), absolute('4100'), glucose('90')], { day: '2026-06-02' })
     const app = open('/analisis/nuevo')
     await app.user.type(await screen.findByLabelText('Laboratorio'), lab)
@@ -863,7 +863,7 @@ describe('última pasada de la revisión', () => {
     await waitFor(async () => expect(await names()).toEqual(['Glucosa', 'Neutrófilos', 'Neutrófilos']))
   })
 
-  test('los números se muestran con miles, sin cambiar lo guardado', async () => {
+  test('numbers are shown with thousands separators, without changing what is stored', async () => {
     const cells = (valueText: string) => row('Plaquetas', valueText, { unit: '/mm³', refText: '150000 a 400000' })
     await saveOne([cells('250000')], { day: '2026-06-02' })
     const report = await saveOne([cells('1250000'), row('Recuento', '6500', { refText: 'ver al dorso 1000' })])
@@ -884,7 +884,7 @@ describe('última pasada de la revisión', () => {
     expect(field('Valor')).toHaveValue('1250000')
   })
 
-  test('un 6.500 sin resolver se muestra como está y sigue frenando el guardado', async () => {
+  test('an unresolved 6.500 is shown as is and still blocks saving', async () => {
     const app = open('/analisis/nuevo')
     await setDay('2026-12-14')
     await app.user.click(await findButton('Agregar resultado'))
@@ -899,11 +899,11 @@ describe('última pasada de la revisión', () => {
   })
 })
 
-describe('rangos copiados que quedan al destildar, y números por aclarar', () => {
+describe('copied ranges left after unchecking, and numbers to clarify', () => {
   const REF = REFERENCE
   const previous = () => saveOne([glucose('90'), row('Urea', '30', { unit: 'mg/dL', refText: '10 a 50' })], { day: '2026-06-02' })
 
-  /** Copia del mismo laboratorio, completa Glucosa (con referencia propia en Urea) y destilda. */
+  /** Copy from the same lab, completes "Glucosa" (with its own reference in "Urea") and unchecks. */
   const untick = async () => {
     await previous()
     const app = open('/analisis/nuevo')
@@ -930,14 +930,14 @@ describe('rangos copiados que quedan al destildar, y números por aclarar', () =
     await app.user.tab()
   }
 
-  test('destildar y cambiar de laboratorio vacía lo copiado, avisa y deja lo escrito', async () => {
+  test('unchecking and changing lab empties what was copied, warns and keeps what was typed', async () => {
     const app = await untick()
     await toSouth(app)
     await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
     expect(screen.getByRole('alert')).toHaveTextContent('vacié las unidades y los rangos copiados de 2 renglones')
   })
 
-  test('vale también después de cerrar y seguir el borrador', async () => {
+  test('also applies after closing and resuming the draft', async () => {
     const first = await untick()
     first.unmount()
     const app = open('/analisis/nuevo')
@@ -947,7 +947,7 @@ describe('rangos copiados que quedan al destildar, y números por aclarar', () =
     await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
   })
 
-  test('destildar, cambiar de laboratorio y volver a tildar no repite ni deja rangos del otro', async () => {
+  test('unchecking, changing lab and checking again neither repeats nor leaves ranges from the other lab', async () => {
     await repos.labs.save(labData({ day: '2026-03-01', lab: 'Ejemplo Sur', results: [row('Glucosa', '80', { unit: 'mmol/L', refText: '3,9 a 6,1' })] }))
     const app = await untick()
     await toSouth(app)
@@ -956,14 +956,14 @@ describe('rangos copiados que quedan al destildar, y números por aclarar', () =
     expect(await ranges()).toEqual(CLEARED)
   })
 
-  test('volver a tildar sin cambiar de laboratorio no olvida que lo que quedó era copiado', async () => {
+  test('checking again without changing lab does not forget that what remained was copied', async () => {
     const app = await untick()
     await app.user.click(screen.getByRole('checkbox'))
     await toSouth(app)
     await waitFor(async () => expect(await ranges()).toEqual(CLEARED))
   })
 
-  test.each([['el valor', '6.500', ''], ['la referencia', '90', '4.000 a 10.000']])('la fila dice que falta aclarar un número en %s', async (_, value, ref) => {
+  test.each([['the value', '6.500', ''], ['the reference', '90', '4.000 a 10.000']])('the row says a number in %s still needs clarifying', async (_, value, ref) => {
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Agregar resultado'))
     await app.user.type(field('Nombre'), 'Recuento')

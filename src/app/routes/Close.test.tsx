@@ -45,7 +45,7 @@ beforeEach(async () => {
   tree = (await repos.routines.getTree(routine.id))!
   ;[squat, jump] = tree.days[0].items
   session = await repos.sessions.start(routine.id, tree.days[0].id)
-  // como en quien ya venía anotando esos dos dolores
+  // as for someone who had already been logging those two pains
   const at = session.createdAt
   await db.injuries.bulkAdd([
     { id: 'heel', name: 'Talón', isActive: true, createdAt: at, updatedAt: at },
@@ -53,8 +53,8 @@ beforeEach(async () => {
   ])
 })
 
-describe('resumen', () => {
-  test('muestra minutos, ejercicios hechos, cambios y lo que quedó sin hacer', async () => {
+describe('summary', () => {
+  test('shows minutes, exercises done, swaps and what was left undone', async () => {
     await db.sessions.update(session.id, { startedAt: new Date(Date.now() - 86 * 60000).toISOString() })
     await repos.sessions.setOverrides(session.id, swap(session.overrides, jump.id, 'Sprint en bici'))
     await logAll(squat)
@@ -72,7 +72,7 @@ describe('resumen', () => {
     expect(screen.getByText('Cambiaste Box Jump por Sprint en bici. Quedó sin hacer: Ab Wheel.')).toBeInTheDocument()
   })
 
-  test('si se hizo todo y no hubo cambios lo dice', async () => {
+  test('if everything was done and there were no swaps it says so', async () => {
     for (const item of tree.days[0].items) await logAll(item)
     renderClose()
     expect(await screen.findByText('Hiciste todos los ejercicios.')).toBeInTheDocument()
@@ -80,7 +80,7 @@ describe('resumen', () => {
     expect(screen.getByText('cambios')).toBeInTheDocument()
   })
 
-  test('un ejercicio con series a medias cuenta como sin hacer', async () => {
+  test('an exercise with only some sets done counts as not done', async () => {
     await repos.sessions.logSet({ sessionId: session.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     renderClose()
     expect(await screen.findByText('Quedó sin hacer: Back Squat, Box Jump, Ab Wheel.')).toBeInTheDocument()
@@ -88,10 +88,10 @@ describe('resumen', () => {
   })
 })
 
-describe('cerrar la sesión', () => {
-  test('guardar y terminar cierra la sesión con talón 3 y rodilla 1', async () => {
+describe('closing the session', () => {
+  test('saving and finishing closes the session with heel 3 and knee 1', async () => {
     await logAll(squat)
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
     await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
     await user.click(screen.getByRole('button', { name: 'Subir dolor de talón' }))
@@ -100,14 +100,14 @@ describe('cerrar la sesión', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
 
     await screen.findByText('Inicio')
-    expect(ubicacion()).toBe('/')
+    expect(currentPath()).toBe('/')
     const saved = (await db.sessions.get(session.id))!
     expect(saved.finishedAt).toBeDefined()
     expect(saved).toMatchObject({ heelPain: 3, kneePain: 1, notes: 'Costó la última serie' })
     expect(await repos.sessions.getOpen()).toBeUndefined()
   })
 
-  test('terminar sin responder cierra la sesión sin dolor ni nota', async () => {
+  test('finishing without answering closes the session with no pain and no note', async () => {
     await logAll(squat)
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Subir dolor de talón' }))
@@ -122,7 +122,7 @@ describe('cerrar la sesión', () => {
     expect(saved).not.toHaveProperty('notes')
   })
 
-  test('guardar solo uno de los dolores deja el otro sin valor', async () => {
+  test('saving only one of the pains leaves the other without a value', async () => {
     await logAll(squat)
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Bajar dolor de rodilla' }))
@@ -133,7 +133,7 @@ describe('cerrar la sesión', () => {
     expect(saved).not.toHaveProperty('heelPain')
   })
 
-  test('tocar dos veces seguidas cierra la sesión una sola vez', async () => {
+  test('tapping twice in a row closes the session only once', async () => {
     await logAll(squat)
     const { user } = renderClose()
     const button = await screen.findByRole('button', { name: 'Terminar sin responder' })
@@ -142,7 +142,7 @@ describe('cerrar la sesión', () => {
     expect((await db.sessions.toArray()).filter((s) => s.finishedAt)).toHaveLength(1)
   })
 
-  test('al terminar se borra un descanso que haya quedado guardado', async () => {
+  test('finishing clears a rest that was left saved', async () => {
     await logAll(squat)
     await repos.meta.set('restEndAt', new Date(Date.now() + 60000).toISOString())
     const { user } = renderClose()
@@ -151,7 +151,7 @@ describe('cerrar la sesión', () => {
     expect(await repos.meta.get('restEndAt')).toBeUndefined()
   })
 
-  test('cerrar con series pendientes no borra ninguna serie hecha', async () => {
+  test('closing with sets pending deletes no completed set', async () => {
     await logAll(squat)
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Terminar sin responder' }))
@@ -159,7 +159,7 @@ describe('cerrar la sesión', () => {
     expect(await repos.sessions.logsForSession(session.id)).toHaveLength(squat.sets)
   })
 
-  test('al terminar queda escrita la semana que se veía', async () => {
+  test('finishing records the week that was being viewed', async () => {
     await repos.routines.setDuration(tree.routine.id, 6)
     await repos.routines.setWeek(tree.routine.id, 3)
     await logAll(squat)
@@ -169,23 +169,23 @@ describe('cerrar la sesión', () => {
     expect((await db.sessions.get(session.id))?.week).toBe(3)
   })
 
-  test('sin sesión abierta vuelve al inicio y mientras carga no muestra el resumen', async () => {
+  test('without an open session it goes back home and does not show the summary while loading', async () => {
     await repos.sessions.finish(session.id, {})
     renderClose()
     expect(screen.queryByText('Inicio')).not.toBeInTheDocument()
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
   })
 
-  test('el botón de volver lleva al día', async () => {
-    const { user, ubicacion } = renderClose()
+  test('the back button leads to the day', async () => {
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('link', { name: 'Volver al día' }))
-    expect(ubicacion()).toBe(`/dia/${tree.days[0].id}`)
+    expect(currentPath()).toBe(`/dia/${tree.days[0].id}`)
     expect(await repos.sessions.getOpen()).toBeDefined()
   })
 })
 
-describe('dolor de talón y de rodilla', () => {
-  test('empieza vacío con "—" y se llena al tocar; las etiquetas siguen la escala', async () => {
+describe('heel and knee pain', () => {
+  test('starts empty with "—" and fills on tapping; the labels follow the scale', async () => {
     await logAll(squat)
     const { user } = renderClose()
     const heel = within(await screen.findByRole('group', { name: 'Talón' }))
@@ -204,7 +204,7 @@ describe('dolor de talón y de rodilla', () => {
     expect(heel.getByText('8')).toBeInTheDocument()
   })
 
-  test('el stepper no baja de 0 ni sube de 10', async () => {
+  test('the stepper does not go below 0 or above 10', async () => {
     await logAll(squat)
     const { user } = renderClose()
     const knee = within(await screen.findByRole('group', { name: 'Rodilla' }))
@@ -227,8 +227,8 @@ describe('dolor de talón y de rodilla', () => {
   })
 })
 
-describe('sesión sin ninguna serie', () => {
-  test('en lugar de terminar ofrece descartarla', async () => {
+describe('session without any set', () => {
+  test('instead of finishing it offers to discard it', async () => {
     renderClose()
     expect(await screen.findByText('No registraste ninguna serie')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Descartar sesión' })).toBeInTheDocument()
@@ -236,23 +236,23 @@ describe('sesión sin ninguna serie', () => {
     expect(screen.queryByRole('button', { name: 'Terminar sin responder' })).not.toBeInTheDocument()
   })
 
-  test('Descartar sesión la borra y vuelve al inicio', async () => {
-    const { user, ubicacion } = renderClose()
+  test('"Descartar sesión" deletes it and goes back home', async () => {
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await repos.sessions.getOpen()).toBeUndefined()
     expect(await db.sessions.count()).toBe(0)
   })
 
-  test('con al menos una serie se puede terminar como siempre', async () => {
+  test('with at least one set it can be finished as usual', async () => {
     await logAll(squat)
     renderClose()
     expect(await screen.findByRole('button', { name: 'Guardar y terminar' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Descartar sesión' })).not.toBeInTheDocument()
   })
 
-  test('si no se puede descartar, lo avisa y la sesión sigue', async () => {
-    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('falla'))
+  test('if it cannot be discarded, it warns and the session stays', async () => {
+    vi.spyOn(repos.sessions, 'discard').mockRejectedValue(new Error('failure'))
     const { user } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Descartar sesión' }))
     expect(await screen.findByText('No se pudo descartar la sesión. Probá de nuevo.')).toBeInTheDocument()
@@ -261,20 +261,20 @@ describe('sesión sin ninguna serie', () => {
   })
 })
 
-describe('con otra rutina activa', () => {
-  test('resume y guarda la sesión con los ejercicios de su propia rutina', async () => {
-    await repos.routines.importDraft(draft(), 'Otra rutina') // queda activa
+describe('with another routine active', () => {
+  test('summarizes and saves the session with the exercises of its own routine', async () => {
+    await repos.routines.importDraft(draft(), 'Otra rutina') // remains active
     await logAll(squat)
-    const { user, ubicacion } = renderClose()
+    const { user, currentPath } = renderClose()
     expect(await screen.findByRole('heading', { name: 'Lunes · Gym A', level: 1 })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Resumen de la sesión' })).getByText('1/3')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect((await db.sessions.get(session.id))?.finishedAt).toBeDefined()
   })
 })
 
-describe('propuesta de RM', () => {
+describe('1RM suggestion', () => {
   const lift = async (item: RoutineItem, weightKg: number, reps = 5) => {
     await repos.sessions.logSet({ sessionId: session.id, itemId: item.id, exerciseName: item.name, setNumber: 1, weightKg, reps, doneAt: new Date().toISOString() })
   }
@@ -284,7 +284,7 @@ describe('propuesta de RM', () => {
 
   beforeEach(async () => {
     await repos.routines.updateItem({ ...squat, targetLoad: '75%' })
-    // cargado antes de las series de hoy, si no la propuesta no las mira
+    // entered before today's sets, otherwise the proposal does not look at them
     await db.exerciseMaxes.add({
       id: 'viejo', exerciseName: 'Back Squat', exerciseKey: 'back squat', weightKg: 61, source: 'manual',
       setAt: '2020-01-01T00:00:00.000Z', createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z',
@@ -292,7 +292,7 @@ describe('propuesta de RM', () => {
     await lift(squat, 55)
   })
 
-  test('muestra el RM de antes y el nuevo, de qué serie sale y cuánto cambia la carga', async () => {
+  test('shows the previous 1RM and the new one, which set it comes from and how much the load changes', async () => {
     renderClose()
     const squatCard = await card('Back Squat')
     expect(squatCard.getByText('61 → 64 kg')).toBeInTheDocument()
@@ -302,7 +302,7 @@ describe('propuesta de RM', () => {
     expect(await stored()).toHaveLength(1)
   })
 
-  test('actualizar guarda una sola fila, la tarjeta se queda en su lugar y deshacer la borra', async () => {
+  test('updating saves a single row, the card stays in place and undoing deletes it', async () => {
     await repos.routines.updateItem({ ...jump, targetLoad: '50%' })
     await lift(jump, 40)
     const { user } = renderClose()
@@ -322,8 +322,8 @@ describe('propuesta de RM', () => {
     expect(cardNames()).toEqual(['Back Squat', 'Box Jump'])
   })
 
-  // al responder una, las de abajo se corren y el segundo toque de un toque doble les cae encima
-  test.each(['Actualizar', 'Ahora no'])('un toque doble en "%s" no contesta la tarjeta de otro ejercicio', async (first) => {
+  // on answering one, the ones below shift and the second tap of a double tap falls on them
+  test.each(['Actualizar', 'Ahora no'])('a double tap on "%s" does not answer another exercise\'s card', async (first) => {
     await repos.routines.updateItem({ ...jump, targetLoad: '50%' })
     await lift(jump, 40)
     const { user } = renderClose()
@@ -342,15 +342,15 @@ describe('propuesta de RM', () => {
     expect(await jumpCard.findByText('RM actualizado a 46,5 kg')).toBeInTheDocument()
   })
 
-  test('ahora no saca la tarjeta sin guardar nada, y sin tarjetas se va la sección', async () => {
+  test('"Ahora no" removes the card without saving anything, and with no cards the section goes away', async () => {
     const { user } = renderClose()
     await user.click((await card('Back Squat')).getByRole('button', { name: 'Ahora no' }))
     expect(screen.queryByRole('region', { name: '¿Actualizás tu RM?' })).not.toBeInTheDocument()
     expect(await stored()).toHaveLength(1)
   })
 
-  test('si no se puede guardar lo avisa y deja reintentar', async () => {
-    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('falla'))
+  test('if it cannot be saved it warns and lets you retry', async () => {
+    const add = vi.spyOn(repos.maxes, 'add').mockRejectedValueOnce(new Error('failure'))
     const { user } = renderClose()
     const squatCard = await card('Back Squat')
     await user.click(squatCard.getByRole('button', { name: 'Actualizar' }))
@@ -360,19 +360,19 @@ describe('propuesta de RM', () => {
     add.mockRestore()
   })
 
-  test('se puede terminar sin responder', async () => {
-    const { user, ubicacion } = renderClose()
+  test('can finish without answering', async () => {
+    const { user, currentPath } = renderClose()
     await card('Back Squat')
     await user.click(screen.getByRole('button', { name: 'Terminar sin responder' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(await stored()).toHaveLength(1)
   })
 
-  test('si los RM no se pueden leer, no propone nada y el cierre anda igual', async () => {
-    const list = vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('falla'))
-    const { user, ubicacion } = renderClose()
+  test('if the 1RMs cannot be read, it suggests nothing and closing the workout still works', async () => {
+    const list = vi.spyOn(repos.maxes, 'list').mockRejectedValue(new Error('failure'))
+    const { user, currentPath } = renderClose()
     await user.click(await screen.findByRole('button', { name: 'Guardar y terminar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/'))
+    await waitFor(() => expect(currentPath()).toBe('/'))
     expect(screen.queryByText('¿Actualizás tu RM?')).not.toBeInTheDocument()
     list.mockRestore()
   })

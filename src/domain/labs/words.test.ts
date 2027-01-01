@@ -11,5 +11,5 @@ describe('numberWords', () => {
     [1234.5, 'mil doscientos treinta y cuatro coma cinco'], [-2, 'menos dos'],
   ])('%s', (value, words) => expect(numberWords(value)).toBe(words))
 
-  test('uno demasiado grande no se escribe', () => expect(numberWords(1e12)).toBeUndefined())
+  test('one that is too big is not written out', () => expect(numberWords(1e12)).toBeUndefined())
 })

@@ -15,8 +15,8 @@ beforeEach(async () => {
   await clearDevice(iphone)
 })
 
-describe('conectar y desconectar', () => {
-  test('conectar sube lo que había; desconectar no borra nada y al reconectar empieza del cursor 0', async () => {
+describe('connecting and disconnecting', () => {
+  test('connecting uploads what was there; disconnecting deletes nothing and on reconnecting it starts from cursor 0', async () => {
     await iphone.routines.importDraft(sampleDraft(), 'Antes')
     await connect(iphone)
     expect(await iphone.meta.get('cloudConnectedAt')).toBeDefined()
@@ -38,7 +38,7 @@ describe('conectar y desconectar', () => {
     expect(server.live('routines')).toHaveLength(2)
   })
 
-  test('volver a marcar la conexión sin haber desconectado no reinicia el cursor', async () => {
+  test('marking the connection again without having disconnected does not reset the cursor', async () => {
     await iphone.routines.importDraft(sampleDraft(), 'Antes')
     await connect(iphone)
     const connectedAt = await iphone.meta.get('cloudConnectedAt')
@@ -52,7 +52,7 @@ describe('conectar y desconectar', () => {
     expect(await iphone.meta.get('syncProblem')).toBeUndefined()
   })
 
-  test('desconectar en medio de una sincronización no deja el cursor guardado', async () => {
+  test('disconnecting in the middle of a sync does not leave the cursor saved', async () => {
     await iphone.routines.importDraft(sampleDraft(), 'Antes')
     await connect(iphone)
     iphone.api.afterServer = () => disconnect(iphone)
@@ -62,34 +62,34 @@ describe('conectar y desconectar', () => {
   })
 })
 
-describe('lo que el servidor rechazó se reintenta cuando puede haberse arreglado', () => {
+describe('what the server rejected is retried when it may have been fixed', () => {
   beforeEach(async () => {
     await connect(iphone)
     server.rejects = table => (table === 'routines' ? 'campo inválido' : undefined)
     await iphone.routines.importDraft(sampleDraft(), 'Rechazada')
     await syncNow(iphone.db, iphone.api)
-    server.rejects = undefined // se arregló el servidor
+    server.rejects = undefined // the server was fixed
     await syncNow(iphone.db, iphone.api)
-    expect(server.live('routines')).toEqual([]) // solo, no insiste
+    expect(server.live('routines')).toEqual([]) // on its own, it does not insist
   })
 
   test.each([
-    ['al marcar la conexión (entrar)', async () => {
+    ['on marking the connection (sign in)', async () => {
       await markConnected(iphone.db)
       await syncNow(iphone.db, iphone.api)
     }],
-    ['al tocar "Sincronizar ahora"', () => retrySync(iphone.db, iphone.api)],
-    ['al arrancar una versión nueva de la app', async () => {
+    ['on tapping "Sincronizar ahora"', () => retrySync(iphone.db, iphone.api)],
+    ['on starting a new version of the app', async () => {
       await retryAfterUpdate(iphone.db, 'version-2')
       await syncNow(iphone.db, iphone.api)
     }],
-  ])('%s', async (_cuando, action) => {
+  ])('%s', async (_when, action) => {
     await action()
     expect(server.live('routines')).toHaveLength(1)
     expect(await iphone.db.outbox.count()).toBe(0)
   })
 
-  test('al arrancar de nuevo la misma versión no', async () => {
+  test('starting the same version again does not', async () => {
     await retryAfterUpdate(iphone.db, 'version-2')
     await iphone.db.outbox.toCollection().modify({ blocked: 'campo inválido' })
     await retryAfterUpdate(iphone.db, 'version-2')

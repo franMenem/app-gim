@@ -1,2 +1,2 @@
-/** Un segundo toque antes de esto es el mismo gesto: no cuenta como respuesta a lo que apareció con el primero. */
+/** A second tap before this is the same gesture: it does not count as an answer to what appeared with the first. */
 export const DOUBLE_TAP_MS = 600

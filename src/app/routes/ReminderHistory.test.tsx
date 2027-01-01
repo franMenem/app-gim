@@ -6,7 +6,7 @@ import { renderScreen, repos, resetDb } from '../../test/renderScreen'
 
 const render = () => renderScreen('/avisos/historial', { '/avisos/historial': <ReminderHistory /> })
 
-/** Marca `name` en `day` a las `hour`:`minute`. */
+/** Marks `name` on `day` at `hour`:`minute`. */
 async function taken(id: string, day: string, hour = 9, minute = 4) {
   const [y, m, d] = day.split('-').map(Number)
   vi.setSystemTime(new Date(y, m - 1, d, hour, minute))
@@ -24,7 +24,7 @@ beforeEach(async () => {
 })
 afterEach(() => void vi.useRealTimers())
 
-test('por nombre, en orden de hora, con el mes actual, los días tomados y los últimos', async () => {
+test('by name, in time order, with the current month, the taken days and the latest ones', async () => {
   const omega = await create('Omega 3', '13:30')
   const creatina = await create('Creatina')
   await taken(creatina.id, '2026-12-28')
@@ -32,7 +32,7 @@ test('por nombre, en orden de hora, con el mes actual, los días tomados y los �
   await taken(creatina.id, '2026-12-26', 9, 3)
   await taken(creatina.id, '2026-12-02')
   await taken(omega.id, '2026-12-05')
-  const { user, ubicacion } = render()
+  const { user, currentPath } = render()
 
   await month('Diciembre')
   expect(await screen.findByText('Tomado 4 días en diciembre')).toBeInTheDocument()
@@ -50,21 +50,21 @@ test('por nombre, en orden de hora, con el mes actual, los días tomados y los �
   expect(screen.getByText('Tomado 1 día en diciembre')).toBeInTheDocument()
 
   await user.click(screen.getByRole('link', { name: 'Volver a Avisos' }))
-  expect(ubicacion()).toBe('/avisos')
+  expect(currentPath()).toBe('/avisos')
 })
 
-test('el calendario empieza en lunes', async () => {
+test('the calendar starts on Monday', async () => {
   await create('Creatina')
   render()
   await month('Diciembre')
   const grid = (await screen.findByRole('img', { name: '1: sin tomar' })).parentElement!
-  // 7 encabezados y, como el 1 de diciembre de 2026 es martes, un hueco
+  // 7 headers and, since 1 December 2026 is a Tuesday, one gap
   expect([...grid.children].slice(0, 7).map(c => c.textContent)).toEqual(['L', 'M', 'M', 'J', 'V', 'S', 'D'])
   expect(grid.children[7]).toBeEmptyDOMElement()
   expect(grid.children[8]).toBe(cell('1: sin tomar'))
 })
 
-test('no pasa del mes actual, el mes vacío lo dice y se mantiene el nombre elegido', async () => {
+test('does not go past the current month, an empty month says so and the chosen name is kept', async () => {
   await create('Creatina')
   const omega = await create('Omega 3', '13:30')
   await taken(omega.id, '2026-10-03')
@@ -86,7 +86,7 @@ test('no pasa del mes actual, el mes vacío lo dice y se mantiene el nombre eleg
   await month('Noviembre')
 })
 
-test('sin elegir nada, al cambiar de mes queda el que se estaba viendo', async () => {
+test('without choosing anything, changing month keeps the one that was being viewed', async () => {
   const creatina = await create('Creatina')
   await create('Omega 3', '13:30')
   await taken(creatina.id, '2026-11-03')
@@ -95,11 +95,11 @@ test('sin elegir nada, al cambiar de mes queda el que se estaba viendo', async (
   await month('Diciembre')
   await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
   await month('Noviembre')
-  expect(await screen.findByRole('button', { name: 'Creatina' })).toBeInTheDocument() // borrado, con lo tomado
+  expect(await screen.findByRole('button', { name: 'Creatina' })).toBeInTheDocument() // deleted, with what was taken
   expect(screen.getByRole('button', { name: 'Omega 3' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('dos avisos con el mismo nombre van juntos: el total cuenta días y el día dice cuántas tomas', async () => {
+test('two reminders with the same name go together: the total counts days and the day says how many doses', async () => {
   const morning = await create('Creatina')
   const night = await create('Creatina', '22:00')
   await taken(morning.id, '2026-12-28')
@@ -110,7 +110,7 @@ test('dos avisos con el mismo nombre van juntos: el total cuenta días y el día
   expect(cell('28: hoy, tomado 2 veces')).toHaveTextContent('2')
 })
 
-test('un aviso en pausa sin nada tomado ese mes no se ofrece', async () => {
+test('a paused reminder with nothing taken that month is not offered', async () => {
   await create('Creatina')
   const paused = await create('Vitamina D', '10:00')
   await repos.reminders.setActive(paused.id, false)
@@ -122,7 +122,7 @@ test('un aviso en pausa sin nada tomado ese mes no se ofrece', async () => {
   expect(await screen.findByRole('button', { name: 'Vitamina D' })).toBeInTheDocument()
 })
 
-test('de otro año dice el año', async () => {
+test('from another year it says the year', async () => {
   await create('Creatina')
   const { user } = render()
   await month('Diciembre')
@@ -132,7 +132,7 @@ test('de otro año dice el año', async () => {
   expect(await db.reminders.count()).toBe(1)
 })
 
-test('sin avisos ni nada tomado, el mes vacío', async () => {
+test('without reminders or anything taken, the empty month', async () => {
   render()
   expect(await screen.findByText('Nada tomado en diciembre')).toBeInTheDocument()
 })

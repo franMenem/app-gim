@@ -1,4 +1,4 @@
-/** Un número escrito en palabras, para que dos lecturas de "6.500" no se confundan. */
+/** A number written in words, so that two readings of "6.500" are not confused. */
 const SMALL = [
   'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece',
   'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós',
@@ -34,7 +34,7 @@ export function numberWords(value: number): string | undefined {
     .split('.')
   let words = whole(Number(integer))
   if (fraction) {
-    // cada cero de adelante se dice: "cuatro coma cero cinco"
+    // every leading zero is said: "cuatro coma cero cinco"
     const zeros = /^0*/.exec(fraction)![0].length
     words += ` coma ${[...Array<string>(zeros).fill('cero'), whole(Number(fraction))].join(' ')}`
   }

@@ -26,7 +26,7 @@ function freezeAt(iso: string) {
 }
 
 describe('SessionRepo', () => {
-  test('start crea la sesión abierta con overrides vacíos y getOpen la devuelve', async () => {
+  test('start creates the open session with empty overrides and getOpen returns it', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     expect(s).toEqual({
@@ -37,7 +37,7 @@ describe('SessionRepo', () => {
     expect(await sessions.getOpen()).toEqual(s)
   })
 
-  test('guarda sesiones y series aunque no exista crypto.randomUUID (http en la red local, iOS viejo)', async () => {
+  test('saves sessions and sets even if crypto.randomUUID does not exist (http on the local network, old iOS)', async () => {
     const real = globalThis.crypto
     vi.stubGlobal('crypto', { getRandomValues: real.getRandomValues.bind(real) })
     try {
@@ -50,17 +50,17 @@ describe('SessionRepo', () => {
     }
   })
 
-  test('getOpen es undefined sin sesiones', async () => {
+  test('getOpen is undefined without sessions', async () => {
     expect(await sessions.getOpen()).toBeUndefined()
   })
 
-  test('start falla si ya hay una sesión abierta', async () => {
+  test('start fails if there is already an open session', async () => {
     await sessions.start(routine.id, tree.days[0].id)
     await expect(sessions.start(routine.id, tree.days[1].id)).rejects.toThrow('Ya hay una sesión abierta')
     expect(await db.sessions.count()).toBe(1)
   })
 
-  test('dos start simultáneos no dejan dos sesiones abiertas', async () => {
+  test('two simultaneous starts do not leave two open sessions', async () => {
     const results = await Promise.allSettled([
       sessions.start(routine.id, tree.days[0].id),
       sessions.start(routine.id, tree.days[1].id),
@@ -69,7 +69,7 @@ describe('SessionRepo', () => {
     expect(await db.sessions.count()).toBe(1)
   })
 
-  test('setOverrides guarda los cambios de la sesión y actualiza updatedAt', async () => {
+  test("setOverrides saves the session's changes and updates updatedAt", async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     freezeAt('2026-10-20T10:30:00.000Z')
@@ -80,7 +80,7 @@ describe('SessionRepo', () => {
     expect(changed.updatedAt > s.updatedAt).toBe(true)
   })
 
-  test('finish cierra la sesión con fecha, dolor y nota, y permite abrir otra', async () => {
+  test('finish closes the session with date, pain and note, and allows opening another', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     freezeAt('2026-10-20T11:05:00.000Z')
@@ -96,7 +96,7 @@ describe('SessionRepo', () => {
     expect(next.id).not.toBe(s.id)
   })
 
-  test('finish de una sesión olvidada: si la última serie fue hace más de 3 horas, termina a la hora de esa serie', async () => {
+  test("finish of a forgotten session: if the last set was more than 3 hours ago, it ends at that set's time", async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:20:00.000Z' })
@@ -106,7 +106,7 @@ describe('SessionRepo', () => {
     expect((await sessions.listFinished())[0].finishedAt).toBe('2026-10-20T10:40:00.000Z')
   })
 
-  test('finish: con la última serie hace 3 horas justas o menos, termina ahora', async () => {
+  test('finish: with the last set exactly 3 hours ago or less, it ends now', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:40:00.000Z' })
@@ -115,14 +115,14 @@ describe('SessionRepo', () => {
     expect((await sessions.listFinished())[0].finishedAt).toBe('2026-10-20T13:40:00.000Z')
   })
 
-  test('discard borra una sesión sin series', async () => {
+  test('discard deletes a session without sets', async () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     await sessions.discard(s.id)
     expect(await sessions.getOpen()).toBeUndefined()
     expect(await db.sessions.count()).toBe(0)
   })
 
-  test('discard no borra una sesión que tiene series y lanza un error', async () => {
+  test('discard does not delete a session that has sets and throws an error', async () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
     await expect(sessions.discard(s.id)).rejects.toThrow('La sesión tiene series')
@@ -132,7 +132,7 @@ describe('SessionRepo', () => {
     await expect(sessions.discard('no-existe')).rejects.toThrow('La sesión no existe')
   })
 
-  test('discard con withSets borra la sesión y sus series, y anota los borrados', async () => {
+  test('discard with withSets deletes the session and its sets, and records the deletions', async () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     const log = await aSet(s.id)
     await db.outbox.clear()
@@ -144,7 +144,7 @@ describe('SessionRepo', () => {
     expect((await db.outbox.toArray()).map(o => `${o.op} ${o.key}`).sort()).toEqual([`delete sessions:${s.id}`, `delete setLogs:${log.id}`])
   })
 
-  test('listFinished no incluye las sesiones terminadas sin ninguna serie', async () => {
+  test('listFinished does not include finished sessions without any set', async () => {
     const empty = await sessions.start(routine.id, tree.days[0].id)
     await sessions.finish(empty.id, {})
     const real = await sessions.start(routine.id, tree.days[1].id)
@@ -153,7 +153,7 @@ describe('SessionRepo', () => {
     expect((await sessions.listFinished()).map(s => s.id)).toEqual([real.id])
   })
 
-  test('finish sin respuestas no guarda dolor ni nota', async () => {
+  test('finish without answers saves neither pain nor note', async () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     await aSet(s.id)
     await sessions.finish(s.id, {})
@@ -164,7 +164,7 @@ describe('SessionRepo', () => {
     expect('notes' in finished).toBe(false)
   })
 
-  test('finish sobre una sesión ya terminada no la modifica; sobre una inexistente falla', async () => {
+  test('finish on an already finished session does not change it; on a nonexistent one it fails', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     freezeAt('2026-10-20T11:00:00.000Z')
@@ -176,7 +176,7 @@ describe('SessionRepo', () => {
     await expect(sessions.finish('no-existe', {})).rejects.toThrow('La sesión no existe')
   })
 
-  test('listFinished devuelve solo las terminadas, la más reciente primero, y filtra por rutina', async () => {
+  test('listFinished returns only finished ones, the most recent first, and filters by routine', async () => {
     const other = await routines.importDraft(sampleDraft(), 'Otra')
     const otherTree = (await routines.getTree(other.id))!
 
@@ -195,14 +195,14 @@ describe('SessionRepo', () => {
     freezeAt('2026-10-19T11:00:00.000Z')
     await aSet(s3.id)
     await sessions.finish(s3.id, {})
-    await sessions.start(routine.id, tree.days[0].id) // abierta: no aparece
+    await sessions.start(routine.id, tree.days[0].id) // open: it does not show up
 
     expect((await sessions.listFinished()).map(s => s.id)).toEqual([s2.id, s3.id, s1.id])
     expect((await sessions.listFinished(routine.id)).map(s => s.id)).toEqual([s2.id, s1.id])
     expect((await sessions.listFinished(other.id)).map(s => s.id)).toEqual([s3.id])
   })
 
-  test('logSet calcula exerciseKey desde exerciseName y completa id y fechas', async () => {
+  test('logSet computes exerciseKey from exerciseName and fills in id and dates', async () => {
     freezeAt('2026-10-20T10:05:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     const log = await sessions.logSet({
@@ -218,7 +218,7 @@ describe('SessionRepo', () => {
     expect(await db.setLogs.get(log.id)).toEqual(log)
   })
 
-  test('updateSet cambia los valores, recalcula la clave y conserva createdAt', async () => {
+  test('updateSet changes the values, recomputes the key and keeps createdAt', async () => {
     freezeAt('2026-10-20T10:05:00.000Z')
     const s = await sessions.start(routine.id, tree.days[0].id)
     const log = await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, weightKg: 75, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
@@ -232,14 +232,14 @@ describe('SessionRepo', () => {
     await expect(sessions.updateSet({ ...log, id: 'fantasma' })).rejects.toThrow('La serie no existe')
   })
 
-  test('removeSet borra el registro (destildar)', async () => {
+  test('removeSet deletes the record (unticking)', async () => {
     const s = await sessions.start(routine.id, tree.days[0].id)
     const log = await sessions.logSet({ sessionId: s.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: '2026-10-20T10:05:00.000Z' })
     await sessions.removeSet(log.id)
     expect(await sessions.logsForSession(s.id)).toEqual([])
   })
 
-  test('logsForSession devuelve solo las de esa sesión, en orden de hora', async () => {
+  test("logsForSession returns only that session's, in time order", async () => {
     const s1 = await sessions.start(routine.id, tree.days[0].id)
     await sessions.finish(s1.id, {})
     const s2 = await sessions.start(routine.id, tree.days[1].id)
@@ -251,8 +251,8 @@ describe('SessionRepo', () => {
   })
 })
 
-describe('series de una sesión que ya no está', () => {
-  test('logSet falla en vez de dejar una serie suelta (la sesión pudo borrarse desde otro dispositivo)', async () => {
+describe('sets of a session that is no longer there', () => {
+  test('logSet fails instead of leaving an orphan set (the session may have been deleted from another device)', async () => {
     await expect(
       sessions.logSet({ sessionId: 'no-existe', itemId: 'i', exerciseName: 'Remo', setNumber: 1, reps: 5, doneAt: new Date().toISOString() }),
     ).rejects.toThrow('La sesión no existe')
@@ -260,16 +260,16 @@ describe('series de una sesión que ya no está', () => {
   })
 })
 
-describe('la semana en la sesión', () => {
+describe('the week on the session', () => {
   const stored = async () => (await db.routines.get(routine.id))!
   const weekOf = async (id: string) => (await db.sessions.get(id))!.week
   const startFirst = () => sessions.start(routine.id, tree.days[0].id)
-  /** La rutina como la dejaba la versión anterior: con duración y sin semana elegida, activa hace 15 días. */
+  /** The routine as the previous version left it: with a duration and no week chosen, active 15 days ago. */
   async function unchosen(weeks = 6) {
     await routines.setDuration(routine.id, weeks)
     await db.routines.update(routine.id, { activatedAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString() })
   }
-  /** Una sesión terminada antes del cambio: con series y sin semana. */
+  /** A session finished before the change: with sets and without a week. */
   async function oldSession() {
     const id = 'vieja'
     await db.sessions.add({
@@ -282,7 +282,7 @@ describe('la semana en la sesión', () => {
     })
   }
 
-  test('sin sesiones hechas, empezar guarda la semana 1, y la primera sesión termina con la 1', async () => {
+  test('without past sessions, starting saves week 1, and the first session ends with 1', async () => {
     await unchosen()
     const session = await startFirst()
     expect((await stored()).currentWeek).toBe(1)
@@ -291,7 +291,7 @@ describe('la semana en la sesión', () => {
     expect(await weekOf(session.id)).toBe(1)
   })
 
-  test('con sesiones hechas y sin elegir, empezar no guarda nada y al terminar queda la propuesta', async () => {
+  test('with past sessions and no choice made, starting saves nothing and on finishing the proposed one is kept', async () => {
     await unchosen()
     await oldSession()
     const session = await startFirst()
@@ -300,7 +300,7 @@ describe('la semana en la sesión', () => {
     expect(await weekOf(session.id)).toBe(3)
   })
 
-  test('la semana es la elegida al terminar, aunque haya cambiado a mitad del entrenamiento', async () => {
+  test('the week is the one chosen on finishing, even if it changed mid-workout', async () => {
     await unchosen()
     const session = await startFirst()
     await routines.setWeek(routine.id, 4)
@@ -308,7 +308,7 @@ describe('la semana en la sesión', () => {
     expect(await weekOf(session.id)).toBe(4)
   })
 
-  test('es la de la rutina de la sesión, no la de la activa', async () => {
+  test("it is that of the session's routine, not of the active one", async () => {
     await unchosen()
     const session = await startFirst()
     await routines.setWeek(routine.id, 2)
@@ -317,7 +317,7 @@ describe('la semana en la sesión', () => {
     expect(await weekOf(session.id)).toBe(2)
   })
 
-  test('si la rutina no usa semanas, o ya no existe, no se escribe', async () => {
+  test('if the routine does not use weeks, or no longer exists, it is not written', async () => {
     const first = await startFirst()
     await sessions.finish(first.id, {})
     expect('week' in (await db.sessions.get(first.id))!).toBe(false)

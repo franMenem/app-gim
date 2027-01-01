@@ -11,7 +11,7 @@ const source: LabReport = {
 }
 const ids = () => { let n = 0; return () => `n${++n}` }
 
-test('mismo laboratorio: nombres, muestras, unidades y rangos; nunca valores ni marcas', () => {
+test('same lab: names, samples, units and ranges; never values or flags', () => {
   const { results, copied } = copyRows(source, 'laboratorio  NORTE', ids())
   expect(results).toStrictEqual([
     { id: 'n1', name: 'Glucosa', sample: 'sangre', valueText: '', unit: 'mg/dL', refText: '70 a 110' },
@@ -20,21 +20,21 @@ test('mismo laboratorio: nombres, muestras, unidades y rangos; nunca valores ni 
   expect(copied).toEqual({ n1: { unit: 'mg/dL', refText: '70 a 110' } })
 })
 
-test.each(['Laboratorio Sur', '', undefined])('otro laboratorio (%j): solo nombres y muestras', (lab) => {
+test.each(['Laboratorio Sur', '', undefined])('another lab (%j): only names and samples', (lab) => {
   const { results, copied } = copyRows(source, lab, ids())
   expect(results[0]).toStrictEqual({ id: 'n1', name: 'Glucosa', sample: 'sangre', valueText: '' })
   expect(copied).toEqual({})
 })
 
-test('dos sin nombre de laboratorio no son el mismo', () => {
+test('two without a lab name are not the same lab', () => {
   expect(copyRows({ ...source, lab: undefined }, undefined, ids()).copied).toEqual({})
 })
 
-test('usa identificadores nuevos por defecto', () => {
+test('uses new ids by default', () => {
   expect(copyRows(source, 'x').results[0].id).not.toBe('1')
 })
 
-test('al cambiar el laboratorio se vacía lo copiado, salvo lo que se corrigió a mano', () => {
+test('changing the lab empties what was copied, except what was corrected by hand', () => {
   const { results, copied } = copyRows(source, 'Laboratorio Norte', ids())
   const filled: LabResult[] = [{ ...results[0], valueText: '95', refText: '60 a 100' }, results[1]]
   const { results: cleared, changed } = clearCopiedRanges(filled, copied)
@@ -43,7 +43,7 @@ test('al cambiar el laboratorio se vacía lo copiado, salvo lo que se corrigió 
   expect(clearCopiedRanges(results, {}).changed).toBe(0)
 })
 
-test('ofrece primero los del laboratorio escrito, y recién cuando está escrito', () => {
+test("offers the typed lab's reports first, and only once it is typed", () => {
   const other = { ...source, id: 'otro', lab: 'Sur', day: '2026-10-01' }
   const newer = { ...source, id: 'nuevo', day: '2026-09-01' }
   expect(reportsToCopyFrom([source, other, newer], 'laboratorio norte').map((r) => r.id)).toEqual(['nuevo', 'a', 'otro'])
@@ -51,7 +51,7 @@ test('ofrece primero los del laboratorio escrito, y recién cuando está escrito
   expect(reportsToCopyFrom([source, newer], 'Norte', 'nuevo').map((r) => r.id)).toEqual(['a'])
 })
 
-test('al guardar se sacan los renglones sin valor, se cuentan, y lo vacío se omite', () => {
+test('on saving, rows without a value are dropped and counted, and empty fields are omitted', () => {
   const { results, emptyCount } = prepareResults([
     { id: '1', name: ' Glucosa ', sample: 'sangre', valueText: ' 90 ', unit: '', refText: '  ', labMark: ' ', labAlert: true },
     { id: '2', name: 'Urea', sample: 'sangre', valueText: ' ' },
@@ -65,7 +65,7 @@ test('al guardar se sacan los renglones sin valor, se cuentan, y lo vacío se om
   expect(emptyCount).toBe(1)
 })
 
-test('un renglón que quedó sin unidad cubre la copia, sin quitarle el lugar al que coincide justo', () => {
+test('a row left without a unit covers the copy, without taking the place of the exact match', () => {
   const line = (unit?: string) => ({ id: unit ?? '-', name: 'Neutrófilos', sample: 'sangre' as const, valueText: '', ...(unit ? { unit } : {}) })
   expect(notListed([line('%')], [line()])).toEqual([])
   expect(notListed([line('%'), line('/mm³')], [line(), line('%')])).toEqual([])

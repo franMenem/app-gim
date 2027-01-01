@@ -1,8 +1,8 @@
-"""El aviso de compra: una notificación por envase.
+"""The stock notice: one notification per container.
 
-Se anota en `stock_notices` cuando queda poco y hay una toma posterior al último conteo o compra, y se vuelve a
-comprobar lo mismo antes de mandar. La clave del renglón (cuenta, aviso, envase) es lo que impide repetir. Las
-funciones de acá esperan la cuenta ya trabada por quien llama.
+It is recorded in `stock_notices` when little is left and a dose was taken after the last count or purchase, and the
+same is checked again before sending. The row's key (account, reminder, container) is what prevents repeats. The
+functions here expect the account already locked by the caller.
 """
 
 from dataclasses import dataclass
@@ -24,7 +24,7 @@ class Current:
 
 
 def current(conn: psycopg.Connection, owner_id: str, reminder_id: str) -> Current | None:
-    """Lo que queda de un aviso activo que lleva la cuenta; sin eso, nada."""
+    """What is left for an active reminder that keeps a count; without that, nothing."""
     row = conn.execute(
         "select r.name, r.time_of_day, r.updated_at, p.main_slot, p.main_time, p.more_times, p.updated_at, "
         "p.unit, p.dose, p.warn_days, p.removed_times from reminders r join reminder_plans p "
@@ -60,7 +60,10 @@ def current(conn: psycopg.Connection, owner_id: str, reminder_id: str) -> Curren
 
 
 def devices(conn: psycopg.Connection, owner_id: str) -> list[tuple]:
-    """Los teléfonos a los que se les puede mandar: (id, endpoint, p256dh, auth, origin). Cuenta activa incluida."""
+    """The phones that can be sent to: (id, endpoint, p256dh, auth, origin).
+
+    Includes the check that the account is active.
+    """
     account = store.by_id(conn, owner_id)
     if account is None or account.disabled:
         return []
@@ -76,7 +79,7 @@ def due(found: Current | None) -> bool:
 
 
 def plan(conn: psycopg.Connection, owner_id: str, now: datetime) -> None:
-    """Anota lo que haya que avisar. `due_at` va al segundo: el mensaje de la cola lleva menos decimales que la base."""
+    """Records what needs a notice. `due_at` is cut to the second: the queue message has fewer decimals than the DB."""
     if not devices(conn, owner_id):
         return
     ids = conn.execute(

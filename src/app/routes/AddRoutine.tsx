@@ -6,9 +6,9 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { useOpenSession } from '../../data/hooks'
 import { CSV_COLUMNS } from '../../domain/csv/columns'
 import { shareOrDownload } from '../../lib/share'
-import exampleCsv from '../../assets/ejemplo-rutina.csv?raw'
+import exampleCsv from '../../assets/example-routine.csv?raw'
 
-const BLOCKED_NOTE_ID = 'bloqueo-sesion'
+const BLOCKED_NOTE_ID = 'session-block'
 
 export function AddRoutine() {
   const open = useOpenSession()
@@ -17,7 +17,7 @@ export function AddRoutine() {
     <main className="mx-auto flex max-w-[480px] flex-col gap-7 px-5 pb-10 pt-6">
       <ScreenHeader title="Agregar rutina" back="/rutinas" backLabel="Volver a Mis rutinas" />
       {open && <OpenSessionNote dayId={open.dayId} id={BLOCKED_NOTE_ID} />}
-      {/* mientras la sesión abierta carga (`undefined`), tampoco se puede */}
+      {/* while the open session is loading (`undefined`), it is not possible either */}
       <ImportPanel blocked={open !== null} blockedNoteId={open ? BLOCKED_NOTE_ID : undefined} />
       <FormatHelp />
     </main>
@@ -29,7 +29,8 @@ const EXAMPLE_FILE_NAME = 'ejemplo-rutina.csv'
 function FormatHelp() {
   const [shown, setShown] = useState(false)
   const [exampleStatus, setExampleStatus] = useState<string>()
-  // El ejemplo ya viene dentro de la app (sin pedirlo por red) y el archivo se arma antes del toque.
+  // The example already comes inside the app (without requesting it over the network) and the file is built before the
+  // tap.
   const exampleFile = useMemo(() => new File([exampleCsv], EXAMPLE_FILE_NAME, { type: 'text/csv' }), [])
 
   function downloadExample() {
@@ -41,8 +42,8 @@ function FormatHelp() {
   }
 
   return (
-    <section aria-labelledby="formato-titulo" className="flex flex-col gap-2.5">
-      <h2 id="formato-titulo" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿No tenés el archivo?</h2>
+    <section aria-labelledby="format-title" className="flex flex-col gap-2.5">
+      <h2 id="format-title" className="m-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted">¿No tenés el archivo?</h2>
       <ListCard>
         <ListRow label="Bajar un ejemplo" detail="Lo abrís, lo cambiás y lo subís" chevron onClick={downloadExample}>
           {exampleStatus && <p role="status" className="m-0 text-sm text-muted">{exampleStatus}</p>}

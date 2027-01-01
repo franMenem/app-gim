@@ -1,4 +1,4 @@
-"""Los comandos de cuentas (`python -m server.accounts`) y las cuentas de los scripts de prueba."""
+"""The account commands (`python -m server.accounts`) and the test scripts' accounts."""
 
 import os
 import re
@@ -47,56 +47,56 @@ def login(client, username, password=PASSWORD):
 
 
 @pytest.mark.parametrize("app", [APP, f"{APP}/"])
-def test_primera_cuenta_imprime_un_link_que_funciona(client, env, pg, app):
+def test_first_account_prints_a_working_link(client, env, pg, app):
     env.setenv("DATABASE_URL", pg)
-    result = run(pg, "primera-cuenta", "--app", app, "--si")
+    result = run(pg, "first-account", "--app", app, "--yes")
     assert dbname(pg) in result.stdout
     assert use(client, token_of(result), "duena").status_code == 204
     assert login(client, "duena").json()["account"]["isOwner"] is True
 
 
-def test_primera_cuenta_anula_el_link_anterior(client, env, pg):
+def test_first_account_cancels_the_previous_link(client, env, pg):
     env.setenv("DATABASE_URL", pg)
-    first = token_of(run(pg, "primera-cuenta", "--app", APP, "--si"))
-    second = token_of(run(pg, "primera-cuenta", "--app", APP, "--si"))
+    first = token_of(run(pg, "first-account", "--app", APP, "--yes"))
+    second = token_of(run(pg, "first-account", "--app", APP, "--yes"))
     assert use(client, first, "duena").status_code == 410
     assert use(client, second, "duena").status_code == 204
 
 
-def test_primera_cuenta_falla_si_ya_hay_duenio(pg, make_account):
+def test_first_account_fails_if_there_is_already_an_owner(pg, make_account):
     make_account("duena", owner=True)
-    result = run(pg, "primera-cuenta", "--app", APP, "--si")
+    result = run(pg, "first-account", "--app", APP, "--yes")
     assert result.returncode != 0
     assert "Ya existe la cuenta dueña (duena)" in result.stderr
     assert "/cuenta/link" not in result.stdout
     assert query(pg, "select count(*) from account_links") == [(0,)]
 
 
-def test_recuperar_imprime_un_link_para_elegir_otra_clave(client, pg, make_account):
+def test_reset_link_prints_a_link_to_choose_another_password(client, pg, make_account):
     make_account("ana")
-    result = run(pg, "recuperar", "ANA", "--app", f"{APP}/", "--si")
+    result = run(pg, "reset-link", "ANA", "--app", f"{APP}/", "--yes")
     assert use(client, token_of(result), password="otra clave bien larga").status_code == 204
     assert login(client, "ana", "otra clave bien larga").status_code == 200
 
 
-def test_recuperar_anda_tambien_para_la_cuenta_duenia(client, pg, make_account):
-    """Desde la app no se puede pedir: es la única forma."""
+def test_reset_link_also_works_for_the_owner_account(client, pg, make_account):
+    """It cannot be requested from the app: this is the only way."""
     make_account("duena", owner=True)
-    result = run(pg, "recuperar", "duena", "--app", APP, "--si")
+    result = run(pg, "reset-link", "duena", "--app", APP, "--yes")
     assert use(client, token_of(result), password="otra clave bien larga").status_code == 204
     assert login(client, "duena", "otra clave bien larga").status_code == 200
 
 
-@pytest.mark.parametrize("args", [["recuperar", "nadie", "--app", APP], ["borrar", "nadie"]])
-def test_recuperar_un_usuario_que_no_existe_falla_con_mensaje(pg, args):
-    result = run(pg, *args, "--si")
+@pytest.mark.parametrize("args", [["reset-link", "nadie", "--app", APP], ["delete", "nadie"]])
+def test_command_on_an_unknown_user_fails_with_a_message(pg, args):
+    result = run(pg, *args, "--yes")
     assert result.returncode != 0
     assert result.stderr.strip() == "No existe el usuario nadie."
 
 
-@pytest.mark.parametrize("args", [["primera-cuenta", "--app", APP], ["recuperar", "ana", "--app", APP]])
+@pytest.mark.parametrize("args", [["first-account", "--app", APP], ["reset-link", "ana", "--app", APP]])
 @pytest.mark.parametrize("answer", ["", "n\n"])
-def test_sin_confirmar_no_se_crea_ningun_link(pg, make_account, args, answer):
+def test_without_confirming_no_link_is_created(pg, make_account, args, answer):
     make_account("ana")
     result = run(pg, *args, stdin=answer)
     assert result.returncode != 0
@@ -122,37 +122,37 @@ def remaining(url):
 
 
 @pytest.mark.parametrize("answer", ["", "\n", "s\n", "si\n", "beto\n"])
-def test_borrar_sin_escribir_el_usuario_no_borra_nada(pg, make_account, answer):
+def test_delete_without_typing_the_username_deletes_nothing(pg, make_account, answer):
     add_routine(pg, make_account("ana").id)
     make_account("beto")
-    result = run(pg, "borrar", "ana", stdin=answer)
+    result = run(pg, "delete", "ana", stdin=answer)
     assert result.returncode != 0
     assert "No se cambió nada." in result.stderr
     assert remaining(pg) == (["ana", "beto"], 1)
 
 
-@pytest.mark.parametrize("extra, answer", [([], "ana\n"), (["--si"], "")])
-def test_borrar_muestra_la_base_y_el_usuario_y_borra_la_cuenta_con_sus_datos(pg, make_account, extra, answer):
+@pytest.mark.parametrize("extra, answer", [([], "ana\n"), (["--yes"], "")])
+def test_delete_shows_database_and_user_and_deletes_the_account_with_its_data(pg, make_account, extra, answer):
     add_routine(pg, make_account("ana").id)
     make_account("beto")
-    result = run(pg, "borrar", "Ana", *extra, stdin=answer)
+    result = run(pg, "delete", "Ana", *extra, stdin=answer)
     assert result.returncode == 0, result.stderr
     assert dbname(pg) in result.stdout
     assert "Usuario: ana" in result.stdout
     assert remaining(pg) == (["beto"], 0)
 
 
-def test_ningun_comando_muestra_la_clave_de_la_base(pg, make_account):
+def test_no_command_shows_the_database_password(pg, make_account):
     make_account("ana")
     url = pg.replace("postgres@", f"postgres:{SECRET}@")
     results = [
-        run(url, "primera-cuenta", "--app", APP, "--si"),
-        run(url, "recuperar", "ana", "--app", APP, "--si"),
-        run(url, "borrar", "ana", stdin="no\n"),
-        run(url, "borrar", "ana", "--si"),
-        run(url, "recuperar", "ana", "--app", APP, "--si"),  # ya no existe
-        run(url.replace(dbname(pg), "no_existe"), "borrar", "ana", "--si"),  # no conecta
-        run(f"{url}&esto_no_vale=1", "borrar", "ana", "--si"),  # mal escrita
+        run(url, "first-account", "--app", APP, "--yes"),
+        run(url, "reset-link", "ana", "--app", APP, "--yes"),
+        run(url, "delete", "ana", stdin="no\n"),
+        run(url, "delete", "ana", "--yes"),
+        run(url, "reset-link", "ana", "--app", APP, "--yes"),  # it no longer exists
+        run(url.replace(dbname(pg), "no_existe"), "delete", "ana", "--yes"),  # does not connect
+        run(f"{url}&esto_no_vale=1", "delete", "ana", "--yes"),  # malformed
     ]
     assert [r.returncode == 0 for r in results] == [True, True, False, True, False, False, False]
     for result in results:
@@ -160,9 +160,9 @@ def test_ningun_comando_muestra_la_clave_de_la_base(pg, make_account):
     assert "mal escrita" in results[-1].stderr
 
 
-def test_las_cuentas_de_prueba_se_crean_una_sola_vez(client, env, pg):
-    from scripts.servidor_prueba import PASSWORD as TEST_PASSWORD
-    from scripts.servidor_prueba import create_accounts
+def test_test_accounts_are_created_only_once(client, env, pg):
+    from scripts.e2e_server import PASSWORD as TEST_PASSWORD
+    from scripts.e2e_server import create_accounts
 
     env.setenv("DATABASE_URL", pg)
     for _ in range(2):
@@ -173,17 +173,17 @@ def test_las_cuentas_de_prueba_se_crean_una_sola_vez(client, env, pg):
     assert login(client, "duenia", TEST_PASSWORD).status_code == 200
 
 
-def test_con_otra_cuenta_duenia_las_de_prueba_no_fallan(pg, make_account):
-    """La carpeta de `npm run probar-nube` puede tener una dueña creada a mano."""
-    from scripts.servidor_prueba import create_accounts
+def test_with_another_owner_account_the_test_accounts_do_not_fail(pg, make_account):
+    """The `npm run local-cloud` folder may have an owner created by hand."""
+    from scripts.e2e_server import create_accounts
 
     make_account("otra", owner=True)
     create_accounts(pg, {"duenia": True, "ana": False})
     assert query(pg, "select username, is_owner from accounts order by 1") == [("ana", False), ("otra", True)]
 
 
-@pytest.mark.parametrize("args", [["primera-cuenta", "--app", APP], ["recuperar", "ana", "--app", APP]])
-def test_contestando_s_sin_si_se_crea_el_link(pg, make_account, args):
+@pytest.mark.parametrize("args", [["first-account", "--app", APP], ["reset-link", "ana", "--app", APP]])
+def test_answering_s_without_yes_creates_the_link(pg, make_account, args):
     make_account("ana")
     token_of(run(pg, *args, stdin="s\n"))
     assert query(pg, "select count(*) from account_links") == [(1,)]
@@ -192,25 +192,25 @@ def test_contestando_s_sin_si_se_crea_el_link(pg, make_account, args):
 def run_migrate(url):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DATABASE_URL")}
     return subprocess.run(
-        [sys.executable, "-m", "server.migrate", "--si"], cwd=ROOT, env={**env, "DATABASE_URL": url},
+        [sys.executable, "-m", "server.migrate", "--yes"], cwd=ROOT, env={**env, "DATABASE_URL": url},
         capture_output=True, text=True,
     )
 
 
-def run_borrar(url):
-    return run(url, "borrar", "ana", "--si")
+def run_delete(url):
+    return run(url, "delete", "ana", "--yes")
 
 
-@pytest.mark.parametrize("command", [run_borrar, run_migrate])
+@pytest.mark.parametrize("command", [run_delete, run_migrate])
 @pytest.mark.parametrize(
     "url",
     [
-        "postgresql://a:cl/ave@h.example/db",  # la base sería `ave@h.example/db`
-        "postgresql://a:cl@ave@h.example/db",  # el servidor sería `ave@h.example`
-        "postgresql://a:cl@ave/otra@h.example/db",  # el servidor sería `ave`, parte de la clave
+        "postgresql://a:cl/ave@h.example/db",  # the database would be `ave@h.example/db`
+        "postgresql://a:cl@ave@h.example/db",  # the host would be `ave@h.example`
+        "postgresql://a:cl@ave/otra@h.example/db",  # the host would be `ave`, part of the password
     ],
 )
-def test_una_clave_sin_codificar_no_se_muestra_ni_en_pedazos(command, url):
+def test_unencoded_password_is_not_shown_even_in_pieces(command, url):
     result = command(url)
     assert result.returncode != 0
     assert result.stdout == ""
@@ -223,18 +223,18 @@ def assert_one_line_failure(result, message):
     assert SECRET not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("command", [run_borrar, run_migrate])
-def test_si_la_base_no_responde_el_mensaje_es_de_una_linea(command):
+@pytest.mark.parametrize("command", [run_delete, run_migrate])
+def test_if_the_database_does_not_answer_the_message_is_one_line(command):
     result = command(f"postgresql://nadie:{SECRET}@127.0.0.1:1/ninguna")
     assert_one_line_failure(result, "No se pudo usar la base")
 
 
 @pytest.mark.parametrize(
-    "args", [["primera-cuenta", "--app", APP], ["recuperar", "ana", "--app", APP], ["borrar", "ana"]]
+    "args", [["first-account", "--app", APP], ["reset-link", "ana", "--app", APP], ["delete", "ana"]]
 )
-def test_con_una_base_sin_migrar_el_mensaje_es_de_una_linea(empty_pg, args):
+def test_with_an_unmigrated_database_the_message_is_one_line(empty_pg, args):
     url = empty_pg.replace("postgres@", f"postgres:{SECRET}@")
-    result = run(url, *args, "--si")
+    result = run(url, *args, "--yes")
     assert_one_line_failure(result, "La base no está migrada")
     assert "`uv run --env-file .env.local python -m server.migrate`" in result.stderr
 
@@ -244,31 +244,31 @@ def test_con_una_base_sin_migrar_el_mensaje_es_de_una_linea(empty_pg, args):
     [
         f"postgresql://u:{SECRET}@db.example.com/gimnasio",
         f"postgresql://u:{SECRET}@localhost:5432/gimnasio",
-        f"postgresql://u:{SECRET}@/gimnasio",  # sin servidor: lo decidiría el entorno
+        f"postgresql://u:{SECRET}@/gimnasio",  # no host: the environment would decide it
         f"postgresql://u:{SECRET}@/gimnasio?host=/tmp/x&hostaddr=192.0.2.1",
         f"postgresql://u:{SECRET}@/gimnasio?host=/tmp/x,db.example.com",
     ],
 )
-def test_las_cuentas_de_prueba_solo_se_crean_en_una_base_local(monkeypatch, url):
-    from scripts import servidor_prueba
+def test_test_accounts_are_only_created_in_a_local_database(monkeypatch, url):
+    from scripts import e2e_server
 
-    monkeypatch.setattr(servidor_prueba, "connect", lambda *_: pytest.fail("abrió la base"))
+    monkeypatch.setattr(e2e_server, "connect", lambda *_: pytest.fail("opened the database"))
     with pytest.raises(ValueError) as failure:
-        servidor_prueba.create_accounts(url, {"duenia": True})
+        e2e_server.create_accounts(url, {"duenia": True})
     assert SECRET not in str(failure.value)
 
 
-def test_probar_nube_dice_las_cuentas_que_hay(pg):
-    from scripts.probar_nube import ACCOUNTS, how_to_enter
-    from scripts.servidor_prueba import create_accounts
+def test_local_cloud_lists_the_existing_accounts(pg):
+    from scripts.local_cloud import ACCOUNTS, how_to_enter
+    from scripts.e2e_server import create_accounts
 
     create_accounts(pg, ACCOUNTS)
     assert how_to_enter(pg) == "Para entrar:          duenia (dueña) o ana, contraseña prueba-local-1 (si no la cambiaste)"
 
 
-def test_probar_nube_no_nombra_a_duenia_si_la_duenia_es_otra(pg, make_account):
-    from scripts.probar_nube import ACCOUNTS, how_to_enter
-    from scripts.servidor_prueba import create_accounts
+def test_local_cloud_does_not_name_duenia_if_the_owner_is_someone_else(pg, make_account):
+    from scripts.local_cloud import ACCOUNTS, how_to_enter
+    from scripts.e2e_server import create_accounts
 
     make_account("otra", owner=True)
     create_accounts(pg, ACCOUNTS)

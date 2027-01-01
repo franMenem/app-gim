@@ -1,4 +1,4 @@
-/** Arriba de Avisos: el interruptor de este teléfono o, si no se puede, por qué. */
+/** At the top of "Avisos": this phone's switch or, if it cannot be, why. */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PhoneState, PhoneStatus } from '../data/reminders/phone'
@@ -22,7 +22,10 @@ const NOTES: Record<Exclude<PhoneStatus, keyof typeof SWITCH_TEXT>, [title: stri
 
 const action = 'mt-2 flex h-11 items-center justify-center rounded-[10px] bg-power text-[15px] font-bold text-ground disabled:opacity-40'
 
-/** `ready`: ya se pidió la clave. Antes, prender daría "sin señal"; apagar no la usa. `onToggle` se llama en el mismo toque. */
+/**
+ * `ready`: the key was already requested. Before that, turning on would give "offline"; turning off does not use it.
+ * `onToggle` is called in the same tap.
+ */
 export function PhoneCard({ status, busy, ready, onToggle }: Pick<PhoneState, 'status' | 'busy'> & { ready: boolean; onToggle(): void }) {
   if (status === 'loading' || status === 'off' || status === 'on') {
     return (

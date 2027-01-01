@@ -19,7 +19,7 @@ export default {
         donebg: '#13281F',
         warn: '#FFB4A8',
         warnbg: '#33191A',
-        // tonos de apoyo que usan las pantallas aprobadas además de los tokens base
+        // supporting shades that the approved screens use besides the base tokens
         bar: '#121A22',
         line2: '#3A4858',
         soft: '#C9D3DD',

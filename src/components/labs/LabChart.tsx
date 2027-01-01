@@ -1,6 +1,6 @@
 /**
- * Las mediciones de un resultado en el tiempo. No se fuerza `HistoryChart`, que une todos los puntos: acá solo se unen
- * dos seguidos del mismo laboratorio, cada laboratorio tiene su forma y no se dibuja ningún rango.
+ * The measurements of a result over time. `HistoryChart`, which joins all the points, is not forced to fit: here only
+ * two consecutive ones from the same lab are joined, each lab has its own shape and no range is drawn.
  */
 import { axisTicks } from '../../domain/history'
 import { formatDay, formatNumber } from '../../domain/labs/format'
@@ -16,7 +16,7 @@ export const labKey = ({ report }: Measurement) => textKey(report.lab)
 
 export type LabShape = { name: string; shape: ShapeKind }
 
-/** Cada laboratorio con su forma, por orden de aparición. */
+/** Each lab with its shape, in order of appearance. */
 export function labShapes(list: Measurement[]): Map<string, LabShape> {
   const labs = new Map<string, LabShape>()
   for (const m of list) {
@@ -48,11 +48,11 @@ export function ShapeMark({ kind }: { kind: ShapeKind }) {
 
 const WIDTH = 320
 const [RIGHT, TOP, BOTTOM] = [WIDTH - 36, 30, 160]
-/** Ancho aproximado de un carácter: de una marca del eje (12 px) y de un valor (13 px en negrita). */
+/** Approximate width of a character: of an axis tick (12 px) and of a value (13 px bold). */
 const [TICK_CHAR, VALUE_CHAR] = [7, 8]
 const shortDay = (day: string) => `${formatDay(day).slice(0, 6)}${day.slice(2, 4)}`
 
-/** De las etiquetas que se pisan queda la que va antes en la lista. */
+/** Of the labels that overlap, the one earlier in the list stays. */
 function fitting<T>(items: T[], overlaps: (a: T, b: T) => boolean): Set<T> {
   const kept: T[] = []
   for (const item of items) if (!kept.some((other) => overlaps(item, other))) kept.push(item)
@@ -60,8 +60,9 @@ function fitting<T>(items: T[], overlaps: (a: T, b: T) => boolean): Set<T> {
 }
 
 /**
- * Dónde va escrito cada valor: arriba del punto y, si ahí pisa a otro punto u otro valor, abajo, sin meterse en el eje
- * ni salirse. Se reparten en el orden de la lista; el que no entra no se escribe (está en las mediciones).
+ * Where each value is written: above the point and, if there it overlaps another point or value, below, without getting
+ * into the axis or out of the chart. They are placed in list order; one that does not fit is not written (it is in the
+ * measurements).
  */
 function placeValues<T extends { x: number; y: number; label: string }>(points: T[], left: number): Map<T, { x: number; y: number }> {
   const placed = new Map<T, { x: number; y: number }>()
@@ -70,12 +71,12 @@ function placeValues<T extends { x: number; y: number; label: string }>(points: 
   for (const of of points) {
     const w = of.label.length * VALUE_CHAR
     const x = Math.min(Math.max(of.x, left + w / 2), WIDTH - w / 2)
-    // abajo del todo están las fechas
+    // the dates are at the very bottom
     const y = [of.y - 18, of.y + 18].find((at) => at <= BOTTOM + 8 && taken.every((box) =>
       box.of === of || Math.abs(box.x - x) >= (box.w + w) / 2 || Math.abs(box.y - at) >= (box.h + 14) / 2))
     if (y === undefined) continue
     taken.push({ x, y, w, h: 14, of })
-    // del centro a la línea de base del texto
+    // from the center to the text baseline
     placed.set(of, { x, y: y + 5 })
   }
   return placed
@@ -85,7 +86,7 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
   const labs = labShapes(list)
   const plotted = list.filter((m) => m.point)
   const ticks = axisTicks(plotted.map((m) => m.point!.value), -6)
-  // el eje ocupa lo que pida su marca más larga
+  // the axis takes what its longest tick asks for
   const tickEnd = 4 + Math.max(...ticks.map((tick) => formatNumber(tick).length)) * TICK_CHAR
   const grid = tickEnd + 6
   const left = grid + 28
@@ -98,7 +99,7 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
     const arrow = m.status === 'above' ? '↑ ' : m.status === 'below' ? '↓ ' : ''
     return {
       m,
-      // el eje va por las fechas: dos análisis juntos quedan juntos
+      // the axis goes by the dates: two reports close together stay close together
       x: last === first ? (left + RIGHT) / 2 : left + ((times[i] - first) / (last - first)) * (RIGHT - left),
       y: BOTTOM - ((value - low) / (high - low)) * (BOTTOM - TOP),
       outside,
@@ -108,7 +109,7 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
   const newest = [...points].reverse()
   const values = placeValues(newest, grid)
   const dates = fitting([newest[0], points[0], ...newest.slice(1)], (a, b) => Math.abs(a.x - b.x) < 60)
-  // todo el laboratorio, también lo que quedó sin punto: si hubo otro en el medio, no se unen
+  // the whole lab, also what was left without a point: if there was another in between, they are not joined
   const joined = (a: Measurement, b: Measurement) =>
     labKey(a) !== '' && labKey(a) === labKey(b) &&
     list.slice(list.indexOf(a) + 1, list.indexOf(b)).every((between) => labKey(between) === labKey(a))
@@ -142,10 +143,10 @@ export function LabChart({ list, name, unit }: { list: Measurement[]; name: stri
           )
         })}
         {points.slice(1).map((p, i) => joined(points[i].m, p.m) && (
-          <line key={i} data-testid="union" x1={points[i].x} y1={points[i].y} x2={p.x} y2={p.y} strokeWidth="2" className="stroke-muted" />
+          <line key={i} data-testid="link" x1={points[i].x} y1={points[i].y} x2={p.x} y2={p.y} strokeWidth="2" className="stroke-muted" />
         ))}
         {points.map((p, i) => (
-          <g key={i} data-testid="punto" className={p.outside ? 'text-power' : 'text-fg'}>
+          <g key={i} data-testid="point" className={p.outside ? 'text-power' : 'text-fg'}>
             <Shape kind={labs.get(labKey(p.m))!.shape} x={p.x} y={p.y} />
             {values.has(p) && <text {...values.get(p)} textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">{p.label}</text>}
             {dates.has(p) && <text x={p.x} y="190" textAnchor="middle" fontSize="12" className="fill-muted">{shortDay(p.m.report.day)}</text>}

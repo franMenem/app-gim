@@ -3,7 +3,7 @@ import { DietError } from '../domain/food/diet'
 
 export const SAVE_FAILED = 'No se pudo guardar. Probá de nuevo.'
 
-/** Un cambio de la dieta hecho desde el editor: la falla se dice; `run` devuelve si salió. */
+/** A diet change made from the editor: a failure is reported; `run` returns whether it worked. */
 export function useDietAction() {
   const [failure, setFailure] = useState<string>()
   async function run(action: () => Promise<unknown>): Promise<boolean> {
@@ -19,7 +19,7 @@ export function useDietAction() {
   return { failure, run }
 }
 
-/** Un intento a la vez: un doble toque no crea dos. */
+/** One attempt at a time: a double tap does not create two. */
 export function useOnce() {
   const busy = useRef(false)
   return (work: () => Promise<unknown>) => {

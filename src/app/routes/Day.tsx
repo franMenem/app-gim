@@ -25,7 +25,7 @@ import { useWakeLock } from '../../lib/wakeLock'
 import { formatRest, formatShortDate, minutesSince, splitDayTitle } from '../../lib/format'
 import { DOUBLE_TAP_MS } from '../../lib/touch'
 
-// El catálogo de croquis va en un archivo aparte; el service worker lo guarda con el resto de la app.
+// The figure catalog goes in a separate file; the service worker stores it with the rest of the app.
 const HowToSheet = lazy(() => import('../../components/HowToSheet'))
 
 const SAVE_FAILED = 'No se pudo guardar la serie. Probá de nuevo.'
@@ -51,14 +51,14 @@ function useNow(everyMs: number): Date {
   return now
 }
 
-/** Series de la última sesión anterior de cada ejercicio (con el nombre que se está haciendo hoy). */
-/** De cada ejercicio, la última vez (para contarla) y la última con valores (para precargar). */
+/** Sets of each exercise's most recent previous session (under the name being done today). */
+/** For each exercise, the last time (to report it) and the last one with values (to prefill). */
 function useLastLogs(
   items: RoutineItem[] | undefined, overrides: SessionOverrides | undefined, sessionId: string | undefined, names: ExerciseNames | undefined,
 ) {
   const { history } = useRepos()
   const [loaded, setLoaded] = useState<Map<string, { last: SetLog[]; valued: SetLog[] }>>()
-  // con las claves de cada grupo: un cambio de nombre que llega con la sesión abierta cambia qué historial se lee
+  // with the keys of each group: a rename that arrives with the session open changes which history is read
   const signature = overrides && items && names
     ? items.map((i) => `${i.id}=${names.keysOf(effectiveName(i, overrides, names)).join()}`).join('\n')
     : ''
@@ -74,18 +74,18 @@ function useLastLogs(
       }),
     )
       .then((entries) => new Map(entries))
-      // si el historial no se puede leer, el día se abre igual y precarga desde `reps`
+      // if the history cannot be read, the day still opens and prefills from `reps`
       .catch(() => new Map<string, { last: SetLog[]; valued: SetLog[] }>())
       .then((result) => { if (!cancelled) setLoaded(result) })
     return () => { cancelled = true }
-    // `signature` resume los ejercicios y sus nombres; el resto de las entradas no cambia durante la sesión
+    // `signature` summarizes the exercises and their names; the rest of the inputs do not change during the session
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, sessionId, history])
 
   return loaded
 }
 
-/** "72,5 kg × 5 · 5 · 5": agrupa las series seguidas con el mismo peso. */
+/** "72,5 kg × 5 · 5 · 5": groups consecutive sets with the same weight. */
 function describeLastTime(logs: SetLog[]): string {
   if (haveNoValues(logs)) return DONE_WITHOUT_VALUES
   const sorted = [...logs].sort((a, b) => a.setNumber - b.setNumber || a.doneAt.localeCompare(b.doneAt))
@@ -135,11 +135,11 @@ export function Day() {
   const next = logs ? nextSet(units, itemsById, logs) : null
   const activeKey = next ? unitKey(units.find((u) => u.itemIds.includes(next.itemId))!) : undefined
 
-  // La sincronización puede cambiar la sesión abierta: lo que se había abierto para la anterior se cierra.
+  // The sync can change the open session: what had been opened for the previous one is closed.
   if (editing && session && editing.sessionId !== session.id) setEditing(undefined)
   if (sheet && session && sheet.sessionId !== session.id) setSheet(undefined)
 
-  // Al cambiar la unidad que sigue (y al volver a abrir la sesión) se la acerca al centro de la pantalla.
+  // When the current unit changes (and on reopening the session) it is brought to the center of the screen.
   useEffect(() => {
     activeCard.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   }, [activeKey])
@@ -165,7 +165,7 @@ export function Day() {
   const nameOf = (item: RoutineItem) => effectiveName(item, session.overrides, names)
   const keyOfName = names.keyOf
   const sameExercise = (a: string, b: string) => keyOfName(a) === keyOfName(b)
-  // la semana es la de la rutina de la sesión
+  // the week is that of the session's routine
   const week = shownWeek?.week
   const maxOf = (item: RoutineItem) => currentMax.get(keyOfName(nameOf(item)))
   const rmFor = (item: RoutineItem) => rmOf(maxOf(item), bodyData.of(nameOf(item)).body)
@@ -178,11 +178,14 @@ export function Day() {
     return log ? valuesOfLog(log) : prefillOf(item, setNumber, previousLogs.get(item.id)?.valued ?? [])
   }
 
-  /** Todo lo que toca la base pasa por esta fila: una operación por vez, así un toque doble nunca duplica una serie. */
+  /**
+   * Everything that touches the database goes through this queue: one operation at a time, so a double tap never
+   * duplicates a set.
+   */
   function run(operation: () => Promise<void>, failure = SAVE_FAILED): Promise<void> {
     const result = queue.current.then(operation)
     queue.current = result.catch(() => undefined)
-    // el aviso anterior se mantiene mientras corre la operación y se limpia solo si esta termina bien
+    // the previous notice stays while the operation runs and is cleared only if it finishes well
     return result.then(() => setProblem(undefined), () => setProblem(failure))
   }
 
@@ -193,7 +196,7 @@ export function Day() {
       if (fresh.some((l) => l.itemId === item.id && l.setNumber === setNumber)) return
 
       const name = nameOf(item)
-      // el RM es el que muestra la casilla (ya en `prefillOf`); el historial se lee de la base al tildar
+      // the 1RM is the one the cell shows (already in `prefillOf`); the history is read from the database on ticking
       const values = chosen ?? prefillOf(item, setNumber, await history.lastValuedLogs(keyOfName(name), session!.id))
       await sessions.logSet({ sessionId: session!.id, itemId: item.id, exerciseName: name, setNumber, ...values, doneAt: new Date().toISOString() })
 
@@ -205,12 +208,12 @@ export function Day() {
     })
   }
 
-  /** Cambia los `overrides` de la sesión partiendo de lo último guardado, no de lo que se ve en pantalla. */
+  /** Changes the session's `overrides` starting from what was last saved, not from what is seen on screen. */
   function changeOverrides(change: (o: SessionOverrides) => SessionOverrides, failure: string) {
     const shown = session!.id
     return run(async () => {
       const fresh = await sessions.getOpen()
-      // si mientras tanto cambió la sesión abierta, el cambio era para la que se veía
+      // if the open session changed meanwhile, the change was for the one that was on screen
       if (fresh?.id === shown) await sessions.setOverrides(fresh.id, change(fresh.overrides))
     }, failure)
   }
@@ -230,7 +233,7 @@ export function Day() {
   function tapSet(item: RoutineItem, setNumber: number) {
     const log = doneByKey.get(keyOf(item.id, setNumber))
     if (!log) return void tick(item, setNumber)
-    // un segundo toque casi inmediato sobre la serie recién tildada no abre el editor
+    // an almost immediate second tap on the just-ticked set does not open the editor
     if (Date.now() - Date.parse(log.doneAt) < DOUBLE_TAP_MS) return
     openEditor(item, setNumber)
   }
@@ -238,7 +241,7 @@ export function Day() {
   async function openMaxSheet(item: RoutineItem, review = false) {
     const shown = session!.id
     const name = nameOf(item)
-    // sin historial la hoja abre igual, sin propuesta
+    // without history the sheet still opens, with no proposal
     const all = await history.logsForExercise(keyOfName(name)).catch(() => [])
     const estimate = review ? undefined : proposalFor(all, undefined, new Date(), bodyData.of(name).body)
     setSheet({ sessionId: shown, itemId: item.id, kind: 'max', name, estimate, review, logs: all })
@@ -290,7 +293,7 @@ export function Day() {
         power: unit.kind === 'fileGroup' && index === 1,
         sets,
         load: loadOf(item),
-        // sin poder leer el perfil no se sabe si el RM sería de lastre o el total
+        // without a readable profile it is unknown whether the 1RM would be just the added weight or the total
         onLoadMax: bodyData.of(nameOf(item)).body === 'unknown' ? undefined : () => void openMaxSheet(item),
         bodyweight: bodyData.of(nameOf(item)).marked
           ? { needsWeight: bodyData.weights.length === 0, oldRm: rmFor(item).old, onReview: () => void openMaxSheet(item, true) }
@@ -466,7 +469,7 @@ export function Day() {
       {sheet?.kind === 'max' && sheetItem && sameExercise(nameOf(sheetItem), sheet.name) && (
         <MaxSheet
           exerciseName={sheet.name}
-          currentKg={rmFor(sheetItem).lastreKg}
+          currentKg={rmFor(sheetItem).addedKg}
           bodyweight={bodyData.of(sheet.name).marked ? { weights: bodyData.weights, current: maxOf(sheetItem), review: sheet.review, logs: sheet.logs } : undefined}
           estimate={sheet.estimate}
           targetLoads={items.filter((i) => sameExercise(nameOf(i), sheet.name)).map((i) => i.targetLoad)}

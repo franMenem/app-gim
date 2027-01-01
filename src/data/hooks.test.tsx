@@ -22,25 +22,25 @@ beforeEach(async () => {
 })
 
 describe('ReposProvider', () => {
-  test('sin repos usa los de la base real y entrega todos los repositorios', () => {
+  test('without repos it uses those of the real database and provides all the repositories', () => {
     const { result } = renderHook(() => useRepos(), { wrapper: ({ children }) => <ReposProvider>{children}</ReposProvider> })
     expect(Object.keys(result.current).sort()).toEqual(['aliases', 'diet', 'food', 'history', 'labs', 'maxes', 'meta', 'profile', 'reminders', 'routines', 'runs', 'sessions', 'water'])
   })
 
-  test('con repos propios entrega esos mismos', () => {
+  test('with custom repos it provides those same ones', () => {
     const { result } = renderHook(() => useRepos(), { wrapper })
     expect(result.current).toBe(repos)
   })
 
-  test('useRepos fuera del provider avisa con un error claro', () => {
+  test('useRepos outside the provider fails with a clear error', () => {
     const silence = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => renderHook(() => useRepos())).toThrow('useRepos tiene que usarse dentro de ReposProvider')
     silence.mockRestore()
   })
 })
 
-describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
-  test('useActiveTree: undefined mientras carga, null sin rutina, y se actualiza solo al importar una', async () => {
+describe('reactive hooks (useLiveQuery with Dexie 4 and React 18)', () => {
+  test('useActiveTree: undefined while loading, null without a routine, and updates on its own when one is imported', async () => {
     const { result } = renderHook(() => useActiveTree(), { wrapper })
     expect(result.current).toBeUndefined()
     await waitFor(() => expect(result.current).toBeNull())
@@ -54,7 +54,7 @@ describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
     await waitFor(() => expect(result.current?.days[0].items[0].name).toBe('Sentadilla'))
   })
 
-  test('useOpenSession y useSessionLogs reaccionan a start, logSet y finish', async () => {
+  test('useOpenSession and useSessionLogs react to start, logSet and finish', async () => {
     const routine = await repos.routines.importDraft(sampleDraft(), 'Rutina')
     const tree = (await repos.routines.getTree(routine.id))!
     const open = renderHook(() => useOpenSession(), { wrapper })
@@ -78,13 +78,13 @@ describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
     await waitFor(() => expect(finished.result.current?.map(x => x.id)).toEqual([s.id]))
   })
 
-  test('useSessionLogs sin sesión devuelve undefined (cargando), no una lista vacía', async () => {
+  test('useSessionLogs without a session returns undefined (loading), not an empty list', async () => {
     const { result } = renderHook(() => useSessionLogs(undefined), { wrapper })
     await new Promise((r) => setTimeout(r, 50))
     expect(result.current).toBeUndefined()
   })
 
-  test('useRoutines lista las rutinas y se actualiza al activar otra', async () => {
+  test('useRoutines lists the routines and updates when another is activated', async () => {
     const { result } = renderHook(() => useRoutines(), { wrapper })
     await waitFor(() => expect(result.current).toEqual([]))
     let a!: Routine, b!: Routine
@@ -102,7 +102,7 @@ describe('hooks reactivos (useLiveQuery con Dexie 4 y React 18)', () => {
 describe('useSessionTree', () => {
   const session = (routineId: string) => ({ routineId }) as Session
 
-  test('undefined mientras no se sabe la sesión, null sin sesión o si su rutina ya no existe', async () => {
+  test('undefined while the session is unknown, null without a session or if its routine no longer exists', async () => {
     const { result, rerender } = renderHook(({ s }: { s: Session | null | undefined }) => useSessionTree(s), {
       wrapper, initialProps: { s: undefined as Session | null | undefined },
     })
@@ -115,9 +115,9 @@ describe('useSessionTree', () => {
     await waitFor(() => expect(result.current).toBeNull())
   })
 
-  test('trae la rutina de la sesión, no la activa, y nunca la de otra sesión mientras carga', async () => {
+  test("returns the session's routine, not the active one, and never another session's while loading", async () => {
     const a = await repos.routines.importDraft(sampleDraft(), 'A')
-    const b = await repos.routines.importDraft(sampleDraft(), 'B') // queda activa
+    const b = await repos.routines.importDraft(sampleDraft(), 'B') // stays active
     const seen: Array<{ asked: string | null; got: unknown }> = []
     const { result, rerender } = renderHook(
       ({ id }: { id: string | null }) => {
@@ -137,8 +137,8 @@ describe('useSessionTree', () => {
   })
 })
 
-describe('useSessionLogs al cambiar de sesión', () => {
-  test('mientras no tiene las series de la sesión pedida devuelve undefined, nunca las de la anterior', async () => {
+describe('useSessionLogs when the session changes', () => {
+  test("while it does not have the requested session's sets it returns undefined, never the previous one's", async () => {
     const routine = await repos.routines.importDraft(sampleDraft(), 'R')
     const tree = (await repos.routines.getTree(routine.id))!
     const first = await repos.sessions.start(routine.id, tree.days[0].id)
@@ -162,21 +162,21 @@ describe('useSessionLogs al cambiar de sesión', () => {
   })
 })
 
-// Falla con dexie anterior a 4.4.1.
-describe('un cambio que llega durante la primera lectura de la pantalla', () => {
-  test('el historial no se queda vacío si la sesión llega entre la lectura de las series y la de las sesiones', async () => {
+// Fails with dexie older than 4.4.1.
+describe("a change that arrives during the screen's first read", () => {
+  test('history does not stay empty if the session arrives between the read of the sets and that of the sessions', async () => {
     let read!: () => void
     let release!: () => void
     const reading = new Promise<void>(done => { read = done })
     const gate = new Promise<void>(done => { release = done })
     const orderBy = db.setLogs.orderBy.bind(db.setLogs)
-    // la primera lectura de las series queda detenida con lo que había antes del cambio
+    // the first read of the sets is held with what there was before the change
     const slow = vi.spyOn(db.setLogs, 'orderBy').mockImplementationOnce(index => {
       const collection = orderBy(index)
       const uniqueKeys = collection.uniqueKeys.bind(collection)
       collection.uniqueKeys = (async () => {
         const keys = await uniqueKeys()
-        setTimeout(read, 0) // en otra tarea: el que escribe no puede heredar el contexto de `liveQuery`
+        setTimeout(read, 0) // in another task: the writer cannot inherit the `liveQuery` context
         await Dexie.Promise.resolve(gate)
         return keys
       }) as typeof collection.uniqueKeys
@@ -189,7 +189,7 @@ describe('un cambio que llega durante la primera lectura de la pantalla', () => 
       const stamps = { createdAt: at, updatedAt: at }
       const session: Session = { id: 's1', routineId: 'r1', dayId: 'd1', startedAt: at, finishedAt: at, overrides: { swaps: {}, joins: [] }, ...stamps }
       const log: SetLog = { id: 'l1', sessionId: 's1', exerciseName: 'Plancha', exerciseKey: 'plancha', setNumber: 1, doneAt: at, ...stamps }
-      // como lo aplica la sincronización: todo en una sola transacción
+      // as sync applies it: everything in a single transaction
       await applyRemote(db, [{ table: 'sessions', op: 'put', row: session }, { table: 'setLogs', op: 'put', row: log }], 1)
       release()
       await waitFor(() => expect(result.current?.map(s => s.id)).toEqual(['s1']))
@@ -199,10 +199,10 @@ describe('un cambio que llega durante la primera lectura de la pantalla', () => 
   })
 })
 
-describe('RM', () => {
+describe('1RM', () => {
   const add = (exerciseName: string, weightKg: number) => repos.maxes.add({ exerciseName, weightKg, source: 'manual' })
 
-  test('useCurrentMaxes: undefined mientras carga y después el vigente de cada ejercicio, al día', async () => {
+  test('useCurrentMaxes: undefined while loading and then the current one of each exercise, up to date', async () => {
     const { result } = renderHook(() => useCurrentMaxes(), { wrapper })
     expect(result.current).toBeUndefined()
     await waitFor(() => expect(result.current).toEqual(new Map()))
@@ -212,15 +212,15 @@ describe('RM', () => {
     await waitFor(() => expect(result.current?.get('sentadilla')?.weightKg).toBe(64))
   })
 
-  test('useCurrentMaxes: si no se pueden leer queda un mapa vacío y la pantalla sigue', async () => {
-    const broken = { ...repos, maxes: { ...repos.maxes, list: () => Promise.reject(new Error('base rota')) } }
+  test('useCurrentMaxes: if they cannot be read it is left with an empty map and the screen carries on', async () => {
+    const broken = { ...repos, maxes: { ...repos.maxes, list: () => Promise.reject(new Error('broken database')) } }
     const { result } = renderHook(() => useCurrentMaxes(), {
       wrapper: ({ children }) => <ReposProvider repos={broken}>{children}</ReposProvider>,
     })
     await waitFor(() => expect(result.current).toEqual(new Map()))
   })
 
-  test('useExerciseMaxes: del más nuevo al más viejo, y nunca los de otra clave mientras cambia', async () => {
+  test('useExerciseMaxes: from newest to oldest, and never those of another key while it changes', async () => {
     await add('Sentadilla', 60)
     await add('Sentadilla', 64)
     await add('Remo', 40)
@@ -240,7 +240,7 @@ describe('RM', () => {
     for (const { asked, got } of seen) for (const key of got ?? []) expect(key).toBe(asked)
   })
 
-  test('useAllLogs trae todas las series y se actualiza', async () => {
+  test('useAllLogs returns all sets and updates', async () => {
     const routine = await repos.routines.importDraft(sampleDraft(), 'R')
     const tree = (await repos.routines.getTree(routine.id))!
     const session = await repos.sessions.start(routine.id, tree.days[0].id)
@@ -254,10 +254,10 @@ describe('RM', () => {
   })
 })
 
-describe('hooks de avisos', () => {
+describe('reminder hooks', () => {
   const MONDAY = '2026-12-28'
 
-  test('la lista y un aviso: undefined mientras cargan, null si no existe, y se actualizan solos', async () => {
+  test('the list and one reminder: undefined while loading, null if it does not exist, and they update on their own', async () => {
     const { result } = renderHook(() => ({ all: useReminders(), missing: useReminder('no-existe') }), { wrapper })
     expect(result.current).toEqual({ all: undefined, missing: undefined })
     await waitFor(() => expect(result.current).toEqual({ all: [], missing: null }))
@@ -267,7 +267,7 @@ describe('hooks de avisos', () => {
     await waitFor(() => expect(one.result.current).toEqual(created))
   })
 
-  test('los de un día con lo tomado; al cambiar de día no muestra lo del anterior', async () => {
+  test("those of a day with the taken log; on changing day it does not show the previous one's", async () => {
     const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1, 2] })
     const log = await repos.reminders.markTaken(created.id, MONDAY)
     const { result, rerender } = renderHook(({ day }) => useDayReminders(day), { wrapper, initialProps: { day: MONDAY } })
@@ -278,7 +278,7 @@ describe('hooks de avisos', () => {
     expect(result.current![0].log).toBeUndefined()
   })
 
-  test('lo tomado de un mes y los avisos con algo sin subir', async () => {
+  test('the taken log of a month and the reminders with something not uploaded', async () => {
     const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
     await db.outbox.clear()
     const { result, rerender } = renderHook(
@@ -297,7 +297,7 @@ describe('hooks de avisos', () => {
 describe('useToday', () => {
   afterEach(() => void vi.useRealTimers())
 
-  test('cambia a la medianoche con la app abierta, y la siguiente también', () => {
+  test('changes at midnight with the app open, and at the next one too', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 11, 30, 23, 59, 59))
     const { result } = renderHook(() => useToday())
@@ -311,7 +311,7 @@ describe('useToday', () => {
   test.each([
     ['visibilitychange', document],
     ['pageshow', window],
-  ] as const)('se mira de nuevo con %s', (type, target) => {
+  ] as const)('it is checked again on %s', (type, target) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 28, 23, 0))
     const { result } = renderHook(() => useToday())
@@ -321,7 +321,7 @@ describe('useToday', () => {
   })
 })
 
-test('useLingeringUnsynced avisa a los 3 segundos y deja de avisar apenas sube', async () => {
+test('useLingeringUnsynced flags after 3 seconds and stops flagging as soon as it uploads', async () => {
   const { result } = renderHook(() => useLingeringUnsynced(), { wrapper })
   const created = await repos.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
   await new Promise(resolve => setTimeout(resolve, 1500))
@@ -332,7 +332,7 @@ test('useLingeringUnsynced avisa a los 3 segundos y deja de avisar apenas sube',
 }, 10_000)
 
 describe('useRuns', () => {
-  test('arranca sin saber y sigue lo que se guarda y se borra', async () => {
+  test('starts out unknown and follows what is saved and deleted', async () => {
     const { result } = renderHook(() => useRuns(), { wrapper })
     expect(result.current).toBeUndefined()
     await waitFor(() => expect(result.current).toEqual([]))

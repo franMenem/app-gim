@@ -1,4 +1,4 @@
--- Cuentas con usuario y contraseña. El `id` de la cuenta es el `owner_id` de las tablas de entrenamiento.
+-- Accounts with username and password. The account's `id` is the `owner_id` of the training tables.
 
 create table accounts (
   id text primary key,
@@ -12,7 +12,7 @@ create table accounts (
 );
 create unique index accounts_one_owner on accounts (is_owner) where is_owner;
 
--- Links de un solo uso: se guarda la huella del token, nunca el token.
+-- Single-use links: the token's hash is stored, never the token.
 create table account_links (
   token_hash text primary key,
   kind text not null check (kind in ('owner', 'invite', 'reset')),

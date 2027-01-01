@@ -1,25 +1,25 @@
-import { BASE } from './grupos/base'
-import { ABS } from './grupos/abdomen'
-import { ANCHORED_BAR } from './grupos/barraanclada'
-import { BODYWEIGHT } from './grupos/corporal'
-import { STRETCHING } from './grupos/estiramiento'
-import { MACHINES } from './grupos/maquinas'
-import { FREE_WEIGHTS } from './grupos/pesolibre'
-import { JUMPS } from './grupos/saltos'
-import { CORE } from './grupos/core'
-import { CORRER } from './grupos/correr'
-import { FUERZA } from './grupos/fuerza'
-import { MOVILIDAD } from './grupos/movilidad'
-import { RODILLA } from './grupos/rodilla'
+import { BASE } from './groups/base'
+import { ABS } from './groups/abs'
+import { ANCHORED_BAR } from './groups/anchoredBar'
+import { BODYWEIGHT } from './groups/bodyweight'
+import { STRETCHING } from './groups/stretching'
+import { MACHINES } from './groups/machines'
+import { FREE_WEIGHTS } from './groups/freeWeights'
+import { JUMPS } from './groups/jumps'
+import { CORE } from './groups/core'
+import { RUNNING } from './groups/running'
+import { STRENGTH } from './groups/strength'
+import { MOBILITY } from './groups/mobility'
+import { KNEE } from './groups/knee'
 import type { Figure } from './types'
 
 export const FIGURES: Figure[] = [
   ...BASE,
-  ...FUERZA,
-  ...RODILLA,
+  ...STRENGTH,
+  ...KNEE,
   ...CORE,
-  ...MOVILIDAD,
-  ...CORRER,
+  ...MOBILITY,
+  ...RUNNING,
   ...ABS,
   ...ANCHORED_BAR,
   ...BODYWEIGHT,

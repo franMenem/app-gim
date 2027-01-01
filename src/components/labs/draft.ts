@@ -1,4 +1,4 @@
-/** La carga sin terminar, vista desde las pantallas. */
+/** The unfinished entry, as seen from the screens. */
 import type { LabDraft, LabDraftRow } from '../../data/repositories'
 import type { LabReport, LabResult } from '../../domain/labs/types'
 
@@ -8,7 +8,7 @@ export const asResult = (row: LabDraftRow): LabResult =>
 export const rowHasContent = (row: LabDraftRow) =>
   [row.name, row.valueText, row.unit, row.refText, row.labMark].some((text) => !!text?.trim())
 
-/** Si hay algo que valga la pena conservar de un análisis nuevo. */
+/** Whether there is anything worth keeping of a new report. */
 export const draftHasContent = ({ day, lab, note, results }: LabDraft) =>
   !!(day || lab?.trim() || note?.trim()) || results.some(rowHasContent)
 

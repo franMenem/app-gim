@@ -1,4 +1,4 @@
-/** Un alimento cargado por código, borrado en un teléfono y vuelto a cargar en otro. */
+/** A food loaded by barcode, deleted on one phone and loaded again on another. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { syncNow } from '../sync/engine'
 import { createFakeServer } from '../sync/fakeServer'
@@ -18,7 +18,7 @@ const sync = async (device: Device) => {
   expect(await syncNow(device.db, device.api)).toBe('ok')
 }
 
-test('borrar y volver a crear un ean: llega al otro teléfono', async () => {
+test('delete and create an ean again: it reaches the other phone', async () => {
   const server = createFakeServer()
   const a = createDevice('codigo-a', server)
   const b = createDevice('codigo-b', server)

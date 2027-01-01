@@ -1,8 +1,8 @@
-/** Un nombre largo en una opción de `<select>` la ensancha; el nombre entero se muestra aparte. */
+/** A long name in a `<select>` option widens it; the whole name is shown separately. */
 export const MAX = 32
 const MAX_BLOCK = 16
 
-/** Corta por el medio: lo que distingue dos nombres largos suele estar al final. */
+/** Cuts in the middle: what tells two long names apart is usually at the end. */
 export function middleCut(text: string, max: number): string {
   const chars = Array.from(text)
   if (chars.length <= max) return text
@@ -10,13 +10,13 @@ export function middleCut(text: string, max: number): string {
   return `${chars.slice(0, head).join('').trimEnd()}…${chars.slice(chars.length - (max - 1 - head)).join('').trimStart()}`
 }
 
-/** Corta por el final: para cuando otra cosa ya distingue las opciones. */
+/** Cuts at the end: for when something else already tells the options apart. */
 export function endCut(text: string, max: number): string {
   const chars = Array.from(text)
   return chars.length <= max ? text : `${chars.slice(0, max - 1).join('').trimEnd()}…`
 }
 
-/** El texto de cada opción. Con el mismo nombre dos veces lleva el bloque; si cortados quedan iguales, un número. */
+/** The text of each option. With the same name twice it carries the block; if equal once cut, a number. */
 export function optionLabels(items: { name: string; block: string }[]): { full: string; short: string }[] {
   const labels = items.map(({ name, block }) => {
     const repeated = items.filter((i) => i.name === name).length > 1
@@ -26,7 +26,7 @@ export function optionLabels(items: { name: string; block: string }[]): { full: 
   return numberAlike(labels)
 }
 
-/** Dos textos distintos que cortados quedan iguales llevan un número adelante. */
+/** Two different texts that end up equal once cut get a number in front. */
 export function numberAlike(labels: { full: string; short: string }[]): { full: string; short: string }[] {
   return labels.map(({ full, short }) => {
     const alike = [...new Set(labels.filter((l) => l.short === short).map((l) => l.full))]

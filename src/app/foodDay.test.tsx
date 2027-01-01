@@ -9,7 +9,7 @@ import { resetDb } from '../test/renderScreen'
 import { App } from './App'
 import { useGoToNotedDay } from './foodDay'
 
-/* El día que muestra Comida, con la app entera: cada caso termina tocando una comida y mira dónde se anotaría. */
+/* The day that "Comida" shows, with the whole app: each case ends by tapping a meal and checks where it would log. */
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 2, day, hour, minute)
 const account = { id: 'a1', username: 'ana', isOwner: false }
@@ -50,7 +50,7 @@ function comeBack(when: Date) {
   setVisibility('visible')
 }
 
-/** Toca "+" de la cena y dice en qué día quedaría. */
+/** Taps the "+" of dinner and tells which day it would land on. */
 async function dinnerDay(user: ReturnType<typeof userEvent.setup>, heading: string): Promise<string | null> {
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
   expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
@@ -72,7 +72,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('al día siguiente muestra el día nuevo', async () => {
+test('the next day it shows the new day', async () => {
   const { user } = open('/comida')
   leave()
   comeBack(at(11, 9))
@@ -80,7 +80,7 @@ test('al día siguiente muestra el día nuevo', async () => {
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-test('al día siguiente, habiendo quedado en uno anterior, va a hoy sin sumar una entrada al historial', async () => {
+test('the next day, having been left on an earlier one, goes to today without adding a history entry', async () => {
   const { user } = open('/rutina')
   await act(() => void navigate('/comida'))
   await previousDay(user)
@@ -93,7 +93,7 @@ test('al día siguiente, habiendo quedado en uno anterior, va a hoy sin sumar un
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-test('el mismo día, a los 31 minutos y habiendo quedado en ayer, va a hoy', async () => {
+test('the same day, 31 minutes later and having been left on yesterday, goes to today', async () => {
   const { user } = open('/comida')
   await previousDay(user)
   leave()
@@ -102,7 +102,7 @@ test('el mismo día, a los 31 minutos y habiendo quedado en ayer, va a hoy', asy
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
 })
 
-test('a los 5 minutos sigue en ayer', async () => {
+test('5 minutes later it stays on yesterday', async () => {
   const { user } = open('/comida')
   await previousDay(user)
   leave()
@@ -111,7 +111,7 @@ test('a los 5 minutos sigue en ayer', async () => {
   expect(await dinnerDay(user, 'Ayer · Cena')).toBe('2026-03-09')
 })
 
-test('al día siguiente en Agregar de ayer: se conserva el suyo y, yendo atrás, va a hoy', async () => {
+test('the next day on yesterday\'s "Agregar": it keeps its own day and, going back, goes to today', async () => {
   const { user } = open('/comida')
   await previousDay(user)
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
@@ -124,7 +124,7 @@ test('al día siguiente en Agregar de ayer: se conserva el suyo y, yendo atrás,
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-test('lo mismo si se vuelve con la flecha de Agregar', async () => {
+test('the same when going back with the "Agregar" arrow', async () => {
   const { user } = open('/comida')
   await previousDay(user)
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
@@ -135,7 +135,7 @@ test('lo mismo si se vuelve con la flecha de Agregar', async () => {
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
 })
 
-test('vale aunque la app se haya ocultado en otra pantalla', async () => {
+test('applies even if the app was hidden on another screen', async () => {
   const { user } = open('/comida?dia=2026-03-09')
   await act(() => void navigate('/rutina'))
   leave()
@@ -145,7 +145,7 @@ test('vale aunque la app se haya ocultado en otra pantalla', async () => {
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
 })
 
-test('recargando /comida?dia= de ayer al día siguiente, va a hoy', async () => {
+test("reloading yesterday's /comida?dia= the next day goes to today", async () => {
   const first = open('/comida?dia=2026-03-09')
   leave()
   first.unmount()
@@ -156,13 +156,13 @@ test('recargando /comida?dia= de ayer al día siguiente, va a hoy', async () => 
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-/** Lo que hacen las pantallas que anotan, guardan o borran al terminar. */
+/** What the screens that log, save or delete do when they finish. */
 const finishNoting = (day: string) => act(() => goToNotedDay(day))
 
 test.each([
-  ['sin haberse ocultado', false],
-  ['habiéndose ocultado antes de la medianoche', true],
-])('una cena empezada antes y guardada a las 0:10 (%s) muestra su día, y a la mañana va a hoy', async (_, hidden) => {
+  ['never hidden', false],
+  ['hidden before midnight', true],
+])('a dinner started before midnight and saved at 0:10 (%s) shows its day, and in the morning goes to today', async (_, hidden) => {
   vi.setSystemTime(at(10, 23, 50))
   const { user } = open('/comida')
   await user.click(screen.getByRole('link', { name: 'Agregar a cena' }))
@@ -181,7 +181,7 @@ test.each([
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-test('la excepción de lo recién anotado vale una sola vez', async () => {
+test('the exception for what was just logged applies only once', async () => {
   const { user } = open('/comida/agregar?dia=2026-03-09&comida=cena')
   await finishNoting('2026-03-09')
   await act(() => void navigate('/rutina'))
@@ -192,24 +192,24 @@ test('la excepción de lo recién anotado vale una sola vez', async () => {
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
 })
 
-test('volver al día nunca pisa otra sección', async () => {
+test('going back to the day never overwrites another section', async () => {
   open('/comida/agregar?dia=2026-03-09&comida=cena', ['/rutina'], { pasos: 1 })
   await finishNoting('2026-03-09')
   expect(location).toBe('/rutina')
 })
 
-test('si el almacenamiento falla, la app sigue andando', async () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+test('if storage fails, the app keeps working', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = open('/comida')
   leave()
   comeBack(at(11, 9))
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-11')
 })
 
-test('con el almacenamiento fallando, quedar en ayer y volver a los 31 minutos muestra hoy', async () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+test('with storage failing, having been left on yesterday and coming back 31 minutes later shows today', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = open('/comida')
   await previousDay(user)
   leave()
@@ -218,7 +218,7 @@ test('con el almacenamiento fallando, quedar en ayer y volver a los 31 minutos m
   expect(await dinnerDay(user, 'Hoy · Cena')).toBe('2026-03-10')
 })
 
-test('vale la primera hora: otra pestaña borró la marca y hubo dos "hidden" seguidos', async () => {
+test('the first hidden time counts: another tab removed the mark and there were two "hidden" in a row', async () => {
   const { user } = open('/comida')
   await previousDay(user)
   leave()
@@ -230,14 +230,14 @@ test('vale la primera hora: otra pestaña borró la marca y hubo dos "hidden" se
 })
 
 test.each(['/comida/agregar', '/comida/agregar?dia=2026-03-11&comida=cena', '/comida/agregar?dia=2026-03-09&comida=postre'])(
-  '%s va al día',
+  '%s goes to the day',
   (path) => {
     open(path)
     expect(location).toBe('/comida')
   },
 )
 
-test('el menú: Comida entre Rutina y Progreso, visible en /comida y no en Agregar', async () => {
+test('the menu: Food between Routine and Progress, visible on /comida and not on "Agregar"', async () => {
   const { user } = open('/rutina')
   const names = () => [...screen.getByRole('navigation', { name: 'Secciones' }).querySelectorAll('a')].map((a) => a.textContent)
   expect(names()).toEqual(['Hoy', 'Rutina', 'Comida', 'Progreso', 'Mis rutinas'])

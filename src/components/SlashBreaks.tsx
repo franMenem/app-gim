@@ -1,8 +1,8 @@
 import { Fragment } from 'react'
 
 /**
- * El texto de siempre, con permiso para cortar el renglón después de cada "/": una lista de porcentajes o de kilos no
- * tiene espacios y en pantallas chicas se cortaba. El `<wbr>` no suma caracteres: se lee y se copia igual.
+ * The usual text, with permission to break the line after each "/": a list of percentages or kilos has no spaces and
+ * got cut off on small screens. The `<wbr>` adds no characters: it reads and copies the same.
  */
 export function SlashBreaks({ text }: { text: string }) {
   return text.split('/').map((part, i) => (

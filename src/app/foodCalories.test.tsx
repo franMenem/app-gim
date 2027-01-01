@@ -4,9 +4,9 @@ import { db } from '../data/db'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Tus calorías: lo que se lee. Las cuentas están probadas en el dominio. */
+/* "Tus calorías": what it shows. The calculations are tested in the domain. */
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const EMPTY = 'Cuando anotes lo que comés, acá vas a ver cómo viene.'
 const NO_AVERAGE = 'Todavía no hay días para promediar.'
 
@@ -16,9 +16,9 @@ const ate = (day: string, kcal: number) =>
 const list = () => screen.findByRole('list', { name: /por día/ })
 const items = async () => within(await list()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
 const bar = (name: RegExp) => screen.getByRole('button', { name })
-// hay otro `status` en la app (el del cartel de actualizar)
+// there is another `status` in the app (the update banner's)
 const detail = () => within(screen.getByRole('main')).getByRole('status')
-const heights = () => screen.getAllByTestId('barra').map((b) => b.style.height)
+const heights = () => screen.getAllByTestId('bar').map((b) => b.style.height)
 
 beforeEach(async () => {
   await resetDb()
@@ -32,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('se abre desde el ícono del día y vuelve a ese día sin sumar entradas', async () => {
+test('opens from the day icon and goes back to that day without adding history entries', async () => {
   const app = renderApp('/rutina')
   await app.go('/comida?dia=2026-03-09')
   await app.user.click(screen.getByRole('link', { name: 'Ver tus calorías por día' }))
@@ -45,7 +45,7 @@ test('se abre desde el ícono del día y vuelve a ese día sin sumar entradas', 
   expect(app.location()).toBe('/rutina')
 })
 
-test('mientras lee dice "Cargando…", no que no hay nada', async () => {
+test('while reading it says "Cargando…", not that there is nothing', async () => {
   renderApp('/comida/calorias')
   expect(screen.getByText('Cargando…')).toBeInTheDocument()
   expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
@@ -53,7 +53,7 @@ test('mientras lee dice "Cargando…", no que no hay nada', async () => {
   expect(await screen.findByText(EMPTY)).toBeInTheDocument()
 })
 
-test('sin nada anotado: el aviso en los dos períodos, sin barras ni referencia', async () => {
+test('with nothing logged: the message in both periods, without bars or reference', async () => {
   await repos.food.setGoal('2026-03-01', 2200)
   const { user } = renderApp('/comida/calorias')
   expect(await screen.findByText(EMPTY)).toBeInTheDocument()
@@ -67,7 +67,7 @@ test('sin nada anotado: el aviso en los dos períodos, sin barras ni referencia'
   expect(screen.getByText(EMPTY)).toBeInTheDocument()
 })
 
-test('2 semanas: la lista entera, los días sin anotar, el objetivo y el promedio', async () => {
+test('"2 semanas": the whole list, the days not logged, the goal and the average', async () => {
   await repos.food.setGoal('2026-03-01', 2200)
   await ate('2026-03-07', 2000)
   await ate('2026-03-09', 1500)
@@ -88,11 +88,11 @@ test('2 semanas: la lista entera, los días sin anotar, el objetivo y el promedi
   expect(screen.getByText('kcal de promedio en los últimos 7 días')).toBeInTheDocument()
   expect(screen.getByText('2 de 7 días anotados')).toBeInTheDocument()
   expect(screen.getByText('Los días sin anotar no cuentan en el promedio. Hoy tampoco, hasta que termine.')).toBeInTheDocument()
-  // la escala parte de 0 y llega al día más alto; solo los anotados tienen barra
+  // the scale starts at 0 and reaches the highest day; only logged days have a bar
   expect(heights()).toEqual([`${(2000 / 9000) * 100}%`, `${(1500 / 9000) * 100}%`, '100%'])
 })
 
-test('la escala incluye el objetivo aunque nadie llegue', async () => {
+test('the scale includes the goal even if nothing reaches it', async () => {
   await repos.food.setGoal('2026-03-01', 2000)
   await ate('2026-03-09', 500)
   renderApp('/comida/calorias')
@@ -100,7 +100,7 @@ test('la escala incluye el objetivo aunque nadie llegue', async () => {
   expect(heights()).toEqual(['25%'])
 })
 
-test('sin objetivo no hay referencia; si cambió, dice "Tu objetivo"', async () => {
+test('without a goal there is no reference; if it changed, it says "Tu objetivo"', async () => {
   await ate('2026-03-09', 500)
   const first = renderApp('/comida/calorias')
   await list()
@@ -113,8 +113,8 @@ test('sin objetivo no hay referencia; si cambió, dice "Tu objetivo"', async () 
   expect((await items()).slice(-1)[0]).toBe('mar 10 mar: sin anotar, objetivo 2.500')
 })
 
-describe('tocar una barra', () => {
-  test('muestra la fecha y las calorías, lo anuncia, y otro toque lo saca', async () => {
+describe('tapping a bar', () => {
+  test('shows the date and the calories, announces it, and another tap removes it', async () => {
     await ate('2026-03-07', 2000)
     const { user } = renderApp('/comida/calorias')
     await list()
@@ -130,7 +130,7 @@ describe('tocar una barra', () => {
     expect(detail()).toBe(status)
   })
 
-  test('cambiar de período suelta la barra elegida', async () => {
+  test('changing the period releases the chosen bar', async () => {
     await ate('2026-03-02', 2000)
     const { user } = renderApp('/comida/calorias')
     await list()
@@ -142,7 +142,7 @@ describe('tocar una barra', () => {
   })
 })
 
-test('3 meses: 13 semanas con el promedio de los días anotados, sin hoy', async () => {
+test('"3 meses": 13 weeks with the average of the logged days, without today', async () => {
   await ate('2026-03-02', 2000)
   await ate('2026-03-04', 1000)
   await ate(TODAY, 5000)
@@ -156,7 +156,7 @@ test('3 meses: 13 semanas con el promedio de los días anotados, sin hoy', async
   expect(read.slice(-2)).toEqual(['Semana del 2 mar: 1.500 kcal por día', 'Semana del 9 mar: sin anotar'])
 })
 
-test('el primer día anotado: hay barra en 2 semanas y todavía no en 3 meses', async () => {
+test('the first logged day: there is a bar in "2 semanas" and not yet in "3 meses"', async () => {
   await ate(TODAY, 700)
   const { user } = renderApp('/comida/calorias')
   await list()
@@ -166,7 +166,7 @@ test('el primer día anotado: hay barra en 2 semanas y todavía no en 3 meses', 
   expect(screen.queryByRole('list')).not.toBeInTheDocument()
 })
 
-test('pasada la medianoche se recalcula', async () => {
+test('past midnight it is recalculated', async () => {
   vi.setSystemTime(new Date(2026, 2, 10, 23, 59))
   await ate(TODAY, 700)
   renderApp('/comida/calorias')
@@ -177,13 +177,13 @@ test('pasada la medianoche se recalcula', async () => {
   expect((await items()).slice(-1)[0]).toBe('mié 11 mar: sin anotar')
 })
 
-test('a la medianoche la barra elegida sigue elegida, sin volver a "Cargando…"', async () => {
+test('at midnight the chosen bar stays chosen, without going back to "Cargando…"', async () => {
   vi.setSystemTime(new Date(2026, 2, 10, 23, 59))
   await ate('2026-03-07', 2000)
   const { user } = renderApp('/comida/calorias')
   await list()
   await user.click(bar(/sáb 7 mar/))
-  await ate('2026-03-11', 800) // del día que empieza
+  await ate('2026-03-11', 800) // for the day that is starting
   vi.setSystemTime(new Date(2026, 2, 11, 0, 1))
   act(() => void document.dispatchEvent(new Event('visibilitychange')))
   expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
@@ -192,8 +192,8 @@ test('a la medianoche la barra elegida sigue elegida, sin volver a "Cargando…"
   expect(detail()).toHaveTextContent('sáb 7 mar: 2.000 kcal')
 })
 
-test('la línea del objetivo: un tramo, el corte y otro tramo', async () => {
-  // columnas 0 a 13: del 25 feb al 10 mar
+test('the goal line: one segment, the gap and another segment', async () => {
+  // columns 0 to 13: from 25 Feb to 10 Mar
   await repos.food.setGoal('2026-02-27', 2000)
   await repos.food.setGoal('2026-03-02')
   await repos.food.setGoal('2026-03-06', 2500)
@@ -202,11 +202,11 @@ test('la línea del objetivo: un tramo, el corte y otro tramo', async () => {
   await list()
   const lines = [...screen.getByRole('figure').querySelectorAll('line')]
   const spans = lines.map((line) => ['x1', 'x2', 'y1'].map((name) => Math.round(parseFloat(line.getAttribute(name)!))))
-  // [desde, hasta, altura] en %: columnas 2 a 4 con 2.000 y 9 a 13 con 2.500, sobre una escala de 2.500
+  // [from, to, height] in %: columns 2 to 4 with 2,000 and 9 to 13 with 2,500, on a scale of 2,500
   expect(spans).toEqual([[14, 36, 20], [64, 100, 0]])
 })
 
-test('el mismo objetivo después del corte son dos tramos: la línea no cruza los días sin objetivo', async () => {
+test('the same goal after the gap makes two segments: the line does not cross the days without a goal', async () => {
   await repos.food.setGoal('2026-02-27', 2000)
   await repos.food.setGoal('2026-03-02')
   await repos.food.setGoal('2026-03-06', 2000)
@@ -218,16 +218,16 @@ test('el mismo objetivo después del corte son dos tramos: la línea no cruza lo
   expect(spans).toEqual([[14, 36], [64, 100]])
 })
 
-describe('con anotaciones sin calorías', () => {
+describe('with entries without calories', () => {
   const written = (day: string) => repos.food.addNoted([{ day, meal: 'lunch', name: 'Fruta', itemId: 'i1' }])
   const FOOT = 'Los días sin anotar o con algo sin calorías no cuentan en el promedio. Hoy tampoco, hasta que termine.'
 
-  test('con todo sin total la figura se ve, con un punto, y cada día dice lo suyo', async () => {
+  test('with no totals at all the chart shows, with a dot, and each day says its own', async () => {
     await written('2026-03-09')
     const { user } = renderApp('/comida/calorias')
     await list()
-    expect(screen.getAllByTestId('punto')).toHaveLength(1)
-    expect(screen.queryByTestId('barra')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('point')).toHaveLength(1)
+    expect(screen.queryByTestId('bar')).not.toBeInTheDocument()
     expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
     await user.click(bar(/^lun 9 mar/))
     expect(detail()).toHaveTextContent('lun 9 mar: anotado, sin total de calorías')
@@ -235,7 +235,7 @@ describe('con anotaciones sin calorías', () => {
     expect(screen.getByText(FOOT)).toBeInTheDocument()
   })
 
-  test('el promedio cuenta solo los días con total', async () => {
+  test('the average counts only the days with a total', async () => {
     await ate('2026-03-08', 2000)
     await ate('2026-03-09', 500)
     await written('2026-03-09')

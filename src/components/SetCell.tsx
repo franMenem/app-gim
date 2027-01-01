@@ -6,7 +6,7 @@ export type SetState = 'done' | 'next' | 'pending'
 
 const LONG_PRESS_MS = 500
 
-/** Texto para lectores de pantalla: "75 kg por 5", "3 repeticiones", "30 segundos". */
+/** Text for screen readers: "75 kg por 5", "3 repeticiones", "30 segundos". */
 export function describeValues({ weightKg, reps, durationSeconds }: SetValues): string {
   const timed = durationSeconds !== undefined
   const amount = timed ? durationSeconds : reps
@@ -38,7 +38,7 @@ type Props = {
 }
 
 /**
- * Casilla de una serie. Tocar tilda (o edita si ya estaba hecha); mantener presionada 500 ms abre el editor.
+ * A set's cell. Tapping ticks it (or edits it if already done); holding it for 500 ms opens the editor.
  */
 export function SetCell({ setNumber, state, values, onTap, onLongPress }: Props) {
   const timer = useRef<number | undefined>(undefined)

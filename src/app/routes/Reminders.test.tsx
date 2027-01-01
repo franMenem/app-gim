@@ -32,8 +32,8 @@ beforeEach(async () => {
 })
 afterEach(() => void vi.useRealTimers())
 
-describe('interruptor de este teléfono', () => {
-  test('no se puede tocar ni llama a enable hasta tener la clave; después, en el mismo toque', async () => {
+describe("this phone's switch", () => {
+  test('cannot be touched and does not call enable until the key is there; then, within the same tap', async () => {
     const fake = fakePhone()
     let release!: () => void
     fake.phone.loadKey.mockImplementation(() => new Promise<undefined>(resolve => { release = () => resolve(undefined) }))
@@ -46,10 +46,10 @@ describe('interruptor de este teléfono', () => {
     act(() => release())
     await ready()
     fireEvent.click(phoneSwitch())
-    expect(fake.phone.enable).toHaveBeenCalledTimes(1) // sin esperar nada
+    expect(fake.phone.enable).toHaveBeenCalledTimes(1) // without waiting for anything
   })
 
-  test('apagado y prendido, con su texto', async () => {
+  test('off and on, with their text', async () => {
     const { user, phone, set } = renderReminders()
     await ready()
     expect(phoneSwitch()).toHaveAttribute('aria-checked', 'false')
@@ -63,7 +63,7 @@ describe('interruptor de este teléfono', () => {
     expect(phone.disable).toHaveBeenCalled()
   })
 
-  test('se puede apagar aunque la clave no llegue', async () => {
+  test('can be turned off even if the key does not arrive', async () => {
     const fake = fakePhone({ status: 'on' })
     fake.phone.loadKey.mockImplementation(() => new Promise(() => undefined))
     const { user } = renderReminders({}, '/avisos', fake)
@@ -71,7 +71,7 @@ describe('interruptor de este teléfono', () => {
     expect(fake.phone.disable).toHaveBeenCalled()
   })
 
-  test('mientras comprueba o trabaja está deshabilitado', async () => {
+  test('while checking or working it is disabled', async () => {
     const { set, phone } = renderReminders({ status: 'loading' })
     await waitFor(() => expect(phone.loadKey).toHaveBeenCalled())
     expect(phoneSwitch()).toBeDisabled()
@@ -87,7 +87,7 @@ describe('interruptor de este teléfono', () => {
     ['unsupported', 'Este navegador no puede recibir avisos', 'Tus avisos quedan guardados y podés marcarlos igual.'],
     ['stopped', 'Este teléfono dejó de recibir avisos', 'A veces el iPhone corta el permiso.'],
     ['expired', 'Falta tu contraseña', 'Este teléfono no va a sonar hasta que la pongas.'],
-  ] as const)('%s: tarjeta en lugar del interruptor', async (status, title, text) => {
+  ] as const)('%s: a card instead of the switch', async (status, title, text) => {
     renderReminders({ status })
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(screen.getByText(text)).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('interruptor de este teléfono', () => {
     expect(screen.queryByRole('button', { name: 'Mandar uno de prueba' })).not.toBeInTheDocument()
   })
 
-  test('dejó de recibir: Volver a prender llama a enable', async () => {
+  test('stopped receiving: "Volver a prender" calls enable', async () => {
     const { user, phone } = renderReminders({ status: 'stopped' })
     const button = await screen.findByRole('button', { name: 'Volver a prender' })
     await waitFor(() => expect(button).toBeEnabled())
@@ -103,7 +103,7 @@ describe('interruptor de este teléfono', () => {
     expect(phone.enable).toHaveBeenCalled()
   })
 
-  test('acceso vencido: Ir a Cuenta', async () => {
+  test('expired access: "Ir a Cuenta"', async () => {
     renderReminders({ status: 'expired' })
     expect(await screen.findByRole('link', { name: 'Ir a Cuenta' })).toHaveAttribute('href', '/cuenta')
   })
@@ -111,14 +111,14 @@ describe('interruptor de este teléfono', () => {
   test.each([
     ['offline', 'Sin señal. Probá de nuevo cuando vuelva.'],
     ['failed', 'No se pudo. Probá de nuevo.'],
-  ] as const)('error %s junto al interruptor', async (error, text) => {
+  ] as const)('%s error next to the switch', async (error, text) => {
     renderReminders({ error })
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
   })
 })
 
-describe('mandar uno de prueba', () => {
-  test('confirma que salió', async () => {
+describe('sending a test one', () => {
+  test('confirms it went out', async () => {
     const { user, phone } = renderReminders({ status: 'on' })
     await user.click(await screen.findByRole('button', { name: 'Mandar uno de prueba' }))
     expect(phone.sendTest).toHaveBeenCalled()
@@ -128,7 +128,7 @@ describe('mandar uno de prueba', () => {
   test.each([
     ['wait', 'Esperá unos segundos y probá de nuevo.'],
     ['offline', 'Sin señal. Probá de nuevo cuando vuelva.'],
-  ] as const)('si no sale (%s) lo dice debajo del botón, una sola vez', async (error, text) => {
+  ] as const)('if it does not go out (%s) it says so below the button, only once', async (error, text) => {
     const fake = fakePhone({ status: 'on' })
     fake.phone.sendTest.mockImplementation(async () => { fake.set({ error }); return false })
     const { user } = renderReminders({}, '/avisos', fake)
@@ -140,13 +140,13 @@ describe('mandar uno de prueba', () => {
   })
 })
 
-describe('lista', () => {
-  test('cada aviso con hora y días, su interruptor y el nombre para cambiarlo', async () => {
+describe('list', () => {
+  test('each reminder with time and days, its switch and the name to change it', async () => {
     await create('Creatina')
     const magnesio = await create('Magnesio', '22:00', [1, 3, 5])
     const paused = await create('Vitamina D', '10:00', [7])
     await repos.reminders.setActive(paused.id, false)
-    const { user, ubicacion } = renderReminders()
+    const { user, currentPath } = renderReminders()
     expect(await screen.findByText('9:00 · todos los días')).toBeInTheDocument()
     expect(screen.getByText('22:00 · lun, mié y vie')).toBeInTheDocument()
     expect(screen.getByText('10:00 · dom · en pausa')).toBeInTheDocument()
@@ -158,10 +158,10 @@ describe('lista', () => {
     expect((await repos.reminders.get(magnesio.id))!.isActive).toBe(false)
 
     await user.click(screen.getByRole('link', { name: /Magnesio/ }))
-    expect(ubicacion()).toBe(`/avisos/${magnesio.id}`)
+    expect(currentPath()).toBe(`/avisos/${magnesio.id}`)
   })
 
-  test('los que están en pausa van al final', async () => {
+  test('paused ones go last', async () => {
     const paused = await create('Vitamina D', '08:00')
     await repos.reminders.setActive(paused.id, false)
     await create('Creatina')
@@ -175,18 +175,18 @@ describe('lista', () => {
     ['Agregar aviso', '/avisos/nuevo'],
     [/Historial/, '/avisos/historial'],
     ['Volver a Hoy', '/'],
-  ] as const)('%s lleva a %s', async (name, path) => {
-    const { user, ubicacion } = renderReminders()
+  ] as const)('%s leads to %s', async (name, path) => {
+    const { user, currentPath } = renderReminders()
     await user.click(await screen.findByRole('link', { name }))
-    expect(ubicacion()).toBe(path)
+    expect(currentPath()).toBe(path)
   })
 
-  test('sin avisos lo dice', async () => {
+  test('without reminders it says so', async () => {
     renderReminders()
     expect(await screen.findByText('Todavía no creaste ninguno.')).toBeInTheDocument()
   })
 
-  test('reactivar el 51 explica el tope', async () => {
+  test('reactivating the 51st explains the limit', async () => {
     for (let i = 0; i < 50; i++) await create(`Aviso ${i}`)
     const extra = await repos.reminders.create({ name: 'Pausado', timeOfDay: '23:00', days: [1], isActive: false })
     const { user } = renderReminders()
@@ -195,7 +195,7 @@ describe('lista', () => {
     expect((await repos.reminders.get(extra.id))!.isActive).toBe(false)
   }, 15_000)
 
-  test('lo que no subió se marca a los 3 segundos, con una sola línea de explicación', async () => {
+  test('what was not uploaded is marked after 3 seconds, with a single line of explanation', async () => {
     await create('Creatina')
     await create('Omega 3', '13:30')
     renderReminders()
@@ -210,10 +210,10 @@ describe('lista', () => {
   }, 10_000)
 })
 
-describe('al tocar una notificación', () => {
+describe('on tapping a notification', () => {
   const big = (name: string) => screen.findByRole('heading', { name, level: 2 })
 
-  test('muestra ese aviso grande y lo demás de ese día, sin la lista', async () => {
+  test('shows that reminder large and the rest of that day, without the list', async () => {
     await create('Creatina')
     const magnesio = await create('Magnesio', '22:00')
     const { user } = renderReminders({}, `/avisos?aviso=${magnesio.id}&dia=${MONDAY}`)
@@ -229,7 +229,7 @@ describe('al tocar una notificación', () => {
     expect(await db.reminderLogs.toArray()).toMatchObject([{ reminderId: magnesio.id, day: MONDAY }])
   })
 
-  test('después de medianoche, y pausado, sigue mostrando lo de ese día', async () => {
+  test("after midnight, and paused, it still shows that day's", async () => {
     const magnesio = await create('Magnesio', '22:00')
     await repos.reminders.markTaken(magnesio.id, MONDAY)
     await repos.reminders.setActive(magnesio.id, false)
@@ -241,7 +241,7 @@ describe('al tocar una notificación', () => {
     await waitFor(async () => expect(await db.reminderLogs.toArray()).toMatchObject([{ day: MONDAY }]))
   })
 
-  test('de un día más viejo pone la fecha', async () => {
+  test('from an older day it puts the date', async () => {
     await create('Creatina')
     const magnesio = await create('Magnesio', '22:00')
     renderReminders({}, `/avisos?aviso=${magnesio.id}&dia=2026-12-21`)
@@ -249,14 +249,14 @@ describe('al tocar una notificación', () => {
     expect(await screen.findByRole('region', { name: 'Lo demás del lun 21 dic' })).toBeInTheDocument()
   })
 
-  test.each(['dia=2026-13-01', 'dia=hoy', ''])('con "%s" se ve la lista normal', async query => {
+  test.each(['dia=2026-13-01', 'dia=hoy', ''])('with "%s" the normal list shows', async query => {
     const magnesio = await create('Magnesio', '22:00')
     renderReminders({}, `/avisos?aviso=${magnesio.id}&${query}`)
     expect(await screen.findByRole('switch', { name: 'Magnesio' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Magnesio', level: 2 })).not.toBeInTheDocument()
   })
 
-  test('un aviso que no existe: la lista normal, con la clave pedida', async () => {
+  test('a reminder that does not exist: the normal list, with the key requested', async () => {
     await create('Creatina')
     const { phone } = renderReminders({}, `/avisos?aviso=no-existe&dia=${MONDAY}`)
     expect(await screen.findByRole('switch', { name: 'Creatina' })).toBeInTheDocument()
@@ -264,7 +264,7 @@ describe('al tocar una notificación', () => {
     expect(phone.loadKey).toHaveBeenCalled()
   })
 
-  test('si llega otra con la pantalla abierta, cambia', async () => {
+  test('if another one arrives with the screen open, it changes', async () => {
     const creatina = await create('Creatina')
     const magnesio = await create('Magnesio', '22:00')
     renderReminders({}, `/avisos?aviso=${magnesio.id}&dia=${MONDAY}`)

@@ -1,4 +1,4 @@
-/** Lo de los avisos en Hoy. */
+/** What concerns reminders on "Hoy". */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Home } from './Home'
@@ -29,12 +29,12 @@ beforeEach(async () => {
 })
 afterEach(() => void vi.useRealTimers())
 
-describe('Avisos de hoy', () => {
-  test('lista los de hoy por hora, debajo del día que toca, y Ver todos lleva a Avisos', async () => {
+describe('"Avisos de hoy"', () => {
+  test('lists today\'s by time, below the day that is up, and "Ver todos" leads to Reminders', async () => {
     await create('Omega 3', '13:30')
     await create('Creatina')
     await create('De los martes', '08:00', [2])
-    const { user, ubicacion } = renderHome()
+    const { user, currentPath } = renderHome()
 
     const list = within(await section())
     const rows = await list.findAllByRole('listitem')
@@ -42,10 +42,10 @@ describe('Avisos de hoy', () => {
     const featured = screen.getByRole('heading', { name: 'Lunes' })
     expect(featured.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(list.getByRole('link', { name: 'Ver todos' }))
-    expect(ubicacion()).toBe('/avisos')
+    expect(currentPath()).toBe('/avisos')
   })
 
-  test('Tomado muestra la hora y tocarlo lo deshace', async () => {
+  test('"Tomado" shows the time and tapping it undoes it', async () => {
     await create('Creatina')
     const { user } = renderHome()
     vi.setSystemTime(new Date(2026, 11, 28, 9, 4))
@@ -60,7 +60,7 @@ describe('Avisos de hoy', () => {
     expect(await logs()).toEqual([])
   })
 
-  test('tocar justo después de medianoche marca el día que muestra la fila', async () => {
+  test('tapping right after midnight marks the day the row shows', async () => {
     vi.setSystemTime(new Date(2026, 11, 28, 23, 59, 59))
     await create('Magnesio', '22:00')
     renderHome()
@@ -70,7 +70,7 @@ describe('Avisos de hoy', () => {
     await waitFor(async () => expect(await logs()).toMatchObject([{ day: MONDAY }]))
   })
 
-  test('al volver a la app otro día cambia la lista', async () => {
+  test('on returning to the app another day the list changes', async () => {
     await create('Creatina')
     await create('De los martes', '08:00', [2])
     await repos.reminders.markTaken((await repos.reminders.list())[1].id, MONDAY)
@@ -84,14 +84,14 @@ describe('Avisos de hoy', () => {
     expect(screen.queryByRole('button', { name: /Tocar para deshacer/ })).not.toBeInTheDocument()
   })
 
-  test('sin ningún aviso creado hay una sola fila que lleva a Avisos', async () => {
-    const { user, ubicacion } = renderHome()
+  test('without any reminder created there is a single row that leads to Reminders', async () => {
+    const { user, currentPath } = renderHome()
     await user.click(await screen.findByRole('link', { name: 'Avisos y suplementos' }))
     expect(screen.queryByText('Avisos de hoy')).not.toBeInTheDocument()
-    expect(ubicacion()).toBe('/avisos')
+    expect(currentPath()).toBe('/avisos')
   })
 
-  test('con avisos pero ninguno hoy lo dice y queda Ver todos', async () => {
+  test('with reminders but none today it says so and "Ver todos" stays', async () => {
     await create('De los martes', '08:00', [2])
     renderHome()
     const found = within(await section())
@@ -99,7 +99,7 @@ describe('Avisos de hoy', () => {
     expect(found.getByRole('link', { name: 'Ver todos' })).toBeInTheDocument()
   })
 
-  test('está también con sesión abierta', async () => {
+  test('is there with an open session too', async () => {
     await create('Creatina')
     const tree = (await repos.routines.getActiveTree())!
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
@@ -108,7 +108,7 @@ describe('Avisos de hoy', () => {
     expect(within(await section()).getByText('Creatina')).toBeInTheDocument()
   })
 
-  test('está también sin rutina', async () => {
+  test('is there without a routine too', async () => {
     await resetDb()
     await create('Creatina')
     renderHome()
@@ -116,7 +116,7 @@ describe('Avisos de hoy', () => {
     expect(within(await section()).getByText('Creatina')).toBeInTheDocument()
   })
 
-  test('está también con la sesión abierta de una rutina que ya no está activa', async () => {
+  test('is there with the open session of a routine that is no longer active too', async () => {
     await create('Creatina')
     const tree = (await repos.routines.getActiveTree())!
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
@@ -126,17 +126,17 @@ describe('Avisos de hoy', () => {
     expect(within(await section()).getByText('Creatina')).toBeInTheDocument()
   })
 
-  test('un nombre sin espacios puede partirse', async () => {
+  test('a name without spaces can break', async () => {
     await create('x'.repeat(80))
     renderHome()
     expect(await screen.findByText('x'.repeat(80))).toHaveClass('[overflow-wrap:anywhere]')
   })
 })
 
-describe('avisos apagados en este teléfono', () => {
+describe('reminders turned off on this phone', () => {
   const off = 'Apagados en este teléfono.'
 
-  test('lo dice debajo del título, lleva a Avisos y se puede cerrar', async () => {
+  test('says so below the title, leads to Reminders and can be closed', async () => {
     await create('Creatina')
     const { user, phone } = renderHome()
     const notice = await screen.findByText(off, { exact: false })
@@ -153,7 +153,7 @@ describe('avisos apagados en este teléfono', () => {
     { status: 'on' },
     { status: 'install' },
     { status: 'unavailable' },
-  ] as const)('%j: no lo dice', async state => {
+  ] as const)('%j: does not say it', async state => {
     await create('Creatina')
     renderHome(state)
     await screen.findByRole('button', { name: 'Tomado' })
@@ -161,7 +161,7 @@ describe('avisos apagados en este teléfono', () => {
     expect(screen.queryByText(off, { exact: false })).not.toBeInTheDocument()
   })
 
-  test('sin avisos activos no dice nada, ni apagados ni acceso vencido', async () => {
+  test('without active reminders it says nothing, neither turned off nor expired access', async () => {
     const paused = await create('Creatina')
     await repos.reminders.setActive(paused.id, false)
     const view = renderHome()
@@ -171,7 +171,7 @@ describe('avisos apagados en este teléfono', () => {
     expect(screen.queryByText(/contraseña/)).not.toBeInTheDocument()
   })
 
-  test.each(['stopped', 'blocked'] as const)('%s: dice que dejó de recibir, lleva a Avisos y se pueden dejar apagados', async status => {
+  test.each(['stopped', 'blocked'] as const)('%s: says it stopped receiving, leads to Reminders and they can be left off', async status => {
     await create('Creatina')
     const { user, phone } = renderHome({ status, wasOn: true, noticeHidden: true })
     expect(await screen.findByText('Este teléfono dejó de recibir avisos.', { exact: false })).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe('avisos apagados en este teléfono', () => {
     expect(phone.disable).toHaveBeenCalled()
   })
 
-  test('bloqueado sin haberlos prendido acá: no dice nada', async () => {
+  test('blocked without having turned them on here: says nothing', async () => {
     await create('Creatina')
     renderHome({ status: 'blocked' })
     await screen.findByRole('button', { name: 'Tomado' })
@@ -188,7 +188,7 @@ describe('avisos apagados en este teléfono', () => {
     expect(screen.queryByText(/dejó de recibir/)).not.toBeInTheDocument()
   })
 
-  test('con el acceso vencido dice que no va a sonar, con el enlace a Cuenta', async () => {
+  test('with expired access it says it will not ring, with the link to Account', async () => {
     await create('Creatina')
     renderHome({ status: 'expired', noticeHidden: true })
     expect(await screen.findByText('Este teléfono no va a sonar hasta que pongas tu contraseña.', { exact: false })).toBeInTheDocument()
@@ -196,7 +196,7 @@ describe('avisos apagados en este teléfono', () => {
   })
 })
 
-test('un aviso sin subir lo dice recién a los 3 segundos', async () => {
+test('a reminder not uploaded says so only after 3 seconds', async () => {
   await create('Creatina')
   renderHome()
   await screen.findByRole('button', { name: 'Tomado' })

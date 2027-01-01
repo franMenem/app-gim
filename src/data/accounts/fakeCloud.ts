@@ -1,11 +1,11 @@
 /**
- * El servidor de cuentas en memoria, para las pruebas: varias cuentas, cada una con su `createFakeServer()`, y la
- * cookie de cada dispositivo. Imita `server/accounts/routes.py` y `server/auth.py` en lo que la app nota: un pedido
- * privado cuyo `X-Account` no es el de la cookie (o con una versión de sesión vieja) da 401 sin tocarla, y la cookie
- * la ponen solo entrar, sincronizar y cambiar la contraseña. Los links y Personas responden como `accounts/links.py`.
- * Los pedidos pasan por los clientes reales.
- * No imita: de las reglas de contraseña solo está el mínimo (faltan las comunes, la igual al usuario y el máximo de
- * 128), los links no vencen solos y no hay límite de intentos (429).
+ * The in-memory account server, for the tests: several accounts, each with its `createFakeServer()`, and each
+ * device's cookie. It imitates `server/accounts/routes.py` and `server/auth.py` in what the app notices: a private
+ * request whose `X-Account` is not the cookie's (or with an old session version) gives 401 without touching it, and the
+ * cookie is set only by signing in, syncing and changing the password. Links and "Personas" respond like
+ * `accounts/links.py`. Requests go through the real clients.
+ * It does not imitate: of the password rules only the minimum is there (missing are the common ones, the one equal
+ * to the username and the maximum of 128), links do not expire by themselves and there is no attempt limit (429).
  */
 import { createSyncApi, ApiError } from '../sync/client'
 import { createFakeServer, type Fault, type FakeServer } from '../sync/fakeServer'
@@ -29,7 +29,7 @@ const EXPIRES_AT = '2030-01-01T00:00:00.000Z'
 export function createFakeCloud() {
   const byId = new Map<string, FakeAccount>()
   let made = 0
-  /** Los links sin usar, por token. */
+  /** The unused links, by token. */
   const links = new Map<string, { kind: LinkKind; accountId?: string }>()
   let linked = 0
 
@@ -45,7 +45,7 @@ export function createFakeCloud() {
 
   function get(id: string): FakeAccount {
     const found = byId.get(id)
-    if (!found) throw new Error(`no existe la cuenta ${id}`)
+    if (!found) throw new Error(`there is no account ${id}`)
     return found
   }
 
@@ -53,7 +53,7 @@ export function createFakeCloud() {
     for (const [token, link] of links) if (link.kind === kind && link.accountId === accountId) links.delete(token)
   }
 
-  /** Un link nuevo; un `owner` o un `reset` anula el anterior. */
+  /** A new link; an `owner` or a `reset` one voids the previous one. */
   function link(kind: LinkKind, accountId?: string): string {
     if (kind !== 'invite') cancel(kind, accountId)
     const token = `token-${kind}-${++linked}`
@@ -85,7 +85,7 @@ export function createFakeCloud() {
     return { status: 204 }
   }
 
-  /** Lo de la cuenta dueña. */
+  /** The owner account's stuff. */
   function people(me: FakeAccount, path: string, body: unknown): Reply {
     if (!me.account.isOwner) return fail(403, 'not_owner', 'Solo la cuenta dueña puede hacer esto.')
     if (path === '/api/people') {
@@ -103,7 +103,7 @@ export function createFakeCloud() {
     const other = id === undefined ? undefined : byId.get(decodeURIComponent(id))
     if (!other) return fail(404, 'not_found', 'Esa cuenta no existe.')
     if (action === 'reset') {
-      if (other.account.isOwner) return fail(422, 'is_owner', 'La contraseña de la cuenta dueña se recupera con el comando `recuperar`.')
+      if (other.account.isOwner) return fail(422, 'is_owner', 'La contraseña de la cuenta dueña se recupera con el comando `reset-link`.')
       return { status: 200, body: { token: link('reset', other.account.id), expiresAt: EXPIRES_AT } }
     }
     if (other.account.isOwner) return fail(422, 'is_owner', 'La cuenta dueña no se puede suspender.')
@@ -119,7 +119,7 @@ export function createFakeCloud() {
       if (found.disabled) return fail(403, 'disabled', 'Esta cuenta está suspendida. Hablá con quien te invitó.')
       return { status: 200, body: { account: found.account }, cookie: { value: { id: found.account.id, version: found.version } } }
     }
-    // los links no piden sesión ni la tocan
+    // links neither ask for a session nor touch it
     if (path === '/api/links/check') {
       const link = usable((body as { token: string }).token)
       if (!link) return gone()
@@ -157,28 +157,28 @@ export function createFakeCloud() {
     find,
     link,
     server: (id: string) => get(id).server,
-    /** La cuenta se borró y se volvió a crear: mismo usuario y contraseña, otro id y nada guardado. */
+    /** The account was deleted and created again: same username and password, another id and nothing saved. */
     recreate(id: string): Account {
       const old = get(id)
       byId.delete(id)
-      // como en el servidor, los links de la cuenta borrada se van con ella
+      // as on the server, the deleted account's links go with it
       for (const [token, link] of links) if (link.accountId === id) links.delete(token)
       return add(old.account.username, old.password, { isOwner: old.account.isOwner })
     },
 
-    /** Un dispositivo: su cookie y su señal. */
+    /** A device: its cookie and its connection. */
     device() {
       const device = {
         cookie: undefined as Cookie,
         online: true,
-        /** Los próximos pedidos fallan así, en orden: antes de llegar al servidor o sin que llegue la respuesta. */
+        /** The next requests fail like this, in order: before reaching the server or without the response arriving. */
         faults: [] as Array<Fault | undefined>,
-        /** Los pedidos que salieron, en orden. */
+        /** The requests that went out, in order. */
         requests: [] as Array<{ path: string; account?: string }>,
         beforeServer: undefined as ((path: string) => unknown) | undefined,
         afterServer: undefined as ((path: string) => unknown) | undefined,
 
-        /** Los pedidos de una página abierta en la base de `accountId`: esa cuenta va en `X-Account`. */
+        /** The requests of a page open on `accountId`'s database: that account goes in `X-Account`. */
         page(accountId?: string) {
           const post: Post = async (path, body, { account = accountId } = {}) => {
             device.requests.push({ path, account })
@@ -188,7 +188,7 @@ export function createFakeCloud() {
             if (!device.online || fault === 'before') throw new ApiError('offline')
             const reply = handle(device.cookie, account, path, sent)
             await device.afterServer?.(path)
-            // sin respuesta tampoco llega la cookie
+            // with no response the cookie does not arrive either
             if (fault === 'after') throw new ApiError('offline')
             if (reply.cookie) device.cookie = reply.cookie.value
             return { status: reply.status, text: reply.body === undefined ? '' : JSON.stringify(reply.body) }

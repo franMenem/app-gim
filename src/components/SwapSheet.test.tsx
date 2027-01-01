@@ -17,7 +17,7 @@ const item = (over: Partial<RoutineItem> = {}): RoutineItem => ({
 })
 
 describe('SwapSheet', () => {
-  test('lista las alternativas con su nota, la opción de mantener y el aviso de que vale solo hoy', () => {
+  test('lists the alternatives with their note, the option to keep and the notice that it applies only today', () => {
     render(<SwapSheet item={item()} currentName="Box Jump al cajón" onChoose={vi.fn()} onClose={vi.fn()} />)
     const dialog = screen.getByRole('dialog', { name: 'Cambiar ejercicio' })
     expect(within(dialog).getByRole('heading', { name: 'Cambiar Box Jump al cajón' })).toBeInTheDocument()
@@ -26,7 +26,7 @@ describe('SwapSheet', () => {
     expect(within(dialog).getByRole('button', { name: 'Mantener Box Jump al cajón', pressed: true })).toBeInTheDocument()
   })
 
-  test('elegir una alternativa cambia el botón principal y lo confirma con su nombre', async () => {
+  test('choosing an alternative changes the main button and confirms it with its name', async () => {
     const onChoose = vi.fn()
     const user = userEvent.setup()
     render(<SwapSheet item={item()} currentName="Box Jump al cajón" onChoose={onChoose} onClose={vi.fn()} />)
@@ -36,7 +36,7 @@ describe('SwapSheet', () => {
     expect(onChoose).toHaveBeenCalledWith('Sprint en bici 6 seg')
   })
 
-  test('sin elegir nada distinto, el botón principal mantiene el ejercicio y solo cierra', async () => {
+  test('without choosing anything different, the main button keeps the exercise and only closes', async () => {
     const onChoose = vi.fn()
     const onClose = vi.fn()
     const user = userEvent.setup()
@@ -47,20 +47,20 @@ describe('SwapSheet', () => {
     expect(onChoose).not.toHaveBeenCalled()
   })
 
-  test('con el ejercicio ya cambiado se puede volver al original', async () => {
+  test('with the exercise already swapped you can go back to the original', async () => {
     const onChoose = vi.fn()
     const user = userEvent.setup()
     render(<SwapSheet item={item()} currentName="Sprint en bici 6 seg" onChoose={onChoose} onClose={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Cambiar Sprint en bici 6 seg' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Sprint en bici 6 seg/, pressed: true })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Volver a Box Jump al cajón' }))
-    const buttons = screen.getAllByRole('button', { name: 'Volver a Box Jump al cajón' }) // la opción y el botón principal
+    const buttons = screen.getAllByRole('button', { name: 'Volver a Box Jump al cajón' }) // the option and the main button
     expect(buttons).toHaveLength(2)
     await user.click(buttons[buttons.length - 1])
     expect(onChoose).toHaveBeenCalledWith('Box Jump al cajón')
   })
 
-  test('sin alternativas lo dice y solo ofrece cerrar', async () => {
+  test('without alternatives it says so and only offers to close', async () => {
     const onClose = vi.fn()
     const user = userEvent.setup()
     render(<SwapSheet item={item({ alternatives: [] })} currentName="Box Jump al cajón" onChoose={vi.fn()} onClose={onClose} />)
@@ -69,7 +69,7 @@ describe('SwapSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  test('Escape y tocar afuera cierran la hoja', async () => {
+  test('Escape and tapping outside close the bottom sheet', async () => {
     const onClose = vi.fn()
     const user = userEvent.setup()
     render(<SwapSheet item={item()} currentName="Box Jump al cajón" onChoose={vi.fn()} onClose={onClose} />)
@@ -78,7 +78,7 @@ describe('SwapSheet', () => {
   })
 })
 
-describe('cambiar desde el día', () => {
+describe('swapping from the day', () => {
   const draft = (): RoutineDraft => ({
     days: [{
       name: 'Lunes', title: 'Gym A',
@@ -104,7 +104,7 @@ describe('cambiar desde el día', () => {
     session = await repos.sessions.start(routine.id, tree.days[0].id)
   })
 
-  test('cambiar por una alternativa registra las series siguientes con el nombre de la alternativa', async () => {
+  test("swapping for an alternative logs the following sets under the alternative's name", async () => {
     await repos.sessions.logSet({ sessionId: session.id, itemId: squat.id, exerciseName: 'Back Squat', setNumber: 1, reps: 5, doneAt: new Date().toISOString() })
     const { user } = renderDay()
 
@@ -125,7 +125,7 @@ describe('cambiar desde el día', () => {
     expect(logs.find((l) => l.setNumber === 2)).toMatchObject({ exerciseName: 'Front Squat', exerciseKey: 'front squat' })
   })
 
-  test('volver al original desde la hoja o desde la tarjeta quita el cambio', async () => {
+  test('going back to the original from the bottom sheet or the card removes the swap', async () => {
     await repos.sessions.setOverrides(session.id, swap(session.overrides, squat.id, 'Front Squat'))
     const { user } = renderDay()
 
@@ -143,9 +143,9 @@ describe('cambiar desde el día', () => {
     expect(await card('Back Squat')).toBeInTheDocument()
   })
 
-  test('un ejercicio sin alternativas avisa que se pueden agregar en el editor', async () => {
+  test('an exercise without alternatives says they can be added in the editor', async () => {
     const { user } = renderDay()
-    await user.click(await screen.findByRole('button', { name: /Plancha/ })) // tarjeta compacta: se abre al tocarla
+    await user.click(await screen.findByRole('button', { name: /Plancha/ })) // compact card: it opens on tapping it
     await user.click(within(await card('Plancha')).getByRole('button', { name: 'Cambiar' }))
     expect(await screen.findByText('Este ejercicio no tiene alternativas. Podés agregarlas en el editor.')).toBeInTheDocument()
   })

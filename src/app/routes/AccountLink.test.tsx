@@ -42,10 +42,10 @@ const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 
 const paths = () => device.requests.map(r => r.path)
 
 function Location() {
-  return <div data-testid="ubicacion">{useLocation().pathname}</div>
+  return <div data-testid="location">{useLocation().pathname}</div>
 }
 
-/** La app abierta en el link: la dirección real tiene el token después del `#`. */
+/** The app opened at the link: the real address has the token after the `#`. */
 function open(token: string, { account, strict = false }: { account?: Account; strict?: boolean } = {}) {
   window.history.replaceState(null, '', token ? `/cuenta/link#${token}` : '/cuenta/link')
   const { accounts, api } = device.page(account?.id)
@@ -72,7 +72,7 @@ async function create(user: ReturnType<typeof open>['user'], username = 'beto', 
   await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 }
 
-test('la ruta /cuenta/link abre la página del link', async () => {
+test('the /cuenta/link route opens the link page', async () => {
   render(
     <ReposProvider repos={createRepos()}>
       <MemoryRouter useTransitions={false} initialEntries={['/cuenta/link']}>
@@ -83,7 +83,7 @@ test('la ruta /cuenta/link abre la página del link', async () => {
   expect(await screen.findByText(GONE)).toBeInTheDocument()
 })
 
-test('los campos tienen autocomplete username y new-password; en el link de contraseña el usuario va en un campo de solo lectura', async () => {
+test('the fields have username and new-password autocomplete; on the password link the username goes in a read-only field', async () => {
   const view = open(cloud.link('invite'))
   const username = await screen.findByLabelText('Usuario')
   expect(username).toHaveAttribute('name', 'username')
@@ -105,7 +105,7 @@ test('los campos tienen autocomplete username y new-password; en el link de cont
   expect(screen.getByLabelText('Contraseña nueva')).toHaveAttribute('name', 'new-password')
 })
 
-test.each([false, true])('lee el token, lo saca de la dirección y lo comprueba una vez (StrictMode: %s)', async strict => {
+test.each([false, true])('reads the token, removes it from the address and checks it once (StrictMode: %s)', async strict => {
   const token = cloud.link('invite')
   const { user } = open(token, { strict })
   expect(await screen.findByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument()
@@ -114,12 +114,12 @@ test.each([false, true])('lee el token, lo saca de la dirección y lo comprueba 
   expect(window.location.pathname).toBe('/cuenta/link')
   expect(paths()).toEqual(['/api/links/check'])
   expect(JSON.stringify([window.history.state, { ...localStorage }, { ...sessionStorage }])).not.toContain(token)
-  // el token sigue en memoria
+  // the token is still in memory
   await create(user)
   expect(await screen.findByText('Tu cuenta está lista')).toBeInTheDocument()
 })
 
-test('otro link con la página abierta reemplaza al anterior', async () => {
+test('another link with the page open replaces the previous one', async () => {
   open('no-existe')
   expect(await screen.findByText(GONE)).toBeInTheDocument()
   act(() => {
@@ -130,7 +130,7 @@ test('otro link con la página abierta reemplaza al anterior', async () => {
   expect(paths()).toEqual(['/api/links/check', '/api/links/check'])
 })
 
-test('otro link mientras el anterior se está comprobando: la respuesta del viejo no pisa al nuevo', async () => {
+test('another link while the previous one is being checked: the old response does not overwrite the new one', async () => {
   const ana = cloud.add('ana', PASSWORD)
   let release = () => {}
   const held = new Promise<void>(resolve => { release = resolve })
@@ -148,7 +148,7 @@ test('otro link mientras el anterior se está comprobando: la respuesta del viej
   expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument()
 })
 
-test('el link de contraseña de una cuenta que se volvió a crear ya no sirve', async () => {
+test('the password link of an account that was re-created no longer works', async () => {
   const ana = cloud.add('ana', PASSWORD)
   const token = cloud.link('reset', ana.id)
   cloud.recreate(ana.id)
@@ -156,7 +156,7 @@ test('el link de contraseña de una cuenta que se volvió a crear ya no sirve', 
   expect(await screen.findByText(GONE)).toBeInTheDocument()
 })
 
-test.each(['invite', 'owner'] as const)('link %s: crear muestra "Tu cuenta está lista" y no entra', async kind => {
+test.each(['invite', 'owner'] as const)('%s link: creating shows "Tu cuenta está lista" and does not sign in', async kind => {
   const { user } = open(cloud.link(kind))
   await create(user)
   expect(await screen.findByText('Tu cuenta está lista')).toBeInTheDocument()
@@ -168,55 +168,55 @@ test.each(['invite', 'owner'] as const)('link %s: crear muestra "Tu cuenta está
   expect(paths()).toEqual(['/api/links/check', '/api/links/use'])
 })
 
-test('en Safari de iPhone sin instalar explica Compartir → Agregar a inicio', async () => {
+test('on iPhone Safari without installing it explains "Compartir → Agregar a inicio"', async () => {
   nav.standalone = false
   const { user } = open(cloud.link('invite'))
   await create(user)
   expect(await screen.findByText(INSTALL)).toHaveTextContent('Instalá la app')
 })
 
-test('fuera de Safari de iPhone dice que ya puede entrar y cómo instalarla en el iPhone', async () => {
+test('outside iPhone Safari it says you can sign in now and how to install it on the iPhone', async () => {
   const { user } = open(cloud.link('invite'))
   await create(user)
   expect(await screen.findByText(INSTALL)).toHaveTextContent('Ya podés entrar')
 })
 
-test('sin cuenta, "Entrar acá" lleva a Entrar', async () => {
+test('signed out, "Entrar acá" leads to "Entrar"', async () => {
   const { user } = open(cloud.link('invite'))
   await create(user)
   await user.click(await screen.findByRole('link', { name: 'Entrar acá' }))
-  expect(screen.getByTestId('ubicacion').textContent).toBe('/')
+  expect(screen.getByTestId('location').textContent).toBe('/')
 })
 
-describe('sin cuenta, siempre hay un enlace a Entrar', () => {
-  const entrar = () => screen.getByRole('link', { name: 'Entrar' })
+describe('signed out, there is always a link to "Entrar"', () => {
+  const signIn = () => screen.getByRole('link', { name: 'Entrar' })
 
-  test('mientras comprueba el link, con el formulario y si ya no sirve', async () => {
+  test('while checking the link, with the form and if it no longer works', async () => {
     let release!: () => void
     device.beforeServer = () => new Promise<void>(resolve => { release = resolve })
     open(cloud.link('invite'))
     expect(await screen.findByText('Comprobando el link…')).toBeInTheDocument()
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
     await waitFor(() => expect(release).toBeDefined())
     release()
     await screen.findByRole('button', { name: 'Crear cuenta' })
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
     cleanup()
 
     device.beforeServer = undefined
     open('no-existe')
     await screen.findByText(GONE)
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
   })
 
-  test('si no se pudo comprobar', async () => {
+  test('if it could not be checked', async () => {
     device.online = false
     open(cloud.link('invite'))
     await screen.findByRole('button', { name: 'Reintentar' })
-    expect(entrar()).toHaveAttribute('href', '/')
+    expect(signIn()).toHaveAttribute('href', '/')
   })
 
-  test('con una cuenta activa no: está la barra', async () => {
+  test('not with an active account: the navigation bar is there', async () => {
     const ana = cloud.add('ana', PASSWORD)
     setActiveAccount(ana)
     open(cloud.link('invite'), { account: ana })
@@ -225,11 +225,11 @@ describe('sin cuenta, siempre hay un enlace a Entrar', () => {
   })
 })
 
-describe('con datos cargados sin cuenta', () => {
+describe('with data entered as a guest', () => {
   const FIRST = 'Entrá primero acá, para sumar a tu cuenta lo que ya cargaste en Safari. Después instalá la app: Compartir → Agregar a inicio.'
   const guestData = () => createRepos().routines.importDraft(sampleDraft(), 'Mía')
 
-  test('en Safari sin instalar pide entrar ahí antes de instalar, apenas se crea la cuenta', async () => {
+  test('on Safari without installing it asks you to sign in there before installing, as soon as the account is created', async () => {
     nav.standalone = false
     await guestData()
     const { user } = open(cloud.link('invite'))
@@ -238,7 +238,7 @@ describe('con datos cargados sin cuenta', () => {
     expect(screen.getByRole('status')).toHaveTextContent(FIRST)
   })
 
-  test('fuera de Safari, el texto de siempre', async () => {
+  test('outside Safari, the usual text', async () => {
     await guestData()
     const { user } = open(cloud.link('invite'))
     await create(user)
@@ -246,7 +246,7 @@ describe('con datos cargados sin cuenta', () => {
     expect(screen.queryByText(FIRST)).not.toBeInTheDocument()
   })
 
-  test('con otra cuenta activa, el texto de siempre', async () => {
+  test('with another account active, the usual text', async () => {
     nav.standalone = false
     await guestData()
     const ana = cloud.add('ana', PASSWORD)
@@ -257,7 +257,7 @@ describe('con datos cargados sin cuenta', () => {
     expect(screen.queryByText(FIRST)).not.toBeInTheDocument()
   })
 
-  test('en un link de contraseña no cambia', async () => {
+  test('on a password link it does not change', async () => {
     nav.standalone = false
     await guestData()
     const { user } = open(cloud.link('reset', cloud.add('ana', PASSWORD).id))
@@ -268,7 +268,7 @@ describe('con datos cargados sin cuenta', () => {
   })
 })
 
-test('ningún texto del link manda a Mis rutinas', async () => {
+test('no text on the link page sends you to "Mis rutinas"', async () => {
   nav.standalone = false
   const { user } = open(cloud.link('invite'))
   await create(user)
@@ -277,7 +277,7 @@ test('ningún texto del link manda a Mis rutinas', async () => {
   expect(document.body).not.toHaveTextContent('Mis rutinas')
 })
 
-test('con otra cuenta activa dice que primero hay que salir', async () => {
+test('with another account active it says you have to sign out first', async () => {
   const ana = cloud.add('ana', PASSWORD)
   setActiveAccount(ana)
   const { user } = open(cloud.link('invite'), { account: ana })
@@ -288,7 +288,7 @@ test('con otra cuenta activa dice que primero hay que salir', async () => {
   expect(activeAccount()?.id).toBe(ana.id)
 })
 
-describe('link de contraseña', () => {
+describe('password link', () => {
   const NEXT = 'otra clave bien larga'
 
   async function change(user: ReturnType<typeof open>['user'], password = NEXT) {
@@ -296,7 +296,7 @@ describe('link de contraseña', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
   }
 
-  test('muestra el usuario fijo y pide solo la nueva', async () => {
+  test('shows the fixed username and asks only for the new one', async () => {
     const ana = cloud.add('ana', PASSWORD)
     const { user } = open(cloud.link('reset', ana.id))
     expect(await screen.findByLabelText('Usuario')).toHaveValue('ana')
@@ -310,7 +310,7 @@ describe('link de contraseña', () => {
     expect(screen.getByRole('link', { name: 'Entrar acá' })).toHaveAttribute('href', '/')
   })
 
-  test('con esa misma cuenta activa, al terminar sincroniza: Cuenta pide la contraseña nueva enseguida', async () => {
+  test('with that same account active, it syncs when done: "Cuenta" asks for the new password right away', async () => {
     const ana = cloud.add('ana', PASSWORD)
     await device.page().accounts.login('ana', PASSWORD)
     setActiveAccount(ana)
@@ -324,7 +324,7 @@ describe('link de contraseña', () => {
   test.each([
     ['ana', 'Entrar acá'],
     ['beto', 'Ir a Cuenta'],
-  ])('de ana con %s activa ofrece "%s"', async (active, name) => {
+  ])('ana\'s link with %s active offers "%s"', async (active, name) => {
     const ana = cloud.add('ana', PASSWORD)
     const other = active === 'ana' ? ana : cloud.add(active, PASSWORD)
     setActiveAccount(other)
@@ -339,7 +339,7 @@ test.each([
   ['beto!', PASSWORD, /de 3 a 30 caracteres/],
   ['ana', PASSWORD, 'Ese usuario ya existe. Elegí otro.'],
   ['beto', 'corta', 'La contraseña tiene que tener 10 caracteres o más.'],
-])('usuario repetido o clave débil (%s): muestra el texto y deja corregir', async (username, password, text) => {
+])('taken username or weak password (%s): shows the text and lets you fix it', async (username, password, text) => {
   cloud.add('ana', PASSWORD)
   const { user } = open(cloud.link('invite'))
   await create(user, username, password)
@@ -353,7 +353,7 @@ test.each([
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test.each(['no-existe', ''])('link que no sirve o sin token (%o)', async token => {
+test.each(['no-existe', ''])('a link that does not work or has no token (%o)', async token => {
   open(token)
   expect(await screen.findByText(GONE)).toBeInTheDocument()
   expect(screen.getByText(TRY)).toBeInTheDocument()
@@ -361,7 +361,7 @@ test.each(['no-existe', ''])('link que no sirve o sin token (%o)', async token =
   expect(paths()).toEqual(token ? ['/api/links/check'] : [])
 })
 
-test('un link que deja de servir entre comprobarlo y usarlo muestra lo mismo', async () => {
+test('a link that stops working between checking and using it shows the same', async () => {
   const token = cloud.link('invite')
   const { user } = open(token)
   await fill(user, 'beto')
@@ -373,7 +373,7 @@ test('un link que deja de servir entre comprobarlo y usarlo muestra lo mismo', a
   expect(cloud.find('beto')).toBeUndefined()
 })
 
-test('sin señal al comprobarlo: deja reintentar', async () => {
+test('offline while checking it: lets you retry', async () => {
   device.online = false
   const { user } = open(cloud.link('invite'))
   expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión. Probá de nuevo cuando tengas señal.')
@@ -383,7 +383,7 @@ test('sin señal al comprobarlo: deja reintentar', async () => {
   expect(await screen.findByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument()
 })
 
-test('sin señal al crear: avisa, conserva el usuario y deja reintentar', async () => {
+test('offline while creating: it warns, keeps the username and lets you retry', async () => {
   const { user } = open(cloud.link('invite'))
   await fill(user, 'beto')
   device.online = false
@@ -396,7 +396,7 @@ test('sin señal al crear: avisa, conserva el usuario y deja reintentar', async 
   expect(await screen.findByText('Tu cuenta está lista')).toBeInTheDocument()
 })
 
-test('dos toques en Crear cuenta hacen un solo pedido', async () => {
+test('two taps on "Crear cuenta" make a single request', async () => {
   const { user } = open(cloud.link('invite'))
   await fill(user, 'beto')
   const form = screen.getByRole('button', { name: 'Crear cuenta' }).closest('form')!

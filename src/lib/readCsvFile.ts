@@ -1,8 +1,8 @@
 export const BROKEN_ACCENTS_MESSAGE = 'No pude leer las tildes del archivo. Guardalo como CSV UTF-8 y volvé a elegirlo.'
 
 /**
- * Lee un archivo de texto como UTF-8; si no es UTF-8 válido (Excel en español guarda en Windows-1252),
- * lo lee como Windows-1252. Si igual quedan caracteres de reemplazo (U+FFFD), lanza el mensaje para el usuario.
+ * Reads a text file as UTF-8; if it is not valid UTF-8 (Excel in Spanish saves in Windows-1252),
+ * it reads it as Windows-1252. If replacement characters (U+FFFD) remain anyway, it throws the message for the user.
  */
 export async function readCsvFile(file: Blob): Promise<string> {
   const bytes = await file.arrayBuffer()

@@ -31,7 +31,7 @@ function GoalForm({ current }: { current?: number }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const saving = useSaving()
-  // sin tocar, muestra el vigente; lo que llegue de otro lado no pisa lo escrito
+  // untouched, it shows the current one; what arrives from elsewhere does not overwrite what was typed
   const [typed, setTyped] = useState<string>()
   const [invalid, setInvalid] = useState(false)
   const text = typed ?? (current === undefined ? '' : formatInt(current))
@@ -42,11 +42,11 @@ function GoalForm({ current }: { current?: number }) {
     setInvalid(false)
   }
 
-  /** Vale desde el día en que se guarda. Sin `kcal`, sin objetivo. */
+  /** It applies from the day it is saved. Without `kcal`, no goal. */
   const save = (kcal?: number) =>
     saving.run(async () => {
       await repo.setGoal(localDay(new Date()), kcal)
-      // como la flecha: el objetivo no es una anotación, así que si toca volver a hoy, se vuelve
+      // like the arrow: the goal is not a log entry, so if it is time to go back to today, we go back
       return () => (stepsBack(state) > 0 ? navigate(-1) : navigate('/comida', { replace: true }))
     })
 
@@ -74,15 +74,15 @@ function GoalForm({ current }: { current?: number }) {
               onChange={(e) => change(e.target.value)}
               onFocus={(e) => e.target.select()}
               aria-invalid={invalid}
-              aria-describedby={invalid ? 'objetivo-error' : undefined}
-              // la línea dice dónde escribir cuando está vacío
+              aria-describedby={invalid ? 'goal-error' : undefined}
+              // the underline shows where to type when it is empty
               className="w-full min-w-0 border-b-2 border-line2 bg-transparent text-center font-display text-[56px] font-bold leading-none text-fg aria-[invalid=true]:border-warn"
             />
             <span aria-hidden="true" className="text-muted">kcal por día</span>
           </div>
           <StepButton label="50 más" more disabled={more === undefined} onClick={() => change(more!)} />
         </div>
-        {invalid && <p id="objetivo-error" role="alert" className="m-0 text-center text-sm text-warn">{GOAL_ERROR}</p>}
+        {invalid && <p id="goal-error" role="alert" className="m-0 text-center text-sm text-warn">{GOAL_ERROR}</p>}
       </div>
       <p className="m-0 text-[15px] text-soft">Poné el número que te dio tu nutricionista o el que ya venís usando. La app no lo calcula ni lo recomienda.</p>
       <p className="m-0 text-[15px] text-muted">Vale desde hoy. Los días anteriores quedan con el objetivo que tenían.</p>

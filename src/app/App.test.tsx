@@ -7,7 +7,7 @@ import { App } from './App'
 
 const ana = { id: 'a1', username: 'ana', isOwner: false }
 
-// con cuenta: sin ella solo se ve Entrar (`SignIn.test.tsx`)
+// with an account: without one only "Entrar" is shown (`SignIn.test.tsx`)
 const at = (path: string) =>
   render(
     <CloudProvider account={ana}>
@@ -19,7 +19,7 @@ const at = (path: string) =>
     </CloudProvider>,
   )
 
-test('la navegación inferior lleva a cada sección', async () => {
+test('the bottom navigation leads to "Mis rutinas"', async () => {
   const user = userEvent.setup()
   at('/')
   await user.click(screen.getByRole('link', { name: 'Mis rutinas' }))
@@ -28,7 +28,7 @@ test('la navegación inferior lleva a cada sección', async () => {
 })
 
 test.each([['/rutinas/agregar', 'Agregar rutina'], ['/rutinas/agregar/', 'Agregar rutina'], ['/cuenta', 'Cuenta'], ['/cuenta/', 'Cuenta']])(
-  '%s tiene su pantalla, con volver a Mis rutinas y sin barra',
+  '%s has its own screen, with a link back to "Mis rutinas" and no navigation bar',
   (path, title) => {
     at(path)
     expect(screen.getByRole('heading', { name: title, level: 1 })).toBeInTheDocument()
@@ -37,12 +37,12 @@ test.each([['/rutinas/agregar', 'Agregar rutina'], ['/rutinas/agregar/', 'Agrega
   },
 )
 
-test('en la página del link se sigue viendo la barra', () => {
+test('the navigation bar still shows on the link page', () => {
   at('/cuenta/link')
   expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
 })
 
-test.each(['/cuenta/link', '/cuenta/link/'])('sin cuenta, %s muestra la página del link y sin barra', async path => {
+test.each(['/cuenta/link', '/cuenta/link/'])('signed out, %s shows the link page without the navigation bar', async path => {
   render(
     <ReposProvider>
       <MemoryRouter useTransitions={false} initialEntries={[path]}>
@@ -54,7 +54,7 @@ test.each(['/cuenta/link', '/cuenta/link/'])('sin cuenta, %s muestra la página 
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
 })
 
-test('Progreso está entre Comida y Mis rutinas', async () => {
+test('Progress sits between Food and "Mis rutinas"', async () => {
   const user = userEvent.setup()
   at('/')
   const tabs = within(screen.getByRole('navigation', { name: 'Secciones' })).getAllByRole('link')

@@ -8,8 +8,8 @@ function onVisibility(listener: () => void) {
 }
 
 /**
- * Aplica sola la versión en espera. `ready`: se puede recargar ahora (`undefined`: todavía no se sabe).
- * Solo con la página a la vista: aplicarla recarga también las otras pestañas. Si falla no insiste.
+ * Applies the waiting version by itself. `ready`: it can reload now (`undefined`: not known yet).
+ * Only with the page on view: applying it also reloads the other tabs. If it fails it does not insist.
  */
 export function usePendingUpdate(ready: boolean | undefined): void {
   const state = useUpdateState()

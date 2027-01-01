@@ -19,7 +19,7 @@ function freezeAt(iso: string) {
 }
 
 describe('RoutineRepo', () => {
-  test('importDraft guarda días e ítems en orden, con ids y fechas, y deja una sola rutina activa', async () => {
+  test('importDraft saves days and items in order, with ids and dates, and leaves a single active routine', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const first = await routines.importDraft(sampleDraft(), 'Rutina 5 días', 6)
 
@@ -55,19 +55,19 @@ describe('RoutineRepo', () => {
     expect((await routines.getTree(first.id))?.routine.isActive).toBe(false)
   })
 
-  test('countDays cuenta los días de cada rutina', async () => {
+  test('countDays counts the days of each routine', async () => {
     expect(await routines.countDays()).toEqual({})
     const a = await routines.importDraft(sampleDraft(), 'A')
     const b = await routines.importDraft({ days: [{ name: 'Viernes', items: [] }] }, 'B')
     expect(await routines.countDays()).toEqual({ [a.id]: 2, [b.id]: 1 })
   })
 
-  test('getActiveTree y getTree devuelven undefined si no existe', async () => {
+  test('getActiveTree and getTree return undefined if it does not exist', async () => {
     expect(await routines.getActiveTree()).toBeUndefined()
     expect(await routines.getTree('no-existe')).toBeUndefined()
   })
 
-  test('activate desactiva la anterior y renueva activatedAt', async () => {
+  test('activate deactivates the previous one and renews activatedAt', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const a = await routines.importDraft(sampleDraft(), 'A')
     freezeAt('2026-10-21T10:00:00.000Z')
@@ -81,7 +81,7 @@ describe('RoutineRepo', () => {
     expect((await routines.getTree(b.id))?.routine).toMatchObject({ isActive: false, updatedAt: '2026-10-22T10:00:00.000Z' })
   })
 
-  test('activate sobre la rutina que ya está activa no reinicia su semana', async () => {
+  test('activate on the routine that is already active does not restart its week', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const a = await routines.importDraft(sampleDraft(), 'A')
     freezeAt('2026-10-25T10:00:00.000Z')
@@ -89,13 +89,13 @@ describe('RoutineRepo', () => {
     expect((await routines.getActiveTree())?.routine.activatedAt).toBe('2026-10-20T10:00:00.000Z')
   })
 
-  test('activate con una rutina inexistente falla y no cambia la activa', async () => {
+  test('activate with a nonexistent routine fails and does not change the active one', async () => {
     const a = await routines.importDraft(sampleDraft(), 'A')
     await expect(routines.activate('no-existe')).rejects.toThrow('La rutina no existe')
     expect((await routines.getActiveTree())?.routine.id).toBe(a.id)
   })
 
-  test('setWeek guarda la semana y, solo si se pasa, el corte', async () => {
+  test('setWeek saves the week and, only if passed, the cutoff', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const r = await routines.importDraft(sampleDraft(), 'A', 6)
 
@@ -113,7 +113,7 @@ describe('RoutineRepo', () => {
     await expect(routines.setWeek('no-existe', 2)).rejects.toThrow('La rutina no existe')
   })
 
-  test('importDraft pone la semana 1 solo si la rutina usa semanas', async () => {
+  test('importDraft sets week 1 only if the routine uses weeks', async () => {
     expect('currentWeek' in (await routines.importDraft(sampleDraft(), 'sin semanas'))).toBe(false)
     expect((await routines.importDraft(sampleDraft(), 'con duración', 6)).currentWeek).toBe(1)
     const weekly = sampleDraft()
@@ -122,7 +122,7 @@ describe('RoutineRepo', () => {
     expect((await routines.getTree(r.id))?.routine.currentWeek).toBe(1)
   })
 
-  test('volver a una rutina conserva su semana y su corte', async () => {
+  test('going back to a routine keeps its week and its cutoff', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const a = await routines.importDraft(sampleDraft(), 'A', 6)
     await routines.setWeek(a.id, 3, '2026-10-20T09:00:00.000Z')
@@ -133,7 +133,7 @@ describe('RoutineRepo', () => {
     expect((await routines.getTree(a.id))?.routine).toMatchObject({ currentWeek: 3, weekCutAt: '2026-10-20T09:00:00.000Z' })
   })
 
-  test('setDuration fija y quita la duración en semanas', async () => {
+  test('setDuration sets and removes the duration in weeks', async () => {
     const r = await routines.importDraft(sampleDraft(), 'A')
     await routines.setDuration(r.id, 8)
     expect((await routines.getTree(r.id))?.routine.durationWeeks).toBe(8)
@@ -143,7 +143,7 @@ describe('RoutineRepo', () => {
     expect('durationWeeks' in after).toBe(false)
   })
 
-  test('remove borra días e ítems y conserva sesiones y series', async () => {
+  test('remove deletes days and items and keeps sessions and sets', async () => {
     const keep = await routines.importDraft(sampleDraft(), 'Se queda')
     const gone = await routines.importDraft(sampleDraft(), 'Se va')
     const goneTree = (await routines.getTree(gone.id))!
@@ -163,7 +163,7 @@ describe('RoutineRepo', () => {
     expect(await db.setLogs.count()).toBe(1)
   })
 
-  /** Una guardada con un entrenamiento terminado y otra rutina en uso. */
+  /** A saved routine with a finished workout and another routine in use. */
   async function savedWithHistory() {
     const gone = await routines.importDraft(sampleDraft(), 'Se va')
     const tree = (await routines.getTree(gone.id))!
@@ -180,7 +180,7 @@ describe('RoutineRepo', () => {
   })
   const deleted = async () => (await db.outbox.toArray()).filter(o => o.op === 'delete').map(o => o.table).sort()
 
-  test('removeSaved borra una guardada, anota los borrados y no toca los entrenamientos', async () => {
+  test('removeSaved deletes a saved one, records the deletions and does not touch the workouts', async () => {
     const { gone, keep } = await savedWithHistory()
     const before = await trainings()
     expect(before.one).toHaveLength(1)
@@ -193,21 +193,21 @@ describe('RoutineRepo', () => {
     expect(await trainings()).toEqual(before)
   })
 
-  test('removeSaved no borra la activa', async () => {
+  test('removeSaved does not delete the active one', async () => {
     const { keep } = await savedWithHistory()
     expect(await routines.removeSaved(keep.id)).toBe('active')
     expect(await db.routines.count()).toBe(2)
     expect(await db.routineDays.count()).toBe(4)
   })
 
-  test('removeSaved no borra nada con una sesión abierta, aunque sea de otra rutina', async () => {
+  test('removeSaved deletes nothing with an open session, even if it belongs to another routine', async () => {
     const { gone, keep } = await savedWithHistory()
     await sessions.start(keep.id, (await routines.getTree(keep.id))!.days[0].id)
     await expect(routines.removeSaved(gone.id)).rejects.toBeInstanceOf(OpenSessionError)
     expect(await db.routines.count()).toBe(2)
   })
 
-  test('removeSaved de una que no existe no hace nada', async () => {
+  test('removeSaved of one that does not exist does nothing', async () => {
     await savedWithHistory()
     const outbox = await db.outbox.toArray()
     expect(await routines.removeSaved('no-existe')).toBe('removed')
@@ -216,7 +216,7 @@ describe('RoutineRepo', () => {
     expect(await deleted()).toEqual([])
   })
 
-  test('getItem devuelve el ítem y updateItem lo modifica conservando createdAt', async () => {
+  test('getItem returns the item and updateItem changes it keeping createdAt', async () => {
     freezeAt('2026-10-20T10:00:00.000Z')
     const r = await routines.importDraft(sampleDraft(), 'A')
     const item = (await routines.getTree(r.id))!.days[0].items[2]
@@ -231,13 +231,13 @@ describe('RoutineRepo', () => {
     })
   })
 
-  test('updateItem de un ítem inexistente falla', async () => {
+  test('updateItem of a nonexistent item fails', async () => {
     const r = await routines.importDraft(sampleDraft(), 'A')
     const item = (await routines.getTree(r.id))!.days[0].items[0]
     await expect(routines.updateItem({ ...item, id: 'fantasma' })).rejects.toThrow('El ejercicio no existe')
   })
 
-  test('addItem inserta en la posición pedida y renumera sin huecos', async () => {
+  test('addItem inserts at the requested position and renumbers without gaps', async () => {
     const r = await routines.importDraft(sampleDraft(), 'A')
     const day = (await routines.getTree(r.id))!.days[0]
     const added = await routines.addItem(day.id, { block: 'Fuerza', name: 'Peso Muerto', sets: 3, reps: '5', alternatives: [] }, 1)
@@ -254,7 +254,7 @@ describe('RoutineRepo', () => {
     expect((await routines.getTree(r.id))!.days[0].items.map(i => i.position)).toEqual([0, 1, 2, 3, 4, 5])
   })
 
-  test('removeItem quita el ejercicio y renumera', async () => {
+  test('removeItem removes the exercise and renumbers', async () => {
     const r = await routines.importDraft(sampleDraft(), 'A')
     const items = (await routines.getTree(r.id))!.days[0].items
     await routines.removeItem(items[0].id)
@@ -263,7 +263,7 @@ describe('RoutineRepo', () => {
     expect(await routines.getItem(items[0].id)).toBeUndefined()
   })
 
-  test('moveItem reordena posiciones del día sin huecos ni repetidos', async () => {
+  test("moveItem reorders the day's positions without gaps or repeats", async () => {
     const r = await routines.importDraft(sampleDraft(), 'A')
     const [a, b, c] = (await routines.getTree(r.id))!.days[0].items
     const names = async () => (await routines.getTree(r.id))!.days[0].items.map(i => [i.name, i.position])
@@ -277,7 +277,7 @@ describe('RoutineRepo', () => {
     await routines.moveItem(b.id, -5)
     expect(await names()).toEqual([['Box Jump', 0], ['Press Militar', 1], ['Back Squat', 2]])
 
-    // el otro día no se toca
+    // the other day is not touched
     expect((await routines.getTree(r.id))!.days[1].items.map(i => i.position)).toEqual([0, 1])
   })
 })

@@ -16,11 +16,11 @@ import { CURSOR_KEY, nextStamp, SERVER_KEY, SYNCED_TABLES, trackDelete, trackPut
 
 let server: FakeServer
 let iphone: Device
-let compu: Device
+let computer: Device
 
 const T0 = Date.parse('2026-12-26T12:00:00.000Z')
 const MIN = 60_000
-/** Cada dispositivo puede tener el reloj corrido; el tiempo real avanza con `later`. */
+/** Each device may have a skewed clock; real time advances with `later`. */
 let real = T0
 const at = (skew = 0) => vi.setSystemTime(new Date(real + skew))
 const later = (ms = MIN) => {
@@ -34,11 +34,11 @@ beforeEach(async () => {
   at()
   server = createFakeServer()
   iphone = createDevice('iphone', server)
-  compu = createDevice('compu', server)
+  computer = createDevice('computer', server)
   await clearDevice(iphone)
-  await clearDevice(compu)
+  await clearDevice(computer)
   await connect(iphone)
-  await connect(compu)
+  await connect(computer)
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -50,28 +50,28 @@ const sync = async (device: Device) => {
   return syncNow(device.db, device.api)
 }
 
-/** Sincroniza alternando hasta que ninguno tenga nada pendiente. */
+/** Syncs alternately until neither has anything pending. */
 async function settle(): Promise<void> {
   for (let round = 0; round < 6; round++) {
     expect(await sync(iphone)).toBe('ok')
-    expect(await sync(compu)).toBe('ok')
-    if ((await iphone.db.outbox.count()) + (await compu.db.outbox.count()) === 0) {
+    expect(await sync(computer)).toBe('ok')
+    if ((await iphone.db.outbox.count()) + (await computer.db.outbox.count()) === 0) {
       expect(await sync(iphone)).toBe('ok')
       return
     }
   }
-  throw new Error('no se estabiliza')
+  throw new Error('it does not stabilize')
 }
 
 async function expectSame(): Promise<void> {
-  const [a, b] = [await snapshot(iphone), await snapshot(compu)]
+  const [a, b] = [await snapshot(iphone), await snapshot(computer)]
   expect(a).toEqual(b)
   for (const table of SYNCED_TABLES) expect(a[table]).toEqual(server.live(table))
 }
 
 const sets = async (device: Device) => (await device.db.setLogs.toArray()).sort((a, b) => a.setNumber - b.setNumber)
 
-/** Al sumar una tabla las claves cambian de nombre: lo guardado pasa a ser de la versión anterior. */
+/** On adding a table the keys are renamed: what was stored now belongs to the previous version. */
 async function updateApp(device: Device) {
   for (const key of [CURSOR_KEY, SERVER_KEY]) {
     const value = await device.meta.get(key)
@@ -81,8 +81,8 @@ async function updateApp(device: Device) {
   }
 }
 
-describe('syncNow entre dos dispositivos', () => {
-  test('lo hecho en uno aparece en el otro: rutina, sesión, series, cambios y cierre', async () => {
+describe('syncNow between two devices', () => {
+  test('what was done on one shows up on the other: routine, session, sets, changes and closing', async () => {
     const { tree, session, routine } = await startWorkout(iphone)
     const [squat, jump, press] = tree.days[0].items
     await tick(iphone, session.id, squat.id, 1, { weightKg: 72.5 })
@@ -90,13 +90,13 @@ describe('syncNow entre dos dispositivos', () => {
     await iphone.sessions.setOverrides(session.id, { swaps: { [squat.id]: 'Front Squat' }, joins: [[jump.id, press.id]] })
     await settle()
     await expectSame()
-    expect((await compu.sessions.getOpen())?.id).toBe(session.id)
-    expect((await compu.routines.getActiveTree())?.routine.id).toBe(routine.id)
+    expect((await computer.sessions.getOpen())?.id).toBe(session.id)
+    expect((await computer.routines.getActiveTree())?.routine.id).toBe(routine.id)
 
     later()
-    await compu.sessions.finish(session.id, { heelPain: 2, kneePain: 0, notes: 'Bien' })
-    await compu.routines.updateItem({ ...squat, name: 'Sentadilla' })
-    await compu.routines.removeItem(press.id)
+    await computer.sessions.finish(session.id, { heelPain: 2, kneePain: 0, notes: 'Bien' })
+    await computer.routines.updateItem({ ...squat, name: 'Sentadilla' })
+    await computer.routines.removeItem(press.id)
     await settle()
     await expectSame()
     expect(await iphone.sessions.getOpen()).toBeUndefined()
@@ -106,7 +106,7 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await iphone.db.setLogs.count()).toBe(2)
   })
 
-  test('si se pierde la respuesta después de guardar, el reintento deja todo igual y sin duplicados', async () => {
+  test('if the response is lost after saving, the retry leaves everything the same and without duplicates', async () => {
     const { tree, session } = await startWorkout(iphone)
     await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     iphone.api.faults = ['after']
@@ -117,19 +117,19 @@ describe('syncNow entre dos dispositivos', () => {
 
     await settle()
     await expectSame()
-    expect(await compu.db.setLogs.count()).toBe(1)
-    expect(await compu.db.sessions.count()).toBe(1)
-    expect(await compu.db.routines.count()).toBe(1)
+    expect(await computer.db.setLogs.count()).toBe(1)
+    expect(await computer.db.sessions.count()).toBe(1)
+    expect(await computer.db.routines.count()).toBe(1)
   })
 
-  test('una edición hecha durante el envío sigue pendiente y no la pisa la respuesta', async () => {
+  test('an edit made during the send stays pending and the response does not overwrite it', async () => {
     const { tree, session } = await startWorkout(iphone)
     const log = await tick(iphone, session.id, tree.days[0].items[0].id, 1, { weightKg: 60 })
     let edited = false
     iphone.api.afterServer = async () => {
       if (edited) return
       edited = true
-      iphone.api.faults = ['before'] // y el pedido siguiente de la misma corrida no sale
+      iphone.api.faults = ['before'] // and the next request of the same run does not go out
       later(1000)
       await iphone.sessions.updateSet({ ...log, weightKg: 80 })
     }
@@ -140,28 +140,28 @@ describe('syncNow entre dos dispositivos', () => {
     iphone.api.afterServer = undefined
     await settle()
     await expectSame()
-    expect((await sets(compu))[0].weightKg).toBe(80)
+    expect((await sets(computer))[0].weightKg).toBe(80)
   })
 
-  test('con el reloj del iPhone 10 minutos atrasado, editar ahí un dato que vino de la compu queda en los dos', async () => {
+  test('with the iPhone clock 10 minutes behind, editing there a value that came from the computer stays on both', async () => {
     at(0)
-    const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+    const routine = await computer.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     later(1000)
     at(-10 * MIN)
     await iphone.routines.setDuration(routine.id, 8)
     await settle()
     await expectSame()
-    expect((await compu.db.routines.get(routine.id))?.durationWeeks).toBe(8)
+    expect((await computer.db.routines.get(routine.id))?.durationWeeks).toBe(8)
   })
 
-  test('la semana elegida, el corte y la semana de cada entrenamiento viajan, y una fila sin ellos sigue valiendo', async () => {
+  test("the chosen week, the cutoff and each workout's week travel, and a row without them is still valid", async () => {
     const { routine, tree, session } = await startWorkout(iphone)
     await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     await iphone.sessions.finish(session.id, {})
     await settle()
-    expect('currentWeek' in (await compu.db.routines.get(routine.id))!).toBe(false)
-    expect('week' in (await compu.db.sessions.get(session.id))!).toBe(false)
+    expect('currentWeek' in (await computer.db.routines.get(routine.id))!).toBe(false)
+    expect('week' in (await computer.db.sessions.get(session.id))!).toBe(false)
 
     later()
     await iphone.routines.setDuration(routine.id, 6)
@@ -172,15 +172,15 @@ describe('syncNow entre dos dispositivos', () => {
     await settle()
     await expectSame()
     const expected = { currentWeek: 3, weekCutAt: '2026-12-20T00:00:00.000Z' }
-    expect(await compu.db.routines.get(routine.id)).toMatchObject(expected)
+    expect(await computer.db.routines.get(routine.id)).toMatchObject(expected)
     expect(server.live('routines')[0]).toMatchObject(expected)
-    expect((await compu.db.sessions.get(next.id))?.week).toBe(3)
+    expect((await computer.db.sessions.get(next.id))?.week).toBe(3)
   })
 
-  test('un entrenamiento que llega tarde de otro dispositivo cuenta para la semana que trae', async () => {
-    const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina', 4)
+  test('a workout that arrives late from another device counts for the week it carries', async () => {
+    const routine = await computer.routines.importDraft(sampleDraft(), 'Rutina', 4)
     await settle()
-    const tree = (await compu.routines.getTree(routine.id))!
+    const tree = (await computer.routines.getTree(routine.id))!
     const train = async (device: Device, day: number) => {
       later()
       const session = await device.sessions.start(routine.id, tree.days[day].id)
@@ -188,15 +188,15 @@ describe('syncNow entre dos dispositivos', () => {
       later()
       await device.sessions.finish(session.id, {})
     }
-    await train(iphone, 0) // sin señal todavía
-    await train(compu, 1)
-    const complete = async () => weekCompletedAt(tree, await compu.sessions.listFinished(routine.id), 1)
+    await train(iphone, 0) // still offline
+    await train(computer, 1)
+    const complete = async () => weekCompletedAt(tree, await computer.sessions.listFinished(routine.id), 1)
     expect(await complete()).toBeUndefined()
     await settle()
     expect(await complete()).toBeDefined()
   })
 
-  test('las dos sesiones abiertas: la que cierra la sincronización queda con la semana que se veía', async () => {
+  test('both sessions open: the one closed by sync keeps the week that was shown', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina', 6)
     await settle()
     const tree = (await iphone.routines.getTree(routine.id))!
@@ -204,14 +204,14 @@ describe('syncNow entre dos dispositivos', () => {
     const older = await iphone.sessions.start(routine.id, tree.days[0].id)
     await tick(iphone, older.id, tree.days[0].items[0].id, 1)
     later()
-    await compu.routines.setWeek(routine.id, 4)
-    await compu.sessions.start(routine.id, tree.days[1].id)
+    await computer.routines.setWeek(routine.id, 4)
+    await computer.sessions.start(routine.id, tree.days[1].id)
     await settle()
     await expectSame()
-    expect((await compu.db.sessions.get(older.id))?.week).toBe(4)
+    expect((await computer.db.sessions.get(older.id))?.week).toBe(4)
   })
 
-  test('sin semana elegida, las dos viejas que se cierran quedan con la misma propuesta', async () => {
+  test('without a chosen week, the two old ones being closed get the same proposed week', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await iphone.routines.setDuration(routine.id, 6)
     await settle()
@@ -226,7 +226,7 @@ describe('syncNow entre dos dispositivos', () => {
       await tick(iphone, id, tree.days[0].items[0].id, 1)
     }
     await settleSync()
-    // sin sesiones hechas antes, la propuesta es la 1 para las dos, aunque al cerrar la primera ya haya una
+    // with no sessions done before, the proposed week is 1 for both, even if on closing the first there is already one
     expect([(await iphone.db.sessions.get('a'))?.week, (await iphone.db.sessions.get('b'))?.week]).toEqual([1, 1])
 
     async function settleSync() {
@@ -235,14 +235,14 @@ describe('syncNow entre dos dispositivos', () => {
     }
   })
 
-  test('la semana 1 que deja "Empezar" no le gana a un cambio hecho en otro dispositivo', async () => {
+  test('the week 1 left by "Empezar" does not beat a change made on another device', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     const tree = (await iphone.routines.getTree(routine.id))!
     later()
-    await compu.routines.setDuration(routine.id, 8)
-    await sync(compu)
-    await iphone.db.routines.update(routine.id, { durationWeeks: 3 }) // el iPhone todavía no se enteró
+    await computer.routines.setDuration(routine.id, 8)
+    await sync(computer)
+    await iphone.db.routines.update(routine.id, { durationWeeks: 3 }) // the iPhone has not found out yet
     later()
     await iphone.sessions.start(routine.id, tree.days[0].id)
     await settle()
@@ -250,19 +250,19 @@ describe('syncNow entre dos dispositivos', () => {
     expect((await iphone.db.routines.get(routine.id))?.durationWeeks).toBe(8)
   })
 
-  test('la misma serie tildada en los dos queda una sola vez, con el valor más nuevo', async () => {
+  test('the same set ticked on both stays only once, with the newest value', async () => {
     const { tree, session } = await startWorkout(iphone)
     const item = tree.days[0].items[0]
     await settle()
     await tick(iphone, session.id, item.id, 1, { weightKg: 60 })
     later()
-    await tick(compu, session.id, item.id, 1, { weightKg: 65 })
+    await tick(computer, session.id, item.id, 1, { weightKg: 65 })
     await settle()
     await expectSame()
     expect((await sets(iphone)).map(s => s.weightKg)).toEqual([65])
   })
 
-  test('dos sesiones abiertas: queda la más nueva y la otra se cierra conservando sus series', async () => {
+  test('two open sessions: the newest stays and the other is closed keeping its sets', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     const tree = (await iphone.routines.getTree(routine.id))!
@@ -271,12 +271,12 @@ describe('syncNow entre dos dispositivos', () => {
     later()
     const set = await tick(iphone, older.id, tree.days[0].items[0].id, 1)
     later()
-    const newer = await compu.sessions.start(routine.id, tree.days[1].id)
+    const newer = await computer.sessions.start(routine.id, tree.days[1].id)
     await iphone.meta.set('restEndAt', 'x')
     await iphone.meta.set('restFor', '60')
     await settle()
     await expectSame()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       expect((await device.sessions.getOpen())?.id).toBe(newer.id)
       expect((await device.db.sessions.get(older.id))?.finishedAt).toBe(set.doneAt)
       expect(await device.db.setLogs.count()).toBe(1)
@@ -285,16 +285,16 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await iphone.meta.get('restFor')).toBeUndefined()
   })
 
-  test('el descanso en curso no se toca si la sesión abierta es la misma', async () => {
+  test('the rest timer in progress is not touched if the open session is the same', async () => {
     await startWorkout(iphone)
     await settle()
-    await compu.meta.set('restEndAt', 'x')
+    await computer.meta.set('restEndAt', 'x')
     await iphone.routines.importDraft(sampleDraft(), 'Otra')
     await settle()
-    expect(await compu.meta.get('restEndAt')).toBe('x')
+    expect(await computer.meta.get('restEndAt')).toBe('x')
   })
 
-  test('la sesión cerrada por conflicto recibe sin perderse las series que el otro sube después', async () => {
+  test('the session closed by conflict receives, without losing them, the sets the other one uploads later', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     const tree = (await iphone.routines.getTree(routine.id))!
@@ -302,76 +302,76 @@ describe('syncNow entre dos dispositivos', () => {
     const older = await iphone.sessions.start(routine.id, tree.days[0].id)
     expect(await sync(iphone)).toBe('ok')
     later()
-    await tick(iphone, older.id, tree.days[0].items[0].id, 1) // sin subir
-    const newer = await compu.sessions.start(routine.id, tree.days[1].id)
-    expect(await sync(compu)).toBe('ok') // trae la vieja sin series y la cierra
-    expect(await sync(compu)).toBe('ok')
+    await tick(iphone, older.id, tree.days[0].items[0].id, 1) // not uploaded
+    const newer = await computer.sessions.start(routine.id, tree.days[1].id)
+    expect(await sync(computer)).toBe('ok') // brings the old one without sets and closes it
+    expect(await sync(computer)).toBe('ok')
     await settle()
     await expectSame()
-    expect(await compu.db.setLogs.where('sessionId').equals(older.id).count()).toBe(1)
-    expect((await compu.sessions.getOpen())?.id).toBe(newer.id)
-    expect((await compu.db.sessions.get(older.id))?.finishedAt).toBeDefined()
+    expect(await computer.db.setLogs.where('sessionId').equals(older.id).count()).toBe(1)
+    expect((await computer.sessions.getOpen())?.id).toBe(newer.id)
+    expect((await computer.db.sessions.get(older.id))?.finishedAt).toBeDefined()
   })
 
-  test('borrar en la compu una sesión que en el iPhone tiene series no borra esas series', async () => {
+  test('deleting on the computer a session that has sets on the iPhone does not delete those sets', async () => {
     const { tree, session } = await startWorkout(iphone)
     await settle()
     later()
-    await tick(iphone, session.id, tree.days[0].items[0].id, 1) // sin subir
+    await tick(iphone, session.id, tree.days[0].items[0].id, 1) // not uploaded
     later()
-    await compu.sessions.discard(session.id) // en la compu no tiene series
-    expect(await sync(compu)).toBe('ok')
+    await computer.sessions.discard(session.id) // on the computer it has no sets
+    expect(await sync(computer)).toBe('ok')
     await settle()
     await expectSame()
-    expect((await compu.db.sessions.get(session.id))?.id).toBe(session.id)
-    expect(await compu.db.setLogs.count()).toBe(1)
+    expect((await computer.db.sessions.get(session.id))?.id).toBe(session.id)
+    expect(await computer.db.setLogs.count()).toBe(1)
   })
 
-  test('el borrado de una sesión y el de sus series no la reviven, aunque lleguen en otro orden', async () => {
+  test('the deletion of a session and that of its sets do not revive it, even if they arrive in another order', async () => {
     const { tree, session } = await startWorkout(iphone)
     const log = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     await settle()
     later()
-    await compu.sessions.removeSet(log.id)
-    await compu.sessions.discard(session.id)
+    await computer.sessions.removeSet(log.id)
+    await computer.sessions.discard(session.id)
     await settle()
     await expectSame()
     expect(await iphone.db.sessions.count()).toBe(0)
     expect(await iphone.db.setLogs.count()).toBe(0)
   })
 
-  test('dos rutinas activas: los dos terminan con la misma, la última activada', async () => {
+  test('two active routines: both end up with the same one, the last activated', async () => {
     const first = await iphone.routines.importDraft(sampleDraft(), 'Una')
     later()
-    const second = await compu.routines.importDraft(sampleDraft(), 'Dos')
+    const second = await computer.routines.importDraft(sampleDraft(), 'Dos')
     await settle()
     await expectSame()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       expect((await device.db.routines.toArray()).filter(r => r.isActive).map(r => r.id)).toEqual([second.id])
     }
     expect((await iphone.db.routines.get(first.id))?.activatedAt).toBe(first.activatedAt)
   })
 
-  test('sin ninguna rutina activa se activa la última, sin tocar activatedAt', async () => {
+  test('without any active routine the last one is activated, without touching activatedAt', async () => {
     const first = await iphone.routines.importDraft(sampleDraft(), 'Una')
     later()
     const second = await iphone.routines.importDraft(sampleDraft(), 'Dos')
     await settle()
     later()
-    await compu.routines.remove(second.id)
+    await computer.routines.remove(second.id)
     await settle()
     await expectSame()
     expect(await iphone.db.routines.get(first.id)).toMatchObject({ isActive: true, activatedAt: first.activatedAt })
   })
 
-  test('activar otra rutina en la compu no corta la sesión abierta del iPhone', async () => {
-    const other = await compu.routines.importDraft(sampleDraft(), 'Otra')
+  test("activating another routine on the computer does not cut off the iPhone's open session", async () => {
+    const other = await computer.routines.importDraft(sampleDraft(), 'Otra')
     await settle()
     later()
     const { session, routine } = await startWorkout(iphone)
     await settle()
     later()
-    await compu.routines.activate(other.id)
+    await computer.routines.activate(other.id)
     await settle()
     await expectSame()
     expect((await iphone.sessions.getOpen())?.id).toBe(session.id)
@@ -379,31 +379,31 @@ describe('syncNow entre dos dispositivos', () => {
     expect((await iphone.routines.getActiveTree())?.routine.id).toBe(other.id)
   })
 
-  test('destildar, sincronizar y volver a tildar con el reloj atrasado conserva la serie', async () => {
+  test('unticking, syncing and ticking again with the clock behind keeps the set', async () => {
     const { tree, session } = await startWorkout(iphone)
     const item = tree.days[0].items[0]
     const log = await tick(iphone, session.id, item.id, 1)
     await settle()
     later()
-    await compu.sessions.removeSet(log.id)
+    await computer.sessions.removeSet(log.id)
     await settle()
     later()
     at(-10 * MIN)
     await tick(iphone, session.id, item.id, 1)
     await settle()
     await expectSame()
-    expect(await compu.db.setLogs.count()).toBe(1)
+    expect(await computer.db.setLogs.count()).toBe(1)
   })
 
-  test('un RM cargado en uno aparece en el otro, y su borrado también llega', async () => {
+  test('a 1RM entered on one shows up on the other, and its deletion arrives too', async () => {
     const first = await iphone.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
     later()
     const second = await iphone.maxes.add({ exerciseName: 'Back Squat', weightKg: 64, source: 'estimated' })
     await settle()
-    expect(await compu.maxes.forExercise('back squat')).toEqual([second, first])
+    expect(await computer.maxes.forExercise('back squat')).toEqual([second, first])
 
     later()
-    await compu.maxes.remove(second.id)
+    await computer.maxes.remove(second.id)
     await settle()
     expect(await iphone.maxes.forExercise('back squat')).toEqual([first])
     await expectSame()
@@ -411,19 +411,19 @@ describe('syncNow entre dos dispositivos', () => {
 
   const rice = { foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, proteinPer100: 2.5, measure: 'g' as const }
 
-  test('lo anotado, los propios y el objetivo aparecen en el otro, y los borrados también llegan', async () => {
+  test('what was logged, the custom foods and the goal show up on the other, and deletions arrive too', async () => {
     const entry = await iphone.food.addEntry({ ...rice, day: '2026-12-28', meal: 'lunch' })
     const own = await iphone.food.saveCustomFood({ name: 'Barrita', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g' })
     await iphone.food.setGoal('2026-12-28', 2200)
     await settle()
-    expect(await compu.food.entry(entry.id)).toEqual(entry)
-    expect(await compu.food.customFoods()).toEqual([own])
-    expect(await compu.food.goals()).toMatchObject([{ id: '2026-12-28', kcal: 2200 }])
+    expect(await computer.food.entry(entry.id)).toEqual(entry)
+    expect(await computer.food.customFoods()).toEqual([own])
+    expect(await computer.food.goals()).toMatchObject([{ id: '2026-12-28', kcal: 2200 }])
 
     later()
-    await compu.food.removeEntry(entry.id)
-    await compu.food.removeCustomFood(own.id)
-    await compu.food.setGoal('2026-12-28')
+    await computer.food.removeEntry(entry.id)
+    await computer.food.removeCustomFood(own.id)
+    await computer.food.setGoal('2026-12-28')
     await settle()
     expect(await iphone.food.hasEntries()).toBe(false)
     expect(await iphone.food.customFoods()).toEqual([])
@@ -431,18 +431,18 @@ describe('syncNow entre dos dispositivos', () => {
     await expectSame()
   })
 
-  test('el objetivo del mismo día puesto en los dos queda uno solo, el más nuevo', async () => {
+  test('the goal of the same day set on both ends up as just one, the newest', async () => {
     await iphone.food.setGoal('2026-12-28', 2200)
     later()
-    await compu.food.setGoal('2026-12-28', 1900)
+    await computer.food.setGoal('2026-12-28', 1900)
     await settle()
-    for (const device of [iphone, compu]) expect((await device.food.goals()).map(g => g.kcal)).toEqual([1900])
+    for (const device of [iphone, computer]) expect((await device.food.goals()).map(g => g.kcal)).toEqual([1900])
     await expectSame()
   })
 
-  test('una novedad de una tabla desconocida se ignora y el resto se aplica', async () => {
-    const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
-    await sync(compu)
+  test('a change from an unknown table is ignored and the rest is applied', async () => {
+    const routine = await computer.routines.importDraft(sampleDraft(), 'Rutina')
+    await sync(computer)
     iphone.api.afterServer = (_request, response) => {
       response.changes.unshift(
         { table: 'figures', op: 'put', row: { id: 'fig:x', updatedAt: new Date().toISOString() } },
@@ -453,7 +453,7 @@ describe('syncNow entre dos dispositivos', () => {
     expect((await iphone.routines.getActiveTree())?.routine.id).toBe(routine.id)
   })
 
-  test('una fila rechazada no frena a las demás y se reintenta solo si cambia', async () => {
+  test('a rejected row does not hold back the others and is retried only if it changes', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Mala')
     server.rejects = (table, row) => (table === 'routines' && (row as { name?: string }).name === 'Mala' ? 'campo inválido' : undefined)
     expect(await sync(iphone)).toBe('ok')
@@ -473,7 +473,7 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await iphone.db.outbox.count()).toBe(0)
   })
 
-  test('1.200 series viejas bajan completas a un dispositivo nuevo', async () => {
+  test('1,200 old sets download completely to a new device', async () => {
     const { session } = await startWorkout(iphone)
     await iphone.db.transaction('rw', iphone.db.setLogs, iphone.db.outbox, async () => {
       for (let n = 1; n <= 1200; n++) {
@@ -487,17 +487,17 @@ describe('syncNow entre dos dispositivos', () => {
     expect(iphone.api.requests.every(r => r.changes.length <= 200)).toBe(true)
     expect(await iphone.db.outbox.count()).toBe(0)
 
-    expect(await sync(compu)).toBe('ok')
-    expect(await compu.db.setLogs.count()).toBe(1200)
+    expect(await sync(computer)).toBe('ok')
+    expect(await computer.db.setLogs.count()).toBe(1200)
   }, 30_000)
 
-  test('un fallo a mitad de camino no aplica nada ni mueve el cursor', async () => {
+  test('a failure halfway through applies nothing and does not move the cursor', async () => {
     server = createFakeServer({ pageSize: 3 })
     iphone.api = server.api()
-    compu.api = server.api()
-    await startWorkout(compu)
-    expect(await sync(compu)).toBe('ok')
-    iphone.api.faults = [undefined, 'before'] // entra la primera página y se corta en la segunda
+    computer.api = server.api()
+    await startWorkout(computer)
+    expect(await sync(computer)).toBe('ok')
+    iphone.api.faults = [undefined, 'before'] // the first page gets through and the second is cut
     const cursor = await iphone.meta.get(CURSOR_KEY)
     expect(await sync(iphone)).toBe('offline')
     for (const rows of Object.values(await snapshot(iphone))) expect(rows).toEqual([])
@@ -510,49 +510,49 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await iphone.meta.get('lastSyncAt')).toBeDefined()
   })
 
-  test('si la versión del servidor llega y después se corta, el reintento la vuelve a pedir', async () => {
+  test("if the server's version arrives and then the connection drops, the retry asks for it again", async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     later()
     at(-10 * MIN)
-    await iphone.routines.setDuration(routine.id, 3) // queda pendiente, más viejo que lo de la compu
+    await iphone.routines.setDuration(routine.id, 3) // stays pending, older than the computer's
     later(20 * MIN)
-    await compu.routines.setDuration(routine.id, 8)
-    await sync(compu)
-    // el iPhone ya pasó ese rev: la única forma de recibirlo es como respuesta a su cambio viejo
+    await computer.routines.setDuration(routine.id, 8)
+    await sync(computer)
+    // the iPhone already passed that rev: the only way to receive it is as the response to its old change
     const cursor = String(Math.max(...[...server.rows.values()].map(s => s.rev)))
     await iphone.meta.set(CURSOR_KEY, cursor)
     iphone.api.afterServer = () => {
       iphone.api.afterServer = undefined
       iphone.api.faults = ['before']
-      return iphone.sessions.start(routine.id, routine.id) // algo nuevo pendiente, para que haya otro pedido
+      return iphone.sessions.start(routine.id, routine.id) // something new pending, so that there is another request
     }
     expect(await sync(iphone)).toBe('offline')
     expect(await sync(iphone)).toBe('ok')
     expect((await iphone.db.routines.get(routine.id))?.durationWeeks).toBe(8)
   })
 
-  test('borrar algo que el servidor todavía no tenía no deja distintos a los dispositivos', async () => {
+  test('deleting something the server did not have yet does not leave the devices different', async () => {
     server = createFakeServer({ pageSize: 2 })
     iphone.api = server.api()
-    compu.api = server.api()
+    computer.api = server.api()
     const { tree, session } = await startWorkout(iphone)
     await settle()
     later()
-    await compu.routines.importDraft(sampleDraft(), 'Muchas novedades') // para que el iPhone necesite varias páginas
-    expect(await sync(compu)).toBe('ok')
+    await computer.routines.importDraft(sampleDraft(), 'Muchas novedades') // so that the iPhone needs several pages
+    expect(await sync(computer)).toBe('ok')
     later()
     const item = tree.days[0].items[0]
-    const log = await tick(compu, session.id, item.id, 1) // la compu la tildó antes, y todavía no la subió
+    const log = await tick(computer, session.id, item.id, 1) // the computer ticked it before, and has not uploaded it yet
     later()
     await tick(iphone, session.id, item.id, 1)
     later()
-    await iphone.sessions.removeSet(log.id) // el iPhone la destildó después, sin haberla subido nunca
+    await iphone.sessions.removeSet(log.id) // the iPhone unticked it afterwards, without ever having uploaded it
     let pushed = false
     iphone.api.afterServer = async () => {
       if (pushed) return
       pushed = true
-      await syncNow(compu.db, compu.api) // sube su serie cuando el borrado ya pasó de largo
+      await syncNow(computer.db, computer.api) // uploads its set when the deletion has already gone by
     }
     expect(await sync(iphone)).toBe('ok')
     expect(iphone.api.requests.length).toBeGreaterThan(1)
@@ -560,7 +560,7 @@ describe('syncNow entre dos dispositivos', () => {
     await expectSame()
   })
 
-  test('respuestas 401, 409, 500, corte y espera agotada dan su outcome y no tocan datos', async () => {
+  test('401, 409, 500 responses, a dropped connection and a timeout give their outcome and do not touch data', async () => {
     await startWorkout(iphone)
     const before = { tables: await snapshot(iphone), outbox: await iphone.db.outbox.toArray(), cursor: await iphone.meta.get(CURSOR_KEY) }
     const respond = (status: number, body: string) => (async () => new Response(body, { status })) as typeof fetch
@@ -581,7 +581,7 @@ describe('syncNow entre dos dispositivos', () => {
     }
 
     vi.useRealTimers()
-    vi.useRealTimers() // ya había relojes falsos solo de la fecha: hay que sacarlos para cambiar cuáles son
+    vi.useRealTimers() // there were already fake clocks for the date only: they have to be removed to change which ones they are
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     let asked = false
     const pending = syncNow(iphone.db, createSyncApi(createPost(undefined, (url, init) => { asked = true; return hangs(url, init) })))
@@ -593,14 +593,14 @@ describe('syncNow entre dos dispositivos', () => {
   })
 
   test.each([[409, '{"code":"update_required","message":""}', 1], [500, '{"code":"server_error","message":""}', 0]])(
-    'con un %i busca la versión nueva de la app si el servidor la pide', async (status, body, searches) => {
+    'on a %i it looks for the new version of the app if the server asks for it', async (status, body, searches) => {
       const sw = fakeServiceWorker()
       await syncNow(iphone.db, createSyncApi(createPost(undefined, async () => new Response(body, { status }))))
       expect(sw.registration.update).toHaveBeenCalledTimes(searches)
       sw.stop()
     })
 
-  test('sin respuesta del servidor, el acceso vencido se sigue avisando; con una buena, se va', async () => {
+  test('without a response from the server, expired access keeps being reported; with a good one, it goes away', async () => {
     const respond = (status: number, body: string) => async () => new Response(body, { status })
     const run = (fetchFn: typeof fetch) => syncNow(iphone.db, createSyncApi(createPost(undefined, fetchFn)))
     await run(respond(401, '{"code":"no_access","message":""}'))
@@ -612,14 +612,14 @@ describe('syncNow entre dos dispositivos', () => {
     expect(await iphone.meta.get('syncProblem')).toBeUndefined()
   })
 
-  test('dos pedidos a la vez hacen una corrida y la repiten una sola vez', async () => {
+  test('two requests at once make one run and repeat it only once', async () => {
     iphone.api.requests = []
     const all = [syncNow(iphone.db, iphone.api), syncNow(iphone.db, iphone.api), syncNow(iphone.db, iphone.api)]
     expect(await Promise.all(all)).toEqual(['ok', 'ok', 'ok'])
     expect(iphone.api.requests).toHaveLength(2)
   })
 
-  test('restaurar un respaldo en uno deja al otro igual a ese respaldo', async () => {
+  test('restoring a backup on one leaves the other the same as that backup', async () => {
     const { tree, session } = await startWorkout(iphone)
     await tick(iphone, session.id, tree.days[0].items[0].id, 1, { weightKg: 70 })
     await iphone.sessions.finish(session.id, {})
@@ -627,14 +627,14 @@ describe('syncNow entre dos dispositivos', () => {
     const backup = await exportBackup(iphone.db)
     expect(validateBackup(JSON.parse(JSON.stringify(backup))).ok).toBe(true)
     later()
-    const extra = await startWorkout(compu, 'Después del respaldo')
-    await tick(compu, extra.session.id, extra.tree.days[0].items[0].id, 1)
-    await compu.sessions.finish(extra.session.id, {})
+    const extra = await startWorkout(computer, 'Después del respaldo')
+    await tick(computer, extra.session.id, extra.tree.days[0].items[0].id, 1)
+    await computer.sessions.finish(extra.session.id, {})
     await settle()
 
     later()
-    expect(await sync(compu)).toBe('ok')
-    await importBackup(backup, compu.db)
+    expect(await sync(computer)).toBe('ok')
+    await importBackup(backup, computer.db)
     await settle()
     await expectSame()
     const strip = (rows: Array<{ id: string; updatedAt: string }>) => rows.map(({ updatedAt: _u, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -642,32 +642,32 @@ describe('syncNow entre dos dispositivos', () => {
     for (const table of SYNCED_TABLES) expect(strip(after[table]!)).toEqual(strip(backup[table]!))
   })
 
-  test('una restauración cortada entre dos envíos termina con los dos en la rutina activa del respaldo y el mismo activatedAt', async () => {
-    const wanted = await compu.routines.importDraft(sampleDraft(), 'La del respaldo')
+  test("a restore cut between two sends ends with both on the backup's active routine and the same activatedAt", async () => {
+    const wanted = await computer.routines.importDraft(sampleDraft(), 'La del respaldo')
     await settle()
-    const backup = await exportBackup(compu.db)
+    const backup = await exportBackup(computer.db)
     later()
-    // muchos ejercicios de más, para que la restauración no entre en un solo envío
+    // many extra exercises, so that the restore does not fit in a single send
     const big = sampleDraft()
     big.days[0].items = Array.from({ length: 450 }, () => big.days[0].items[2])
-    await compu.routines.importDraft(big, 'La nueva')
+    await computer.routines.importDraft(big, 'La nueva')
     await settle()
 
     later()
-    await importBackup(backup, compu.db)
-    compu.api.faults = [undefined, 'before'] // sale el primer envío y el resto no
-    expect(await sync(compu)).toBe('offline')
-    expect(await sync(iphone)).toBe('ok') // ve la restauración a medias
+    await importBackup(backup, computer.db)
+    computer.api.faults = [undefined, 'before'] // the first send goes out and the rest do not
+    expect(await sync(computer)).toBe('offline')
+    expect(await sync(iphone)).toBe('ok') // sees the restore half done
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       const active = (await device.db.routines.toArray()).filter(r => r.isActive)
       expect(active.map(r => [r.id, r.activatedAt])).toEqual([[wanted.id, wanted.activatedAt]])
     }
   }, 30_000)
 
-  test('un cierre con dolor y nota hecho sin señal no lo pisa el cierre automático del otro', async () => {
+  test("a close with pain and note made offline is not overwritten by the other device's automatic close", async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     const tree = (await iphone.routines.getTree(routine.id))!
@@ -676,26 +676,26 @@ describe('syncNow entre dos dispositivos', () => {
     await tick(iphone, older.id, tree.days[0].items[0].id, 1)
     expect(await sync(iphone)).toBe('ok')
     later()
-    await compu.sessions.start(routine.id, tree.days[1].id) // todavía no vio la del iPhone
+    await computer.sessions.start(routine.id, tree.days[1].id) // has not yet seen the iPhone's
     later()
     at(-10 * MIN)
-    await iphone.sessions.finish(older.id, { heelPain: 7, notes: 'Me dolió' }) // sin señal y con el reloj atrasado
-    expect(await sync(compu)).toBe('ok') // ve dos abiertas y cierra la vieja
-    expect((await compu.db.sessions.get(older.id))?.finishedAt).toBeDefined()
-    expect(await sync(compu)).toBe('ok') // y sube el arreglo antes de que el iPhone suba su cierre
+    await iphone.sessions.finish(older.id, { heelPain: 7, notes: 'Me dolió' }) // offline and with a slow clock
+    expect(await sync(computer)).toBe('ok') // sees two open ones and closes the old one
+    expect((await computer.db.sessions.get(older.id))?.finishedAt).toBeDefined()
+    expect(await sync(computer)).toBe('ok') // and uploads the fix before the iPhone uploads its close
     await settle()
     await expectSame()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       expect(await device.db.sessions.get(older.id)).toMatchObject({ heelPain: 7, notes: 'Me dolió' })
     }
   })
 
-  test('un cambio real le gana al arreglo automático aunque haya salido en el mismo milisegundo siguiente', async () => {
+  test('a real change beats the automatic fix even when it lands on that very next millisecond', async () => {
     const first = await iphone.routines.importDraft(sampleDraft(), 'Una')
     later()
     await iphone.routines.importDraft(sampleDraft(), 'Dos')
     await settle()
-    // el iPhone no vio nada más nuevo que la fila, y su reloj atrasa: su próximo cambio es lo visto + lo mínimo
+    // the iPhone saw nothing newer than the row, and its clock is slow: its next change is what was seen + the minimum
     const row = (await iphone.db.routines.get(first.id))!
     await iphone.meta.set('lastStamp', row.updatedAt)
     at(-60 * MIN)
@@ -705,17 +705,17 @@ describe('syncNow entre dos dispositivos', () => {
   })
 })
 
-describe('el cursor que dejó una versión con menos tablas', () => {
-  test('aunque la página vieja lo vuelva a escribir después de actualizar la base, los RM bajan igual', async () => {
+describe('the cursor left by a version with fewer tables', () => {
+  test('even if the old page writes it again after the database is upgraded, the 1RMs still download', async () => {
     await startWorkout(iphone)
     await settle()
-    const max = await compu.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
-    expect(await sync(compu)).toBe('ok')
-    // el iPhone recién actualizado: nada de lo que dejó la versión nueva, y algo propio sin subir
+    const max = await computer.maxes.add({ exerciseName: 'Back Squat', weightKg: 61, source: 'manual' })
+    expect(await sync(computer)).toBe('ok')
+    // the just-updated iPhone: nothing of what the new version left, and something of its own not uploaded
     await iphone.db.meta.where('key').startsWith('syncCursor').delete()
     later()
     const pending = await iphone.maxes.add({ exerciseName: 'Remo', weightKg: 40, source: 'manual' })
-    // la página vieja que quedó abierta abre la base ya actualizada y guarda su cursor, más allá del RM que ignoró
+    // the old page left open opens the already updated database and saves its cursor, beyond the 1RM it ignored
     const old = new Dexie(iphone.db.name)
     old.version(2).stores({ meta: 'key' })
     await old.open()
@@ -731,14 +731,14 @@ describe('el cursor que dejó una versión con menos tablas', () => {
   })
 })
 
-describe('el cursor de una versión con menos tablas', () => {
+describe('the cursor of a version with fewer tables', () => {
   const rice = {
     foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
     day: '2026-12-26', meal: 'lunch' as const,
   }
   const newestRev = () => String(Math.max(...[...server.rows.values()].map(s => s.rev)))
 
-  /** Lo que hace esa versión al sincronizar: ignora las filas de tablas que no conoce y guarda hasta dónde llegó. */
+  /** What that version does on syncing: it ignores rows of tables it does not know and saves how far it got. */
   async function oldVersionSyncs(device: Device) {
     const old = new Dexie(device.db.name)
     old.version(2).stores({ meta: 'key' })
@@ -747,16 +747,16 @@ describe('el cursor de una versión con menos tablas', () => {
     old.close()
   }
 
-  async function eatOnCompu() {
-    const entry = await compu.food.addEntry(rice)
-    expect(await sync(compu)).toBe('ok')
+  async function eatOnComputer() {
+    const entry = await computer.food.addEntry(rice)
+    expect(await sync(computer)).toBe('ok')
     return entry
   }
 
-  test('recién actualizada no usa el `syncCursor` guardado: pide todo desde cero', async () => {
+  test('right after updating it does not use the saved `syncCursor`: it asks for everything from zero', async () => {
     await settle()
-    const entry = await eatOnCompu()
-    // como queda un teléfono al actualizar: solo el cursor de la versión anterior, ya más allá de la comida
+    const entry = await eatOnComputer()
+    // how a phone is left on updating: only the previous version's cursor, already beyond the food
     await iphone.db.meta.delete(CURSOR_KEY)
     await iphone.meta.set('syncCursor', newestRev())
     iphone.api.requests.length = 0
@@ -766,10 +766,10 @@ describe('el cursor de una versión con menos tablas', () => {
     expect(await iphone.db.foodEntries.toArray()).toEqual([entry])
   })
 
-  test('aunque la página vieja que quedó abierta sincronice después de actualizar, la comida baja igual', async () => {
+  test('even if the old page left open syncs after the update, the food still downloads', async () => {
     await startWorkout(iphone)
     await settle()
-    const entry = await eatOnCompu()
+    const entry = await eatOnComputer()
     await oldVersionSyncs(iphone)
 
     expect(await sync(iphone)).toBe('ok')
@@ -778,11 +778,11 @@ describe('el cursor de una versión con menos tablas', () => {
     await expectSame()
   })
 
-  test('volver a la versión anterior y de nuevo a esta no pierde lo que llegó en el medio', async () => {
+  test('going back to the previous version and again to this one does not lose what arrived in between', async () => {
     await startWorkout(iphone)
-    const first = await eatOnCompu()
+    const first = await eatOnComputer()
     await settle()
-    const second = await eatOnCompu()
+    const second = await eatOnComputer()
     await oldVersionSyncs(iphone)
 
     expect(await sync(iphone)).toBe('ok')
@@ -792,16 +792,16 @@ describe('el cursor de una versión con menos tablas', () => {
   })
 })
 
-describe('desconectar, restaurar y reconectar', () => {
-  test('un respaldo viejo no borra ni pisa nada en ningún dispositivo', async () => {
+describe('disconnect, restore and reconnect', () => {
+  test('an old backup deletes and overwrites nothing on any device', async () => {
     const { tree, session, routine } = await startWorkout(iphone)
     const [squat, jump] = tree.days[0].items
     const first = await tick(iphone, session.id, squat.id, 1, { weightKg: 60 })
     await iphone.sessions.finish(session.id, {})
     await settle()
-    const old = await exportBackup(compu.db)
+    const old = await exportBackup(computer.db)
 
-    // después del respaldo: otra rutina, otra sesión, una serie corregida y un ejercicio renombrado
+    // after the backup: another routine, another session, a corrected set and a renamed exercise
     later()
     const newer = await startWorkout(iphone, 'Después del respaldo')
     await tick(iphone, newer.session.id, newer.tree.days[0].items[0].id, 1)
@@ -812,20 +812,20 @@ describe('desconectar, restaurar y reconectar', () => {
     const before = await snapshot(iphone)
 
     later()
-    await disconnect(compu)
-    await importBackup(old, compu.db)
+    await disconnect(computer)
+    await importBackup(old, computer.db)
     later()
-    await connect(compu)
+    await connect(computer)
     await settle()
     await expectSame()
     expect(await snapshot(iphone)).toEqual(before)
-    expect((await compu.db.setLogs.get(first.id))?.weightKg).toBe(75)
-    expect((await compu.routines.getActiveTree())?.routine.id).not.toBe(routine.id)
+    expect((await computer.db.setLogs.get(first.id))?.weightKg).toBe(75)
+    expect((await computer.routines.getActiveTree())?.routine.id).not.toBe(routine.id)
   })
 })
 
-describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
-  /** Una sesión terminada con una serie, ya en los dos. */
+describe('the server database is emptied or goes back to an earlier point', () => {
+  /** A finished session with one set, already on both. */
   async function trained() {
     const work = await startWorkout(iphone)
     const first = await tick(iphone, work.session.id, work.tree.days[0].items[0].id, 1, { weightKg: 60 })
@@ -834,17 +834,17 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
     return { ...work, first }
   }
 
-  test('vaciada: los dispositivos vuelven a subir todo y quedan iguales', async () => {
+  test('emptied: the devices upload everything again and end up the same', async () => {
     await trained()
     const before = await snapshot(iphone)
     server.wipe()
     await settle()
     await expectSame()
-    expect(await snapshot(compu)).toEqual(before)
-    expect(await compu.meta.get(SERVER_KEY)).toBe(server.id)
+    expect(await snapshot(computer)).toEqual(before)
+    expect(await computer.meta.get(SERVER_KEY)).toBe(server.id)
   })
 
-  test('vuelta atrás: se entera también el que sincroniza después, aunque el primero ya haya adelantado los rev', async () => {
+  test('rolled back: the one that syncs later finds out too, even if the first has already moved the revs ahead', async () => {
     const { tree, session, first } = await trained()
     const point = server.checkpoint()
     later()
@@ -853,13 +853,13 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
     await settle()
     const before = await snapshot(iphone)
     server.rollback(point)
-    expect(await sync(compu)).toBe('ok') // su cursor quedó adelante: esto lo delata
+    expect(await sync(computer)).toBe('ok') // its cursor was left ahead: this gives it away
     await settle()
     await expectSame()
-    expect(await snapshot(compu)).toEqual(before)
+    expect(await snapshot(computer)).toEqual(before)
   })
 
-  test('reconectar después de desconectar, con la base ya vaciada, vuelve a subir todo', async () => {
+  test('reconnecting after disconnecting, with the database already emptied, uploads everything again', async () => {
     await trained()
     const before = await snapshot(iphone)
     await disconnect(iphone)
@@ -870,7 +870,7 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
     expect(await snapshot(iphone)).toEqual(before)
   })
 
-  test('un servidor que pide empezar de cero todo el tiempo no deja la corrida en un ciclo', async () => {
+  test('a server that keeps asking to start from zero does not leave the run in a loop', async () => {
     await trained()
     let calls = 0
     iphone.api.sync = async () => {
@@ -882,12 +882,12 @@ describe('la base del servidor se vacía o vuelve a un punto anterior', () => {
   })
 })
 
-describe('el cursor, que habilita editar la dieta, solo existe después de una bajada completa', () => {
-  test('la base cambia en medio de la primera bajada de un teléfono recién actualizado y la corrida se corta', async () => {
-    await compu.diet.setNote('De base: verduras.')
-    expect(await sync(compu)).toBe('ok')
+describe('the cursor, which enables editing the diet, only exists after a complete download', () => {
+  test('the database changes in the middle of the first download of a just-updated phone and the run is cut', async () => {
+    await computer.diet.setNote('De base: verduras.')
+    expect(await sync(computer)).toBe('ok')
     for (const name of ['Creatina', 'Zinc']) await iphone.reminders.create({ name, timeOfDay: '09:00', days: [1] })
-    await iphone.db.meta.bulkDelete([SERVER_KEY, CURSOR_KEY]) // como queda al actualizar
+    await iphone.db.meta.bulkDelete([SERVER_KEY, CURSOR_KEY]) // how it is left on updating
     const api = iphone.api.sync.bind(iphone.api)
     let calls = 0
     iphone.api.sync = async (request) => {
@@ -899,7 +899,7 @@ describe('el cursor, que habilita editar la dieta, solo existe después de una b
     later(1000)
     expect(await syncNow(iphone.db, iphone.api, { batchSize: 1 })).toBe('offline')
     expect(await iphone.meta.get(CURSOR_KEY)).toBeUndefined()
-    // lo de acá ya quedó anotado para volver a subirlo
+    // what is here has already been recorded to upload it again
     expect(await iphone.db.outbox.count()).toBe(2)
 
     iphone.api.sync = api
@@ -909,34 +909,34 @@ describe('el cursor, que habilita editar la dieta, solo existe después de una b
   })
 })
 
-describe('rutinas que siguen en uso aunque otro las haya borrado', () => {
+describe('routines still in use even though someone else deleted them', () => {
   const wholeRoutine = async (device: Device, routineId: string) => {
     const tree = await device.routines.getTree(routineId)
     return tree?.days.map(d => d.items.length)
   }
 
-  test('activar otra rutina sin señal después de una restauración ajena no la deja sin días', async () => {
-    await compu.routines.importDraft(sampleDraft(), 'La vieja')
+  test("activating another routine offline after someone else's restore does not leave it without days", async () => {
+    await computer.routines.importDraft(sampleDraft(), 'La vieja')
     await settle()
-    const backup = await exportBackup(compu.db)
+    const backup = await exportBackup(computer.db)
     later()
-    const newer = await compu.routines.importDraft(sampleDraft(), 'La nueva')
+    const newer = await computer.routines.importDraft(sampleDraft(), 'La nueva')
     await settle()
 
     later()
-    await importBackup(backup, compu.db) // la nueva desaparece
-    expect(await sync(compu)).toBe('ok')
+    await importBackup(backup, computer.db) // the new one disappears
+    expect(await sync(computer)).toBe('ok')
     later()
-    await iphone.routines.activate(backup.routines[0].id) // todavía no se enteró: apaga la nueva
+    await iphone.routines.activate(backup.routines[0].id) // has not found out yet: deactivates the new one
     await settle()
     await expectSame()
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       expect((await device.db.routines.get(newer.id))?.isActive).toBe(false)
       expect(await wholeRoutine(device, newer.id)).toEqual([3, 2])
     }
   })
 
-  test('entrenar sin señal en una rutina que el otro borró conserva la rutina entera', async () => {
+  test('training offline with a routine the other one deleted keeps the whole routine', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'La que entreno')
     later()
     await iphone.routines.importDraft(sampleDraft(), 'Otra')
@@ -944,60 +944,60 @@ describe('rutinas que siguen en uso aunque otro las haya borrado', () => {
     await settle()
     later()
     const tree = (await iphone.routines.getTree(routine.id))!
-    const session = await iphone.sessions.start(routine.id, tree.days[0].id) // sin señal
+    const session = await iphone.sessions.start(routine.id, tree.days[0].id) // offline
     await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     later()
-    await compu.routines.remove(routine.id)
-    expect(await sync(compu)).toBe('ok')
+    await computer.routines.remove(routine.id)
+    expect(await sync(computer)).toBe('ok')
 
     expect(await sync(iphone)).toBe('ok')
     expect(await wholeRoutine(iphone, routine.id)).toEqual([3, 2])
     await settle()
     await expectSame()
-    expect((await compu.sessions.getOpen())?.id).toBe(session.id)
-    expect(await wholeRoutine(compu, routine.id)).toEqual([3, 2])
-    expect((await compu.db.routines.toArray()).filter(r => r.isActive)).toHaveLength(1)
+    expect((await computer.sessions.getOpen())?.id).toBe(session.id)
+    expect(await wholeRoutine(computer, routine.id)).toEqual([3, 2])
+    expect((await computer.db.routines.toArray()).filter(r => r.isActive)).toHaveLength(1)
   })
 
-  test('borrar un ejercicio suelto de la rutina de una sesión abierta no se deshace', async () => {
+  test('deleting a single exercise from the routine of an open session is not undone', async () => {
     const { tree, routine } = await startWorkout(iphone)
     await settle()
     later()
-    await compu.routines.removeItem(tree.days[0].items[2].id)
+    await computer.routines.removeItem(tree.days[0].items[2].id)
     await settle()
     await expectSame()
     expect(await wholeRoutine(iphone, routine.id)).toEqual([2, 2])
   })
 
-  test('al conservar la rutina en uso, el ejercicio borrado suelto antes sigue borrado', async () => {
+  test('when keeping the routine in use, the single exercise deleted earlier stays deleted', async () => {
     const { tree, routine } = await startWorkout(iphone)
     await settle()
     later()
-    await compu.routines.removeItem(tree.days[0].items[2].id)
+    await computer.routines.removeItem(tree.days[0].items[2].id)
     later()
-    await compu.routines.remove(routine.id) // sin ver todavía que el iPhone está entrenando con ella
-    expect(await sync(compu)).toBe('ok')
+    await computer.routines.remove(routine.id) // without seeing yet that the iPhone is training with it
+    expect(await sync(computer)).toBe('ok')
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
     expect(await wholeRoutine(iphone, routine.id)).toEqual([2, 2])
   })
 
-  test('el borrado de una rutina que nadie está usando llega igual, aunque salga en varios envíos', async () => {
-    const kept = await compu.routines.importDraft(sampleDraft(), 'Queda')
+  test('the deletion of a routine nobody is using still arrives, even if it goes out in several sends', async () => {
+    const kept = await computer.routines.importDraft(sampleDraft(), 'Queda')
     later()
-    const gone = await compu.routines.importDraft(sampleDraft(), 'Se va')
+    const gone = await computer.routines.importDraft(sampleDraft(), 'Se va')
     await settle()
     later()
-    await compu.routines.remove(gone.id)
+    await computer.routines.remove(gone.id)
     let pulled = false
-    compu.api.afterServer = async () => {
+    computer.api.afterServer = async () => {
       if (pulled) return
       pulled = true
-      expect(await syncNow(iphone.db, iphone.api)).toBe('ok') // ve el borrado a medias
+      expect(await syncNow(iphone.db, iphone.api)).toBe('ok') // sees the deletion half done
     }
-    expect(await syncNow(compu.db, compu.api, { batchSize: 2 })).toBe('ok')
-    compu.api.afterServer = undefined
+    expect(await syncNow(computer.db, computer.api, { batchSize: 2 })).toBe('ok')
+    computer.api.afterServer = undefined
     await settle()
     await expectSame()
     expect((await iphone.db.routines.toArray()).map(r => r.id)).toEqual([kept.id])
@@ -1006,36 +1006,36 @@ describe('rutinas que siguen en uso aunque otro las haya borrado', () => {
   })
 })
 
-test('descartar una sesión sin haber visto sus series no las deja sin sesión, aunque su dueño ya no las tenga', async () => {
-  const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+test('discarding a session without having seen its sets does not leave them without a session, even if their owner no longer has them', async () => {
+  const routine = await computer.routines.importDraft(sampleDraft(), 'Rutina')
   await settle()
-  const before = await exportBackup(compu.db)
+  const before = await exportBackup(computer.db)
   later()
-  const tree = (await compu.routines.getTree(routine.id))!
-  const session = await compu.sessions.start(routine.id, tree.days[0].id)
+  const tree = (await computer.routines.getTree(routine.id))!
+  const session = await computer.sessions.start(routine.id, tree.days[0].id)
   await settle()
   later()
-  await tick(compu, session.id, tree.days[0].items[0].id, 1)
-  await compu.sessions.finish(session.id, {})
-  expect(await sync(compu)).toBe('ok')
-  await disconnect(compu)
-  await importBackup(before, compu.db) // la compu se queda sin la sesión ni la serie
+  await tick(computer, session.id, tree.days[0].items[0].id, 1)
+  await computer.sessions.finish(session.id, {})
+  expect(await sync(computer)).toBe('ok')
+  await disconnect(computer)
+  await importBackup(before, computer.db) // the computer is left without the session or the set
 
   later()
-  await iphone.sessions.discard(session.id) // para el iPhone no tiene series
+  await iphone.sessions.discard(session.id) // for the iPhone it has no sets
   expect(await sync(iphone)).toBe('ok')
-  await connect(compu)
+  await connect(computer)
   await settle()
   await expectSame()
   expect(await iphone.db.sessions.get(session.id)).toBeDefined()
   expect(await iphone.db.setLogs.count()).toBe(1)
 })
 
-test('una subida partida y cortada nunca deja en la nube una rutina sin días ni series sin sesión', async () => {
+test('a split and cut upload never leaves in the cloud a routine without days or sets without a session', async () => {
   const { routine, session, tree } = await startWorkout(iphone, 'Partida')
   await tick(iphone, session.id, tree.days[0].items[0].id, 1)
   expect(await sync(iphone)).toBe('ok')
-  // la base se vacía y la rutina cambia antes de enterarse: queda anotada antes que sus días
+  // the database is emptied and the routine changes before finding out: it is recorded before its days
   server.wipe()
   later()
   await iphone.routines.setDuration(routine.id, 8)
@@ -1057,12 +1057,12 @@ test('una subida partida y cortada nunca deja en la nube una rutina sin días ni
   expect(server.live('routines')).toHaveLength(1)
 })
 
-test('desconectar con un pedido en camino corta la corrida: no sale nada más, ni medio envío a una base vaciada', async () => {
+test('disconnecting with a request in flight cuts the run: nothing else goes out, not even half a send to an emptied database', async () => {
   const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
   expect(await sync(iphone)).toBe('ok')
   server.wipe()
   later()
-  await iphone.routines.setDuration(routine.id, 8) // lo único pendiente: la rutina, sin sus días
+  await iphone.routines.setDuration(routine.id, 8) // the only thing pending: the routine, without its days
   iphone.api.requests = []
   iphone.api.afterServer = () => disconnect(iphone)
   await sync(iphone)
@@ -1070,18 +1070,18 @@ test('desconectar con un pedido en camino corta la corrida: no sale nada más, n
   expect(server.live('routines')).toEqual([])
 })
 
-test('recuperar los días de una rutina en uso no le gana a un cambio real posterior al borrado', async () => {
-  const routine = await compu.routines.importDraft(sampleDraft(), 'Rutina')
+test('recovering the days of a routine in use does not beat a real change made after the deletion', async () => {
+  const routine = await computer.routines.importDraft(sampleDraft(), 'Rutina')
   await settle()
-  const before = await exportBackup(compu.db)
+  const before = await exportBackup(computer.db)
   const item = (await iphone.routines.getTree(routine.id))!.days[0].items[0]
   later()
-  await iphone.routines.updateItem({ ...item, name: 'Viejo' }) // sin subir: el borrado, posterior, lo pisa
+  await iphone.routines.updateItem({ ...item, name: 'Viejo' }) // not uploaded: the deletion, which is later, overwrites it
   later()
-  await compu.routines.remove(routine.id)
-  expect(await sync(compu)).toBe('ok')
+  await computer.routines.remove(routine.id)
+  expect(await sync(computer)).toBe('ok')
   later()
-  await importBackup(before, compu.db) // cambio real posterior al borrado, todavía sin subir
+  await importBackup(before, computer.db) // real change after the deletion, still not uploaded
   later()
   await iphone.routines.importDraft(sampleDraft(), 'Otra')
   await iphone.routines.activate((await iphone.routines.list()).find(r => r.name === 'Otra')!.id)
@@ -1091,8 +1091,8 @@ test('recuperar los días de una rutina en uso no le gana a un cambio real poste
   expect((await iphone.db.routineItems.get(item.id))!.name).toBe(item.name)
 })
 
-describe('el turno entre pestañas', () => {
-  /** Un `navigator.locks` que entrega el turno cuando la prueba quiere (como otra pestaña que lo suelta). */
+describe('the turn between tabs', () => {
+  /** A `navigator.locks` that hands over the turn when the test wants (like another tab releasing it). */
   let grant: () => void
   beforeEach(() => {
     const request = (_name: string, options: { signal?: AbortSignal }, run: () => Promise<unknown>) =>
@@ -1102,15 +1102,15 @@ describe('el turno entre pestañas', () => {
           granted = true
           run().then(resolve, reject)
         }
-        options.signal?.addEventListener('abort', () => !granted && reject(new DOMException('cortado', 'AbortError')))
+        options.signal?.addEventListener('abort', () => !granted && reject(new DOMException('aborted', 'AbortError')))
       })
     Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
-    vi.useRealTimers() // ya había relojes falsos solo de la fecha: hay que sacarlos para cambiar cuáles son
+    vi.useRealTimers() // there were already fake clocks for the date only: they have to be removed to change which ones they are
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
   })
   afterEach(() => void Reflect.deleteProperty(navigator, 'locks'))
 
-  test('se espera 45 s y se devuelve "offline", sin quedar en "Sincronizando…"', async () => {
+  test('waits 45 s and returns "offline", without staying on "Sincronizando…"', async () => {
     const outcome = syncNow(iphone.db, iphone.api)
     await vi.advanceTimersByTimeAsync(44_000)
     expect(isSyncing(iphone.db)).toBe(true)
@@ -1119,7 +1119,7 @@ describe('el turno entre pestañas', () => {
     expect(isSyncing(iphone.db)).toBe(false)
   })
 
-  test('el límite es solo para esperar el turno: la corrida ya empezada no se corta', async () => {
+  test('the limit is only for waiting for the turn: a run already started is not cut', async () => {
     let release!: () => void
     iphone.api.beforeServer = () => new Promise<void>(resolve => { release = resolve })
     const outcome = syncNow(iphone.db, iphone.api)
@@ -1130,7 +1130,7 @@ describe('el turno entre pestañas', () => {
     expect(await outcome).toBe('ok')
   })
 
-  test('pasados los 45 s con la corrida empezada tampoco', async () => {
+  test('nor after 45 s with the run started', async () => {
     let release!: () => void
     iphone.api.beforeServer = () => new Promise<void>(resolve => { release = resolve })
     const outcome = syncNow(iphone.db, iphone.api)
@@ -1142,8 +1142,8 @@ describe('el turno entre pestañas', () => {
   })
 })
 
-describe('destildar en uno y tildar en otro con la misma fecha: el alta le gana al borrado', () => {
-  test.each([['primero llega el borrado', true], ['primero llega el alta', false]])('%s', async (_orden, deleteFirst) => {
+describe('unticking on one and ticking on another with the same date: the add beats the deletion', () => {
+  test.each([['the deletion arrives first', true], ['the creation arrives first', false]])('%s', async (_order, deleteFirst) => {
     const { session, tree } = await startWorkout(iphone, 'Rutina')
     const item = tree.days[0].items[0].id
     const set = await tick(iphone, session.id, item, 1)
@@ -1151,16 +1151,16 @@ describe('destildar en uno y tildar en otro con la misma fecha: el alta le gana 
     later()
     await iphone.sessions.removeSet(set.id)
     const gone = (await iphone.db.outbox.get(`setLogs:${set.id}`))!.updatedAt
-    await tick(compu, session.id, item, 1, { reps: 9 })
-    await compu.db.setLogs.update(set.id, { updatedAt: gone })
-    await compu.db.outbox.update(`setLogs:${set.id}`, { updatedAt: gone })
-    for (const device of deleteFirst ? [iphone, compu] : [compu, iphone]) expect(await sync(device)).toBe('ok')
+    await tick(computer, session.id, item, 1, { reps: 9 })
+    await computer.db.setLogs.update(set.id, { updatedAt: gone })
+    await computer.db.outbox.update(`setLogs:${set.id}`, { updatedAt: gone })
+    for (const device of deleteFirst ? [iphone, computer] : [computer, iphone]) expect(await sync(device)).toBe('ok')
     await settle()
     await expectSame()
     expect((await sets(iphone)).map(l => l.reps)).toEqual([9])
   })
 
-  test('tampoco se lo lleva el borrado si el alta se anotó con un pedido en camino', async () => {
+  test('the deletion does not take it either if the add was recorded with a request in flight', async () => {
     const { session, tree } = await startWorkout(iphone, 'Rutina')
     const item = tree.days[0].items[0].id
     const set = await tick(iphone, session.id, item, 1)
@@ -1170,22 +1170,22 @@ describe('destildar en uno y tildar en otro con la misma fecha: el alta le gana 
     const gone = (await iphone.db.outbox.get(`setLogs:${set.id}`))!.updatedAt
     expect(await sync(iphone)).toBe('ok')
     let once = true
-    compu.api.afterServer = async () => {
+    computer.api.afterServer = async () => {
       if (!once) return
       once = false
-      await tick(compu, session.id, item, 1, { reps: 9 })
-      await compu.db.setLogs.update(set.id, { updatedAt: gone })
-      await compu.db.outbox.update(`setLogs:${set.id}`, { updatedAt: gone })
+      await tick(computer, session.id, item, 1, { reps: 9 })
+      await computer.db.setLogs.update(set.id, { updatedAt: gone })
+      await computer.db.outbox.update(`setLogs:${set.id}`, { updatedAt: gone })
     }
-    expect(await sync(compu)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
     await settle()
     await expectSame()
     expect((await sets(iphone)).map(l => l.reps)).toEqual([9])
   })
 })
 
-describe('sin conectar', () => {
-  test('sin conectar no se hace ningún pedido', async () => {
+describe('without connecting', () => {
+  test('without connecting no request is made', async () => {
     const lone = createDevice('suelto', server)
     await clearDevice(lone)
     await startWorkout(lone)
@@ -1195,40 +1195,40 @@ describe('sin conectar', () => {
   })
 })
 
-describe('avisos', () => {
-  test('viajan de un dispositivo al otro; marcar en los dos deja un solo registro', async () => {
+describe('reminders', () => {
+  test('they travel from one device to the other; marking on both leaves a single record', async () => {
     const reminder = await iphone.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
     await syncNow(iphone.db, iphone.api)
-    await syncNow(compu.db, compu.api)
+    await syncNow(computer.db, computer.api)
     await iphone.reminders.markTaken(reminder.id, '2026-12-28')
-    await compu.reminders.markTaken(reminder.id, '2026-12-28')
+    await computer.reminders.markTaken(reminder.id, '2026-12-28')
     await syncNow(iphone.db, iphone.api)
-    await syncNow(compu.db, compu.api)
+    await syncNow(computer.db, computer.api)
     await syncNow(iphone.db, iphone.api)
-    expect(await compu.db.reminderLogs.count()).toBe(1)
-    expect(await snapshot(iphone)).toEqual(await snapshot(compu))
-    await compu.reminders.undoTaken(reminder.id, '2026-12-28')
-    await syncNow(compu.db, compu.api)
+    expect(await computer.db.reminderLogs.count()).toBe(1)
+    expect(await snapshot(iphone)).toEqual(await snapshot(computer))
+    await computer.reminders.undoTaken(reminder.id, '2026-12-28')
+    await syncNow(computer.db, computer.api)
     await syncNow(iphone.db, iphone.api)
     expect(await iphone.db.reminderLogs.count()).toBe(0)
   })
 
-  test('el borrado remoto de un aviso no toca las rutinas ni lo tomado', async () => {
+  test('the remote deletion of a reminder does not touch routines or the taken log', async () => {
     await startWorkout(iphone)
     const reminder = await iphone.reminders.create({ name: 'Creatina', timeOfDay: '09:00', days: [1] })
     await iphone.reminders.markTaken(reminder.id, '2026-12-28')
     await syncNow(iphone.db, iphone.api)
-    await syncNow(compu.db, compu.api)
+    await syncNow(computer.db, computer.api)
     const before = await snapshot(iphone)
-    await compu.reminders.remove(reminder.id)
-    await syncNow(compu.db, compu.api)
+    await computer.reminders.remove(reminder.id)
+    await syncNow(computer.db, computer.api)
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
     expect(await snapshot(iphone)).toEqual({ ...before, reminders: [] })
     expect(await iphone.db.outbox.count()).toBe(0)
   })
 })
 
-describe('el servidor conocido es de cada versión', () => {
+describe('the known server belongs to each version', () => {
   const rice = {
     foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
     day: '2026-12-26', meal: 'lunch' as const,
@@ -1238,8 +1238,8 @@ describe('el servidor conocido es de cada versión', () => {
   const foodNames = (rows: object[]) => (rows as Array<{ name: string }>).map(r => r.name).sort()
 
   /**
-   * Lo que hace una página vieja (sin comida) sobre la misma base: usa la marca compartida y su propio cursor, y si el
-   * servidor le pide empezar de cero vuelve a subir solo sus tablas.
+   * What an old page (without food) does on the same database: it uses the shared mark and its own cursor, and if the
+   * server asks it to start from scratch it uploads only its tables again.
    */
   async function oldPageSyncs(device: Device) {
     const api = server.api()
@@ -1254,7 +1254,7 @@ describe('el servidor conocido es de cada versión', () => {
     await device.meta.set('serverId', response.serverId)
   }
 
-  /** La copia se saca antes de que el iPhone anote comida; la página vieja ya había sincronizado. */
+  /** The copy is taken before the iPhone logs food; the old page had already synced. */
   async function beforeRestoring() {
     const { routine } = await startWorkout(iphone)
     for (let week = 1; week <= 8; week++) {
@@ -1262,7 +1262,7 @@ describe('el servidor conocido es de cada versión', () => {
       await iphone.routines.setDuration(routine.id, week)
       await sync(iphone)
     }
-    await sync(compu)
+    await sync(computer)
     const point = server.checkpoint()
     later()
     await iphone.food.addEntry(rice)
@@ -1272,14 +1272,14 @@ describe('el servidor conocido es de cada versión', () => {
     return point
   }
 
-  /** La compu anota mucho: el `rev` de la base restaurada pasa el cursor del iPhone y ya no lo delata. */
-  async function compuMovesOn() {
+  /** The computer logs a lot: the restored database's `rev` passes the iPhone's cursor and no longer gives it away. */
+  async function computerMovesOn() {
     for (let i = 0; i < 30; i++) {
       later()
-      await compu.food.addEntry({ ...rice, name: `Compu ${i}` })
+      await computer.food.addEntry({ ...rice, name: `Compu ${i}` })
     }
-    expect(await sync(compu)).toBe('ok')
-    expect(await sync(compu)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
   }
 
   async function expectNothingLost() {
@@ -1291,27 +1291,27 @@ describe('el servidor conocido es de cada versión', () => {
     expect(await iphone.meta.get(SERVER_KEY)).toBe(server.id)
   }
 
-  test.each(['restaurada', 'vaciada'])('base %s y una página vieja sincroniza primero: no se saltea ni se pierde nada', async how => {
+  test.each(['restored', 'wiped'])('database %s and an old page syncs first: nothing is skipped or lost', async how => {
     const point = await beforeRestoring()
-    if (how === 'vaciada') server.wipe()
+    if (how === 'wiped') server.wipe()
     else server.rollback(point)
     later()
     await oldPageSyncs(iphone)
-    await compuMovesOn()
+    await computerMovesOn()
     await expectNothingLost()
   })
 
-  test('primera apertura tras actualizar, con la marca compartida ya cambiada por la página vieja', async () => {
+  test('first opening after updating, with the shared mark already changed by the old page', async () => {
     await beforeRestoring()
     server.wipe()
     later()
     await oldPageSyncs(iphone)
-    await compuMovesOn()
-    await iphone.db.meta.delete(SERVER_KEY) // como queda un teléfono con la versión anterior
+    await computerMovesOn()
+    await iphone.db.meta.delete(SERVER_KEY) // how a phone with the previous version is left
     await expectNothingLost()
   })
 
-  test('sin marca propia vuelve a subir y bajar todo una sola vez', async () => {
+  test('without its own mark it uploads and downloads everything again only once', async () => {
     await startWorkout(iphone)
     await settle()
     await iphone.db.meta.delete(SERVER_KEY)
@@ -1334,8 +1334,8 @@ describe('el servidor conocido es de cada versión', () => {
   })
 })
 
-describe('sesión abierta que queda sin su rutina (FUN-21)', () => {
-  test('si la base vuelve atrás y deshace un descarte, vuelve abierta sin rutina y se puede cerrar', async () => {
+describe('open session left without its routine', () => {
+  test('if the database rolls back and undoes a discard, it comes back open without a routine and can be closed', async () => {
     const { routine, session } = await startWorkout(iphone)
     expect(await sync(iphone)).toBe('ok')
     const point = server.checkpoint()
@@ -1356,7 +1356,7 @@ describe('sesión abierta que queda sin su rutina (FUN-21)', () => {
     expect(await iphone.sessions.getOpen()).toBeUndefined()
   })
 
-  test('sin vuelta atrás es pasajero: la repone el dispositivo que todavía tiene la rutina', async () => {
+  test('without a rollback it is temporary: the device that still has the routine puts it back', async () => {
     const routine = await iphone.routines.importDraft(sampleDraft(), 'Rutina')
     await settle()
     const tree = (await iphone.routines.getTree(routine.id))!
@@ -1364,23 +1364,23 @@ describe('sesión abierta que queda sin su rutina (FUN-21)', () => {
     await iphone.sessions.start(routine.id, tree.days[0].id)
     expect(await sync(iphone)).toBe('ok')
     later()
-    await compu.routines.remove(routine.id)
-    expect(await sync(compu)).toBe('ok')
-    expect(await compu.db.routines.count()).toBe(0) // todavía no la repuso nadie
+    await computer.routines.remove(routine.id)
+    expect(await sync(computer)).toBe('ok')
+    expect(await computer.db.routines.count()).toBe(0) // nobody has put it back yet
 
     await settle()
     await expectSame()
-    expect(await compu.db.routines.get(routine.id)).toBeDefined()
+    expect(await computer.db.routines.get(routine.id)).toBeDefined()
   })
 })
 
-describe('sumar una tabla sincronizada después (claves con otro sufijo)', () => {
+describe('adding a synced table later (keys with another suffix)', () => {
   const rice = {
     foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
     day: '2026-12-26', meal: 'lunch' as const,
   }
 
-  /** La pestaña de la versión anterior, ante el `reset`: vuelve a subir y guarda la marca con su propio nombre. */
+  /** The previous version's tab, faced with the `reset`: it uploads again and saves the mark under its own name. */
   async function previousTabSyncs(device: Device) {
     const api = server.api()
     const serverId = await device.meta.get(SERVER_KEY)
@@ -1394,23 +1394,23 @@ describe('sumar una tabla sincronizada después (claves con otro sufijo)', () =>
   }
 
   test.each([
-    ['vaciada', 'instalado después', false],
-    ['restaurada', 'instalado después', false],
-    ['vaciada', 'instalado antes', false],
-    ['restaurada', 'instalado antes', false],
-    ['vaciada', 'instalado después', true],
-    ['restaurada', 'instalado después', true],
-  ])('base %s, %s, pestaña anterior primero: %s', async (how, installed, previousTab) => {
+    ['wiped', 'installed after', false],
+    ['restored', 'installed after', false],
+    ['wiped', 'installed before', false],
+    ['restored', 'installed before', false],
+    ['wiped', 'installed after', true],
+    ['restored', 'installed after', true],
+  ])('database %s, %s, previous tab first: %s', async (how, installed, previousTab) => {
     await startWorkout(iphone)
     await settle()
-    // quien viene de la versión de hoy conserva además la marca común, con el servidor de entonces
-    if (installed === 'instalado antes') await iphone.meta.set('serverId', server.id)
+    // whoever comes from today's version also keeps the common mark, with the server of back then
+    if (installed === 'installed before') await iphone.meta.set('serverId', server.id)
     else await iphone.db.meta.delete('serverId')
     const point = server.checkpoint()
     later()
     await iphone.food.addEntry(rice)
     expect(await sync(iphone)).toBe('ok')
-    if (how === 'vaciada') server.wipe()
+    if (how === 'wiped') server.wipe()
     else server.rollback(point)
     later()
     if (previousTab) {
@@ -1426,13 +1426,13 @@ describe('sumar una tabla sincronizada después (claves con otro sufijo)', () =>
   })
 })
 
-describe('sin la marca de servidor de esta versión', () => {
+describe("without this version's server mark", () => {
   const forget = async (device: Device) => {
     await device.db.meta.delete(SERVER_KEY)
     await device.db.meta.delete(CURSOR_KEY)
   }
 
-  test('ninguna marca ajena se usa: ni la común ni la de otra versión, ni un cursor que dejó otro', async () => {
+  test("no foreign mark is used: neither the common one nor another version's, nor a cursor left by another", async () => {
     await startWorkout(iphone)
     await settle()
     await iphone.db.meta.delete(SERVER_KEY)
@@ -1442,7 +1442,7 @@ describe('sin la marca de servidor de esta versión', () => {
     iphone.api.requests.length = 0
 
     expect(await sync(iphone)).toBe('ok')
-    // las marcas ajenas solo sirven para mostrar el cursor viejo: la corrida va desde 0 y sin identificador
+    // the other versions' marks only serve to show the old cursor: the run goes from 0 and without an identifier
     const [probe, first] = iphone.api.requests
     expect(probe).toMatchObject({ cursor: 999, changes: [] })
     expect(first.serverId).toBeUndefined()
@@ -1450,7 +1450,7 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(first.changes.length).toBeGreaterThan(0)
   })
 
-  test('lo que no se había subido (cambio, borrado y alta) llega igual, aun con la primera corrida cortada', async () => {
+  test('what had not been uploaded (change, deletion and add) still arrives, even with the first run cut', async () => {
     const { routine, tree, session } = await startWorkout(iphone)
     const gone = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     const edited = await tick(iphone, session.id, tree.days[0].items[0].id, 2, { weightKg: 60 })
@@ -1469,21 +1469,21 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
-    expect(await compu.db.setLogs.get(gone.id)).toBeUndefined()
-    expect((await compu.db.setLogs.get(edited.id))?.weightKg).toBe(80)
-    expect((await compu.db.routines.get(routine.id))?.durationWeeks).toBe(7)
-    expect(await compu.db.exerciseMaxes.get(added.id)).toEqual(added)
+    expect(await computer.db.setLogs.get(gone.id)).toBeUndefined()
+    expect((await computer.db.setLogs.get(edited.id))?.weightKg).toBe(80)
+    expect((await computer.db.routines.get(routine.id))?.durationWeeks).toBe(7)
+    expect(await computer.db.exerciseMaxes.get(added.id)).toEqual(added)
   })
 
-  test.each(['sin ningún cursor', 'como al publicar'])('actualizar sin restauración, %s: no revive lo borrado, no cambia datos y después vuelve a bajar solo lo nuevo', async how => {
+  test.each(['without any cursor', 'as at deploy time'])('updating without a restore, %s: does not revive what was deleted, does not change data and afterwards downloads only what is new again', async how => {
     const { tree, session } = await startWorkout(iphone)
     const gone = await tick(iphone, session.id, tree.days[0].items[0].id, 1)
     await settle()
     later()
-    await compu.sessions.removeSet(gone.id) // el iPhone todavía no se enteró
-    expect(await sync(compu)).toBe('ok')
-    const before = await snapshot(compu)
-    if (how === 'como al publicar') {
+    await computer.sessions.removeSet(gone.id) // the iPhone has not found out yet
+    expect(await sync(computer)).toBe('ok')
+    const before = await snapshot(computer)
+    if (how === 'as at deploy time') {
       await iphone.meta.set('serverId', server.id)
       await iphone.db.meta.delete(SERVER_KEY)
     } else await forget(iphone)
@@ -1492,7 +1492,7 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
-    expect(await snapshot(compu)).toEqual(before)
+    expect(await snapshot(computer)).toEqual(before)
     expect(server.id).toBe(id)
     later()
     iphone.api.requests.length = 0
@@ -1502,7 +1502,7 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(iphone.api.requests[0].cursor).toBeGreaterThan(0)
   })
 
-  test('una corrida que falla no vuelve a anotar lo que ya estaba anotado', async () => {
+  test('a failed run does not record again what was already recorded', async () => {
     await startWorkout(iphone)
     await settle()
     await forget(iphone)
@@ -1516,7 +1516,7 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(await iphone.db.outbox.orderBy('key').toArray()).toEqual(queued)
   })
 
-  test('lo que el servidor había rechazado sigue apartado', async () => {
+  test('what the server had rejected stays set aside', async () => {
     const { session } = await startWorkout(iphone)
     await settle()
     server.rejects = table => (table === 'sessions' ? 'campo inválido' : undefined)
@@ -1531,7 +1531,7 @@ describe('sin la marca de servidor de esta versión', () => {
     expect(await iphone.db.outbox.get(`sessions:${session.id}`)).toEqual(blocked)
   })
 
-  test('una instalación nueva no manda nada de más', async () => {
+  test('a fresh install sends nothing extra', async () => {
     await clearDevice(iphone)
     iphone.api.requests.length = 0
     await connect(iphone)
@@ -1541,13 +1541,13 @@ describe('sin la marca de servidor de esta versión', () => {
   })
 })
 
-describe('sin marca y con un cursor guardado: la restauración que conserva el identificador se sigue notando', () => {
+describe('without a mark and with a saved cursor: a restore that keeps the identifier is still noticed', () => {
   const rice = {
     foodId: 'arroz', name: 'Arroz', grams: 100, kcalPer100: 130, measure: 'g' as const,
     day: '2026-12-26', meal: 'lunch' as const,
   }
 
-  /** Como queda un teléfono al publicar: cursor guardado, la marca común y ninguna propia. */
+  /** How a phone is left on deploy: cursor saved, the common mark and none of its own. */
   async function asToday(device: Device) {
     await device.meta.set('serverId', (await device.meta.get(SERVER_KEY))!)
     await device.db.meta.delete(SERVER_KEY)
@@ -1561,87 +1561,90 @@ describe('sin marca y con un cursor guardado: la restauración que conserva el i
     expect(await sync(device)).toBe('ok')
   }
 
-  /** Copia; la compu (versión de hoy) avanza; el iPhone (ya con marca) anota arroz; se restaura sin el paso manual. */
+  /**
+   * Copy; the computer (today's version) moves on; the iPhone (already marked) logs rice; restored without the
+   * manual step.
+   */
   async function restoredKeepingId() {
     await startWorkout(iphone)
     await settle()
     const point = server.checkpoint()
-    await eat(compu, 5)
+    await eat(computer, 5)
     later()
     await iphone.food.addEntry(rice)
     expect(await sync(iphone)).toBe('ok')
     server.rollback(point)
-    await asToday(compu)
+    await asToday(computer)
   }
 
   async function expectRiceBack() {
-    await eat(compu, 30, 'Compu') // el `rev` pasa el cursor del iPhone
+    await eat(computer, 30, 'Compu') // the `rev` passes the iPhone's cursor
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
     expect((server.live('foodEntries') as unknown as Array<{ name: string }>).map(r => r.name)).toContain('Arroz')
   }
 
-  test('el que se actualiza muestra su cursor y todos se enteran', async () => {
+  test('the one that updates shows its cursor and everyone finds out', async () => {
     await restoredKeepingId()
     const before = server.id
-    expect(await sync(compu)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
     await expectRiceBack()
     expect(server.id).not.toBe(before)
   })
 
-  test('con la marca de la versión anterior, sin la común, también se nota', async () => {
+  test("with the previous version's mark, without the common one, it is also noticed", async () => {
     await startWorkout(iphone)
     await settle()
-    expect(await compu.meta.get('serverId')).toBeUndefined() // instalada después de las marcas propias
+    expect(await computer.meta.get('serverId')).toBeUndefined() // installed after the per-version marks
     const point = server.checkpoint()
-    await eat(compu, 5)
+    await eat(computer, 5)
     later()
     await iphone.food.addEntry(rice)
     expect(await sync(iphone)).toBe('ok')
     server.rollback(point)
-    await updateApp(compu) // la versión que suma una tabla
+    await updateApp(computer) // the version that adds a table
     const before = server.id
-    expect(await sync(compu)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
     await expectRiceBack()
     expect(server.id).not.toBe(before)
   })
 
-  test('con respuestas perdidas el identificador cambia una sola vez y nadie se reinicia sin fin', async () => {
+  test('with lost responses the identifier changes only once and nobody restarts endlessly', async () => {
     await restoredKeepingId()
     const before = server.id
-    compu.api.faults = ['after']
-    expect(await sync(compu)).toBe('offline')
+    computer.api.faults = ['after']
+    expect(await sync(computer)).toBe('offline')
     const changed = server.id
     expect(changed).not.toBe(before)
     for (let i = 0; i < 2; i++) {
-      compu.api.faults = ['after']
-      expect(await sync(compu)).toBe('offline')
+      computer.api.faults = ['after']
+      expect(await sync(computer)).toBe('offline')
     }
-    compu.api.faults = [undefined, 'before'] // entra la consulta y se corta el primer envío
-    expect(await sync(compu)).toBe('offline')
-    expect(await sync(compu)).toBe('ok')
+    computer.api.faults = [undefined, 'before'] // the query gets through and the first send is cut
+    expect(await sync(computer)).toBe('offline')
+    expect(await sync(computer)).toBe('ok')
     await expectRiceBack()
     expect(server.id).toBe(changed)
-    for (const device of [iphone, compu]) {
+    for (const device of [iphone, computer]) {
       device.api.requests.length = 0
       expect(await sync(device)).toBe('ok')
       expect(device.api.requests).toHaveLength(1)
     }
   })
 
-  test('de la consulta no se aplica nada ni se mueve ningún cursor, tampoco el de una pestaña vieja', async () => {
+  test("nothing from the query is applied and no cursor moves, not even an old tab's", async () => {
     await startWorkout(iphone)
     await settle()
     await iphone.meta.set('syncCursor:routines', '1')
-    await eat(compu, 3)
+    await eat(computer, 3)
     await asToday(iphone)
     const meta = await iphone.db.meta.toArray()
     const rows = await snapshot(iphone)
     const before = server.id
     iphone.api.requests.length = 0
 
-    iphone.api.faults = [undefined, undefined, 'before'] // entran las dos consultas y se corta el envío
+    iphone.api.faults = [undefined, undefined, 'before'] // both queries get through and the send is cut
     expect(await sync(iphone)).toBe('offline')
     expect(iphone.api.requests.slice(0, 2).map(r => r.changes)).toEqual([[], []])
     expect(iphone.api.requests[2].cursor).toBe(0)
@@ -1650,10 +1653,10 @@ describe('sin marca y con un cursor guardado: la restauración que conserva el i
     expect(server.id).toBe(before)
   })
 
-  test('un cursor viejo de una base ya reemplazada cuesta a lo sumo un reinicio de más', async () => {
+  test('an old cursor from an already replaced database costs at most one extra restart', async () => {
     await startWorkout(iphone)
     await settle()
-    await iphone.meta.set('syncCursor:routines', '999') // lo dejó una versión vieja y su marca es la común
+    await iphone.meta.set('syncCursor:routines', '999') // an old version left it and its mark is the common one
     await asToday(iphone)
     const before = server.id
     expect(await sync(iphone)).toBe('ok')
@@ -1661,7 +1664,7 @@ describe('sin marca y con un cursor guardado: la restauración que conserva el i
     expect(changed).not.toBe(before)
     await settle()
 
-    await iphone.db.meta.delete(SERVER_KEY) // la próxima vez que falte la marca propia
+    await iphone.db.meta.delete(SERVER_KEY) // the next time its own mark is missing
     expect(await sync(iphone)).toBe('ok')
     await settle()
     await expectSame()
@@ -1669,8 +1672,8 @@ describe('sin marca y con un cursor guardado: la restauración que conserva el i
   })
 })
 
-describe('horas y stock entre dos dispositivos', () => {
-  test('las tablas nuevas y los campos de la toma viajan iguales, altas y bajas', async () => {
+describe('times and stock between two devices', () => {
+  test("the new tables and the dose's fields travel unchanged, additions and removals", async () => {
     const stamp = await nextStamp(iphone.db)
     const rows = {
       reminderPlans: { id: 'a1', createdAt: stamp, updatedAt: stamp, mainSlot: '', mainTime: '09:00', moreTimes: [{ slot: 'b', time: '21:00' }] },
@@ -1682,104 +1685,104 @@ describe('horas y stock entre dos dispositivos', () => {
       await trackPut(iphone.db, table, [row])
     }
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
-    expect(await syncNow(compu.db, compu.api)).toBe('ok')
-    expect(await snapshot(compu)).toEqual(await snapshot(iphone))
-    expect(await compu.db.stockEvents.count()).toBe(1)
+    expect(await syncNow(computer.db, computer.api)).toBe('ok')
+    expect(await snapshot(computer)).toEqual(await snapshot(iphone))
+    expect(await computer.db.stockEvents.count()).toBe(1)
 
     later()
-    await compu.db.stockEvents.delete('a1:e1')
-    await trackDelete(compu.db, 'stockEvents', [{ id: 'a1:e1', updatedAt: await nextStamp(compu.db) }])
-    expect(await syncNow(compu.db, compu.api)).toBe('ok')
+    await computer.db.stockEvents.delete('a1:e1')
+    await trackDelete(computer.db, 'stockEvents', [{ id: 'a1:e1', updatedAt: await nextStamp(computer.db) }])
+    expect(await syncNow(computer.db, computer.api)).toBe('ok')
     expect(await syncNow(iphone.db, iphone.api)).toBe('ok')
     expect(await iphone.db.stockEvents.count()).toBe(0)
   })
 })
 
-describe('la cuenta entre dos dispositivos sin señal', () => {
+describe('the stock count between two offline devices', () => {
   const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7], stock: { unit: 'g', dose: 5, warnDays: 3, count: 300 } }
   const DAY = '2026-12-26'
 
   async function shared() {
     const { id } = await iphone.reminders.create(draft)
     await syncNow(iphone.db, iphone.api)
-    await syncNow(compu.db, compu.api)
+    await syncNow(computer.db, computer.api)
     later()
     return id
   }
   const meet = async () => {
     later()
-    for (const d of [iphone, compu, iphone]) expect(await syncNow(d.db, d.api)).toBe('ok')
+    for (const d of [iphone, computer, iphone]) expect(await syncNow(d.db, d.api)).toBe('ok')
   }
   const left = async (d: Device, id: string) => (await d.reminders.view(id))!.stock!.remaining
-  const both = async (id: string) => [await left(iphone, id), await left(compu, id)]
+  const both = async (id: string) => [await left(iphone, id), await left(computer, id)]
 
-  test('la misma toma en los dos se descuenta una vez, y deshacerla la devuelve', async () => {
+  test('the same dose on both is subtracted once, and undoing it gives it back', async () => {
     const id = await shared()
     await iphone.reminders.markTaken(id, DAY)
     later()
-    await compu.reminders.markTaken(id, DAY)
+    await computer.reminders.markTaken(id, DAY)
     await meet()
     expect(await both(id)).toEqual([295, 295])
-    await compu.reminders.undoTaken(id, DAY)
+    await computer.reminders.undoTaken(id, DAY)
     await meet()
     expect(await both(id)).toEqual([300, 300])
   })
 
-  test('una compra en uno y una toma en el otro se suman', async () => {
+  test('a purchase on one and a dose on the other add up', async () => {
     const id = await shared()
     await iphone.reminders.addStock(id, 100)
-    await compu.reminders.markTaken(id, DAY)
+    await computer.reminders.markTaken(id, DAY)
     await meet()
     expect(await both(id)).toEqual([395, 395])
   })
 
-  test('una toma anterior a un conteo hecho en el otro no se resta', async () => {
+  test('a dose earlier than a count made on the other is not subtracted', async () => {
     const id = await shared()
     await iphone.reminders.markTaken(id, DAY)
     later(60 * MIN)
-    await compu.reminders.countStock(id, 100)
+    await computer.reminders.countStock(id, 100)
     await meet()
     expect(await both(id)).toEqual([100, 100])
   })
 
-  test('una app vieja edita solo la hora: la cambia con el mismo identificador y lo marcado sigue marcado', async () => {
+  test('an old app edits only the time: it changes it with the same identifier and what was marked stays marked', async () => {
     const { id } = await iphone.reminders.create({ ...draft, times: [{ time: '09:00' }, { time: '21:00' }] })
     await iphone.reminders.markTaken(id, DAY)
     await meet()
-    // como la versión anterior: escribe la fila del aviso y no conoce el plan
+    // like the previous version: writes the reminder's row and does not know the plan
     later()
-    const row = { ...(await compu.db.reminders.get(id))!, timeOfDay: '10:00', updatedAt: await nextStamp(compu.db) }
-    await compu.db.reminders.put(row)
-    await trackPut(compu.db, 'reminders', [row])
+    const row = { ...(await computer.db.reminders.get(id))!, timeOfDay: '10:00', updatedAt: await nextStamp(computer.db) }
+    await computer.db.reminders.put(row)
+    await trackPut(computer.db, 'reminders', [row])
     await meet()
     expect((await iphone.reminders.view(id))!.times.map(t => [t.slot === '', t.time])).toEqual([[true, '10:00'], [false, '21:00']])
     expect(await iphone.db.reminderLogs.get(`${id}:${DAY}`)).toBeDefined()
   })
 })
 
-describe('las tablas de suplementos al actualizar la app', () => {
+describe('the supplement tables when the app is updated', () => {
   const draft = { name: 'Creatina', timeOfDay: '09:00', days: [1, 2, 3, 4, 5, 6, 7] }
   const stock = { unit: 'g', dose: 5, warnDays: 3, count: 300 }
   const DAY = '2026-12-26'
-  /** Las que una pestaña en la versión 6 no conoce. */
+  /** Those that a tab on version 6 does not know. */
   const NEW_TABLES: SyncedTable[] = ['reminderPlans', 'stockEvents', 'waterLogs', 'waterGoals', 'dietDays', 'dietNotes', 'foodMarks', 'runs', 'injuries', 'bodyWeights', 'bodyweightExercises', 'labReports']
 
-  test.each(['restaurada', 'vaciada'])('base %s justo al actualizar: lo de antes y lo de las tablas nuevas llega entero', async how => {
+  test.each(['restored', 'wiped'])('database %s right at the update: the old data and that of the new tables arrive whole', async how => {
     const { id } = await iphone.reminders.create(draft)
     await settle()
     const point = server.checkpoint()
     later()
     await iphone.reminders.markTaken(id, DAY)
     expect(await sync(iphone)).toBe('ok')
-    if (how === 'vaciada') server.wipe()
+    if (how === 'wiped') server.wipe()
     else server.rollback(point)
-    // la compu avanza el `rev` más allá del cursor del iPhone: ya no lo delata
+    // the computer advances the `rev` beyond the iPhone's cursor: it no longer gives it away
     for (let i = 0; i < 10; i++) {
       later()
-      await compu.food.addEntry({ foodId: 'arroz', name: `Arroz ${i}`, grams: 100, kcalPer100: 130, measure: 'g', day: DAY, meal: 'lunch' })
+      await computer.food.addEntry({ foodId: 'arroz', name: `Arroz ${i}`, grams: 100, kcalPer100: 130, measure: 'g', day: DAY, meal: 'lunch' })
     }
-    expect(await sync(compu)).toBe('ok')
-    expect(await sync(compu)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
+    expect(await sync(computer)).toBe('ok')
 
     later()
     await updateApp(iphone)
@@ -1793,11 +1796,11 @@ describe('las tablas de suplementos al actualizar la app', () => {
     expect(server.live('reminderLogs')).toHaveLength(2)
     expect(server.live('reminderPlans')).toHaveLength(1)
     expect(server.live('stockEvents')).toHaveLength(1)
-    // la toma de antes del conteo no se resta; la de después, sí
-    expect((await compu.reminders.view(id))!.stock!.remaining).toBe(295)
+    // the dose from before the count is not subtracted; the one after is
+    expect((await computer.reminders.view(id))!.stock!.remaining).toBe(295)
   })
 
-  /** La pestaña anterior sobre la misma base: declara hasta la versión 6 y no conoce las tablas nuevas. */
+  /** The previous tab on the same database: it declares up to version 6 and does not know the new tables. */
   function oldPage(device: Device) {
     const db = new Dexie(device.db.name)
     db.version(1).stores({
@@ -1827,11 +1830,11 @@ describe('las tablas de suplementos al actualizar la app', () => {
     }
   }
 
-  test('página vieja con cambios de tablas nuevas pendientes: falla sin perder nada y sube cuando la nueva sincroniza', async () => {
+  test('old page with pending changes to new tables: fails without losing anything and uploads when the new one syncs', async () => {
     const { id } = await iphone.reminders.create(draft)
     await settle()
     const old = oldPage(iphone)
-    expect(await old.sync()).toBe('ok') // sin nada nuevo pendiente sigue andando
+    expect(await old.sync()).toBe('ok') // with nothing new pending it keeps working
 
     later()
     await iphone.reminders.update(id, { ...draft, stock })
@@ -1852,7 +1855,7 @@ describe('las tablas de suplementos al actualizar la app', () => {
   })
 })
 
-describe('agua', () => {
+describe('water', () => {
   const day = '2026-12-26'
   const put = (device: Device, id: string, ml: number) =>
     device.db.transaction('rw', device.db.waterLogs, device.db.outbox, device.db.meta, async () => {
@@ -1867,20 +1870,20 @@ describe('agua', () => {
     })
   const ids = async (device: Device) => (await device.db.waterLogs.toArray()).map(l => l.id).sort()
 
-  test('un vaso en cada dispositivo sin señal: quedan los dos', async () => {
+  test('one glass on each device offline: both remain', async () => {
     await settle()
     await put(iphone, 'del-iphone', 250)
-    await put(compu, 'de-la-compu', 250)
+    await put(computer, 'de-la-compu', 250)
     await settle()
     expect(await ids(iphone)).toEqual(['de-la-compu', 'del-iphone'])
     await expectSame()
   })
 
-  test('deshacer en uno y sumar en el otro', async () => {
+  test('undo on one and add on the other', async () => {
     await put(iphone, 'primero', 250)
     await settle()
     later()
-    await undo(compu, 'primero')
+    await undo(computer, 'primero')
     await put(iphone, 'segundo', 500)
     await settle()
     expect(await ids(iphone)).toEqual(['segundo'])
@@ -1888,7 +1891,7 @@ describe('agua', () => {
   })
 })
 
-describe('carreras entre dos dispositivos', () => {
+describe('runs between two devices', () => {
   const RUN = { day: '2026-12-26', name: 'Ronda lunar', intervals: [{ distanceMeters: 400, durationSeconds: 105 }, {}], restSeconds: 90 }
   async function save(device: Device, id: string, fields: object = {}) {
     await device.db.transaction('rw', device.db.runs, device.db.outbox, device.db.meta, async () => {
@@ -1899,20 +1902,20 @@ describe('carreras entre dos dispositivos', () => {
     })
   }
 
-  test('anotadas sin señal quedan las dos, con las pasadas completas; editar y borrar llegan al otro', async () => {
+  test('logged offline both remain, with complete intervals; editing and deleting reach the other one', async () => {
     await save(iphone, 'a')
     later()
-    await save(compu, 'b', { intervals: undefined, restSeconds: undefined, distanceMeters: 5000 })
+    await save(computer, 'b', { intervals: undefined, restSeconds: undefined, distanceMeters: 5000 })
     await settle()
     await expectSame()
-    expect((await compu.db.runs.get('a'))?.intervals).toEqual(RUN.intervals)
+    expect((await computer.db.runs.get('a'))?.intervals).toEqual(RUN.intervals)
     expect(await iphone.db.runs.count()).toBe(2)
 
     later()
-    await save(compu, 'a', { name: 'Ronda solar' })
-    await compu.db.transaction('rw', compu.db.runs, compu.db.outbox, compu.db.meta, async () => {
-      await compu.db.runs.delete('b')
-      await trackDelete(compu.db, 'runs', [{ id: 'b', updatedAt: await nextStamp(compu.db) }])
+    await save(computer, 'a', { name: 'Ronda solar' })
+    await computer.db.transaction('rw', computer.db.runs, computer.db.outbox, computer.db.meta, async () => {
+      await computer.db.runs.delete('b')
+      await trackDelete(computer.db, 'runs', [{ id: 'b', updatedAt: await nextStamp(computer.db) }])
     })
     await settle()
     await expectSame()

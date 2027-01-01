@@ -84,7 +84,7 @@ function History({ logs, goals, today }: { logs: WaterLog[]; goals: Parameters<t
   )
 }
 
-/** Lo de hoy, del primero al último. Borrar pide un segundo toque, y el de un toque doble no cuenta. */
+/** Today's entries, from first to last. Deleting asks for a second tap, and that of a double tap does not count. */
 function Today({ logs }: { logs: WaterLog[] }) {
   const repo = useRepos().water
   const [confirming, setConfirming] = useState<string>()

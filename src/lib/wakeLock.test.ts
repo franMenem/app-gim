@@ -33,14 +33,14 @@ afterEach(() => {
 })
 
 describe('useWakeLock', () => {
-  test('useWakeLock no falla sin navigator.wakeLock', async () => {
+  test('useWakeLock does not fail without navigator.wakeLock', async () => {
     Reflect.deleteProperty(navigator, 'wakeLock')
     const { unmount } = renderHook(() => useWakeLock(true))
     await Promise.resolve()
     expect(() => unmount()).not.toThrow()
   })
 
-  test('pide la pantalla encendida al activarse y la suelta al desmontar', async () => {
+  test('asks to keep the screen on when activated and releases it on unmount', async () => {
     const { unmount } = renderHook(() => useWakeLock(true))
     await waitFor(() => expect(request).toHaveBeenCalledWith('screen'))
     await waitFor(() => expect(sentinels).toHaveLength(1))
@@ -48,7 +48,7 @@ describe('useWakeLock', () => {
     await waitFor(() => expect(sentinels[0].release).toHaveBeenCalledTimes(1))
   })
 
-  test('no pide nada mientras está inactivo y empieza a pedirlo cuando se activa', async () => {
+  test('asks for nothing while inactive and starts asking when activated', async () => {
     const { rerender } = renderHook(({ active }) => useWakeLock(active), { initialProps: { active: false } })
     await Promise.resolve()
     expect(request).not.toHaveBeenCalled()
@@ -58,11 +58,11 @@ describe('useWakeLock', () => {
     await waitFor(() => expect(sentinels[0].release).toHaveBeenCalled())
   })
 
-  test('useWakeLock vuelve a pedirlo al volver a estar visible', async () => {
+  test('useWakeLock asks again when it becomes visible again', async () => {
     renderHook(() => useWakeLock(true))
     await waitFor(() => expect(sentinels).toHaveLength(1))
 
-    // el navegador suelta el bloqueo cuando la página se oculta
+    // the browser releases the lock when the page is hidden
     setVisibility('hidden')
     sentinels[0].released = true
     expect(request).toHaveBeenCalledTimes(1)
@@ -71,7 +71,7 @@ describe('useWakeLock', () => {
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
   })
 
-  test('al volver a estar visible no pide de nuevo si el bloqueo sigue activo', async () => {
+  test('on becoming visible again it does not ask again if the lock is still active', async () => {
     renderHook(() => useWakeLock(true))
     await waitFor(() => expect(sentinels).toHaveLength(1))
     setVisibility('visible')
@@ -79,8 +79,8 @@ describe('useWakeLock', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
-  test('si el navegador lo rechaza, no lanza error y lo reintenta al volver a estar visible', async () => {
-    request.mockRejectedValueOnce(new DOMException('no permitido', 'NotAllowedError'))
+  test('if the browser rejects it, it does not throw and retries when it becomes visible again', async () => {
+    request.mockRejectedValueOnce(new DOMException('not allowed', 'NotAllowedError'))
     const { unmount } = renderHook(() => useWakeLock(true))
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
     setVisibility('visible')
@@ -88,7 +88,7 @@ describe('useWakeLock', () => {
     unmount()
   })
 
-  test('si se desmonta antes de que el navegador responda, suelta el bloqueo que llega tarde', async () => {
+  test('if it unmounts before the browser answers, it releases the lock that arrives late', async () => {
     let resolve!: (s: FakeSentinel) => void
     request.mockImplementationOnce(() => new Promise<FakeSentinel>((r) => { resolve = r }))
     const { unmount } = renderHook(() => useWakeLock(true))

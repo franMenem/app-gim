@@ -1,6 +1,6 @@
 /**
- * Páginas inventadas con la geometría que entrega pdf.js: posición de la línea de base, letra de 9 en los títulos y de 8
- * en los renglones, y la referencia partida en palabras, medio punto más arriba que su renglón.
+ * Made-up pages with the geometry pdf.js delivers: baseline position, font size 9 for headings and 8
+ * for rows, and the reference split into words, half a point higher than its row.
  */
 import type { PdfPage, PdfText } from './types'
 
@@ -13,7 +13,7 @@ export const value = (str: string, y: number) => text(str, 250.7, y)
 export const unit = (str: string, y: number) => text(str, 332.1, y)
 export const method = (y: number) => [text('Método:', 28.3, y, 8, 27), text('Inventado', 63.9, y)]
 
-/** Una línea de referencia: una palabra por texto, como llega de pdf.js. `y` es la altura del renglón. */
+/** A reference line: one word per text, as it arrives from pdf.js. `y` is the row's height. */
 export function refLine(line: string, y: number, x = 367.9): PdfText[] {
   let at = x
   return line.split(' ').map((word) => {
@@ -49,8 +49,8 @@ export const header = (day = '01/03/2020 08:00:00'): PdfText[] => [
 export const page = (body: PdfText[], n = 1, total = 1, day?: string): PdfPage =>
   [...header(day), ...columnTitles(), ...body, ...footer(n, total)]
 
-/** Varias páginas numeradas. */
+/** Several numbered pages. */
 export const pages = (...bodies: PdfText[][]): PdfPage[] => bodies.map((body, index) => page(body, index + 1, bodies.length))
 
-/** Una página con un sector, un estudio y los renglones que se le pasen (desde la altura 269). */
+/** A page with one section, one study and whatever rows are passed (from height 269). */
 export const simple = (...rows: PdfText[][]): PdfPage[] => pages([sector('QUIMICA CLINICA', 223), study('PANEL INVENTADO', 241), ...rows.flat()])

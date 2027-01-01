@@ -15,7 +15,7 @@ import { DIET_PATH, dietDayPath, stepsBack } from '../foodPaths'
 import { useDietAction, useOnce } from '../useDietAction'
 import { useDraft } from '../useDraft'
 
-/** Un tipo de día, cuando hay más de uno (o al agregar el segundo). */
+/** A day type, when there is more than one (or on adding the second). */
 export function DietDay() {
   const { id = '' } = useParams()
   const { state } = useLocation()
@@ -51,7 +51,7 @@ function Settings({ day }: { day: Day }) {
   const { diet } = useRepos()
   const { failure, run } = useDietAction()
   const name = useDraft(day.name, async (text) => {
-    // sin nombre no se guarda: queda el que había
+    // it is not saved without a name: the previous one stays
     if (text.trim() && !(await run(() => diet.setName(day.id, text.trim())))) throw new Error('sin guardar')
   })
   return (
@@ -95,15 +95,15 @@ function Actions({ day }: { day: Day }) {
   const { state } = useLocation()
   const { failure, run } = useDietAction()
   const once = useOnce()
-  const pasos = stepsBack(state)
+  const steps = stepsBack(state)
   return (
     <>
       <button
         type="button"
         onClick={() => once(() => run(async () => {
           const id = await diet.create(day.id)
-          // reemplaza: "atrás" sigue yendo a la lista
-          navigate(dietDayPath(id), { replace: true, state: { pasos } })
+          // replaces: "back" still goes to the list
+          navigate(dietDayPath(id), { replace: true, state: { pasos: steps } })
         }))}
         className={`${dietButton} flex-none`}
       >
@@ -114,7 +114,7 @@ function Actions({ day }: { day: Day }) {
         confirm="Tocá otra vez para borrar"
         onConfirm={() => void run(async () => {
           await diet.remove(day.id)
-          if (pasos > 0) navigate(-1)
+          if (steps > 0) navigate(-1)
           else navigate(DIET_PATH, { replace: true })
         })}
       />

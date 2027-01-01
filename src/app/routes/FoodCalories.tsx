@@ -17,7 +17,7 @@ export function FoodCalories() {
   const today = useToday()
   const { state } = useLocation()
   const [range, setRange] = useState<TrendRange>('days')
-  // a la medianoche se vuelve a leer: mientras, quedan las de antes y el gráfico no se desmonta
+  // at midnight it is read again: meanwhile, the previous entries stay and the chart is not unmounted
   const read = useRef<FoodEntry[]>()
   read.current = useEntriesBetween(trendStart(today), today) ?? read.current
   const entries = read.current
@@ -60,7 +60,7 @@ function Calories({ range, bars, reference, emptyText, incomplete, average }: Pr
       ) : (
         <figure className={`${card} m-0 flex flex-col gap-2 p-3.5`}>
           <figcaption id={captionId} className="font-semibold">{range === 'days' ? 'Calorías por día' : 'Promedio por día, semana a semana'}</figcaption>
-          {/* `key`: al cambiar de período no queda nada elegido */}
+          {/* `key`: on changing period nothing stays selected */}
           <CaloriesChart key={range} bars={bars} range={range} labelledBy={captionId} />
           {reference && (
             <p className="m-0 flex items-center gap-2 text-sm text-soft">

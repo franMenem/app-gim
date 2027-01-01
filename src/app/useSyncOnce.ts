@@ -1,8 +1,8 @@
-/** Al abrir desde una notificación algo que este teléfono todavía no tiene. */
+/** On opening from a notification something that this phone does not have yet. */
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../data/CloudProvider'
 
-/** Con `needed`, pide una sincronización, una sola vez. Devuelve `true` cuando terminó, bien o mal. */
+/** With `needed`, requests a sync, only once. Returns `true` when it finished, well or badly. */
 export function useSyncOnce(needed: boolean): boolean {
   const { syncNow } = useAccount()
   const [done, setDone] = useState(false)

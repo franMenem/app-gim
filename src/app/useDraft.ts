@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * Un campo que se guarda solo: al salir del campo, de la pantalla o al pasar la app a segundo plano, y únicamente si
- * se cambió el texto. Sin tocar, sigue a lo guardado.
+ * A field that saves itself: on leaving the field, the screen or when the app goes to the background, and only if the
+ * text was changed. Untouched, it follows what is saved.
  */
 export function useDraft(stored: string, save: (text: string) => Promise<unknown>) {
   const [draft, setDraft] = useState<string>()
-  // lo escrito y lo que había al empezar; en refs para que lo vean los avisos de salida
+  // what was typed and what there was at the start; in refs so that the exit handlers see it
   const pending = useRef<{ text: string; base: string }>()
   const latest = useRef(save)
   latest.current = save
   const saving = useRef<Promise<boolean>>()
 
-  /** Devuelve si no quedó nada sin guardar. */
+  /** Returns whether nothing was left unsaved. */
   function commit(): Promise<boolean> {
     const typed = pending.current
     if (!typed) return Promise.resolve(true)
-    // nada nuevo: si ese texto todavía se está guardando, se sabe cuando termine
+    // nothing new: if that text is still being saved, it will be known when it finishes
     if (typed.text === typed.base) return saving.current ?? Promise.resolve(true)
     pending.current = { text: typed.text, base: typed.text }
     const attempt: Promise<boolean> = latest.current(typed.text).then(
@@ -28,7 +28,8 @@ export function useDraft(stored: string, save: (text: string) => Promise<unknown
         }
         return pending.current === undefined
       },
-      // no salió: queda lo escrito, también lo de durante el intento, y se vuelve a intentar en la próxima salida
+      // it did not go through: what was typed stays, including what was typed during the attempt, and it is retried
+      // on the next exit
       () => {
         if (saving.current === attempt) saving.current = undefined
         pending.current = { text: pending.current?.text ?? typed.text, base: typed.base }

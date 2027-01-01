@@ -1,13 +1,13 @@
 /**
- * Lo de los análisis que queda solo en el teléfono: el borrador y las copias internas. Un análisis borrado tiene que
- * irse también de ahí.
+ * What of the lab reports stays only on the phone: the draft and the internal copies. A deleted lab report has to
+ * leave those too.
  */
 import type { GymDb } from '../db'
 import type { BackupV1 } from '../../domain/backup'
 import type { LabDraft } from '../repositories'
 import type { Change } from '../sync/protocol'
 
-/** En `meta`, que no se sincroniza ni va al respaldo, y que restaurar vacía: uno por cuenta y teléfono. */
+/** In `meta`, which is not synced nor goes into the backup, and which restoring empties: one per account and phone. */
 export const LAB_DRAFT_KEY = 'labDraft'
 
 export async function readLabDraft(db: GymDb): Promise<LabDraft | undefined> {
@@ -20,8 +20,8 @@ export async function readLabDraft(db: GymDb): Promise<LabDraft | undefined> {
 }
 
 /**
- * Saca esos análisis (sin `ids`, todos) de las copias internas, y el borrador que los edita (sin `ids`, el que haya).
- * Va dentro de una transacción con `snapshots` y `meta`.
+ * Removes those lab reports (without `ids`, all) from the internal copies, and the draft that edits them (without
+ * `ids`, whatever there is). Runs inside a transaction with `snapshots` and `meta`.
  */
 export async function forgetLabReports(db: GymDb, ids?: ReadonlySet<string>): Promise<void> {
   if (ids?.size === 0) return
@@ -36,7 +36,7 @@ export async function forgetLabReports(db: GymDb, ids?: ReadonlySet<string>): Pr
     const found = backup.labReports
     if (!found?.some(report => gone(report.id))) continue
     const kept = found.filter(report => !gone(report.id))
-    // sin ninguno se va la tabla entera: vacía, restaurar la copia borraría los análisis de ese momento
+    // with none left the whole table goes: empty, restoring the copy would delete the lab reports of that moment
     await db.snapshots.put({ ...copy, json: JSON.stringify({ ...backup, labReports: kept.length ? kept : undefined }) })
   }
   const draft = ids === undefined ? undefined : await readLabDraft(db)
@@ -44,8 +44,8 @@ export async function forgetLabReports(db: GymDb, ids?: ReadonlySet<string>): Pr
 }
 
 /**
- * Lo mismo con los borrados que llegaron de otro dispositivo. Los que perdieron contra una edición propia dejaron la
- * fila acá y no cuentan. Va dentro de la transacción que los aplica.
+ * The same with the deletions that came from another device. Those that lost to an edit of one's own left the row
+ * here and do not count. Runs inside the transaction that applies them.
  */
 export async function forgetRemoteLabDeletes(db: GymDb, changes: Change[]): Promise<void> {
   const deleted = changes.flatMap(change => (change.table === 'labReports' && change.op === 'delete' ? [change.id] : []))

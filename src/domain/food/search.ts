@@ -5,7 +5,7 @@ import { per100 } from './customFood'
 import { addDays } from './days'
 import type { Food } from './types'
 
-/** Un alimento de la tabla o propio, listo para buscar y anotar. Valores cada 100 g. */
+/** A food from the table or a custom one, ready to search and log. Values per 100 g. */
 export type FoodOption = {
   id: string
   name: string
@@ -15,11 +15,11 @@ export type FoodOption = {
   measure: 'g' | 'ml'
   unitName?: string
   unitGrams?: number
-  /** Solo en los de la tabla. */
+  /** Only on those from the table. */
   origin?: Food['origin']
 }
 
-/** La cantidad de la última anotación. */
+/** The amount of the latest entry. */
 export type LastAmount = { grams: number; units?: number }
 export type SearchResult = FoodOption & { last?: LastAmount }
 
@@ -33,7 +33,7 @@ function customOption(food: CustomFood): FoodOption | undefined {
     ...(food.portionGrams !== undefined && { unitName: 'porción/porciones', unitGrams: food.portionGrams }) }
 }
 
-/** Los de la tabla y los propios que se pueden usar. */
+/** Those from the table and the custom ones that can be used. */
 export function foodOptions(table: readonly Food[], customs: readonly CustomFood[]): FoodOption[] {
   return [...table, ...customs.map(customOption).filter((o) => o !== undefined)]
 }
@@ -41,8 +41,8 @@ export function foodOptions(table: readonly Food[], customs: readonly CustomFood
 const newestFirst = (a: FoodEntry, b: FoodEntry) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt)
 
 /**
- * Un `off:` ya comido vuelve a ser un alimento: nombre y valores de la anotación más nueva, y la porción de la más
- * nueva hecha por unidades. `entries` son las de un solo código.
+ * An `off:` already eaten becomes a food again: name and values of the newest entry, and the serving of the newest
+ * one made in units. `entries` are those of a single code.
  */
 export function offEntryOption(entries: readonly FoodEntry[]): FoodOption | undefined {
   const sorted = [...entries].sort(newestFirst)
@@ -54,7 +54,7 @@ export function offEntryOption(entries: readonly FoodEntry[]): FoodOption | unde
     ...(byUnits?.units && { unitName: 'porción/porciones', unitGrams: byUnits.grams / byUnits.units }) }
 }
 
-/** Uno por cada `off:` anotado. Si hay un alimento propio para ese código, gana el propio. */
+/** One for each logged `off:`. If there is a custom food for that code, the custom one wins. */
 export function offOptions(entries: readonly FoodEntry[], customs: readonly CustomFood[]): FoodOption[] {
   const own = new Set(customs.map((food) => food.id))
   const byId = new Map<string, FoodEntry[]>()
@@ -68,7 +68,7 @@ export function offOptions(entries: readonly FoodEntry[], customs: readonly Cust
   return [...byId.values()].map((group) => offEntryOption(group)!)
 }
 
-/** Lo comido en los últimos 90 días, de lo más nuevo a lo más viejo y sin repetir. */
+/** What was eaten in the last 90 days, newest to oldest and without repeats. */
 export function recentOptions(entries: readonly FoodEntry[], options: readonly FoodOption[], today: string): SearchResult[] {
   const since = addDays(today, 1 - RECENT_DAYS)
   const byId = new Map(options.map((o) => [o.id, o]))
@@ -82,14 +82,14 @@ export function recentOptions(entries: readonly FoodEntry[], options: readonly F
 
 const words = (text: string): string[] => exerciseKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
-// sin estas, a medio escribir "descremada" ("des") o "ensalada" ("ens") traerían todo lo que dice "de" o "en"
+// without these, half-typed "descremada" ("des") or "ensalada" ("ens") would bring up everything that says "de" or "en"
 const LINKS = new Set(['a', 'al', 'con', 'de', 'en', 'la', 'o', 'sin', 'y'])
 
-/** El singular que puede haber atrás de una palabra escrita en plural. */
+/** The singular that may be behind a word typed in the plural. */
 const singulars = (word: string): string[] =>
   ['s', 'es'].filter((end) => word.endsWith(end)).map((end) => word.slice(0, -end.length)).filter((w) => !LINKS.has(w))
 
-/** Sin nada escrito, los recientes; con algo, hasta 50 entre todos. */
+/** With nothing typed, the recent ones; with something, up to 50 among all. */
 export function searchFoods(query: string, options: readonly FoodOption[], entries: readonly FoodEntry[], today: string): SearchResult[] {
   const recent = recentOptions(entries, options, today)
   const asked = words(query)

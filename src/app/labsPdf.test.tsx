@@ -1,4 +1,4 @@
-/** Cargar un análisis desde un PDF. El lector de textos es de mentira; las páginas y los datos son inventados. */
+/** Loading a lab report from a PDF. The text reader is fake; the pages and the data are made up. */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { fireEvent } from '@testing-library/dom'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -15,7 +15,7 @@ import { repos, resetDb } from '../test/renderScreen'
 
 vi.mock('../lib/pdfText', async (original) => ({ ...(await original<typeof import('../lib/pdfText')>()), readPdfText: vi.fn() }))
 
-/** Para frenar el guardado del borrador: se escribe, y la respuesta espera. */
+/** To hold the saving of the draft: it is written, and the response waits. */
 const saving = vi.hoisted(() => ({ hold: undefined as Promise<void> | undefined }))
 vi.mock('../data/createRepos', async (original) => {
   const real = await original<typeof import('../data/createRepos')>()
@@ -48,7 +48,7 @@ beforeEach(async () => {
   await resetDb()
 })
 
-/** Cuatro resultados: uno por sexo, uno con dos rangos, uno con segunda línea y un repetido idéntico. */
+/** Four results: one by sex, one with two ranges, one with a second line and an identical duplicate. */
 const report = (): PdfPage[] => t.simple(
   t.row('Alfa', '1', 269, { unit: 'U/L', ref: ['Hombres: hasta 41', 'Mujeres: hasta 31'] }),
   t.row('Beta', '2.5', 295, { ref: ['Con ayuno: 2 - 13', 'Sin ayuno: 2 - 14'] }),
@@ -66,7 +66,7 @@ const findButton = (name: string | RegExp) => screen.findByRole('button', { name
 const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!
 type App = ReturnType<typeof open>
 
-/** Toca el botón y elige el archivo. */
+/** Taps the button and chooses the file. */
 async function pick(app: App, picked = file(), name = 'Cargar desde un PDF') {
   await app.user.click(await findButton(name))
   await app.user.upload(input(), picked)
@@ -88,8 +88,8 @@ const draft = async () => (await repos.labs.draft())?.draft
 const saveOld = (day: string, lab: string | undefined, source: 'manual' | 'pdf') =>
   repos.labs.save(labData({ day, lab, source, results: [{ id: 'x', name: 'Urea', sample: 'sangre', valueText: '30' }] }))
 
-describe('elegir el PDF', () => {
-  test('dos botones; el selector se abre dentro del toque', async () => {
+describe('choosing the PDF', () => {
+  test('two buttons; the file picker opens within the tap', async () => {
     const app = open()
     const click = vi.spyOn(HTMLInputElement.prototype, 'click')
     fireEvent.click(await findButton('Cargar desde un PDF'))
@@ -98,7 +98,7 @@ describe('elegir el PDF', () => {
     expect(app.location()).toBe('/analisis')
   })
 
-  test('con una carga sin terminar hay que seguirla o descartarla, y no se pisa', async () => {
+  test('with an unfinished report you have to resume or discard it, and it is not overwritten', async () => {
     await repos.labs.saveDraft({ source: 'manual', results: [{ id: 'r', name: 'Urea' }] })
     const app = open()
     const click = vi.spyOn(HTMLInputElement.prototype, 'click')
@@ -114,7 +114,7 @@ describe('elegir el PDF', () => {
     expect(await screen.findByText(/^Leí 1 resultado\./)).toBeInTheDocument()
   })
 
-  test('leyendo se puede cancelar, y lo que llega después se ignora', async () => {
+  test('it can be cancelled while reading, and what arrives later is ignored', async () => {
     let finish!: (pages: PdfPage[]) => void
     read.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
     const app = open()
@@ -130,7 +130,7 @@ describe('elegir el PDF', () => {
     expect(await draft()).toBeUndefined()
   })
 
-  /** Cancela con el borrador ya escrito y el guardado sin responder. */
+  /** Cancels with the draft already written and the save not yet answered. */
   async function cancelWhileSaving() {
     let release!: () => void
     saving.hold = new Promise((resolve) => { release = resolve })
@@ -141,14 +141,14 @@ describe('elegir el PDF', () => {
     return { app, release: () => act(async () => release()) }
   }
 
-  test('si se cancela mientras se guarda, el borrador se descarta después', async () => {
+  test('if cancelled while saving, the draft is discarded afterwards', async () => {
     const { app, release } = await cancelWhileSaving()
     await release()
     await waitFor(async () => expect(await draft()).toBeUndefined())
     expect(app.location()).toBe('/analisis')
   })
 
-  test('si mientras tanto el borrador ya es otro, no se toca', async () => {
+  test('if the draft is already a different one by then, it is left alone', async () => {
     const { release } = await cancelWhileSaving()
     saving.hold = undefined
     await repos.labs.saveDraft({ source: 'manual', results: [{ id: 'r', name: 'Urea' }] })
@@ -157,7 +157,7 @@ describe('elegir el PDF', () => {
     expect((await draft())?.results[0].name).toBe('Urea')
   })
 
-  test('el mismo archivo se puede volver a elegir', async () => {
+  test('the same file can be chosen again', async () => {
     const same = file()
     read.mockRejectedValue(new PdfTextError('invalid'))
     const app = open()
@@ -168,8 +168,8 @@ describe('elegir el PDF', () => {
   })
 })
 
-describe('antes de abrir la carga', () => {
-  test('pregunta el sexo una vez, con las tres opciones', async () => {
+describe('before the report form opens', () => {
+  test('asks for the sex once, with the three options', async () => {
     const app = await loaded(report())
     expect(await screen.findByText('Este informe trae referencias para hombres y para mujeres. ¿Con cuáles comparo?')).toBeInTheDocument()
     expect(await draft()).toBeUndefined()
@@ -178,7 +178,7 @@ describe('antes de abrir la carga', () => {
     expect((await draft())?.results[0].refText).toBe('Hombres: hasta 41 · Mujeres: hasta 31')
   })
 
-  test('avisa si ya hay un análisis con la misma fecha', async () => {
+  test('warns if there is already a report with the same date', async () => {
     await saveOld('2020-03-01', 'Ejemplo', 'manual')
     const app = await loaded()
     expect(await screen.findByText('Ya tenés un análisis del 1 de marzo de 2020. ¿Cargo este también?')).toBeInTheDocument()
@@ -188,7 +188,7 @@ describe('antes de abrir la carga', () => {
     expect(await screen.findByText(/^Leí 1 resultado/)).toBeInTheDocument()
   })
 
-  test('después de elegir el sexo también avisa, y el segundo toque de un toque doble no confirma', async () => {
+  test('after choosing the sex it warns too, and the second tap of a double tap does not confirm', async () => {
     await saveOld('2020-03-01', 'Ejemplo', 'manual')
     const app = await loaded(report())
     await app.user.click(await findButton('Hombres'))
@@ -200,9 +200,9 @@ describe('antes de abrir la carga', () => {
   })
 
   test.each([
-    ['del último cargado desde un PDF', 'pdf', 'Ejemplo Sur'],
-    ['vacío si ninguno fue desde un PDF', 'manual', ''],
-  ] as const)('el laboratorio viene %s', async (_, source, expected) => {
+    ['from the last one loaded from a PDF', 'pdf', 'Ejemplo Sur'],
+    ['empty if none came from a PDF', 'manual', ''],
+  ] as const)('the lab comes %s', async (_, source, expected) => {
     await saveOld('2019-01-01', 'Ejemplo Sur', source)
     await saveOld('2019-02-01', 'Ejemplo Norte', 'manual')
     await loaded()
@@ -210,8 +210,8 @@ describe('antes de abrir la carga', () => {
   })
 })
 
-describe('la carga completa', () => {
-  test('tarjeta, para mirar, grupos por estudio y sin copiar renglones', async () => {
+describe('the whole report load', () => {
+  test('card, items to check, groups by study and no copying of rows', async () => {
     await saveOld('2019-01-01', 'Ejemplo', 'pdf')
     const app = await loadedFull()
     expect(app.location()).toBe('/analisis/nuevo')
@@ -229,7 +229,7 @@ describe('la carga completa', () => {
     expect(button(/^Gama ?Sangre.*Para mirar/)).toBeInTheDocument()
   })
 
-  test('elegir un rango saca el aviso, se conserva al editar y al reabrir, y no se guarda de más', async () => {
+  test('choosing a range removes the warning, is kept on editing and reopening, and nothing extra is saved', async () => {
     const app = await loadedFull()
     await app.user.click(within(card()).getByRole('button', { name: /^Beta/ }))
     const group = screen.getByRole('group', { name: '¿Con qué rango comparo?' })
@@ -265,7 +265,7 @@ describe('la carga completa', () => {
     }
   })
 
-  test('escribir la referencia a mano deja de preguntar; "Leí N" no cambia al borrar', async () => {
+  test('typing the reference by hand stops the question; "Leí N" does not change on deleting', async () => {
     const app = await loadedFull()
     await app.user.click(within(card()).getByRole('button', { name: /^Beta/ }))
     await app.user.type(screen.getByLabelText('Referencia del laboratorio (copiala tal cual)'), ' x')
@@ -275,14 +275,14 @@ describe('la carga completa', () => {
     expect(screen.getByText(/^Leí 4 resultados/)).toBeInTheDocument()
   })
 
-  test('un aviso que no es de rangos queda como información en la hoja', async () => {
+  test('a warning that is not about ranges stays as information in the bottom sheet', async () => {
     const app = await loadedFull()
     await app.user.click(within(card()).getByRole('button', { name: /^Gama/ }))
     expect(screen.getByRole('dialog')).toHaveTextContent('El informe agrega: «Matinal».')
   })
 })
 
-describe('repetidos en dos estudios', () => {
+describe('repeated in two studies', () => {
   const twice = (second: string): PdfPage[] => t.pages([
     t.sector('QUIMICA CLINICA', 223), t.study('PANEL UNO', 241), ...t.row('Gama', '1', 269),
     t.study('PANEL DOS', 290), ...t.row('Gama', second, 310),
@@ -291,7 +291,7 @@ describe('repetidos en dos estudios', () => {
   test.each([
     ['2', 'Aparece dos veces con datos distintos.'],
     ['1', 'Está en más de un estudio con el mismo nombre.'],
-  ])('con %s: el aviso se va al borrar su par', async (second, text) => {
+  ])('with %s: the warning goes away when its pair is deleted', async (second, text) => {
     const app = await loaded(twice(second))
     await screen.findByText(/^Leí 2 resultados/)
     expect(within(card()).getAllByText(text)).toHaveLength(2)
@@ -304,10 +304,10 @@ describe('repetidos en dos estudios', () => {
   })
 })
 
-describe('el foco al cerrar la hoja', () => {
+describe('focus on closing the bottom sheet', () => {
   const title = () => screen.getByText(/^Leí 4 resultados/)
 
-  test('si el renglón dejó de estar en "Para mirar", pasa al título de la tarjeta', async () => {
+  test('if the row is no longer under "Para mirar", it moves to the card title', async () => {
     const app = await loadedFull()
     await app.user.click(within(card()).getByRole('button', { name: /^Beta/ }))
     await app.user.click(button('No comparar'))
@@ -315,7 +315,7 @@ describe('el foco al cerrar la hoja', () => {
     expect(title()).toHaveFocus()
   })
 
-  test('si sigue ahí, vuelve a su botón', async () => {
+  test('if it is still there, it returns to its button', async () => {
     const app = await loadedFull()
     const opener = within(card()).getByRole('button', { name: /^Gama/ })
     await app.user.click(opener)
@@ -323,7 +323,7 @@ describe('el foco al cerrar la hoja', () => {
     expect(opener).toHaveFocus()
   })
 
-  test('sin tarjeta, al renglón en la lista', async () => {
+  test('without a card, to the row in the list', async () => {
     await repos.labs.saveDraft({ source: 'manual', day: '2020-03-01', results: [{ id: 'r', name: 'Urea', sample: 'sangre', valueText: '6.500' }] })
     const app = open('/analisis/nuevo')
     await app.user.click(await findButton('Revisar y guardar'))
@@ -334,7 +334,7 @@ describe('el foco al cerrar la hoja', () => {
   })
 })
 
-describe('errores', () => {
+describe('errors', () => {
   const NOT_OPENED = 'No se pudo abrir este archivo.'
   test.each<[PdfTextErrorCode, string]>([
     ['scanned', 'Este PDF es una imagen y la app no la puede leer. Podés cargarlo a mano.'],
@@ -358,7 +358,7 @@ describe('errores', () => {
     expect(await screen.findByRole('button', { name: 'Agregar resultado' })).toBeInTheDocument()
   })
 
-  test('otro formato no carga nada', async () => {
+  test('another format loads nothing', async () => {
     await loaded([[t.text('Cualquier cosa', 40, 100)]])
     expect(await screen.findByRole('alert')).toHaveTextContent('No reconozco este informe, así que no cargué nada. Podés cargarlo a mano.')
     expect(await draft()).toBeUndefined()
@@ -374,7 +374,7 @@ describe('errores', () => {
     id: 's', routineId: 'r', routineName: 'R', dayId: 'd', dayLabel: 'lunes', dayOrder: 0, startedAt: '2026-12-31T10:00:00.000Z',
   } as never)
 
-  test('no se bajó el lector: a la segunda ofrece recargar', async () => {
+  test('the reader did not download: the second time it offers to reload', async () => {
     const reload = vi.fn()
     const app = await failDownload()
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo bajar el lector. Probá de nuevo.')
@@ -386,7 +386,7 @@ describe('errores', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  test('con un entrenamiento abierto no ofrece recargar', async () => {
+  test('with a workout open it does not offer to reload', async () => {
     await startSession()
     const app = await failDownload()
     await screen.findByRole('alert')
@@ -396,7 +396,7 @@ describe('errores', () => {
     expect(screen.queryByRole('button', { name: 'Recargar la app' })).not.toBeInTheDocument()
   })
 
-  test('con una versión nueva esperando ofrece actualizar', async () => {
+  test('with a new version waiting it offers to update', async () => {
     const sw = fakeServiceWorker({ setup: (r) => void r.newVersion() })
     try {
       const app = await failDownload()
@@ -413,7 +413,7 @@ describe('errores', () => {
     }
   })
 
-  test('con un entrenamiento abierto pide terminarlo, sin botón', async () => {
+  test('with a workout open it asks you to finish it, without a button', async () => {
     await startSession()
     const sw = fakeServiceWorker({ setup: (r) => void r.newVersion() })
     try {

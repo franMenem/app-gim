@@ -24,10 +24,10 @@ def age(url, interval):
         conn.execute("update login_attempts set at = at - %s::interval", [interval])
 
 
-def test_el_fallo_11_responde_429_y_uno_rechazado_no_alarga_la_espera(client, make_account, pg):
+def test_11th_failure_gets_429_and_a_rejected_one_does_not_extend_the_wait(client, make_account, pg):
     make_account()
     assert [login(client).status_code for _ in range(10)] == [401] * 10
-    blocked = login(client, password=PASSWORD)  # ni con la buena
+    blocked = login(client, password=PASSWORD)  # not even with the right password
     assert (blocked.status_code, blocked.json()) == (429, TOO_MANY)
     assert login(client, "ANA ").status_code == 429
     assert attempts(pg) == 10
@@ -35,17 +35,17 @@ def test_el_fallo_11_responde_429_y_uno_rechazado_no_alarga_la_espera(client, ma
     assert login(client, password=PASSWORD).status_code == 200
 
 
-def test_30_fallos_de_una_direccion_con_usuarios_distintos_429_y_otra_direccion_entra(client, make_account, env):
+def test_30_failures_from_one_address_across_users_get_429_and_another_address_gets_in(client, make_account, env):
     env.setenv("VERCEL", "1")
     make_account()
-    # el primer valor lo escribe quien pide: solo cuenta el último
+    # the first value is written by the requester: only the last one counts
     codes = [login(client, f"nadie{n}", forwarded=f"10.0.0.{n}, 203.0.113.7").status_code for n in range(30)]
     assert codes == [401] * 30
     assert login(client, password=PASSWORD, forwarded="203.0.113.7").status_code == 429
     assert login(client, password=PASSWORD, forwarded="203.0.113.8").status_code == 200
 
 
-def test_sin_VERCEL_el_encabezado_de_direccion_no_cuenta(client, make_account, pg):
+def test_without_VERCEL_the_address_header_does_not_count(client, make_account, pg):
     make_account()
     login(client, forwarded="203.0.113.7")
     login(client, forwarded="203.0.113.8")
@@ -54,7 +54,7 @@ def test_sin_VERCEL_el_encabezado_de_direccion_no_cuenta(client, make_account, p
 
 
 def at_once(pg, allowed, username):
-    """El doble de intentos que el máximo, todos a la vez: cada uno con su conexión."""
+    """Twice as many attempts as the maximum, all at once: each with its own connection."""
     from server.accounts.limits import begin_attempt
     from server.db import connect
     from server.errors import ApiError
@@ -81,25 +81,25 @@ def at_once(pg, allowed, username):
     assert attempts(pg) == allowed
 
 
-def test_20_fallos_a_la_vez_dejan_pasar_10(env, pg):
+def test_20_simultaneous_failures_let_10_through(env, pg):
     at_once(pg, 10, lambda n: "ana")
 
 
-def test_tampoco_se_esquiva_el_limite_por_direccion_cambiando_de_usuario(env, pg):
+def test_the_address_limit_cannot_be_dodged_by_switching_users(env, pg):
     at_once(pg, 30, lambda n: f"nadie{n}")
 
 
-def test_entrar_bien_borra_los_fallos_de_ese_usuario(client, make_account, pg):
+def test_successful_sign_in_clears_that_users_failures(client, make_account, pg):
     ana = make_account()
     for _ in range(9):
         login(client)
     login(client, "beto")
     enter(client, ana)
-    assert attempts(pg) == 1  # queda el de beto
+    assert attempts(pg) == 1  # beto's attempt remains
     assert [login(client).status_code for _ in range(10)] == [401] * 10
 
 
-def test_los_intentos_de_mas_de_un_dia_se_borran(client, make_account, pg):
+def test_attempts_older_than_a_day_are_deleted(client, make_account, pg):
     make_account()
     login(client)
     age(pg, "25 hours")
@@ -107,7 +107,7 @@ def test_los_intentos_de_mas_de_un_dia_se_borran(client, make_account, pg):
     assert attempts(pg) == 1
 
 
-def test_el_limite_no_afecta_a_quien_ya_esta_adentro(api):
+def test_the_limit_does_not_affect_someone_already_signed_in(api):
     for _ in range(11):
         response = login(api)
     assert response.status_code == 429

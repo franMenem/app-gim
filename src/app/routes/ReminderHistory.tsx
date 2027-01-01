@@ -1,4 +1,4 @@
-/** Lo tomado, por nombre y un mes por vez. */
+/** What was taken, by name and one month at a time. */
 import { useState } from 'react'
 import { ListCard } from '../../components/ListCard'
 import { row, sectionTitle } from '../../components/reminderStyles'
@@ -11,7 +11,7 @@ import { capitalize, formatShortDate, formatTime, parseDay, plural } from '../..
 const MONTH = new Intl.DateTimeFormat('es-AR', { month: 'long' })
 const LAST = 3
 
-/** "AAAA-MM" corrido `delta` meses. */
+/** "AAAA-MM" shifted by `delta` months. */
 function shift(month: string, delta: number): string {
   const date = parseDay(`${month}-01`)
   date.setMonth(date.getMonth() + delta)
@@ -26,10 +26,10 @@ export function ReminderHistory() {
   const reminders = useReminders()
   const logs = useMonthReminderLogs(month)
 
-  // con el nombre de ahora: renombrar un aviso no parte su historial
+  // with the current name: renaming a reminder does not split its history
   const current = new Map(reminders?.map(r => [r.id, r.name]))
   const summary = logs && monthSummary(logs, month, current)
-  // los activos en su orden, y después lo que quedó tomado de uno en pausa, borrado o renombrado
+  // the active ones in their order, and then what remained taken from a paused, deleted or renamed one
   const names = [...new Set([
     ...(reminders?.filter(r => r.isActive).map(r => r.name) ?? []),
     ...(summary?.map(s => s.name) ?? []),
@@ -85,7 +85,7 @@ function Arrow({ d }: { d: string }) {
   )
 }
 
-/** El calendario y los últimos de un nombre: `logs` y `days` ya son solo los suyos. */
+/** The calendar and the latest ones of a name: `logs` and `days` are already only its own. */
 function Month({ month, today, logs, days, onMove }: {
   month: string
   today: string
@@ -97,7 +97,7 @@ function Month({ month, today, logs, days, onMove }: {
   const current = month === today.slice(0, 7)
   const sameYear = month.slice(0, 4) === today.slice(0, 4)
   const monthName = MONTH.format(first)
-  // lo que todavía no pasó no se dibuja
+  // what has not happened yet is not drawn
   const length = current ? Number(today.slice(8)) : new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
   const blanks = (first.getDay() + 6) % 7
   const counts = new Map(days.map(d => [d.day, d]))
@@ -128,8 +128,8 @@ function Month({ month, today, logs, days, onMove }: {
         </p>
       </section>
       {last.length > 0 && (
-        <section aria-labelledby="ultimos" className="flex flex-col gap-2">
-          <h2 id="ultimos" className={sectionTitle}>Últimos</h2>
+        <section aria-labelledby="latest" className="flex flex-col gap-2">
+          <h2 id="latest" className={sectionTitle}>Últimos</h2>
           <ListCard>
             {last.map(log => (
               <li key={log.id} className={row}>

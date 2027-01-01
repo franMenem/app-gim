@@ -17,14 +17,14 @@ const old = (value: string, extra: Partial<LabResult> = {}, rep: Partial<LabRepo
 const now = (value: string, extra: Partial<LabResult> = {}, rep: Partial<LabReport> = {}) =>
   report('b', '2026-12-14', [res(value, extra)], rep)
 
-test('sin anterior es null', () => {
+test('with no previous one it is null', () => {
   expect(compare(now('90'))).toBeNull()
   expect(compare(now('90'), report('a', '2027-01-01', [res('80')]))).toBeNull()
   expect(compare(now('90'), old('80', { sample: 'orina' }))).toBeNull()
   expect(compare(now('90'), old('80', { name: 'Urea' }))).toBeNull()
 })
 
-test('mismo laboratorio y unidad: diferencia, día y cambio de grupo', () => {
+test('same lab and unit: difference, day and change of group', () => {
   expect(compare(now('212', { refText: 'hasta 200' }), old('195', { refText: 'hasta 200' }))).toMatchObject({
     reportId: 'a', day: '2026-06-02', sameLab: true, mayDiffer: false,
     difference: { value: 17, decimals: 0, text: '+17' }, status: 'within', previousGroup: 'within',
@@ -35,11 +35,11 @@ test('mismo laboratorio y unidad: diferencia, día y cambio de grupo', () => {
 test.each([
   ['195,3', '195,1', 0.2, '+0,2'], ['0,3', '0,1', 0.2, '+0,2'], ['1,10', '1,3', -0.2, '−0,20'],
   ['100', '100,0', 0, '0,0'], ['22', '41', -19, '−19'], ['12500', '11000', 1500, '+1.500'], ['-2,5', '1', -3.5, '−3,5'],
-])('diferencia %s menos %s', (a, b, value, text) => {
+])('difference %s minus %s', (a, b, value, text) => {
   expect(compare(now(a), old(b))?.difference).toMatchObject({ value, text })
 })
 
-test('el nombre y el laboratorio no cuentan mayúsculas, acentos ni espacios', () => {
+test('the name and the lab ignore case, accents and spaces', () => {
   const result = compare(
     now('90', { name: 'Ácido úrico' }, { lab: 'LABORATORIO  NORTE' }),
     old('80', { name: 'acidourico' }, { lab: 'laboratorionorte' }),
@@ -50,7 +50,7 @@ test('el nombre y el laboratorio no cuentan mayúsculas, acentos ni espacios', (
 test.each([
   ['Laboratorio Sur', 'Laboratorio Norte'], [undefined, 'Laboratorio Norte'], ['Laboratorio Norte', ''],
   [undefined, undefined], ['  ', '  '],
-])('laboratorio %j y %j: se muestran los dos, sin diferencia', (a, b) => {
+])('labs %j and %j: both are shown, with no difference', (a, b) => {
   const result = compare(now('120', {}, { lab: a }), old('90', {}, { lab: b }))
   expect(result).toMatchObject({ sameLab: false, mayDiffer: true })
   expect(result?.difference).toBeUndefined()
@@ -62,18 +62,18 @@ test.each([
   ['mg/dl', 'mg/dL', true], ['µg/dL', 'mcg/dl', true], ['/mm3', '/mm³', true], ['IU/L', 'UI/L', true],
   [undefined, undefined, true], ['', undefined, true],
   ['G/L', 'g/L', false], ['MUI/L', 'mUI/L', false], ['mmol/L', 'mg/dL', false], [undefined, 'mg/dL', false], ['mg/dL', undefined, false],
-])('unidades %j y %j: hay diferencia %s', (a, b, has) => {
+])('units %j and %j: there is a difference %s', (a, b, has) => {
   expect(compare(now('90', { unit: a }), old('80', { unit: b }))?.difference !== undefined).toBe(has)
 })
 
 test.each([['<5', '4'], ['4', '<5'], ['Negativo', '4'], ['4', 'Negativo'], ['6.500', '6000'], ['6000', '6.500']])(
-  'con signo, texto o ambiguo (%s y %s) no hay diferencia', (a, b) => {
+  'with a sign, text or ambiguity (%s and %s) there is no difference', (a, b) => {
     const result = compare(now(a), old(b))
     expect(result).not.toBeNull()
     expect(result?.difference).toBeUndefined()
   })
 
-test('el anterior es el más cercano hacia atrás que lo tenga', () => {
+test('the previous one is the closest earlier one that has it', () => {
   const reports = [
     report('viejo', '2025-01-01', [res('70')]),
     report('cercano', '2026-06-01', [res('80')]),
@@ -84,7 +84,7 @@ test('el anterior es el más cercano hacia atrás que lo tenga', () => {
   expect(compare(now('90'), ...reports)?.reportId).toBe('cercano')
 })
 
-test('mismo día de extracción: decide la fecha de carga', () => {
+test('same draw day: the date it was entered decides', () => {
   const first = report('a', '2026-12-14', [res('80')], { createdAt: '2026-12-15T08:00:00.000Z' })
   const second = report('c', '2026-12-14', [res('85')], { createdAt: '2026-12-15T09:00:00.000Z' })
   const current = report('b', '2026-12-14', [res('90')], { createdAt: '2026-12-15T10:00:00.000Z' })
@@ -93,22 +93,22 @@ test('mismo día de extracción: decide la fecha de carga', () => {
   expect(compare(first, current, second)).toBeNull()
 })
 
-test('una carga todavía sin fecha de carga va después de las del mismo día', () => {
+test('an entry without an entry date yet goes after the ones from the same day', () => {
   expect(findPrevious({ day: '2026-06-02' }, res('90'), [res('90')], [old('80')])?.report.id).toBe('a')
 })
 
-describe('repetidos', () => {
+describe('repeated results', () => {
   const pct = res('60', { id: 'pct', name: 'Neutrófilos', unit: '%' })
   const abs = res('4000', { id: 'abs', name: 'Neutrófilos', unit: '/mm³' })
   const current = report('b', '2026-12-14', [pct, abs])
 
-  test('se busca el de la misma unidad', () => {
+  test('looks for the one with the same unit', () => {
     const previous = report('a', '2026-06-02', [{ ...abs, valueText: '3000' }, { ...pct, valueText: '55' }])
     expect(compareResult(current, pct, [previous])?.result.valueText).toBe('55')
     expect(compareResult(current, abs, [previous])?.difference?.value).toBe(1000)
   })
 
-  test('si no hay uno solo, no se compara ni se va más atrás', () => {
+  test('if there is not exactly one, it neither compares nor goes further back', () => {
     const older = report('viejo', '2025-01-01', [pct])
     const twice = report('a', '2026-06-02', [pct, { ...pct, id: 'pct2' }])
     expect(compareResult(current, pct, [older, twice])).toBeNull()
@@ -116,19 +116,19 @@ describe('repetidos', () => {
     expect(compareResult(current, pct, [older, onlyAbs])).toBeNull()
   })
 
-  test('repetido con la misma unidad en el actual: no se compara', () => {
+  test('repeated with the same unit in the current one: not compared', () => {
     const doubled = report('b', '2026-12-14', [pct, { ...pct, id: 'pct2' }])
     expect(compareResult(doubled, pct, [report('a', '2026-06-02', [pct])])).toBeNull()
   })
 
-  test('repetido solo en el anterior, con una unidad que coincide', () => {
+  test('repeated only in the previous one, with a matching unit', () => {
     const single = report('b', '2026-12-14', [pct])
     expect(compareResult(single, pct, [report('a', '2026-06-02', [abs, pct])])?.result.id).toBe('pct')
   })
 })
 
-describe('extensión para la entrega 2', () => {
-  test('nombres equivalentes y conversión se enchufan sin cambiar las reglas', () => {
+describe('extension points', () => {
+  test('equivalent names and conversion plug in without changing the rules', () => {
     const result = compareResult(now('100'), res('100'), [old('5', { name: 'Glucemia', unit: 'mmol/L' })], {
       nameKey: (name) => (name === 'Glucemia' ? 'Glucosa' : name),
       convert: ({ from, to }) => (from === 'mmol/L' && to === 'mg/dL' ? { value: 90, decimals: 0 } : null),
@@ -137,7 +137,7 @@ describe('extensión para la entrega 2', () => {
   })
 })
 
-test('con unidades que no se convierten no dice en qué grupo estaba antes', () => {
+test('with units that do not convert it does not say which group it was in before', () => {
   const at = (day: string, results: Array<[string, string, string, string]>) => ({
     id: day, day, lab: 'Norte', source: 'manual' as const, createdAt: day, updatedAt: day,
     results: results.map(([name, valueText, unit, refText]) => ({ id: name, name, sample: 'sangre' as const, valueText, unit, refText })),
@@ -153,7 +153,7 @@ test.each([
   ['<100', 'mg/dL', 'hasta 110', '8', 'mmol/L', '3,9 a 6,1', 'within'],
   ['No se detectó', 'mg/dL', '70 a 110', '8', 'mmol/L', '3,9 a 6,1', 'compare'],
   ['<4000', '/mm³', '1500 a 7000', '75', '%', '40 a 70', undefined],
-])('anterior %s %s: el grupo de antes vale si la unidad es convertible', (value, unit, ref, now, nowUnit, nowRef, group) => {
+])('previous %s %s: the previous group counts if the unit is convertible', (value, unit, ref, now, nowUnit, nowRef, group) => {
   const at = (day: string, name: string, valueText: string, u: string, refText: string) => ({
     id: day, day, lab: 'Norte', source: 'manual' as const, createdAt: day, updatedAt: day,
     results: [{ id: 'r', name, sample: 'sangre' as const, valueText, unit: u, refText }],

@@ -1,4 +1,4 @@
--- Los RM: una fila por cada uno cargado. Vale el de `set_at` más nuevo; eso lo resuelve la app.
+-- The 1RMs: one row for each one entered. The one with the newest `set_at` counts; the app resolves that.
 create table exercise_maxes (
   owner_id text not null,
   id text not null,

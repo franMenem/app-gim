@@ -12,9 +12,9 @@ const day = (label: string) => screen.getByRole('button', { name: label })
 
 beforeEach(resetDb)
 
-describe('aviso nuevo', () => {
-  test('arranca con todos los días y sin nombre; los ejemplos lo completan; guarda y vuelve', async () => {
-    const { user, ubicacion } = render()
+describe('new reminder', () => {
+  test('starts with every day and no name; the examples fill it in; saves and goes back', async () => {
+    const { user, currentPath } = render()
     expect(screen.getByRole('heading', { name: 'Nuevo aviso' })).toBeInTheDocument()
     for (const label of ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']) {
       expect(day(label)).toHaveAttribute('aria-pressed', 'true')
@@ -27,11 +27,11 @@ describe('aviso nuevo', () => {
     fireEvent.change(screen.getByLabelText('A qué hora'), { target: { value: '13:30' } })
     await user.click(day('domingo'))
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect(await db.reminders.toArray()).toMatchObject([{ name: 'Omega 3', timeOfDay: '13:30', days: [1, 2, 3, 4, 5, 6], isActive: true }])
   })
 
-  test('sin ningún día no se puede guardar, y Todos los días los vuelve a marcar', async () => {
+  test('without any day it cannot be saved, and "Todos los días" checks them again', async () => {
     const { user } = render()
     await user.type(name(), 'Creatina')
     for (const label of ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']) await user.click(day(label))
@@ -41,50 +41,50 @@ describe('aviso nuevo', () => {
     expect(save()).toBeEnabled()
   })
 
-  test.each(['   ', ''])('con el nombre "%s" no se puede guardar', async value => {
+  test.each(['   ', ''])('with the name "%s" it cannot be saved', async value => {
     render()
     fireEvent.change(name(), { target: { value } })
     expect(save()).toBeDisabled()
   })
 
-  test('sin hora no se puede guardar', async () => {
+  test('without a time it cannot be saved', async () => {
     const { user } = render()
     await user.type(name(), 'Creatina')
     fireEvent.change(screen.getByLabelText('A qué hora'), { target: { value: '' } })
     expect(save()).toBeDisabled()
   })
 
-  test('con 50 activos explica el tope', async () => {
+  test('with 50 active it explains the limit', async () => {
     for (let i = 0; i < 50; i++) await repos.reminders.create({ name: `Aviso ${i}`, timeOfDay: '09:00', days: [1] })
-    const { user, ubicacion } = render()
+    const { user, currentPath } = render()
     await user.type(name(), 'Uno más')
     await user.click(save())
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya tenés 50 avisos activos. Pausá o borrá alguno.')
-    expect(ubicacion()).toBe('/avisos/nuevo')
+    expect(currentPath()).toBe('/avisos/nuevo')
   }, 15_000)
 })
 
-describe('cambiar un aviso', () => {
+describe('changing a reminder', () => {
   const create = () => repos.reminders.create({ name: 'Magnesio', timeOfDay: '22:00', days: [1, 3, 5] })
 
-  test('arranca con lo que tiene y guardar lo cambia sin reactivarlo', async () => {
+  test('starts with what it has, and saving changes it without reactivating it', async () => {
     const reminder = await create()
     await repos.reminders.setActive(reminder.id, false)
-    const { user, ubicacion } = render(`/avisos/${reminder.id}`)
+    const { user, currentPath } = render(`/avisos/${reminder.id}`)
     expect(await screen.findByDisplayValue('Magnesio')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Cambiar aviso' })).toBeInTheDocument()
     expect(screen.getByLabelText('A qué hora')).toHaveValue('22:00')
     expect(day('martes')).toHaveAttribute('aria-pressed', 'false')
     await user.click(day('martes'))
     await user.click(save())
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect(await db.reminders.get(reminder.id)).toMatchObject({ days: [1, 2, 3, 5], isActive: false })
   })
 
-  test('Borrar pide confirmación, aclara que lo tomado queda, y borra', async () => {
+  test('"Borrar" asks to confirm, says what was taken stays, and deletes', async () => {
     const reminder = await create()
     await repos.reminders.markTaken(reminder.id, '2026-12-28')
-    const { user, ubicacion } = render(`/avisos/${reminder.id}`)
+    const { user, currentPath } = render(`/avisos/${reminder.id}`)
     await user.click(await screen.findByRole('button', { name: 'Borrar aviso' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Borrar aviso' }))
     expect(dialog.getByText(/Lo que ya marcaste como tomado queda en el historial/)).toBeInTheDocument()
@@ -93,13 +93,13 @@ describe('cambiar un aviso', () => {
 
     await user.click(screen.getByRole('button', { name: 'Borrar aviso' }))
     await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
     expect(await db.reminders.count()).toBe(0)
     expect(await db.reminderLogs.count()).toBe(1)
   })
 
-  test('un aviso que no existe vuelve a Avisos', async () => {
-    const { ubicacion } = render('/avisos/no-existe')
-    await waitFor(() => expect(ubicacion()).toBe('/avisos'))
+  test('a reminder that does not exist goes back to Reminders', async () => {
+    const { currentPath } = render('/avisos/no-existe')
+    await waitFor(() => expect(currentPath()).toBe('/avisos'))
   })
 })

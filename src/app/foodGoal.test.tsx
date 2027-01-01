@@ -4,9 +4,9 @@ import { db } from '../data/db'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Poner el objetivo. Con la app entera: importa dónde queda "atrás". */
+/* Setting the goal. With the whole app: where "back" ends up matters. */
 
-const TODAY = '2026-03-10' // martes
+const TODAY = '2026-03-10' // Tuesday
 const YESTERDAY = '2026-03-09'
 const ERROR = 'Escribí un número entre 1.200 y 6.000. Menos de 1.200 necesita seguimiento de un profesional.'
 const FAILED = 'No se pudo guardar. Probá de nuevo.'
@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Abre Rutina, el día y, tocando la tarjeta, el objetivo. */
+/** Opens "Rutina", the day and, by tapping the card, the goal. */
 async function openGoal(path = '/comida', name = /kcal|No anotaste/) {
   const app = renderApp('/rutina')
   await app.go(path)
@@ -42,7 +42,7 @@ async function type(app: ReturnType<typeof renderApp>, text: string) {
   if (text) await app.user.type(await field(), text)
 }
 
-test('la primera vez: vacío, sin número propuesto, y − y + apagados', async () => {
+test('the first time: empty, no suggested number, and − and + disabled', async () => {
   const app = await openGoal()
   expect(app.location()).toBe('/comida/objetivo')
   expect(screen.getByRole('heading', { level: 1, name: 'Objetivo del día' })).toBeInTheDocument()
@@ -57,7 +57,7 @@ test('la primera vez: vacío, sin número propuesto, y − y + apagados', async 
   expect(screen.getByText('Vale desde hoy. Los días anteriores quedan con el objetivo que tenían.')).toBeInTheDocument()
 })
 
-test.each(['', '1199', '6001', '2200,5', 'mucho'])('"%s" no se guarda', async (text) => {
+test.each(['', '1199', '6001', '2200,5', 'mucho'])('"%s" is not saved', async (text) => {
   const app = await openGoal()
   await type(app, text)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -73,17 +73,17 @@ test.each(['', '1199', '6001', '2200,5', 'mucho'])('"%s" no se guarda', async (t
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test.each([['1200', 1200], ['6000', 6000], ['2.200', 2200], ['2200', 2200]])('"%s" se guarda y vuelve al día', async (text, kcal) => {
+test.each([['1200', 1200], ['6000', 6000], ['2.200', 2200], ['2200', 2200]])('"%s" is saved and goes back to the day', async (text, kcal) => {
   const app = await openGoal()
   await type(app, text)
   await app.user.click(button('Guardar'))
   await waitFor(() => expect(app.location()).toBe('/comida'))
   expect(await goals()).toEqual([{ day: TODAY, kcal }])
-  await app.back() // no al objetivo
+  await app.back() // not to the goal
   expect(app.location()).toBe('/rutina')
 })
 
-test('− y + mueven de a 50 sin pasar de los límites', async () => {
+test('− and + move in steps of 50 without going past the limits', async () => {
   const app = await openGoal()
   const press = async (name: string, expected: string) => {
     await app.user.click(button(name))
@@ -101,7 +101,7 @@ test('− y + mueven de a 50 sin pasar de los límites', async () => {
   expect(button('50 menos')).toBeEnabled()
 })
 
-test('después trae el vigente; otro número vale desde hoy y los días anteriores quedan igual', async () => {
+test('afterwards it brings the current one; another number applies from today and earlier days stay the same', async () => {
   await repos.food.setGoal('2026-03-01', 2000)
   const app = await openGoal()
   expect(await field()).toHaveValue('2.000')
@@ -112,7 +112,7 @@ test('después trae el vigente; otro número vale desde hoy y los días anterior
   expect(await screen.findByText('Comiste 0 de 2.200')).toBeInTheDocument()
 })
 
-test('dos cambios el mismo día dejan solo el último', async () => {
+test('two changes on the same day leave only the last one', async () => {
   const app = await openGoal()
   await type(app, '2000')
   await app.user.click(button('Guardar'))
@@ -124,7 +124,7 @@ test('dos cambios el mismo día dejan solo el último', async () => {
   expect(await goals()).toEqual([{ day: TODAY, kcal: 2500 }])
 })
 
-test('usar sin objetivo: desde hoy no hay, y el día ofrece "Poner un objetivo"', async () => {
+test('"Usar sin objetivo": none from today, and the day offers "Poner un objetivo"', async () => {
   await repos.food.setGoal('2026-03-01', 2000)
   const app = await openGoal()
   await app.user.click(button('Usar sin objetivo'))
@@ -137,7 +137,7 @@ test('usar sin objetivo: desde hoy no hay, y el día ofrece "Poner un objetivo"'
   expect(screen.queryByRole('button', { name: 'Usar sin objetivo' })).not.toBeInTheDocument()
 })
 
-test('abierto desde otro día: vale desde hoy y vuelve a ese día', async () => {
+test('opened from another day: applies from today and goes back to that day', async () => {
   await repos.food.setGoal('2026-03-01', 2000)
   const app = await openGoal(`/comida?dia=${YESTERDAY}`)
   await type(app, '2200')
@@ -148,7 +148,7 @@ test('abierto desde otro día: vale desde hoy y vuelve a ese día', async () => 
   expect(app.location()).toBe('/rutina')
 })
 
-test('pasada la medianoche: vale desde el día en que se guarda y se ve el hoy nuevo', async () => {
+test('past midnight: applies from the day it is saved and the new today shows', async () => {
   vi.setSystemTime(new Date(2026, 2, 10, 23, 59))
   const app = await openGoal()
   await type(app, '2200')
@@ -158,14 +158,14 @@ test('pasada la medianoche: vale desde el día en que se guarda y se ve el hoy n
   expect(await goals()).toEqual([{ day: '2026-03-11', kcal: 2200 }])
 })
 
-test('abierto a mano, al guardar va al día', async () => {
+test('opened directly, saving goes to the day', async () => {
   const app = renderApp('/comida/objetivo')
   await type(app, '2200')
   await app.user.click(button('Guardar'))
   await waitFor(() => expect(app.location()).toBe('/comida'))
 })
 
-test('lo que llega de otro lado no pisa lo escrito', async () => {
+test('what arrives from elsewhere does not overwrite what was typed', async () => {
   await repos.food.setGoal('2026-03-01', 2000)
   const app = await openGoal()
   await type(app, '23')
@@ -174,11 +174,11 @@ test('lo que llega de otro lado no pisa lo escrito', async () => {
   expect(await field()).toHaveValue('23')
 })
 
-test.each([['Guardar'], ['Usar sin objetivo']])('si falla "%s" lo dice, sin perder lo escrito, y se puede volver a probar', async (name) => {
+test.each([['Guardar'], ['Usar sin objetivo']])('if "%s" fails it says so, without losing what was typed, and it can be retried', async (name) => {
   await repos.food.setGoal('2026-03-01', 2000)
   const app = await openGoal()
   await type(app, '2300')
-  const put = vi.spyOn(db.calorieGoals, 'put').mockRejectedValue(new Error('sin lugar'))
+  const put = vi.spyOn(db.calorieGoals, 'put').mockRejectedValue(new Error('no space'))
   await app.user.click(button(name))
   expect(await screen.findByRole('alert')).toHaveTextContent(FAILED)
   expect(await field()).toHaveValue('2300')
@@ -188,7 +188,7 @@ test.each([['Guardar'], ['Usar sin objetivo']])('si falla "%s" lo dice, sin perd
   await waitFor(() => expect(app.location()).toBe('/comida'))
 })
 
-test('tocar dos veces no guarda dos veces', async () => {
+test('tapping twice does not save twice', async () => {
   const app = await openGoal()
   await type(app, '2200')
   const put = vi.spyOn(db.calorieGoals, 'put')
@@ -197,7 +197,7 @@ test('tocar dos veces no guarda dos veces', async () => {
   expect(put).toHaveBeenCalledTimes(1)
 })
 
-/** La app queda oculta y vuelve a verse en `when`. */
+/** The app gets hidden and becomes visible again at `when`. */
 function awayUntil(when: Date) {
   const show = (state: DocumentVisibilityState) => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
@@ -208,7 +208,7 @@ function awayUntil(when: Date) {
   show('visible')
 }
 
-/** Toca el "+" de la cena, anota y dice en qué día quedó. */
+/** Taps the "+" of dinner, logs and tells which day it landed on. */
 async function noteDinner(app: ReturnType<typeof renderApp>) {
   await app.user.click(await screen.findByRole('link', { name: 'Agregar a cena' }))
   await app.user.type(screen.getByRole('searchbox'), 'banana')
@@ -219,7 +219,7 @@ async function noteDinner(app: ReturnType<typeof renderApp>) {
   return (await db.foodEntries.toArray())[0].day
 }
 
-describe.each([['Guardar'], ['Usar sin objetivo']])('"%s", abierto desde ayer', (name) => {
+describe.each([['Guardar'], ['Usar sin objetivo']])('"%s", opened from yesterday', (name) => {
   async function leave(when?: Date) {
     await repos.food.setGoal('2026-03-01', 2000)
     const app = await openGoal(`/comida?dia=${YESTERDAY}`)
@@ -231,15 +231,15 @@ describe.each([['Guardar'], ['Usar sin objetivo']])('"%s", abierto desde ayer', 
   }
 
   test.each([
-    ['40 minutos', new Date(2026, 2, 10, 12, 40), TODAY],
-    ['hasta el día siguiente', new Date(2026, 2, 11, 9, 0), '2026-03-11'],
-  ])('tras %s oculta va a hoy, y ahí se anota', async (_time, when, today) => {
+    ['40 minutes', new Date(2026, 2, 10, 12, 40), TODAY],
+    ['until the next day', new Date(2026, 2, 11, 9, 0), '2026-03-11'],
+  ])('after %s hidden it goes to today, and logs there', async (_time, when, today) => {
     const app = await leave(when)
     expect(app.location()).toBe('/comida')
     expect(await noteDinner(app)).toBe(today)
   })
 
-  test('sin ausencia vuelve a ayer, sin el objetivo atrás', async () => {
+  test('without having been away it goes back to yesterday, without the goal screen behind', async () => {
     const app = await leave()
     expect(app.location()).toBe(`/comida?dia=${YESTERDAY}`)
     await app.back()
@@ -249,7 +249,7 @@ describe.each([['Guardar'], ['Usar sin objetivo']])('"%s", abierto desde ayer', 
   })
 })
 
-test('si se sale mientras se guarda, no la mueve', async () => {
+test('if you leave while it is saving, it does not move you', async () => {
   const app = await openGoal()
   await type(app, '2200')
   let release!: () => void

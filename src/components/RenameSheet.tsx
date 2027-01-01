@@ -7,9 +7,9 @@ import { cancelButton, primaryButton, Sheet } from './Sheet'
 
 type Props = {
   question: RenameQuestion
-  /** La rutina del ejercicio que se está editando: sus días se nombran, las otras se cuentan. */
+  /** The routine of the exercise being edited: its days are named, the others are counted. */
   routineId: string
-  /** `same`: es el mismo ejercicio (o, con un nombre reservado, juntarlos). */
+  /** `same`: it is the same exercise (or, with a reserved name, merge them). */
   onAnswer: (same: boolean) => void
   onClose: () => void
 }
@@ -20,11 +20,11 @@ const line = 'm-0 text-[15px] text-soft'
 
 const list = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`)
 
-/** "80 kg"; contando el cuerpo, "0 kg de lastre (80 kg en total)". */
+/** "80 kg"; counting the body, "0 kg de lastre (80 kg en total)". */
 const rmText = (kg: number, totalKg?: number) =>
   totalKg === undefined ? `${formatWeight(kg)} kg` : `${formatWeight(kg)} kg de lastre (${formatWeight(totalKg)} kg en total)`
 
-/** "12 sesiones y un RM de 80 kg"; undefined si no hay nada anotado. */
+/** "12 sesiones y un RM de 80 kg"; undefined if nothing is logged. */
 function describeStats({ sessions, maxKg, totalKg }: NameStats): string | undefined {
   const parts = [
     ...(sessions > 0 ? [plural(sessions, 'sesión', 'sesiones')] : []),
@@ -42,7 +42,7 @@ function describePlaces(places: RenamePlace[], routineId: string, detailed: bool
   return `Se cambia en ${places.length} lugares: ${list(names)}.`
 }
 
-/** La pregunta antes de guardar un ejercicio con otro nombre. Ninguna opción viene elegida. */
+/** The question before saving an exercise under another name. No option comes preselected. */
 export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
   const { kind, from, to, current, old, next, joinedMaxKg, joinedTotalKg, mixedBody } = question
   const reserved = kind === 'reserved'
@@ -50,7 +50,7 @@ export function RenameSheet({ question, routineId, onAnswer, onClose }: Props) {
   const taken = !reserved && nextStats !== undefined
   const oldStats = describeStats(old)
   const places = describePlaces(question.places, routineId, !reserved && !taken)
-  // aparece donde estaba "Guardar cambios": el segundo toque de un toque doble no puede contestar
+  // it appears where "Guardar cambios" was: the second tap of a double tap cannot answer
   const shownAt = useRef(Date.now())
   const answer = (same: boolean) => () => {
     if (Date.now() - shownAt.current >= DOUBLE_TAP_MS) onAnswer(same)

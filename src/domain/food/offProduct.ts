@@ -1,4 +1,4 @@
-/** Los valores de un producto de Open Food Facts. Los carga la gente: acá se descarta lo que no puede ser. */
+/** The values of an Open Food Facts product. People enter them: what cannot be true is discarded here. */
 import { offId } from './barcode'
 import { NAME_MAX, PORTION_MAX } from './customFood'
 import type { FoodOption } from './search'
@@ -16,20 +16,20 @@ type Fields = Record<string, unknown>
 
 const fields = (value: unknown): Fields => (typeof value === 'object' && value !== null ? (value as Fields) : {})
 
-/** Un número, aunque venga como texto. */
+/** A number, even if it comes as text. */
 function number(value: unknown): number | undefined {
   if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return undefined
   const result = Number(value)
   return Number.isFinite(result) ? result : undefined
 }
 
-/** Sin caracteres nulos ni mitades sueltas: el servidor los rechaza y la anotación no subiría. */
+/** Without null characters or lone surrogates: the server rejects them and the entry would not upload. */
 function text(value: unknown): string {
   if (typeof value !== 'string') return ''
   return value.replace(/[\u0000\p{Surrogate}]/gu, '').replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
 }
 
-/** Corta por caracteres enteros. */
+/** Cuts by whole characters. */
 function cut(value: string): string {
   let result = ''
   for (const char of value) {
@@ -41,12 +41,12 @@ function cut(value: string): string {
 
 function productName(product: Fields): string | undefined {
   const name = text(product.product_name_es) || text(product.product_name)
-  if (name === '') return undefined // con solo la marca no hay nombre: no se precarga en la etiqueta
+  if (name === '') return undefined // with only the brand there is no name: it is not prefilled into the label form
   const brand = text(product.brands).split(',')[0].trim()
   return cut(brand === '' ? name : `${name} · ${brand}`)
 }
 
-/** Las kcal no coinciden con los kJ, o se alejan demasiado de las que salen de los macros. */
+/** The kcal do not match the kJ, or are too far from those that come out of the macros. */
 function isDoubtful(kcal: number, nutriments: Fields, protein: number | undefined, measure: 'g' | 'ml'): boolean {
   const differs = (other: number, ratio: number, floor: number) => {
     const gap = Math.abs(kcal - other)
@@ -60,12 +60,12 @@ function isDoubtful(kcal: number, nutriments: Fields, protein: number | undefine
   const fat = number(nutriments.fat_100g)
   if (protein === undefined || carbs === undefined || fat === undefined) return false
   const fromMacros = 4 * protein + 4 * carbs + 9 * fat
-  // en líquidos el alcohol suma calorías que no son macros: solo es raro que falten
+  // in liquids alcohol adds calories that are not macros: only too few calories is strange
   if (measure === 'ml' && kcal > fromMacros) return false
   return differs(fromMacros, 0.25, 20)
 }
 
-/** `raw` es el objeto `product` de la respuesta, tal como llega. */
+/** `raw` is the `product` object of the response, as it arrives. */
 export function parseOffProduct(code: string, raw: unknown): OffParsed {
   const product = fields(raw)
   const nutriments = fields(product.nutriments)

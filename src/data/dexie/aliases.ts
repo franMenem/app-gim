@@ -33,8 +33,8 @@ export function createAliasRepo(db: GymDb): AliasRepo {
 const isMarked = async (db: GymDb, keys: string[]) => (await db.bodyweightExercises.bulkGet(keys)).some(Boolean)
 
 /**
- * Lo que se separa sigue contando el peso corporal: la marca pudo quedar solo del lado del otro nombre, y sin ella un
- * RM que cuenta el cuerpo se leería como todo lastre, con muchos más kilos.
+ * What gets separated keeps counting bodyweight: the mark may have stayed only on the other name's side, and without
+ * it a 1RM that counts the body would be read as all added weight, with many more kilos.
  */
 async function markEach(db: GymDb, keys: string[], before: ExerciseAlias[]): Promise<void> {
   const after = await readNames(db)
@@ -48,7 +48,7 @@ async function markEach(db: GymDb, keys: string[], before: ExerciseAlias[]): Pro
   }
 }
 
-/** Todo lo que lee o escribe `saveRenamedItem`, para abrir la transacción. */
+/** Everything that `saveRenamedItem` reads or writes, to open the transaction. */
 export const renameTables = (db: GymDb) =>
   [db.routines, db.routineDays, db.routineItems, db.setLogs, db.exerciseMaxes, db.exerciseAliases, db.outbox, db.meta,
     db.bodyWeights, db.bodyweightExercises]
@@ -61,7 +61,7 @@ async function statsOf(db: GymDb, keys: string[]): Promise<NameStats> {
   const rm = rmOf(max, marked ? bodyFrom(await db.bodyWeights.toArray(), new Date()) : undefined)
   return {
     sessions: new Set(logs.map((l) => l.sessionId)).size,
-    ...(rm.lastreKg !== undefined ? { maxKg: rm.lastreKg } : {}),
+    ...(rm.addedKg !== undefined ? { maxKg: rm.addedKg } : {}),
     ...(rm.totalKg !== undefined ? { totalKg: rm.totalKg } : {}),
   }
 }
@@ -79,15 +79,15 @@ async function placesOf(db: GymDb, items: RoutineItem[]): Promise<RenamePlace[]>
     .map(({ day, routine }) => ({ routineId: routine.id, routine: routine.name, day: day.name }))
 }
 
-/** La hora, o 1 ms más que el cambio de nombre más nuevo ya visto: un reloj atrasado no puede desordenarlos. */
+/** The time, or 1 ms more than the newest rename already seen: a slow clock cannot disorder them. */
 function nextRenameAt(all: ExerciseAlias[]): string {
   const newest = all.reduce((max, a) => Math.max(max, Date.parse(a.renamedAt) || 0), 0)
   return new Date(Math.max(Date.now(), newest + 1)).toISOString()
 }
 
 /**
- * Guarda un ejercicio cuyo nombre se tocó: lo que cambia en los ejercicios y la equivalencia. Se llama dentro de una
- * transacción sobre `renameTables`. `item` es lo escrito; `stored`, lo que hay guardado.
+ * Saves an exercise whose name was touched: what changes in the exercises and the equivalence. Called inside a
+ * transaction over `renameTables`. `item` is what was typed; `stored`, what is saved.
  */
 export async function saveRenamedItem(
   db: GymDb, stored: RoutineItem, item: RoutineItem, { openedWith, answer }: NonNullable<ItemEdit['name']>,
@@ -101,12 +101,12 @@ export async function saveRenamedItem(
   const kind = renameKind(names, openedWith, typed)
   const asks = kind === 'ask' || kind === 'reserved'
   if (answer && answer.kind !== kind && !asks) return { status: 'changed' }
-  // la hoja nombraba a este ejercicio de otra forma: lo que se contestó no era sobre lo que hay ahora
+  // the sheet named this exercise differently: what was answered was not about what there is now
   if (answer && answer.current !== names.show(typed)) return { status: 'changed' }
 
   const joinedKeys = [...new Set([...names.keysOf(openedWith), ...names.keysOf(typed)])]
   const join = asks && answer?.kind === kind && answer.same
-  // con un nombre reservado manda el nombre actual de ese otro ejercicio, no el escrito
+  // with a reserved name, that other exercise's current name rules, not the typed one
   const target = kind === 'reserved' ? names.show(typed) : typed
 
   if (asks && (!answer || answer.kind !== kind || (kind === 'reserved' && !answer.same))) {
@@ -148,7 +148,7 @@ export async function saveRenamedItem(
     await db.exerciseAliases.put(alias)
     await trackPut(db, 'exerciseAliases', [alias])
   }
-  /** Una equivalencia nueva desde la raíz del grupo, así se mueve entero y nada queda colgando. */
+  /** A new equivalence from the group's root, so it moves whole and nothing is left dangling. */
   const moveRoot = async () => {
     const existing = all.find((a) => a.id === root)
     await putAlias({
@@ -156,7 +156,7 @@ export async function saveRenamedItem(
       createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: stamp,
     })
   }
-  /** El nombre actual escrito de otra forma: no cambia `renamedAt`, para no alterar el orden de los cambios. */
+  /** The current name written differently: it does not change `renamedAt`, so as not to alter the order of changes. */
   const respellCurrent = async () => {
     const newest = names.formerNames(openedWith).find((a) => exerciseKey(a.toName) === root)
     if (newest && newest.toName !== target) await putAlias({ ...newest, toName: target, updatedAt: stamp })
@@ -165,8 +165,8 @@ export async function saveRenamedItem(
   if (join) await moveRoot()
   else if (kind === 'respell') await respellCurrent()
   else if (kind === 'revert' && after === root) await respellCurrent()
-  // La equivalencia de `after` queda: la nueva es más nueva y la regla de círculos la ignora. Borrarla soltaría la
-  // historia si otro dispositivo, sin señal, está cambiando este mismo nombre por un tercero.
+  // The equivalence of `after` stays: the new one is newer and the cycle rule ignores it. Deleting it would drop the
+  // history if another device, offline, is changing this same name to a third one.
   else if (kind === 'revert') await moveRoot()
   return { status: 'saved' }
 }

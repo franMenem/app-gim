@@ -26,14 +26,14 @@ function setup(props: Partial<React.ComponentProps<typeof SetEditor>> = {}) {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('hoja de la serie', () => {
-  test('tocar el fondo la cierra si no se cambió nada', async () => {
+describe('set bottom sheet', () => {
+  test('tapping the backdrop closes it if nothing was changed', async () => {
     const { user, backdrop, onClose } = setup()
     await user.click(backdrop)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('si se modificó algún campo, tocar el fondo no la cierra; Cancelar sí', async () => {
+  test('if any field was modified, tapping the backdrop does not close it; "Cancelar" does', async () => {
     const { user, backdrop, onClose } = setup()
     await user.type(screen.getByLabelText('Peso (kg)'), '5')
     await user.click(backdrop)
@@ -42,7 +42,7 @@ describe('hoja de la serie', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('modificar las repeticiones también la protege del toque en el fondo', async () => {
+  test('modifying the reps also protects it from a tap on the backdrop', async () => {
     const { user, backdrop, onClose } = setup()
     await user.clear(screen.getByLabelText('Repeticiones'))
     await user.type(screen.getByLabelText('Repeticiones'), '6')
@@ -50,7 +50,7 @@ describe('hoja de la serie', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  test('volver al valor original la deja cerrarse con el fondo', async () => {
+  test('going back to the original value lets the backdrop close it', async () => {
     const { user, backdrop, onClose } = setup()
     await user.type(screen.getByLabelText('Peso (kg)'), '5')
     await user.type(screen.getByLabelText('Peso (kg)'), '{Backspace}')
@@ -58,13 +58,13 @@ describe('hoja de la serie', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('la hoja va anclada arriba para que el teclado no tape Guardar', () => {
+  test('the bottom sheet is anchored at the top so the keyboard does not cover "Guardar"', () => {
     const { backdrop } = setup()
     expect(backdrop).toHaveClass('items-start')
     expect(backdrop).not.toHaveClass('items-end')
   })
 
-  test('sigue el área visible del iPhone (visualViewport) cuando aparece el teclado', () => {
+  test('follows the iPhone visible area (visualViewport) when the keyboard appears', () => {
     const listeners: Record<string, () => void> = {}
     const viewport = {
       height: 420, offsetTop: 0,
@@ -79,14 +79,14 @@ describe('hoja de la serie', () => {
     expect(backdrop.style.top).toBe('40px')
   })
 
-  test('Guardar queda fuera de la zona que se desplaza, siempre visible', () => {
+  test('"Guardar" stays outside the scrolling area, always visible', () => {
     setup()
     const save = screen.getByRole('button', { name: 'Guardar' })
     expect(save.closest('[data-scroll]')).toBeNull()
     expect(screen.getByLabelText('Peso (kg)').closest('[data-scroll]')).not.toBeNull()
   })
 
-  test('guarda los valores escritos con coma', async () => {
+  test('saves the values typed with a decimal comma', async () => {
     const { user, onSave } = setup()
     await user.clear(screen.getByLabelText('Peso (kg)'))
     await user.type(screen.getByLabelText('Peso (kg)'), '72,5')

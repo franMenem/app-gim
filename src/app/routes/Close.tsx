@@ -23,7 +23,7 @@ export function Close() {
   const logs = useSessionLogs(session?.id)
   const names = useExerciseNames()
   const finishing = useRef(false)
-  /** La sesión que se está cerrando: las respuestas son de esa y de ninguna otra. */
+  /** The session being closed: the answers belong to it and to no other. */
   const closingId = useRef<string>()
   const injuries = useInjuries()
   const [pains, setPains] = useState<Record<string, number>>({})
@@ -39,7 +39,7 @@ export function Close() {
   if (tree === undefined || session === undefined) return loading
   const day = session ? tree?.days.find((d) => d.id === session.dayId) : undefined
   if (session === null || !day) return <Navigate to="/" replace />
-  // la sincronización puede dejar abierta otra sesión: no se la cierra con lo que se estaba respondiendo
+  // the sync can leave another session open: it is not closed with what was being answered
   closingId.current ??= session.id
   if (closingId.current !== session.id) return <Navigate to="/" replace />
   if (logs === undefined || week === undefined || names === undefined || injuries === undefined) return loading
@@ -49,7 +49,7 @@ export function Close() {
   const pending = day.items.filter((i) => !isDone(i))
   const swaps = day.items.flatMap((i) => {
     const to = session.overrides.swaps[i.id]
-    // tras juntar dos nombres, el cambio elegido puede ser el mismo ejercicio
+    // after merging two names, the chosen change may be the same exercise
     return to && names.keyOf(to) !== names.keyOf(i.name) ? [{ from: i.name, to: names.show(to) }] : []
   })
 
@@ -139,9 +139,9 @@ export function Close() {
             </>
           )}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="nota-sesion" className="text-[15px] font-semibold">Nota de la sesión</label>
+            <label htmlFor="session-note" className="text-[15px] font-semibold">Nota de la sesión</label>
             <textarea
-              id="nota-sesion"
+              id="session-note"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

@@ -20,7 +20,7 @@ import { mealLabel, useLeaveDiet } from '../useTarget'
 
 const REMOVE = { removeText: 'Sacar de la dieta', confirmText: 'Tocá otra vez para sacar' }
 
-/** Un renglón de la dieta: con cantidad se cambia la cantidad; sin ella, el texto. */
+/** A line of the diet: with an amount the amount is changed; without it, the text. */
 export function DietItem() {
   const [params] = useSearchParams()
   const { state } = useLocation()
@@ -30,7 +30,7 @@ export function DietItem() {
   const customs = useCustomFoods()
   const { diet } = useRepos()
   const leave = useLeaveDiet()
-  // mientras se saca y se sale, no decir que "ya no está"
+  // while it is removed and we leave, do not say that "ya no está"
   const removing = useRef<ReturnType<typeof findItem>>()
   const found = (day ? findItem(day, itemId) : undefined) ?? removing.current
   const pop = stepsBack(state) > 0

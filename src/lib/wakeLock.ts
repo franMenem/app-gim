@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 
 /**
- * Pide que la pantalla no se apague mientras `active` sea true. El navegador suelta el bloqueo
- * cuando la página se oculta, así que se vuelve a pedir al volver a estar visible.
- * Sin soporte, o si el navegador lo rechaza, no pasa nada: la app sigue funcionando.
+ * Asks for the screen not to turn off while `active` is true. The browser releases the lock
+ * when the page is hidden, so it is requested again when it becomes visible again.
+ * Without support, or if the browser rejects it, nothing happens: the app keeps working.
  */
 export function useWakeLock(active: boolean): void {
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useWakeLock(active: boolean): void {
         if (stopped) await acquired.release().catch(() => undefined)
         else sentinel = acquired
       } catch {
-        // sin permiso o sin soporte: se reintenta la próxima vez que la página vuelva a estar visible
+        // no permission or no support: it is retried the next time the page becomes visible again
       } finally {
         pending = false
       }

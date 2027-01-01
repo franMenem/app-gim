@@ -16,7 +16,7 @@ beforeEach(async () => {
   await db.open()
 })
 
-/** Anota en cada dibujo lo pedido y lo que devolvió el hook. */
+/** Records on each render what was requested and what the hook returned. */
 function watch<T>(useHook: (key: string) => T, initial: string) {
   const seen: Array<{ asked: string; got: T }> = []
   const view = renderHook(
@@ -30,8 +30,8 @@ function watch<T>(useHook: (key: string) => T, initial: string) {
   return { ...view, seen }
 }
 
-describe('hooks de comida', () => {
-  test('useDayEntries: undefined mientras lee, se actualiza solo y nunca muestra las de otro día', async () => {
+describe('food hooks', () => {
+  test("useDayEntries: undefined while reading, updates on its own and never shows another day's", async () => {
     await eat('2026-12-27')
     const { result, rerender, seen } = watch(useDayEntries, '2026-12-28')
     expect(result.current).toBeUndefined()
@@ -43,7 +43,7 @@ describe('hooks de comida', () => {
     for (const { asked, got } of seen) for (const entry of got ?? []) expect(entry.day).toBe(asked)
   })
 
-  test('useEntriesBetween: nunca devuelve las de otro rango', async () => {
+  test('useEntriesBetween: never returns those of another range', async () => {
     await eat('2026-12-20')
     await eat('2026-12-28')
     const { result, rerender, seen } = watch((from: string) => useEntriesBetween(from, '2026-12-28'), '2026-12-22')
@@ -54,7 +54,7 @@ describe('hooks de comida', () => {
     for (const { asked, got } of seen) if (got) expect(got).toHaveLength(asked === '2026-12-22' ? 1 : 2)
   })
 
-  test('useRecentEntries: los últimos 90 días según el día que se le pasa', async () => {
+  test('useRecentEntries: the last 90 days according to the day passed in', async () => {
     await eat('2026-12-28')
     const { result, rerender } = watch(useRecentEntries, '2026-12-28')
     expect(result.current).toBeUndefined()
@@ -63,7 +63,7 @@ describe('hooks de comida', () => {
     await waitFor(() => expect(result.current).toEqual([]))
   })
 
-  test('useFoodEntry: undefined mientras lee, null si no está, y nunca la de otro id', async () => {
+  test('useFoodEntry: undefined while reading, null if it is not there, and never that of another id', async () => {
     const entry = await eat('2026-12-28')
     const { result, rerender, seen } = watch(useFoodEntry, entry.id)
     expect(result.current).toBeUndefined()
@@ -77,7 +77,7 @@ describe('hooks de comida', () => {
     await waitFor(() => expect(result.current).toBeNull())
   })
 
-  test('useCustomFoods y useGoals: undefined mientras leen, vacíos sin nada, y al día', async () => {
+  test('useCustomFoods and useGoals: undefined while reading, empty with nothing, and up to date', async () => {
     const foods = renderHook(() => useCustomFoods(), { wrapper })
     const goals = renderHook(() => useGoals(), { wrapper })
     expect(foods.result.current).toBeUndefined()

@@ -1,4 +1,4 @@
-/** Cuenta: ver si todo está guardado, sincronizar, administrar personas, el respaldo y salir. */
+/** "Cuenta": see whether everything is saved, sync, manage people, the backup and sign out. */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LoginForm, PasswordForm } from '../../components/AccountForms'
@@ -18,7 +18,7 @@ import { useCloudStatus, useLabReports, useOpenSession, type CloudStatus } from 
 import { formatDay } from '../../domain/labs/format'
 import { formatDateTime, plural } from '../../lib/format'
 
-const NOTE_ID = 'cuenta-sesion-abierta'
+const NOTE_ID = 'account-open-session'
 
 export function Account() {
   const actions = useAccountActions()
@@ -31,7 +31,8 @@ export function Account() {
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 pb-10 pt-6">
       <ScreenHeader title="Cuenta" back="/rutinas" backLabel="Volver a Mis rutinas" />
-      {/* sin cuenta `App` no llega a esta pantalla: es solo el instante entre salir y la recarga */}
+      {/* without an account `App` does not reach this screen: it is only the instant between signing out and the
+          reload */}
       {account && <Identity account={account} status={status} />}
 
       {question ? (
@@ -52,7 +53,7 @@ export function Account() {
         <OpenSessionNote dayId={openSession.dayId} id={NOTE_ID} text="Terminá o descartá el entrenamiento para salir o restaurar un respaldo." />
       )}
 
-      {/* mientras la sesión abierta carga (`undefined`), tampoco se puede */}
+      {/* while the open session is loading (`undefined`), it is not possible either */}
       <BackupPanel blocked={openSession !== null} blockedNoteId={noteId} />
       <SnapshotDownload />
 
@@ -83,16 +84,16 @@ function ProfileRows({ owner }: { owner: boolean }) {
 
 function LabsRow() {
   const navigate = useNavigate()
-  // vienen por fecha de extracción, el más nuevo primero
+  // they come sorted by extraction date, newest first
   const last = useLabReports()?.[0]
   return <ListRow label="Análisis" detail={last && `Último: ${formatDay(last.day)}`} chevron onClick={() => navigate('/analisis')} />
 }
 
-/** Todo lo de este teléfono está en el servidor. */
+/** Everything on this phone is on the server. */
 const isSaved = ({ pending, blocked, lastSyncAt, problem }: CloudStatus) =>
   pending === 0 && blocked === 0 && !problem && lastSyncAt !== undefined
 
-/** La línea de abajo del nombre, cuando no está todo guardado: lo que falta subir o que nunca se sincronizó. */
+/** The line below the name, when not everything is saved: what is left to upload or that it never synced. */
 function summary(status: CloudStatus): string | undefined {
   const { pending, blocked, syncing, problem } = status
   if (pending > 0) return `${plural(pending, 'cambio', 'cambios')} sin subir`
@@ -120,7 +121,7 @@ function Identity({ account, status }: { account: User; status: CloudStatus | un
   )
 }
 
-/** La primera tarjeta, con el acceso al día. */
+/** The first card, shown while access is up to date (not expired). */
 function Options({ account, status, actions }: { account: User; status: CloudStatus; actions: Actions }) {
   const { cloud, doing, clearError } = actions
   const [people, setPeople] = useState(false)
@@ -142,7 +143,7 @@ function Options({ account, status, actions }: { account: User; status: CloudSta
         <ListRow label={status.syncing ? 'Sincronizando…' : 'Sincronizar ahora'} disabled={status.syncing || busy} onClick={sync} />
         {account.isOwner && (
           <ListRow label="Personas" detail="Invitar y administrar cuentas" expanded={people} chevron onClick={() => setPeople((shown) => !shown)}>
-            {/* al cerrar la fila se desmonta todo: el link, que es un secreto, no queda */}
+            {/* on closing the row everything is unmounted: the link, which is a secret, does not stay */}
             {people && <PeopleList />}
           </ListRow>
         )}
@@ -175,7 +176,7 @@ function Options({ account, status, actions }: { account: User; status: CloudSta
   )
 }
 
-/** Salir y su confirmación. */
+/** "Salir" and its confirmation. */
 function Leave({ pending, expired, blocked, noteId, actions }: {
   pending: number; expired: boolean; blocked: boolean; noteId?: string; actions: Actions
 }) {
@@ -211,8 +212,8 @@ function LeaveBox({ pending, expired, actions: { cloud, doing, run }, onClose }:
       : `Hay ${plural(pending, 'cambio', 'cambios')} sin subir. ${pending === 1 ? 'Queda en este teléfono y se sube' : 'Quedan en este teléfono y se suben'} cuando vuelvas a entrar.`
 
   return (
-    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="cuenta-salir" className={box}>
-      <p id="cuenta-salir" className="m-0 text-sm font-semibold">{text}</p>
+    <div ref={ref} tabIndex={-1} role="group" aria-labelledby="account-sign-out" className={box}>
+      <p id="account-sign-out" className="m-0 text-sm font-semibold">{text}</p>
       <p className="m-0 text-sm text-soft">Para volver a usar la app vas a tener que entrar, y para eso hace falta señal.</p>
       {expired && (
         <>

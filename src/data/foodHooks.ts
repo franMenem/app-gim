@@ -3,8 +3,8 @@ import { useRepos } from './ReposProvider'
 import { useLiveQuery } from 'dexie-react-hooks'
 
 /*
- * Como en `hooks.ts`: `undefined` mientras se lee; `null` si lo pedido no está.
- * `useLiveQuery` conserva el resultado anterior al cambiar de dependencia: solo vale el de la clave pedida.
+ * As in `hooks.ts`: `undefined` while reading; `null` if what was asked for is not there.
+ * `useLiveQuery` keeps the previous result when a dependency changes: only the one for the requested key counts.
  */
 function useKeyed<T>(key: string, query: () => Promise<T>): T | undefined {
   const { food } = useRepos()
@@ -17,19 +17,19 @@ export function useDayEntries(day: string): FoodEntry[] | undefined {
   return useKeyed(day, () => food.entriesForDay(day))
 }
 
-/** Las anotaciones de `from` a `to`, los dos incluidos. */
+/** The entries from `from` to `to`, both included. */
 export function useEntriesBetween(from: string, to: string): FoodEntry[] | undefined {
   const { food } = useRepos()
   return useKeyed(`${from}/${to}`, () => food.entriesBetween(from, to))
 }
 
-/** Las de los últimos 90 días, para buscar. */
+/** Those of the last 90 days, for searching. */
 export function useRecentEntries(today: string): FoodEntry[] | undefined {
   const { food } = useRepos()
   return useKeyed(today, () => food.recentEntries(today))
 }
 
-/** Todas las anotaciones de esos alimentos, de cualquier fecha. */
+/** All the entries of those foods, from any date. */
 export function useEntriesOf(ids: readonly string[]): FoodEntry[] | undefined {
   const { food } = useRepos()
   return useKeyed(JSON.stringify(ids), () => food.entriesOf(ids))
@@ -40,7 +40,7 @@ export function useFoodEntry(id: string): FoodEntry | null | undefined {
   return useKeyed(id, async () => (await food.entry(id)) ?? null)
 }
 
-/** Si hay algo anotado, del día que sea. */
+/** Whether anything is logged, on any day. */
 export function useHasEntries(): boolean | undefined {
   const { food } = useRepos()
   return useLiveQuery(() => food.hasEntries(), [food])
@@ -56,7 +56,7 @@ export function useGoals(): CalorieGoal[] | undefined {
   return useLiveQuery(() => food.goals(), [food])
 }
 
-/** Lo anotado sin cantidad ese día. */
+/** What was logged without a quantity that day. */
 export function useDayMarks(day: string): FoodMark[] | undefined {
   const { food } = useRepos()
   return useKeyed(day, () => food.marksForDay(day))

@@ -1,4 +1,4 @@
-"""Varias horas y el aviso de compra, contra Postgres. La cola y el envío a Apple se reemplazan."""
+"""Several times and the stock notice, against Postgres. The queue and the send to Apple are replaced."""
 
 import logging
 from datetime import timedelta
@@ -49,7 +49,7 @@ def notices(w):
 
 @pytest.fixture
 def low(world):
-    """Un teléfono y un aviso a las 9 con 20 g y dosis de 5: queda poco con la primera toma."""
+    """A phone and a reminder at 9 with 20 g and a dose of 5: little is left after the first dose."""
     world.device()
     world.reminder()
     plan_row(world)
@@ -63,7 +63,7 @@ def stock_deliver(w, moment=at("08:00"), now=None):
     return w.deliver(moment, now)
 
 
-# --- varias horas --------------------------------------------------------------------------------
+# --- several times -------------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -75,11 +75,11 @@ def three(world):
     return world
 
 
-def test_se_planea_un_envio_por_hora(three):
+def test_one_send_is_planned_per_time(three):
     assert [(r[1], r[3]) for r in three.rows()] == [("09:00", "pending"), ("09:30", "pending"), ("10:00", "pending")]
 
 
-def test_una_hora_marcada_no_frena_las_otras(three, gates):
+def test_ticked_time_does_not_stop_the_others(three, gates):
     take(three, amount=None)
     for time in ("09:00", "09:30", "10:00"):
         three.deliver(at(time))
@@ -87,19 +87,19 @@ def test_una_hora_marcada_no_frena_las_otras(three, gates):
     assert three.states()[("a1", MONDAY, "09:00")] == "skipped"
 
 
-def test_una_hora_extra_marcada_se_saltea(three, gates):
+def test_ticked_extra_time_is_skipped(three, gates):
     take(three, slot="b", amount=None)
     three.deliver(at("09:30"))
     assert [detail[0] for detail in gates.details] == ["09:00"]
 
 
-def test_una_hora_borrada_o_cambiada_no_se_manda(three, gates):
+def test_removed_or_changed_time_is_not_sent(three, gates):
     plan_row(three, more=[("c", "22:00")], unit=None)
     three.deliver(at("10:00"))
     assert [detail[0] for detail in gates.details] == ["09:00"]
 
 
-def test_cambiar_la_hora_de_una_ya_marcada_no_la_hace_sonar(three, gates):
+def test_changing_the_time_of_a_ticked_one_does_not_make_it_ring(three, gates):
     take(three, slot="b", amount=None)
     plan_row(three, more=[("b", "22:00"), ("c", "10:00")], unit=None)
     three.plan(at("09:45"))
@@ -107,28 +107,28 @@ def test_cambiar_la_hora_de_una_ya_marcada_no_la_hace_sonar(three, gates):
     assert "22:00" not in [detail[0] for detail in gates.details]
 
 
-def test_el_envio_lleva_la_dosis(low, gates):
+def test_the_send_carries_the_dose(low, gates):
     low.run("delete from reminder_logs")
     low.deliver()
     assert gates.details == [("09:00", "5 g")]
 
 
-def test_una_principal_borrada_que_reescribe_un_aparato_atrasado_no_se_planea(world, gates):
+def test_removed_main_time_rewritten_by_a_stale_device_is_not_planned(world, gates):
     world.device()
     world.reminder()
     plan_row(world, main_slot="b", main_time="09:30", unit=None)
     world.run("update reminder_plans set removed_times = %s", [Jsonb(["09:00"])])
-    world.run("update reminders set updated_at = now() + interval '1 minute'")  # pausado y activado sin ver el cambio
+    world.run("update reminders set updated_at = now() + interval '1 minute'")  # paused, reactivated: change unseen
     world.plan()
     assert [(r[1], r[3]) for r in world.rows()] == [("09:30", "pending")]
     world.deliver(at("09:30"))
     assert [detail[0] for detail in gates.details] == ["09:30"]
 
 
-# --- el aviso de compra --------------------------------------------------------------------------
+# --- the stock notice ----------------------------------------------------------------------------
 
 
-def test_queda_poco_con_una_toma_se_anota_y_se_manda_una_sola_vez(low, gates):
+def test_running_low_with_a_dose_is_recorded_and_sent_only_once(low, gates):
     [(container, state)] = notices(low)
     assert (container, state) == ("a1:c1", "pending")
     assert low.run("select due_at = date_trunc('second', due_at) from stock_notices") == [(True,)]
@@ -139,7 +139,7 @@ def test_queda_poco_con_una_toma_se_anota_y_se_manda_una_sola_vez(low, gates):
     assert notices(low) == [("a1:c1", "sent")]
 
 
-def test_el_mensaje_de_la_cola_entrega_su_propio_renglon(low, gates):
+def test_the_queue_message_delivers_its_own_row(low, gates):
     low.enqueue()
     moments = [moment for _, moment in gates.published]
     assert at("08:00") in moments
@@ -147,7 +147,7 @@ def test_el_mensaje_de_la_cola_entrega_su_propio_renglon(low, gates):
     assert len(gates.bought) == 1
 
 
-def test_con_microsegundos_el_mensaje_igual_entrega_su_renglon(world, gates):
+def test_with_microseconds_the_message_still_delivers_its_row(world, gates):
     world.device()
     world.reminder()
     plan_row(world)
@@ -156,7 +156,7 @@ def test_con_microsegundos_el_mensaje_igual_entrega_su_renglon(world, gates):
     moment = at("08:00") + timedelta(microseconds=654321)
     world.plan(moment)
     world.enqueue(moment)
-    # la cola devuelve la hora como viaja en el mensaje, con menos decimales que la base
+    # the queue returns the time as it travels in the message, with fewer decimals than the database
     sent_at = [parse_stamp(format_stamp(published)) for _, published in gates.published if published < at("09:00")]
     assert len(sent_at) == 1
     assert world.deliver(sent_at[0]) is None
@@ -164,7 +164,7 @@ def test_con_microsegundos_el_mensaje_igual_entrega_su_renglon(world, gates):
 
 
 @pytest.mark.parametrize("kind", ["count", "add"])
-def test_cargar_o_comprar_y_quedar_bajo_no_avisa_hasta_la_primera_toma(world, gates, kind):
+def test_counting_or_buying_and_ending_low_does_not_notify_until_the_first_dose(world, gates, kind):
     world.device()
     world.reminder()
     plan_row(world)
@@ -177,7 +177,7 @@ def test_cargar_o_comprar_y_quedar_bajo_no_avisa_hasta_la_primera_toma(world, ga
     assert [state for _, state in notices(world)] == ["pending"]
 
 
-def test_corregir_estando_bajo_no_repite_y_una_compra_habilita_otro(low, gates):
+def test_correcting_while_low_does_not_repeat_and_a_purchase_allows_another(low, gates):
     stock_deliver(low)
     event(low, "c2", 8.0, when=at("07:40"), day=MONDAY)
     take(low, day="2026-12-22", when=at("07:50"))
@@ -201,16 +201,16 @@ def test_corregir_estando_bajo_no_repite_y_una_compra_habilita_otro(low, gates):
         lambda w: w.run("update push_devices set gone_at = now()"),
         lambda w: w.run("update push_devices set session_version = 0"),
     ],
-    ids=["desmarcada", "compra", "pausado", "borrado", "sin cuenta", "suspendida", "baja", "sesión vieja"],
+    ids=["unticked", "purchase", "paused", "deleted", "untracked", "suspended", "deactivated", "old session"],
 )
-def test_lo_que_deja_de_valer_antes_de_mandar_se_borra(low, gates, change):
+def test_what_stops_applying_before_sending_is_deleted(low, gates, change):
     change(low)
     stock_deliver(low)
     assert gates.bought == []
     assert notices(low) == []
 
 
-def test_solo_reciben_los_telefonos_validos(low, gates):
+def test_only_valid_phones_receive(low, gates):
     low.device("e2", session_version=0)
     low.device("e3")
     low.run("update push_devices set gone_at = now() where endpoint = 'e3'")
@@ -218,7 +218,7 @@ def test_solo_reciben_los_telefonos_validos(low, gates):
     assert [sent[0] for sent in gates.bought] == ["e1"]
 
 
-def test_un_renglon_de_un_envase_viejo_no_se_manda_y_sale_uno_solo(low, gates):
+def test_row_of_an_old_container_is_not_sent_and_only_one_goes_out(low, gates):
     event(low, "a9", 1.0, kind="add", when=at("07:45"), day=MONDAY)
     take(low, day="2026-12-22", when=at("07:50"))
     low.plan(at("08:00"))
@@ -227,7 +227,7 @@ def test_un_renglon_de_un_envase_viejo_no_se_manda_y_sale_uno_solo(low, gates):
     assert notices(low) == [("a1:a9", "sent")]
 
 
-def test_si_no_sale_lo_reintenta_la_corrida_y_a_las_24_horas_se_saltea(low, gates):
+def test_if_it_fails_the_run_retries_it_and_after_24_hours_it_is_skipped(low, gates):
     gates.results["e1"] = push.Result.RETRY
     assert stock_deliver(low) == 60
     assert notices(low) == [("a1:c1", "pending")]
@@ -239,14 +239,14 @@ def test_si_no_sale_lo_reintenta_la_corrida_y_a_las_24_horas_se_saltea(low, gate
     assert len(gates.bought) == 2
 
 
-def test_alcanza_con_que_llegue_a_uno(low, gates):
+def test_reaching_one_is_enough(low, gates):
     low.device("e2")
     gates.results["e1"] = push.Result.RETRY
     stock_deliver(low)
     assert notices(low) == [("a1:c1", "sent")]
 
 
-def test_sin_telefono_no_se_anota_y_al_registrarlo_si(world, gates):
+def test_without_a_phone_nothing_is_recorded_and_once_registered_it_is(world, gates):
     world.reminder()
     plan_row(world)
     event(world, "c1", 20.0)
@@ -258,13 +258,13 @@ def test_sin_telefono_no_se_anota_y_al_registrarlo_si(world, gates):
     assert [state for _, state in notices(world)] == ["pending"]
 
 
-def test_dos_entregas_a_la_vez_mandan_una_sola(low, gates):
+def test_two_simultaneous_deliveries_send_only_one(low, gates):
     gates.on_send = lambda: stock_deliver(low)
     stock_deliver(low)
     assert len(gates.bought) == 1
 
 
-def test_si_el_plan_de_compra_falla_los_avisos_se_planean_igual(world, gates, monkeypatch, caplog):
+def test_if_purchase_planning_fails_reminders_are_still_planned(world, gates, monkeypatch, caplog):
     def broken(*_):
         raise RuntimeError("Creatina")
 
@@ -276,7 +276,7 @@ def test_si_el_plan_de_compra_falla_los_avisos_se_planean_igual(world, gates, mo
     assert "compra" in caplog.text and "Creatina" not in caplog.text
 
 
-# --- al sincronizar ------------------------------------------------------------------------------
+# --- on sync -------------------------------------------------------------------------------------
 
 
 def sync(api, *changes):
@@ -294,7 +294,7 @@ def sync(api, *changes):
         ("stockEvents", stock_event()),
     ],
 )
-def test_un_cambio_en_cualquiera_de_las_cuatro_tablas_vuelve_a_planear(api, monkeypatch, table, row):
+def test_change_in_any_of_the_four_tables_plans_again(api, monkeypatch, table, row):
     planned = []
     monkeypatch.setattr(service, "plan_after_sync", lambda conn, owner: planned.append(owner))
     sync(api, put(table, row))

@@ -1,4 +1,4 @@
-"""Filas de ejemplo con la forma que viaja en el cable (la de `src/domain/types.ts`)."""
+"""Sample rows in the form that travels on the wire (that of `src/domain/types.ts`)."""
 
 T0 = "2026-12-20T10:00:00.000Z"
 
@@ -50,7 +50,7 @@ def reminder_log(id="a1:2026-12-21", updated=T0, **fields):
 
 
 def reminder_plan(id="a1", updated=T0, **fields):
-    """El `id` es el del aviso."""
+    """The `id` is the reminder's."""
     base = {"mainSlot": "", "mainTime": "09:00", "moreTimes": [{"slot": "b", "time": "21:00"}], "unit": "g", "dose": 5.0, "warnDays": 3}
     return _row(id, updated, {**base, **fields})
 
@@ -71,12 +71,12 @@ def custom_food(id="c1", updated=T0, **fields):
 
 
 def calorie_goal(day="2026-12-21", updated=T0, **fields):
-    """El `id` de un objetivo es su día."""
+    """A goal's `id` is its day."""
     return _row(day, updated, {"day": day, **fields})
 
 
 def exercise_alias(id="sentadila", updated=T0, **fields):
-    """El `id` es la clave del nombre viejo."""
+    """The `id` is the key of the old name."""
     base = {"fromName": "Sentadila", "toName": "Sentadilla", "renamedAt": T0}
     return _row(id, updated, {**base, **fields})
 
@@ -87,7 +87,7 @@ def water_log(id="w1", updated=T0, **fields):
 
 
 def water_goal(day="2026-12-21", updated=T0, **fields):
-    """El `id` es su día; la fila de los tamaños usa el 0001-01-01."""
+    """The `id` is its day; the sizes row uses 0001-01-01."""
     return _row(day, updated, {"day": day, **fields})
 
 
@@ -104,17 +104,17 @@ def injury(id="x1", updated=T0, **fields):
 
 
 def body_weight(day="2026-12-21", updated=T0, **fields):
-    """El `id` de un peso es su día."""
+    """A weight's `id` is its day."""
     return _row(day, updated, {"day": day, "kg": 80.0, **fields})
 
 
 def bodyweight_exercise(id="dominadas", updated=T0, **fields):
-    """El `id` es la clave del nombre."""
+    """The `id` is the name's key."""
     return _row(id, updated, {"exerciseName": "Dominadas", **fields})
 
 
 def diet_item(id="x1", **fields):
-    """Un renglón con cantidad; sin `foodId` y compañía es uno escrito."""
+    """A line with an amount; without `foodId` and company it is a free-text one."""
     return {"id": id, "name": "Pan", "foodId": "pan", "grams": 60.0, "kcalPer100": 250.0, "measure": "g", **fields}
 
 
@@ -134,13 +134,13 @@ def food_mark(id="k1", updated=T0, **fields):
 
 
 def run(id="c1", updated=T0, **fields):
-    """Una carrera seguida; por pasadas lleva `intervals` en vez de distancia y tiempo."""
+    """A continuous run; an interval one carries `intervals` instead of distance and time."""
     base = {"day": "2026-12-21", "name": "Ronda lunar", "distanceMeters": 5000, "durationSeconds": 1880}
     return _row(id, updated, {**base, **fields})
 
 
 def lab_result(id="res1", **fields):
-    """Un resultado inventado, con lo mínimo obligatorio."""
+    """A made-up result, with the required minimum."""
     return {"id": id, "name": "Glucosa", "sample": "sangre", "valueText": "90", **fields}
 
 

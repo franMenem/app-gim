@@ -1,4 +1,4 @@
-/** Carrera: los kilómetros de la semana, el ritmo de cada tipo de salida y todas las anotadas. */
+/** "Carrera": the week's kilometers, the pace of each type of run and all the logged ones. */
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AddRunLink } from '../../components/AddRunLink'
@@ -28,7 +28,7 @@ export function Runs() {
     )
   }
 
-  // vienen de la más reciente a la más vieja: el primero de cada nombre es el que se muestra
+  // they come from the most recent to the oldest: the first of each name is the one shown
   const chips = new Map<string, string>()
   for (const run of runs) {
     const key = names.keyOf(run.name)
@@ -39,7 +39,7 @@ export function Runs() {
     .filter((r) => names.keyOf(r.name) === selected)
     .flatMap((r) => {
       const pace = paceOf(r)
-      // `new Date(day)` la tomaría en UTC y mostraría el día anterior
+      // `new Date(day)` would take it as UTC and show the previous day
       return pace === undefined ? [] : [{ date: parseDay(r.day).toISOString(), value: pace, unit: 'pace' as const }]
     })
     .reverse()

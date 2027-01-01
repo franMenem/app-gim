@@ -11,19 +11,19 @@ export type SetView = { setNumber: number; state: SetState; values: SetValues }
 
 export type ExerciseCardProps = {
   item: RoutineItem
-  /** Nombre que se ve y con el que se guardan las series (el de la alternativa si se cambió). */
+  /** Name that is shown and under which the sets are saved (that of the alternative if it was swapped). */
   name: string
-  /** Si es otro ejercicio que el de la rutina; sin esto, se compara el texto. */
+  /** Whether it is a different exercise from the routine's; without this, the text is compared. */
   swapped?: boolean
-  /** "A1", "B2"… cuando el ejercicio forma parte de un grupo. */
+  /** "A1", "B2"… when the exercise is part of a group. */
   label?: string
-  /** Estilo de transferencia explosiva (segundo ejercicio de un grupo del archivo). */
+  /** Explosive transfer style (second exercise of a group from the file). */
   power?: boolean
   sets: SetView[]
-  /** Carga calculada desde el porcentaje y el RM; sin ella se muestra el texto del objetivo. */
+  /** Load computed from the percentage and the 1RM; without it the target's text is shown. */
   load?: PlannedLoad
   onLoadMax?: () => void
-  /** Solo si el ejercicio está marcado con peso corporal. */
+  /** Only if the exercise is marked as bodyweight. */
   bodyweight?: { needsWeight: boolean; oldRm: boolean; onReview: () => void }
   lastTimeText?: string
   restText?: string
@@ -34,7 +34,7 @@ export type ExerciseCardProps = {
   onHowTo?: () => void
   onSwap?: () => void
   onJoin?: () => void
-  /** Deshace el cambio de hoy y vuelve al ejercicio de la rutina. */
+  /** Undoes today's swap and goes back to the routine's exercise. */
   onUnswap?: () => void
 }
 
@@ -52,11 +52,11 @@ export function ExerciseCard(props: ExerciseCardProps) {
   const [noteOpen, setNoteOpen] = useState(false)
   const swapped = props.swapped ?? name !== item.name
 
-  // con los kilos calculados (o a la espera del RM) el objetivo va en su propio renglón
+  // with the computed kilos (or while waiting for the 1RM) the target goes on its own line
   const target = load?.state === 'ready' || load?.state === 'noMax' ? undefined : item.targetLoad && `Objetivo ${item.targetLoad}`
   const { bodyweight } = props
   const help = load?.state === 'ready' && load.body ? helpText(load) : undefined
-  // no se precarga 0: guardaría como dato algo que la persona no dijo
+  // 0 is not prefilled: it would store as data something the person did not say
   const askZero = !!bodyweight && !help && sets.some((set) => set.values.weightKg === undefined)
   const meta = [item.tempo && `Tempo ${item.tempo}`, target, restText].filter(Boolean).join(' · ')
   const metaClass = `text-sm ${power ? 'text-powersoft' : 'text-muted'}`

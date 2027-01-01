@@ -1,4 +1,4 @@
-/** Dos dispositivos de prueba, cada uno con su base, contra el mismo servidor falso. */
+/** Two test devices, each with its own database, against the same fake server. */
 import { GymDb } from '../db'
 import { createAliasRepo } from '../dexie/aliases'
 import { createDietRepo } from '../dexie/diet'
@@ -40,7 +40,7 @@ export function createDevice(name: string, server: FakeServer) {
 }
 export type Device = ReturnType<typeof createDevice>
 
-/** Entra a la cuenta y corre la primera sincronización (cómo sale se ve en el estado). */
+/** Signs in to the account and runs the first sync (how it turns out shows in the status). */
 export async function connect(device: Device): Promise<void> {
   device.api.access = true
   await markConnected(device.db)
@@ -48,15 +48,15 @@ export async function connect(device: Device): Promise<void> {
 }
 
 /**
- * Deja de sincronizar sin borrar datos ni pendientes. `lastStamp` se queda, porque las fechas siguientes tienen que
- * seguir por encima, y `serverId` también: si al volver la base del servidor es otra, hay que subir todo.
+ * Stops syncing without deleting data or pending changes. `lastStamp` stays, because the following dates have to
+ * stay above it, and so does `serverId`: if on return the server database is another one, everything must be uploaded.
  */
 export async function disconnect(device: Device): Promise<void> {
   await device.db.meta.bulkDelete(CLOUD_META_KEYS.filter(key => key !== 'lastStamp' && !key.startsWith('serverId')))
   device.api.access = false
 }
 
-/** Vacía las tablas sin cerrar la base. */
+/** Empties the tables without closing the database. */
 export async function clearDevice(device: Device): Promise<void> {
   await device.db.open()
   await Promise.all(device.db.tables.map(table => table.clear()))
@@ -68,13 +68,13 @@ const sorted = (row: object) => Object.fromEntries(Object.entries(row).sort(([a]
 export const normalized = (rows: object[]) =>
   (rows as AnyRow[]).map(sorted).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))
 
-/** Las tablas que se sincronizan, en un orden estable para poder compararlas. */
+/** The tables that are synced, in a stable order so they can be compared. */
 export async function snapshot(device: Device): Promise<Record<SyncedTable, object[]>> {
   const entries = await Promise.all(SYNCED_TABLES.map(async t => [t, normalized(await device.db.table(t).toArray())] as const))
   return Object.fromEntries(entries) as Record<SyncedTable, object[]>
 }
 
-/** Una rutina activa con una sesión abierta en `device`. */
+/** An active routine with an open session on `device`. */
 export async function startWorkout(device: Device, name = 'Rutina') {
   const routine = await device.routines.importDraft(sampleDraft(), name)
   const tree = (await device.routines.getTree(routine.id))!

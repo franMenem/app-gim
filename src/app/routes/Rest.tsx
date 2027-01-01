@@ -16,10 +16,10 @@ import { formatClock, minutesSince, splitDayTitle } from '../../lib/format'
 import { useWakeLock } from '../../lib/wakeLock'
 
 const TICK_MS = 250
-/** Cuánto se muestra "¡A la serie!" antes de volver al día. */
+/** How long "¡A la serie!" is shown before going back to the day. */
 const FINISH_GRACE_MS = 2000
 const RING_RADIUS = 120
-/** El anillo mide 280 px, pero se achica en pantallas bajas para que todo entre sin scroll. */
+/** The ring measures 280 px, but shrinks on low screens so that everything fits without scrolling. */
 const RING_SIZE = 'min(280px, 36dvh)'
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
@@ -32,7 +32,7 @@ function useNow(everyMs: number): Date {
   return now
 }
 
-/** "72,5 kg × 5", "× 15" (sin peso), "60 s" (por tiempo); undefined si no hay precarga. */
+/** "72,5 kg × 5", "× 15" (no weight), "60 s" (timed); undefined if there is no prefill. */
 function describePrefill({ weightKg, reps, durationSeconds }: Prefill): string | undefined {
   const amount = durationSeconds !== undefined ? `${durationSeconds} s` : reps !== undefined ? String(reps) : undefined
   if (weightKg === undefined) {
@@ -42,13 +42,13 @@ function describePrefill({ weightKg, reps, durationSeconds }: Prefill): string |
   return amount === undefined ? `${formatWeight(weightKg)} kg` : `${formatWeight(weightKg)} kg × ${amount}`
 }
 
-/** Etiqueta del ejercicio dentro de su grupo ("A1"); los grupos armados en la sesión no llevan etiqueta. */
+/** Label of the exercise within its group ("A1"); groups built during the session carry no label. */
 function labelOf(unit: Unit | undefined, item: RoutineItem): string | undefined {
   if (unit?.kind !== 'fileGroup') return undefined
   return `${item.groupKey ?? ''}${unit.itemIds.indexOf(item.id) + 1}`
 }
 
-/** "Par A · vuelta 3 de 4 completa" para grupos; "Press Militar · serie 1 de 3 hecha" para ejercicios sueltos. */
+/** "Par A · vuelta 3 de 4 completa" for groups; "Press Militar · serie 1 de 3 hecha" for standalone exercises. */
 function describeJustDone(
   last: SetLog, units: Unit[], itemsById: Map<string, RoutineItem>, overrides: SessionOverrides, done: Set<string>, names: ExerciseNames,
 ): string | undefined {
@@ -93,7 +93,7 @@ export function Rest() {
   const next = session && logs ? nextSet(units, itemsById, logs) : null
   const nextItem = next ? itemsById.get(next.itemId) : undefined
   const nextName = nextItem && session && names ? effectiveName(nextItem, session.overrides, names) : undefined
-  // con las claves del grupo: un cambio de nombre que llega durante el descanso cambia qué historial se lee
+  // with the group's keys: a rename that arrives during the rest changes which history is read
   const nextKey = next && nextName && names ? `${next.itemId}#${next.setNumber}#${nextName}#${names.keysOf(nextName).join()}` : undefined
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export function Rest() {
       () => undefined,
     )
     return () => { cancelled = true }
-    // `nextKey` resume ejercicio, serie y nombre; el resto no cambia mientras se descansa
+    // `nextKey` summarizes exercise, set and name; the rest does not change while resting
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextKey, session?.id, history])
 
@@ -112,7 +112,7 @@ export function Rest() {
   const sessionKnown = session !== undefined
   const remaining = endAt ? remainingSeconds(endAt, now) : 0
 
-  /** Borra el descanso y vuelve al día; si se llegó desde el día, vuelve a esa misma entrada del historial. */
+  /** Deletes the rest and goes back to the day; if arrived from the day, it goes back to that same history entry. */
   function leave() {
     if (leaving.current) return
     leaving.current = true
@@ -125,7 +125,7 @@ export function Rest() {
     if (!endAt) return
     if (remaining > 0) vibrated.current = false
     if (now.getTime() - Date.parse(endAt) >= FINISH_GRACE_MS) {
-      // sin la sesión todavía no se sabe a qué día volver
+      // without the session yet it is unknown which day to go back to
       if (sessionKnown) leave()
       return
     }
@@ -133,7 +133,7 @@ export function Rest() {
       vibrated.current = true
       navigator.vibrate?.([200, 100, 200])
     }
-    // `leave` solo depende de valores estables durante el descanso
+    // `leave` only depends on values that are stable during the rest
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, endAt, sessionKnown])
 
@@ -142,7 +142,7 @@ export function Rest() {
     try {
       await meta.set('restEndAt', shiftEnd(endAt, deltaSeconds, new Date()))
     } catch {
-      // si no se pudo guardar, el cronómetro sigue con el fin anterior
+      // if it could not be saved, the timer goes on with the previous end
     }
   }
 
@@ -163,10 +163,10 @@ export function Rest() {
   const context = lastLog && describeJustDone(lastLog, units, itemsById, session.overrides, done, names)
   const nextUnit = nextItem && units.find((u) => u.itemIds.includes(nextItem.id))
   const nextLabel = nextItem && labelOf(nextUnit, nextItem)
-  // se calcula al dibujar: un RM que llega durante el descanso cambia los kilos
+  // computed on render: a 1RM that arrives during the rest changes the kilos
   let nextValues: string | undefined
   let nextBody: { line?: string; help?: string } = {}
-  // sin saber la semana no se anuncian kilos: podrían ser los de otra
+  // without knowing the week, no kilos are announced: they could be another week's
   if (next && nextItem && nextName && currentMax && body && shownWeek !== undefined && lastSession && lastSession.key === nextKey) {
     const rm = rmOf(currentMax.get(names.keyOf(nextName)), body.of(nextName).body)
     const load = plannedLoad(nextItem.targetLoad, shownWeek?.week, rm.base)

@@ -50,7 +50,7 @@ import { SignIn } from './routes/SignIn'
 import { Water } from './routes/Water'
 import { WaterSettings } from './routes/WaterSettings'
 
-// el lector de códigos pesa: se baja recién al entrar
+// the barcode reader is heavy: it is only downloaded on entering
 const FoodBarcode = lazy(() => import('./routes/FoodBarcode'))
 
 function Placeholder({ title }: { title: string }) {
@@ -61,13 +61,13 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
-/** Análisis es solo de la cuenta dueña, también si se escribe la dirección. */
+/** "Análisis" is only for the owner account, also when the address is typed in. */
 function OwnerOnly({ children }: { children: ReactElement }) {
   const { account } = useAccount()
   return account?.isOwner ? children : <Navigate to="/cuenta" replace />
 }
 
-/** La dirección que manda `avisos-sw.js`, si es de Avisos en esta app. */
+/** The address that `avisos-sw.js` sends, if it belongs to "Avisos" in this app. */
 function reminderPath(data: unknown): string | undefined {
   const { type, url } = (data ?? {}) as { type?: unknown; url?: unknown }
   if (type !== 'AVISOS_NAVEGAR' || typeof url !== 'string') return
@@ -75,11 +75,11 @@ function reminderPath(data: unknown): string | undefined {
     const { origin, pathname, search } = new URL(url, location.origin)
     if (origin === location.origin && matchPath('/avisos/*', pathname)) return pathname + search
   } catch {
-    // no era una dirección
+    // it was not an address
   }
 }
 
-/** Navega al tocar una notificación con la app abierta, y con avisos activos tiene lista la clave para prenderlos. */
+/** Navigates on tapping a notification with the app open and, with active reminders, readies the key to turn them on. */
 function useReminderPhone() {
   const navigate = useNavigate()
   const { phone } = useCloudContext()
@@ -104,20 +104,20 @@ function useReminderPhone() {
 
 export function App() {
   useReminderPhone()
-  // se leyó de `localStorage` al cargar: no hay un "cargando" en el que mostrar Entrar por error
+  // read from `localStorage` on load: there is no "loading" state in which to show "Entrar" by mistake
   const { account } = useAccount()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const outside = !account && !matchPath('/cuenta/link', pathname)
-  // acá y no en Comida: la app se puede ocultar en cualquier pantalla
+  // here and not in "Comida": the app can be hidden on any screen
   useWatchAway()
   useReturnToDay()
-  // en otra sección, la guía de la dieta se olvida de qué había abierto
+  // in another section, the diet guide forgets what it had open
   useEffect(() => {
     if (!matchPath('/comida/*', pathname)) clearDietView()
   }, [pathname])
 
-  // así al entrar se llega a Hoy
+  // so that signing in lands on "Hoy"
   useEffect(() => {
     if (outside && pathname !== '/') navigate('/', { replace: true })
   }, [outside, pathname, navigate])
@@ -181,7 +181,7 @@ export function App() {
           <Route path="/analisis/nuevo" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
           <Route path="/analisis/:id/editar" element={<OwnerOnly><LabEdit /></OwnerOnly>} />
           <Route path="/analisis/:id" element={<OwnerOnly><LabDetail /></OwnerOnly>} />
-          <Route path="/analisis/:id/evolucion/:resultado" element={<OwnerOnly><LabHistory /></OwnerOnly>} />
+          <Route path="/analisis/:id/evolucion/:resultId" element={<OwnerOnly><LabHistory /></OwnerOnly>} />
           <Route path="/analisis/:id/consulta" element={<OwnerOnly><LabQuestions /></OwnerOnly>} />
           <Route path="*" element={<Placeholder title="No encontrado" />} />
         </Routes>

@@ -1,4 +1,4 @@
-/** El pedido a `/api`, para la sincronización y las cuentas. */
+/** The request to `/api`, for sync and accounts. */
 import { ApiError } from './client'
 
 const TIMEOUT_MS = 30_000
@@ -8,8 +8,8 @@ export type Post = (
 ) => Promise<{ status: number; text: string }>
 
 /**
- * `accountId` es la cuenta de la base que usa la página: va en `X-Account` y el servidor no atiende si la cookie es de
- * otra. Cualquier corte, y la espera agotada, cuentan como falta de señal.
+ * `accountId` is the account of the database the page uses: it goes in `X-Account` and the server does not serve it if
+ * the cookie is another's. Any cut, and the exhausted wait, count as no connection.
  */
 export function createPost(accountId: string | undefined, fetchFn: typeof fetch = (input, init) => fetch(input, init)): Post {
   return async (path, body, { account = accountId, method = 'POST' } = {}) => {

@@ -11,7 +11,7 @@ export interface Limit {
 export type ParsedReference =
   | { kind: 'none' }
   | { kind: 'range'; min?: Limit; max?: Limit }
-  /** Se entiende la forma, pero falta elegir cómo se lee algún límite. */
+  /** The form is understood, but it remains to be chosen how some limit is read. */
   | { kind: 'ambiguous' }
   | { kind: 'text'; text: string }
 
@@ -25,7 +25,7 @@ type Side = { side: 'min' | 'max'; inclusive: boolean }
 const LOW: Side = { side: 'min', inclusive: true }
 const HIGH: Side = { side: 'max', inclusive: true }
 
-/** Gramática cerrada, sobre el texto con cada número (y su unidad) cambiado por "#". */
+/** Closed grammar, over the text with each number (and its unit) replaced by "#". */
 const FORMS: [string, Side[]][] = [
   ['(?:de )?# a #|# ?- ?#', [LOW, HIGH]],
   ['(?:hasta|menor o igual a) #|≤ ?#', [HIGH]],
@@ -35,7 +35,7 @@ const FORMS: [string, Side[]][] = [
 ]
 const PREFIX = '(?:(?:vn|vr|ref)(?:\\.? ?: ?|\\. ?| ))?'
 
-/** Si después del número viene la unidad del renglón, dónde termina; si no, `from`. */
+/** If the row's unit comes after the number, where it ends; otherwise, `from`. */
 function skipUnit(text: string, from: number, unit: string | undefined): number {
   const key = unitKey(unit && normalizeText(unit))
   if (!key) return from
@@ -49,7 +49,7 @@ function skipUnit(text: string, from: number, unit: string | undefined): number 
   return from
 }
 
-/** La forma reconocida y dónde está cada número. `null` si sobra o falta algo. */
+/** The recognized form and where each number is. `null` if something is left over or missing. */
 export function scanReference(
   refText: string,
   unit?: string,
@@ -62,7 +62,7 @@ export function scanReference(
   let position = 0
   for (let match = digits.exec(text); match; match = digits.exec(text)) {
     let between = text.slice(position, match.index)
-    // Un guion pegado al número es su signo, salvo que sea lo único que lo separa del anterior.
+    // A dash attached to the number is its sign, unless it is the only thing separating it from the previous one.
     const negative = between.endsWith('-') && (tokens.length === 0 || between.slice(0, -1).trim() !== '')
     if (negative) between = between.slice(0, -1)
     const start = match.index - (negative ? 1 : 0)
@@ -96,7 +96,7 @@ export function parseReference(refText: string | undefined, unit?: string): Pars
 
 export const CANNOT_COMPARE = 'La app no puede comparar con esta referencia. La vas a ver completa.'
 
-/** Lo que se muestra debajo del campo. `null` si está vacío o hay un número por elegir. */
+/** What is shown below the field. `null` if it is empty or there is a number to be chosen. */
 export function describeReference(refText: string | undefined, unit?: string): string | null {
   const reference = parseReference(refText, unit)
   if (reference.kind === 'none' || reference.kind === 'ambiguous') return null
@@ -108,10 +108,10 @@ export function describeReference(refText: string | undefined, unit?: string): s
   return `Se entiende: ${max!.inclusive ? 'hasta' : 'menos de'} ${show(max!)}`
 }
 
-/** Los números que son de la unidad: "mm3", "10^3", "10³", "10e9", "1,73 m2". */
+/** The numbers that belong to the unit: "mm3", "10^3", "10³", "10e9", "1,73 m2". */
 const UNIT_NUMBERS = /(?:x ?)?10(?:\^\d+|e\d+|[³⁶⁹])|1[.,]73 ?m[2²]|([a-zµ])[23](?![\d.,])/gi
 
-/** Una referencia con varios tramos ("Óptimo: menor de 100 · Límite: 130 a 159"): la app no la marca. */
+/** A reference with several bands ("Óptimo: menor de 100 · Límite: 130 a 159"): the app does not flag it. */
 export function hasSeveralRanges(refText: string | undefined, unit?: string): boolean {
   return parseReference(refText, unit).kind === 'text' && (refText!.replace(UNIT_NUMBERS, '$1').match(/\d+(?:[.,]\d+)*/g)?.length ?? 0) >= 3
 }

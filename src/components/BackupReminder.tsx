@@ -3,10 +3,12 @@ import { BACKUP_DOWNLOADED_TEXT, shareBackup } from '../data/backupActions'
 import { useBackupFile, useBackupReminder, useDataCounts } from '../data/hooks'
 import { daysSince, plural } from '../lib/format'
 
-/** Aviso de Inicio: pasó una semana sin respaldo y hubo sesiones nuevas (la regla vive en `backupReminderDue`). */
+/**
+ * "Inicio" notice: a week went by without a backup and there were new sessions (the rule lives in `backupReminderDue`).
+ */
 export function BackupReminder() {
   const due = useBackupReminder()
-  // Después de bajar el archivo el aviso deja de corresponder, pero el mensaje de qué hacer con él tiene que quedar.
+  // After downloading the file the notice no longer applies, but the message about what to do with it has to stay.
   const [downloaded, setDownloaded] = useState(false)
 
   if (downloaded) {
@@ -20,14 +22,16 @@ export function BackupReminder() {
   return <ReminderCard lastBackupAt={due.lastBackupAt} onDownloaded={() => setDownloaded(true)} />
 }
 
-/** La tarjeta arma el archivo de antemano (solo existe cuando hay que recordar el respaldo, no en cada Inicio). */
+/** The card builds the file in advance (it only exists when a backup reminder is due, not on every "Inicio"). */
 function ReminderCard({ lastBackupAt, onDownloaded }: { lastBackupAt?: string; onDownloaded: () => void }) {
   const file = useBackupFile()
   const hasLabs = (useDataCounts()?.labs ?? 0) > 0
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  /** Va directo desde el toque: el archivo ya está armado y `shareBackup` abre la hoja de compartir sin esperar nada. */
+  /**
+   * It goes straight from the tap: the file is already built and `shareBackup` opens the share sheet without waiting.
+   */
   function backup() {
     if (busy || !file) return
     setBusy(true)

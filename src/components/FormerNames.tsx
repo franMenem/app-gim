@@ -4,7 +4,7 @@ import type { ExerciseAlias } from '../domain/types'
 
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 
-/** "Nombres anteriores" del historial, con "Separar" para volver a tener dos ejercicios. */
+/** "Nombres anteriores" in the history, with "Separar" to have two exercises again. */
 export function FormerNames({ names }: { names: ExerciseAlias[] }) {
   const { aliases } = useRepos()
   const [confirming, setConfirming] = useState<string>()
@@ -21,8 +21,8 @@ export function FormerNames({ names }: { names: ExerciseAlias[] }) {
   }
 
   return (
-    <section aria-labelledby="nombres-anteriores" className="flex flex-col gap-2 [overflow-wrap:anywhere]">
-      <h2 id="nombres-anteriores" className={sectionTitle}>Nombres anteriores</h2>
+    <section aria-labelledby="former-names" className="flex flex-col gap-2 [overflow-wrap:anywhere]">
+      <h2 id="former-names" className={sectionTitle}>Nombres anteriores</h2>
       <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-[14px] border border-line bg-surface p-0">
         {names.map((alias) => (
           <li key={alias.id} className="flex flex-col gap-2 px-3.5 py-2">

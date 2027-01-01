@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { NOT_FETCHED_TEXT } from './cloudTexts'
 
-/** La primera sincronización falló: los datos de la cuenta todavía no están. */
+/** The first sync failed: the account's data is not here yet. */
 export function NotFetchedNotice() {
   return (
     <section className="flex flex-col rounded-2xl bg-powerbg px-3.5 pb-1 pt-3.5">

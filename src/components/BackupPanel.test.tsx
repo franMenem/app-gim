@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { screen } from '@testing-library/react'
-import mainBackup from '../domain/fixtures/respaldo-main.json'
+import mainBackup from '../domain/fixtures/main-backup.json'
 import { exportBackup } from '../data/backupService'
 import { CloudProvider } from '../data/CloudProvider'
 import { db } from '../data/db'
@@ -19,7 +19,7 @@ const KEPT = 'Lo que anotaste en Comida queda como está.'
 const ALL = 'Al restaurarlo se reemplazan los datos, también los avisos y lo tomado, en todos tus dispositivos. No se mezclan.'
 const REST = 'Se reemplazan los demás datos en todos tus dispositivos.'
 
-/** Elige el archivo y espera la confirmación, con lo que hay en el teléfono ya contado. */
+/** Chooses the file and waits for the confirmation, with what is on the phone already counted. */
 async function choose(backup: unknown) {
   const view = renderScreen('/cuenta', {
     '/cuenta': <CloudProvider api={createFakeServer().api()}><BackupPanel blocked={false} /></CloudProvider>,
@@ -29,12 +29,12 @@ async function choose(backup: unknown) {
   return view
 }
 
-describe('BackupPanel y los respaldos de cada época', () => {
+describe('BackupPanel and backups from each era', () => {
   const NO_MAXES = 'Este respaldo no trae RM: los de este dispositivo se conservan.'
   const NO_REMINDERS = 'Los avisos y lo tomado quedan como están.'
   const NOW = 'Hoy tenés en el teléfono 1 rutina, 0 sesiones y 0 series.'
 
-  /** Un teléfono con algo de cada cosa y su respaldo completo. */
+  /** A phone with something of each thing and its full backup. */
   async function everything() {
     await seedRoutine()
     await repos.maxes.add({ exerciseName: 'Remo', weightKg: 40, source: 'manual' })
@@ -44,7 +44,7 @@ describe('BackupPanel y los respaldos de cada época', () => {
   }
   const shown = (text: string) => screen.queryByText(text) !== null
 
-  test('sin RM, sin avisos y sin comida: dice que las tres quedan, y quedan', async () => {
+  test('without 1RMs, reminders or food: it says all three stay, and they do', async () => {
     const { exerciseMaxes: _m, reminders: _r, reminderLogs: _l, foodEntries: _e, customFoods: _c, calorieGoals: _g, ...old } = await everything()
     const { user } = await choose(old)
     expect(screen.getByText('El respaldo tiene 1 rutina, 0 sesiones y 0 series.')).toBeInTheDocument()
@@ -55,14 +55,14 @@ describe('BackupPanel y los respaldos de cada época', () => {
     expect([await db.exerciseMaxes.count(), await db.reminders.count(), await db.foodEntries.count()]).toEqual([1, 1, 1])
   })
 
-  test('con RM, sin avisos y sin comida', async () => {
+  test('with 1RMs, without reminders or food', async () => {
     const { reminders: _r, reminderLogs: _l, foodEntries: _e, customFoods: _c, calorieGoals: _g, ...old } = await everything()
     await choose(old)
     expect(screen.getByText('El respaldo tiene 1 rutina, 0 sesiones, 0 series y 1 RM.')).toBeInTheDocument()
     expect([NO_MAXES, NO_REMINDERS, KEPT, REST, NOW].map(shown)).toEqual([false, true, true, true, true])
   })
 
-  test('con RM y avisos, sin comida: los avisos se nombran entre lo que se reemplaza', async () => {
+  test('with 1RMs and reminders, without food: reminders are named among what is replaced', async () => {
     const { foodEntries: _e, customFoods: _c, calorieGoals: _g, ...old } = await everything()
     await choose(old)
     expect([NO_MAXES, NO_REMINDERS, KEPT, REST].map(shown)).toEqual([false, false, true, false])
@@ -70,7 +70,7 @@ describe('BackupPanel y los respaldos de cada época', () => {
     expect(screen.getByRole('button', { name: 'Reemplazar los demás datos' })).toBeInTheDocument()
   })
 
-  test('con todo: no queda nada como está', async () => {
+  test('with everything: nothing stays as it is', async () => {
     await choose(await everything())
     expect(screen.getByText('El respaldo tiene 1 rutina, 0 sesiones, 0 series, 1 RM y 1 comida anotada.')).toBeInTheDocument()
     expect([NO_MAXES, NO_REMINDERS, KEPT, REST, ALL].map(shown)).toEqual([false, false, false, false, true])
@@ -78,8 +78,8 @@ describe('BackupPanel y los respaldos de cada época', () => {
   })
 })
 
-describe('BackupPanel y la comida', () => {
-  test('un respaldo de antes de la comida avisa que queda como está y no la cuenta', async () => {
+describe('BackupPanel and food', () => {
+  test('a backup from before food says it stays as it is and does not count it', async () => {
     await eat()
     const { user } = await choose(mainBackup)
 
@@ -95,7 +95,7 @@ describe('BackupPanel y la comida', () => {
     expect(await db.foodEntries.count()).toBe(1)
   })
 
-  test('con comida en el respaldo suma las anotaciones a las dos cuentas', async () => {
+  test('with food in the backup it adds the entries to both counts', async () => {
     await seedRoutine()
     await eat()
     await eat()
@@ -110,7 +110,7 @@ describe('BackupPanel y la comida', () => {
     expect(screen.getByRole('button', { name: 'Reemplazar todos mis datos' })).toBeInTheDocument()
   })
 
-  test('con la lista vacía y comida en el teléfono, dice que el respaldo no tiene ninguna', async () => {
+  test('with an empty list and food on the phone, it says the backup has none', async () => {
     const backup = await exportBackup()
     await eat()
     await choose(backup)
@@ -119,7 +119,7 @@ describe('BackupPanel y la comida', () => {
     expect(screen.getByText('Hoy tenés en el teléfono 0 rutinas, 0 sesiones, 0 series y 1 comida anotada.')).toBeInTheDocument()
   })
 
-  test('sin comida en ningún lado no la nombra', async () => {
+  test('with no food anywhere it does not name it', async () => {
     await choose(await exportBackup())
 
     expect(screen.getByText('El respaldo tiene 0 rutinas, 0 sesiones y 0 series.')).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('BackupPanel y la comida', () => {
     expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
   })
 
-  test('las anotaciones van con punto de miles', async () => {
+  test('entry counts use a dot as thousands separator', async () => {
     const entry = await eat()
     await db.foodEntries.bulkAdd(Array.from({ length: 1199 }, (_, i) => ({ ...entry, id: `e${i}` })))
     await choose(await exportBackup())
@@ -136,11 +136,11 @@ describe('BackupPanel y la comida', () => {
   })
 })
 
-describe('BackupPanel y el agua', () => {
+describe('BackupPanel and water', () => {
   const drink = () => repos.water.add('2026-10-19', 250)
   const WATER_KEPT = 'El agua anotada queda como está.'
 
-  test('un respaldo de antes del agua, con agua en el teléfono: dice que queda, y queda', async () => {
+  test('a backup from before water, with water on the phone: says it stays, and it does', async () => {
     await drink()
     const { waterLogs: _w, waterGoals: _o, ...old } = await exportBackup()
     const { user } = await choose(old)
@@ -152,7 +152,7 @@ describe('BackupPanel y el agua', () => {
     expect(await db.waterLogs.count()).toBe(1)
   })
 
-  test('con el agua en el respaldo, la frase la nombra y no dice que quede', async () => {
+  test('with water in the backup, the sentence names it and does not say it stays', async () => {
     await drink()
     await choose(await exportBackup())
 
@@ -160,7 +160,7 @@ describe('BackupPanel y el agua', () => {
     expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
   })
 
-  test('sin agua en ningún lado no la nombra', async () => {
+  test('with no water anywhere it does not name it', async () => {
     await choose(await exportBackup())
 
     expect(await screen.findByText(ALL)).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('BackupPanel y el agua', () => {
   })
 })
 
-describe('BackupPanel con avisos, cuenta de suplementos y agua a la vez', () => {
+describe('BackupPanel with reminders, supplement stock and water at once', () => {
   const STOCK = 'Después revisá las cantidades de tus suplementos.'
   const WATER_KEPT = 'El agua anotada queda como está.'
   const addAll = async () => {
@@ -177,7 +177,7 @@ describe('BackupPanel con avisos, cuenta de suplementos y agua a la vez', () => 
     await repos.water.add('2026-10-19', 250)
   }
 
-  test('con las tablas en el archivo nombra avisos y agua y pide revisar las cantidades', async () => {
+  test('with the tables in the file it names reminders and water and asks to check the amounts', async () => {
     await addAll()
     await choose(await exportBackup())
 
@@ -186,7 +186,7 @@ describe('BackupPanel con avisos, cuenta de suplementos y agua a la vez', () => 
     expect(screen.queryByText(WATER_KEPT)).not.toBeInTheDocument()
   })
 
-  test('sin las tablas en el archivo dice qué queda, y los avisos, el stock y el agua siguen', async () => {
+  test('without the tables in the file it says what stays, and reminders, stock and water remain', async () => {
     await addAll()
     const { reminders: _r, reminderLogs: _l, reminderPlans: _p, stockEvents: _s, waterLogs: _w, waterGoals: _g, ...old } = await exportBackup()
     const { user } = await choose(old)
@@ -200,10 +200,10 @@ describe('BackupPanel con avisos, cuenta de suplementos y agua a la vez', () => 
   })
 })
 
-describe('BackupPanel y el objetivo de agua sin nada anotado', () => {
+describe('BackupPanel and the water goal with nothing logged', () => {
   const named = /, lo tomado y el agua, en todos tus dispositivos/
 
-  test('un respaldo con las tablas vacías nombra el agua: se va el objetivo de acá', async () => {
+  test('a backup with empty tables names water: the goal here goes away', async () => {
     const empty = await exportBackup()
     await repos.water.saveSettings('2026-10-19', { goal: 2000 })
     await choose(empty)
@@ -211,7 +211,7 @@ describe('BackupPanel y el objetivo de agua sin nada anotado', () => {
     expect(await screen.findByText(named)).toBeInTheDocument()
   })
 
-  test('y uno que trae solo el objetivo también', async () => {
+  test('and so does one that brings only the goal', async () => {
     await repos.water.saveSettings('2026-10-19', { sizes: { glassMl: 300, bottleMl: 750 } })
     const backup = await exportBackup()
     await db.waterGoals.clear()
@@ -221,7 +221,7 @@ describe('BackupPanel y el objetivo de agua sin nada anotado', () => {
   })
 })
 
-describe('BackupPanel y la dieta', () => {
+describe('BackupPanel and the diet', () => {
   const KEPT_DIET = 'Tu dieta y lo anotado sin calorías quedan como están.'
   async function withDiet() {
     await seedRoutine()
@@ -229,7 +229,7 @@ describe('BackupPanel y la dieta', () => {
     return exportBackup()
   }
 
-  test('un respaldo anterior a la dieta no la toca, y lo dice', async () => {
+  test('a backup older than the diet does not touch it, and says so', async () => {
     const { dietDays: _d, dietNotes: _n, foodMarks: _m, ...old } = await withDiet()
     const { user } = await choose(old)
     expect(screen.getByText(KEPT_DIET)).toBeInTheDocument()
@@ -239,21 +239,21 @@ describe('BackupPanel y la dieta', () => {
     expect(await db.dietDays.count()).toBe(1)
   })
 
-  test('si el archivo la trae, la nombra entre lo que se reemplaza', async () => {
+  test('if the file has it, it is named among what is replaced', async () => {
     await choose(await withDiet())
     expect(screen.queryByText(KEPT_DIET)).toBeNull()
     expect(screen.getByText('Al restaurarlo se reemplazan los datos, también los avisos, lo tomado, tu dieta y lo anotado sin calorías, en todos tus dispositivos. No se mezclan.')).toBeInTheDocument()
   })
 })
 
-describe('BackupPanel y las carreras', () => {
+describe('BackupPanel and runs', () => {
   const KEPT_RUNS = 'Las carreras quedan como están.'
   async function withRuns() {
     await repos.runs.save({ day: '2026-12-28', name: 'Rodaje', distanceMeters: 1000 })
     return exportBackup()
   }
 
-  test('un respaldo anterior no las toca, y lo dice', async () => {
+  test('an older backup does not touch them, and says so', async () => {
     const { runs: _r, ...old } = await withRuns()
     const { user } = await choose(old)
     expect(screen.getByText(KEPT_RUNS)).toBeInTheDocument()
@@ -262,7 +262,7 @@ describe('BackupPanel y las carreras', () => {
     expect(await db.runs.count()).toBe(1)
   })
 
-  test('cuenta las del respaldo y las del teléfono', async () => {
+  test('counts those in the backup and those on the phone', async () => {
     await choose(await withRuns())
     expect(screen.getByText(/El respaldo tiene .* y 1 carrera\./)).toBeInTheDocument()
     expect(screen.getByText(/Hoy tenés en el teléfono .* y 1 carrera\./)).toBeInTheDocument()
@@ -270,7 +270,7 @@ describe('BackupPanel y las carreras', () => {
   })
 })
 
-describe('BackupPanel con todo a la vez: avisos, stock, agua, dieta y carreras', () => {
+describe('BackupPanel with everything at once: reminders, stock, water, diet and runs', () => {
   const addAll = async () => {
     await seedRoutine()
     await repos.reminders.create({ name: 'Zinc', timeOfDay: '09:00', days: [1], stock: { unit: 'g', dose: 5, warnDays: 3, count: 300 } })
@@ -280,7 +280,7 @@ describe('BackupPanel con todo a la vez: avisos, stock, agua, dieta y carreras',
   }
   const counts = () => Promise.all([db.reminders, db.reminderPlans, db.stockEvents, db.waterLogs, db.dietDays, db.runs].map((t) => t.count()))
 
-  test('con las tablas en el archivo nombra lo que se reemplaza y cuenta las carreras', async () => {
+  test('with the tables in the file it names what is replaced and counts the runs', async () => {
     await addAll()
     await choose(await exportBackup())
 
@@ -289,7 +289,7 @@ describe('BackupPanel con todo a la vez: avisos, stock, agua, dieta y carreras',
     expect(screen.queryByText(/quedan? como (está|están)\./)).not.toBeInTheDocument()
   })
 
-  test('sin las tablas en el archivo dice qué queda, y queda', async () => {
+  test('without the tables in the file it says what stays, and it does', async () => {
     await addAll()
     const {
       reminders: _r, reminderLogs: _l, reminderPlans: _p, stockEvents: _s, waterLogs: _w, waterGoals: _g,
@@ -307,13 +307,13 @@ describe('BackupPanel con todo a la vez: avisos, stock, agua, dieta y carreras',
   })
 })
 
-describe('BackupPanel y el perfil', () => {
+describe('BackupPanel and the profile', () => {
   async function profile() {
     await repos.profile.addInjury('Codo')
     await repos.profile.setWeight('2026-12-27', 80)
   }
 
-  test('nombra las lesiones y los pesos del respaldo y los del teléfono', async () => {
+  test('names the injuries and weights in the backup and on the phone', async () => {
     await profile()
     const backup = await exportBackup()
     await repos.profile.setWeight('2026-12-28', 81)
@@ -322,7 +322,7 @@ describe('BackupPanel y el perfil', () => {
     expect(screen.getByText('Hoy tenés en el teléfono 0 rutinas, 0 sesiones, 0 series, 1 lesión y 2 pesos corporales.')).toBeInTheDocument()
   })
 
-  test('uno de antes del perfil avisa que quedan como están', async () => {
+  test('one from before the profile says they stay as they are', async () => {
     const { injuries: _i, bodyWeights: _w, bodyweightExercises: _m, ...old } = await exportBackup()
     await profile()
     await choose(old)
@@ -331,7 +331,7 @@ describe('BackupPanel y el perfil', () => {
   })
 })
 
-describe('BackupPanel y los análisis', () => {
+describe('BackupPanel and lab reports', () => {
   const INCLUDES = 'Incluye tus análisis. Guardalo en un lugar seguro.'
   const KEPT_LABS = 'Tus análisis quedan como están.'
   const SKIPPED = 'Los análisis del archivo no se restauran: solo los guarda la cuenta dueña.'
@@ -347,7 +347,7 @@ describe('BackupPanel y los análisis', () => {
     return view
   }
 
-  test('avisa que el respaldo los incluye solo si hay alguno', async () => {
+  test('says the backup includes them only if there is any', async () => {
     const view = renderScreen('/cuenta', { '/cuenta': <BackupPanel blocked={false} /> })
     await screen.findByText(/Nunca hiciste uno/)
     expect(screen.queryByText(INCLUDES)).toBeNull()
@@ -356,7 +356,7 @@ describe('BackupPanel y los análisis', () => {
     view.unmount()
   })
 
-  test('la confirmación dice cuántos hay ahora y cuántos trae el archivo, y avisa que se descartó la carga', async () => {
+  test('the confirmation says how many there are now and how many the file brings, and says the upload was discarded', async () => {
     await save()
     const backup = await exportBackup()
     await save()
@@ -369,14 +369,14 @@ describe('BackupPanel y los análisis', () => {
     expect(await db.labReports.count()).toBe(1)
   })
 
-  test('un respaldo de antes de los análisis dice que quedan como están', async () => {
+  test('a backup from before lab reports says they stay as they are', async () => {
     await save()
     const { labReports: _l, ...old } = await exportBackup()
     await chooseAs(owner, old)
     expect(screen.getByText(KEPT_LABS)).toBeInTheDocument()
   })
 
-  test('en una cuenta que no es la dueña avisa que no se restauran', async () => {
+  test('on an account that is not the owner it says they are not restored', async () => {
     await save()
     const backup = await exportBackup()
     await db.labReports.clear()

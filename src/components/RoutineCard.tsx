@@ -1,4 +1,4 @@
-/** La rutina en uso, con sus días y lo que se le puede hacer. */
+/** The routine in use, with its days and what can be done to it. */
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useRepos } from '../data/ReposProvider'
@@ -7,7 +7,7 @@ import type { Routine, RoutineTree } from '../domain/types'
 import { dayLabel, formatShortDate, plural } from '../lib/format'
 import { shareOrDownload } from '../lib/share'
 
-/** Nombre de archivo seguro: sin los caracteres que iOS y los otros sistemas no admiten. */
+/** Safe file name: without the characters that iOS and the other systems do not allow. */
 const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'rutina'
 
 export function RoutineCard({ tree, only }: { tree: RoutineTree; only: boolean }) {
@@ -18,7 +18,7 @@ export function RoutineCard({ tree, only }: { tree: RoutineTree; only: boolean }
   const [status, setStatus] = useState<string>()
   const moreId = useId()
 
-  // El archivo se arma antes del toque: Safari solo abre la hoja de compartir si se la pide dentro del toque.
+  // The file is built before the tap: Safari only opens the share sheet if asked within the tap.
   const file = useMemo(() => {
     try {
       return new File([exportRoutineCsv(tree)], `${safeFileName(routine.name)}.csv`, { type: 'text/csv' })
@@ -50,7 +50,7 @@ export function RoutineCard({ tree, only }: { tree: RoutineTree; only: boolean }
 
       <ul aria-label="Días" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
         {days.map((day) => (
-          // sin `overflow-hidden` acá: la ficha dejaría de tener su texto como ancho mínimo
+          // no `overflow-hidden` here: the chip would stop having its text as minimum width
           <li key={day.id} className="max-w-full flex-1 rounded-[10px] bg-surface2 px-2 py-2 text-center">
             <span aria-hidden="true" className="block truncate text-[15px] font-bold">{dayLabel(day.name)}</span>
             <span className="sr-only">{day.name}</span>
@@ -90,7 +90,7 @@ export function RoutineCard({ tree, only }: { tree: RoutineTree; only: boolean }
   )
 }
 
-/** `undefined` si está vacío (sin duración) y `NaN` si no es un número entero de semanas, 1 o más. */
+/** `undefined` if empty (no duration) and `NaN` if it is not a whole number of weeks, 1 or more. */
 function parseWeeks(text: string): number | undefined {
   const trimmed = text.trim()
   if (trimmed === '') return undefined
@@ -99,18 +99,20 @@ function parseWeeks(text: string): number | undefined {
 
 function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: number | undefined) => Promise<void> }) {
   const saved = routine.durationWeeks
-  /** Lo que se está escribiendo; `null` = el campo muestra lo guardado. */
+  /** What is being typed; `null` = the field shows what is saved. */
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const text = draft ?? String(saved ?? '')
 
-  // Cuando lo guardado alcanza a lo escrito, el campo vuelve a seguirlo; si no coincide, no se pisa lo escrito.
+  // When what is saved catches up with what was typed, the field follows it again; if they differ, what was typed is
+  // kept.
   useEffect(() => setDraft((d) => (d !== null && parseWeeks(d) === saved ? null : d)), [saved])
 
   async function commit(event?: FormEvent) {
     event?.preventDefault()
-    // Se guarda todo lo que se haya escrito, sin compararlo con `saved`: puede haber un guardado anterior en camino.
+    // Everything that was typed is saved, without comparing it with `saved`: there may be an earlier save still on its
+    // way.
     if (draft === null) return
     const weeks = parseWeeks(draft)
     if (Number.isNaN(weeks)) return setError(true)
@@ -118,7 +120,7 @@ function DurationField({ routine, onSave }: { routine: Routine; onSave: (weeks: 
     try {
       await onSave(weeks)
       setSaveError(false)
-      // Si no cambió nada, el efecto de arriba no corre: se suelta acá.
+      // If nothing changed, the effect above does not run: it is released here.
       if (weeks === saved) setDraft((d) => (d === draft ? null : d))
     } catch {
       setSaveError(true)

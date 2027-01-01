@@ -20,7 +20,7 @@ function renderEditor(itemId: string) {
   })
 }
 
-/** Lo que tarda una persona en leer la hoja: antes de eso, un toque es el segundo de un toque doble. */
+/** How long a person takes to read the sheet: before that, a tap is the second one of a double tap. */
 async function answer(user: ReturnType<typeof renderEditor>['user'], name: RegExp) {
   const button = within(await screen.findByRole('dialog')).getByRole('button', { name })
   vi.spyOn(Date, 'now').mockReturnValue(new Date().getTime() + DOUBLE_TAP_MS + 1)
@@ -34,8 +34,8 @@ beforeEach(async () => {
   ;[squat, jump, press] = tree.days[0].items
 })
 
-describe('editar un ejercicio', () => {
-  test('muestra los datos actuales del ejercicio', async () => {
+describe('editing an exercise', () => {
+  test('shows the current data of the exercise', async () => {
     renderEditor(squat.id)
     expect(await screen.findByRole('heading', { name: 'Editar ejercicio' })).toBeInTheDocument()
     expect(screen.getByText('Lunes · Fuerza')).toBeInTheDocument()
@@ -52,8 +52,8 @@ describe('editar un ejercicio', () => {
     expect(screen.getByText('si la espalda molesta')).toBeInTheDocument()
   })
 
-  test('editar series y descanso y guardar actualiza el ejercicio', async () => {
-    const { user, ubicacion } = renderEditor(press.id)
+  test('editing sets and rest and saving updates the exercise', async () => {
+    const { user, currentPath } = renderEditor(press.id)
     await screen.findByLabelText('Nombre')
 
     await user.click(screen.getByRole('button', { name: 'Una serie más' }))
@@ -66,14 +66,14 @@ describe('editar un ejercicio', () => {
     await user.type(screen.getByLabelText('Repeticiones'), '6-8')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     const saved = await stored(press.id)
     expect(saved).toMatchObject({ name: 'Press Militar', sets: 4, reps: '6-8', restSeconds: 90, position: press.position, dayId: press.dayId })
     expect(saved.createdAt).toBe(press.createdAt)
     expect(saved.updatedAt >= press.updatedAt).toBe(true)
   })
 
-  test('las series no bajan de 1', async () => {
+  test('sets do not go below 1', async () => {
     await repos.routines.updateItem({ ...press, sets: 2 })
     const { user } = renderEditor(press.id)
     await screen.findByLabelText('Nombre')
@@ -83,25 +83,25 @@ describe('editar un ejercicio', () => {
     await waitFor(async () => expect((await stored(press.id)).sets).toBe(1))
   })
 
-  test('nombre vacío no deja guardar y muestra "Poné un nombre"', async () => {
-    const { user, ubicacion } = renderEditor(press.id)
+  test('an empty name prevents saving and shows "Poné un nombre"', async () => {
+    const { user, currentPath } = renderEditor(press.id)
     await user.clear(await screen.findByLabelText('Nombre'))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(screen.getByText('Poné un nombre')).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true')
-    expect(ubicacion()).toBe(`/editar/${press.id}`)
+    expect(currentPath()).toBe(`/editar/${press.id}`)
     expect((await stored(press.id)).name).toBe('Press Militar')
 
     await user.type(screen.getByLabelText('Nombre'), 'Press militar de pie')
     expect(screen.queryByText('Poné un nombre')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await answer(user, /No, es otro ejercicio/)
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await stored(press.id)).name).toBe('Press militar de pie')
   })
 
-  test('repeticiones vacías no dejan guardar: el CSV las exige', async () => {
+  test('empty reps prevent saving: the CSV requires them', async () => {
     const { user } = renderEditor(press.id)
     await user.clear(await screen.findByLabelText('Repeticiones'))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -109,7 +109,7 @@ describe('editar un ejercicio', () => {
     expect((await stored(press.id)).reps).toBe('8-10')
   })
 
-  test('los campos opcionales vacíos se guardan como ausentes', async () => {
+  test('empty optional fields are saved as absent', async () => {
     const { user } = renderEditor(squat.id)
     await user.clear(await screen.findByLabelText('Tempo'))
     await user.clear(screen.getByLabelText('Carga objetivo'))
@@ -121,8 +121,8 @@ describe('editar un ejercicio', () => {
   })
 })
 
-describe('descanso', () => {
-  test('"Otro" permite escribir los segundos y volver a tocar el elegido quita el cronómetro', async () => {
+describe('rest', () => {
+  test('"Otro" lets you type the seconds, and tapping the chosen one again removes the timer', async () => {
     const { user } = renderEditor(press.id)
     await screen.findByLabelText('Nombre')
     expect(screen.getByText('Sin cronómetro')).toBeInTheDocument()
@@ -133,14 +133,14 @@ describe('descanso', () => {
     await waitFor(async () => expect((await stored(press.id)).restSeconds).toBe(75))
   })
 
-  test('un descanso que no es de los rápidos abre "Otro" con su valor', async () => {
+  test('a rest that is not one of the quick ones opens "Otro" with its value', async () => {
     await repos.routines.updateItem({ ...press, restSeconds: 75 })
     renderEditor(press.id)
     expect(await screen.findByLabelText('Descanso en segundos')).toHaveValue('75')
     expect(screen.getByRole('button', { name: 'Otro' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('tocar de nuevo el descanso elegido lo quita', async () => {
+  test('tapping the chosen rest again removes it', async () => {
     const { user } = renderEditor(squat.id)
     await user.click(await screen.findByRole('button', { name: '20 s' }))
     expect(screen.getByRole('button', { name: '20 s' })).toHaveAttribute('aria-pressed', 'false')
@@ -148,7 +148,7 @@ describe('descanso', () => {
     await waitFor(async () => expect((await stored(squat.id)).restSeconds).toBeUndefined())
   })
 
-  test('segundos que no son un número entero no dejan guardar', async () => {
+  test('seconds that are not a whole number prevent saving', async () => {
     const { user } = renderEditor(press.id)
     await user.click(await screen.findByRole('button', { name: 'Otro' }))
     await user.type(screen.getByLabelText('Descanso en segundos'), '1,5')
@@ -157,14 +157,14 @@ describe('descanso', () => {
     expect((await stored(press.id)).restSeconds).toBeUndefined()
   })
 
-  test('en el último ejercicio del par dice que es el descanso de la vuelta', async () => {
+  test('on the last exercise of the pair it says it is the rest of the round', async () => {
     renderEditor(jump.id)
     expect(await screen.findByText('Es el último del par: este descanso es el de la vuelta.')).toBeInTheDocument()
   })
 })
 
-describe('alternativas', () => {
-  test('agregar una alternativa con nota la guarda como { name, note } y sin nota solo con el nombre', async () => {
+describe('alternatives', () => {
+  test('adding an alternative saves it as { name, note } with a note, and with only the name without one', async () => {
     const { user } = renderEditor(press.id)
     await screen.findByLabelText('Nombre')
 
@@ -179,7 +179,7 @@ describe('alternativas', () => {
     await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Landmine press')
     await user.click(screen.getByRole('button', { name: 'Agregar' }))
 
-    // todavía no se guardó nada
+    // nothing was saved yet
     expect((await stored(press.id)).alternatives).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(async () =>
@@ -187,7 +187,7 @@ describe('alternativas', () => {
     )
   })
 
-  test('quitar una alternativa la saca de la lista al guardar', async () => {
+  test('removing an alternative takes it off the list on saving', async () => {
     const { user } = renderEditor(squat.id)
     await user.click(await screen.findByRole('button', { name: 'Quitar Front Squat' }))
     expect(screen.queryByText('Front Squat')).not.toBeInTheDocument()
@@ -195,7 +195,7 @@ describe('alternativas', () => {
     await waitFor(async () => expect((await stored(squat.id)).alternatives).toEqual([{ name: 'Goblet Squat' }]))
   })
 
-  test('el nombre de la alternativa es obligatorio y no admite "|" ni "::" porque rompen el CSV', async () => {
+  test('the alternative name is required and allows neither "|" nor "::" because they break the CSV', async () => {
     const { user } = renderEditor(press.id)
     await user.click(await screen.findByRole('button', { name: 'Agregar alternativa' }))
     await user.click(screen.getByRole('button', { name: 'Agregar' }))
@@ -207,7 +207,7 @@ describe('alternativas', () => {
     expect(screen.queryByText('Press | mancuernas')).not.toBeInTheDocument()
   })
 
-  test('cancelar descarta lo escrito en la alternativa', async () => {
+  test('cancelling discards what was typed in the alternative', async () => {
     const { user } = renderEditor(press.id)
     await user.click(await screen.findByRole('button', { name: 'Agregar alternativa' }))
     await user.type(screen.getByLabelText('Nombre de la alternativa'), 'Algo')
@@ -217,8 +217,8 @@ describe('alternativas', () => {
   })
 })
 
-describe('superserie', () => {
-  test('ofrece suelto, los grupos del día y un grupo nuevo', async () => {
+describe('superset', () => {
+  test("offers standalone, the day's groups and a new group", async () => {
     renderEditor(press.id)
     const select = await screen.findByLabelText('Superserie')
     expect(select).toHaveValue('loose')
@@ -229,7 +229,7 @@ describe('superserie', () => {
     ])
   })
 
-  test('al elegir un grupo de texto largo lo muestra entero abajo y guarda el mismo grupo', async () => {
+  test('choosing a group with a long text shows it in full below and saves the same group', async () => {
     const full = 'Superserie A (con Back Squat y Box Jump)'
     const { user } = renderEditor(press.id)
     const select = await screen.findByLabelText('Superserie')
@@ -241,14 +241,14 @@ describe('superserie', () => {
     await waitFor(async () => expect((await stored(press.id)).groupKey).toBe('A'))
   })
 
-  test('con un grupo de texto corto también va entero abajo, porque en un teléfono angosto puede no entrar', async () => {
+  test('a group with a short text also goes in full below, because on a narrow phone it may not fit', async () => {
     renderEditor(squat.id)
     const select = await screen.findByLabelText('Superserie')
     expect(select).toHaveDisplayValue('Par A (con Box Jump)')
     expect(select).toHaveAccessibleDescription('Par A (con Box Jump)')
   })
 
-  test('suelto o grupo nuevo no llevan nada abajo', async () => {
+  test('standalone or new group have nothing below', async () => {
     const { user } = renderEditor(press.id)
     const select = await screen.findByLabelText('Superserie')
     expect(select).not.toHaveAccessibleDescription()
@@ -256,7 +256,7 @@ describe('superserie', () => {
     expect(select).not.toHaveAccessibleDescription()
   })
 
-  test('pasar a un grupo existente toma el grupo y su bloque y deja la fila pegada al grupo', async () => {
+  test('moving to an existing group takes the group and its block and leaves the row next to the group', async () => {
     const { user } = renderEditor(press.id)
     await user.selectOptions(await screen.findByLabelText('Superserie'), 'group:A')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -264,9 +264,9 @@ describe('superserie', () => {
     expect(await stored(press.id)).toMatchObject({ block: 'Fuerza', position: 2 })
   })
 
-  test('pasar a suelto desde el medio de un grupo no parte el grupo', async () => {
+  test('going standalone from the middle of a group does not split the group', async () => {
     const third = await repos.routines.addItem(tree.days[0].id, { block: 'Fuerza', name: 'Remo', sets: 3, reps: '8', groupKey: 'A', alternatives: [] }, 1)
-    // orden: Back Squat (A), Remo (A), Box Jump (A), Press Militar
+    // order: Back Squat (A), Remo (A), Box Jump (A), Press Militar
     const { user } = renderEditor(third.id)
     await user.selectOptions(await screen.findByLabelText('Superserie'), 'loose')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -275,7 +275,7 @@ describe('superserie', () => {
     expect(order).toEqual(['Back Squat:A', 'Box Jump:A', 'Remo:-', 'Press Militar:-'])
   })
 
-  test('un grupo nuevo usa la primera letra libre', async () => {
+  test('a new group uses the first free letter', async () => {
     const { user } = renderEditor(press.id)
     await user.selectOptions(await screen.findByLabelText('Superserie'), 'new')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -283,9 +283,9 @@ describe('superserie', () => {
   })
 })
 
-describe('quitar el ejercicio', () => {
-  test('pide confirmar dentro de la pantalla y recién entonces lo quita de la rutina', async () => {
-    const { user, ubicacion } = renderEditor(press.id)
+describe('removing the exercise', () => {
+  test('asks to confirm on screen and only then removes it from the routine', async () => {
+    const { user, currentPath } = renderEditor(press.id)
     await user.click(await screen.findByRole('button', { name: 'Quitar este ejercicio de la rutina' }))
 
     expect(screen.getByText('¿Quitar "Press Militar" de la rutina?')).toBeInTheDocument()
@@ -295,22 +295,22 @@ describe('quitar el ejercicio', () => {
 
     await user.click(screen.getByRole('button', { name: 'Quitar este ejercicio de la rutina' }))
     await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect(await repos.routines.getItem(press.id)).toBeUndefined()
     expect((await repos.routines.getTree(tree.routine.id))!.days[0].items.map((i) => i.name)).toEqual(['Back Squat', 'Box Jump'])
   })
 
-  test('el botón de cerrar vuelve a la rutina sin guardar nada', async () => {
-    const { user, ubicacion } = renderEditor(press.id)
+  test('the close button goes back to the routine without saving anything', async () => {
+    const { user, currentPath } = renderEditor(press.id)
     await user.type(await screen.findByLabelText('Nombre'), ' con barra')
     await user.click(screen.getByRole('link', { name: 'Volver sin guardar' }))
-    expect(ubicacion()).toBe('/rutina')
+    expect(currentPath()).toBe('/rutina')
     expect((await stored(press.id)).name).toBe('Press Militar')
   })
 })
 
-describe('sesión abierta y casos raros', () => {
-  test('con una sesión abierta no se puede editar y lo dice', async () => {
+describe('open session and edge cases', () => {
+  test('with an open session it cannot be edited, and it says so', async () => {
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
     renderEditor(press.id)
     expect(await screen.findByText('Terminá la sesión abierta para hacer esto')).toBeInTheDocument()
@@ -319,7 +319,7 @@ describe('sesión abierta y casos raros', () => {
     expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument()
   })
 
-  test('si se abre una sesión mientras se edita, guardar no modifica nada', async () => {
+  test('if a session is opened while editing, saving modifies nothing', async () => {
     const { user } = renderEditor(press.id)
     await user.type(await screen.findByLabelText('Nombre'), ' con barra')
     await repos.sessions.start(tree.routine.id, tree.days[0].id)
@@ -327,46 +327,46 @@ describe('sesión abierta y casos raros', () => {
     expect((await stored(press.id)).name).toBe('Press Militar')
   })
 
-  test('un ejercicio que no existe lo dice y ofrece volver a la rutina', async () => {
+  test('an exercise that does not exist says so and offers to go back to the routine', async () => {
     renderEditor('no-existe')
     expect(await screen.findByText('No encontramos ese ejercicio')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a la rutina' })).toHaveAttribute('href', '/rutina')
   })
 
-  test('mientras carga no muestra el formulario ni el error', () => {
+  test('while loading it shows neither the form nor the error', () => {
     renderEditor(press.id)
     expect(screen.getByText('Cargando…')).toBeInTheDocument()
     expect(screen.queryByText('No encontramos ese ejercicio')).not.toBeInTheDocument()
   })
 
-  test('si el ejercicio desaparece mientras se edita (otra pestaña) lo dice', async () => {
+  test('if the exercise disappears while being edited (another tab) it says so', async () => {
     renderEditor(press.id)
     await screen.findByLabelText('Nombre')
     await repos.routines.removeItem(press.id)
     expect(await screen.findByText('No encontramos ese ejercicio')).toBeInTheDocument()
   })
 
-  test('si no se puede guardar avisa y no navega', async () => {
-    const failing = vi.spyOn(repos.routines, 'updateItem').mockRejectedValueOnce(new Error('disco lleno'))
-    const { user, ubicacion } = renderEditor(press.id)
+  test('if it cannot be saved it warns and does not navigate', async () => {
+    const failing = vi.spyOn(repos.routines, 'updateItem').mockRejectedValueOnce(new Error('disk full'))
+    const { user, currentPath } = renderEditor(press.id)
     await screen.findByLabelText('Nombre')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
-    expect(ubicacion()).toBe(`/editar/${press.id}`)
+    expect(currentPath()).toBe(`/editar/${press.id}`)
     failing.mockRestore()
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
   })
 })
 
-describe('ejercicio nuevo', () => {
+describe('new exercise', () => {
   const dayItems = async (index: number) => (await repos.routines.getTree(tree.routine.id))!.days[index].items
 
   function renderNew(path = `/editar/nuevo?dia=${tree.days[1].id}`) {
     return renderScreen(path, { '/editar/:itemId': <EditItem />, '/rutina': <div>Pantalla de la rutina</div> })
   }
 
-  test('abre el formulario vacío, sin guardar nada', async () => {
+  test('opens the empty form, without saving anything', async () => {
     renderNew()
     expect(await screen.findByRole('heading', { name: 'Nuevo ejercicio' })).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toHaveValue('')
@@ -377,35 +377,35 @@ describe('ejercicio nuevo', () => {
     expect((await dayItems(1)).map((i) => i.name)).toEqual(['Press Banca', 'Plancha'])
   })
 
-  test('salir sin guardar, con la cruz, no deja rastro', async () => {
-    const { user, ubicacion } = renderNew()
+  test('leaving without saving, with the close button, leaves no trace', async () => {
+    const { user, currentPath } = renderNew()
     await user.type(await screen.findByLabelText('Nombre'), 'Remo con mancuerna')
     await user.click(screen.getByRole('link', { name: 'Volver sin guardar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await dayItems(1)).map((i) => i.name)).toEqual(['Press Banca', 'Plancha'])
     expect((await dayItems(0)).map((i) => i.name)).toEqual(['Back Squat', 'Box Jump', 'Press Militar'])
   })
 
-  test('Guardar cambios lo agrega al final del día, en el último bloque', async () => {
-    const { user, ubicacion } = renderNew()
+  test('"Guardar cambios" adds it at the end of the day, in the last block', async () => {
+    const { user, currentPath } = renderNew()
     await user.type(await screen.findByLabelText('Nombre'), '  Remo con mancuerna ')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     const items = await dayItems(1)
     expect(items.map((i) => i.name)).toEqual(['Press Banca', 'Plancha', 'Remo con mancuerna'])
     expect(items[2]).toMatchObject({ block: 'Pecho', sets: 3, reps: '10', position: 2, alternatives: [] })
     expect('groupKey' in items[2]).toBe(false)
   })
 
-  test('sin nombre no se guarda y lo pide', async () => {
-    const { user, ubicacion } = renderNew()
+  test('without a name it is not saved and it asks for one', async () => {
+    const { user, currentPath } = renderNew()
     await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByText('Poné un nombre')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/editar/nuevo')
+    expect(currentPath()).toBe('/editar/nuevo')
     expect(await dayItems(1)).toHaveLength(2)
   })
 
-  test('puede entrar a un par existente: queda pegado al grupo y toma su bloque', async () => {
+  test('can join an existing pair: it sits next to the group and takes its block', async () => {
     const { user } = renderNew(`/editar/nuevo?dia=${tree.days[0].id}`)
     await user.type(await screen.findByLabelText('Nombre'), 'Salto lateral')
     await user.selectOptions(screen.getByLabelText('Superserie'), 'group:A')
@@ -416,63 +416,63 @@ describe('ejercicio nuevo', () => {
     expect(items[2]).toMatchObject({ groupKey: 'A', block: 'Fuerza' })
   })
 
-  test('un día que no existe lo dice y ofrece volver', async () => {
+  test('a day that does not exist says so and offers to go back', async () => {
     renderNew('/editar/nuevo?dia=fantasma')
     expect(await screen.findByText('No encontramos ese día')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a la rutina' })).toBeInTheDocument()
   })
 
-  test('si no se puede guardar avisa y no agrega nada', async () => {
-    vi.spyOn(repos.routines, 'addItem').mockRejectedValue(new Error('falla'))
-    const { user, ubicacion } = renderNew()
+  test('if it cannot be saved it warns and adds nothing', async () => {
+    vi.spyOn(repos.routines, 'addItem').mockRejectedValue(new Error('failure'))
+    const { user, currentPath } = renderNew()
     await user.type(await screen.findByLabelText('Nombre'), 'Remo')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByText('No se pudo guardar. Probá de nuevo.')).toBeInTheDocument()
-    expect(ubicacion()).toBe('/editar/nuevo')
+    expect(currentPath()).toBe('/editar/nuevo')
     vi.restoreAllMocks()
     expect(await dayItems(1)).toHaveLength(2)
   })
 
-  test('desde Rutina completa: Agregar ejercicio + Guardar suma el ejercicio al día elegido, y salir no deja nada', async () => {
-    const { user, ubicacion } = renderScreen('/rutina', { '/rutina': <Routine />, '/editar/:itemId': <EditItem /> })
+  test('from the full routine: "Agregar ejercicio" + "Guardar" adds the exercise to the chosen day, and leaving adds nothing', async () => {
+    const { user, currentPath } = renderScreen('/rutina', { '/rutina': <Routine />, '/editar/:itemId': <EditItem /> })
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
     await user.click(await screen.findByRole('link', { name: 'Volver sin guardar' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect(await dayItems(1)).toHaveLength(2)
 
     await user.click(await screen.findByRole('button', { name: 'Editar' }))
     await user.click(within(screen.getByRole('region', { name: 'Martes' })).getByRole('button', { name: 'Agregar ejercicio' }))
     await user.type(await screen.findByLabelText('Nombre'), 'Fondos')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await dayItems(1)).map((i) => i.name)).toEqual(['Press Banca', 'Plancha', 'Fondos'])
     expect(await dayItems(0)).toHaveLength(3)
   })
 })
 
-test('la carga objetivo explica que puede ser un porcentaje', async () => {
+test('the target load explains that it can be a percentage', async () => {
   renderEditor(press.id)
   expect(await screen.findByLabelText('Carga objetivo')).toHaveAccessibleDescription(
     'Puede ser un porcentaje de tu RM: 75%, 70/75/80% (uno por serie) o Sem 1-2: 70% · Sem 3-4: 75%. La semana se elige en Rutina.',
   )
 })
 
-describe('avisos de un porcentaje por serie', () => {
+describe('warnings for a percentage per set', () => {
   const load = () => screen.findByLabelText('Carga objetivo')
   const MORE = 'Hay 3 porcentajes y 4 series: las que sobran usan 80%.'
   const LOW = '¿5 % de tu RM? Revisá la carga'
 
-  test('el lugar de los avisos ya está antes de que haya alguno, para que se anuncien', async () => {
+  test('the warnings area is already there before there is any, so they get announced', async () => {
     renderEditor(squat.id)
     await load()
-    const notices = document.getElementById('ed-carga-avisos')
+    const notices = document.getElementById('ed-load-warnings')
     expect(notices).toHaveAttribute('aria-live', 'polite')
     expect(notices).toBeEmptyDOMElement()
   })
 
-  test('el de cantidades sigue a la carga y a las series', async () => {
-    // Back Squat tiene 4 series
+  test('the count warning follows the load and the sets', async () => {
+    // Back Squat has 4 sets
     const { user } = renderEditor(squat.id)
     await user.clear(await load())
     await user.type(await load(), '70/75/80%')
@@ -483,8 +483,8 @@ describe('avisos de un porcentaje por serie', () => {
     expect(screen.getByText('Hay 3 porcentajes y 2 series: los de más no se usan.')).toBeInTheDocument()
   })
 
-  test('el de valor bajo aparece solo o junto al otro, y no impide guardar', async () => {
-    const { user, ubicacion } = renderEditor(squat.id)
+  test('the low value warning appears alone or with the other one, and does not prevent saving', async () => {
+    const { user, currentPath } = renderEditor(squat.id)
     await user.clear(await load())
     await user.type(await load(), '5/75/80%')
     expect(screen.getByText(MORE)).toBeInTheDocument()
@@ -494,12 +494,12 @@ describe('avisos de un porcentaje por serie', () => {
     expect(screen.getByText(LOW)).toBeInTheDocument()
     expect(await load()).toHaveAccessibleDescription(new RegExp('La semana se elige en Rutina\\..*Revisá la carga'))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await stored(squat.id)).targetLoad).toBe('5/75/80%')
   })
 })
 
-describe('cambiar el nombre', () => {
+describe('changing the name', () => {
   let second: RoutineItem
 
   beforeEach(async () => {
@@ -518,64 +518,64 @@ describe('cambiar el nombre', () => {
 
   const aliasTable = async () => (await repos.aliases.list()).map((a) => `${a.id}>${a.toName}`)
 
-  test('pregunta, y con "Sí" cambia en todos los días y conserva el historial', async () => {
-    const { user, ubicacion } = await typeName(squat.id, 'Sentadilla trasera')
+  test('asks, and with "Sí" changes it on every day and keeps the history', async () => {
+    const { user, currentPath } = await typeName(squat.id, 'Sentadilla trasera')
     expect(await screen.findByRole('dialog', { name: 'Cambiaste el nombre' })).toBeInTheDocument()
     expect(screen.getByText('Se cambia en 2 lugares: Lunes y Martes.')).toBeInTheDocument()
     expect((await stored(squat.id)).name).toBe('Back Squat')
     await answer(user, /Sí, solo cambia el nombre/)
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await stored(squat.id)).name).toBe('Sentadilla trasera')
     expect((await stored(second.id)).name).toBe('Sentadilla trasera')
     expect(await aliasTable()).toEqual(['back squat>Sentadilla trasera'])
   })
 
-  test('con "No, es otro" cambia solo ese ejercicio', async () => {
-    const { user, ubicacion } = await typeName(squat.id, 'Hack')
+  test('with "No, es otro" only that exercise changes', async () => {
+    const { user, currentPath } = await typeName(squat.id, 'Hack')
     await answer(user, /No, es otro ejercicio/)
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await stored(squat.id)).name).toBe('Hack')
     expect((await stored(second.id)).name).toBe('Back Squat')
     expect(await aliasTable()).toEqual([])
   })
 
-  test('cancelar no guarda nada y deja lo escrito', async () => {
-    const { user, ubicacion } = await typeName(squat.id, 'Hack')
+  test('cancelling saves nothing and keeps what was typed', async () => {
+    const { user, currentPath } = await typeName(squat.id, 'Hack')
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toHaveValue('Hack')
-    expect(ubicacion()).toBe(`/editar/${squat.id}`)
+    expect(currentPath()).toBe(`/editar/${squat.id}`)
     expect((await stored(squat.id)).name).toBe('Back Squat')
   })
 
-  test('cambiar solo mayúsculas no pregunta', async () => {
-    const { ubicacion } = await typeName(squat.id, 'back squat')
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+  test('changing only the capitalisation does not ask', async () => {
+    const { currentPath } = await typeName(squat.id, 'back squat')
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await stored(squat.id)).name).toBe('back squat')
     expect((await stored(second.id)).name).toBe('Back Squat')
   })
 
-  test.each(['Uno | Dos', 'Uno :: Dos'])('rechaza el nombre "%s"', async (name) => {
+  test.each(['Uno | Dos', 'Uno :: Dos'])('rejects the name "%s"', async (name) => {
     await typeName(squat.id, name)
     expect(await screen.findByText('El nombre no puede llevar "|" ni "::"')).toBeInTheDocument()
     expect((await stored(squat.id)).name).toBe('Back Squat')
   })
 
-  test('sin tocar el nombre conserva el que llegó con el editor abierto', async () => {
-    const { user, ubicacion } = renderEditor(squat.id)
+  test('without touching the name it keeps the one that arrived with the editor open', async () => {
+    const { user, currentPath } = renderEditor(squat.id)
     await screen.findByLabelText('Nombre')
     await repos.routines.updateItem({ ...squat, name: 'Sentadilla', alternatives: [] })
     await user.click(screen.getByRole('button', { name: 'Una serie más' }))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect(await stored(squat.id)).toMatchObject({ name: 'Sentadilla', alternatives: [], sets: 5 })
   })
 
-  test('volver al nombre anterior no pregunta', async () => {
+  test('going back to the previous name does not ask', async () => {
     const at = '2026-10-01T10:00:00.000Z'
     await db.exerciseAliases.add({ id: 'sentadila', fromName: 'Sentadila', toName: 'Back Squat', renamedAt: at, createdAt: at, updatedAt: at })
-    const { ubicacion } = await typeName(squat.id, 'Sentadila')
-    await waitFor(() => expect(ubicacion()).toBe('/rutina'))
+    const { currentPath } = await typeName(squat.id, 'Sentadila')
+    await waitFor(() => expect(currentPath()).toBe('/rutina'))
     expect((await stored(second.id)).name).toBe('Sentadila')
   })
 })

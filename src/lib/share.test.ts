@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 describe('shareOrDownload', () => {
-  test('con soporte para compartir archivos usa la hoja de compartir y devuelve "shared"', async () => {
+  test('with support for sharing files it uses the share sheet and returns "shared"', async () => {
     const f = file()
     nav.canShare = vi.fn(() => true)
     nav.share = vi.fn(async () => undefined)
@@ -39,7 +39,7 @@ describe('shareOrDownload', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
-  test('si la persona cierra la hoja de compartir devuelve "cancelled" y no descarga', async () => {
+  test('if the person closes the share sheet it returns "cancelled" and does not download', async () => {
     nav.canShare = vi.fn(() => true)
     nav.share = vi.fn(async () => { throw new DOMException('Share canceled', 'AbortError') })
 
@@ -47,7 +47,7 @@ describe('shareOrDownload', () => {
     expect(clicked).toHaveLength(0)
   })
 
-  test('si compartir falla por otro motivo (por ejemplo el gesto expiró) descarga igual', async () => {
+  test('if sharing fails for another reason (for example the gesture expired) it downloads anyway', async () => {
     nav.canShare = vi.fn(() => true)
     nav.share = vi.fn(async () => { throw new DOMException('no gesture', 'NotAllowedError') })
 
@@ -55,7 +55,7 @@ describe('shareOrDownload', () => {
     expect(clicked).toHaveLength(1)
   })
 
-  test('sin canShare descarga con un enlace <a download> y libera la URL después', async () => {
+  test('without canShare it downloads with an <a download> link and releases the URL afterwards', async () => {
     const f = file()
     await expect(shareOrDownload(f)).resolves.toBe('downloaded')
 
@@ -69,7 +69,7 @@ describe('shareOrDownload', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake-url')
   })
 
-  test('si canShare responde que no puede con archivos, descarga', async () => {
+  test('if canShare says it cannot handle files, it downloads', async () => {
     nav.canShare = vi.fn(() => false)
     nav.share = vi.fn()
 

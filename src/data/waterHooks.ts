@@ -3,8 +3,8 @@ import type { WaterGoal, WaterLog } from '../domain/types'
 import { useRepos } from './ReposProvider'
 
 /*
- * Como en `foodHooks.ts`: `undefined` mientras se lee, y `useLiveQuery` conserva el resultado anterior al cambiar de
- * día, así que solo vale el del rango pedido.
+ * As in `foodHooks.ts`: `undefined` while reading, and `useLiveQuery` keeps the previous result when the day
+ * changes, so only that of the requested range counts.
  */
 export function useWaterBetween(from: string, to: string): WaterLog[] | undefined {
   const { water } = useRepos()
@@ -15,7 +15,7 @@ export function useWaterBetween(from: string, to: string): WaterLog[] | undefine
 
 export const useWaterDay = (day: string): WaterLog[] | undefined => useWaterBetween(day, day)
 
-/** Todas las filas de objetivo, con la de los tamaños. */
+/** All the goal rows, including the sizes one. */
 export function useWaterGoals(): WaterGoal[] | undefined {
   const { water } = useRepos()
   return useLiveQuery(() => water.goals(), [water])

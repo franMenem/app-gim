@@ -20,7 +20,7 @@ export function createFoodRepo(db: GymDb): FoodRepo {
     })
   }
 
-  /** Dentro de una transacción. `stored` es la fila que se reemplaza, si la hay. */
+  /** Inside a transaction. `stored` is the row being replaced, if any. */
   async function putCustomFood(data: CustomFoodData, id: string, stored: CustomFood | undefined): Promise<CustomFood> {
     const row: CustomFood = { ...data, id, createdAt: stored?.createdAt ?? now(), updatedAt: await nextStamp(db) }
     await db.customFoods.put(row)
@@ -40,7 +40,7 @@ export function createFoodRepo(db: GymDb): FoodRepo {
     async entriesOf(foodIds) {
       if (foodIds.length === 0) return []
       const ids = new Set(foodIds)
-      // `foodId` no está indexado: se mira la tabla entera
+      // `foodId` is not indexed: the whole table is scanned
       return db.foodEntries.filter(e => ids.has(e.foodId)).toArray()
     },
 
@@ -58,7 +58,7 @@ export function createFoodRepo(db: GymDb): FoodRepo {
 
     async addNoted(noted) {
       await db.transaction('rw', db.foodEntries, db.foodMarks, db.outbox, db.meta, async () => {
-        // un milisegundo por cada uno: así se muestran en el orden en que vinieron
+        // one millisecond for each: that way they are shown in the order they came
         const start = Date.now()
         for (const [index, data] of noted.entries()) {
           const row = { ...data, id: newId(), createdAt: new Date(start + index).toISOString(), updatedAt: await nextStamp(db) }
@@ -82,7 +82,7 @@ export function createFoodRepo(db: GymDb): FoodRepo {
       await db.transaction('rw', db.foodEntries, db.outbox, db.meta, async () => {
         const stored = await db.foodEntries.get(id)
         if (!stored) throw new Error('La anotación no existe')
-        // se arma de cero: los opcionales que ya no van no quedan en la fila
+        // built from scratch: the optional fields that no longer apply do not remain in the row
         const { day, meal, createdAt } = stored
         const row: FoodEntry = { ...data, id, day, meal, createdAt, updatedAt: await nextStamp(db) }
         await db.foodEntries.put(row)
@@ -99,14 +99,14 @@ export function createFoodRepo(db: GymDb): FoodRepo {
     async saveCustomFood(data, id) {
       return db.transaction('rw', db.customFoods, db.outbox, db.meta, async () => {
         const stored = id === undefined ? undefined : await db.customFoods.get(id)
-        // borrado desde otro dispositivo mientras se editaba: no se revive
+        // deleted from another device while being edited: it is not brought back
         if (id !== undefined && !stored) throw new Error('El alimento no existe')
         return putCustomFood(data, stored?.id ?? newId(), stored)
       })
     },
 
     async saveFoodForCode(data, code) {
-      // a diferencia de `saveCustomFood`, si se había borrado se vuelve a crear: es una carga nueva del código
+      // unlike `saveCustomFood`, if it had been deleted it is created again: the barcode is being entered anew
       return db.transaction('rw', db.customFoods, db.outbox, db.meta, async () => {
         const id = eanId(code)
         return putCustomFood(data, id, await db.customFoods.get(id))

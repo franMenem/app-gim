@@ -1,7 +1,7 @@
 {
   "name": "no-canvas",
   "version": "1.0.0",
-  "description": "Ocupa el lugar de @napi-rs/canvas, una dependencia opcional de pdfjs-dist con código nativo que la app no usa.",
+  "description": "Stands in for @napi-rs/canvas, an optional dependency of pdfjs-dist with native code that the app does not use.",
   "private": true,
   "license": "MIT"
 }

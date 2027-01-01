@@ -1,8 +1,8 @@
-/** Lecturas que comparten los repositorios y la sincronización. */
+/** Reads shared by the repositories and sync. */
 import type { GymDb } from '../db'
 import type { RoutineDay, RoutineTree, Session } from '../../domain/types'
 
-/** Dos filas pueden quedar con la misma `position` (cambios de dos dispositivos): desempata el `id`. */
+/** Two rows can end up with the same `position` (changes from two devices): `id` breaks the tie. */
 export const bySortedPosition = <T extends { position: number; id: string }>(rows: T[]): T[] =>
   [...rows].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 
@@ -14,7 +14,7 @@ export async function readTree(db: GymDb, routineId: string): Promise<RoutineTre
   return { routine, days: days.map(day => ({ ...day, items: bySortedPosition(items.filter(i => i.dayId === day.id)) })) }
 }
 
-/** Las sesiones terminadas y con series, la más reciente primero. */
+/** The finished sessions with sets, most recent first. */
 export async function readFinished(db: GymDb, routineId?: string): Promise<Session[]> {
   const withSets = new Set((await db.setLogs.orderBy('sessionId').uniqueKeys()) as string[])
   const finished = (await db.sessions.where('finishedAt').aboveOrEqual('').reverse().toArray()).filter(s => withSets.has(s.id))

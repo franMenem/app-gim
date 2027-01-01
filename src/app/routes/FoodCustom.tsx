@@ -25,7 +25,7 @@ export function FoodCustom() {
   const { pathname, state } = useLocation()
   const customs = useCustomFoods()
   const goToSearch = useGoToSearch()
-  // se queda con lo primero que leyó: lo que cambie o se borre debajo no pisa lo escrito
+  // it keeps the first thing it read: what changes or gets deleted underneath does not overwrite what was typed
   const opened = useRef<CustomFood>()
 
   const target = readTarget(pathname, params, today)
@@ -41,7 +41,7 @@ export function FoodCustom() {
     )
   }
 
-  // al pasar de editar uno a editar otro, el primero no vale
+  // on going from editing one to editing another, the first one does not count
   if (opened.current?.id !== id) opened.current = customs?.find((food) => food.id === id)
   return (
     <FoodPage>
@@ -72,16 +72,17 @@ export function FoodCustom() {
 
 type Field = 'name' | 'portion' | 'kcal' | 'protein'
 
-/** El formulario de la etiqueta. Sin `food`, es uno nuevo. */
+/** The label form. Without `food`, it is a new one. */
 function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
   const repo = useRepos().food
   const navigate = useNavigate()
   const { state } = useLocation()
-  // viene de escanear: el alimento queda asociado a ese código
+  // it comes from scanning: the food stays associated with that code
   const code = food ? undefined : (state as FromCode | null)?.codigo
   const [draft, setDraft] = useState<CustomDraft>(() => (food
     ? customDraft(food)
-    // arranca por porción: si no se mira el selector, pide el tamaño en vez de tomar los números por cada 100
+    // it starts per portion: if the selector is not looked at, it asks for the size instead of taking the numbers per
+    // 100
     : { name: (state as { nombre?: string } | null)?.nombre ?? '', basis: 'portion', portion: '', kcal: '', protein: '', measure: 'g' }))
   const [error, setError] = useState<{ field: Field; error: string }>()
   const saving = useSaving()
@@ -105,17 +106,17 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
     saving.setConfirming(false)
   }
 
-  // borrado en otro dispositivo: probar de nuevo no sirve
+  // deleted on another device: trying again is useless
   const explain = async () =>
     (food && (await repo.customFood(food.id).then((found) => !found, () => false)) ? GONE : undefined)
 
   async function save(data: CustomFoodData) {
     const { id } = await (code === undefined ? repo.saveCustomFood(data, food?.id) : repo.saveFoodForCode(data, code))
-    const pasos = stepsBack(state)
-    // en los dos casos "atrás" no vuelve al formulario
-    return food && pasos > 0
+    const steps = stepsBack(state)
+    // in both cases "back" does not return to the form
+    return food && steps > 0
       ? () => navigate(-1)
-      : () => navigate(targetAmountPath(target, id), { replace: true, state: { pasos } })
+      : () => navigate(targetAmountPath(target, id), { replace: true, state: { pasos: steps } })
   }
 
   async function remove(id: string) {
@@ -154,8 +155,8 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
         options={[['g', 'Sólido (g)'], ['ml', 'Líquido (ml)']]}
         onChange={(measure) => change({ measure })}
       />
-      <div role="group" aria-labelledby="etiqueta-dice" className="flex flex-col gap-1.5">
-        <span id="etiqueta-dice" className="text-sm font-semibold text-soft">La etiqueta dice los valores</span>
+      <div role="group" aria-labelledby="label-states" className="flex flex-col gap-1.5">
+        <span id="label-states" className="text-sm font-semibold text-soft">La etiqueta dice los valores</span>
         <Segmented
           value={draft.basis}
           options={[['hundred', `Cada 100 ${draft.measure}`], ['portion', 'Por porción']]}
@@ -190,7 +191,7 @@ type TextFieldProps = {
 
 function TextField({ label, name, value, onChange, error, unit, hint, decimal, unread }: TextFieldProps) {
   const id = useId()
-  const hintId = `${id}-ayuda`
+  const hintId = `${id}-hint`
   const errorId = `${id}-error`
   const unreadId = `${id}-sin-leer`
   return (
@@ -207,7 +208,7 @@ function TextField({ label, name, value, onChange, error, unit, hint, decimal, u
           aria-invalid={error !== undefined}
           aria-describedby={[unread && unreadId, hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined}
           className={inputClass}
-          // lo escrito no pasa por debajo de la medida
+          // what is typed does not go under the unit
           style={unit ? { paddingRight: '3.5rem' } : undefined}
         />
         {unit && <span aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted">{unit}</span>}

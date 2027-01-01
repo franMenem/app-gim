@@ -1,8 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 
 /**
- * Área que el iPhone deja visible (sin el teclado). Si el navegador no la informa, la hoja usa toda la pantalla.
- * Las hojas con campos se anclan arriba de esa área, así el teclado nunca tapa "Guardar".
+ * Area the iPhone leaves visible (without the keyboard). If the browser does not report it, the sheet uses the whole
+ * screen. Sheets with fields are anchored to the top of that area, so the keyboard never covers "Guardar".
  */
 export function useVisibleArea(): CSSProperties | undefined {
   const read = (): CSSProperties | undefined => {
@@ -26,8 +26,8 @@ export function useVisibleArea(): CSSProperties | undefined {
 }
 
 /**
- * El teclado en pantalla está abierto: achica lo visible pero no la página. Por la escala, acercar con los dedos no cuenta.
- * Se lee al dibujar; quien use `useVisibleArea` se vuelve a dibujar cuando cambia.
+ * The on-screen keyboard is open: it shrinks what is visible but not the page. Thanks to the scale, pinch zoom does not
+ * count. It is read while rendering; whoever uses `useVisibleArea` re-renders when it changes.
  */
 export function keyboardOpen(): boolean {
   const viewport = window.visualViewport

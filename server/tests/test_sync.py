@@ -20,7 +20,7 @@ def sync(api, cursor=0, changes=()):
 
 
 class Device:
-    """Un cliente mínimo: guarda las filas que recibe y su cursor."""
+    """A minimal client: keeps the rows it receives and its cursor."""
 
     def __init__(self, api):
         self.api, self.cursor, self.rows = api, 0, {}
@@ -52,7 +52,7 @@ def everything(api):
 
 
 def table_state(url):
-    """Todas las filas con su rev, para comprobar que nada cambió."""
+    """All the rows with their rev, to check that nothing changed."""
     with psycopg.connect(url) as conn:
         return {
             table: conn.execute(f"select * from {table} order by owner_id, id").fetchall()
@@ -79,20 +79,20 @@ FULL = [
 ]
 
 
-def test_dos_dispositivos_terminan_iguales(api):
-    iphone, compu = Device(api), Device(api)
+def test_two_devices_end_up_the_same(api):
+    iphone, computer = Device(api), Device(api)
     iphone.sync(FULL[:3])
-    compu.sync([put("sessions", session("s2", finishedAt=stamp(1)))])
+    computer.sync([put("sessions", session("s2", finishedAt=stamp(1)))])
     iphone.sync(FULL[3:])
-    compu.sync()
+    computer.sync()
     iphone.sync()
-    assert iphone.rows == compu.rows
+    assert iphone.rows == computer.rows
     assert len(iphone.rows) == 7
     for change in FULL:
         assert iphone.rows[change["table"], change["row"]["id"]] == change["row"]
 
 
-def test_reenviar_el_mismo_pedido_no_cambia_filas_ni_rev(api, pg):
+def test_resending_the_same_request_changes_neither_rows_nor_rev(api, pg):
     changes = [*FULL, delete("setLogs", "l1", stamp(5))]
     first = sync(api, 0, changes)
     before = table_state(pg)
@@ -100,17 +100,17 @@ def test_reenviar_el_mismo_pedido_no_cambia_filas_ni_rev(api, pg):
     assert table_state(pg) == before
     assert again["cursor"] == first["cursor"]
     assert again["rejected"] == []
-    # el put de la serie quedó más viejo que su borrado: vuelve la versión del servidor, una sola vez
+    # the set's put is now older than its deletion: the server's version comes back, only once
     assert again["changes"] == [delete("setLogs", "l1", stamp(5))]
 
 
-def test_gana_el_mas_nuevo_y_el_viejo_recibe_la_version_del_servidor(api, pg):
-    iphone, compu = Device(api), Device(api)
+def test_the_newest_wins_and_the_old_one_receives_the_server_version(api, pg):
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("routines", routine(name="original", updated=stamp(1)))])
-    compu.sync()
-    compu.sync([put("routines", routine(name="compu", updated=stamp(10)))])
+    computer.sync()
+    computer.sync([put("routines", routine(name="compu", updated=stamp(10)))])
     iphone.sync()
-    # el cursor del iPhone ya pasó el rev de esa fila
+    # the iPhone's cursor is already past that row's rev
     cursor = iphone.cursor
     before = table_state(pg)
 
@@ -123,7 +123,7 @@ def test_gana_el_mas_nuevo_y_el_viejo_recibe_la_version_del_servidor(api, pg):
     assert table_state(pg) == before
 
 
-def test_con_la_misma_fecha_no_pasa_nada(api, pg):
+def test_with_the_same_timestamp_nothing_happens(api, pg):
     first = sync(api, 0, [put("routines", routine(name="primera", updated=stamp(1)))])
     before = table_state(pg)
     body = sync(api, first["cursor"], [put("routines", routine(name="segunda", updated=stamp(1)))])
@@ -133,19 +133,19 @@ def test_con_la_misma_fecha_no_pasa_nada(api, pg):
     assert table_state(pg) == before
 
 
-def test_las_fechas_se_comparan_como_fechas_y_no_como_texto(api):
+def test_timestamps_are_compared_as_dates_and_not_as_text(api):
     sync(api, 0, [put("routines", routine(name="vieja", updated="2026-12-21T10:00:00Z"))])
-    # como texto, "…00.001Z" es menor que "…00Z"
+    # as text, "…00.001Z" is less than "…00Z"
     sync(api, 0, [put("routines", routine(name="nueva", updated="2026-12-21T10:00:00.001Z"))])
     sync(api, 0, [put("routines", routine(name="otro huso", updated="2026-12-21T12:00:00.000+03:00"))])
     assert everything(api)["routines", "r1"]["name"] == "nueva"
 
 
-def test_un_borrado_llega_al_otro_y_un_put_mas_viejo_no_lo_revive(api):
-    iphone, compu = Device(api), Device(api)
+def test_deletion_reaches_the_other_device_and_an_older_put_does_not_revive_it(api):
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("routines", routine(updated=stamp(1)))])
-    compu.sync()
-    compu.sync([delete("routines", "r1", stamp(10))])
+    computer.sync()
+    computer.sync([delete("routines", "r1", stamp(10))])
     body = iphone.sync()
     assert body["changes"] == [delete("routines", "r1", stamp(10))]
     assert iphone.rows == {}
@@ -155,37 +155,37 @@ def test_un_borrado_llega_al_otro_y_un_put_mas_viejo_no_lo_revive(api):
     assert everything(api) == {}
 
 
-def test_un_borrado_mas_viejo_no_borra_y_vuelve_la_version_del_servidor(api):
+def test_older_deletion_does_not_delete_and_the_server_version_comes_back(api):
     first = sync(api, 0, [put("routines", routine(updated=stamp(10)))])
     body = sync(api, first["cursor"], [delete("routines", "r1", stamp(5))])
     assert body["changes"] == [put("routines", routine(updated=stamp(10)))]
     assert list(everything(api)) == [("routines", "r1")]
 
 
-def test_un_put_mas_nuevo_revive_un_borrado(api):
-    iphone, compu = Device(api), Device(api)
+def test_newer_put_revives_a_deletion(api):
+    iphone, computer = Device(api), Device(api)
     iphone.sync([put("routines", routine(updated=stamp(1))), delete("routines", "r1", stamp(2))])
-    compu.sync()
+    computer.sync()
     iphone.sync([put("routines", routine(name="de vuelta", updated=stamp(3)))])
-    compu.sync()
-    assert compu.rows == {("routines", "r1"): routine(name="de vuelta", updated=stamp(3))}
+    computer.sync()
+    assert computer.rows == {("routines", "r1"): routine(name="de vuelta", updated=stamp(3))}
 
 
-def test_un_borrado_mas_nuevo_sobre_uno_borrado_toma_otro_rev(api):
+def test_newer_deletion_of_a_deleted_row_takes_another_rev(api):
     first = sync(api, 0, [put("routines", routine(updated=stamp(1))), delete("routines", "r1", stamp(2))])
     body = sync(api, first["cursor"], [delete("routines", "r1", stamp(3))])
     assert body["changes"] == [delete("routines", "r1", stamp(3))]
     assert body["cursor"] > first["cursor"]
 
 
-def test_borrar_un_id_desconocido_no_hace_nada(api, pg):
+def test_deleting_an_unknown_id_does_nothing(api, pg):
     before = table_state(pg)
     body = sync(api, 0, [delete("routines", "no-existe", stamp(1))])
     assert body == {"serverId": body["serverId"], "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
     assert table_state(pg) == before
 
 
-def test_el_mismo_id_varias_veces_en_un_pedido_se_aplica_en_orden(api):
+def test_the_same_id_several_times_in_a_request_is_applied_in_order(api):
     body = sync(
         api, 0,
         [
@@ -198,7 +198,7 @@ def test_el_mismo_id_varias_veces_en_un_pedido_se_aplica_en_orden(api):
     assert body["changes"] == [put("routines", routine(name="tres", updated=stamp(3)))]
 
 
-def test_una_rutina_sin_semana_elegida_vuelve_sin_esos_campos(api):
+def test_routine_without_a_chosen_week_comes_back_without_those_fields(api):
     sync(api, 0, [put("routines", routine())])
     row = everything(api)["routines", "r1"]
     assert "currentWeek" not in row and "weekCutAt" not in row
@@ -230,7 +230,7 @@ def bad_row(**fields):
         {k: v for k, v in bad_row().items() if k != "name"},
     ],
 )
-def test_una_fila_invalida_se_rechaza_y_las_demas_entran(api, row):
+def test_invalid_row_is_rejected_and_the_rest_go_in(api, row):
     body = sync(api, 0, [put("routines", routine("r0")), put("routines", row), put("routineDays", routine_day())])
     assert [(r["table"], r["id"]) for r in body["rejected"]] == [("routines", "mala")]
     assert body["rejected"][0]["reason"]
@@ -252,14 +252,14 @@ def test_una_fila_invalida_se_rechaza_y_las_demas_entran(api, row):
         (put("setLogs", set_log(exerciseKey="k" * 600)), {"table": "setLogs", "id": "l1", "reason": "campo inválido: exerciseKey"}),
     ],
 )
-def test_formato_de_los_rechazos(api, change, expected):
+def test_rejection_format(api, change, expected):
     body = sync(api, 0, [change, put("routines", routine("sigue"))])
     assert body["rejected"] == [expected]
     assert list(everything(api)) == [("routines", "sigue")]
 
 
-def test_un_texto_que_no_se_puede_guardar_se_rechaza_sin_romper_la_respuesta(api):
-    # JSON permite un sustituto suelto; UTF-8 y Postgres no
+def test_unstorable_text_is_rejected_without_breaking_the_response(api):
+    # JSON allows a lone surrogate; UTF-8 and Postgres do not
     raw = (
         '{"schema":1,"cursor":0,"changes":[{"table":"routines","op":"delete","id":"a\\ud800","updatedAt":"' + T0 + '"},'
         '{"table":"sessions","op":"put","row":{"id":"s9","overrides":{"swaps":{"\\u0000":"x"},"joins":[]}}}]}'
@@ -279,25 +279,25 @@ def test_un_texto_que_no_se_puede_guardar_se_rechaza_sin_romper_la_respuesta(api
         ("sessions", session("mala", overrides={"swaps": {}, "joins": [["i1", "i\x002"]]})),
     ],
 )
-def test_el_caracter_nulo_anidado_se_rechaza_sin_frenar_a_los_demas(api, table, row):
+def test_nested_null_character_is_rejected_without_blocking_the_rest(api, table, row):
     body = sync(api, 0, [put("routines", routine("r0")), put(table, row), put("routineDays", routine_day())])
     assert [(r["table"], r["id"]) for r in body["rejected"]] == [(table, "mala")]
     assert sorted(everything(api)) == [("routineDays", "d1"), ("routines", "r0")]
 
 
-def test_un_borrado_con_el_caracter_nulo_en_el_id_se_rechaza(api):
+def test_deletion_with_a_null_character_in_the_id_is_rejected(api):
     body = sync(api, 0, [delete("routines", "ma\x00la", stamp(1)), put("routines", routine("r0"))])
     assert [r["reason"] for r in body["rejected"]] == ["campo inválido: id"]
     assert list(everything(api)) == [("routines", "r0")]
 
 
-def test_los_campos_de_mas_se_ignoran(api):
+def test_extra_fields_are_ignored(api):
     body = sync(api, 0, [put("routines", {**routine(), "color": "rojo"})])
     assert body["rejected"] == []
     assert everything(api)["routines", "r1"] == routine()
 
 
-def test_los_campos_vacios_no_viajan_como_null(api):
+def test_empty_fields_do_not_travel_as_null(api):
     changes = [
         put("routines", routine()),
         put("routineDays", routine_day()),
@@ -314,7 +314,7 @@ def test_los_campos_vacios_no_viajan_como_null(api):
 
 
 @pytest.mark.parametrize("sent", ["2026-12-26T14:03:05.123Z", "2026-12-26T14:03:05.000Z", "2026-12-26T00:00:00.007Z"])
-def test_las_fechas_vuelven_identicas_con_milisegundos_y_Z(api, pg, sent):
+def test_timestamps_come_back_identical_with_milliseconds_and_Z(api, pg, sent):
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute(f"alter database {conn.info.dbname} set timezone = 'America/Argentina/Buenos_Aires'")
     row = session(updated=sent, createdAt=sent, startedAt=sent, finishedAt=sent)
@@ -328,7 +328,7 @@ def series(count):
     return [put("setLogs", set_log(f"l{n:04d}", setNumber=n)) for n in range(count)]
 
 
-def test_pagina_con_hasMore_sin_saltear_ni_repetir(api):
+def test_paginates_with_hasMore_without_skipping_or_repeating(api):
     changes = series(1200)
     for start in range(0, 1200, 200):
         sync(api, 0, changes[start : start + 200])
@@ -349,13 +349,13 @@ def test_pagina_con_hasMore_sin_saltear_ni_repetir(api):
     assert last == {"serverId": last["serverId"], "cursor": cursor, "changes": [], "hasMore": False, "rejected": []}
 
 
-def test_las_novedades_mezclan_las_tablas_en_orden_de_rev(api):
+def test_changes_interleave_the_tables_in_rev_order(api):
     for change in FULL:
         sync(api, 0, [change])
     assert [c["table"] for c in sync(api)["changes"]] == [c["table"] for c in FULL]
 
 
-def test_con_justo_500_no_hay_mas(api):
+def test_with_exactly_500_there_is_no_more(api):
     changes = series(500)
     for start in range(0, 500, 200):
         sync(api, 0, changes[start : start + 200])
@@ -363,7 +363,7 @@ def test_con_justo_500_no_hay_mas(api):
     assert (len(body["changes"]), body["hasMore"]) == (500, False)
 
 
-def test_200_cambios_entran_en_pocas_consultas(api, monkeypatch):
+def test_200_changes_go_in_with_few_queries(api, monkeypatch):
     statements = []
     original = psycopg.Cursor.execute
 
@@ -372,13 +372,13 @@ def test_200_cambios_entran_en_pocas_consultas(api, monkeypatch):
         return original(self, query, *args, **kwargs)
 
     monkeypatch.setattr(psycopg.Cursor, "execute", counting)
-    monkeypatch.setattr(psycopg.Cursor, "executemany", lambda *a, **k: pytest.fail("fila por fila"))
+    monkeypatch.setattr(psycopg.Cursor, "executemany", lambda *a, **k: pytest.fail("row by row"))
     changes = series(196) + FULL[:4]
     assert sync(api, 0, changes)["rejected"] == []
     assert len(statements) <= 15, len(statements)
 
 
-def test_mas_de_200_cambios_422(api):
+def test_more_than_200_changes_422(api):
     response = post(api, 0, series(201))
     assert (response.status_code, response.json()["code"]) == (422, "invalid_request")
 
@@ -394,7 +394,7 @@ def test_mas_de_200_cambios_422(api):
         [],
     ],
 )
-def test_un_pedido_mal_formado_422(api, body):
+def test_malformed_request_422(api, body):
     response = api.post("/api/sync", json=body)
     assert (response.status_code, response.json()["code"]) == (422, "invalid_request")
 
@@ -409,18 +409,18 @@ def test_un_pedido_mal_formado_422(api, body):
         {"cursor": 0, "changes": []},
     ],
 )
-def test_version_de_esquema_desconocida_409(api, body):
+def test_unknown_schema_version_409(api, body):
     response = api.post("/api/sync", json=body)
     assert (response.status_code, response.json()["code"]) == (409, "update_required")
 
 
-def test_sin_cookie_401(api):
+def test_without_cookie_401(api):
     api.cookies.clear()
     response = post(api)
     assert (response.status_code, response.json()["code"]) == (401, "no_access")
 
 
-def test_con_la_base_caida_500_sin_detalles(api, env):
+def test_with_the_database_down_500_without_details(api, env):
     env.setenv("DATABASE_URL", "postgresql://usuario:clave-secreta@localhost:1/nada")
     from fastapi.testclient import TestClient
 
@@ -432,8 +432,8 @@ def test_con_la_base_caida_500_sin_detalles(api, env):
     assert "clave-secreta" not in response.text
 
 
-def test_un_pedido_espera_a_que_termine_el_anterior(api, pg):
-    """Con el candado del dueño tomado, otro pedido no puede anotar ni leer."""
+def test_request_waits_for_the_previous_one_to_finish(api, pg):
+    """With the owner's lock held, another request can neither record nor read."""
     done = threading.Event()
     with psycopg.connect(pg) as holder:
         holder.execute("select pg_advisory_xact_lock(hashtext(%s))", [api.account.id])
@@ -445,8 +445,8 @@ def test_un_pedido_espera_a_que_termine_el_anterior(api, pg):
     thread.join()
 
 
-def test_dos_pedidos_a_la_vez_no_dejan_huecos_en_el_cursor(api):
-    """Mientras dos dispositivos escriben, un tercero que solo lee termina con todo."""
+def test_two_simultaneous_requests_leave_no_gaps_in_the_cursor(api):
+    """While two devices write, a third one that only reads ends up with everything."""
     errors = []
     reader = Device(api)
 
@@ -454,7 +454,7 @@ def test_dos_pedidos_a_la_vez_no_dejan_huecos_en_el_cursor(api):
         try:
             for batch in range(20):
                 sync(api, 0, [put("setLogs", set_log(f"{prefix}-{batch}-{n}")) for n in range(10)])
-        except Exception as error:  # que la falla del hilo llegue a la prueba
+        except Exception as error:  # so the thread's failure reaches the test
             errors.append(error)
 
     threads = [threading.Thread(target=write, args=(prefix,)) for prefix in ["a", "b"]]
@@ -470,44 +470,44 @@ def test_dos_pedidos_a_la_vez_no_dejan_huecos_en_el_cursor(api):
     assert len(reader.rows) == 400
 
 
-def test_un_owner_no_ve_datos_de_otro(service, make_account):
+def test_an_owner_does_not_see_anothers_data(service, make_account):
     fran, other_id = make_account("fran").id, make_account("otra").id
     service(fran, changes=[put("routines", routine(name="de Fran", updated=stamp(5)))])
     other = service(other_id)
     assert other["changes"] == [] and other["cursor"] == 0
 
-    # mismo id: son dos filas distintas, y lo de una no toca lo de la otra
+    # same id: they are two different rows, and what is done to one does not touch the other
     service(other_id, changes=[put("routines", routine(name="de otra", updated=stamp(1)))])
     service(other_id, changes=[delete("routines", "r1", stamp(9))])
     assert service(fran)["changes"] == [put("routines", routine(name="de Fran", updated=stamp(5)))]
 
 
-def test_un_rm_borrado_llega_al_otro_y_vuelve_a_valer_el_anterior(api):
-    iphone, compu = Device(api), Device(api)
+def test_deleted_1rm_reaches_the_other_device_and_the_previous_one_applies_again(api):
+    iphone, computer = Device(api), Device(api)
     first = exercise_max("m1", stamp(1), setAt=stamp(1))
     second = exercise_max("m2", stamp(2), setAt=stamp(2), weightKg=64.0)
     iphone.sync([put("exerciseMaxes", first), put("exerciseMaxes", second)])
-    compu.sync()
-    compu.sync([delete("exerciseMaxes", "m2", stamp(10))])
+    computer.sync()
+    computer.sync([delete("exerciseMaxes", "m2", stamp(10))])
     body = iphone.sync()
     assert body["changes"] == [delete("exerciseMaxes", "m2", stamp(10))]
     assert iphone.rows == everything(api) == {("exerciseMaxes", "m1"): first}
 
 
-def test_un_nombre_anterior_va_y_vuelve_se_borra_y_revive(api):
-    iphone, compu = Device(api), Device(api)
+def test_previous_name_round_trips_is_deleted_and_revives(api):
+    iphone, computer = Device(api), Device(api)
     first = exercise_alias(updated=stamp(1), renamedAt=stamp(1))
     iphone.sync([put("exerciseAliases", first)])
-    assert compu.sync()["changes"] == [put("exerciseAliases", first)]
-    compu.sync([delete("exerciseAliases", "sentadila", stamp(2))])
+    assert computer.sync()["changes"] == [put("exerciseAliases", first)]
+    computer.sync([delete("exerciseAliases", "sentadila", stamp(2))])
     assert iphone.sync()["changes"] == [delete("exerciseAliases", "sentadila", stamp(2))]
     again = exercise_alias(updated=stamp(3), renamedAt=stamp(3), toName="Sentadilla trasera")
     iphone.sync([put("exerciseAliases", again)])
-    compu.sync()
-    assert compu.rows == everything(api) == {("exerciseAliases", "sentadila"): again}
+    computer.sync()
+    assert computer.rows == everything(api) == {("exerciseAliases", "sentadila"): again}
 
 
-def test_dos_cuentas_no_se_ven_los_nombres_anteriores(api, api_for):
+def test_two_accounts_do_not_see_each_others_previous_names(api, api_for):
     other = api_for("beto")
     mine = [put("exerciseAliases", exercise_alias(updated=stamp(5), toName="Prensa"))]
     theirs = [put("exerciseAliases", exercise_alias(updated=stamp(1)))]
@@ -518,7 +518,7 @@ def test_dos_cuentas_no_se_ven_los_nombres_anteriores(api, api_for):
     assert sync(api)["changes"] == mine
 
 
-def test_dos_cuentas_no_se_ven_los_rm(api, api_for):
+def test_two_accounts_do_not_see_each_others_1rms(api, api_for):
     other = api_for("beto")
     mine = [put("exerciseMaxes", exercise_max(updated=stamp(5), weightKg=100.0))]
     theirs = [put("exerciseMaxes", exercise_max(updated=stamp(1), weightKg=40.0))]
@@ -529,7 +529,7 @@ def test_dos_cuentas_no_se_ven_los_rm(api, api_for):
     assert sync(api)["changes"] == mine
 
 
-def test_dos_cuentas_con_los_mismos_ids_no_se_ven_ni_se_pisan(api, api_for):
+def test_two_accounts_with_the_same_ids_neither_see_nor_overwrite_each_other(api, api_for):
     other = api_for("beto")
     mine = [put("routines", routine(name="de Ana", updated=stamp(5))), put("sessions", session(updated=stamp(5)))]
     theirs = [put("routines", routine(name="de Beto", updated=stamp(1))), put("sessions", session(updated=stamp(1)))]
@@ -540,8 +540,8 @@ def test_dos_cuentas_con_los_mismos_ids_no_se_ven_ni_se_pisan(api, api_for):
     assert sync(api)["changes"] == mine
 
 
-def test_lo_sincronizado_esta_confirmado_antes_de_responder(api, pg, monkeypatch):
-    """La respuesta dice "guardado": no puede salir con la transacción todavía abierta."""
+def test_synced_data_is_committed_before_responding(api, pg, monkeypatch):
+    """The response says "saved": it cannot go out with the transaction still open."""
     from server import db
     from server.sync import service as sync_service
 
@@ -563,20 +563,20 @@ def test_lo_sincronizado_esta_confirmado_antes_de_responder(api, pg, monkeypatch
     response = post(api, 0, [put("routines", routine())])
     assert response.status_code == 200, response.text
     assert seen == [(1, False)]
-    assert len(opened) == 1  # una sola por pedido, compartida entre el control de acceso y la ruta
+    assert len(opened) == 1  # only one per request, shared between the access check and the route
 
 
 @pytest.mark.parametrize(
     "change", ["delete from accounts where id = %s", "update accounts set disabled_at = now() where id = %s"]
 )
-def test_sync_de_una_cuenta_borrada_mientras_esperaba_el_candado_401_y_no_escribe(api, pg, change):
+def test_sync_of_account_deleted_or_disabled_while_awaiting_the_lock_gets_401_and_writes_nothing(api, pg, change):
     before = table_state(pg)
     responses = []
     with psycopg.connect(pg) as holder:
         holder.execute("select pg_advisory_xact_lock(hashtext(%s))", [api.account.id])
         thread = threading.Thread(target=lambda: responses.append(post(api, 0, [put("routines", routine())])))
         thread.start()
-        # recién cuando está esperando el candado: ya pasó el control de acceso
+        # only once it is waiting for the lock: it has already passed the access check
         with psycopg.connect(pg, autocommit=True) as watcher:
             waiting = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
             for _ in range(500):
@@ -584,7 +584,7 @@ def test_sync_de_una_cuenta_borrada_mientras_esperaba_el_candado_401_y_no_escrib
                     break
                 time.sleep(0.01)
             else:
-                pytest.fail("el pedido nunca llegó al candado")
+                pytest.fail("the request never reached the lock")
         holder.execute(change, [api.account.id])
         holder.commit()
     thread.join(5)
@@ -604,17 +604,17 @@ def ask(api, cursor, known, changes=()):
     return response.json()
 
 
-def test_la_respuesta_trae_el_identificador_del_servidor_y_no_cambia(api):
+def test_the_response_carries_the_server_id_and_it_does_not_change(api):
     known = server_id(api)
     assert known
     body = ask(api, 0, known, [put("routines", routine())])
     assert body["serverId"] == known and "reset" not in body
-    # con el cursor justo en el ultimo rev no hay reinicio
+    # with the cursor exactly at the last rev there is no reset
     again = ask(api, body["cursor"], known)
     assert again["serverId"] == known and "reset" not in again
 
 
-def test_con_otro_identificador_pide_empezar_de_cero_sin_aplicar_nada(api, pg):
+def test_with_another_id_it_asks_to_start_over_without_applying_anything(api, pg):
     known = server_id(api)
     body = ask(api, 0, "otro-servidor", [put("routines", routine())])
     assert body == {"serverId": known, "reset": True, "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
@@ -622,43 +622,43 @@ def test_con_otro_identificador_pide_empezar_de_cero_sin_aplicar_nada(api, pg):
     assert server_id(api) == known
 
 
-def test_un_cursor_mayor_que_el_ultimo_rev_reinicia_y_cambia_el_identificador(api, pg):
-    """La base volvio a un punto anterior: los demas dispositivos tambien tienen que enterarse."""
+def test_cursor_past_the_last_rev_resets_and_changes_the_id(api, pg):
+    """The database went back to an earlier point: the other devices have to find out too."""
     known = server_id(api)
     cursor = ask(api, 0, known, [put("routines", routine())])["cursor"]
     body = ask(api, cursor + 1000, known, [put("routines", routine("r2"))])
     assert body["reset"] is True and body["cursor"] == 0 and body["serverId"] != known
     assert len(table_state(pg)["routines"]) == 1
-    # otro dispositivo, con un cursor que no delata nada, se entera por el identificador
+    # another device, with a cursor that reveals nothing, finds out from the identifier
     assert ask(api, cursor, known)["reset"] is True
     assert "reset" not in ask(api, 0, body["serverId"])
 
 
-def test_un_cursor_mayor_sin_identificador_tambien_reinicia(api):
+def test_greater_cursor_without_an_id_also_resets(api):
     assert sync(api, 7)["reset"] is True
 
 
-def test_una_base_nueva_tiene_otro_identificador(pg, empty_pg, api, env):
+def test_new_database_has_another_id(pg, empty_pg, api, env):
     from server.migrate import migrate
 
     first = server_id(api)
     migrate(empty_pg)
-    with psycopg.connect(pg) as old, psycopg.connect(empty_pg) as new:  # la misma cuenta, en la base nueva
+    with psycopg.connect(pg) as old, psycopg.connect(empty_pg) as new:  # the same account, in the new database
         row = old.execute("select id, username, username_key, password_hash from accounts").fetchone()
         new.execute("insert into accounts (id, username, username_key, password_hash) values (%s, %s, %s, %s)", row)
     env.setenv("DATABASE_URL", empty_pg)
     assert server_id(api) != first
 
 
-def test_una_sesion_con_series_nunca_queda_borrada(api):
-    """El que la borra no habia visto las series: la sesion vuelve, con una fecha apenas posterior."""
+def test_session_with_sets_is_never_left_deleted(api):
+    """Whoever deletes it had not seen the sets: the session comes back, with a date just after."""
     cursor = sync(api, 0, [put("sessions", session(updated=stamp(1))), put("setLogs", set_log(updated=stamp(2)))])["cursor"]
     body = sync(api, cursor, [delete("sessions", "s1", stamp(10))])
     assert [(c["op"], c["row"]["updatedAt"]) for c in body["changes"]] == [("put", stamp(10, 1))]
     assert everything(api)["sessions", "s1"]
 
 
-def test_una_serie_que_llega_despues_del_borrado_revive_la_sesion(api):
+def test_set_arriving_after_the_deletion_revives_the_session(api):
     cursor = sync(api, 0, [put("sessions", session(updated=stamp(1))), delete("sessions", "s1", stamp(5))])["cursor"]
     sync(api, cursor, [put("setLogs", set_log(updated=stamp(3)))])
     rows = everything(api)
@@ -666,15 +666,16 @@ def test_una_serie_que_llega_despues_del_borrado_revive_la_sesion(api):
     assert rows["setLogs", "l1"]
 
 
-def test_borrar_la_sesion_y_sus_series_en_cualquier_orden_del_mismo_pedido_no_la_revive(api):
+def test_deleting_the_session_and_its_sets_in_the_same_request_does_not_revive_it(api):
     sync(api, 0, [put("sessions", session(updated=stamp(1))), put("setLogs", set_log(updated=stamp(1)))])
     sync(api, 0, [delete("sessions", "s1", stamp(5)), delete("setLogs", "l1", stamp(5))])
     assert everything(api) == {}
 
 
 @pytest.mark.parametrize("delete_first", [True, False])
-def test_con_la_misma_fecha_el_alta_le_gana_al_borrado(api, delete_first):
-    """Destildar en un dispositivo y tildar en otro pueden caer en el mismo milisegundo: que sobre, no que falte."""
+def test_with_the_same_timestamp_the_put_beats_the_deletion(api, delete_first):
+    """Unticking on one device and ticking on another can fall on the same millisecond: better one too many than one
+    missing."""
     sync(api, 0, [put("setLogs", set_log(updated=stamp(1)))])
     changes = [delete("setLogs", "l1", stamp(5)), put("setLogs", set_log(updated=stamp(5), reps=9))]
     for change in changes if delete_first else reversed(changes):
@@ -682,7 +683,7 @@ def test_con_la_misma_fecha_el_alta_le_gana_al_borrado(api, delete_first):
     assert everything(api)["setLogs", "l1"]["reps"] == 9
 
 
-# --- una rutina viva nunca queda sin sus días (FUN-34) ---------------------------------------------------------------
+# --- a live routine is never left without its days -------------------------------------------------------------------
 
 PARTS = {"d1": ["i1", "i2"], "d2": ["i3", "i4"]}
 
@@ -714,24 +715,24 @@ def alive(api):
 WHOLE = ["d1", "d2", "i1", "i2", "i3", "i4", "r1"]
 
 
-def test_borrar_una_rutina_que_nadie_edito_la_sigue_borrando(api):
+def test_deleting_a_routine_nobody_edited_still_deletes_it(api):
     sync(api, 0, upload_routine())
     sync(api, 0, remove_routine(stamp(10)))
     assert alive(api) == []
 
 
-def test_editar_la_rutina_despues_del_borrado_recupera_sus_dias_y_ejercicios(api):
+def test_editing_the_routine_after_the_deletion_restores_its_days_and_exercises(api):
     sync(api, 0, upload_routine())
     cursor = sync(api, 0, remove_routine(stamp(10)))["cursor"]
     body = sync(api, cursor, edit_routine(stamp(20)))
-    # con la fecha del borrado + 1 ms, y en la misma respuesta
+    # with the deletion's date + 1 ms, and in the same response
     assert sorted((c["op"], c["row"]["id"], c["row"]["updatedAt"]) for c in body["changes"] if c["table"] != "routines") == [
         ("put", id, stamp(10, 1)) for id in ("d1", "d2", "i1", "i2", "i3", "i4")
     ]
     assert alive(api) == WHOLE
 
 
-def test_el_borrado_que_llega_despues_de_la_edicion_no_la_deja_sin_dias(api):
+def test_deletion_arriving_after_the_edit_does_not_leave_it_without_days(api):
     sync(api, 0, upload_routine())
     sync(api, 0, edit_routine(stamp(20)))
     sync(api, 0, remove_routine(stamp(10)))
@@ -750,9 +751,9 @@ def test_el_borrado_que_llega_despues_de_la_edicion_no_la_deja_sin_dias(api):
             [delete("routineDays", "d2", stamp(10)), *[delete("routineItems", i, stamp(10)) for i in ("i1", "i2", "i3", "i4")]],
         ),
     ],
-    ids=["dias-y-un-ejercicio", "entre-los-dias"],
+    ids=["days-and-one-exercise", "between-the-days"],
 )
-def test_un_borrado_partido_en_dos_pedidos_recupera_todo(api, first, second):
+def test_deletion_split_across_two_requests_restores_everything(api, first, second):
     sync(api, 0, upload_routine())
     sync(api, 0, edit_routine(stamp(20)))
     sync(api, 0, first)
@@ -760,7 +761,7 @@ def test_un_borrado_partido_en_dos_pedidos_recupera_todo(api, first, second):
     assert alive(api) == WHOLE
 
 
-def test_un_ejercicio_quitado_antes_sigue_borrado(api):
+def test_exercise_removed_earlier_stays_deleted(api):
     sync(api, 0, upload_routine())
     sync(api, 0, [delete("routineItems", "i2", stamp(5))])
     sync(api, 0, remove_routine(stamp(10), items=("i1", "i3", "i4")))
@@ -768,17 +769,17 @@ def test_un_ejercicio_quitado_antes_sigue_borrado(api):
     assert alive(api) == [id for id in WHOLE if id != "i2"]
 
 
-def test_despues_de_recuperada_se_puede_volver_a_borrar(api):
+def test_after_being_restored_it_can_be_deleted_again(api):
     sync(api, 0, upload_routine())
     sync(api, 0, remove_routine(stamp(10)))
     sync(api, 0, edit_routine(stamp(20)))
     sync(api, 0, remove_routine(stamp(30)))
-    sync(api, 0, [put("routineDays", routine_day("d1", updated=stamp(25)))])  # un envío viejo no lo revive
+    sync(api, 0, [put("routineDays", routine_day("d1", updated=stamp(25)))])  # a stale send does not revive it
     assert alive(api) == []
 
 
 def break_routine(pg, owner_id):
-    """Como la dejaba el servidor anterior: la rutina viva y sus días y ejercicios borrados."""
+    """As the previous server left it: the routine live and its days and exercises deleted."""
     with psycopg.connect(pg) as conn:
         conn.execute(
             "update routines set deleted_at = null, updated_at = %s, rev = nextval('sync_rev') where owner_id = %s",
@@ -786,7 +787,7 @@ def break_routine(pg, owner_id):
         )
 
 
-def test_una_rutina_ya_rota_se_repara_en_un_pedido_sin_cambios(api, pg):
+def test_already_broken_routine_is_repaired_in_a_request_without_changes(api, pg):
     sync(api, 0, upload_routine())
     cursor = sync(api, 0, remove_routine(stamp(10)))["cursor"]
     break_routine(pg, api.account.id)
@@ -795,14 +796,14 @@ def test_una_rutina_ya_rota_se_repara_en_un_pedido_sin_cambios(api, pg):
     assert alive(api) == WHOLE
 
 
-def test_recuperar_no_toca_las_rutinas_de_otra_cuenta(service, make_account, pg):
+def test_restoring_does_not_touch_another_accounts_routines(service, make_account, pg):
     ana, beto = make_account("ana").id, make_account("beto").id
     for owner in (ana, beto):
         service(owner, changes=upload_routine())
         service(owner, changes=remove_routine(stamp(10)))
     break_routine(pg, ana)
 
-    # los mismos ids, rota en una cuenta y bien borrada en la otra
+    # the same ids, broken in one account and properly deleted in the other
     before = table_state(pg)
     assert [c for c in service(beto)["changes"] if c["op"] == "put"] == []
     assert table_state(pg) == before

@@ -1,6 +1,6 @@
-"""Aplicar los cambios de un dispositivo y listar lo que le falta.
+"""Apply a device's changes and list what it is missing.
 
-Se lee y se escribe por lotes: un pedido usa unas pocas consultas, no una por fila.
+Reads and writes are batched: a request uses a few queries, not one per row.
 """
 
 from dataclasses import dataclass
@@ -18,17 +18,17 @@ from server.sync import models
 from server.sync.tables import TABLES, Table
 
 PAGE_SIZE = 500
-# un cambio en cualquiera de estas puede mover una hora o lo que queda de un suplemento
+# a change in any of these can move a time or what is left of a supplement
 PLANNING = {"reminders", "reminderPlans", "reminderLogs", "stockEvents"}
 
-Key = tuple[str, str]  # (tabla en el cable, id)
+Key = tuple[str, str]  # (table on the wire, id)
 
 
 @dataclass
 class Incoming:
     key: Key
     updated_at: datetime
-    record: dict | None  # la fila completa en un `put`; nada en un `delete`
+    record: dict | None  # the full row in a `put`; nothing in a `delete`
 
 
 class Rejected(Exception):
@@ -36,7 +36,7 @@ class Rejected(Exception):
 
 
 def _echo(value: Any) -> str:
-    """Lo recibido, en condiciones de volver en la respuesta."""
+    """What was received, made safe to send back in the response."""
     return value.encode("utf-8", "replace").decode("utf-8") if isinstance(value, str) else ""
 
 
@@ -49,9 +49,9 @@ def _validate(model: type[models.Wire], data: dict) -> models.Wire:
 
 
 def _record(row: models.Row) -> dict:
-    """La fila como se guarda: las columnas con su nombre y lo de adentro de una columna JSON, como viaja (camelCase).
+    """The row as stored: the columns under their names and the inside of a JSON column as it travels (camelCase).
 
-    Se renombra solo el primer nivel: las claves de un diccionario son datos y no se tocan.
+    Only the first level is renamed: a dictionary's keys are data and are not touched.
     """
     names = {field.alias: name for name, field in type(row).model_fields.items()}
     return {names[key]: value for key, value in row.model_dump(mode="json", exclude_none=True, by_alias=True).items()}
@@ -86,7 +86,7 @@ def _rejection(change: Any, reason: str) -> dict:
 
 
 def _without_owner_only(incoming: list[Incoming]) -> tuple[list[Incoming], list[dict]]:
-    """Lo que puede mandar una cuenta que no es la dueña, y el rechazo del resto, fila por fila."""
+    """What a non-owner account can send, and the rejection of the rest, row by row."""
     allowed, denied = [], []
     for change in incoming:
         name, id = change.key
@@ -98,7 +98,7 @@ def _without_owner_only(incoming: list[Incoming]) -> tuple[list[Incoming], list[
 
 
 def _load(conn: psycopg.Connection, owner_id: str, incoming: list[Incoming]) -> dict[Key, dict]:
-    """Las filas que ya existen entre las que llegaron, en una sola consulta."""
+    """Which of the rows that arrived already exist, in a single query."""
     ids: dict[str, list[str]] = {}
     for change in incoming:
         ids.setdefault(change.key[0], []).append(change.key[1])
@@ -113,20 +113,21 @@ def _load(conn: psycopg.Connection, owner_id: str, incoming: list[Incoming]) -> 
 
 
 def _merge(state: dict[Key, dict], incoming: list[Incoming]) -> tuple[list[Key], list[Key]]:
-    """Gana el más nuevo. Devuelve qué filas hay que guardar y cuáles llegaron viejas."""
-    changed: dict[Key, None] = {}  # conserva el orden del último cambio
+    """The newest wins. Returns which rows have to be saved and which arrived stale."""
+    changed: dict[Key, None] = {}  # keeps the order of the last change
     stale: dict[Key, None] = {}
     for change in incoming:
         current = state.get(change.key)
         if current is None:
             if change.record is None:
-                continue  # borrar algo desconocido no deja marca
+                continue  # deleting something unknown leaves no tombstone
         else:
             stored = models.parse_stamp(current["updated_at"])
             if change.updated_at < stored:
                 stale[change.key] = None
                 continue
-            # con la misma fecha gana el primero que llegó, salvo un alta sobre un borrado: que sobre, no que falte
+            # with the same date the first to arrive wins, except a put over a deletion: better one too many than
+            # one missing
             revives = change.record is not None and current.get("deleted_at") is not None
             if change.updated_at == stored and not revives:
                 continue
@@ -134,14 +135,14 @@ def _merge(state: dict[Key, dict], incoming: list[Incoming]) -> tuple[list[Key],
             stamp = models.format_stamp(change.updated_at)
             state[change.key] = {**current, **TABLES[change.key[0]].emptied_on_delete, "updated_at": stamp, "deleted_at": stamp}
         else:
-            state[change.key] = change.record  # sin `deleted_at`: un put más nuevo revive
+            state[change.key] = change.record  # without `deleted_at`: a newer put revives
         changed.pop(change.key, None)
         changed[change.key] = None
     return list(changed), list(stale)
 
 
 def _save(conn: psycopg.Connection, owner_id: str, state: dict[Key, dict], changed: list[Key]) -> None:
-    """Cada fila guardada toma un `rev` nuevo. Una consulta por tabla."""
+    """Each saved row takes a new `rev`. One query per table."""
     if not changed:
         return
     numbers = conn.execute("select nextval('sync_rev') from generate_series(1, %s)", [len(changed)])
@@ -166,10 +167,10 @@ def _upsert(conn: psycopg.Connection, table: Table, records: list[dict]) -> None
 
 
 def _keep_sessions_with_sets(conn: psycopg.Connection, owner_id: str) -> dict[Key, dict]:
-    """Ninguna serie viva queda sin sesión: la que está borrada vuelve con sus datos (el borrado solo la marca).
+    """No live set is left without a session: a deleted session comes back with its data (deletion only marks it).
 
-    Se mira con el pedido ya mezclado entero, así borrar juntas la sesión y sus series no la revive. Su fecha es la
-    del borrado + 1 ms: le gana a ese borrado y pierde contra cualquier cambio real posterior.
+    It is checked with the whole request already merged, so deleting the session and its sets together does not revive
+    it. Its date is the deletion's + 1 ms: it beats that deletion and loses against any later real change.
     """
     rows = conn.execute(
         "update sessions s set updated_at = s.deleted_at + interval '1 millisecond', deleted_at = null, "
@@ -188,12 +189,12 @@ _REVIVE = "updated_at = {t}.deleted_at + interval '1 millisecond', deleted_at = 
 
 
 def _keep_routines_whole(conn: psycopg.Connection, owner_id: str) -> dict[Key, dict]:
-    """Ninguna rutina viva queda sin sus días: los borrados vuelven, con los ejercicios que se borraron junto a ellos.
+    """No live routine is left without its days: deleted ones come back, with the exercises deleted along with them.
 
-    Pasa si un dispositivo la borra y otro, sin saberlo, la edita después. Los días solo se borran con su rutina; un
-    ejercicio también se quita suelto, así que vuelve solo si su día quedó exactamente a 1 ms de ese borrado (vale
-    también para el que llega en un pedido posterior al de su día). La fecha es la de `_keep_sessions_with_sets`.
-    Es una sola sentencia para no sumar consultas al pedido.
+    This happens if one device deletes it and another, not knowing, edits it afterwards. Days are only deleted with
+    their routine; an exercise is also removed on its own, so it comes back only if its day ended up exactly 1 ms after
+    that deletion (this also holds for an exercise arriving in a request later than its day's). The date is that of
+    `_keep_sessions_with_sets`. It is a single statement so as not to add queries to the request.
     """
     rows = conn.execute(
         f"with days as (update routine_days d set {_REVIVE.format(t='d')} where d.owner_id = %(owner)s "
@@ -210,7 +211,7 @@ def _keep_routines_whole(conn: psycopg.Connection, owner_id: str) -> dict[Key, d
 
 
 def _news(conn: psycopg.Connection, owner_id: str, cursor: int) -> list[tuple[str, int, dict]]:
-    """Filas de todas las tablas con `rev` mayor al cursor, en orden. Una de más avisa que sigue."""
+    """Rows from all tables with `rev` greater than the cursor, in order. One extra row signals that there is more."""
     queries, params = [], []
     for name, table in TABLES.items():
         queries.append(
@@ -231,10 +232,11 @@ def _change(name: str, record: dict) -> dict:
 
 
 def _identity(conn: psycopg.Connection, cursor: int, known: str | None) -> tuple[str, bool]:
-    """El identificador de esta base y si el dispositivo tiene que empezar de cero.
+    """This database's identifier and whether the device has to start from scratch.
 
-    Pasa si conoce otra base o si trae un cursor que esta nunca entregó. Lo segundo quiere decir que la base volvió a
-    un punto anterior: se cambia el identificador, así se enteran también los dispositivos cuyo cursor no lo delata.
+    That happens if it knows another database or brings a cursor this one never handed out. The latter means the
+    database went back to an earlier point: the identifier is changed, so devices whose cursor does not reveal it find
+    out too.
     """
     (own,) = conn.execute("select id from server_identity").fetchone()
     if known is not None and known != own:
@@ -252,7 +254,7 @@ def sync(
     cursor: int,
     changes: list,
     server_id: str | None = None,
-    session_version: int | None = None,  # la de la sesión que pide; sin sesión no hay nada que comparar
+    session_version: int | None = None,  # the requesting session's; without a session there is nothing to compare
 ) -> dict:
     incoming, rejected = [], []
     for change in changes:
@@ -262,12 +264,12 @@ def sync(
             rejected.append(_rejection(change, str(reason)))
 
     with conn.transaction():
-        # Un pedido por dueño a la vez: así el orden de `rev` es el de confirmación y nadie saltea un cambio.
+        # One request per owner at a time: that way `rev` order is commit order and nobody skips a change.
         store.lock(conn, owner_id)
-        # mientras se esperaba el candado la cuenta pudo borrarse, suspenderse o cambiar de contraseña
+        # while waiting for the lock the account may have been deleted, suspended or had its password changed
         account = current_account(conn, owner_id, session_version)
         own, reset = _identity(conn, cursor, server_id)
-        if reset:  # sin aplicar nada: el dispositivo vuelve a mandar todo
+        if reset:  # nothing applied: the device sends everything again
             return {"serverId": own, "reset": True, "cursor": 0, "changes": [], "hasMore": False, "rejected": []}
         if not account.is_owner:
             incoming, denied = _without_owner_only(incoming)
@@ -279,14 +281,14 @@ def sync(
             reminders.plan_after_sync(conn, owner_id)
         if changed:
             state.update(_keep_sessions_with_sets(conn, owner_id))
-        # también sin cambios: repara lo que ya estaba roto o volvió a estarlo al restaurar la base
+        # even with no changes: repairs what was already broken or became so again when the database was restored
         state.update(_keep_routines_whole(conn, owner_id))
         found = _news(conn, owner_id, cursor)
 
     page = found[:PAGE_SIZE]
     listed = {(name, record["id"]) for name, _, record in page}
     news = [_change(name, record) for name, _, record in page]
-    # Quien mandó algo viejo recibe la versión del servidor, aunque su cursor ya la haya pasado.
+    # Whoever sent something stale gets the server's version, even if their cursor is already past it.
     news += [_change(key[0], state[key]) for key in stale if key not in listed]
     return {
         "serverId": own,

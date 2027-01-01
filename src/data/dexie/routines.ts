@@ -14,7 +14,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min)
 export function createRoutineRepo(db: GymDb): RoutineRepo {
   const buildTree = (routineId: string) => readTree(db, routineId)
 
-  /** Reescribe `position` como 0..n-1 en el orden recibido, tocando solo los que cambian. */
+  /** Rewrites `position` as 0..n-1 in the order received, touching only those that change. */
   async function renumber(ordered: RoutineItem[], stamp: string): Promise<void> {
     const changed = ordered
       .map((item, position) => ({ item, position }))
@@ -25,7 +25,7 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
     await trackPut(db, 'routineItems', changed)
   }
 
-  /** Apaga la rutina activa, si hay una, y la anota. */
+  /** Deactivates the active routine, if there is one, and records it. */
   async function deactivateAll(stamp: string): Promise<void> {
     const changed = (await db.routines.toArray()).filter(r => r.isActive).map(r => ({ ...r, isActive: false, updatedAt: stamp }))
     await db.routines.bulkPut(changed)
@@ -60,7 +60,7 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
         const routine = {
           id: newId(), name, formatVersion: 1 as const, isActive: true, activatedAt: at, createdAt: at, updatedAt: stamp,
           ...(durationWeeks !== undefined ? { durationWeeks } : {}),
-          // una rutina que usa semanas arranca con la 1 elegida
+          // a routine that uses weeks starts with week 1 chosen
           ...(lastWeek(durationWeeks, draft.days.flatMap(d => d.items.map(i => i.targetLoad))) > 0 ? { currentWeek: 1 } : {}),
         }
         const days: RoutineDay[] = []
@@ -135,7 +135,7 @@ export function createRoutineRepo(db: GymDb): RoutineRepo {
     remove: removeRoutine,
 
     async removeSaved(routineId) {
-      // se comprueba adentro: una sincronización puede cambiar las cosas con la confirmación abierta
+      // checked inside: a sync can change things while the confirmation is open
       return db.transaction('rw', [db.routines, db.routineDays, db.routineItems, db.sessions, db.outbox, db.meta], async () => {
         if (await findOpenSession(db)) throw new OpenSessionError()
         if ((await db.routines.get(routineId))?.isActive) return 'active'

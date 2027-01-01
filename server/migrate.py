@@ -1,6 +1,6 @@
-"""Corre las migraciones de db/migrations en orden: `python -m server.migrate`.
+"""Runs the migrations in db/migrations in order: `python -m server.migrate`.
 
-En local: `uv run --env-file .env.local python -m server.migrate`.
+Locally: `uv run --env-file .env.local python -m server.migrate`.
 """
 
 import os
@@ -13,21 +13,22 @@ from psycopg.conninfo import conninfo_to_dict
 from server.db import connect
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "db" / "migrations"
-# Sin el texto de `psycopg`: puede repetir partes de la dirección.
+# Without `psycopg`'s text: it may repeat parts of the address.
 UNREACHABLE = "No se pudo usar la base: revisá que esté andando y que la dirección sea la correcta."
-# Cuánto espera cada migración una tabla que la app está usando. Mientras espera, los pedidos nuevos hacen cola detrás.
+# How long each migration waits for a table the app is using. While it waits, new requests queue up behind it.
 LOCK_TIMEOUT = "5s"
 BUSY = "La base está ocupada: la migración que esperaba no se aplicó. Volvé a correr el comando en un rato."
 
 
 def migrate(url: str) -> list[str]:
-    """Aplica lo que falte, cada archivo en su transacción. Devuelve los nombres aplicados.
+    """Applies what is missing, each file in its own transaction. Returns the names applied.
 
-    Si una no consigue una tabla en `LOCK_TIMEOUT`, se deshace entera y sube `LockNotAvailable`; las anteriores quedan.
+    If one cannot get a table within `LOCK_TIMEOUT`, it is rolled back whole and `LockNotAvailable` propagates; the
+    earlier ones remain.
     """
     applied = []
     with connect(url) as conn:
-        conn.autocommit = True  # así cada `transaction()` confirma la suya
+        conn.autocommit = True  # so each `transaction()` commits its own
         conn.execute(
             "create table if not exists schema_migrations "
             "(name text primary key, applied_at timestamptz not null default now())"
@@ -37,7 +38,7 @@ def migrate(url: str) -> list[str]:
             if path.name in done:
                 continue
             with conn.transaction():
-                conn.execute("select set_config('lock_timeout', %s, true)", [LOCK_TIMEOUT])  # solo en esta transacción
+                conn.execute("select set_config('lock_timeout', %s, true)", [LOCK_TIMEOUT])  # only in this transaction
                 conn.execute(path.read_text(encoding="utf-8"))
                 conn.execute("insert into schema_migrations (name) values (%s)", [path.name])
             applied.append(path.name)
@@ -45,7 +46,7 @@ def migrate(url: str) -> list[str]:
 
 
 def database_url() -> str:
-    """La base de los comandos: la dirección sin pool y, si falta, la común."""
+    """The commands' database: the unpooled address and, if it is missing, the regular one."""
     url = os.environ.get("DATABASE_URL_UNPOOLED") or os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("Falta DATABASE_URL_UNPOOLED o DATABASE_URL.")
@@ -53,21 +54,21 @@ def database_url() -> str:
 
 
 def show_target(url: str) -> None:
-    """A dónde va el comando, sin la clave, para no tocar la base equivocada."""
+    """Where the command goes, without the password, so as not to touch the wrong database."""
     try:
         target = conninfo_to_dict(url)
     except psycopg.ProgrammingError:
         sys.exit("La dirección de la base está mal escrita.")
     host, dbname = target.get("host", "(local)"), target.get("dbname", "(la del usuario)")
-    # Con `@` o `/` sin codificar en la clave, un pedazo de ella cae en el servidor o en la base.
-    # Un servidor que empieza con `/` es la carpeta de un socket.
+    # With an unencoded `@` or `/` in the password, a piece of it lands in the host or in the database name.
+    # A host starting with `/` is a socket's folder.
     if "@" in host + dbname or "/" in dbname or ("/" in host and not host.startswith("/")):
         sys.exit("La dirección de la base está mal escrita: revisá los caracteres especiales de la clave.")
     print(f"Servidor: {host}\nBase: {dbname}", flush=True)
 
 
 def ask(prompt: str) -> str:
-    """Lo que se conteste; sin entrada, nada."""
+    """Whatever is answered; with no input, nothing."""
     try:
         return input(prompt).strip()
     except EOFError:
@@ -75,7 +76,7 @@ def ask(prompt: str) -> str:
 
 
 def confirm(question: str, yes: bool) -> None:
-    """Si no vino `--si`, pregunta. Sin un sí, corta acá."""
+    """If `--yes` was not given, asks. Without a yes, stops here."""
     if not yes and ask(f"{question} [s/N] ").lower() not in ("s", "si", "sí"):
         sys.exit("No se cambió nada.")
 
@@ -87,10 +88,10 @@ def confirm_target(url: str, question: str, yes: bool) -> None:
 
 def main(args: list[str]) -> None:
     url = database_url()
-    confirm_target(url, "¿Aplicar las migraciones acá?", "--si" in args)
+    confirm_target(url, "¿Aplicar las migraciones acá?", "--yes" in args)
     try:
         applied = migrate(url)
-    except psycopg.errors.LockNotAvailable:  # es un `OperationalError`: va antes
+    except psycopg.errors.LockNotAvailable:  # it is an `OperationalError`: it is caught first
         sys.exit(BUSY)
     except psycopg.OperationalError:
         sys.exit(UNREACHABLE)

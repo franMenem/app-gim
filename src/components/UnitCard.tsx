@@ -4,18 +4,18 @@ import { ExerciseCard, type ExerciseCardProps } from './ExerciseCard'
 
 type Props = {
   unit: Unit
-  /** Una entrada por ejercicio de la unidad, en el orden del grupo. */
+  /** One entry per exercise of the unit, in the group's order. */
   members: ExerciseCardProps[]
-  /** La unidad que contiene la serie que sigue: borde `accent`. */
+  /** The unit containing the next set: `accent` border. */
   highlighted: boolean
   expanded: boolean
-  /** Vuelta que se está haciendo y total de vueltas (solo para grupos). */
+  /** Round being done and total rounds (only for groups). */
   round: number
   rounds: number
   doneSets: number
   totalSets: number
   onExpand: () => void
-  /** Solo para superseries armadas en la sesión: las deshace. */
+  /** Only for supersets built during the session: it undoes them. */
   onSeparate?: () => void
   anchorRef?: (el: HTMLElement | null) => void
 }

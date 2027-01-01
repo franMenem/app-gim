@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { backupFileName, validateBackup, validateBackupText, type BackupV1 } from './backup'
-import mainBackup from './fixtures/respaldo-main.json'
-import shared from './fixtures/validacion.json'
+import mainBackup from './fixtures/main-backup.json'
+import shared from './fixtures/validation.json'
 
 const stamp = { createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z' }
 
@@ -82,18 +82,18 @@ const NEWER = 'Este respaldo es de una versión más nueva de la app. Actualizal
 const DAMAGED = 'El respaldo está incompleto o dañado. No se cambió nada.'
 
 describe('validateBackup', () => {
-  test('acepta un respaldo válido (también después de pasar por JSON) y cuenta rutinas, sesiones y series', () => {
+  test('accepts a valid backup (also after a JSON round trip) and counts routines, sessions and sets', () => {
     const result = validateBackup(JSON.parse(JSON.stringify(validBackup())))
     expect(result).toEqual({ ok: true, backup: validBackup(), counts: { routines: 1, sessions: 2, sets: 2 } })
   })
 
-  test('una sesión terminada puede apuntar a una rutina que ya no existe (se conservan al borrar rutinas)', () => {
+  test('a finished session can point to a routine that no longer exists (they are kept when routines are deleted)', () => {
     const backup = validBackup()
     backup.sessions[0] = { ...backup.sessions[0], routineId: 'borrada', dayId: 'borrado' }
     expect(validateBackup(JSON.parse(JSON.stringify(backup))).ok).toBe(true)
   })
 
-  test('acepta un respaldo vacío', () => {
+  test('accepts an empty backup', () => {
     const empty: BackupV1 = {
       ...validBackup(), routines: [], routineDays: [], routineItems: [], sessions: [], setLogs: [], exerciseMaxes: [], reminders: [], reminderLogs: [],
       foodEntries: [], customFoods: [], calorieGoals: [], waterLogs: [], waterGoals: [],
@@ -101,107 +101,107 @@ describe('validateBackup', () => {
     expect(validateBackup(empty)).toEqual({ ok: true, backup: empty, counts: { routines: 0, sessions: 0, sets: 0 } })
   })
 
-  test('acepta un respaldo sin las listas de avisos (anterior a ellos)', () => {
+  test('accepts a backup without the reminder lists (made before reminders existed)', () => {
     const { reminders: _r, reminderLogs: _l, ...old } = validBackup()
     expect(validateBackup(old).ok).toBe(true)
   })
 
   test.each([
-    ['texto que no es JSON', parse('texto que no es JSON'), NOT_BACKUP],
+    ['text that is not JSON', parse('texto que no es JSON'), NOT_BACKUP],
     ['{"app":"otra"}', parse('{"app":"otra"}'), NOT_BACKUP],
-    ['un arreglo', [], NOT_BACKUP],
+    ['an array', [], NOT_BACKUP],
     ['null', null, NOT_BACKUP],
-    ['un número', 42, NOT_BACKUP],
+    ['a number', 42, NOT_BACKUP],
     ['{"app":"app-gimnasio","version":2}', parse('{"app":"app-gimnasio","version":2}'), NEWER],
-    ['un respaldo de versión 7 completo', mutate(b => { b.version = 7 }), NEWER],
-    ['versión ausente', mutate(b => { delete b.version }), DAMAGED],
-    ['versión 0', mutate(b => { b.version = 0 }), DAMAGED],
-    ['versión como texto', mutate(b => { b.version = '1' }), DAMAGED],
-    ['respaldo con una sesión sin id', mutate(b => { delete b.sessions[0].id }), DAMAGED],
-    ['respaldo sin la tabla de series', mutate(b => { delete b.setLogs }), DAMAGED],
-    ['tabla que no es arreglo', mutate(b => { b.routines = {} }), DAMAGED],
-    ['exportedAt ausente', mutate(b => { delete b.exportedAt }), DAMAGED],
-    ['fila que no es objeto', mutate(b => { b.routineDays = [null] }), DAMAGED],
-    ['ejercicio con series en texto', mutate(b => { b.routineItems[0].sets = '4' }), DAMAGED],
-    ['ejercicio sin alternativas', mutate(b => { delete b.routineItems[0].alternatives }), DAMAGED],
-    ['alternativa sin nombre', mutate(b => { b.routineItems[0].alternatives = [{ note: 'x' }] }), DAMAGED],
-    ['campo opcional con null', mutate(b => { b.sessions[0].heelPain = null }), DAMAGED],
-    ['sesión sin overrides', mutate(b => { delete b.sessions[0].overrides }), DAMAGED],
-    ['overrides.joins mal formado', mutate(b => { b.sessions[0].overrides.joins = ['i1'] }), DAMAGED],
-    ['serie sin hora', mutate(b => { delete b.setLogs[0].doneAt }), DAMAGED],
-    ['rutina con isActive en texto', mutate(b => { b.routines[0].isActive = 'si' }), DAMAGED],
-    ['ids repetidos en una tabla', mutate(b => { b.setLogs[1].id = 'l1' }), DAMAGED],
-    ['dos sesiones abiertas', mutate(b => { delete b.sessions[0].finishedAt }), DAMAGED],
-    ['exportedAt con una fecha que no existe', mutate(b => { b.exportedAt = 'ayer' }), DAMAGED],
-    ['rutina con createdAt inválido', mutate(b => { b.routines[0].createdAt = 'nunca' }), DAMAGED],
-    ['rutina con activatedAt inválido', mutate(b => { b.routines[0].activatedAt = '31/02/2026' }), DAMAGED],
-    ['día con updatedAt inválido', mutate(b => { b.routineDays[0].updatedAt = '' }), DAMAGED],
-    ['ejercicio con createdAt inválido', mutate(b => { b.routineItems[0].createdAt = 'xx' }), DAMAGED],
-    ['sesión con startedAt inválido', mutate(b => { b.sessions[0].startedAt = 'xx' }), DAMAGED],
-    ['sesión con finishedAt inválido', mutate(b => { b.sessions[0].finishedAt = 'xx' }), DAMAGED],
-    ['serie con doneAt inválido', mutate(b => { b.setLogs[0].doneAt = 'xx' }), DAMAGED],
-    ['serie con createdAt inválido', mutate(b => { b.setLogs[1].createdAt = 'xx' }), DAMAGED],
-    ['sesión abierta de una rutina que no está en el respaldo', mutate(b => { b.sessions[1].routineId = 'otra' }), DAMAGED],
-    ['sesión abierta de un día que no está en el respaldo', mutate(b => { b.sessions[1].dayId = 'otro' }), DAMAGED],
-    ['sesión abierta con un día de otra rutina', mutate(b => {
+    ['a complete version 7 backup', mutate(b => { b.version = 7 }), NEWER],
+    ['missing version', mutate(b => { delete b.version }), DAMAGED],
+    ['version 0', mutate(b => { b.version = 0 }), DAMAGED],
+    ['version as text', mutate(b => { b.version = '1' }), DAMAGED],
+    ['backup with a session without id', mutate(b => { delete b.sessions[0].id }), DAMAGED],
+    ['backup without the sets table', mutate(b => { delete b.setLogs }), DAMAGED],
+    ['a table that is not an array', mutate(b => { b.routines = {} }), DAMAGED],
+    ['missing exportedAt', mutate(b => { delete b.exportedAt }), DAMAGED],
+    ['a row that is not an object', mutate(b => { b.routineDays = [null] }), DAMAGED],
+    ['exercise with sets as text', mutate(b => { b.routineItems[0].sets = '4' }), DAMAGED],
+    ['exercise without alternatives', mutate(b => { delete b.routineItems[0].alternatives }), DAMAGED],
+    ['alternative without a name', mutate(b => { b.routineItems[0].alternatives = [{ note: 'x' }] }), DAMAGED],
+    ['optional field with null', mutate(b => { b.sessions[0].heelPain = null }), DAMAGED],
+    ['session without overrides', mutate(b => { delete b.sessions[0].overrides }), DAMAGED],
+    ['malformed overrides.joins', mutate(b => { b.sessions[0].overrides.joins = ['i1'] }), DAMAGED],
+    ['set without a time', mutate(b => { delete b.setLogs[0].doneAt }), DAMAGED],
+    ['routine with isActive as text', mutate(b => { b.routines[0].isActive = 'si' }), DAMAGED],
+    ['repeated ids in a table', mutate(b => { b.setLogs[1].id = 'l1' }), DAMAGED],
+    ['two open sessions', mutate(b => { delete b.sessions[0].finishedAt }), DAMAGED],
+    ['exportedAt with a date that does not exist', mutate(b => { b.exportedAt = 'ayer' }), DAMAGED],
+    ['routine with invalid createdAt', mutate(b => { b.routines[0].createdAt = 'nunca' }), DAMAGED],
+    ['routine with invalid activatedAt', mutate(b => { b.routines[0].activatedAt = '31/02/2026' }), DAMAGED],
+    ['day with invalid updatedAt', mutate(b => { b.routineDays[0].updatedAt = '' }), DAMAGED],
+    ['exercise with invalid createdAt', mutate(b => { b.routineItems[0].createdAt = 'xx' }), DAMAGED],
+    ['session with invalid startedAt', mutate(b => { b.sessions[0].startedAt = 'xx' }), DAMAGED],
+    ['session with invalid finishedAt', mutate(b => { b.sessions[0].finishedAt = 'xx' }), DAMAGED],
+    ['set with invalid doneAt', mutate(b => { b.setLogs[0].doneAt = 'xx' }), DAMAGED],
+    ['set with invalid createdAt', mutate(b => { b.setLogs[1].createdAt = 'xx' }), DAMAGED],
+    ['open session of a routine that is not in the backup', mutate(b => { b.sessions[1].routineId = 'otra' }), DAMAGED],
+    ['open session of a day that is not in the backup', mutate(b => { b.sessions[1].dayId = 'otro' }), DAMAGED],
+    ['open session with a day of another routine', mutate(b => {
       b.routines.push({ ...b.routines[0], id: 'r2', isActive: false })
       b.routineDays.push({ ...b.routineDays[0], id: 'd2', routineId: 'r2' })
       b.sessions[1].dayId = 'd2'
     }), DAMAGED],
-    ['tabla de RM que no es arreglo', mutate(b => { b.exerciseMaxes = null }), DAMAGED],
-    ['RM sin peso', mutate(b => { delete b.exerciseMaxes[0].weightKg }), DAMAGED],
-    ['RM sin clave de ejercicio', mutate(b => { delete b.exerciseMaxes[0].exerciseKey }), DAMAGED],
-    ['RM sin origen', mutate(b => { delete b.exerciseMaxes[0].source }), DAMAGED],
-    ['RM sin fecha', mutate(b => { delete b.exerciseMaxes[0].setAt }), DAMAGED],
-    ['dos RM con el mismo id', mutate(b => { b.exerciseMaxes.push(b.exerciseMaxes[0]) }), DAMAGED],
-    ['tabla de comida que no es arreglo', mutate(b => { b.foodEntries = null }), DAMAGED],
-    ['alimentos propios que no son arreglo', mutate(b => { b.customFoods = {} }), DAMAGED],
-    ['anotación sin día', mutate(b => { delete b.foodEntries[0].day }), DAMAGED],
-    ['anotación sin comida', mutate(b => { delete b.foodEntries[0].meal }), DAMAGED],
-    ['anotación sin alimento', mutate(b => { delete b.foodEntries[0].foodId }), DAMAGED],
-    ['anotación sin nombre', mutate(b => { delete b.foodEntries[0].name }), DAMAGED],
-    ['anotación sin gramos', mutate(b => { delete b.foodEntries[0].grams }), DAMAGED],
-    ['anotación sin calorías', mutate(b => { delete b.foodEntries[0].kcalPer100 }), DAMAGED],
-    ['anotación sin medida', mutate(b => { delete b.foodEntries[0].measure }), DAMAGED],
-    ['nombre de unidad que no es texto', mutate(b => { b.foodEntries[1].unitName = 2 }), DAMAGED],
-    ['alimento propio sin base', mutate(b => { delete b.customFoods[0].basis }), DAMAGED],
-    ['alimento propio sin calorías', mutate(b => { delete b.customFoods[0].kcal }), DAMAGED],
-    ['objetivo sin día', mutate(b => { delete b.calorieGoals[0].day }), DAMAGED],
-    ['dos anotaciones con el mismo id', mutate(b => { b.foodEntries.push(b.foodEntries[0]) }), DAMAGED],
-    ['dos objetivos del mismo día', mutate(b => { b.calorieGoals.push(b.calorieGoals[0]) }), DAMAGED],
-    ['vaso sin ml', mutate(b => { delete b.waterLogs[0].ml }), DAMAGED],
-    ['vaso de 0 ml', mutate(b => { b.waterLogs[0].ml = 0 }), DAMAGED],
-    ['vaso sin día', mutate(b => { delete b.waterLogs[0].day }), DAMAGED],
-    ['tamaño de vaso en 0', mutate(b => { b.waterGoals[0].glassMl = 0 }), DAMAGED],
-    ['dos objetivos de agua del mismo día', mutate(b => { b.waterGoals.push(b.waterGoals[1]) }), DAMAGED],
-    ['dos rutinas activas', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
-    ['avisos que no son un arreglo', mutate(b => { b.reminders = {} }), DAMAGED],
-    ['lo tomado en null', mutate(b => { b.reminderLogs = null }), DAMAGED],
-    ['aviso sin isActive', mutate(b => { delete b.reminders[0].isActive }), DAMAGED],
-    ['lo tomado sin aviso', mutate(b => { delete b.reminderLogs[0].reminderId }), DAMAGED],
-    ['avisos con el id repetido', mutate(b => { b.reminders.push(b.reminders[0]) }), DAMAGED],
-  ])('rechaza %s', (_label, input, message) => {
+    ['1RM table that is not an array', mutate(b => { b.exerciseMaxes = null }), DAMAGED],
+    ['1RM without weight', mutate(b => { delete b.exerciseMaxes[0].weightKg }), DAMAGED],
+    ['1RM without exercise key', mutate(b => { delete b.exerciseMaxes[0].exerciseKey }), DAMAGED],
+    ['1RM without source', mutate(b => { delete b.exerciseMaxes[0].source }), DAMAGED],
+    ['1RM without date', mutate(b => { delete b.exerciseMaxes[0].setAt }), DAMAGED],
+    ['two 1RMs with the same id', mutate(b => { b.exerciseMaxes.push(b.exerciseMaxes[0]) }), DAMAGED],
+    ['food table that is not an array', mutate(b => { b.foodEntries = null }), DAMAGED],
+    ['custom foods that are not an array', mutate(b => { b.customFoods = {} }), DAMAGED],
+    ['entry without a day', mutate(b => { delete b.foodEntries[0].day }), DAMAGED],
+    ['entry without a meal', mutate(b => { delete b.foodEntries[0].meal }), DAMAGED],
+    ['entry without a food', mutate(b => { delete b.foodEntries[0].foodId }), DAMAGED],
+    ['entry without a name', mutate(b => { delete b.foodEntries[0].name }), DAMAGED],
+    ['entry without grams', mutate(b => { delete b.foodEntries[0].grams }), DAMAGED],
+    ['entry without calories', mutate(b => { delete b.foodEntries[0].kcalPer100 }), DAMAGED],
+    ['entry without a measure', mutate(b => { delete b.foodEntries[0].measure }), DAMAGED],
+    ['unit name that is not text', mutate(b => { b.foodEntries[1].unitName = 2 }), DAMAGED],
+    ['custom food without basis', mutate(b => { delete b.customFoods[0].basis }), DAMAGED],
+    ['custom food without calories', mutate(b => { delete b.customFoods[0].kcal }), DAMAGED],
+    ['goal without a day', mutate(b => { delete b.calorieGoals[0].day }), DAMAGED],
+    ['two entries with the same id', mutate(b => { b.foodEntries.push(b.foodEntries[0]) }), DAMAGED],
+    ['two goals for the same day', mutate(b => { b.calorieGoals.push(b.calorieGoals[0]) }), DAMAGED],
+    ['glass without ml', mutate(b => { delete b.waterLogs[0].ml }), DAMAGED],
+    ['glass of 0 ml', mutate(b => { b.waterLogs[0].ml = 0 }), DAMAGED],
+    ['glass without a day', mutate(b => { delete b.waterLogs[0].day }), DAMAGED],
+    ['glass size 0', mutate(b => { b.waterGoals[0].glassMl = 0 }), DAMAGED],
+    ['two water goals for the same day', mutate(b => { b.waterGoals.push(b.waterGoals[1]) }), DAMAGED],
+    ['two active routines', mutate(b => { b.routines.push({ ...b.routines[0], id: 'r2' }) }), DAMAGED],
+    ['reminders that are not an array', mutate(b => { b.reminders = {} }), DAMAGED],
+    ['taken logs set to null', mutate(b => { b.reminderLogs = null }), DAMAGED],
+    ['reminder without isActive', mutate(b => { delete b.reminders[0].isActive }), DAMAGED],
+    ['taken log without a reminder', mutate(b => { delete b.reminderLogs[0].reminderId }), DAMAGED],
+    ['reminders with a repeated id', mutate(b => { b.reminders.push(b.reminders[0]) }), DAMAGED],
+  ])('rejects %s', (_label, input, message) => {
     expect(validateBackup(input)).toEqual({ ok: false, message })
   })
 })
 
-test('un respaldo sin la tabla de RM vale: es de antes de que existieran', () => {
+test('a backup without the 1RM table is valid: it predates that table', () => {
   expect(validateBackup(mutate(b => { delete b.exerciseMaxes })).ok).toBe(true)
 })
 
-test('un respaldo sin la tabla de nombres anteriores vale: es de antes de que existiera', () => {
+test('a backup without the previous names table is valid: it predates that table', () => {
   expect(validateBackup(mutate(b => { delete b.exerciseAliases })).ok).toBe(true)
 })
 
-test.each(['id', 'fromName', 'toName', 'renamedAt'])('rechaza un nombre anterior sin %s', field => {
+test.each(['id', 'fromName', 'toName', 'renamedAt'])('rejects a previous name without %s', field => {
   expect(validateBackup(mutate(b => { delete b.exerciseAliases[0][field] })).ok).toBe(false)
 })
 
-test.each(['reminderPlans', 'stockEvents'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+test.each(['reminderPlans', 'stockEvents'])('a backup without the %s table is valid: it predates that table', table => {
   expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
 })
 
-test('un aviso con horas extra puede no llevar la cuenta, y una toma vieja no tiene dosis', () => {
+test('a reminder with extra times may leave out the stock tracking, and an old dose has no amount', () => {
   expect(validateBackup(mutate(b => {
     delete b.reminderPlans[0].unit
     delete b.reminderPlans[0].dose
@@ -211,27 +211,27 @@ test('un aviso con horas extra puede no llevar la cuenta, y una toma vieja no ti
   })).ok).toBe(true)
 })
 
-test.each([{ slot: 'b' }, { time: '21:00' }, { slot: 'b', time: '9:00' }, { slot: 1, time: '21:00' }, null, '21:00'])('rechaza una hora extra mal formada: %j', extra => {
+test.each([{ slot: 'b' }, { time: '21:00' }, { slot: 'b', time: '9:00' }, { slot: 1, time: '21:00' }, null, '21:00'])('rejects a malformed extra time: %j', extra => {
   expect(validateBackup(mutate(b => { b.reminderPlans[0].moreTimes = [extra] })).ok).toBe(false)
 })
 
-test.each(['manual', 'ia', 'pdf'])('un análisis con origen %s vale', source => {
+test.each(['manual', 'ia', 'pdf'])('a lab report with source %s is valid', source => {
   expect(validateBackup(mutate(b => { b.labReports[0].source = source })).ok).toBe(true)
 })
 
-test('un análisis con un origen desconocido no vale', () => {
+test('a lab report with an unknown source is not valid', () => {
   expect(validateBackup(mutate(b => { b.labReports[0].source = 'foto' })).ok).toBe(false)
 })
 
-test('el origen de un RM es texto, para poder sumar valores', () => {
+test('the source of a 1RM is free text, so that new values can be added', () => {
   expect(validateBackup(mutate(b => { b.exerciseMaxes[0].source = 'medido' })).ok).toBe(true)
 })
 
-test.each(['foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals'])('un respaldo sin la tabla %s vale: es de antes de que existiera', table => {
+test.each(['foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals'])('a backup without the %s table is valid: it predates that table', table => {
   expect(validateBackup(mutate(b => { delete b[table] })).ok).toBe(true)
 })
 
-test('la comida, la medida y la base son texto, para poder sumar valores', () => {
+test('the meal, the measure and the basis are free text, so that new values can be added', () => {
   expect(validateBackup(mutate(b => {
     b.foodEntries[0].meal = 'brunch'
     b.foodEntries[0].measure = 'oz'
@@ -240,27 +240,27 @@ test('la comida, la medida y la base son texto, para poder sumar valores', () =>
   })).ok).toBe(true)
 })
 
-// La misma lista la recorre `server/tests/test_validacion.py`: el respaldo y el servidor aceptan lo mismo.
-describe.each(Object.entries(shared))('lo mismo que el servidor: %s', (_kind, { campos, validos, invalidos }) => {
-  const fields = Object.entries(campos).flatMap(([table, names]) => (names as string[]).map(field => [table, field]))
+// `server/tests/test_validation.py` goes through the same list: the backup and the server accept the same things.
+describe.each(Object.entries(shared))('same as the server: %s', (_kind, { campos: fieldNames, validos: valid, invalidos: invalid }) => {
+  const fields = Object.entries(fieldNames).flatMap(([table, names]) => (names as string[]).map(field => [table, field]))
   test.each(fields)('%s.%s', (table, field) => {
     const withValue = (value: unknown) => mutate(b => {
       b[table][0][field] = value
-      // dos sesiones abiertas harían fallar el respaldo por otra razón
+      // two open sessions would make the backup fail for a different reason
       if (field === 'finishedAt') b.sessions[1].finishedAt = b.sessions[1].startedAt
     })
-    for (const value of validos) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, true])
-    for (const value of invalidos) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, false])
+    for (const value of valid) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, true])
+    for (const value of invalid) expect([value, validateBackup(withValue(value)).ok]).toEqual([value, false])
   })
 })
 
-test('un respaldo hecho con la versión publicada de la app (rama main) sigue entrando', () => {
+test('a backup made with the released version of the app (main branch) still imports', () => {
   const result = validateBackupText(JSON.stringify(mainBackup))
   expect(result.ok && result.counts).toEqual({ routines: 1, sessions: 2, sets: 2 })
 })
 
 describe('validateBackupText', () => {
-  test('lee el texto del archivo y valida; si no es JSON dice que no es un respaldo', () => {
+  test('reads the file text and validates it; if it is not JSON, says it is not a backup', () => {
     expect(validateBackupText('texto que no es JSON')).toEqual({ ok: false, message: NOT_BACKUP })
     expect(validateBackupText('')).toEqual({ ok: false, message: NOT_BACKUP })
     expect(validateBackupText('nombre,ejercicio\r\nLunes,Squat')).toEqual({ ok: false, message: NOT_BACKUP })
@@ -268,28 +268,28 @@ describe('validateBackupText', () => {
     expect(ok.ok && ok.counts).toEqual({ routines: 1, sessions: 2, sets: 2 })
   })
 
-  test('tolera un BOM al inicio', () => {
+  test('tolerates a BOM at the start', () => {
     expect(validateBackupText('﻿' + JSON.stringify(validBackup())).ok).toBe(true)
   })
 })
 
 describe('backupFileName', () => {
-  test('respaldo-gimnasio-AAAA-MM-DD.json con la fecha local', () => {
+  test('respaldo-gimnasio-YYYY-MM-DD.json with the local date', () => {
     expect(backupFileName(new Date(2026, 9, 21, 8, 30))).toBe('respaldo-gimnasio-2026-10-21.json')
     expect(backupFileName(new Date(2026, 0, 5, 23, 59))).toBe('respaldo-gimnasio-2026-01-05.json')
   })
 })
 
-describe('la dieta en el respaldo', () => {
+describe('the diet in the backup', () => {
   const withDay = (change: (day: Record<string, any>) => void) => mutate((b) => change(b.dietDays[0]))
   const ok = (json: unknown) => validateBackup(json).ok
   const items = (day: Record<string, any>) => day.meals.breakfast[0].items
 
-  test('un respaldo anterior no trae ninguna de las tres tablas', () => {
+  test('an earlier backup has none of the three tables', () => {
     expect(ok(mutate((b) => { delete b.dietDays; delete b.dietNotes; delete b.foodMarks }))).toBe(true)
   })
 
-  test('acepta textos y cantidades por encima de los topes de pantalla, y una lista de días vacía o completa', () => {
+  test('accepts texts and amounts above the screen limits, and an empty or full list of weekdays', () => {
     expect(ok(withDay((d) => {
       d.name = 'x'.repeat(200)
       d.weekdays = [1, 2, 3, 4, 5, 6, 7]
@@ -299,43 +299,43 @@ describe('la dieta en el respaldo', () => {
   })
 
   test.each<[string, (day: Record<string, any>) => void]>([
-    ['un renglón con solo parte de la cantidad', (d) => { delete items(d)[0].measure }],
-    ['gramos sin alimento', (d) => { items(d)[1].grams = 10 }],
-    ['unidades en un renglón sin cantidad', (d) => { items(d)[1].units = 1 }],
-    ['gramos en cero', (d) => { items(d)[0].grams = 0 }],
-    ['kcal negativas', (d) => { items(d)[0].kcalPer100 = -1 }],
-    ['un renglón sin id', (d) => { delete items(d)[1].id }],
-    ['una opción sin renglones', (d) => { delete d.meals.breakfast[0].items }],
-    ['un día de semana 8', (d) => { d.weekdays = [8] }],
-    ['un día repetido', (d) => { d.weekdays = [2, 2] }],
-    ['sin comidas', (d) => { delete d.meals }],
-  ])('rechaza %s', (_name, change) => {
+    ['a line with only part of the quantity', (d) => { delete items(d)[0].measure }],
+    ['grams without a food', (d) => { items(d)[1].grams = 10 }],
+    ['units on a line without a quantity', (d) => { items(d)[1].units = 1 }],
+    ['zero grams', (d) => { items(d)[0].grams = 0 }],
+    ['negative kcal', (d) => { items(d)[0].kcalPer100 = -1 }],
+    ['a line without id', (d) => { delete items(d)[1].id }],
+    ['an option without lines', (d) => { delete d.meals.breakfast[0].items }],
+    ['a weekday 8', (d) => { d.weekdays = [8] }],
+    ['a repeated day', (d) => { d.weekdays = [2, 2] }],
+    ['without meals', (d) => { delete d.meals }],
+  ])('rejects %s', (_name, change) => {
     expect(ok(withDay(change))).toBe(false)
   })
 })
 
-describe('las carreras en el respaldo', () => {
+describe('runs in the backup', () => {
   const ok = (json: unknown) => validateBackup(json).ok
   const withRun = (change: (run: Record<string, any>) => void) => mutate((b) => change(b.runs[1]))
 
-  test('un respaldo anterior no las trae', () => {
+  test('an earlier backup does not include them', () => {
     expect(ok(mutate((b) => { delete b.runs }))).toBe(true)
   })
 
-  test('acepta más de cien pasadas: los topes de pantalla no van acá', () => {
+  test('accepts more than a hundred intervals: the screen limits do not apply here', () => {
     expect(ok(withRun((r) => { r.intervals = Array.from({ length: 101 }, () => ({ distanceMeters: 100 })) }))).toBe(true)
   })
 
   test.each<[string, (run: Record<string, any>) => void]>([
-    ['una lista de pasadas vacía', (r) => { r.intervals = [] }],
-    ['pasadas que no son una lista', (r) => { r.intervals = {} }],
-    ['una pasada que no es un objeto', (r) => { r.intervals = [400] }],
-    ['metros con decimales', (r) => { r.intervals[0].distanceMeters = 1.5 }],
-    ['segundos como texto', (r) => { r.intervals[0].durationSeconds = '105' }],
-    ['un null adentro', (r) => { r.intervals[0].distanceMeters = null }],
-    ['un día que no existe', (r) => { r.day = '2026-02-30' }],
-    ['sin nombre', (r) => { delete r.name }],
-  ])('rechaza %s', (_name, change) => {
+    ['an empty list of intervals', (r) => { r.intervals = [] }],
+    ['intervals that are not a list', (r) => { r.intervals = {} }],
+    ['an interval that is not an object', (r) => { r.intervals = [400] }],
+    ['meters with decimals', (r) => { r.intervals[0].distanceMeters = 1.5 }],
+    ['seconds as text', (r) => { r.intervals[0].durationSeconds = '105' }],
+    ['a null inside', (r) => { r.intervals[0].distanceMeters = null }],
+    ['a day that does not exist', (r) => { r.day = '2026-02-30' }],
+    ['without a name', (r) => { delete r.name }],
+  ])('rejects %s', (_name, change) => {
     expect(ok(withRun(change))).toBe(false)
   })
 })

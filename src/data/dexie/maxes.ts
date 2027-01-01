@@ -8,14 +8,14 @@ import { readNames } from './aliases'
 import type { ExerciseMax } from '../../domain/types'
 
 export function createMaxRepo(db: GymDb): MaxRepo {
-  /** Los de todos los nombres que tuvo el ejercicio, el vigente primero. */
+  /** Those of all the names the exercise had, the current one first. */
   const forExercise = async (key: string) => {
     const keys = (await readNames(db)).keysOf(key)
     return (await db.exerciseMaxes.where('exerciseKey').anyOf(keys).toArray()).sort(newestFirst)
   }
 
   return {
-    // con la clave final: así los de nombres juntados cuentan como del mismo ejercicio
+    // with the final key: that way those of merged names count as the same exercise
     async list() {
       const names = await readNames(db)
       return (await db.exerciseMaxes.toArray()).map(row => ({ ...row, exerciseKey: names.keyOf(row.exerciseKey) }))

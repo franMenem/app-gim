@@ -1,4 +1,4 @@
-/** Interruptor de 52 × 44: el área que se toca es más alta que el dibujo. */
+/** 52 × 44 switch: the tappable area is taller than the drawing. */
 export function Switch({ label, checked, disabled, onClick }: {
   label: string
   checked: boolean

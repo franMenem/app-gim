@@ -1,4 +1,4 @@
-/** Cuándo sincronizar. Nada de esto bloquea una pantalla: las corridas van por detrás. */
+/** When to sync. None of this blocks a screen: runs go in the background. */
 import { readNotes } from './outbox'
 import { liveQuery } from 'dexie'
 import type { GymDb } from '../db'
@@ -7,7 +7,7 @@ import type { SyncedTable } from './track'
 
 const AFTER_CHANGE_MS = 5_000
 const RETRY_MS = [10_000, 30_000, 120_000, 300_000]
-/** Sus cambios no esperan, tampoco los borrados. */
+/** Their changes do not wait, deletions included. */
 const URGENT: ReadonlySet<SyncedTable> = new Set([
   'reminders', 'reminderLogs', 'reminderPlans', 'stockEvents', 'foodEntries', 'customFoods', 'calorieGoals', 'waterLogs', 'waterGoals',
   'dietDays', 'dietNotes', 'foodMarks', 'runs', 'injuries', 'bodyWeights', 'bodyweightExercises', 'labReports',
@@ -34,15 +34,15 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
     }
     if (stopped) return
     if (outcome === 'offline' || outcome === 'server_error') {
-      if (retry !== undefined) return // ya hay uno en espera
+      if (retry !== undefined) return // there is already one waiting
       retry = setTimeout(() => {
         retry = undefined
-        // escondida no reintenta: al volver a verse sincroniza igual
+        // while hidden it does not retry: on becoming visible again it syncs anyway
         if (document.visibilityState !== 'hidden') void run()
       }, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)])
       failures++
     } else {
-      // salió bien, o hace falta que alguien haga algo (la contraseña, actualizar la app): no se insiste
+      // it worked, or someone needs to do something (the password, updating the app): it does not insist
       cancelRetry()
       failures = 0
     }
@@ -57,19 +57,20 @@ export function startScheduler(sync: () => Promise<SyncOutcome>, db: GymDb): () 
     void run()
   }
 
-  // Lo nuevo por subir: cada anotación tiene un `token` propio. Lo apartado no cuenta.
+  // What is new to upload: each record has its own `token`. What is set aside does not count.
   let seen: Set<string> | undefined
   const subscription = liveQuery(async () => {
     const waiting = (await readNotes(db)).filter(o => o.blocked === undefined)
     const sessions = await db.sessions.bulkGet(waiting.filter(o => o.table === 'sessions').map(o => o.id))
     const finished = new Set(sessions.filter(s => s?.finishedAt).map(s => s!.id))
-    // una sesión terminada, los avisos y la comida: se suele bloquear el teléfono enseguida, y ahí iOS frena la app
+    // a finished session, reminders and food: the phone is usually locked right after, and that is when iOS
+    // throttles the app
     return waiting.map(o => ({ token: o.token, urgent: URGENT.has(o.table) || (o.table === 'sessions' && finished.has(o.id)) }))
   }).subscribe({
     next: waiting => {
       const before = seen
       seen = new Set(waiting.map(o => o.token))
-      // la corrida del arranque sale recién acá: así nada anotado antes de mirar queda sin subir
+      // the startup run goes out only here: that way nothing recorded before looking is left not uploaded
       if (!before) return void run()
       const fresh = waiting.filter(o => !before.has(o.token))
       if (fresh.length === 0) return

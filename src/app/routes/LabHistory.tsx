@@ -1,4 +1,4 @@
-/** Un resultado en el tiempo: el gráfico y todas sus mediciones. */
+/** A result over time: the chart and all its measurements. */
 import { useLocation, useParams } from 'react-router-dom'
 import { warnBox } from '../../components/accountStyles'
 import { LabChart, labKey, labShapes, ShapeMark, type LabShape } from '../../components/labs/LabChart'
@@ -14,7 +14,7 @@ import { groupOf, STATUS_LABEL } from '../../domain/labs/status'
 const sectionTitle = 'm-0 font-display text-[15px] font-semibold uppercase tracking-[0.09em] text-muted'
 export const RESULT_GONE = 'Ese resultado ya no está en este análisis.'
 
-/** Por qué no se unen ni se restan; nada si son todas del mismo laboratorio o hay un solo análisis. */
+/** Why they are not joined or subtracted; nothing if they are all from the same lab or there is a single report. */
 function labsNote(list: Measurement[]): string | null {
   if (new Set(list.map((m) => m.report.id)).size < 2) return null
   const labs = new Set(list.map(labKey))
@@ -24,11 +24,11 @@ function labsNote(list: Measurement[]): string | null {
 
 export function LabHistory() {
   useFromTop()
-  const { id, resultado } = useParams()
+  const { id, resultId } = useParams()
   const fromDetail = !!(useLocation().state as { fromDetail?: boolean } | null)?.fromDetail
   const report = useLabReport(id)
   const reports = useLabReports()
-  const target = report?.results.find((r) => r.id === resultado)
+  const target = report?.results.find((r) => r.id === resultId)
   const list = report && target && reports ? measurements(reports, target) : undefined
   const back = report === null ? '/analisis' : `/analisis/${id}`
 

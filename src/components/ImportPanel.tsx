@@ -12,7 +12,7 @@ type Chosen =
 
 const DURATION_ERROR = 'La duración tiene que ser un número entero de semanas, 1 o más.'
 
-/** Duración en semanas: vacío = sin duración; si no es un entero ≥ 1, `invalid`. */
+/** Duration in weeks: empty = no duration; if it is not an integer ≥ 1, `invalid`. */
 function parseWeeks(text: string): { weeks?: number; invalid?: boolean } {
   const trimmed = text.trim()
   if (trimmed === '') return {}
@@ -42,7 +42,7 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
       setChosen({ fileName: file.name, errors: [{ message }] })
       return
     } finally {
-      input.value = '' // permite volver a elegir el mismo archivo después de corregirlo
+      input.value = '' // allows choosing the same file again after fixing it
     }
     const result = parseRoutineCsv(text)
     if (result.ok) {
@@ -71,12 +71,12 @@ export function ImportPanel({ blocked, blockedNoteId }: { blocked: boolean; bloc
   const parsedWeeks = parseWeeks(weeksText)
 
   return (
-    <section className="flex flex-col gap-2.5" aria-labelledby="importar-titulo">
+    <section className="flex flex-col gap-2.5" aria-labelledby="import-title">
       <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 pb-6 pt-9 text-center">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none stroke-accent">
           <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
         </svg>
-        <h2 id="importar-titulo" className="m-0 mt-1 text-[19px] font-bold">Elegí el archivo de tu rutina</h2>
+        <h2 id="import-title" className="m-0 mt-1 text-[19px] font-bold">Elegí el archivo de tu rutina</h2>
         <p className="m-0 text-[15px] text-muted">Es un .csv con una fila por ejercicio. Antes de guardarla te muestro cómo queda.</p>
         <button
           type="button"

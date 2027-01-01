@@ -1,4 +1,4 @@
-"""La API: rutas y manejo de errores."""
+"""The API: routes and error handling."""
 
 import os
 from typing import Any
@@ -23,16 +23,16 @@ from server.sync import private, service
 from server.sync.models import SyncRequest
 
 REQUIRED_ENV = ("DATABASE_URL", "COOKIE_SECRET")
-# Largo mínimo y cómo generar uno.
+# Minimum length and how to generate one.
 MIN_SECRETS = {"COOKIE_SECRET": (32, "python3 -c 'import secrets; print(secrets.token_hex(32))'")}
 
 
 def check_env() -> None:
-    """Sin los secretos el servidor no arranca. El mensaje nombra la variable, nunca su valor."""
+    """Without the secrets the server does not start. The message names the variable, never its value."""
     missing = [name for name in REQUIRED_ENV if not os.environ.get(name, "").strip()]
     if missing:
         raise RuntimeError(f"Faltan variables de entorno: {', '.join(missing)}")
-    if os.environ.get("COOKIE_SECURE") == "0":  # solo en local
+    if os.environ.get("COOKIE_SECURE") == "0":  # only locally
         return
     short = [
         f"{name} tiene que tener {minimum} caracteres o más. Generá uno con: {command}"
@@ -63,7 +63,7 @@ def api_error(_: Request, exc: ApiError):
 
 @app.exception_handler(RequestValidationError)
 def invalid_request(_: Request, exc: RequestValidationError):
-    # sin el detalle: repetiría lo recibido
+    # without the detail: it would repeat what was received
     if any(detail["type"] == "string_too_long" for detail in exc.errors()):
         return error(422, "invalid_request", "Ese texto es demasiado largo.")
     return error(422, "invalid_request", INVALID_REQUEST)
@@ -99,11 +99,11 @@ def sync(
     response: Response,
     body: Any = Body(),
     account: Account = Depends(auth.require_account),
-    conn: psycopg.Connection = Depends(request_db),  # la misma que usó el control de acceso
+    conn: psycopg.Connection = Depends(request_db),  # the same one the access check used
 ):
     if not isinstance(body, dict):
         raise ApiError(422, "invalid_request", INVALID_REQUEST)
-    # Primero la versión: una app de otra versión puede mandar otra forma.
+    # The version first: an app of another version may send another shape.
     schema = body.get("schema")
     if type(schema) is not int or schema != SCHEMA:
         raise ApiError(409, "update_required", "Hay una versión nueva de la app. Cerrala y volvé a abrirla.")
@@ -115,6 +115,6 @@ def sync(
         conn, account.id, request.cursor, request.changes, request.server_id, account.session_version
     ))
     with queue.request_headers(incoming.headers):
-        reminders.enqueue(conn, account.id, reminders.utcnow())  # repone lo que haya quedado sin encolar; nunca lanza
+        reminders.enqueue(conn, account.id, reminders.utcnow())  # queues whatever had been left unqueued; never raises
     auth.set_session_cookie(response, account)
     return result

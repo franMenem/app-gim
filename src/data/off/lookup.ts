@@ -1,4 +1,4 @@
-/** Qué hacer con el código de un producto: primero lo que ya está en el teléfono y recién después la consulta. */
+/** What to do with a product's barcode: first what is already on the phone and only then the lookup. */
 import { eanId, offId } from '../../domain/food/barcode'
 import { offOption } from '../../domain/food/offProduct'
 import type { FoodOption } from '../../domain/food/search'

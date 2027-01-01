@@ -8,13 +8,13 @@ export type JoinCandidate = { item: RoutineItem; blockedReason?: string }
 type Props = {
   baseName: string
   candidates: JoinCandidate[]
-  /** Nombre con el que se ve cada ejercicio hoy. */
+  /** Name under which each exercise is shown today. */
   nameOf: (item: RoutineItem) => string
   onJoin: (itemIds: string[]) => void
   onClose: () => void
 }
 
-/** Hoja "Juntar con…": elegir con qué ejercicios de hoy armar una superserie solo para esta sesión. */
+/** "Juntar con…" sheet: choose with which of today's exercises to build a superset only for this session. */
 export function JoinSheet({ baseName, candidates, nameOf, onJoin, onClose }: Props) {
   const [chosen, setChosen] = useState<string[]>([])
   const available = candidates.filter((c) => !c.blockedReason)

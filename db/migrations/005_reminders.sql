@@ -1,4 +1,4 @@
--- Avisos: dos tablas que se sincronizan como las de `001_sync.sql` y dos que son solo del servidor.
+-- Reminders: two tables that sync like those in `001_sync.sql` and two that are server-only.
 
 create table reminders (
   owner_id text not null,
@@ -45,7 +45,7 @@ create table push_devices (
 );
 create index push_devices_owner on push_devices (owner_id);
 
--- La clave es lo que impide que un aviso suene dos veces.
+-- The key is what prevents a reminder from going off twice.
 create table reminder_sends (
   device_id bigint not null references push_devices (id) on delete cascade,
   reminder_id text not null,

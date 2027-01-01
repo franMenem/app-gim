@@ -1,5 +1,5 @@
--- El perfil: lesiones propias, peso corporal por día y qué ejercicios cuentan el peso corporal.
--- Son datos de salud: al borrar una fila, el servidor vacía su contenido (ver `server/sync/tables.py`).
+-- The profile: the person's injuries, bodyweight per day and which exercises count bodyweight.
+-- This is health data: when a row is deleted, the server empties its content (see `server/sync/tables.py`).
 
 create table injuries (
   owner_id text not null,
@@ -42,5 +42,5 @@ create index bodyweight_exercises_rev on bodyweight_exercises (owner_id, rev);
 alter table sessions add column pains jsonb;
 alter table exercise_maxes add column counts_body boolean;
 
--- Las sesiones que ya estaban borradas conservaban sus puntajes.
+-- Sessions that were already deleted still kept their scores.
 update sessions set heel_pain = null, knee_pain = null where deleted_at is not null;

@@ -1,4 +1,4 @@
-/** Agregar o cambiar un aviso. */
+/** Add or change a reminder. */
 import { useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { errorText, LIMIT_TEXT, SAVE_FAILED } from '../../components/reminderStyles'
@@ -33,7 +33,7 @@ function Existing({ id }: { id: string }) {
   return view ? <Form view={view} /> : null
 }
 
-/** `key` es solo de la pantalla: las horas nuevas todavía no tienen identificador. */
+/** `key` belongs only to the screen: new times do not have an identifier yet. */
 type TimeField = { key: string; slot?: string; time: string }
 
 function Form({ view }: { view?: ReminderView }) {
@@ -58,7 +58,7 @@ function Form({ view }: { view?: ReminderView }) {
   const fields = { name: name.trim(), timeOfDay: times[0].time, days }
   const valid = validateReminder(fields) && times.every(t => isTimeOfDay(t.time)) && !repeated
 
-  // cuánto hay se pide al activar la cuenta o cambiar la unidad
+  // how much there is gets asked when the count is turned on or the unit changes
   const asksCount = tracking && unit !== plan?.unit
   const doseValue = parseStockAmount(dose)
   const countValue = parseStockAmount(count)
@@ -66,7 +66,7 @@ function Form({ view }: { view?: ReminderView }) {
   const doseProblem = tracking ? doseError(doseValue, 'Escribí cuánto tomás.') : undefined
   const countProblem = asksCount ? amountError(countValue, 'Escribí cuánto tenés.') : undefined
   const warnProblem = tracking && !(warnValue >= 1 && warnValue <= MAX_WARN_DAYS) ? `Escribí un número de 1 a ${MAX_WARN_DAYS}.` : undefined
-  // lo que falta se dice al intentar guardar; los decimales de más, enseguida
+  // what is missing is said on trying to save; extra decimals, right away
   const show = (problem: string | undefined) => (problem !== undefined && (tried || problem === DECIMALS_TEXT) ? problem : undefined)
 
   const draft = (): ReminderDraft => ({
@@ -154,10 +154,10 @@ function Form({ view }: { view?: ReminderView }) {
 
         <div className={label}>
           <div className="flex items-center justify-between">
-            <span id="que-dias">Qué días</span>
+            <span id="which-days">Qué días</span>
             <button type="button" onClick={() => setDays(WEEK)} className="-my-3 h-11 text-sm font-semibold text-accent">Todos los días</button>
           </div>
-          <div role="group" aria-labelledby="que-dias" className="grid grid-cols-7 gap-1.5">
+          <div role="group" aria-labelledby="which-days" className="grid grid-cols-7 gap-1.5">
             {DAYS.map((dayName, i) => {
               const on = days.includes(i + 1)
               return (
@@ -234,7 +234,7 @@ function Form({ view }: { view?: ReminderView }) {
   )
 }
 
-/** La primera hora de la lista que no está tomada, para que una nueva no nazca repetida. */
+/** The first time on the list that is not taken, so that a new one does not start out duplicated. */
 function nextFree(times: TimeField[]): string {
   const used = new Set(times.map(t => t.time))
   return ['21:00', '15:00', '12:00', '18:00', '07:00', '23:00', '09:00'].find(time => !used.has(time)) ?? ''

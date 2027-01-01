@@ -12,10 +12,10 @@ import { keyboardOpen, useVisibleArea } from '../../lib/useVisibleArea'
 import { barcodePath, DIET_PATH, nextStep, readTarget, stepsBack, targetAmountPath, targetCustomPath } from '../foodPaths'
 import { targetBack, targetTitle } from '../useTarget'
 
-/** Debajo del nombre: lo que se comió la última vez o, si nunca, qué es. */
+/** Under the name: what was eaten the last time or, if never, what it is. */
 function hint(food: SearchResult): string | undefined {
   if (food.last) {
-    // la cantidad con la que se va a abrir
+    // the amount it will open with
     const amount = startAmount(food, food.last)
     return `Última vez: ${amount.mode === 'units' ? unitsText(food.last.units!, food.unitName!) : `${amount.text} ${food.measure}`}`
   }
@@ -29,18 +29,19 @@ export function FoodAdd() {
   const [params] = useSearchParams()
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
-  // lo escrito y la altura de la lista quedan en la entrada del historial: al volver de la cantidad siguen ahí
+  // what was typed and the list's scroll position stay in the history entry:
+  // on coming back from the amount they are still there
   const [kept] = useState(() => state as { buscado?: string; lista?: number } | null)
   const [query, setQuery] = useState(kept?.buscado ?? '')
   const list = useRef<HTMLUListElement>(null)
   const area = useVisibleArea()
   const customs = useCustomFoods()
-  // fijo al abrir: a la medianoche la lista no parpadea
+  // fixed on opening: at midnight the list does not flicker
   const [openedOn] = useState(today)
   const entries = useRecentEntries(openedOn)
-  // los escaneados solo se ofrecen al anotar: en la dieta no
-  const anotando = !pathname.startsWith(`${DIET_PATH}/`)
-  const offIds = anotando ? [...new Set(entries?.map((e) => e.foodId).filter((id) => offCode(id) !== undefined))].sort() : []
+  // scanned ones are only offered when logging: not in the diet
+  const isLogging = !pathname.startsWith(`${DIET_PATH}/`)
+  const offIds = isLogging ? [...new Set(entries?.map((e) => e.foodId).filter((id) => offCode(id) !== undefined))].sort() : []
   const eaten = useEntriesOf(offIds)
   const options = useMemo(
     () => customs && eaten && [...foodOptions(FOODS, customs), ...offOptions(eaten, customs)], [customs, eaten])
@@ -61,8 +62,8 @@ export function FoodAdd() {
   }
 
   return (
-    // Ocupa justo lo que deja libre el teclado: el título y el buscador quedan quietos y se desplaza la lista.
-    // El desplazamiento de afuera es para cuando ni así entra (teléfono acostado, pantalla muy baja).
+    // It takes up exactly what the keyboard leaves free: the title and the search box stay put and the list scrolls.
+    // The outer scroll is for when not even that fits (phone on its side, very low screen).
     <main className="fixed inset-x-0 top-0 h-dvh overflow-y-auto" style={area}>
       <div className="mx-auto flex h-full max-w-[480px] flex-col gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
         <ScreenHeader
@@ -99,7 +100,7 @@ export function FoodAdd() {
           )}
         </div>
 
-        {/* está siempre: un lector anuncia lo que aparece adentro, no el elemento nuevo */}
+        {/* always there: a screen reader announces what appears inside, not the new element */}
         <p role="status" className="m-0 text-muted empty:sr-only">{results?.length === 0 && written ? 'No encontramos ese alimento.' : ''}</p>
         {!results ? (
           <p aria-busy="true" className="m-0 text-muted">Cargando…</p>
@@ -137,10 +138,10 @@ export function FoodAdd() {
           </div>
         )}
 
-        {/* con el teclado abierto casi no queda lugar: si hay resultados, se lo deja a la lista */}
+        {/* with the keyboard open there is almost no room left: if there are results, it is left to the list */}
         {!(results?.length && keyboardOpen()) && <Link
           to={targetCustomPath(target)}
-          // sin resultados, el alimento nuevo arranca con lo escrito como nombre
+          // without results, the new food starts with what was typed as its name
           state={{ ...nextStep(state), ...(written && results?.length === 0 && { nombre: query.trim() }) }}
           onClick={keepQuery}
           className="flex min-h-14 flex-none items-center gap-3 rounded-xl border border-dashed border-line2 px-3.5 py-2 font-semibold text-fg"

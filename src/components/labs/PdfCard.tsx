@@ -1,4 +1,4 @@
-/** Arriba de una carga leída de un PDF: cuántos se leyeron, lo que hay que mirar y lo que se juntó. */
+/** At the top of an entry read from a PDF: how many were read, what needs looking at and what was merged. */
 import { memo, useLayoutEffect, useRef } from 'react'
 import type { LabDraftRow } from '../../data/repositories'
 import { shownValue } from '../../domain/labs/format'
@@ -7,7 +7,7 @@ import { box } from '../accountStyles'
 import { lookReasons, needsLook } from './pdfRows'
 
 type ListFormat = new (locale: string) => { format(items: Iterable<string>): string }
-/** "A, B y C". Se arma al usarlo: los tipos del proyecto no llegan a `Intl.ListFormat`. */
+/** "A, B y C". It is built when used: the project's types do not reach `Intl.ListFormat`. */
 const inWords = (items: Iterable<string>) => new (Intl as unknown as { ListFormat: ListFormat }).ListFormat('es-AR').format(items)
 
 const Look = memo(function Look({ row, onOpen }: { row: LabDraftRow; onOpen(id: string): void }) {
@@ -33,7 +33,7 @@ type Props = { count: number; merged: string[]; results: LabDraftRow[]; onOpen(i
 
 export function PdfCard({ count, merged, results, onOpen }: Props) {
   const title = useRef<HTMLParagraphElement>(null)
-  // se llega desde otra pantalla: desde arriba y con el foco en lo que se leyó
+  // one arrives from another screen: from the top and with the focus on what was read
   useLayoutEffect(() => {
     document.documentElement.scrollTop = 0
     title.current?.focus({ preventScroll: true })

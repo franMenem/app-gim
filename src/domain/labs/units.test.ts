@@ -8,8 +8,8 @@ const convert = (name: string, value: number, from: string, to: string, sample: 
   convertUnit({ name, sample, value, from, to })
 const value = (...args: Parameters<typeof convert>) => convert(...args)?.value
 
-/** Calculados a mano con los factores del diseño. */
-describe('cada factor, ida y vuelta', () => {
+/** Computed by hand with the conversion factors. */
+describe('each factor, both ways', () => {
   test.each([
     ['Glucosa', 100, 'mg/dL', 5.551, 'mmol/L'],
     ['Colesterol total', 200, 'mg/dL', 5.172, 'mmol/L'],
@@ -28,25 +28,25 @@ describe('cada factor, ida y vuelta', () => {
     ['Vitamina B12', 400, 'pg/mL', 295.2, 'pmol/L'],
     ['TSH', 2.1, 'µUI/mL', 2.1, 'mUI/L'],
     ['HbA1c', 47.5, 'mmol/mol', 6.4973, '%'],
-    // g/L y mg/L, que no son la unidad de siempre
+    // g/L and mg/L, which are not the usual units
     ['Glucosa', 1, 'g/L', 100, 'mg/dL'],
     ['Glucosa', 1, 'g/L', 5.551, 'mmol/L'],
     ['Urea', 0.4, 'g/L', 6.66, 'mmol/L'],
     ['Creatinina', 10, 'mg/L', 1, 'mg/dL'],
     ['Ácido úrico', 50, 'mg/L', 297.4, 'µmol/L'],
-  ])('%s: %s %s son %s %s', (name, a, from, b, to) => {
+  ])('%s: %s %s is %s %s', (name, a, from, b, to) => {
     expect(value(name, a, from, to)).toBeCloseTo(b, 3)
     expect(value(name, b, to, from)).toBeCloseTo(a, 3)
   })
 
-  test('HbA1c: 6,5 % son unos 47,5 mmol/mol, no 71', () => {
+  test('HbA1c: 6.5% is about 47.5 mmol/mol, not 71', () => {
     const result = value('Hemoglobina glicosilada', 6.5, '%', 'mmol/mol')!
     expect(result).toBeCloseTo(47.5, 1)
     expect(result).not.toBeCloseTo(71, 0)
   })
 })
 
-describe('escrituras aceptadas', () => {
+describe('accepted spellings', () => {
   test.each([
     ['Glucosa', ['mg/dL', 'mg%', 'mg/100 mL', 'MG/DL', 'mg / dl'], 'mmol/L', 100, 5.551],
     ['Creatinina', ['mg/dL', 'mg%', 'mg/100 mL'], 'umol/L', 1, 88.4],
@@ -58,12 +58,12 @@ describe('escrituras aceptadas', () => {
     ['TSH', ['µUI/mL', 'uIU/mL', 'µU/mL', 'uU/mL', 'mcU/mL', 'mUI/L', 'mU/L', 'mIU/L'], 'mUI/L', 1, 1],
     ['Vitamina B12', ['pg/mL', 'ng/L'], 'pmol/L', 100, 73.8],
     ['Glucosa', ['mmol/l'], 'mg/dL', 5.551, 100],
-  ])('%s en %j', (name, units, to, from, expected) => {
+  ])('%s in %j', (name, units, to, from, expected) => {
     for (const unit of units) expect(value(name, from, unit, to), unit).toBeCloseTo(expected, 3)
   })
 })
 
-describe('nombres', () => {
+describe('names', () => {
   test.each([
     ['Glucosa', 'Glucemia', 'glucemia en ayunas', 'GLUCEMIA-EN-AYUNAS'],
     ['Colesterol total', 'Colesterolemia'],
@@ -81,13 +81,13 @@ describe('nombres', () => {
     ['Vitamina B12', 'Cobalamina'],
     ['TSH', 'Tirotrofina', 'TSH ultrasensible'],
     ['HbA1c', 'Hemoglobina glicosilada', 'Hemoglobina glicada', 'Hemoglobina A1c'],
-  ])('%s y sus equivalentes', (...names) => {
+  ])('%s and its equivalents', (...names) => {
     const keys = new Set(names.map((name) => canonicalName(name, 'sangre')))
     expect([...keys]).toEqual([canonicalName(names[0], 'sangre')])
     expect(canonicalName(names[0], 'sangre')).not.toBe(names[0])
   })
 
-  test('solo en sangre y con el nombre completo', () => {
+  test('only in blood and with the full name', () => {
     expect(canonicalName('Glucemia', 'orina')).toBe('Glucemia')
     expect(value('Glucosa', 100, 'mg/dL', 'mmol/L', 'orina')).toBeUndefined()
     expect(value('Glucosa', 100, 'mg/dL', 'mmol/L', 'otra')).toBeUndefined()
@@ -113,12 +113,12 @@ test.each([
   ['TSH', 'MUI/L', 'mUI/L'],
   ['Hemoglobina', '%', 'g/dL'],
   ['Glucosa', '', 'mg/dL'],
-])('%s no convierte %s a %s', (name, from, to) => {
+])('%s does not convert %s to %s', (name, from, to) => {
   expect(convert(name, 1, from, to)).toBeNull()
   expect(convert(name, 1, to, from)).toBeNull()
 })
 
-describe('decimales: los que sostiene el valor de origen', () => {
+describe('decimals: the ones the source value supports', () => {
   const rounded = (name: string, text: string, from: string, to: string) => {
     const decimals = text.split('.')[1]?.length ?? 0
     const result = convertUnit({ name, sample: 'sangre', value: Number(text), decimals, from, to })!
@@ -134,18 +134,18 @@ describe('decimales: los que sostiene el valor de origen', () => {
     ['Leucocitos', '6.5', '10³/µL', '/mm³', '6500'],
     ['HbA1c', '6.5', '%', 'mmol/mol', '48'],
     ['Ferritina', '12.34', 'ng/mL', 'µg/L', '12.34'],
-  ])('%s %s %s en %s: %s', (name, text, from, to, expected) => {
+  ])('%s %s %s in %s: %s', (name, text, from, to, expected) => {
     expect(rounded(name, text, from, to)).toBe(expected)
   })
 })
 
-describe('conectado a la comparación', () => {
+describe('wired into the comparison', () => {
   const row = (name: string, valueText: string, unit: string, extra: Partial<LabResult> = {}): LabResult =>
     ({ id: `${name}${unit}`, name, sample: 'sangre', valueText, unit, ...extra })
   const report = (day: string, results: LabResult[], lab = 'Norte'): LabReport =>
     ({ id: day, day, lab, source: 'manual', results, createdAt: day, updatedAt: day })
 
-  test('convierte el anterior a la unidad actual y saca la diferencia con los decimales más gruesos', () => {
+  test('converts the previous one to the current unit and takes the difference with the coarsest decimals', () => {
     const previous = report('2026-06-02', [row('Glucemia', '100', 'mg/dL')])
     const now = report('2026-12-14', [row('Glucosa', '5,55', 'mmol/L')])
     const found = compareResult(now, now.results[0], [previous], labCompare)!
@@ -153,7 +153,7 @@ describe('conectado a la comparación', () => {
     expect(found.difference?.text).toBe('0,0')
   })
 
-  test('con otro laboratorio convierte y no saca diferencia', () => {
+  test('with another lab it converts and gives no difference', () => {
     const previous = report('2026-08-20', [row('25-OH vitamina D', '70', 'nmol/L')], 'Sur')
     const now = report('2026-12-14', [row('Vitamina D (25-OH)', '25', 'ng/mL')])
     const found = compareResult(now, now.results[0], [previous], labCompare)!
@@ -161,7 +161,7 @@ describe('conectado a la comparación', () => {
     expect(found.difference).toBeUndefined()
   })
 
-  test('los controles usan los equivalentes y la conversión', () => {
+  test('the checks use the equivalents and the conversion', () => {
     const previous = report('2026-06-02', [row('Glucemia', '100', 'mg/dL'), row('Ferritina', '41', 'ng/mL')])
     const draft = report('2026-12-14', [
       row('Glucosa', '105', 'mmol/L'),
@@ -170,6 +170,6 @@ describe('conectado a la comparación', () => {
       row('Urea', '30', 'mg/dL'),
     ])
     const codes = checkReport(draft, { today: '2026-12-30', reports: [previous], compare: labCompare }).map((i) => i.code)
-    expect(codes).toEqual(['cambio-grande', 'falta-unidad', 'renglon-repetido'])
+    expect(codes).toEqual(['big-change', 'missing-unit', 'duplicate-row'])
   })
 })

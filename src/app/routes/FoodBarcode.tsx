@@ -1,4 +1,4 @@
-/** Escanear un producto: con el video, con una foto o escribiendo el número. */
+/** Scan a product: with the video, with a photo or by typing the number. */
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { FoodPage } from '../../components/food/FoodPage'
@@ -14,12 +14,12 @@ import type { FoodOption } from '../../domain/food/search'
 import { loadReader, readCode } from '../../lib/barcodeReader'
 import { addPath, amountPath, customFoodPath, readDayMeal, stepsBack } from '../foodPaths'
 
-/** Lo que viaja a la cantidad: el producto consultado, que todavía no está guardado en ningún lado. */
+/** What travels to the amount screen: the looked-up product, which is not yet saved anywhere. */
 export type Carried = { pasos: number; producto?: { option: FoodOption; doubtful: boolean } }
-/** Lo que viaja a la etiqueta. `nombre` solo si Open Food Facts lo tenía. */
+/** What travels to the label. `nombre` only if Open Food Facts had it. */
 export type FromCode = { pasos: number; codigo?: string; nombre?: string }
 
-/** `label`: se ofrece cargarlo desde la etiqueta, con esto. */
+/** `label`: entering it from the label is offered, with this. */
 type Message = { text: string; label?: Omit<FromCode, 'pasos'> }
 
 const HELP_MS = 20_000
@@ -55,7 +55,7 @@ export default function FoodBarcode() {
   const [slow, setSlow] = useState(false)
   const [number, setNumber] = useState('')
   const photo = useRef<HTMLInputElement>(null)
-  // la consulta o la lectura de foto en curso: cada acción nueva la descarta
+  // the request or photo reading in progress: each new action discards it
   const current = useRef<AbortController>()
 
   function begin(): AbortSignal {
@@ -96,8 +96,8 @@ export default function FoodBarcode() {
     if (reader === 'failed') load()
   }
 
-  // Cancelar en la cámara del sistema (Safari 16.4 o más; sin el evento queda "Escanear de nuevo").
-  // React no escucha `cancel` en un `input`: va por `ref`.
+  // Cancelling in the system camera (Safari 16.4 or later; without the event "Escanear de nuevo" remains).
+  // React does not listen for `cancel` on an `input`: it goes through `ref`.
   const onCancel = useRef(again)
   useEffect(() => { onCancel.current = again })
   useEffect(() => {
@@ -110,14 +110,14 @@ export default function FoodBarcode() {
   const read = readDayMeal(params, today)
   if (!read) return <Navigate to="/comida" replace />
   const { day, meal } = read
-  const pasos = stepsBack(state)
+  const steps = stepsBack(state)
 
   async function search(input: string, signal: AbortSignal) {
     const barcode = readBarcode(input)
-    // un número mal escrito no corta la cámara
+    // a mistyped number does not cut off the camera
     if (barcode.kind === 'invalid') return setMessage({ text: INVALID })
     setScanning(false)
-    // sin consultar ni guardar con ese código: cambia en cada paquete
+    // neither looked up nor saved with that code: it changes on each package
     if (barcode.kind === 'store') return setMessage({ text: STORE, label: {} })
     const { code } = barcode
     setMessage(undefined)
@@ -129,7 +129,7 @@ export default function FoodBarcode() {
       case 'own':
       case 'eaten':
       case 'found': {
-        const carried: Carried = { pasos,
+        const carried: Carried = { pasos: steps,
           ...(result.kind === 'found' && { producto: { option: result.option, doubtful: result.doubtful } }) }
         return navigate(amountPath(day, meal, result.foodId), { replace: true, state: carried })
       }
@@ -141,7 +141,7 @@ export default function FoodBarcode() {
     }
   }
 
-  /** Lo leído por la cámara o por la foto también se ve en el campo. */
+  /** What was read by the camera or from the photo is also seen in the field. */
   function found(text: string, signal: AbortSignal) {
     const barcode = readBarcode(text)
     setNumber(barcode.kind === 'product' ? barcode.code : text)
@@ -157,18 +157,18 @@ export default function FoodBarcode() {
     begin()
     setMessage(undefined)
     setScanning(false)
-    photo.current?.click() // en el mismo toque: si no, iOS no abre la cámara
+    photo.current?.click() // in the same tap: otherwise iOS does not open the camera
   }
 
   async function readPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    event.target.value = '' // si no, elegir la misma foto otra vez no dispara nada
+    event.target.value = '' // otherwise, choosing the same photo again fires nothing
     if (!file) return
     const signal = begin()
     setMessage(undefined)
     setScanning(false)
     setSearching(true)
-    // por separado: si no cargó el lector, la foto no tiene la culpa
+    // separately: if the reader did not load, the photo is not to blame
     try {
       await loadReader()
     } catch {
@@ -186,12 +186,12 @@ export default function FoodBarcode() {
 
   const label = message?.label
   const shown = searching ? SEARCHING : message?.text ?? (cameraOn && slow ? HELP : '')
-  // con la cámara cortada y sin nada en curso siempre hay cómo volver
+  // with the camera cut off and nothing in progress there is always a way back
   const stopped = !searching && (!scanning || cameraFailure !== undefined || reader === 'failed')
 
   return (
     <FoodPage>
-      <ScreenHeader title="Escanear" back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={pasos > 0} />
+      <ScreenHeader title="Escanear" back={addPath(day, meal)} backLabel="Volver a la búsqueda" pop={steps > 0} />
 
       {cameraOn && (
         <>
@@ -205,14 +205,14 @@ export default function FoodBarcode() {
           <p className="m-0 text-center text-soft">Poné el código dentro del recuadro.</p>
         </>
       )}
-      {/* el mismo lugar mientras carga el lector: la pantalla no salta */}
+      {/* the same place while the reader loads: the screen does not jump */}
       {scanning && !cameraFailure && reader === 'loading' && <div className="aspect-[4/3] w-full flex-none rounded-2xl bg-black" />}
 
       <div className={label ? 'flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4' : 'contents'}>
-        {/* está siempre: un lector anuncia lo que aparece adentro, no el elemento nuevo */}
+        {/* always there: a screen reader announces what appears inside, not the new element */}
         <p role="status" className="m-0 break-words text-center font-semibold empty:sr-only">{shown}</p>
         {label && (
-          <Link to={customFoodPath(day, meal)} replace state={{ pasos, ...label } satisfies FromCode} className={primaryButton}>
+          <Link to={customFoodPath(day, meal)} replace state={{ pasos: steps, ...label } satisfies FromCode} className={primaryButton}>
             Cargarlo desde la etiqueta
           </Link>
         )}
@@ -229,17 +229,17 @@ export default function FoodBarcode() {
       <input ref={photo} type="file" accept="image/*" capture="environment" onChange={readPhoto} className="hidden" />
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-1.5">
-        <label htmlFor="codigo" className="text-sm font-semibold text-soft">O escribí el número</label>
+        <label htmlFor="barcode-number" className="text-sm font-semibold text-soft">O escribí el número</label>
         <div className="flex gap-2">
           <input
-            id="codigo"
+            id="barcode-number"
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="search"
             placeholder="779..."
             value={number}
             onChange={(e) => {
-              // lo que se buscaba o se ofrecía era del número anterior
+              // what was being searched or offered belonged to the previous number
               begin()
               setNumber(e.target.value)
               setMessage(undefined)

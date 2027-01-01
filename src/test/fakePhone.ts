@@ -1,4 +1,4 @@
-/** Un `PhoneReminders` de mentira para las pantallas: el estado se cambia a mano y las acciones son espías. */
+/** A fake `PhoneReminders` for the screens: the state is changed by hand and the actions are spies. */
 import { vi } from 'vitest'
 import type { PhoneReminders, PhoneState } from '../data/reminders/phone'
 
