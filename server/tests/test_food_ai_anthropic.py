@@ -1,4 +1,4 @@
-"""El lector de Anthropic, con el SDK de verdad y un transporte de mentira: nada sale a la red."""
+"""The Anthropic reader, with the real SDK and a fake transport: nothing goes out to the network."""
 
 import json
 import os
@@ -16,7 +16,7 @@ from server.tests.conftest import ENV
 from server.tests.jpegs import b64, jpeg
 
 ROOT = Path(__file__).resolve().parents[2]
-KEY = "clave-inventada-para-pruebas"
+KEY = "made-up-test-key"
 PHOTO = b64(jpeg(64, 48))
 
 WORKSPACE_CAP = "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01."
@@ -28,7 +28,7 @@ def answer(*blocks, stop_reason="end_turn") -> httpx2.Response:
     return httpx2.Response(
         200,
         json={
-            "id": "msg_de_prueba",
+            "id": "msg_test",
             "type": "message",
             "role": "assistant",
             "model": MODEL.name,
@@ -40,13 +40,13 @@ def answer(*blocks, stop_reason="end_turn") -> httpx2.Response:
     )
 
 
-def failure(status: int, message: str = "algo falló") -> httpx2.Response:
-    body = {"type": "error", "error": {"type": "un_error", "message": message}}
+def failure(status: int, message: str = "something failed") -> httpx2.Response:
+    body = {"type": "error", "error": {"type": "an_error", "message": message}}
     return httpx2.Response(status, json=body)
 
 
 def reader_for(handle) -> tuple[AnthropicReader, list]:
-    """Un lector cuyas llamadas contesta `handle`, y la lista de los pedidos que salieron."""
+    """A reader whose calls `handle` answers, and the list of the requests that went out."""
     sent = []
 
     def transport(request):
@@ -58,7 +58,7 @@ def reader_for(handle) -> tuple[AnthropicReader, list]:
 
 
 def error_kind(handle) -> str:
-    """De qué clase es el error, comprobando que se llamó una sola vez y que no arrastra el original."""
+    """What kind the error is, checking that only one call was made and that it does not carry the original."""
     reader, sent = reader_for(handle)
     with pytest.raises(ProviderError) as raised:
         reader.read(PHOTO)
@@ -67,7 +67,7 @@ def error_kind(handle) -> str:
     return raised.value.kind
 
 
-def test_el_pedido_que_sale():
+def test_the_request_that_goes_out():
     reader, sent = reader_for(lambda request: answer())
     reader.read(PHOTO)
     [request] = sent
@@ -77,14 +77,14 @@ def test_el_pedido_que_sale():
     assert set(request.extensions["timeout"].values()) == {25.0}
 
 
-def test_la_respuesta():
+def test_the_response():
     reader, _ = reader_for(lambda request: answer({"type": "text", "text": '{"a": 1}'}, stop_reason="max_tokens"))
     assert reader.read(PHOTO) == ModelReply("max_tokens", '{"a": 1}', 3200, 200)
 
 
-def test_toma_el_texto_aunque_venga_un_bloque_de_razonamiento_antes():
+def test_takes_the_text_even_if_a_thinking_block_comes_first():
     blocks = [
-        {"type": "thinking", "thinking": "miro la foto", "signature": "firma"},
+        {"type": "thinking", "thinking": "looking at the photo", "signature": "signature"},
         {"type": "text", "text": '{"a":'},
         {"type": "text", "text": " 1}"},
     ]
@@ -108,58 +108,58 @@ def test_toma_el_texto_aunque_venga_un_bloque_de_razonamiento_antes():
         (500, "internal", "failed"),
     ],
 )
-def test_errores(status, message, kind):
+def test_errors(status, message, kind):
     assert error_kind(lambda request: failure(status, message)) == kind
 
 
 @pytest.mark.parametrize(
     "response",
     [
-        httpx2.Response(400, text="no es json"),
-        httpx2.Response(400, json=["otra forma"]),
-        httpx2.Response(400, json={"error": "otra forma"}),
+        httpx2.Response(400, text="not json"),
+        httpx2.Response(400, json=["another shape"]),
+        httpx2.Response(400, json={"error": "another shape"}),
         httpx2.Response(400, json={"error": {"message": None}}),
     ],
 )
-def test_un_400_sin_la_forma_de_siempre_es_una_falla(response):
+def test_a_400_without_the_usual_shape_is_a_failure(response):
     assert error_kind(lambda request: response) == "failed"
 
 
-def test_el_tope_de_gasto_de_la_cuenta_es_tope_del_mes():
+def test_the_account_spend_limit_is_the_monthly_cap():
     details = {"error_code": "enforced_spend_limit_reached"}
-    body = {"type": "error", "error": {"type": "rate_limit_error", "message": "tope", "details": details}}
+    body = {"type": "error", "error": {"type": "rate_limit_error", "message": "cap", "details": details}}
     assert error_kind(lambda request: httpx2.Response(429, json=body)) == "month_cap"
 
 
 @pytest.mark.parametrize(
     "response",
     [
-        httpx2.Response(429, text="no es json"),
-        httpx2.Response(429, json=["otra forma"]),
-        httpx2.Response(429, json={"error": "otra forma"}),
+        httpx2.Response(429, text="not json"),
+        httpx2.Response(429, json=["another shape"]),
+        httpx2.Response(429, json={"error": "another shape"}),
         httpx2.Response(429, json={"error": {"details": None}}),
-        httpx2.Response(429, json={"error": {"details": "otra forma"}}),
-        httpx2.Response(429, json={"error": {"details": {"error_code": "otro"}}}),
+        httpx2.Response(429, json={"error": {"details": "another shape"}}),
+        httpx2.Response(429, json={"error": {"details": {"error_code": "other"}}}),
     ],
 )
-def test_un_429_sin_ese_codigo_es_una_falla(response):
+def test_a_429_without_that_code_is_a_failure(response):
     assert error_kind(lambda request: response) == "failed"
 
 
 @pytest.mark.parametrize("error", [httpx2.ReadTimeout, httpx2.ConnectError])
-def test_demora_y_corte_son_inciertos(error):
+def test_timeout_and_dropped_connection_are_uncertain(error):
     def handle(request):
-        raise error("se cortó", request=request)
+        raise error("connection dropped", request=request)
 
     assert error_kind(handle) == "uncertain"
 
 
-def test_una_respuesta_ilegible_es_incierta():
+def test_an_unreadable_response_is_uncertain():
     headers = {"content-type": "application/json"}
-    assert error_kind(lambda request: httpx2.Response(200, content=b"{cortada", headers=headers)) == "uncertain"
+    assert error_kind(lambda request: httpx2.Response(200, content=b"{truncated", headers=headers)) == "uncertain"
 
 
-# Lee una etiqueta bien y otra con error, en un proceso donde el SDK se importa con `ANTHROPIC_LOG` ya puesta.
+# Reads one label fine and another with an error, in a process that imports the SDK with `ANTHROPIC_LOG` already set.
 DEBUG_SCRIPT = f"""
 from server.food_ai.client import ProviderError
 from server.tests.test_food_ai_anthropic import PHOTO, answer, failure, reader_for
@@ -171,7 +171,7 @@ for response in (answer(), failure(500)):
     except ProviderError:
         pass
     assert len(sent) == 1
-print("listo")
+print("done")
 """
 
 
@@ -184,23 +184,23 @@ def run_python(code: str, **variables) -> subprocess.CompletedProcess:
     return result
 
 
-def test_con_ANTHROPIC_LOG_debug_no_se_registra_el_pedido():
+def test_with_ANTHROPIC_LOG_debug_the_request_is_not_logged():
     result = run_python(DEBUG_SCRIPT, ANTHROPIC_LOG="debug")
     output = result.stdout + result.stderr
-    assert "listo" in output
+    assert "done" in output
     assert PHOTO not in output
     assert KEY not in output
 
 
 @pytest.mark.parametrize("value", [None, "", "   "])
-def test_get_reader_sin_clave_o_en_blanco_es_None(monkeypatch, value):
+def test_get_reader_without_a_key_or_blank_is_None(monkeypatch, value):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     if value is not None:
         monkeypatch.setenv("ANTHROPIC_API_KEY", value)
     assert get_reader() is None
 
 
-def test_get_reader_con_clave(monkeypatch):
+def test_get_reader_with_a_key(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
     reader = get_reader()
     assert isinstance(reader, AnthropicReader)
@@ -208,6 +208,6 @@ def test_get_reader_con_clave(monkeypatch):
 
 
 @pytest.mark.parametrize("variables", [{}, {"ANTHROPIC_API_KEY": KEY}])
-def test_arrancar_la_app_no_carga_el_sdk(variables):
+def test_starting_the_app_does_not_load_the_sdk(variables):
     result = run_python('import sys, server.app; print("anthropic" in sys.modules)', **ENV, **variables)
     assert result.stdout.strip() == "False"

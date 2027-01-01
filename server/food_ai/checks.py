@@ -1,20 +1,21 @@
-"""Controles de lo que el modelo leyó en una etiqueta.
+"""Checks on what the model read from a label.
 
-El modelo puede leer mal, así que antes de mostrar los números se descarta lo imposible, se elige una base
-(por porción o cada 100) y se avisa si los datos se contradicen. Son reglas puras: sin base, sin red y sin modelo.
+The model can misread, so before the numbers are shown the impossible is discarded, a basis is chosen (per portion
+or per 100) and a warning is given if the data contradict each other. These are pure rules: no database, no network
+and no model.
 """
 
 from server.food_ai.models import Column, LabelReading, LabelResult
 
 KJ_PER_KCAL = 4.184
 
-# límites de lo posible; los de calorías y proteínas son cada 100 g o 100 ml
+# limits of what is possible; those for calories and protein are per 100 g or 100 ml
 KCAL_MAX = 902
 PROTEIN_MAX = 100
 PORTION_MAX = 2000
 NAME_MAX = 80
 
-# dos números "no cierran" si difieren en más del porcentaje y, además, en más del piso
+# two numbers "do not add up" if they differ by more than the percentage and also by more than the floor
 KCAL_KJ_PERCENT = 10
 KCAL_KJ_FLOOR = 5
 MACROS_PERCENT = 25
@@ -32,7 +33,7 @@ SOLID_UNITS = {"g", "gr", "grs", "gramos"}
 
 
 def check_label(reading: LabelReading) -> LabelResult | None:
-    """Lo que se puede usar de una lectura, o `None` si no hay nada que mostrar."""
+    """What can be used from a reading, or `None` if there is nothing to show."""
     if not reading.is_nutrition_table:
         return None
 
@@ -67,24 +68,24 @@ def check_label(reading: LabelReading) -> LabelResult | None:
 
 
 def _normalize_unit(unit: str | None) -> str:
-    """La unidad sin espacios, mayúsculas ni punto final. Vacía si no vino."""
+    """The unit without spaces, capitals or a final period. Empty if it did not come."""
     return (unit or "").strip().lower().removesuffix(".").strip()
 
 
 def _valid_portion(size: float | None, unit: str | None) -> float | None:
-    """El tamaño de la porción, si es creíble y está en gramos o mililitros (o no dice en qué)."""
+    """The portion size, if it is believable and in grams or milliliters (or does not say in what)."""
     if size is None or not 0 < size <= PORTION_MAX:
         return None
     normalized = _normalize_unit(unit)
     if normalized and normalized not in LIQUID_UNITS | SOLID_UNITS:
-        return None  # "1 unidad" o "0,2 l" no son 1 g ni 0,2 g
+        return None  # "1 unidad" or "0,2 l" are not 1 g or 0.2 g
     return size
 
 
 def _clean_column(column: Column, size: float | None) -> Column:
-    """La columna con las calorías completas, sin valores imposibles y redondeada.
+    """The column with the calories filled in, without impossible values and rounded.
 
-    `size` es a cuántos gramos o mililitros corresponden sus valores, o `None` si no se sabe.
+    `size` is how many grams or milliliters its values correspond to, or `None` if unknown.
     """
     values = column.model_dump()
     if values["kcal"] is None and values["kj"] is not None:
@@ -100,7 +101,7 @@ def _clean_column(column: Column, size: float | None) -> Column:
 
 
 def _possible_and_rounded(value: float | None, size: float | None, maximum_per_100: float) -> float | None:
-    """El valor con un decimal, o `None` si cada 100 pasa del máximo. Sin tamaño no se puede mirar."""
+    """The value with one decimal, or `None` if per 100 it exceeds the maximum. Without a size it cannot be checked."""
     if value is None:
         return None
     if size is not None and value * 100 / size > maximum_per_100:
@@ -109,7 +110,7 @@ def _possible_and_rounded(value: float | None, size: float | None, maximum_per_1
 
 
 def _choose_basis(portion: float | None, per_portion: Column, per_100: Column) -> str:
-    """Por porción si se puede; si no, cada 100 si esa columna tiene calorías."""
+    """Per portion if possible; otherwise per 100 if that column has calories."""
     if portion is not None and per_portion.kcal is not None:
         return "portion"
     if per_100.kcal is not None:
@@ -118,7 +119,7 @@ def _choose_basis(portion: float | None, per_portion: Column, per_100: Column) -
 
 
 def _choose_measure(reading: LabelReading, basis: str) -> str:
-    """Gramos o mililitros. Manda la unidad de la base elegida; si no dice nada conocido, la otra."""
+    """Grams or milliliters. The unit of the chosen basis wins; if it says nothing known, the other one."""
     units = [reading.portion_unit, reading.hundred_unit]
     if basis == "hundred":
         units.reverse()
@@ -133,20 +134,20 @@ def _choose_measure(reading: LabelReading, basis: str) -> str:
 
 
 def _too_different(value: float, reference: float, percent: float, floor: float) -> bool:
-    """Si la diferencia pasa el porcentaje de la referencia y también el piso."""
+    """Whether the difference exceeds the percentage of the reference and also the floor."""
     difference = abs(value - reference)
     return difference > floor and difference > reference * percent / 100
 
 
 def _kcal_and_kj_disagree(column: Column) -> bool:
-    """Las calorías y los kilojulios de una columna dicen cosas distintas."""
+    """The calories and the kilojoules of a column say different things."""
     if column.kcal is None or column.kj is None:
         return False
     return _too_different(column.kcal, column.kj / KJ_PER_KCAL, KCAL_KJ_PERCENT, KCAL_KJ_FLOOR)
 
 
 def _kcal_and_macros_disagree(column: Column, is_liquid: bool) -> bool:
-    """Las calorías no se explican con las proteínas, los carbohidratos y las grasas."""
+    """The calories are not explained by the protein, the carbohydrates and the fat."""
     if column.kcal is None or column.protein is None or column.carbs is None or column.fat is None:
         return False
     from_macros = (
@@ -154,14 +155,14 @@ def _kcal_and_macros_disagree(column: Column, is_liquid: bool) -> bool:
         + column.carbs * KCAL_PER_GRAM_OF_CARBS
         + column.fat * KCAL_PER_GRAM_OF_FAT
     )
-    # una bebida con alcohol tiene más calorías que las de sus macros: solo es raro que tenga menos
+    # a drink with alcohol has more calories than its macros give: it is only odd if it has fewer
     if is_liquid and column.kcal > from_macros:
         return False
     return _too_different(column.kcal, from_macros, MACROS_PERCENT, MACROS_FLOOR)
 
 
 def _columns_disagree(portion: float | None, per_portion: Column, per_100: Column) -> bool:
-    """La columna por porción no coincide con la de cada 100 llevada al tamaño de la porción."""
+    """The per-portion column does not match the per-100 one scaled to the portion size."""
     if portion is None:
         return False
     checks = [
@@ -178,7 +179,7 @@ def _columns_disagree(portion: float | None, per_portion: Column, per_100: Colum
 
 
 def _clean_name(name: str | None) -> str | None:
-    """El nombre en una sola línea, sin caracteres nulos y recortado."""
+    """The name on a single line, without null characters and trimmed."""
     if name is None:
         return None
     words = name.replace("\x00", "").split()

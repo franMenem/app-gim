@@ -1,4 +1,4 @@
-"""Lo que el servidor le pide a quien lee etiquetas, sea cual sea el proveedor."""
+"""What the server asks of whatever reads labels, whoever the provider is."""
 
 import os
 from dataclasses import dataclass
@@ -16,9 +16,9 @@ class ModelReply:
 
 
 class ProviderError(Exception):
-    """Falló la llamada. Solo dice de qué clase fue: el detalle del proveedor puede repetir lo que se mandó.
+    """The call failed. It only says what kind it was: the provider's detail can repeat what was sent.
 
-    Con `uncertain` no se sabe si se cobró.
+    With `uncertain` it is not known whether it was charged.
     """
 
     def __init__(self, kind: Literal["month_cap", "unavailable", "failed", "uncertain"]):
@@ -33,10 +33,10 @@ class LabelReader(Protocol):
 
 
 def get_reader() -> LabelReader | None:
-    """Sin clave no hay lector: la ruta contesta que no está disponible."""
+    """Without a key there is no reader: the route answers that it is unavailable."""
     api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not api_key:
         return None
-    from server.food_ai.anthropic_reader import AnthropicReader  # acá: ese módulo importa este
+    from server.food_ai.anthropic_reader import AnthropicReader  # here: that module imports this one
 
     return AnthropicReader(api_key)

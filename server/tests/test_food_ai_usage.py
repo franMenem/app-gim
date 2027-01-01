@@ -1,4 +1,4 @@
-"""El registro del gasto de IA y sus topes. Datos inventados."""
+"""The AI spend record and its caps. Made-up data."""
 
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -17,20 +17,20 @@ NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 
 @pytest.fixture
 def conn(pg):
-    """Como la del pedido: cada transacción confirma al salir."""
+    """Like the request's one: each transaction commits on exit."""
     with connect(pg) as connection:
         connection.autocommit = True
         yield connection
 
 
-def reserve(conn, amount=1_200, feature="label", now=NOW, account_id="una-cuenta") -> int:
-    return usage.reserve(conn, account_id, feature, "modelo-de-prueba", amount, now)
+def reserve(conn, amount=1_200, feature="label", now=NOW, account_id="an-account") -> int:
+    return usage.reserve(conn, account_id, feature, "test-model", amount, now)
 
 
-def add_rows(conn, count, feature="label", cost=0, state="settled", month="2026-12", owner_id="una-cuenta"):
+def add_rows(conn, count, feature="label", cost=0, state="settled", month="2026-12", owner_id="an-account"):
     conn.execute(
         "insert into ai_usage (owner_id, feature, month, model, cost_micro_usd, state) "
-        "select %s, %s, %s, 'modelo-de-prueba', %s, %s from generate_series(1, %s)",
+        "select %s, %s, %s, 'test-model', %s, %s from generate_series(1, %s)",
         [owner_id, feature, month, cost, state, count],
     )
 
@@ -46,31 +46,31 @@ def assert_month_cap(call):
     assert raised.value.message == "Llegaste al tope de este mes. Cargala a mano."
 
 
-def test_el_mes_va_por_hora_argentina():
+def test_the_month_follows_argentina_time():
     assert usage.month_of(datetime(2027, 1, 1, 2, 59, tzinfo=UTC)) == "2026-12"
     assert usage.month_of(datetime(2027, 1, 1, 3, 0, tzinfo=UTC)) == "2027-01"
 
 
-def test_reservar_anota_la_fila(conn):
+def test_reserving_records_the_row(conn):
     usage_id = reserve(conn)
-    assert rows(conn) == [(usage_id, "una-cuenta", "label", "2026-12", "modelo-de-prueba", 1_200, "reserved")]
+    assert rows(conn) == [(usage_id, "an-account", "label", "2026-12", "test-model", 1_200, "reserved")]
 
 
-def test_ajustar_y_liberar(conn):
+def test_settle_and_release(conn):
     settled, released = reserve(conn), reserve(conn)
     usage.settle(conn, settled, 437)
     usage.release(conn, released)
     assert [row[5:] for row in rows(conn)] == [(437, "settled"), (0, "released")]
 
 
-def test_el_tope_de_plata_suma_todas_las_funciones_y_entra_justo(conn):
-    add_rows(conn, 1, feature="plato", cost=4_998_800, owner_id="otra-cuenta")
+def test_the_money_cap_adds_every_feature_and_an_exact_fit_gets_in(conn):
+    add_rows(conn, 1, feature="plate", cost=4_998_800, owner_id="another-account")
     reserve(conn, 1_200)
     assert_month_cap(lambda: reserve(conn, 1))
     assert len(rows(conn)) == 2
 
 
-def test_cien_fotos_por_mes(conn):
+def test_a_hundred_photos_a_month(conn):
     add_rows(conn, 100, month="2026-11")
     add_rows(conn, 99)
     add_rows(conn, 1, state="released")
@@ -78,12 +78,12 @@ def test_cien_fotos_por_mes(conn):
     assert_month_cap(lambda: reserve(conn))
 
 
-def test_una_reserva_huerfana_sigue_contando(conn):
+def test_an_orphan_reservation_keeps_counting(conn):
     reserve(conn, 3_000_000)
     assert_month_cap(lambda: reserve(conn, 2_000_001))
 
 
-def test_dos_a_la_vez_no_pasan_el_tope(pg, conn):
+def test_two_at_once_do_not_get_past_the_cap(pg, conn):
     add_rows(conn, 99)
 
     def attempt():
@@ -96,13 +96,13 @@ def test_dos_a_la_vez_no_pasan_el_tope(pg, conn):
 
     queued = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
     with ThreadPoolExecutor(2) as pool:
-        with psycopg.connect(pg) as holder:  # al salir confirma y suelta el candado
+        with psycopg.connect(pg) as holder:  # on exit it commits and releases the lock
             holder.execute("select pg_advisory_xact_lock(3, 0)")
             futures = [pool.submit(attempt) for _ in range(2)]
             deadline = time.monotonic() + 10
             while holder.execute(queued).fetchone()[0] < 2:
-                assert not any(future.done() for future in futures), "no esperó el candado"
-                assert time.monotonic() < deadline, "nunca llegaron a pedir el candado"
+                assert not any(future.done() for future in futures), "did not wait for the lock"
+                assert time.monotonic() < deadline, "they never asked for the lock"
                 time.sleep(0.01)
         results = [future.result(timeout=10) for future in futures]
     assert sorted(type(result).__name__ for result in results) == ["int", "str"]
@@ -110,7 +110,7 @@ def test_dos_a_la_vez_no_pasan_el_tope(pg, conn):
     assert len(rows(conn)) == 100
 
 
-def test_borrar_la_cuenta_conserva_el_gasto_sin_el_dato_de_la_cuenta(conn, make_account):
+def test_deleting_the_account_keeps_the_spend_without_the_account(conn, make_account):
     leaving, staying = make_account("ana"), make_account("beto")
     reserve(conn, account_id=leaving.id)
     reserve(conn, account_id=leaving.id, amount=500)

@@ -1,4 +1,4 @@
-"""Lo que contesta el modelo y lo que la ruta le devuelve al teléfono."""
+"""What the model answers and what the route returns to the phone."""
 
 from typing import Literal
 
@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 class Column(BaseModel):
-    """Una columna de la tabla, tal como está escrita. Lo que no se leyó es `None`."""
+    """A column of the table, as written. What was not read is `None`."""
 
     kcal: float | None = None
     kj: float | None = None
@@ -19,8 +19,8 @@ class LabelReading(BaseModel):
     is_nutrition_table: bool
     name: str | None = None
     portion_size: float | None = None
-    portion_unit: str | None = None  # "g", "ml" o lo que diga el envase
-    hundred_unit: str | None = None  # la unidad de la columna "cada 100"
+    portion_unit: str | None = None  # "g", "ml" or whatever the package says
+    hundred_unit: str | None = None  # the unit of the "per 100" column
     per_portion: Column = Column()
     per_100: Column = Column()
 
@@ -30,6 +30,6 @@ class LabelResult(BaseModel):
     basis: Literal["portion", "hundred"]
     measure: Literal["g", "ml"]
     portion: float | None
-    kcal: float | None  # de la base elegida
-    protein: float | None  # de la base elegida
+    kcal: float | None  # of the chosen basis
+    protein: float | None  # of the chosen basis
     mismatch: bool

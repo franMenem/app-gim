@@ -1,6 +1,6 @@
-"""La foto de la etiqueta, antes de gastar en leerla: un JPEG en base64 que no pase los máximos.
+"""The label photo, before spending on reading it: a base64 JPEG within the maximums.
 
-Sin librerías de imagen: las medidas salen de los encabezados del archivo.
+No image libraries: the dimensions come from the file headers.
 """
 
 import base64
@@ -9,25 +9,25 @@ from server.errors import ApiError
 
 MAX_SIDE = 1600
 MAX_BYTES = 1_500_000
-MAX_BASE64_CHARS = 2_000_000  # lo que ocupan MAX_BYTES en base64
+MAX_BASE64_CHARS = 2_000_000  # what MAX_BYTES takes up in base64
 
 TOO_BIG_TEXT = "La foto es demasiado grande. Sacala de nuevo."
 INVALID_TEXT = "La foto no se pudo usar. Sacala de nuevo."
 
-# un JPEG es una serie de segmentos: 0xFF, el marcador, dos bytes de largo y el contenido
+# a JPEG is a series of segments: 0xFF, the marker, two bytes of length and the content
 JPEG_START = b"\xff\xd8\xff"
-START_OF_SCAN = 0xDA  # desde acá vienen los píxeles
-START_OF_FRAME = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # los que traen las medidas
+START_OF_SCAN = 0xDA  # the pixels start here
+START_OF_FRAME = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # the ones that carry the dimensions
 
 
 def jpeg_size(data: bytes) -> tuple[int, int] | None:
-    """(ancho, alto) de un JPEG, o `None` si no se encuentran."""
+    """(width, height) of a JPEG, or `None` if they are not found."""
     if not data.startswith(JPEG_START):
         return None
     position = 2
     while position + 4 <= len(data) and data[position] == 0xFF:
         marker = data[position + 1]
-        if marker == 0xFF:  # relleno entre segmentos
+        if marker == 0xFF:  # padding between segments
             position += 1
             continue
         length = int.from_bytes(data[position + 2 : position + 4], "big")
@@ -41,7 +41,7 @@ def jpeg_size(data: bytes) -> tuple[int, int] | None:
 
 
 def _frame_size(body: bytes) -> tuple[int, int] | None:
-    """Las medidas de un segmento SOF: precisión (un byte), alto y ancho (dos cada uno)."""
+    """The dimensions of an SOF segment: precision (one byte), height and width (two each)."""
     if len(body) < 5:
         return None
     height = int.from_bytes(body[1:3], "big")
@@ -50,8 +50,8 @@ def _frame_size(body: bytes) -> tuple[int, int] | None:
 
 
 def decode_photo(image: str) -> str:
-    """Devuelve `image` si sirve; si no, `ApiError` 413 o 422."""
-    if len(image) > MAX_BASE64_CHARS:  # ni se decodifica
+    """Returns `image` if it is usable; otherwise `ApiError` 413 or 422."""
+    if len(image) > MAX_BASE64_CHARS:  # not even decoded
         raise _too_big()
     try:
         data = base64.b64decode(image, validate=True)

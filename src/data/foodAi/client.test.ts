@@ -12,11 +12,11 @@ const answering = (status: number, body: unknown): Post => async () =>
 const failing: Post = async () => {
   throw new ApiError('offline')
 }
-const failure = (post: Post) => readLabel(post, 'foto').then(() => undefined, (e: unknown) => (e as LabelError).failure)
+const failure = (post: Post) => readLabel(post, 'photo').then(() => undefined, (e: unknown) => (e as LabelError).failure)
 
 afterEach(() => vi.restoreAllMocks())
 
-test('manda solo la foto', async () => {
+test('sends only the photo', async () => {
   const post = vi.fn(answering(200, RESULT))
   await expect(readLabel(post, 'abc')).resolves.toEqual(RESULT)
   expect(post.mock.calls).toEqual([['/api/food-ai/label', { image: 'abc' }]])
@@ -31,15 +31,15 @@ test.each([
   [502, 'read_failed', 'failed'],
   [422, 'invalid_photo', 'failed'],
   [500, undefined, 'failed'],
-])('%i %s es %s', async (status, code, expected) => {
+])('%i %s is %s', async (status, code, expected) => {
   expect(await failure(answering(status, { code }))).toBe(expected)
 })
 
-test('un error con HTML es failed', async () => {
+test('an error with HTML is failed', async () => {
   expect(await failure(answering(502, '<html>'))).toBe('failed')
 })
 
-test('corte sin señal es offline; con señal es failed', async () => {
+test('a dropped connection is offline without signal; with signal it is failed', async () => {
   expect(await failure(failing)).toBe('failed')
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   expect(await failure(failing)).toBe('offline')
@@ -52,6 +52,6 @@ test.each([
   { ...RESULT, kcal: '135' },
   { ...RESULT, mismatch: undefined },
   null,
-])('un 200 sin la forma exacta es failed: %j', async (body) => {
+])('a 200 without the exact shape is failed: %j', async (body) => {
   expect(await failure(answering(200, body))).toBe('failed')
 })

@@ -1,4 +1,4 @@
-"""La ruta que lee la tabla nutricional de una foto. Solo la cuenta dueña: cada lectura cuesta plata."""
+"""The route that reads the nutrition table from a photo. Owner account only: each reading costs money."""
 
 from datetime import UTC, datetime
 
@@ -18,7 +18,7 @@ router = APIRouter()
 
 
 class LabelRequest(BaseModel):
-    image: str  # un JPEG en base64
+    image: str  # a base64 JPEG
 
 
 @router.post("/api/food-ai/label")
@@ -26,7 +26,7 @@ def label(
     body: LabelRequest,
     account: Account = Depends(auth.require_owner),
     reader: LabelReader | None = Depends(get_reader),
-    conn: psycopg.Connection = Depends(request_db),  # la misma que usó el control de acceso
+    conn: psycopg.Connection = Depends(request_db),  # the same one the access check used
 ) -> LabelResult:
     photo = decode_photo(body.image)
     if reader is None:

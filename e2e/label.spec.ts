@@ -3,9 +3,9 @@ import type { ChildProcess } from 'node:child_process'
 import { closeDevices, Device, enterAs, kill, noSideScroll, rows, sized, startApi } from './support'
 
 /*
- * La foto de la etiqueta, con datos inventados. La lectura es de mentira (ninguna prueba llama al modelo): como
- * `page.route` no sirve con un service worker activo (ver `apoyo.ts`), se envuelve `fetch`. El achicado de la foto
- * es el real. Van en serie porque comparten puertos.
+ * The label photo, with made-up data. The reading is fake (no test calls the model): since `page.route` does not work
+ * with an active service worker (see `support.ts`), `fetch` is wrapped. The photo shrinking is the real one. They run
+ * in series because they share ports.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -31,12 +31,12 @@ async function atForm(browser: Browser, options?: BrowserContextOptions): Promis
   const device = await Device.open(browser, 'iphone', APP_PORT, `http://127.0.0.1:${API_PORT}`, undefined, options)
   await device.page.context().addInitScript((name) => {
     const real = window.fetch.bind(window)
-    const sent = window as unknown as { fotos: string[] }
-    sent.fotos = []
+    const sent = window as unknown as { photos: string[] }
+    sent.photos = []
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input)
       if (!url.includes('/api/food-ai/label')) return real(input, init)
-      sent.fotos.push((JSON.parse(String(init?.body)) as { image: string }).image)
+      sent.photos.push((JSON.parse(String(init?.body)) as { image: string }).image)
       return Promise.resolve(new Response(JSON.stringify({
         name, basis: 'portion', measure: 'g', portion: 30, kcal: 135, protein: 2, mismatch: false,
       })))
@@ -50,7 +50,7 @@ async function atForm(browser: Browser, options?: BrowserContextOptions): Promis
   return device.page
 }
 
-/** Una imagen dibujada en la página, con algo adentro para que no sea un color liso. */
+/** An image drawn on the page, with something in it so it is not a flat color. */
 async function drawn(page: Page, width: number, height: number, type: 'image/png' | 'image/jpeg'): Promise<Buffer> {
   const url = await page.evaluate(([w, h, kind]) => {
     const canvas = document.createElement('canvas')
@@ -66,16 +66,16 @@ async function drawn(page: Page, width: number, height: number, type: 'image/png
   return Buffer.from(url.split(',')[1], 'base64')
 }
 
-/** Elige la foto y devuelve el JPEG que salió hacia el servidor. */
+/** Chooses the photo and returns the JPEG that went out to the server. */
 async function takePhoto(page: Page, name: string, mimeType: string, buffer: Buffer): Promise<Buffer> {
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer })
   await expect(page.getByText(DONE)).toBeVisible({ timeout: 20_000 })
-  const sent = await page.evaluate(() => (window as unknown as { fotos: string[] }).fotos)
+  const sent = await page.evaluate(() => (window as unknown as { photos: string[] }).photos)
   expect(sent).toHaveLength(1)
   return Buffer.from(sent[0], 'base64')
 }
 
-/** Ancho y alto de un JPEG, leídos de su encabezado, como hace el servidor. */
+/** Width and height of a JPEG, read from its header, as the server does. */
 function jpegSize(data: Buffer): [number, number] {
   expect([...data.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff])
   let at = 2
@@ -85,31 +85,31 @@ function jpegSize(data: Buffer): [number, number] {
       return [data.readUInt16BE(at + 7), data.readUInt16BE(at + 5)]
     at += 2 + data.readUInt16BE(at + 2)
   }
-  throw new Error('sin medidas')
+  throw new Error('no dimensions')
 }
 
-test('a 320 px: foto, revisar y guardar', async ({ browser }) => {
+test('at 320 px: photo, review and save', async ({ browser }) => {
   const page = await atForm(browser, sized(320, 568))
   const png = await drawn(page, 4000, 3000, 'image/png')
-  await noSideScroll(page, 'con el botón')
+  await noSideScroll(page, 'with the button')
 
-  // la lectura de mentira contesta al toque: la pantalla de leyendo se mira frenando el achicado
+  // the fake reading answers instantly: the reading screen is looked at by slowing down the shrinking
   await page.evaluate(() => {
     const real = HTMLImageElement.prototype.decode
     HTMLImageElement.prototype.decode = function () {
       return new Promise((done) => setTimeout(done, 1500)).then(() => real.call(this))
     }
   })
-  await page.locator('input[type="file"]').setInputFiles({ name: 'etiqueta.png', mimeType: 'image/png', buffer: png })
+  await page.locator('input[type="file"]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: png })
   await expect(page.getByText('Leyendo la etiqueta…')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Nombre' })).toBeHidden()
-  await noSideScroll(page, 'leyendo')
+  await noSideScroll(page, 'while reading')
 
   await expect(page.getByText(DONE)).toBeVisible({ timeout: 20_000 })
-  await noSideScroll(page, 'con el resultado')
+  await noSideScroll(page, 'with the result')
   await page.getByRole('button', { name: 'Agrandar la foto' }).click()
-  await noSideScroll(page, 'con la foto agrandada')
-  const sent = await page.evaluate(() => (window as unknown as { fotos: string[] }).fotos)
+  await noSideScroll(page, 'with the photo enlarged')
+  const sent = await page.evaluate(() => (window as unknown as { photos: string[] }).photos)
   expect(sent).toHaveLength(1)
   expect(jpegSize(Buffer.from(sent[0], 'base64'))).toEqual([1600, 1200])
 
@@ -120,7 +120,7 @@ test('a 320 px: foto, revisar y guardar', async ({ browser }) => {
   expect(await rows(page, 'customFoods')).toMatchObject([{ name: NAME, kcal: 135, portionGrams: 30 }])
 })
 
-/** El APP1 de EXIF con una sola entrada: orientación 6 (girar 90° a la derecha). */
+/** The EXIF APP1 with a single entry: orientation 6 (rotate 90° to the right). */
 const ROTATED = Buffer.from([
   0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08,
   0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -129,7 +129,7 @@ const ROTATED = Buffer.from([
 const ORIENTATION = 0x0112
 const LOCATION = 0x8825
 
-/** Las etiquetas del primer directorio de cada bloque Exif, que es donde van la orientación y la ubicación. */
+/** The tags of the first directory of each Exif block, which is where orientation and location go. */
 function exifTags(data: Buffer): number[] {
   const tags: number[] = []
   for (let at = data.indexOf('Exif\0\0'); at >= 0; at = data.indexOf('Exif\0\0', at + 6)) {
@@ -142,14 +142,14 @@ function exifTags(data: Buffer): number[] {
   return tags
 }
 
-test('una foto girada llega derecha y sin metadatos', async ({ browser }) => {
+test('a rotated photo arrives upright and without metadata', async ({ browser }) => {
   const page = await atForm(browser)
   const plain = await drawn(page, 800, 600, 'image/jpeg')
   const rotated = Buffer.concat([plain.subarray(0, 2), ROTATED, plain.subarray(2)])
 
-  const sent = await takePhoto(page, 'girada.jpg', 'image/jpeg', rotated)
+  const sent = await takePhoto(page, 'rotated.jpg', 'image/jpeg', rotated)
   expect(jpegSize(sent)).toEqual([600, 800])
-  // WebKit escribe un bloque Exif propio (espacio de color y medidas): no es el de la foto
+  // WebKit writes an Exif block of its own (color space and dimensions): it is not the photo's
   expect(sent.includes(ROTATED)).toBe(false)
   const tags = exifTags(sent)
   expect(tags).not.toContain(ORIENTATION)

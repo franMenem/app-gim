@@ -1,7 +1,7 @@
-"""El gasto de IA y sus topes por mes.
+"""AI spend and its monthly caps.
 
-Antes de llamar al modelo se reserva el máximo que puede costar; después se ajusta al costo real o se libera. Una
-reserva que nadie ajustó sigue contando: no se sabe si la llamada se cobró.
+Before calling the model the most it can cost is reserved; afterwards it is settled to the real cost or released. A
+reservation nobody settled keeps counting: it is not known whether the call was charged.
 """
 
 from datetime import datetime
@@ -11,24 +11,24 @@ import psycopg
 
 from server.errors import ApiError
 
-MONTHLY_CAP_MICRO = 5_000_000  # USD 5, sumando toda la IA de la app
-MONTHLY_LIMITS = {"label": 100}  # llamadas por mes de cada función
+MONTHLY_CAP_MICRO = 5_000_000  # USD 5, adding up all the app's AI
+MONTHLY_LIMITS = {"label": 100}  # calls per month for each feature
 ZONE = ZoneInfo("America/Argentina/Buenos_Aires")
 MONTH_CAP_TEXT = "Llegaste al tope de este mes. Cargala a mano."
 
-# los espacios 1 y 2 de los candados son del límite de ingreso
+# lock spaces 1 and 2 belong to the sign-in limit
 LOCK_SPACE = 3
 
 
 def month_of(now: datetime) -> str:
-    """El mes de la hora argentina, como "2026-12". `now` tiene que traer zona."""
+    """The month in Argentina time, like "2026-12". `now` must be timezone-aware."""
     return now.astimezone(ZONE).strftime("%Y-%m")
 
 
 def reserve(
     conn: psycopg.Connection, account_id: str, feature: str, model: str, amount_micro: int, now: datetime
 ) -> int:
-    """Anota la llamada antes de hacerla, así muchas a la vez no pasan los topes. Devuelve el id de la fila."""
+    """Records the call before making it, so many at once do not get past the caps. Returns the row id."""
     month = month_of(now)
     with conn.transaction():
         conn.execute("select pg_advisory_xact_lock(%s, 0)", [LOCK_SPACE])
@@ -48,10 +48,10 @@ def reserve(
 
 
 def settle(conn: psycopg.Connection, usage_id: int, cost_micro: int) -> None:
-    """La llamada terminó: queda lo que costó de verdad."""
+    """The call finished: what it really cost stays."""
     conn.execute("update ai_usage set cost_micro_usd = %s, state = 'settled' where id = %s", [cost_micro, usage_id])
 
 
 def release(conn: psycopg.Connection, usage_id: int) -> None:
-    """La llamada no se cobró: la fila deja de contar."""
+    """The call was not charged: the row stops counting."""
     conn.execute("update ai_usage set cost_micro_usd = 0, state = 'released' where id = %s", [usage_id])

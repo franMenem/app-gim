@@ -1,5 +1,5 @@
--- El gasto de IA: una fila por llamada, en millonésimas de dólar. No se sincroniza al teléfono y no tiene contenido.
--- Al borrar una cuenta las filas quedan, sin decir de quién eran: el tope del mes las sigue contando.
+-- AI spend: one row per call, in millionths of a dollar. It is not synced to the phone and holds no content.
+-- When an account is deleted the rows stay, without saying whose they were: the monthly cap keeps counting them.
 create table ai_usage (
   id bigint generated always as identity primary key,
   owner_id text,

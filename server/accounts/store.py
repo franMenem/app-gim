@@ -104,6 +104,6 @@ def delete(conn: psycopg.Connection, account_id: str) -> None:
         lock(conn, account_id)
         for table in TABLES.values():
             conn.execute(f"delete from {table.sql_name} where owner_id = %s", [account_id])
-        # el gasto de IA queda, sin decir de quién era: el tope del mes lo sigue contando
+        # the AI spend stays, without saying whose it was: the monthly cap keeps counting it
         conn.execute("update ai_usage set owner_id = null where owner_id = %s", [account_id])
         conn.execute("delete from accounts where id = %s", [account_id])

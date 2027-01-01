@@ -1,4 +1,4 @@
-/** El pedido de lectura de una etiqueta. Solo viaja la foto. */
+/** The request to read a label. Only the photo travels. */
 import type { LabelResult } from '../../domain/food/labelReading'
 import { ApiError, isObject } from '../sync/client'
 import type { Post } from '../sync/http'
@@ -14,7 +14,7 @@ export class LabelError extends Error {
 
 export async function readLabel(post: Post, image: string): Promise<LabelResult> {
   const { status, text } = await post('/api/food-ai/label', { image }).catch((error: unknown) => {
-    // `post` informa como falta de señal también su espera de 30 s: solo lo es si el teléfono lo dice
+    // `post` also reports its 30 s wait as being offline: it only is if the phone says so
     throw new LabelError(error instanceof ApiError && error.kind === 'offline' && !navigator.onLine ? 'offline' : 'failed')
   })
   let body: unknown

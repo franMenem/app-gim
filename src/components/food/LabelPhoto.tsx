@@ -1,4 +1,4 @@
-/** Completar el formulario de un alimento con una foto de la etiqueta. No guarda nada: eso es de quien lo usa. */
+/** Fills in a food's form from a photo of the label. It saves nothing: that is up to the person using it. */
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { AccountError } from '../../data/accounts/client'
 import { useAccount } from '../../data/CloudProvider'
@@ -37,7 +37,7 @@ function useOnline() {
   return online
 }
 
-/** La dirección de un blob, liberada cuando cambia o al salir. */
+/** The address of a blob, released when it changes or on leaving. */
 function useObjectUrl(blob: Blob | undefined) {
   const [url, setUrl] = useState<string>()
   useEffect(() => {
@@ -52,19 +52,19 @@ function useObjectUrl(blob: Blob | undefined) {
 export function LabelPhoto({ onReading, onBusy }: { onReading(result: LabelResult): void; onBusy(busy: boolean): void }) {
   const { account, noticeNoAccess } = useAccount()
   const online = useOnline()
-  // la lectura en curso; `blob` aparece cuando la foto ya está achicada
+  // the reading in progress; `blob` appears once the photo has been shrunk
   const [reading, setReading] = useState<{ blob?: Blob }>()
-  // la última que se leyó bien: si falla otra, queda ella con sus avisos
+  // the last one read fine: if another fails, it stays with its notices
   const [last, setLast] = useState<{ blob: Blob; mismatch: boolean }>()
   const [failure, setFailure] = useState<LabelFailure>()
   const [big, setBig] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  // cancelar, sacar otra o salir avanzan el turno: la respuesta de uno anterior se ignora
+  // cancelling, taking another or leaving advance the turn: an earlier one's response is ignored
   const turn = useRef(0)
   const url = useObjectUrl(reading ? reading.blob : last?.blob)
 
   useEffect(() => () => void turn.current++, [])
-  // al volver la señal, ese aviso ya no vale
+  // once the connection is back, that notice no longer applies
   useEffect(() => {
     if (online) setFailure((shown) => (shown === 'offline' ? undefined : shown))
   }, [online])
@@ -81,7 +81,7 @@ export function LabelPhoto({ onReading, onBusy }: { onReading(result: LabelResul
 
   async function read(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    event.target.value = '' // si no, elegir la misma foto otra vez no dispara nada
+    event.target.value = '' // otherwise, choosing the same photo again fires nothing
     if (!file) return
     const mine = ++turn.current
     setFailure(undefined)
@@ -115,7 +115,7 @@ export function LabelPhoto({ onReading, onBusy }: { onReading(result: LabelResul
         <>
           <button
             type="button"
-            onClick={() => input.current?.click()} // en el mismo toque: si no, iOS no abre la cámara
+            onClick={() => input.current?.click()} // in the same tap: otherwise iOS does not open the camera
             disabled={!online || failure === 'month_cap'}
             className={secondary}
           >
@@ -129,7 +129,7 @@ export function LabelPhoto({ onReading, onBusy }: { onReading(result: LabelResul
         </>
       )}
       <input ref={input} type="file" accept="image/*" capture="environment" onChange={read} className="hidden" />
-      {/* está siempre: un lector anuncia lo que aparece adentro, no el elemento nuevo */}
+      {/* it is always there: a screen reader announces what appears inside, not a new element */}
       <p role="status" className="m-0 text-center font-semibold empty:sr-only">{shown}</p>
       {url && (
         <button

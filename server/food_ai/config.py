@@ -1,4 +1,4 @@
-"""Qué modelo lee las etiquetas, qué se le pide y cuánto cuesta. La plata va en millonésimas de dólar (µUSD)."""
+"""Which model reads the labels, what it is asked and what it costs. Money is in millionths of a dollar (µUSD)."""
 
 from dataclasses import dataclass
 
@@ -9,14 +9,14 @@ TOKENS_PER_MTOK = 1_000_000
 class ModelConfig:
     name: str
     max_tokens: int
-    reserve_micro: int  # lo que se aparta antes de llamar: el peor caso
+    reserve_micro: int  # what is set aside before calling: the worst case
     input_micro_per_mtok: int
     output_micro_per_mtok: int
     thinking: dict | None = None
     effort: str | None = None
 
     def cost(self, input_tokens: int, output_tokens: int) -> int:
-        """En µUSD, redondeado hacia arriba y sin decimales de por medio."""
+        """In µUSD, rounded up and with no decimals along the way."""
         total = input_tokens * self.input_micro_per_mtok + output_tokens * self.output_micro_per_mtok
         return -(-total // TOKENS_PER_MTOK)
 
@@ -41,12 +41,12 @@ TEXT = {"type": ["string", "null"]}
 
 
 def _object(properties: dict) -> dict:
-    """Un objeto con todos sus campos obligatorios y ninguno de más."""
+    """An object with all its fields required and no extra ones."""
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
 COLUMN = _object({"kcal": NUMBER, "kj": NUMBER, "protein": NUMBER, "carbs": NUMBER, "fat": NUMBER})
-# los mismos campos que `LabelReading`; sin máximos ni mínimos, que la API no acepta
+# the same fields as `LabelReading`; no maximums or minimums, which the API does not accept
 SCHEMA = _object(
     {
         "is_nutrition_table": {"type": "boolean"},
@@ -61,7 +61,7 @@ SCHEMA = _object(
 
 
 def request_params(model: ModelConfig, jpeg_b64: str) -> dict:
-    """Los argumentos de `messages.create`."""
+    """The arguments of `messages.create`."""
     image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": jpeg_b64}}
     output_config: dict = {"format": {"type": "json_schema", "schema": SCHEMA}}
     if model.effort:

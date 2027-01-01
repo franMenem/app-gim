@@ -1,4 +1,4 @@
-"""JPEG mínimos de mentira para las pruebas: tienen la forma de un JPEG, no una imagen."""
+"""Minimal fake JPEGs for the tests: they have the shape of a JPEG, not an image."""
 
 import base64
 
@@ -11,7 +11,7 @@ def segment(marker: int, body: bytes) -> bytes:
 
 
 def jpeg(width: int, height: int, sof: int = 0xC0, padding: int = 0) -> bytes:
-    """SOI, APP0, SOF, SOS y EOI. `padding` son bytes de relleno antes del final."""
+    """SOI, APP0, SOF, SOS and EOI. `padding` is filler bytes before the end."""
     app0 = segment(0xE0, b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
     frame = segment(sof, b"\x08" + height.to_bytes(2, "big") + width.to_bytes(2, "big") + b"\x01\x01\x11\x00")
     scan = segment(0xDA, b"\x01\x01\x00\x00\x3f\x00")

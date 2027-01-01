@@ -6,7 +6,7 @@ import { prepareLabelPhoto, toBase64 } from '../lib/labelPhoto'
 import { renderApp } from '../test/renderApp'
 import { repos, resetDb } from '../test/renderScreen'
 
-/* Leer una etiqueta con una foto, con la app entera. El achicado y el servidor son de mentira; los datos, inventados. */
+/* Reading a label from a photo, with the whole app. The shrinking and the server are fake; the data, made up. */
 
 vi.mock('../lib/labelPhoto', () => ({ prepareLabelPhoto: vi.fn(), toBase64: vi.fn(), PhotoError: class extends Error {} }))
 
@@ -26,7 +26,7 @@ const result = (over: object = {}) => ({
   name: 'Galletitas de ejemplo', basis: 'portion', measure: 'g', portion: 30, kcal: 135, protein: 2, mismatch: false, ...over,
 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-/** Los pedidos de lectura; el resto (la sincronización) falla. */
+/** The reading requests; everything else (sync) fails. */
 const asked = vi.fn<(body: unknown) => void>()
 const answer = vi.fn<() => Promise<Response>>()
 
@@ -38,13 +38,13 @@ beforeEach(async () => {
   vi.setSystemTime(new Date(2026, 2, 10, 12, 0))
   vi.resetAllMocks()
   vi.mocked(prepareLabelPhoto).mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }))
-  vi.mocked(toBase64).mockResolvedValue('en-base64')
+  vi.mocked(toBase64).mockResolvedValue('in-base64')
   answer.mockImplementation(async () => json(result()))
   let photos = 0
   URL.createObjectURL = () => `blob:${++photos}`
   URL.revokeObjectURL = () => {}
   vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
-    if (String(input) !== '/api/food-ai/label') throw new TypeError('sin red')
+    if (String(input) !== '/api/food-ai/label') throw new TypeError('no network')
     asked(JSON.parse(String(init?.body)))
     return answer()
   }))
@@ -65,12 +65,12 @@ const button = (label: string) => screen.getByRole('button', { name: label })
 const query = (label: string) => screen.queryByRole('button', { name: label })
 const status = () => screen.getAllByRole('status').map((e) => e.textContent).join('')
 const fileInput = () => document.querySelector('input[type="file"]') as HTMLInputElement
-const file = new File(['x'], 'foto.jpg', { type: 'image/jpeg' })
+const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' })
 const photo = () => fireEvent.change(fileInput(), { target: { files: [file] } })
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 30)))
 const read = () => screen.findByText(DONE)
 
-/** Cada respuesta queda en camino hasta que la prueba la manda. */
+/** Each response stays in flight until the test sends it. */
 function held() {
   const send: Array<(response: Response) => void> = []
   answer.mockImplementation(() => new Promise<Response>((done) => void send.push(done)))
@@ -83,14 +83,14 @@ async function open(path = NEW, cloud: Parameters<typeof renderApp>[1] = owner) 
   return app
 }
 
-test('la cuenta común no ve el botón ni el aviso', async () => {
+test('a regular account sees neither the button nor the notice', async () => {
   await open(NEW, {})
   expect(query(READ)).toBeNull()
   expect(screen.queryByText(NOTICE)).toBeNull()
   expect(fileInput()).toBeNull()
 })
 
-test('está al crear y al editar, desde Comida y desde la dieta, con código y sin él', async () => {
+test('it is there when creating and editing, from "Comida" and from the diet, with a barcode and without', async () => {
   const saved = await repos.food.saveCustomFood({ name: 'Turroncito', basis: 'portion', kcal: 132, portionGrams: 30, measure: 'g' })
   const dietId = await repos.diet.create()
   const paths = [
@@ -108,22 +108,22 @@ test('está al crear y al editar, desde Comida y desde la dieta, con código y s
   }
 })
 
-test('mientras lee muestra la foto y Cancelar, sin formulario; el pedido lleva la foto en base64', async () => {
+test('while reading it shows the photo and "Cancelar", no form; the request carries the photo in base64', async () => {
   held()
   await open()
   photo()
   expect(await screen.findByRole('img', { name: 'Foto de la etiqueta' })).toBeVisible()
   expect(status()).toBe(READING)
   expect(button('Cancelar')).toBeVisible()
-  // jsdom no carga las clases: se mira la que lo oculta
+  // jsdom does not load the classes: we look at the one that hides it
   expect(name().closest('form')).toHaveClass('hidden')
   expect(name().closest('form')).not.toHaveClass('flex')
   expect(query(READ)).toBeNull()
-  await waitFor(() => expect(asked.mock.calls).toEqual([[{ image: 'en-base64' }]]))
+  await waitFor(() => expect(asked.mock.calls).toEqual([[{ image: 'in-base64' }]]))
   expect(prepareLabelPhoto).toHaveBeenCalledWith(file)
 })
 
-test('cancelar deja el formulario como estaba y la respuesta tardía se ignora', async () => {
+test('cancelling leaves the form as it was and the late response is ignored', async () => {
   const send = held()
   const { user } = await open()
   await user.type(name(), 'Mío')
@@ -140,7 +140,7 @@ test('cancelar deja el formulario como estaba y la respuesta tardía se ignora',
   expect(button(READ)).toBeEnabled()
 })
 
-test('cancelar y sacar otra: la respuesta vieja no pisa la nueva', async () => {
+test('cancel and take another: the old response does not overwrite the new one', async () => {
   const send = held()
   const { user } = await open()
   photo()
@@ -155,8 +155,8 @@ test('cancelar y sacar otra: la respuesta vieja no pisa la nueva', async () => {
   expect(kcal().value).toBe('200')
 })
 
-describe('una lectura correcta', () => {
-  test('reemplaza los cinco datos y deja el nombre escrito', async () => {
+describe('a successful reading', () => {
+  test('replaces the five values and keeps the typed name', async () => {
     answer.mockImplementation(async () => json(result({ basis: 'hundred', measure: 'ml', portion: 200, kcal: 45, protein: 3.5 })))
     const { user } = await open()
     await user.type(name(), 'Mi leche')
@@ -171,7 +171,7 @@ describe('una lectura correcta', () => {
     expect(screen.queryByText(MISMATCH)).toBeNull()
   })
 
-  test("lo no leído queda vacío con 'No se leyó', que se va al escribir", async () => {
+  test("what was not read stays empty with 'No se leyó', which goes away on typing", async () => {
     answer.mockImplementation(async () => json(result({ protein: null })))
     const { user } = await open()
     await user.type(protein(), '9')
@@ -185,7 +185,7 @@ describe('una lectura correcta', () => {
     expect(screen.queryByText(UNREAD)).toBeNull()
   })
 
-  test("el aviso de 'no cierran' aparece solo con mismatch", async () => {
+  test("the 'no cierran' notice appears only with mismatch", async () => {
     answer.mockImplementation(async () => json(result({ mismatch: true })))
     await open()
     photo()
@@ -193,7 +193,7 @@ describe('una lectura correcta', () => {
     expect(screen.getByText(MISMATCH)).toBeVisible()
   })
 
-  test('la foto se agranda y se achica', async () => {
+  test('the photo grows and shrinks', async () => {
     const { user } = await open()
     photo()
     await read()
@@ -202,7 +202,7 @@ describe('una lectura correcta', () => {
     expect(button('Agrandar la foto')).toBeVisible()
   })
 
-  test('si después falla otra foto, la anterior y sus avisos quedan', async () => {
+  test('if another photo fails afterwards, the previous one and its notices stay', async () => {
     answer.mockImplementationOnce(async () => json(result({ mismatch: true })))
     answer.mockImplementationOnce(async () => json({ code: 'read_failed' }, 502))
     await open()
@@ -226,7 +226,7 @@ test.each([
   ['unavailable', 503, 'La lectura de fotos no está disponible. Cargala a mano.'],
   ['read_failed', 502, 'No se pudo leer la foto. Probá de nuevo o cargala a mano.'],
   ['no_access', 401, 'Poné tu contraseña para seguir sincronizando.'],
-])('%s: se dice y lo escrito queda', async (code, http, text) => {
+])('%s: it is said and what was typed stays', async (code, http, text) => {
   answer.mockImplementation(async () => json({ code }, http))
   const app = await open()
   await app.user.type(name(), 'Mío')
@@ -239,15 +239,15 @@ test.each([
   else expect(button(READ)).toBeEnabled()
 })
 
-test('una foto que no se puede usar no se manda', async () => {
-  vi.mocked(prepareLabelPhoto).mockRejectedValue(new Error('rota'))
+test('a photo that cannot be used is not sent', async () => {
+  vi.mocked(prepareLabelPhoto).mockRejectedValue(new Error('broken'))
   await open()
   photo()
   await waitFor(() => expect(status()).toBe('No se pudo leer la foto. Probá de nuevo o cargala a mano.'))
   expect(asked).not.toHaveBeenCalled()
 })
 
-test('sin señal el botón se apaga y vuelve con la señal', async () => {
+test('offline the button is disabled and comes back with the connection', async () => {
   await open()
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   act(() => void window.dispatchEvent(new Event('offline')))
@@ -259,7 +259,7 @@ test('sin señal el botón se apaga y vuelve con la señal', async () => {
   expect(status()).toBe('')
 })
 
-test('no se guarda nada hasta tocar Guardar; después, se guarda lo leído', async () => {
+test('nothing is saved until "Guardar" is tapped; then what was read is saved', async () => {
   const { user } = await open()
   photo()
   await read()
@@ -270,7 +270,7 @@ test('no se guarda nada hasta tocar Guardar; después, se guarda lo leído', asy
   ]))
 })
 
-test('con código, guarda como ean:', async () => {
+test('with a barcode, it saves as ean:', async () => {
   const { user } = await open({ pathname: '/comida/alimento', search: `?dia=${TODAY}&comida=cena`, state: { pasos: 1, codigo: '7790000000010' } } as never)
   expect(screen.getByText('Código 7790000000010')).toBeVisible()
   photo()
@@ -279,7 +279,7 @@ test('con código, guarda como ean:', async () => {
   await waitFor(async () => expect((await db.customFoods.toArray()).map((f) => f.id)).toEqual(['ean:7790000000010']))
 })
 
-test('elegir dos veces la misma foto manda dos pedidos', async () => {
+test('choosing the same photo twice sends two requests', async () => {
   await open()
   photo()
   await read()
@@ -289,7 +289,7 @@ test('elegir dos veces la misma foto manda dos pedidos', async () => {
   await read()
 })
 
-test('salir leyendo no rompe ni navega', async () => {
+test('leaving while reading neither breaks nor navigates', async () => {
   const send = held()
   const app = await open()
   const errors = vi.spyOn(console, 'error')
@@ -297,7 +297,7 @@ test('salir leyendo no rompe ni navega', async () => {
   photo()
   await waitFor(() => expect(send).toHaveLength(1))
   await app.go('/comida')
-  // un 401: si la lectura siguiera viva, avisaría que la sesión venció
+  // a 401: if the reading were still alive, it would report that the session expired
   send[0](json({ code: 'no_access' }, 401))
   await settle()
   expect(expired).not.toHaveBeenCalled()

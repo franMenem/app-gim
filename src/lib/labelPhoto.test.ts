@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { fitWithin, LABEL_MAX_BYTES, LABEL_MAX_SIDE, PhotoError, prepareLabelPhoto, toBase64 } from './labelPhoto'
 
-/* jsdom no decodifica ni dibuja: la imagen y el canvas son de mentira. */
+/* jsdom neither decodes nor draws: the image and the canvas are fake. */
 
 const photo = { width: 4032, height: 3024, decodes: true }
 const revoked = vi.fn()
@@ -16,11 +16,11 @@ class FakeImage {
   get naturalWidth() { return photo.width }
   get naturalHeight() { return photo.height }
   async decode() {
-    if (!photo.decodes) throw new Error('no se puede')
+    if (!photo.decodes) throw new Error('cannot decode')
   }
 }
 
-/** Un blob de ese tamaño, sin reservar los bytes de verdad. */
+/** A blob of that size, without actually allocating the bytes. */
 const blobOf = (size: number) => Object.defineProperty(new Blob([], { type: 'image/jpeg' }), 'size', { value: size })
 
 beforeEach(() => {
@@ -31,7 +31,7 @@ beforeEach(() => {
   sizes = [1000]
   canvas = undefined
   vi.stubGlobal('Image', FakeImage)
-  URL.createObjectURL = () => 'blob:foto'
+  URL.createObjectURL = () => 'blob:photo'
   URL.revokeObjectURL = revoked
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     () => ({ fillRect: () => {}, drawImage: drawn }) as never,
@@ -60,32 +60,32 @@ test.each([
 })
 
 describe('prepareLabelPhoto', () => {
-  test('sale en JPEG con el tamaño achicado', async () => {
+  test('comes out as a JPEG at the shrunk size', async () => {
     const result = await prepareLabelPhoto(file)
     expect(result.size).toBe(1000)
     expect(asked).toEqual([{ quality: 0.85, type: 'image/jpeg', width: 1600, height: 1200 }])
     expect(drawn).toHaveBeenCalledWith(expect.any(FakeImage), 0, 0, 1600, 1200)
   })
 
-  test('no agranda una foto chica', async () => {
+  test('does not enlarge a small photo', async () => {
     Object.assign(photo, { width: 800, height: 600 })
     await prepareLabelPhoto(file)
     expect(asked[0]).toMatchObject({ width: 800, height: 600 })
   })
 
-  test('baja la calidad hasta que entra', async () => {
+  test('lowers the quality until it fits', async () => {
     sizes = [2_000_000, 1_000_000]
     expect((await prepareLabelPhoto(file)).size).toBe(1_000_000)
     expect(asked.map((call) => call.quality)).toEqual([0.85, 0.7])
   })
 
-  test('si ni con la menor entra, PhotoError', async () => {
+  test('if it does not fit even with the lowest, PhotoError', async () => {
     sizes = [LABEL_MAX_BYTES + 1]
     await expect(prepareLabelPhoto(file)).rejects.toThrow(PhotoError)
     expect(asked.map((call) => call.quality)).toEqual([0.85, 0.7, 0.55])
   })
 
-  test('si decode falla o toBlob da null, PhotoError', async () => {
+  test('if decode fails or toBlob gives null, PhotoError', async () => {
     photo.decodes = false
     await expect(prepareLabelPhoto(file)).rejects.toThrow(PhotoError)
     photo.decodes = true
@@ -93,19 +93,19 @@ describe('prepareLabelPhoto', () => {
     await expect(prepareLabelPhoto(file)).rejects.toThrow(PhotoError)
   })
 
-  test('libera la dirección y el canvas, también al fallar', async () => {
+  test('releases the address and the canvas, also on failure', async () => {
     await prepareLabelPhoto(file)
-    expect(revoked).toHaveBeenCalledWith('blob:foto')
+    expect(revoked).toHaveBeenCalledWith('blob:photo')
     expect([canvas!.width, canvas!.height]).toEqual([0, 0])
 
     revoked.mockReset()
     sizes = [null]
     await expect(prepareLabelPhoto(file)).rejects.toThrow(PhotoError)
-    expect(revoked).toHaveBeenCalledWith('blob:foto')
+    expect(revoked).toHaveBeenCalledWith('blob:photo')
     expect([canvas!.width, canvas!.height]).toEqual([0, 0])
   })
 })
 
-test('toBase64 sin el prefijo', async () => {
-  expect(await toBase64(new Blob(['hola'], { type: 'image/jpeg' }))).toBe('aG9sYQ==')
+test('toBase64 without the prefix', async () => {
+  expect(await toBase64(new Blob(['hello'], { type: 'image/jpeg' }))).toBe('aGVsbG8=')
 })

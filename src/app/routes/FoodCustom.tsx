@@ -87,7 +87,7 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
   const [error, setError] = useState<{ field: Field; error: string }>()
   const saving = useSaving()
   const goToSearch = useGoToSearch()
-  // si el dato está viejo, el servidor contesta 403
+  // if this is stale, the server answers 403
   const owner = useCloudContext().account?.isOwner
   const [reading, setReading] = useState(false)
   const [unread, setUnread] = useState<UnreadField[]>([])
@@ -146,7 +146,7 @@ function CustomForm({ target, food }: { target: Target; food?: CustomFood }) {
     <>
     {code !== undefined && <p className="m-0 text-muted">{`Código ${code}`}</p>}
     {owner && <LabelPhoto onReading={onReading} onBusy={setReading} />}
-    {/* mientras lee queda montado y oculto: conserva lo escrito. Con `hidden` como atributo, lo pisaría `flex` */}
+    {/* while reading it stays mounted and hidden, keeping what was typed. A `hidden` attribute would lose to `flex` */}
     <form onSubmit={submit} noValidate className={reading ? 'hidden' : 'flex flex-1 flex-col gap-4'}>
       <TextField label="Nombre" {...field('name')} />
       <Segmented
@@ -185,7 +185,7 @@ type TextFieldProps = {
   unit?: string
   hint?: string
   decimal?: boolean
-  /** La foto no lo dio. */
+  /** The photo did not give it. */
   unread?: boolean
 }
 
@@ -193,7 +193,7 @@ function TextField({ label, name, value, onChange, error, unit, hint, decimal, u
   const id = useId()
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
-  const unreadId = `${id}-sin-leer`
+  const unreadId = `${id}-unread`
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold text-soft">{label}</label>
