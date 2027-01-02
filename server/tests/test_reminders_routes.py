@@ -284,8 +284,7 @@ def test_if_planning_fails_nothing_is_left(world, api, env):
         raise RuntimeError("broken plan")
 
     env.setattr(service, "plan_rows", fail)
-    with pytest.raises(RuntimeError):
-        register(api)
+    failure(register(api), 500, "server_error")
     assert devices(world) == []
 
 
